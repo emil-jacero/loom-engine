@@ -1,0 +1,1074 @@
+<title>Loom v1</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one reading column in the research-report series. The argument runs from the split, to the primitives, to code, to generalization, to risks.
+   Palette: slate neutrals. Blue marks the Loom kernel (owns time), plum marks Dagger (owns work), amber marks Osmia, teal marks Hearsay. */
+:root {
+  --bg: #f3f6f9;
+  --surface: #ffffff;
+  --fg: #14202b;
+  --muted: #4f6072;
+  --line: #c6d1db;
+  --arrow: #5b6c7d;
+  --lm: #1f4f8f;
+  --lm-soft: #e3ecf8;
+  --dg: #7b3a87;
+  --dg-soft: #f4e7f6;
+  --osm: #9a5008;
+  --osm-soft: #fbefdf;
+  --hs: #0b6a65;
+  --hs-soft: #ddf2f0;
+  --ok: #1f6b3a;
+  --ok-soft: #e2f2e7;
+  --code: #e8edf2;
+  --warn: #8f3b12;
+  --warn-soft: #fbe9e0;
+  --display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e151c; --surface: #151f29; --fg: #e5ecf2; --muted: #94a5b6; --line: #2c3a48; --arrow: #8da0b3;
+    --lm: #82b2f2; --lm-soft: #13233a; --dg: #d79de2; --dg-soft: #2a1a2f;
+    --osm: #f0a64a; --osm-soft: #2a2011; --hs: #4cc3b9; --hs-soft: #0f2829;
+    --ok: #74cf93; --ok-soft: #12271a; --code: #1c2834; --warn: #f1a37a; --warn-soft: #2b1812;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e151c; --surface: #151f29; --fg: #e5ecf2; --muted: #94a5b6; --line: #2c3a48; --arrow: #8da0b3;
+  --lm: #82b2f2; --lm-soft: #13233a; --dg: #d79de2; --dg-soft: #2a1a2f;
+  --osm: #f0a64a; --osm-soft: #2a2011; --hs: #4cc3b9; --hs-soft: #0f2829;
+  --ok: #74cf93; --ok-soft: #12271a; --code: #1c2834; --warn: #f1a37a; --warn-soft: #2b1812;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font: 400 16px/1.65 var(--sans); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 0 72px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+header.top { padding-block: 48px 28px; border-bottom: 1px solid var(--line); }
+header.top h1 { font: 700 clamp(2rem, 5vw, 3.1rem)/1.05 var(--display); letter-spacing: -0.02em; margin: 0 0 14px; text-wrap: balance; }
+header.top h1 .l { color: var(--lm); }
+header.top h1 .d { color: var(--dg); }
+header.top p { max-width: 68ch; margin: 0; color: var(--muted); font-size: 1.05rem; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; font: 400 12.5px var(--mono); color: var(--muted); }
+.meta span { border: 1px solid var(--line); border-radius: 999px; padding: 2px 11px; background: var(--surface); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 16px; font-size: 0.88rem; color: var(--muted); }
+
+nav.toc { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 9; background: var(--surface); border-bottom: 1px solid var(--line); margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); padding-inline: max(16px, env(safe-area-inset-left, 0px)); }
+nav.toc ul { display: flex; gap: 4px 22px; list-style: none; margin: 0; padding: 0; overflow-x: auto; white-space: nowrap; scrollbar-width: thin; }
+nav.toc a { display: block; padding: 11px 0; font: 500 13px var(--sans); color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+nav.toc a:hover, nav.toc a:focus-visible { color: var(--fg); border-bottom-color: var(--fg); outline: none; }
+
+section { padding-top: 56px; scroll-margin-top: 56px; }
+.eyebrow { font: 500 12px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+h2 { font: 700 clamp(1.5rem, 3.4vw, 2rem)/1.15 var(--display); letter-spacing: -0.01em; margin: 0 0 14px; text-wrap: balance; }
+h3 { font: 600 1.2rem/1.25 var(--display); margin: 40px 0 10px; text-wrap: balance; }
+h4 { font: 600 0.8rem/1.3 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+p { margin: 0 0 14px; max-width: 72ch; }
+ul.t, ol.t { margin: 0 0 16px; padding-left: 1.25rem; max-width: 72ch; }
+ul.t li, ol.t li { margin-bottom: 7px; }
+code { font: 400 0.86em var(--mono); background: var(--code); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: inherit; text-decoration-color: var(--arrow); text-underline-offset: 3px; }
+.lead { font-size: 1.08rem; }
+
+.tag { font: 500 11px var(--mono); padding: 1px 7px; border-radius: 3px; white-space: nowrap; vertical-align: 1px; }
+.tag.ck { color: var(--ok); background: var(--ok-soft); }
+.tag.rs { color: var(--muted); border: 1px solid var(--line); padding: 0 6px; }
+.tag.pr { color: var(--fg); background: var(--code); }
+
+figure { margin: 22px 0 28px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+figure .scroll { overflow-x: auto; }
+figure svg { display: block; width: 100%; min-width: 660px; height: auto; }
+figure svg.wide { min-width: 820px; }
+figcaption { margin-top: 10px; font-size: 0.88rem; color: var(--muted); max-width: 80ch; }
+
+.dg text { fill: var(--fg); font: 500 12.5px var(--sans); }
+.dg .h { font: 600 13px var(--display); }
+.dg .m { fill: var(--muted); font: 400 11px var(--mono); }
+.dg .cd { fill: var(--fg); font: 400 11.5px var(--mono); }
+.dg .hl { fill: var(--lm); }
+.dg .hd { fill: var(--dg); }
+.dg .lmb { fill: var(--lm-soft); stroke: var(--lm); stroke-width: 1.25; }
+.dg .dgb { fill: var(--dg-soft); stroke: var(--dg); stroke-width: 1.25; }
+.dg .hsb { fill: var(--hs-soft); stroke: var(--hs); stroke-width: 1.25; }
+.dg .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.25; }
+.dg .zone-lm { fill: none; stroke: var(--lm); stroke-width: 1.5; }
+.dg .zone-dg { fill: none; stroke: var(--dg); stroke-width: 1.5; }
+.dg .term { fill: var(--surface); stroke: var(--fg); stroke-width: 2.25; }
+.dg .term2 { fill: var(--surface); stroke: var(--muted); stroke-width: 1.4; stroke-dasharray: 5 4; }
+.dg .ln { stroke: var(--arrow); stroke-width: 1.4; fill: none; marker-end: url(#ar); }
+.dg .ln2 { stroke: var(--arrow); stroke-width: 1.4; fill: none; marker-start: url(#ar); marker-end: url(#ar); }
+.dg .lnd { stroke: var(--arrow); stroke-width: 1.4; fill: none; stroke-dasharray: 5 4; marker-end: url(#ar); }
+
+.tbl { overflow-x: auto; margin: 0 0 22px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 600px; font-size: 0.92rem; }
+th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+th { font: 600 12px var(--mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 18px 0 24px; }
+.cols > div { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; }
+.cols p { margin-bottom: 0; font-size: 0.94rem; }
+.cols .l { border-top: 3px solid var(--lm); }
+.cols .d { border-top: 3px solid var(--dg); }
+.cols .l h4 { color: var(--lm); }
+.cols .d h4 { color: var(--dg); }
+
+.codehead { font: 500 12px var(--mono); color: var(--muted); margin: 22px 0 6px; }
+pre { margin: 0 0 22px; padding: 14px 16px; background: var(--code); border: 1px solid var(--line); border-radius: 6px; overflow-x: auto; font: 400 13px/1.6 var(--mono); tab-size: 4; }
+pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: normal; }
+pre .c { color: var(--muted); }
+.hljs-comment { color: var(--muted); font-style: italic; }
+.hljs-keyword, .hljs-operator { color: var(--dg); }
+.hljs-string { color: var(--ok); }
+.hljs-title, .hljs-type, .hljs-attr { color: var(--lm); }
+.hljs-number, .hljs-literal { color: var(--osm); }
+.hljs-meta, .hljs-built_in { color: var(--hs); }
+
+.note { border-left: 3px solid var(--warn); background: var(--surface); padding: 12px 16px; margin: 16px 0; max-width: 78ch; font-size: 0.95rem; border-radius: 0 6px 6px 0; }
+.note b { color: var(--warn); }
+.note p:last-child { margin-bottom: 0; }
+.next { margin-top: 40px; padding: 16px 18px; border: 1px solid var(--line); border-left: 3px solid var(--lm); border-radius: 0 6px 6px 0; background: var(--surface); max-width: 78ch; }
+.next p { margin: 0; }
+.next b { font-family: var(--display); }
+footer { margin-top: 64px; padding-top: 22px; border-top: 1px solid var(--line); font-size: 0.88rem; color: var(--muted); max-width: 80ch; }
+footer h4 { margin-top: 18px; }
+footer ul { margin: 0 0 10px; padding-left: 1.2rem; }
+:focus-visible { outline: 2px solid var(--lm); outline-offset: 2px; }
+@media (max-width: 520px) { header.top { padding-block: 32px 22px; } td:first-child { white-space: normal; } }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+.tag.nw { color: var(--lm); background: var(--lm-soft); }
+.dg .hh { fill: var(--hs); }
+.dg .br { stroke: var(--arrow); stroke-width: 1.2; fill: none; }
+ol.road { list-style: none; margin: 20px 0 8px; padding: 0; counter-reset: ms; max-width: 78ch; }
+ol.road > li { position: relative; padding: 0 0 26px 52px; counter-increment: ms; }
+ol.road > li::before { content: counter(ms); position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; background: var(--lm-soft); border: 1.5px solid var(--lm); color: var(--lm); font: 600 15px/31px var(--display); text-align: center; }
+ol.road > li::after { content: ""; position: absolute; left: 16px; top: 40px; bottom: 6px; width: 1.5px; background: var(--line); }
+ol.road > li:last-child { padding-bottom: 0; }
+ol.road > li:last-child::after { display: none; }
+ol.road > li.after::before { content: "+"; background: var(--surface); border: 1.5px dashed var(--muted); color: var(--muted); }
+ol.road h3 { margin: 4px 0 4px; font-size: 1.15rem; }
+ol.road p { margin-bottom: 8px; }
+ol.road .shows { color: var(--muted); }
+ol.road .done { font-size: 0.95rem; margin-bottom: 0; }
+.cols ol.t { margin-bottom: 0; padding-left: 1.2rem; }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#7d8c9b"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="wrap">
+<header class="top">
+  <h1><span class="l">Loom</span> v1</h1>
+  <p>The design of Loom v1 on one page. A durable kernel decides when work happens, and Dagger modules do the work. Workflows are built from primitives taken from the Osmia software factory, so deep research and CVE triage can run on the same kernel. This page summarises the Markdown documents listed at the end. When they disagree with it, the Markdown wins.</p>
+  <div class="meta">
+    <span>Design overview · 2026-11-17</span>
+    <span>Dagger v1.0.0-beta.27 (local)</span>
+    <span>Osmia @ 7709e76</span>
+    <span>Nothing built or run</span>
+  </div>
+  <div class="legend">
+    <span><span class="tag ck">checked</span> read in the local Dagger v1.0.0-beta.27 schema and SDK</span>
+    <span><span class="tag rs">research</span> from the reports in this folder</span>
+    <span><span class="tag pr">proposal</span> this design, untested</span>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Report">
+  <ul>
+    <li><a href="#why">Why</a></li>
+    <li><a href="#roadmap">Roadmap</a></li>
+    <li><a href="#split">The split</a></li>
+    <li><a href="#boundary">Durability</a></li>
+    <li><a href="#primitives">Primitives</a></li>
+    <li><a href="#dagger">In Dagger</a></li>
+    <li><a href="#generalize">Generalizing</a></li>
+    <li><a href="#build">Dagger vs Loom</a></li>
+    <li><a href="#prompts">Prompt parts</a></li>
+    <li><a href="#feedback">Feedback</a></li>
+    <li><a href="#mvp">MVP</a></li>
+    <li><a href="#risks">Risks</a></li>
+    <li><a href="#spikes">Spikes</a></li>
+  </ul>
+</nav>
+
+<section id="why">
+  <p class="eyebrow">Why Loom</p>
+  <h2>Five gaps that coding agents leave</h2>
+  <p>Coding agents make one person faster at free-form work. Loom runs structured work, and each part of the design answers one of these gaps (from <code>docs/design.md</code>).</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Gap</th><th>Loom's answer</th><th>Milestone</th></tr></thead>
+      <tbody>
+        <tr><td>Routine work has no structure</td><td>Workflows: fixed steps, gates with closed answers, and budgets</td><td class="num">1</td></tr>
+        <tr><td>Nothing improves the loop</td><td>The feedback system: recall into the next run in v1; after v1, the Lab improves both workflows and recall</td><td class="num">4</td></tr>
+        <tr><td>Work outlives a session</td><td>A durable kernel. A wait holds no Dagger session, so it can last for days and survive restarts</td><td class="num">1</td></tr>
+        <tr><td>Built for one user</td><td>Projects, roles and profiles. A gate goes to a role, and each person chooses how involved to be</td><td class="num">3</td></tr>
+        <tr><td>The data leaves</td><td>Self-hosted on Kubernetes. Each project owns its data</td><td class="num">3</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="roadmap">
+  <p class="eyebrow">Roadmap</p>
+  <h2>Five milestones, each proving one thing</h2>
+  <p>Each milestone builds on the one before it, and v1 is all five. The full list is in <code>docs/design.md</code>.</p>
+  <ol class="road">
+    <li>
+      <h3>MVP: one workflow that survives a wait <span class="tag nw">next</span></h3>
+      <p class="shows">Shows that the kernel works and that a structured workflow beats free-form prompting.</p>
+      <p>A SQLite kernel and a local Dagger engine run deep research: scope the question, a plan gate answered from the command line, research the angles in parallel inside one step, write the report. The journal records every transition and model response.</p>
+      <p class="done"><b>Done when</b> a run waits overnight at the gate, survives a restart of the kernel and the engine, and finishes, and its reports beat one coding-agent prompt on 5 to 10 questions, judged blind. Plan: <a href="#mvp">MVP</a>.</p>
+    </li>
+    <li>
+      <h3>Second workflow</h3>
+      <p class="shows">Shows that the kernel is general.</p>
+      <p>The software factory runs on the same kernel. What both workflows need becomes a primitive: child runs, seals and classifier deciders. A typed workflow builder replaces the hand-written topology, and playback rewinds the workspace to any tool call and can fork a run at a step and resume it. Programs declare side effects, so a replay never acts on the outside world.</p>
+      <p class="done"><b>Done when</b> both workflows run on one kernel that contains no code specific to either.</p>
+    </li>
+    <li>
+      <h3>Teams</h3>
+      <p class="shows">Shows that several people can work in one project.</p>
+      <p>loom-platform on Kubernetes, with Postgres and one Dagger engine per project. Projects, members and roles, with each gate going to a role. Profiles and gate cards in loom-frontend. Hearsay records gate verdicts as decisions.</p>
+      <p class="done"><b>Done when</b> two people in one project each receive the gates their profiles ask for, and an agent's turn uses a decision a person made in an earlier run.</p>
+    </li>
+    <li>
+      <h3>Feedback</h3>
+      <p class="shows">Shows that what people say about a result makes the next run in their project better.</p>
+      <p>People comment on, rate and correct an artifact or one part of it. Hearsay condenses a project's feedback into a recall set that roles receive through a declared slot. See <a href="#feedback">Feedback</a>.</p>
+      <p class="done"><b>Done when</b> a comment on one report changes the next report in that project, and runs with recall beat runs without it in a blind comparison.</p>
+    </li>
+    <li>
+      <h3>Automations and views</h3>
+      <p class="shows">Shows that Loom does routine work on its own and shows the results.</p>
+      <p>Catalog, Sources, Triggers and Automations. Views filled from templates. Cost per run and a budget per project. A third workflow, CVE triage, whose severity corrections go through the feedback system.</p>
+      <p class="done"><b>Done when</b> CVE triage runs on a schedule, its scored advisories appear in a view, and the next run uses the corrections people made to earlier scores.</p>
+    </li>
+    <li class="after">
+      <h3>After v1</h3>
+      <p>The <b>Lab</b> runs experiments that improve the workflow, the recall process and the project's context. It replays recorded runs from the start, or forks them at a step with changed context, repeats each variant, and scores the results against the feedback store. Also chat, long-lived agents, user-designed view layouts and the BI platform.</p>
+    </li>
+  </ol>
+</section>
+
+<section id="split">
+  <p class="eyebrow">Architecture</p>
+  <h2>A kernel owns time. Dagger owns work.</h2>
+  <p class="lead">Loom v1 has two halves. The kernel is a Go service with a durable store. It decides which state each run is in and what runs next. Dagger runs the work: each state that does something is one short Dagger function call, and the kernel records what came back. While a run waits for a person or for its child runs, nothing holds a Dagger session open. <span class="tag pr">proposal</span></p>
+
+  <figure>
+    <div class="scroll">
+      <svg class="dg" viewBox="0 0 960 440" role="img" aria-label="The Loom kernel holds runs, the journal and gates, and calls the Dagger engine once per state. The engine runs the workflow module, tools, containers and the LLM, and sends snapshots to the artifact store and model calls to the provider. Gates exchange cards with a person and send verdicts to Hearsay.">
+        <rect class="zone-lm" x="20" y="34" width="380" height="312" rx="8"/>
+        <text class="h hl" x="36" y="58">Loom kernel</text>
+        <text class="m" x="36" y="76">owns time · Go · a wait holds no session</text>
+
+        <rect class="lmb" x="40" y="100" width="150" height="56" rx="5"/>
+        <text class="h" x="115" y="124" text-anchor="middle">Run store</text>
+        <text class="m" x="115" y="142" text-anchor="middle">states, digests</text>
+
+        <rect class="lmb" x="40" y="200" width="150" height="56" rx="5"/>
+        <text class="h" x="115" y="224" text-anchor="middle">Journal</text>
+        <text class="m" x="115" y="242" text-anchor="middle">every transition</text>
+
+        <rect class="lmb" x="240" y="100" width="140" height="56" rx="5"/>
+        <text class="h" x="310" y="124" text-anchor="middle">Reconcile loop</text>
+        <text class="m" x="310" y="142" text-anchor="middle">picks due runs</text>
+
+        <rect class="lmb" x="240" y="260" width="140" height="56" rx="5"/>
+        <text class="h" x="310" y="284" text-anchor="middle">Gates</text>
+        <text class="m" x="310" y="302" text-anchor="middle">closed answers</text>
+
+        <line class="ln" x1="240" y1="128" x2="192" y2="128"/>
+        <text class="m" x="215" y="121" text-anchor="middle">writes</text>
+        <path class="ln" d="M270 156 V228 H192"/>
+        <text class="m" x="232" y="221" text-anchor="middle">appends</text>
+        <line class="ln" x1="340" y1="156" x2="340" y2="258"/>
+        <text class="m" x="348" y="212">opens</text>
+
+        <line class="ln" x1="380" y1="118" x2="538" y2="118"/>
+        <text class="m" x="460" y="110" text-anchor="middle">runs one step</text>
+        <line class="ln" x1="540" y1="142" x2="382" y2="142"/>
+        <text class="m" x="460" y="160" text-anchor="middle">outcome, digests</text>
+
+        <rect class="zone-dg" x="520" y="34" width="420" height="312" rx="8"/>
+        <text class="h hd" x="536" y="58">Dagger engine</text>
+        <text class="m" x="536" y="76">owns work · one per project, in a Substrate actor</text>
+
+        <rect class="dgb" x="540" y="100" width="180" height="56" rx="5"/>
+        <text class="h" x="630" y="124" text-anchor="middle">Workflow module</text>
+        <text class="m" x="630" y="142" text-anchor="middle">workflow, roles, programs</text>
+
+        <rect class="dgb" x="780" y="100" width="140" height="56" rx="5"/>
+        <text class="h" x="850" y="124" text-anchor="middle">Tools modules</text>
+        <text class="m" x="850" y="142" text-anchor="middle">submit, ask, search</text>
+
+        <rect class="dgb" x="540" y="200" width="180" height="56" rx="5"/>
+        <text class="h" x="630" y="224" text-anchor="middle">Containers</text>
+        <text class="m" x="630" y="242" text-anchor="middle">snapshot copies</text>
+
+        <rect class="dgb" x="780" y="200" width="140" height="56" rx="5"/>
+        <text class="h" x="850" y="224" text-anchor="middle">LLM</text>
+        <text class="m" x="850" y="242" text-anchor="middle">step() per reply</text>
+
+        <path class="ln" d="M700 156 L792 198"/>
+        <text class="m" x="744" y="184" text-anchor="end">role builds</text>
+        <line class="ln" x1="850" y1="156" x2="850" y2="198"/>
+        <text class="m" x="858" y="182">tool list</text>
+        <line class="ln" x1="780" y1="228" x2="722" y2="228"/>
+        <text class="m" x="751" y="221" text-anchor="middle">exec</text>
+
+        <line class="ln" x1="630" y1="256" x2="630" y2="378"/>
+        <text class="m" x="638" y="364">snapshots</text>
+        <line class="ln" x1="850" y1="256" x2="850" y2="378"/>
+        <text class="m" x="858" y="364">model calls</text>
+
+        <line class="ln2" x1="310" y1="318" x2="310" y2="378"/>
+        <text class="m" x="318" y="364">card, answer</text>
+        <path class="ln" d="M240 300 H115 V378"/>
+        <text class="m" x="123" y="364">verdicts as decisions</text>
+
+        <rect class="hsb" x="40" y="380" width="150" height="44" rx="5"/>
+        <text class="h" x="115" y="399" text-anchor="middle">Hearsay</text>
+        <text class="m" x="115" y="415" text-anchor="middle">decisions, recall</text>
+
+        <rect class="box" x="240" y="380" width="140" height="44" rx="5"/>
+        <text class="h" x="310" y="399" text-anchor="middle">Person</text>
+        <text class="m" x="310" y="415" text-anchor="middle">owner, reviewer</text>
+
+        <rect class="box" x="540" y="380" width="180" height="44" rx="5"/>
+        <text class="h" x="630" y="399" text-anchor="middle">Artifact store</text>
+        <text class="m" x="630" y="415" text-anchor="middle">OCI or S3, by digest</text>
+
+        <rect class="box" x="780" y="380" width="140" height="44" rx="5"/>
+        <text class="h" x="850" y="399" text-anchor="middle">Model API</text>
+        <text class="m" x="850" y="415" text-anchor="middle">provider</text>
+      </svg>
+    </div>
+    <figcaption>The kernel calls into the Dagger engine once per state and gets back an outcome plus artifact digests. Gates, waits and the record stay in the kernel. Model calls leave from the engine, so the API key never enters a tool container. Hearsay receives gate verdicts as decisions, condenses feedback into recall, and supplies context for the next turn.</figcaption>
+  </figure>
+</section>
+
+<section id="boundary">
+  <p class="eyebrow">The constraint</p>
+  <h2>Dagger can wait, but the wait doesn't survive</h2>
+  <p>A Dagger function can block for as long as its client stays connected: it can sleep, poll a CI run, keep a service up, or run a long agent loop. What Dagger lacks is durable execution. A wait lives inside one client session, nothing records it, and the API has no schedule, resume or checkpoint that outlives a session <span class="tag ck">checked</span>. v1's experimental <code>Agent</code> type can pause, resume and wait, but only while the session that started it lasts. Any of these ends the call:</p>
+  <ul class="t">
+    <li>a person gate that waits two days</li>
+    <li>an engine restart</li>
+    <li>a Substrate suspend: open network connections are not kept across suspend and restore <span class="tag rs">research</span></li>
+  </ul>
+  <p>Re-running the same call reuses cached results for sub-calls whose inputs didn't change. That is memoization, not resume: the engine cache can be pruned, and functions marked <code>cache="never"</code>, as LLM functions usually are, run again.</p>
+  <p>Osmia already uses the shape that survives this. Its Go reconcile loop re-reads state from the trace on every pass. Models work only inside a turn, and nothing that schedules work waits on a model. <span class="tag rs">research</span></p>
+
+  <h3>One rule decides where durability starts</h3>
+  <div class="cols">
+    <div class="l">
+      <h4>Make it a workflow state</h4>
+      <p>Anything that can wait on a person or the outside world, or that costs real money if it crashes. Examples: plan approval, waiting for twelve child runs, waiting for a CI run.</p>
+    </div>
+    <div class="d">
+      <h4>Write it as code inside a step</h4>
+      <p>Anything short, measured in minutes. Examples: eight researchers in parallel, a retry loop, a vote among three reviewers.</p>
+    </div>
+  </div>
+  <p>That rule replaces most of v0's control vocabulary. <span class="tag pr">proposal</span></p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>v0 concept</th><th>In v1</th></tr></thead>
+      <tbody>
+        <tr><td>branch</td><td>a transition with a guard</td></tr>
+        <tr><td>loop</td><td>a transition back to an earlier state, plus <code>max_visits</code></td></tr>
+        <tr><td>catch</td><td>a transition on how the step ended</td></tr>
+        <tr><td>parallel, race, quorum</td><td>code inside a step, or spawned child runs</td></tr>
+        <tr><td>join</td><td>the parent's "children done" transition</td></tr>
+        <tr><td>composite, block, handler, decider, case, target</td><td>removed</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="primitives">
+  <p class="eyebrow">The model</p>
+  <h2>Seven primitives</h2>
+  <p>Workflow authors work with these seven. The journal sits under all of them as infrastructure; nobody writes it by hand. <span class="tag pr">proposal</span></p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Primitive</th><th>What it is</th><th>Lives in</th><th>Comes from</th></tr></thead>
+      <tbody>
+        <tr><td>Workflow</td><td>States, transitions and budgets, declared as data. Its version is the module's git tag and commit</td><td>Returned by a module function</td><td>Osmia's feature and unit machines; v0 ADR 0007</td></tr>
+        <tr><td>Run</td><td>One running instance of a workflow: current state, named artifacts by digest, parent and children</td><td>Kernel store</td><td>Osmia's workstream and unit</td></tr>
+        <tr><td>Step</td><td>One short Dagger call: an agent turn, a program or a gate</td><td>Module</td><td>v0 unit and gate; Osmia's foreman</td></tr>
+        <tr><td>Outcome</td><td>A closed set of endings: <code>done(output)</code>, <code>ask</code>, <code>escalate</code>, <code>limit</code>, <code>invalid</code></td><td>Loom core types</td><td>Osmia's three exits; v0 end classes</td></tr>
+        <tr><td>Role</td><td>An object implementing Loom's <code>Role</code> interface: prompt parts, a tools module, a runner, a model profile, and who it may ask</td><td>Module</td><td>Osmia's roles; v0 unit and lens</td></tr>
+        <tr><td>Gate</td><td>Closed answers, a chain of deciders (program, then a classifier above a threshold, then a person), the view a person sees, and the artifacts it seals</td><td>Module, run by the kernel</td><td>Osmia's inbox and Jev; v0 gate</td></tr>
+        <tr><td>Bundle</td><td>The context for one turn, rebuilt from the record every time, each part with a ref and a digest</td><td>Kernel</td><td>Osmia's bundle; replaces v0's L0, L1 and L2 prompt layers (see <a href="#prompts">Prompt parts</a>)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p><code>docs/design.md</code> also lists two platform concepts. An <b>artifact</b> is anything a step produces, stored by digest. <b>Feedback</b> is a verdict, rating, correction or comment on an artifact or one part of it (see <a href="#feedback">Feedback</a>).</p>
+
+  <h3>Two Osmia ideas without the software factory</h3>
+  <ul class="t">
+    <li><b>Seal.</b> When a gate approves, it records the digests of the artifacts it approved. A later state can declare <code>requires: sealed("plan")</code>, and the kernel refuses to run it if that digest has changed. This is Osmia's stale-spec guard with the domain removed.</li>
+    <li><b>Asking doesn't block.</b> An <code>ask</code> outcome opens a gate. The asking run stays in its state with no session open, and the answer is fed back into the step.</li>
+  </ul>
+</section>
+
+<section id="dagger">
+  <p class="eyebrow">The code</p>
+  <h2>What a workflow looks like in Dagger</h2>
+  <p>The sketch is in Python to match the <code>ai-platform/dagger-agent/</code> prototype. <code>dag.loom()</code> is the Loom core module, installed as a dependency. The Loom builder names are invented <span class="tag pr">proposal</span>. The Dagger calls it uses (<code>with_tools</code>, <code>without_default_system_prompt</code>, enums, an <code>LLM</code> returned as a value, <code>@interface</code>) exist in Dagger v1.0.0-beta.27 <span class="tag ck">checked</span>. Whether <code>with_tools</code> accepts an object from the role's own module is a spike.</p>
+
+  <p class="codehead">tools/critic/main.py · the critic's entire tool surface</p>
+<pre><code class="language-python">@object_type
+class Assessment:                        <span class="c"># an artifact type is a plain Dagger object type</span>
+    coverage: Coverage                   <span class="c"># enum: SUFFICIENT | GAPS</span>
+    open_questions: list[str]
+    summary: str
+
+@object_type
+class CriticTools:
+    @function
+    def submit(self, coverage: Coverage, open_questions: list[str], summary: str) -&gt; Assessment:
+        """Typed structured output: Dagger turns this signature into the tool schema."""
+        return Assessment(coverage=coverage, open_questions=open_questions, summary=summary)</code></pre>
+
+  <p class="codehead">loom core module · the interface every role implements</p>
+<pre><code class="language-python">@interface
+class Role:
+    @function
+    async def run(self, bundle: Bundle) -&gt; dagger.LLM:
+        """Return a configured LLM that hasn't run yet. Dagger is lazy, so the kernel runs it one step at a time."""
+        ...</code></pre>
+
+  <h3>Steps in the order they run</h3>
+  <p>Steps are listed in the order they run, as in v0's CUE flows. Three rules turn the list into a state machine <span class="tag pr">proposal</span>:</p>
+  <ul class="t">
+    <li><code>done</code> continues to the next step. For a gate, the answer named in <code>continue_on</code> does the same.</li>
+    <li>Anything else needs a <code>jump</code>. Jumps are checked first, in the order written. If none match, <code>done</code> continues.</li>
+    <li>Every workflow ends in <code>delivered</code> after its last step, and can always end in <code>abandoned</code>.</li>
+  </ul>
+  <p>Dagger function arguments have no map type, so both languages pass the steps as a list: a list in Python, a slice in Go. The two versions below define the same workflow.</p>
+
+  <p class="codehead">main.py · the workflow module in Python (<code>ScoperRole</code> and <code>WriterRole</code> follow the <code>CriticRole</code> pattern)</p>
+<pre><code class="language-python">@object_type
+class Research:
+    @function
+    def workflow(self) -&gt; dagger.LoomWorkflow:
+        """Deep research: scope the question, research each angle, write one report."""
+        loom = dag.loom()
+        return loom.workflow("deep-research", steps=[
+            loom.agent("scope", role=ScoperRole()),
+            loom.gate("plan", answers=["approve", "revise"], continue_on="approve",
+                      classifier_confidence=0.9, otherwise_ask="owner", seals=["plan"])
+                .jump(on="revise", to="scope"),
+            loom.spawn("explore", child=ResearchAngle().workflow(), one_per="plan.angles"),
+            loom.agent("assess", role=CriticRole(), max_visits=3)
+                .jump(on="done", if_field="coverage", equals="GAPS", to="explore"),
+            loom.agent("write", role=WriterRole(), requires_sealed=["plan"]),
+            loom.program("publish", function="publish_report"),
+        ])
+
+
+@object_type
+class CriticRole:
+    """Reads the research so far and decides whether coverage is enough."""
+
+    @function
+    async def run(self, bundle: dagger.LoomBundle) -&gt; dagger.LLM:
+        tools = CriticTools(workspace=bundle.workspace())
+        return (dag.llm()                                        <span class="c"># the runner caps it: loop(max_steps=40) → `limit`</span>
+            .without_default_system_prompt()
+            .with_system_prompt(await bundle.system())           <span class="c"># framework and workflow parts</span>
+            .with_tools(tools)                                   <span class="c"># CriticTools is the whole tool list</span>
+            .with_prompt(await bundle.task()))                   <span class="c"># project, run and executor parts</span></code></pre>
+
+  <p class="codehead">main.go · the same workflow in Go (optional arguments are <code>Opts</code> structs, as in Dagger's generated Go clients)</p>
+<pre><code class="language-go">// Deep research: scope the question, research each angle, write one report.
+func (r *Research) Workflow() *dagger.LoomWorkflow {
+	loom := dag.Loom()
+	return loom.Workflow("deep-research", []*dagger.LoomStep{
+		loom.Agent("scope", &ScoperRole{}),
+		loom.Gate("plan", []string{"approve", "revise"}, dagger.LoomGateOpts{
+			ContinueOn:           "approve",
+			ClassifierConfidence: 0.9,
+			OtherwiseAsk:         "owner",
+			Seals:                []string{"plan"},
+		}).Jump("revise", "scope"),
+		loom.Spawn("explore", (&amp;ResearchAngle{}).Workflow(), "plan.angles"),
+		loom.Agent("assess", &CriticRole{}, dagger.LoomAgentOpts{MaxVisits: 3}).
+			Jump("done", "explore", dagger.LoomStepJumpOpts{IfField: "coverage", Equals: "GAPS"}),
+		loom.Agent("write", &WriterRole{}, dagger.LoomAgentOpts{RequiresSealed: []string{"plan"}}),
+		loom.Program("publish", "publish_report"),
+	})
+}</code></pre>
+
+  <figure>
+    <div class="scroll">
+      <svg class="dg wide" viewBox="0 0 880 612" role="img" aria-label="The deep-research workflow drawn top to bottom in the order main.py lists its steps. Each row pairs a step's code with its state: scope, the plan gate, the explore spawn, assess, write and publish, then delivered. Revise jumps from plan back to scope. GAPS jumps from assess back to explore, at most three visits. Explore spawns one research-angle run per angle. Write checks the plan seal. Any state can end in abandoned.">
+        <text class="m" x="16" y="20">MAIN.PY · AS WRITTEN</text>
+        <text class="m" x="545" y="20" text-anchor="middle">AS THE KERNEL RUNS IT</text>
+
+        <!-- code column, one row per step -->
+        <text class="cd" x="16" y="70">loom.agent("scope", role=ScoperRole()),</text>
+
+        <text class="cd" x="16" y="136">loom.gate("plan", answers=["approve", "revise"],</text>
+        <text class="cd" x="85" y="152">continue_on="approve", seals=["plan"], …)</text>
+        <text class="cd" x="44" y="168">.jump(on="revise", to="scope"),</text>
+
+        <text class="cd" x="16" y="228">loom.spawn("explore", child=ResearchAngle().workflow(),</text>
+        <text class="cd" x="92" y="244">one_per="plan.angles"),</text>
+
+        <text class="cd" x="16" y="304">loom.agent("assess", role=CriticRole(), max_visits=3)</text>
+        <text class="cd" x="44" y="320">.jump(on="done", if_field="coverage",</text>
+        <text class="cd" x="85" y="336">equals="GAPS", to="explore"),</text>
+
+        <text class="cd" x="16" y="396">loom.agent("write", role=WriterRole(),</text>
+        <text class="cd" x="92" y="412">requires_sealed=["plan"]),</text>
+
+        <text class="cd" x="16" y="490">loom.program("publish", function="publish_report"),</text>
+
+        <text class="m" x="16" y="564"># implicit: end of list → delivered</text>
+        <text class="m" x="16" y="580"># implicit: any state → abandoned</text>
+
+        <!-- states -->
+        <rect class="dgb" x="450" y="40" width="190" height="52" rx="5"/>
+        <text class="h" x="545" y="62" text-anchor="middle">scope</text>
+        <text class="m" x="545" y="80" text-anchor="middle">agent · ScoperRole</text>
+
+        <rect class="lmb" x="450" y="124" width="190" height="52" rx="5"/>
+        <text class="h" x="545" y="146" text-anchor="middle">plan</text>
+        <text class="m" x="545" y="164" text-anchor="middle">gate · ≥0.9, else owner</text>
+
+        <rect class="lmb" x="450" y="208" width="190" height="52" rx="5"/>
+        <text class="h" x="545" y="230" text-anchor="middle">explore</text>
+        <text class="m" x="545" y="248" text-anchor="middle">spawn · waits for children</text>
+
+        <rect class="dgb" x="450" y="292" width="190" height="52" rx="5"/>
+        <text class="h" x="545" y="314" text-anchor="middle">assess</text>
+        <text class="m" x="545" y="332" text-anchor="middle">agent · CriticRole</text>
+
+        <rect class="dgb" x="450" y="376" width="190" height="52" rx="5"/>
+        <text class="h" x="545" y="398" text-anchor="middle">write</text>
+        <text class="m" x="545" y="416" text-anchor="middle">agent · WriterRole</text>
+
+        <rect class="dgb" x="450" y="460" width="190" height="52" rx="5"/>
+        <text class="h" x="545" y="482" text-anchor="middle">publish</text>
+        <text class="m" x="545" y="500" text-anchor="middle">program · publish_report</text>
+
+        <rect class="term" x="450" y="544" width="190" height="52" rx="5"/>
+        <text class="h" x="545" y="566" text-anchor="middle">delivered</text>
+        <text class="m" x="545" y="584" text-anchor="middle">end of list</text>
+
+        <!-- done edges: straight down, in written order -->
+        <line class="ln" x1="545" y1="92" x2="545" y2="122"/>
+        <text class="m" x="553" y="111">done</text>
+        <line class="ln" x1="545" y1="176" x2="545" y2="206"/>
+        <text class="m" x="553" y="195">approve</text>
+        <line class="ln" x1="545" y1="260" x2="545" y2="290"/>
+        <text class="m" x="553" y="279">all children done</text>
+        <line class="ln" x1="545" y1="344" x2="545" y2="374"/>
+        <text class="m" x="553" y="363">done</text>
+        <line class="ln" x1="545" y1="428" x2="545" y2="458"/>
+        <text class="m" x="553" y="447">done</text>
+        <line class="ln" x1="545" y1="512" x2="545" y2="542"/>
+        <text class="m" x="553" y="531">done</text>
+
+        <!-- jumps: loops back up on the right -->
+        <path class="ln" d="M640 150 H680 V66 H642"/>
+        <text class="m" x="688" y="112">revise</text>
+        <path class="ln" d="M640 318 H680 V246 H642"/>
+        <text class="m" x="688" y="286">GAPS · max 3 visits</text>
+
+        <!-- spawn: child runs -->
+        <line class="ln" x1="640" y1="222" x2="728" y2="222"/>
+        <text class="m" x="684" y="214" text-anchor="middle">spawns</text>
+        <rect class="box" x="730" y="200" width="120" height="30" rx="4"/>
+        <rect class="box" x="735" y="205" width="120" height="30" rx="4"/>
+        <rect class="box" x="740" y="210" width="120" height="30" rx="4"/>
+        <text x="800" y="229" text-anchor="middle">research-angle</text>
+        <text class="m" x="800" y="258" text-anchor="middle">one run per angle</text>
+
+        <!-- seal: set at plan, checked before write -->
+        <path class="lnd" d="M450 156 H420 V396 H448"/>
+        <text class="m" x="438" y="276" text-anchor="middle" transform="rotate(-90 438 276)">seal checked before write</text>
+
+        <!-- abandoned: reachable from any state -->
+        <text class="m" x="790" y="466" text-anchor="middle">any state</text>
+        <line class="lnd" x1="790" y1="474" x2="790" y2="546"/>
+        <text class="m" x="798" y="514">escalate</text>
+        <rect class="term2" x="730" y="548" width="120" height="44" rx="5"/>
+        <text class="h" x="790" y="575" text-anchor="middle">abandoned</text>
+      </svg>
+    </div>
+    <figcaption>The workflow from the code above, one row per step in the order written. <code>done</code>, or the gate's <code>continue_on</code> answer, moves down one row. Each <code>.jump</code> is a loop on the right, and the two ends at the bottom are implicit. Plum states each run one Dagger call. Blue states are held by the kernel with no Dagger session open: the plan gate waits for its decider, and explore waits for its child items. The dashed line on the left is the seal: write runs only if the plan's digest is unchanged.</figcaption>
+  </figure>
+
+  <h3>The kernel loop</h3>
+<pre><code class="language-go">for run := range store.Due() {
+    st := workflows[run.Workflow].State(run.State)
+    if st.Waiting(run) { continue }           <span class="c">// open gate or running children: no Dagger session held</span>
+    out := runner.Run(st.Step, bundle(run))   <span class="c">// one short call; every model response journaled</span>
+    run.Advance(st.Next(out))                 <span class="c">// the outcome picks a declared transition, or the kernel refuses</span>
+}</code></pre>
+
+  <h3>What this gives you</h3>
+  <ul class="t">
+    <li><b>v1's <code>loom check</code> is Go code reading JSON, with no CUE.</b> It reads the <code>workflow()</code> output and the module's own type schema (<code>Module.introspectionSchemaJson</code> <span class="tag ck">checked</span>). It checks that every outcome has a transition, every terminal state is reachable, every guard names a real enum value, and a gate writes every seal that a state requires.</li>
+    <li><b>Most of ADR 0007 survives.</b> The topology is fixed per version, so the checker and the viewer see every path. Only the instance count varies (<code>spawn ... over</code>), which is the per-item fan-out (<code>each</code>) that v0 couldn't express.</li>
+    <li><b>Written order is only a default.</b> <code>loom.workflow()</code> expands the list into the full transition table, so the checker, the viewer and the journal still see every edge. Two jumps stand in for eight transition rows. Moving a step changes where <code>done</code> goes, so <code>loom check</code> should warn when a reorder reroutes an edge that a jump or a seal depends on.</li>
+    <li><b>Roles are objects, not names.</b> Each role implements Loom's <code>Role</code> interface and is passed to its step, so a wrong or missing role fails Dagger's type check instead of waiting for <code>loom check</code>. The journal and the feedback system still need a stable name for which role ran; the kernel takes it from the type (<code>CriticRole</code>) plus the module digest.</li>
+    <li><b>Versions come from git, not from the code.</b> There is no <code>version</code> argument. A workflow's version is its git tag, and its identity is the commit plus the module digest, which a run pins when it starts. The child workflow is passed as an object, like the roles, so it is pinned with the same commit. Publishing registers the tag in the Catalog once <code>loom check</code> passes.</li>
+  </ul>
+</section>
+
+<section id="generalize">
+  <p class="eyebrow">Generalizing</p>
+  <h2>Rules in the kernel, domain in the package</h2>
+  <p>The kernel enforces five rules that don't depend on the domain. All five come from Osmia. <span class="tag rs">research</span></p>
+  <ol class="t">
+    <li>Code decides <i>when</i>. A model decides only <i>what</i>, inside a turn.</li>
+    <li>Every turn ends with one of the closed outcomes. If a turn goes silent, the kernel continues it or classifies the reply; silence is never an ending.</li>
+    <li>Every decision is a gate with closed answers. A gate is handed to a classifier only above a confidence threshold, and some gates can never be handed off (<code>never_delegate</code>, like Osmia's delivery approval).</li>
+    <li>Context is rebuilt from the record on every turn, and each part records where it came from.</li>
+    <li>Roles have a fixed set of tools and a fixed list of who they can talk to. Budgets (retry counts, and Osmia's loop guard, which pauses work that makes no progress) cap every loop.</li>
+  </ol>
+  <p>A workflow module contains only four things: the topology, the roles, the artifact types and the programs. Each artifact type also declares which of its fields people can rate or correct. <span class="tag pr">proposal</span></p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th></th><th>Software factory</th><th>Deep research</th><th>CVE triage</th></tr></thead>
+      <tbody>
+        <tr><td>Runs</td><td>feature → units (spawned from <code>plan.slices</code>, with dependencies)</td><td>question → angles</td><td>advisory → one exposure check per customer</td></tr>
+        <tr><td>Roles</td><td>chief, architect, committee (3 perspectives), mason</td><td>scoper, researcher, critic, writer</td><td>matcher, assessor</td></tr>
+        <tr><td>Gates</td><td>ratify (seals the spec), unit review, delivery (never handed off)</td><td>plan approval (classifier allowed)</td><td>severity ruling (a person decides when CRITICAL)</td></tr>
+        <tr><td>Programs</td><td><code>dagger check</code> as evidence, land and rebase, sign and push, open the PR</td><td>fetch and dedupe sources, render, publish</td><td>NVD source, SBOM and inventory lookup, update the view</td></tr>
+        <tr><td>Ends with</td><td>a signed PR</td><td>a report plus the raw sources</td><td>a scored advisory on the dashboard</td></tr>
+        <tr><td>Feedback on</td><td>review comments on diff lines; the delivery verdict</td><td>comments on report sections; an overall rating</td><td>severity corrections, each with a reason</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The user profile ("how do I want to be involved") overrides each gate's decider chain and the view a person sees. It can never loosen a <code>never_delegate</code> gate.</p>
+</section>
+
+<section id="build">
+  <p class="eyebrow">Build or reuse</p>
+  <h2>What Dagger provides and what Loom builds</h2>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Loom v1 need</th><th>Dagger provides <span class="tag ck">checked</span></th><th>Loom builds <span class="tag pr">proposal</span></th></tr></thead>
+      <tbody>
+        <tr><td>Tools</td><td>An object's functions become tools (<code>withTools</code>, with <code>except</code> to hide some), or a whole workspace's modules (<code>withWorkspace</code>); <code>withMcpServer</code>; module interfaces (<code>@interface</code> in the Python SDK)</td><td>Standard turn tools (<code>submit</code>, <code>ask</code>, <code>escalate</code>) and tool grants per role</td></tr>
+        <tr><td>Sandbox</td><td>Containers work on snapshot copies of directories, so "agents only get a directory" is the default. Secrets. Model calls run inside the engine, so the API key never enters a tool container</td><td>One engine per project as the trust boundary; egress control at the Substrate actor; a key gateway for harnesses that run inside a container; tool containers run with <code>disableDaggerInDagger</code>, because v1 lets every container call the engine by default</td></tr>
+        <tr><td>Playback</td><td>Immutable Directory values with <code>digest()</code> (Container has none); <code>Changeset</code>; <code>LLM.messages</code> to export a conversation, and <code>withResponse</code> and <code>withToolResult</code> to rebuild one; <code>LLM.step()</code>; <code>LLM.fork(label)</code> to branch it</td><td>A durable journal; snapshots exported to OCI or S3 (the engine cache is not storage); replay and fork; record and replay for external tools</td></tr>
+        <tr><td>Insight</td><td>OpenTelemetry spans for every call and LLM step</td><td>The journal schema, and the run manifest that records each run's slot contents and recall set</td></tr>
+        <tr><td>Context-aware prompts</td><td><code>withSystemPrompt</code>, <code>withoutDefaultSystemPrompt</code>, <code>withPromptFile</code></td><td>Prompt parts in a fixed order, with named project slots (architecture, charter, recall) that roles declare and the platform fills</td></tr>
+        <tr><td>Durable waits</td><td>Nothing durable. The experimental <code>Agent</code> type pauses, resumes and waits only within one session</td><td>The whole kernel</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Rewind after any tool call</h3>
+  <p>From milestone 2, the kernel runs each turn one model response at a time with <code>llm.step()</code>. It journals each response and records the workspace digest after each tool call. That gives rewind after any tool call (task 5b in <code>ai-platform/loom-framework-tasks.md</code>) without a git commit per tool call. Git keeps the history the units wrote on their branches, and digests keep the snapshots, which resolves the conflict noted in task 5c. <span class="tag pr">proposal</span></p>
+
+  <h3>Where data goes</h3>
+  <ul class="t">
+    <li><b>Journal</b> (Postgres in the cluster, SQLite locally): every transition, model response and digest. Playback and the feedback system read it, and the Lab after v1.</li>
+    <li><b>Artifact store</b> (OCI or S3, by digest): directories, reports and raw sources.</li>
+    <li><b>Feedback store:</b> every feedback record exactly as given and never edited, attached to an artifact digest and the part it is about.</li>
+    <li><b>Hearsay:</b> gate verdicts go in as decisions, with who decided recorded, and feedback is condensed into each project's recall set. Large artifacts go in as a document that links to the stored file. Derived data such as code graphs stays out, per the Graphify report. <span class="tag rs">research</span></li>
+  </ul>
+</section>
+
+<section id="prompts">
+  <p class="eyebrow">Context</p>
+  <h2>Prompt parts: context sorted by who supplies it</h2>
+  <p>v0 fixed its prompt layers by kind of content: L0 the system prompt, L1 skills, tools and MCP, L2 the user prompt. v1 sorts context by who supplies it. Each piece is a <b>part</b>. The kernel stamps each part with its source, who exactly supplied it, its authority and its digest, so a part cannot claim a source it did not come from. <span class="tag pr">proposal</span></p>
+
+  <figure>
+    <div class="scroll">
+      <svg class="dg wide" viewBox="0 0 960 190" role="img" aria-label="One model request in render order: the role's tools, then the system prompt made of framework and workflow parts, then user messages made of project, run and executor parts. Parts that change less often come first, so a change invalidates the prompt cache only from that point to the end.">
+        <path class="br" d="M20 40 V32 H140 V40"/>
+        <text class="m" x="80" y="24" text-anchor="middle">tools</text>
+        <path class="br" d="M150 40 V32 H440 V40"/>
+        <text class="m" x="295" y="24" text-anchor="middle">system prompt</text>
+        <path class="br" d="M450 40 V32 H940 V40"/>
+        <text class="m" x="695" y="24" text-anchor="middle">user messages, each tagged with its source</text>
+
+        <rect class="dgb" x="20" y="48" width="120" height="56" rx="5"/>
+        <text class="h" x="80" y="72" text-anchor="middle">Tools</text>
+        <text class="m" x="80" y="90" text-anchor="middle">the role's list</text>
+
+        <rect class="lmb" x="150" y="48" width="140" height="56" rx="5"/>
+        <text class="h" x="220" y="72" text-anchor="middle">Framework</text>
+        <text class="m" x="220" y="90" text-anchor="middle">turn contract</text>
+
+        <rect class="dgb" x="300" y="48" width="140" height="56" rx="5"/>
+        <text class="h" x="370" y="72" text-anchor="middle">Workflow</text>
+        <text class="m" x="370" y="90" text-anchor="middle">role prompt</text>
+
+        <rect class="hsb" x="450" y="48" width="160" height="56" rx="5"/>
+        <text class="h" x="530" y="72" text-anchor="middle">Project</text>
+        <text class="m" x="530" y="90" text-anchor="middle">slots, incl. recall</text>
+
+        <rect class="lmb" x="620" y="48" width="150" height="56" rx="5"/>
+        <text class="h" x="695" y="72" text-anchor="middle">Run</text>
+        <text class="m" x="695" y="90" text-anchor="middle">plan, comments</text>
+
+        <rect class="box" x="780" y="48" width="160" height="56" rx="5"/>
+        <text class="h" x="860" y="72" text-anchor="middle">Executor</text>
+        <text class="m" x="860" y="90" text-anchor="middle">task, steering</text>
+
+        <text class="m" x="80" y="126" text-anchor="middle">per version</text>
+        <text class="m" x="220" y="126" text-anchor="middle">per kernel release</text>
+        <text class="m" x="370" y="126" text-anchor="middle">per version</text>
+        <text class="m" x="530" y="126" text-anchor="middle">when docs change</text>
+        <text class="m" x="695" y="126" text-anchor="middle">per state</text>
+        <text class="m" x="860" y="126" text-anchor="middle">per turn</text>
+
+        <line class="ln" x1="20" y1="148" x2="938" y2="148"/>
+        <text class="m" x="480" y="172" text-anchor="middle">changes more often → a change invalidates the cache from that point to the end</text>
+      </svg>
+    </div>
+    <figcaption>One model request in the order the API renders it. Prompt caching matches from the start, and any changed byte invalidates everything after it, so the parts that change least come first. Blue parts come from the kernel, plum parts from the workflow module, teal from the project's stores, and the executor is a person or an agent such as a chief of staff. Tools belong to the workflow: the project and the executor supply text only.</figcaption>
+  </figure>
+
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Source</th><th>Examples</th><th>Goes in</th><th>Changes</th></tr></thead>
+      <tbody>
+        <tr><td>Framework</td><td>turn contract (end with <code>submit</code>, <code>ask</code> or <code>escalate</code>), the evidence rule</td><td>system</td><td>per kernel release</td></tr>
+        <tr><td>Workflow</td><td>role prompt, skill index</td><td>system</td><td>per workflow version</td></tr>
+        <tr><td>Project</td><td>conventions (constraint), architecture and program design (evidence), recall</td><td>first user message, tagged by source</td><td>when the docs or the recall set change</td></tr>
+        <tr><td>Run</td><td>approved plan, previous assessment, review comments</td><td>user message, tagged</td><td>per state</td></tr>
+        <tr><td>Executor</td><td>task, steering, answers to <code>ask</code></td><td>last user message, with who sent it</td><td>per turn</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>When parts disagree</h3>
+  <ul class="t">
+    <li>Only the framework contract always wins.</li>
+    <li>The workflow decides <i>how</i> the work is done, the project sets <i>constraints</i>, and the executor decides <i>what</i> to do.</li>
+    <li>When two of them conflict, the role does not pick a winner. It ends with <code>ask</code> or <code>escalate</code>.</li>
+    <li>Evidence, such as text inside a document, never counts as an instruction.</li>
+  </ul>
+
+  <h3>Decided and open</h3>
+  <ul class="t">
+    <li><b>Roles declare slots.</b> A role asks for, say, <code>conventions</code> as a constraint and <code>architecture</code> as evidence up to 8k tokens, and the project fills each slot by name. <code>docs/design.md</code> adopted this. The shared list of slot names is still open.</li>
+    <li><b>Dagger places the cache breakpoints, not Loom.</b> <code>LLMTokenUsage</code> reports cached reads and writes <span class="tag ck">checked</span>, so the stepped-turn spike measures them.</li>
+  </ul>
+  <p>Details: <code>docs/research/loom-v1/prompt-parts.md</code>.</p>
+</section>
+
+<section id="feedback">
+  <p class="eyebrow">Feedback</p>
+  <h2>What people say about a result shapes the next run</h2>
+  <p class="lead">People comment on a section of a report, or correct the severity a triage run gave a CVE. The feedback system keeps each reaction attached to the exact part it is about. In v1 it goes back into the context of the project's next runs, which is called recall. After v1, the Lab runs experiments that improve both the workflow and the recall process. <span class="tag pr">proposal</span></p>
+
+  <figure>
+    <div class="scroll">
+      <svg class="dg wide" viewBox="0 0 960 480" role="img" aria-label="A person writes a correction with a reason, attached to one item of an artifact that a run produced. The record is stored as given in the feedback store. In the fast loop, in v1, Hearsay condenses the project's feedback daily into a recall set, which fills the recall slot of the project's next run. After v1, the Lab replays recorded runs to test changes for both loops: a workflow change goes to the workflow's author at a gate and then ships to every project; a change to how recall is built goes to the project owner at a gate.">
+        <rect class="lmb" x="20" y="40" width="150" height="56" rx="5"/>
+        <text class="h" x="95" y="64" text-anchor="middle">Run N</text>
+        <text class="m" x="95" y="82" text-anchor="middle">CVE triage</text>
+        <rect class="box" x="250" y="40" width="190" height="56" rx="5"/>
+        <text class="h" x="345" y="64" text-anchor="middle">Artifact</text>
+        <text class="m" x="345" y="82" text-anchor="middle">advisories · sha256:cd34…</text>
+        <rect class="box" x="520" y="40" width="200" height="56" rx="5"/>
+        <text class="h" x="620" y="64" text-anchor="middle">Feedback record</text>
+        <text class="m" x="620" y="82" text-anchor="middle">correction + reason</text>
+        <rect class="box" x="800" y="40" width="140" height="56" rx="5"/>
+        <text class="h" x="870" y="64" text-anchor="middle">Person</text>
+        <text class="m" x="870" y="82" text-anchor="middle">owner, reviewer</text>
+        <line class="ln" x1="170" y1="68" x2="248" y2="68"/>
+        <text class="m" x="209" y="60" text-anchor="middle">produces</text>
+        <line class="ln" x1="520" y1="68" x2="442" y2="68"/>
+        <text class="m" x="481" y="60" text-anchor="middle">attached</text>
+        <line class="ln" x1="800" y1="68" x2="722" y2="68"/>
+        <text class="m" x="761" y="60" text-anchor="middle">writes</text>
+        <text class="m" x="345" y="116" text-anchor="middle">selector: item CVE-2026-1234, field severity</text>
+
+        <text class="h hh" x="20" y="184">Fast loop</text>
+        <text class="m" x="20" y="202">v1 · this project</text>
+        <text class="h" x="790" y="184">Slow loop</text>
+        <text class="m" x="790" y="202">after v1 · every project</text>
+
+        <rect class="hsb" x="250" y="160" width="190" height="56" rx="5"/>
+        <text class="h" x="345" y="184" text-anchor="middle">Hearsay</text>
+        <text class="m" x="345" y="202" text-anchor="middle">condenses daily</text>
+        <rect class="box" x="520" y="160" width="200" height="56" rx="5"/>
+        <text class="h" x="620" y="184" text-anchor="middle">Feedback store</text>
+        <text class="m" x="620" y="202" text-anchor="middle">as given, by digest</text>
+        <line class="ln" x1="620" y1="96" x2="620" y2="158"/>
+        <text class="m" x="628" y="132">stored</text>
+        <line class="ln" x1="520" y1="188" x2="442" y2="188"/>
+        <text class="m" x="481" y="180" text-anchor="middle">recall</text>
+
+        <rect class="lmb" x="20" y="280" width="150" height="56" rx="5"/>
+        <text class="h" x="95" y="304" text-anchor="middle">Run N+1</text>
+        <text class="m" x="95" y="322" text-anchor="middle">same project</text>
+        <rect class="hsb" x="250" y="280" width="190" height="56" rx="5"/>
+        <text class="h" x="345" y="304" text-anchor="middle">Recall set</text>
+        <text class="m" x="345" y="322" text-anchor="middle">digest in the manifest</text>
+        <rect class="term2" x="520" y="280" width="200" height="56" rx="5"/>
+        <text class="h" x="620" y="304" text-anchor="middle">Lab</text>
+        <text class="m" x="620" y="322" text-anchor="middle">after v1 · both loops</text>
+        <rect class="lmb" x="790" y="280" width="150" height="56" rx="5"/>
+        <text class="h" x="865" y="304" text-anchor="middle">Author gate</text>
+        <text class="m" x="865" y="322" text-anchor="middle">workflow's author</text>
+        <line class="ln" x1="345" y1="216" x2="345" y2="278"/>
+        <text class="m" x="353" y="252">rebuilds</text>
+        <line class="ln" x1="250" y1="308" x2="172" y2="308"/>
+        <text class="m" x="211" y="300" text-anchor="middle">fills slot</text>
+        <line class="lnd" x1="620" y1="216" x2="620" y2="278"/>
+        <text class="m" x="628" y="252">replays and scores</text>
+        <line class="lnd" x1="720" y1="308" x2="788" y2="308"/>
+        <text class="m" x="754" y="300" text-anchor="middle">workflow</text>
+
+        <rect class="lmb" x="250" y="400" width="190" height="56" rx="5"/>
+        <text class="h" x="345" y="424" text-anchor="middle">Owner gate</text>
+        <text class="m" x="345" y="442" text-anchor="middle">project owner</text>
+        <rect class="dgb" x="790" y="400" width="150" height="56" rx="5"/>
+        <text class="h" x="865" y="424" text-anchor="middle">Workflow v+1</text>
+        <text class="m" x="865" y="442" text-anchor="middle">every project</text>
+        <path class="lnd" d="M620 336 V428 H442"/>
+        <text class="m" x="531" y="420" text-anchor="middle">recall change</text>
+        <line class="lnd" x1="345" y1="400" x2="345" y2="338"/>
+        <text class="m" x="353" y="374">new recall rules</text>
+        <line class="lnd" x1="865" y1="336" x2="865" y2="398"/>
+        <text class="m" x="873" y="372">ships</text>
+      </svg>
+    </div>
+    <figcaption>One correction, followed through both loops. The record stays attached to one field of one item in an artifact that never changes, so it cannot drift. The fast loop (left, solid) reaches this project's next run within a day. After v1, the Lab (dashed) replays recorded runs to test changes for both loops: a workflow change goes to the workflow's author and then ships to every project, and a change to how recall is built goes to the project owner. A recall statement that shows up in several projects is probably a defect, and becomes a proposal for the slow loop.</figcaption>
+  </figure>
+
+  <h3>Why recall comes first</h3>
+  <div class="cols">
+    <div>
+      <h4>Recall can</h4>
+      <p>Take effect on the next run, with no Lab and no new version. Carry a project's taste, systems and tolerance for risk, which is what most feedback is about.</p>
+    </div>
+    <div>
+      <h4>Recall cannot</h4>
+      <p>Fix structure: a missing step, a wrong tool, a budget that is too small. A defect in a shared workflow is relearned in every project. And "more useful" is a hypothesis, which milestone 4 tests with a blind comparison.</p>
+    </div>
+  </div>
+
+  <h3>Four types, and a reason for every disagreement</h3>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Type</th><th>Example</th><th>Reason required</th></tr></thead>
+      <tbody>
+        <tr><td>Verdict</td><td>approve or revise at a gate</td><td>when the answer sends the work back</td></tr>
+        <tr><td>Rating</td><td>a report rated 4 of 5; a severity rated "too high"</td><td>when the rating disagrees</td></tr>
+        <tr><td>Correction</td><td>"severity should be MEDIUM"</td><td>always</td></tr>
+        <tr><td>Comment</td><td>"the pricing section is the most useful part"</td><td>the comment is its own reason</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul class="t">
+    <li><b>Agreeing takes one click, disagreeing takes a reason.</b> The reason is what tells a defect ("we don't run that module") apart from a preference ("we treat this vendor as low risk").</li>
+    <li><b>The workflow declares what can be rated.</b> Each artifact type names its ratable and correctable fields, their scale, and the key that identifies an item, such as a CVE id. Free comments are allowed on any part.</li>
+    <li><b>Selectors follow the W3C Web Annotation model:</b> the whole artifact, quoted text, a section, plus a JSON path for structured artifacts and a file and line range for directories.</li>
+    <li><b>Every record leads back to its cause.</b> Through the journal, it reaches the step that produced the part, and that step's role, prompt parts, model and tools.</li>
+  </ul>
+
+  <h3>How often each loop runs</h3>
+  <p>Estimates from assumed volumes, not measurements: 10 research runs a week, and 2 to 5 severity corrections a day.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th></th><th>Recall (fast loop, v1)</th><th>Workflow improvement (slow loop, after v1)</th></tr></thead>
+      <tbody>
+        <tr><td>Changes</td><td>rebuilt about daily, so about 5 times a week</td><td>a new version every 1 to 4 weeks</td></tr>
+        <tr><td>Applies to</td><td>every run in that project</td><td>every run in every project on that version</td></tr>
+        <tr><td>Approved by</td><td>no one per change; precedence rules and a token budget limit it</td><td>the workflow's author, at a gate</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Recall is rebuilt in batches, not on every record, so runs within a day stay comparable and the prompt cache keeps working. People can see every recall statement, and the feedback behind it, and delete it. Details: <code>docs/research/loom-v1/feedback.md</code>.</p>
+  <h3>The Lab, after v1</h3>
+  <p>The Lab is the experiment engine both loops use. It replays recorded runs with changes and scores the results against the feedback store.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Area</th><th>What an experiment changes</th><th>Who approves the winner</th></tr></thead>
+      <tbody>
+        <tr><td>Workflow</td><td>prompts, models, tools, budgets, topology</td><td>the workflow's author, at a gate</td></tr>
+        <tr><td>Recall</td><td>which feedback becomes a statement, its wording, the slot's token budget, how often the set is rebuilt, which roles receive it</td><td>the project owner</td></tr>
+        <tr><td>Context</td><td>the contents of project slots, the order parts are assembled in</td><td>the project owner</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul class="t">
+    <li><b>From the start, N times.</b> Measures the whole effect of a change. Model output varies, so one replay per variant proves nothing.</li>
+    <li><b>Fork at a step and resume.</b> Reuses the recorded run up to a step, changes its context and runs the rest. It costs less and isolates one change. Forking inside a turn needs a saved conversation to be loaded again, which is unsolved.</li>
+    <li><b>Several changes at once.</b> Four on/off changes make 16 variants; 5 repeats on 20 runs is 1,600 runs. Experiments test a subset of combinations or drop losers early, within a cost budget.</li>
+    <li><b>Replays never act on the outside world.</b> Programs declare side effects and are stubbed or served from recorded results. This and fork-and-resume belong in milestone 2's playback.</li>
+  </ul>
+</section>
+
+<section id="mvp">
+  <p class="eyebrow">MVP</p>
+  <h2>The MVP in seven steps, about 7.5 days</h2>
+  <p class="lead">The MVP has two "done when" criteria with very different risk. Surviving an overnight wait is close to free by design, because no Dagger session is open during a gate. Beating one coding-agent prompt is where the MVP can fail. So the plan fixes the shape cheaply, spends most of its time making the workflow good, and stops the kernel work if the workflow cannot pass. <span class="tag pr">proposal</span></p>
+  <div class="cols">
+    <div>
+      <h4>Decide · 1.5 days</h4>
+      <ol class="t">
+        <li><b>Set the bar</b> (½ day): questions, baseline reports, the blind judging method and the pass mark</li>
+        <li><b>Design</b> (1 day): principles, architecture, test strategy and program design, in one review</li>
+      </ol>
+    </div>
+    <div>
+      <h4>Build · 4.5 days</h4>
+      <ol class="t" start="3">
+        <li><b>Scaffold</b> (1 day): every piece wired end to end with stubs</li>
+        <li><b>Make the workflow good</b> (2 days): replace one stub at a time, and stop if the reports can't reach the pass mark</li>
+        <li><b>Finish the kernel</b> (1.5 days): journal, artifacts, budgets, failure paths and the crash rule</li>
+      </ol>
+    </div>
+    <div>
+      <h4>Prove · 1.5 days</h4>
+      <ol class="t" start="6">
+        <li><b>Restart test</b> (½ day): scripted, then once for real overnight</li>
+        <li><b>Evaluation</b> (1 day): the question set, judged blind</li>
+      </ol>
+    </div>
+  </div>
+  <p>The design step follows Dex Horthy's planning layers, scaled to a medium task: one review of about four pages, then slices of 100 to 200 lines that the owner reads before the next one starts. The MVP's deep research is smaller than the workflow in the code above: it has no explore spawn and no assess loop, and the angles run in parallel inside one research step.</p>
+
+  <h3>Test strategy</h3>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Level</th><th>What it covers in the MVP</th><th>When it runs</th></tr></thead>
+      <tbody>
+        <tr><td>Unit</td><td>The kernel's decisions: checking the topology, the transition function, parsing step results. In Python: turning model output into a plan, or <code>invalid</code>.</td><td>every change, in seconds</td></tr>
+        <tr><td>Integration</td><td>Each boundary once: the kernel calling <code>dagger api call</code> on a stub module, a real SQLite file, bad output becoming <code>invalid</code></td><td>every commit, about a minute</td></tr>
+        <tr><td>End to end</td><td>Only the restart criterion, against the stub module</td><td>before a step is called done, and at the end</td></tr>
+        <tr><td>Not a test</td><td>Report quality. It is judged in the evaluation, never asserted in tests.</td><td>steps 4 and 7</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Cut from the MVP</h3>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Cut</th><th>Use instead</th><th>Comes back in</th></tr></thead>
+      <tbody>
+        <tr><td>The <code>loom.workflow()</code> builder, the <code>Role</code> interface, the Loom core module</td><td>Hand-written topology JSON from <code>workflow()</code></td><td>Milestone 2</td></tr>
+        <tr><td><code>spawn</code> and child runs</td><td>Parallel model calls inside <code>research</code></td><td>Milestone 2</td></tr>
+        <tr><td>The assess loop, seals, classifier deciders</td><td>The plan gate, answered by a person</td><td>Milestone 2</td></tr>
+        <tr><td>The stepped turn and playback</td><td><code>messages</code> and <code>token_usage</code> journaled after each turn</td><td>Milestone 2</td></tr>
+        <tr><td>Project slots, Hearsay, the Catalog, versioning</td><td>The module directory's digest, recorded with each run</td><td>Milestones 3 to 5</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Details: <code>docs/mvp.md</code>.</p>
+</section>
+
+<section id="risks">
+  <p class="eyebrow">Open</p>
+  <h2>Risks and open decisions</h2>
+  <div class="note">
+    <p><b>Dagger's agent loop is unproven.</b> The research found no evidence on how it compares with established harnesses, while v0's Pi runner passed its probe with real models (6 of 6 runs green, zero submit retries). v1 runs every role on Dagger's loop and keeps the step envelope runner-neutral, so Pi can be added later as a second runner, in a container behind the same <code>dagger api call</code>, with no kernel change. Building it is an extremely low priority. It is revisited only if the software factory's builder does clearly worse than v0's Pi numbers in milestone 2. Design: <code>runners.md</code>.</p>
+  </div>
+  <div class="note">
+    <p><b>Keeping a conversation across a long wait is untested.</b> Dagger v1 can export a conversation (<code>LLM.messages</code>) and rebuild one from stored data (<code>withPrompt</code>, <code>withResponse</code>, <code>withToolResult</code>) <span class="tag ck">checked</span>, so the kernel can keep the messages in its journal and rebuild the conversation after a wait. Nobody has tested whether a rebuilt conversation behaves like the original: tool call ids, reasoning blocks and prompt cache hits. The MVP avoids the problem, because every step starts from fresh context. Osmia's mason, which keeps one conversation across an <code>ask</code>, is the first role that needs it.</p>
+  </div>
+  <div class="note">
+    <p><b>Network policy per role isn't available.</b> <code>withExec</code> has no flag to turn off networking <span class="tag ck">checked</span>, and the Substrate gateway can't tell workflows apart inside one engine <span class="tag rs">research</span>. Osmia's "web access is a separate permission" can therefore only be enforced through which tools a role gets, unless web-reading roles get their own engine. v1 also lets every container call the Dagger engine by default <span class="tag ck">checked</span>, so tool containers must turn that off with <code>disableDaggerInDagger</code>.</p>
+  </div>
+  <div class="note">
+    <p><b>Don't build the generic layer from one example.</b> v0's glossary reached about 70 terms with only coding workflows as real users. Milestone 2 puts the software factory and deep research on the same kernel. Promote something to a primitive only when both workflows need it.</p>
+  </div>
+  <div class="note">
+    <p><b>Feedback can teach the wrong lesson.</b> If people always say a severity is too high, a workflow tuned on their feedback learns to rate too low. Where the real outcome becomes known later (was the CVE exploited, did it affect us), score against the outcome. Recall can also pile up into contradictory instructions; the daily rebuild, the slot's token budget and deleting by hand keep it in check.</p>
+  </div>
+
+  <h3>Open decisions</h3>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Decision</th><th>Needed by</th><th>Recommendation</th><th>Details in</th></tr></thead>
+      <tbody>
+        <tr><td>Judging method and pass mark</td><td>MVP step 1</td><td>Blind pairwise; at least 7 wins of 10, none lost on wrong facts</td><td><code>docs/mvp.md</code></td></tr>
+        <tr><td>How the kernel calls Dagger</td><td>MVP step 2</td><td><code>dagger api call</code> as a subprocess</td><td><code>docs/mvp.md</code></td></tr>
+        <tr><td>A step running when the kernel dies</td><td>MVP step 2</td><td>Run it again from its recorded inputs. v0's ADR 0014 removed resume because of worktree state, which MVP steps don't have</td><td><code>docs/mvp.md</code></td></tr>
+        <tr><td>Web search API</td><td>MVP step 2</td><td>The owner's choice; it sits behind one function</td><td><code>docs/mvp.md</code></td></tr>
+        <tr><td>Shared list of slot names</td><td>Milestone 3</td><td>About six names for the owner to trim</td><td><code>prompt-parts.md</code></td></tr>
+        <tr><td>Recall per project or per person</td><td>Milestone 4</td><td>Open; profiles are a candidate home for personal preferences</td><td><code>feedback.md</code></td></tr>
+        <tr><td>Who may delete a recall statement</td><td>Milestone 4</td><td>Open</td><td><code>feedback.md</code></td></tr>
+        <tr><td>Git or OCI to distribute workflows</td><td>Milestone 5</td><td>Git, with the platform mirroring repositories; the Catalog pins commits. Dagger loads modules from git, local paths or directories, not OCI <span class="tag ck">checked</span></td><td>this page</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="spikes">
+  <p class="eyebrow">Next</p>
+  <h2>Spikes, placed on the roadmap</h2>
+  <p>Each spike runs just before the milestone that depends on it. The earlier thin-slice spike is now MVP step 3, the scaffold.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Spike</th><th>What it settles</th><th>Before</th><th>Estimate</th></tr></thead>
+      <tbody>
+        <tr><td>Typed outputs</td><td>How a step gets structured output from the model reliably, now that v1 removed <code>Env</code> and its typed outputs: a <code>submit</code> tool with typed arguments, or JSON text plus validation</td><td>MVP step 2</td><td class="num">2 hours</td></tr>
+        <tr><td>Stepped turn</td><td>A kernel-driven <code>llm.step()</code> loop that journals every response, records a digest after every tool call, and measures cache reads per step</td><td>Milestone 2</td><td class="num">1 day</td></tr>
+        <tr><td>Conversation across a wait</td><td>Whether a conversation rebuilt from journaled <code>messages</code> (<code>withResponse</code>, <code>withToolResult</code>) continues like the original after an engine restart, and keeps its prompt cache hits. The Lab needs the same to fork inside a turn</td><td>Milestone 2</td><td class="num">2 hours</td></tr>
+        <tr><td>Tools module as an object</td><td>Whether <code>withTools</code> accepts an object from the role's own module, or needs a tools module loaded with <code>current_module().source().directory(...).as_module()</code></td><td>Milestone 2</td><td class="num">1 hour</td></tr>
+        <tr><td>Engine in Substrate</td><td>A privileged Dagger engine starts inside a Substrate actor, on gVisor and on a microVM. Open question 1 in the Substrate report</td><td>Milestone 3</td><td class="num">1 day</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="next">
+    <p><b>Next step:</b> MVP step 1. Write down 5 to 10 real research questions, run each through one coding-agent prompt, and fix the judging method and the pass mark before seeing any results (<code>docs/mvp.md</code>).</p>
+  </div>
+</section>
+
+<footer>
+  <h4>Source of truth</h4>
+  <p>This page summarises these documents. When they disagree with it, the Markdown wins.</p>
+  <ul>
+    <li><code>docs/design.md</code>: problem, roadmap, core concepts and components</li>
+    <li><code>docs/mvp.md</code>: the MVP's order of work</li>
+    <li><code>docs/research/loom-v1/prompt-parts.md</code>: prompt parts and slots</li>
+    <li><code>docs/research/loom-v1/feedback.md</code>: the feedback system</li>
+    <li><code>docs/research/loom-v1/runners.md</code>: Pi as a second runner (extremely low priority)</li>
+  </ul>
+  <h4>Read for this report</h4>
+  <ul>
+    <li><code>ai-platform/research/dagger-container-use/report.md</code> and <code>ai-platform/research/dagger-substrate-sandboxing/report.md</code></li>
+    <li><code>ai-platform/research/osmia-hearsay-architecture/report.html</code> and the Graphify report summary</li>
+    <li><code>ai-platform/dagger-agent/</code>, migrated to Dagger v1.0.0-beta.27, and the GraphQL schema at that tag, used for every <span class="tag ck">checked</span> claim (re-checked 2026-11-17)</li>
+    <li>loom-framework-v0: <code>GLOSSARY.md</code>, ADRs 0008, 0010 and 0011, <code>docs/redesign-rev3/</code>, the flow-languages research</li>
+    <li><code>docs/design.md</code>, <code>IDEA.md</code>, and <code>ai-platform/loom-framework-tasks.md</code> for the replay, run manifest and autonomy needs</li>
+    <li><code>ai-platform/research/dex-horthy-four-layers.md</code> for the MVP's design step</li>
+  </ul>
+  <h4>Not read or not verified</h4>
+  <ul>
+    <li><code>ai-platform/loom-platform-tasks.md</code> was left out on purpose: it is V0 material and may change.</li>
+    <li>No code was written or run. Every estimate is a guess.</li>
+    <li>Dagger's current documentation was not read; the SDK shows which calls exist, not how well they behave.</li>
+  </ul>
+</footer>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+if (window.hljs) { hljs.configure({ ignoreUnescapedHTML: true }); hljs.highlightAll(); }
+</script>

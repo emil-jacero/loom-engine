@@ -1,17 +1,17 @@
 # MVP evaluation questions
 
-Status: draft, 2026-11-18. MVP step 1 in `LOOM-v1-MVP-work.md`. Fix this list, `judging.md` and the pass mark before any workflow report exists.
+Status: draft, 2026-11-18. MVP step 1 in `docs/mvp.md`. Fix this list, `judging.md` and the pass mark before any workflow report exists.
 
 Each question has a deep-research report. It is a **reference for checking facts**, not the baseline. The baseline is one plain `claude -p` prompt per question, saved in `baseline/`.
 
 | # | Type | Question | Fact-check reference |
 |---|---|---|---|
-| 1 | Choose between options | Temporal, Restate, DBOS or a hand-written SQLite journal for a small Go workflow kernel: what does each cost to self-host, and what does it lock us into? Compare the options, then critique them against our design, with YAGNI as a core principle. | `research/durable-kernel-options/report.md` |
-| 2 | Survey a field | How do teams evaluate changes to LLM prompts and workflows offline, and how many runs does a result need before it can be trusted? How do systems like Langfuse work, and why would we build this ourselves? | `research/llm-workflow-evaluation/report.md` |
-| 3 | How something works | How do Hypothesis, Google Docs and GitHub anchor comments to part of a document, and what happens when the document changes? Include all prior art. | `research/comment-anchoring-prior-art/report.md` |
-| 4 | Fit to your setting | How do existing open-source projects and commercial products score CVE severity for a specific deployment (reachability, EPSS, VEX), how accurate are they, and how do they use AI? Look closely at OpenSSF's work. | `research/contextual-cve-scoring/report.md` |
-| 5 | One you already know well | How does prompt caching work at Anthropic, OpenAI and Google, and what invalidates the cache? | `research/llm-prompt-caching/report.md` |
-| 6 | Survey a field | How should a platform collect and store data efficiently, and use the right data at the right time? What should be kept raw, what distilled, and what presented? | `research/data-collection-and-recall/report.md` |
+| 1 | Choose between options | Temporal, Restate, DBOS or a hand-written SQLite journal for a small Go workflow kernel: what does each cost to self-host, and what does it lock us into? Compare the options, then critique them against our design, with YAGNI as a core principle. | `docs/research/durable-kernel-options/report.md` |
+| 2 | Survey a field | How do teams evaluate changes to LLM prompts and workflows offline, and how many runs does a result need before it can be trusted? How do systems like Langfuse work, and why would we build this ourselves? | `ai-platform/research/llm-workflow-evaluation/report.md` |
+| 3 | How something works | How do Hypothesis, Google Docs and GitHub anchor comments to part of a document, and what happens when the document changes? Include all prior art. | `ai-platform/research/comment-anchoring-prior-art/report.md` |
+| 4 | Fit to your setting | How do existing open-source projects and commercial products score CVE severity for a specific deployment (reachability, EPSS, VEX), how accurate are they, and how do they use AI? Look closely at OpenSSF's work. | `ai-platform/research/contextual-cve-scoring/report.md` |
+| 5 | One you already know well | How does prompt caching work at Anthropic, OpenAI and Google, and what invalidates the cache? | `ai-platform/research/llm-prompt-caching/report.md` |
+| 6 | Survey a field | How should a platform collect and store data efficiently, and use the right data at the right time? What should be kept raw, what distilled, and what presented? | `ai-platform/research/data-collection-and-recall/report.md` |
 
 ## Open before the set is fixed
 
