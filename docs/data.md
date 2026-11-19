@@ -71,7 +71,7 @@ The loop that gathers and distils design ends in git, not in a database.
 ## Roadmap placement (proposed)
 
 - **MVP:** nothing new. Reports and raw sources are already stored by digest, and the journal records when each report was made.
-- **Milestone 2:** the architecture slot, filled from git by section, and the version-pinned docs tool. The software factory needs both.
+- **Milestone 3:** the architecture slot, filled from git by section, and the version-pinned docs tool. The software factory needs both.
 - **Milestone 4:** the Library, alongside Hearsay.
 
 ## Decisions

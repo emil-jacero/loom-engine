@@ -7,7 +7,7 @@ Coding agents (Claude Code, Codex, etc.) make one person more productive at free
 1. **Routine work has no structure.** Every run of a routine task (issue triage, deep research, a feature from plan to PR) starts from a blank prompt. Nothing fixes the steps, the checks, or what a good result looks like.
 2. **Nothing improves the loop.** What a person says about a result is lost, so the next run makes the same mistake. Runs are not recorded in a form that can be compared, replayed or scored, so a workflow cannot get measurably better over time.
 3. **Work outlives a session.** Real work waits: for a person to approve a plan, for twelve sub-tasks to finish, for a CI run. An agent session cannot wait two days, and it does not survive a restart.
-4. **Everyone gets the same involvement.** A team decides together, and each person wants a different part in the work. In a software factory, one person only wants to plan and approve the plan, a colleague wants to review each vertical slice the factory builds, and a third wants to write the scaffold that the agents then fill in. Coding agents and software factories fix this for everyone: a person watches the session or reviews the final pull request. The competitor research found no product that lets each person choose (`ai-platform/research/agent-workflow-platforms/report.md`).
+4. **Everyone gets the same involvement.** A team decides together, and each person wants a different part in the work. In a software factory, one person only wants to plan and approve the plan, a colleague wants to review each vertical slice the factory builds, and a third wants to write the scaffold that the agents then fill in. Coding agents and software factories fix this for everyone: a person watches the session or reviews the final pull request. No product in the competitor research lets each person choose, but the research did not search for this directly (`ai-platform/research/agent-workflow-platforms/report.md`).
 5. **The data leaves.** Chat history, reports and decisions stay with the vendor. A team that wants to keep its data and run the system itself cannot.
 6. **Every step pays frontier prices.** A coding agent runs every step on one frontier model, and those models keep getting more capable and more expensive. Most steps in routine work do not need one: classifying an issue, extracting fields, summarising a source. Narrow open-source models now do this work well at a fraction of the cost, but a coding agent cannot tell which steps they could take over.
 
@@ -41,14 +41,28 @@ Shows that the kernel works and that a structured workflow beats free-form promp
 - One workflow, deep research: scope the question, a plan gate, research the angles in parallel inside one step, write the report. A revised plan loops back to scope.
 - One person answers the gate from the command line.
 - Every step ends in one of the closed outcomes, and budgets cap every model call and the revise loop.
-- The topology is written by hand as JSON. The workflow builder comes in milestone 2.
+- The topology is written by hand as JSON. The workflow builder comes in milestone 3.
 - The journal records every transition and model response. The report and its raw sources are stored by digest in a local directory.
 
-**Done when** a run waits overnight at the plan gate, survives a restart of the kernel and the Dagger engine, and finishes. On 5 to 10 real questions, its reports also beat what one coding-agent prompt produces, judged blind against a pass mark set before the first run.
+**Done when** a run waits overnight at the plan gate, survives a restart of the kernel and the Dagger engine, and finishes. On 5 to 10 real questions, its reports also beat what one coding-agent prompt produces, judged blind against a pass mark set before the first run. The pass mark is strict enough that a workflow no better than the prompt would meet it less than 1 time in 20: 9 wins of 10, or 6 of 6. The reports are also compared with an existing deep-research harness, because one prompt is a weak opponent. Which harness, and what that comparison has to show, is open in `eval/questions.md`.
 
 The order of work is in `docs/mvp.md`.
 
-### 2. Second workflow
+### 2. Feedback
+
+Shows that what people say about a result makes the next run better. It comes straight after the MVP because it is the claim most likely to fail, and it needs only the deep-research workflow on one machine.
+
+- The feedback system, from the command line: a person comments on, rates and corrects an artifact, or one part of it (a line, a section, an item). Agreeing takes one command; disagreeing takes a reason.
+- Each workflow declares, per artifact type, which fields can be rated or corrected.
+- The feedback store keeps every record exactly as given.
+- Recall: a small model condenses the project's feedback into a recall set, rebuilt at most daily. Roles receive it through a declared slot, and the person can see and delete what it says. Hearsay takes over the condensing in milestone 4.
+- The run manifest records which recall set and which slot contents each run used.
+
+**Done when** a comment on one run's report changes the next report, and on 5 to 10 questions, runs with recall beat runs without it in a blind comparison. Its pass mark is set before the first run and is as strict as the MVP's.
+
+The blind comparison is the first Lab experiment, run by hand. The design is in `docs/research/loom-v1/feedback.md`.
+
+### 3. Second workflow
 
 Shows that the kernel is general.
 
@@ -58,22 +72,14 @@ Shows that the kernel is general.
 - Playback rewinds the workspace to any tool call, and can fork a run at a step and resume it with changed inputs.
 - Programs declare side effects, and calls to external tools are recorded, so a replay never acts on the outside world.
 - Workflows declare optional gates and steps a person can take over. Locally, the one person picks them when starting a run.
+- The software factory declares its feedback fields, so a correction to a plan or a slice reaches its next run through recall.
 
 **Done when** both workflows run on one kernel that contains no code specific to either, and one person runs the software factory at two levels of involvement (approve the plan only, and also review each vertical slice) without changing the workflow.
 
-### 3. Feedback
+Two measurements are taken as well. Neither has to come out one way, but both have to exist:
 
-Shows that what people say about a result makes the next run better. It comes before Teams because it is the claim most likely to fail, and one person can test it on one machine.
-
-- The feedback system, from the command line: a person comments on, rates and corrects an artifact, or one part of it (a line, a section, an item). Agreeing takes one command; disagreeing takes a reason.
-- Each workflow declares, per artifact type, which fields can be rated or corrected.
-- The feedback store keeps every record exactly as given.
-- Recall: a small model condenses the project's feedback into a recall set, rebuilt at most daily. Roles receive it through a declared slot, and the person can see and delete what it says. Hearsay takes over the condensing in milestone 4.
-- The run manifest records which recall set and which slot contents each run used.
-
-**Done when** a comment on one run's report changes the next report, and on 5 to 10 questions, runs with recall beat runs without it in a blind comparison.
-
-The blind comparison is the first Lab experiment, run by hand. The design is in `docs/research/loom-v1/feedback.md`.
+1. **Cost:** one routine step of a recorded run is forked onto a small open model, and its results are scored blind against the original. This is the first test of problem 6.
+2. **Agent loop:** the software factory's builder role, on Dagger's agent loop, and a coding-agent harness (Claude Code or Codex) fix the same seeded bug. People will compare the software factory with those harnesses. What follows from the result is in `docs/research/loom-v1/runners.md`.
 
 ### 4. Teams
 
@@ -170,6 +176,21 @@ The component in the cluster that runs loom-engine for many projects, collects t
 The frontend rendering engine. It is separate so that future products can build on loom-platform and loom-frontend and reuse both.
 
 It renders runs (state, journal, playback), the gate cards a person answers and the steps they have taken over, feedback next to the part of an artifact it is about, the catalog, and views. An agent or a program fills a view by picking a template and a slot from the ones it is granted; it never arranges the layout.
+
+## Risks
+
+Found by comparing this design with the competition (`ai-platform/research/agent-workflow-platforms/report.md`), 2026-11-19. Each one lists what reduces it.
+
+1. **The scope is larger than one builder.** v1 is three workflows, a platform on Kubernetes, a sandbox per run, Hearsay, a frontend and views. `docs/mvp.md` estimates 7.5 days for milestone 1 alone. What no rival offers (role-routed gates in a free edition, feedback that changes the next run, involvement per person) is also what a funded team can add in a quarter.
+   - *Reduces it:* build first what no rival has, and borrow the rest (traces, cost tracking, sandbox isolation). Proposed, not yet in the roadmap: inside milestone 4, build role-routed gates and profiles first and show them to a second team before the sandboxes and Hearsay.
+2. **Coding agents are gaining what Loom offers.** Problems 1, 2 and 6 are weaker than when they were written. Claude Code, for one, now has scripted multi-agent workflows, scheduled runs, memory kept from corrections and a model per sub-agent. The competitor research did not cover these features. Problems 3, 4 and 5 still hold.
+   - *Reduces it:* research this group next. Lead with what a coding agent's vendor is least likely to offer: gates shared by a team, self-hosting, and improvement measured on recorded runs.
+3. **Feedback may not improve the next run, or the test may not show it.** It is the claim that matters most and has the least evidence. With 5 to 10 questions, a blind comparison detects only a large effect.
+   - *Reduces it:* milestone 2 tests it straight after the MVP, against a pass mark set before the first run. If it fails, Loom's case rests on gates, involvement and self-hosting.
+4. **Nobody but the owner has asked for involvement levels.** That no rival offers them can mean nobody built them, or that nobody wants them.
+   - *Reduces it:* ask two or three teams before milestone 4 builds profiles. Milestone 3 already tests the mechanism with one person.
+5. **Loom depends on Dagger features that are in beta or untested.** Dagger v1 is a beta (`docs/mvp.md`, "Known weak spots"). Nobody has compared its agent loop with an established harness. Milestone 4 assumes a self-hosted remote cache, and an engine that can be stopped and restored with its run. No research in `docs/` covers either.
+   - *Reduces it:* milestone 3 compares the agent loop with a coding-agent harness, and the step envelope stays runner-neutral (`docs/research/loom-v1/runners.md`). Test the cache and the engine restore in a spike before milestone 4 starts.
 
 ## Open questions
 

@@ -15,6 +15,7 @@ Each question has a deep-research report. It is a **reference for checking facts
 
 ## Open before the set is fixed
 
-1. **The pass mark assumes 10 questions** ("at least 7 of 10"). Either add 4 more questions or change it to a ratio, such as at least 70% wins and no losses on wrong facts.
+1. **The pass mark was "at least 7 of 10".** A workflow no better than the baseline meets that by chance 17% of the time. Use at least 9 of 10 (1%). With the six questions above it is 6 of 6 (2%), because 5 of 6 is met by chance 11% of the time. A tie counts as no win, and the workflow loses none on wrong facts. Either add 4 more questions or accept 6 of 6.
 2. **The owner has read every reference report.** That makes fact-checking stricter but means the owner is not a blind reader of the topic. Record this in `judging.md`.
 3. **Questions 1 to 4 and 6 are partly about Loom itself.** The MVP's tools are web search and fetch only, so neither the workflow nor the baseline can read the Loom design docs. Either drop the Loom-specific parts of the wording, or paste the relevant design text into the question for both runs.
+4. **The second baseline is not chosen.** One `claude -p` prompt is a weak opponent, so the reports are also compared with an existing deep-research harness. Open: which harness, and what the comparison has to show. One constraint: the reference reports above were written by a deep-research harness in Claude Code. The same harness as a baseline would agree with its own answer key, and the owner has read its reports.

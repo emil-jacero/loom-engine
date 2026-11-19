@@ -27,7 +27,7 @@ What recall cannot do:
 
 - **It cannot fix structure.** A missing step, a wrong tool or a budget that is too small needs a new workflow version.
 - **A defect in a shared workflow is relearned in every project.** Each project has to hit it and comment on it first, and each one carries its own patch in context.
-- **"More useful" is still a hypothesis.** Milestone 3 tests it: in a blind comparison, runs with recall have to beat runs without it.
+- **"More useful" is still a hypothesis.** Milestone 2 tests it: in a blind comparison, runs with recall have to beat runs without it.
 
 ## The feedback record
 
@@ -127,11 +127,11 @@ A replayed `publish` step, pull request or message would reach real people. Prog
 
 ### What v1 must get right so the Lab works later
 
-1. **Playback becomes fork and resume** (milestone 2), not only re-running one step.
-2. **Programs declare side effects, and external tool calls are recorded** (milestone 2).
-3. **The run manifest records every input that can vary,** including slot contents and the recall set's digest (milestone 3).
+1. **Playback becomes fork and resume** (milestone 3), not only re-running one step.
+2. **Programs declare side effects, and external tool calls are recorded** (milestone 3).
+3. **The run manifest records every input that can vary,** including slot contents and the recall set's digest (milestone 2).
 
-Milestone 3's blind comparison of runs with and without recall is the first Lab experiment, run by hand.
+Milestone 2's blind comparison of runs with and without recall is the first Lab experiment, run by hand.
 
 ### Shipping a workflow change
 

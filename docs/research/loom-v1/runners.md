@@ -16,7 +16,7 @@ The report lists the risk "Dagger's agent loop is unproven". The research found 
   - artifacts, including the changed workspace, are referenced by digest.
 - **No kernel code branches on the runner,** the same rule as "the kernel knows no workflow".
 
-**When to revisit.** Milestone 2 gives the software factory's builder a real agent loop. If, on a seeded bug harder than v0's, the Dagger-native builder clearly does worse than v0's Pi numbers (below), take this up.
+**When to revisit.** Milestone 3 gives the software factory's builder a real agent loop. If, on a seeded bug harder than v0's, the Dagger-native builder clearly does worse than v0's Pi numbers (below), take this up. Milestone 3 also runs a coding-agent harness (Claude Code or Codex) on the same bug, because people will compare the software factory with those. If the harness clearly does better, take this up as well.
 
 ## What v0 proved
 

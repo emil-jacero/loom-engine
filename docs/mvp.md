@@ -43,9 +43,10 @@ About 7.5 days of focused work in total. These are estimates, not measurements.
 1. Write down 5 to 10 real questions you want answered, in `eval/questions.md`.
 2. Run each one through Claude Code with a single prompt. Save the outputs. They are the baseline.
 3. Fix the judging method before seeing any results. Proposal: blind pairwise comparison. For each question, the two reports are shown as A and B in random order, and the owner picks the better one or a tie, with one line saying why.
-4. Fix the pass mark before seeing any results. Proposal: the workflow wins at least 7 of 10 and loses none on wrong facts.
+4. Fix the pass mark before seeing any results. A workflow no better than the baseline wins 7 of 10 by chance 17% of the time, so the mark is at least 9 of 10 (1%), or 6 of 6 with six questions (2%). A tie counts as no win. The workflow also loses none on wrong facts.
+5. Pick the second baseline, an existing deep-research harness, and write down before any run what that comparison has to show. One prompt is a weak opponent. This is open in `eval/questions.md`.
 
-**Done when** the questions, the baseline reports, the judging method and the pass mark are written down.
+**Done when** the questions, the reports from both baselines, the judging method and the pass mark are written down.
 
 ### 2. Design (1 day)
 
@@ -60,7 +61,7 @@ Rules that every later diff is checked against. Each principle says how a review
 1. **Code decides when, models decide what.** The kernel never asks a model which state comes next. A model only picks from closed outcomes.
 2. **Every step ends in a closed outcome.** A crash, unreadable output or a timeout is recorded as `invalid` or `limit`. Nothing is silently dropped.
 3. **Context is rebuilt from the record.** No step depends on a conversation from an earlier step.
-4. **The kernel knows no workflow.** No kernel code mentions `scope`, `research` or `write`. The kernel reads only the topology JSON. This is milestone 2's "done when", and keeping it from day one costs less than adding it later.
+4. **The kernel knows no workflow.** No kernel code mentions `scope`, `research` or `write`. The kernel reads only the topology JSON. This is milestone 3's "done when", and keeping it from day one costs less than adding it later.
 5. **Record, then act.** The journal is written before the run's state changes. A step's outputs count only once they are in the journal.
 6. **Artifacts never change.** Each one is stored under its SHA-256 digest.
 7. **Boring tools.** The Go standard library, SQLite and subprocesses. A new dependency needs a written reason.
@@ -75,7 +76,7 @@ How the pieces talk to each other.
 
 Decisions to record as ADRs:
 
-1. **How the kernel calls Dagger.** Recommended: `dagger api call` as a subprocess (v0's `dagger call`, which still works in v1). Each step gets its own session and no code is generated. The step function returns the envelope as a JSON string, because `--json` prints an object as a reference (`Type@xxh3:…`), not as JSON. The alternative is the Go SDK loading the Python module at runtime. It works, but it needs more setup and nothing in the MVP requires it. The subprocess adds a few seconds of startup per step, which does not matter for four steps. Review this at milestone 2's stepped-turn spike: a kernel-driven `llm.step()` loop makes many calls per turn, and then the Go SDK may be the better choice.
+1. **How the kernel calls Dagger.** Recommended: `dagger api call` as a subprocess (v0's `dagger call`, which still works in v1). Each step gets its own session and no code is generated. The step function returns the envelope as a JSON string, because `--json` prints an object as a reference (`Type@xxh3:…`), not as JSON. The alternative is the Go SDK loading the Python module at runtime. It works, but it needs more setup and nothing in the MVP requires it. The subprocess adds a few seconds of startup per step, which does not matter for four steps. Review this at milestone 3's stepped-turn spike: a kernel-driven `llm.step()` loop makes many calls per turn, and then the Go SDK may be the better choice.
 2. **Which web search API `research` uses.** It sits behind the `search` function in the tools module, so changing it later touches one function.
 3. **What happens to a step that was running when the kernel died.**
    - **Context:** v0's ADR 0014 removed resume, because redoing an interrupted unit grew hard-to-predict rules around worktree state.
@@ -156,7 +157,7 @@ Replace one stub at a time, in this order: `scope`, `research`, `write`. Each re
 
 Replace what the scaffold left as a skeleton, one slice at a time, each with the tests the strategy asks for.
 
-1. **The journal records every model response and its token usage** (`messages`, `token_usage`). Its shape matters beyond the MVP: the feedback system traces feedback to its cause through it (milestone 4), and the Lab reads it after v1.
+1. **The journal records every model response and its token usage** (`messages`, `token_usage`). Its shape matters beyond the MVP: the feedback system traces feedback to its cause through it (milestone 2), and the Lab reads it after v1.
 2. **Artifacts** (the report and the raw sources) are stored by digest in the local artifact directory.
 3. **Budgets and `max_visits`.** `scope` runs at most 3 times, so revising cannot loop forever.
 4. **Failure paths** end in closed outcomes: a non-zero exit, bad JSON and a timeout.
@@ -175,7 +176,7 @@ Replace what the scaffold left as a skeleton, one slice at a time, each with the
 
 ### 7. Run the evaluation (1 day)
 
-Run the whole question set through the kernel and judge the reports blind against the baseline, using the method from step 1.
+Run the whole question set through the kernel and judge the reports blind against both baselines, using the method from step 1.
 
 **Done when** the pass mark is met. The MVP is then done.
 
@@ -185,15 +186,15 @@ All of these belong to later milestones in `docs/design.md`.
 
 | Cut | Use instead | Comes back in |
 |---|---|---|
-| The `loom.workflow()` builder, the `Role` interface and the Loom core module | Hand-written topology JSON from `workflow()`. The builder is designed from two workflows, not one. | Milestone 2 |
-| `spawn` and child runs | Parallel model calls inside `research` | Milestone 2 |
-| The assess (critic) loop, seals, classifier deciders | The plan gate, answered by a person | Milestone 2 |
-| The stepped turn and workspace playback | `messages` and `token_usage` journaled after each turn | Milestone 2 |
-| Project slots, Hearsay, the Catalog, versioning | The module directory's digest is recorded with each run, nothing more | Milestones 3 to 5 |
+| The `loom.workflow()` builder, the `Role` interface and the Loom core module | Hand-written topology JSON from `workflow()`. The builder is designed from two workflows, not one. | Milestone 3 |
+| `spawn` and child runs | Parallel model calls inside `research` | Milestone 3 |
+| The assess (critic) loop, seals, classifier deciders | The plan gate, answered by a person | Milestone 3 |
+| The stepped turn and workspace playback | `messages` and `token_usage` journaled after each turn | Milestone 3 |
+| Project slots, Hearsay, the Catalog, versioning | The module directory's digest is recorded with each run, nothing more | Milestones 2 to 5 |
 
 ## Known weak spots
 
-- **`research` is one Dagger call.** If it crashes, all angles run again. That is acceptable at 5 to 10 questions, and it is the reason `spawn` exists in milestone 2.
+- **`research` is one Dagger call.** If it crashes, all angles run again. That is acceptable at 5 to 10 questions, and it is the reason `spawn` exists in milestone 3.
 - **The pass mark rests on one judge.** With 5 to 10 questions and one owner judging, the result is a signal, not a measurement. The Lab, after v1, is where scoring becomes repeatable.
 - **The design can outgrow the code.** Four documents for a 7-day build is the upper limit. If a document runs past its length limit, cut it before writing more.
 - **Dagger v1 is a beta.** The beta.27 engine image stopped starting on 2026-11-17, 7 days after it was built, because a cache entry it ships with expired (an upstream bug). Python SDK versions are not tied to engine versions. Pin both, and rerun the scaffold's smoke test after every beta upgrade. Step 6 restarts the engine, so it needs an engine version that starts.
@@ -224,7 +225,7 @@ A first proposal, to be confirmed or changed in step 2.
 - `loom answer <run> approve|revise [--comment "..."]`
 - `loom serve` runs the loop.
 
-**Topology.** It is written by hand and returned by the module's `workflow()` function. It uses the same shape as the builder in `docs/research/loom-v1/report.html` (steps in written order plus jumps), so the milestone 2 builder can produce the same JSON later.
+**Topology.** It is written by hand and returned by the module's `workflow()` function. It uses the same shape as the builder in `docs/research/loom-v1/report.html` (steps in written order plus jumps), so the milestone 3 builder can produce the same JSON later.
 
 ```json
 {
