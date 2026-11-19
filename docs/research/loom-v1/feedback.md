@@ -27,7 +27,7 @@ What recall cannot do:
 
 - **It cannot fix structure.** A missing step, a wrong tool or a budget that is too small needs a new workflow version.
 - **A defect in a shared workflow is relearned in every project.** Each project has to hit it and comment on it first, and each one carries its own patch in context.
-- **"More useful" is still a hypothesis.** Milestone 4 tests it: in a blind comparison, runs with recall have to beat runs without it.
+- **"More useful" is still a hypothesis.** Milestone 3 tests it: in a blind comparison, runs with recall have to beat runs without it.
 
 ## The feedback record
 
@@ -129,9 +129,9 @@ A replayed `publish` step, pull request or message would reach real people. Prog
 
 1. **Playback becomes fork and resume** (milestone 2), not only re-running one step.
 2. **Programs declare side effects, and external tool calls are recorded** (milestone 2).
-3. **The run manifest records every input that can vary,** including slot contents and the recall set's digest (milestone 4).
+3. **The run manifest records every input that can vary,** including slot contents and the recall set's digest (milestone 3).
 
-Milestone 4's blind comparison of runs with and without recall is the first Lab experiment, run by hand.
+Milestone 3's blind comparison of runs with and without recall is the first Lab experiment, run by hand.
 
 ### Shipping a workflow change
 
@@ -159,7 +159,7 @@ The two loops connect through promotion. When the same recall statement appears 
 
 ## Open questions
 
-1. **Is recall per project or per person?** One member may want long reports and another short ones. Profiles (milestone 3) are a candidate home for personal preferences.
+1. **Is recall per project or per person?** One member may want long reports and another short ones. Profiles (milestone 4) are a candidate home for personal preferences.
 2. **Who may delete a recall statement:** its author, the project owner, or anyone?
 3. **Should the MVP store its evaluation judgments as feedback records?** The blind choices from evaluation steps 1 and 7 of `docs/mvp.md` would be the first data in this format, at almost no cost.
 
