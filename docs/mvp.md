@@ -19,12 +19,12 @@ So the plan settles the shape early and cheaply, then spends most of its time on
 
 ## How this plan uses Dex Horthy's layers
 
-Dex Horthy's four planning layers (`ai-platform/research/dex-horthy-four-layers.md`) are points where a person and the agent agree before and during a build. He scales them to the size of the task and does not gate every feature. The MVP is a medium task, so the layers become one design step with one review, about 4 pages in total.
+Dex Horthy's four planning layers (`docs/research/dex-horthy-four-layers.md`) are points where a person and the agent agree before and during a build. He scales them to the size of the task and does not gate every feature. The MVP is a medium task, so the layers become one design step with one review, about 4 pages in total.
 
 | Dex's layer or discipline | Where it is in this plan | Scaled for the MVP |
 |---|---|---|
 | Product: what and why, one success metric | Step 1, and the MVP section of `docs/design.md` | No separate document. The pass mark is the metric. |
-| Research comes first | `ai-platform/research/` is already done. Step 2 starts by reading the v0 ADRs. | About 30 minutes |
+| Research comes first | `docs/research/` is already done. Step 2 starts by reading the v0 ADRs. | About 30 minutes |
 | System architecture | Step 2, architecture | One page |
 | Program design | Step 2, program design | Two pages, "like a C header file" |
 | Vertical slices (tracer bullets) | Step 3 is the first slice. Steps 4 and 5 replace one stub at a time. | Each slice is one diff of 100 to 200 lines |
@@ -44,7 +44,7 @@ About 7.5 days of focused work in total. These are estimates, not measurements.
 2. Run each one through Claude Code with a single prompt. Save the outputs. They are the baseline.
 3. Fix the judging method before seeing any results. Proposal: blind pairwise comparison. For each question, the two reports are shown as A and B in random order, and the owner picks the better one or a tie, with one line saying why.
 4. Fix the pass mark before seeing any results. A workflow no better than the baseline wins 7 of 10 by chance 17% of the time, so the mark is at least 9 of 10 (1%), or 6 of 6 with six questions (2%). A tie counts as no win. The workflow also loses none on wrong facts.
-5. Pick the second baseline, an existing deep-research harness, and write down before any run what that comparison has to show. One prompt is a weak opponent. This is open in `eval/questions.md`.
+5. Run the second baseline: Claude Code's built-in `/deep-research` workflow, on new questions that have no reference report. Save its reports unread. One prompt is a weak opponent, so Loom's reports are later judged against these, and the bar is parity, not a win. The rules are in `eval/questions.md`.
 
 **Done when** the questions, the reports from both baselines, the judging method and the pass mark are written down.
 

@@ -5,5 +5,14 @@
 - `data.md`: which data goes in which store, and how fresh it must be. Proposed.
 - `research/loom-v1/`: design reasoning behind v1 (report, prompt parts, feedback, runners).
 - `research/durable-kernel-options/`: the evidence for ADR 5, "No workflow engine". The judge's verdict is in `judge.md`.
+- `research/agent-workflow-platforms/`: the comparison with the competition behind "Risks" in `design.md`.
+- `research/dex-horthy-four-layers.md` and `research/software-factory-playbook/`: Dex Horthy's planning layers and the software factory playbook. `mvp.md` and "Forward pressure and back pressure" in `design.md` build on them.
+- `research/osmia-hearsay-architecture/`, `research/dagger-container-use/` and `research/dagger-substrate-sandboxing/`: background for the v1 report.
+- `research/data-collection-and-recall/`: the evidence for `data.md`.
+- `research/llm-workflow-evaluation/`, `research/comment-anchoring-prior-art/`, `research/contextual-cve-scoring/` and `research/llm-prompt-caching/`: general research. Each report closes with what it means for Loom.
 
-A path that starts with `ai-platform/` points to the owner's local workspace. It is not in this repo. That includes the general research reports that `eval/questions.md` uses to check facts. They stay outside on purpose, so that a workflow with access to this repo can never read the answers.
+The research was copied in from the owner's workspace on 2026-11-19, without the raw run journals. A report can still name an absolute path on the owner's machine.
+
+Six of these reports are the references that `eval/questions.md` uses to check facts: `durable-kernel-options` and the last five above. A scored run must not be able to read them. It starts from an empty directory outside this repo. If this repo is public when the scored runs happen, a run with web search can find them.
+
+A path that starts with `ai-platform/` points to the owner's local workspace. It is not in this repo. What is left there is v0 code and its task files.

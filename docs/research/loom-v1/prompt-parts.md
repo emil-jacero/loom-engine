@@ -98,6 +98,6 @@ All calls below exist in Dagger v1.0.0-beta.27 (re-checked 2026-11-17).
 
 - The owner's proposal, 2026-11-17.
 - `ai-platform/loom-framework-tasks.md`: prompt layers (New systems, item 1) and template grants.
-- `ai-platform/research/osmia-hearsay-architecture/report.html`: bundles, web turns, authority from source.
+- `docs/research/osmia-hearsay-architecture/report.html`: bundles, web turns, authority from source.
 - Dagger v1.0.0-beta.27: the GraphQL schema at that tag and the regenerated Python client in `ai-platform/dagger-agent/py/clients/core` (`LLM` and `LLMTokenUsage` methods). First checked in v0.21.11.
 - Anthropic API prompt caching rules: render order and prefix invalidation.

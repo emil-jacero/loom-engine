@@ -2,14 +2,15 @@
 
 ## Problem
 
-Coding agents (Claude Code, Codex, etc.) make one person more productive at free-form work. They fall short in six ways:
+Coding agents (Claude Code, Codex, etc.) make one person more productive at free-form work. They fall short in seven ways:
 
 1. **Routine work has no structure.** Every run of a routine task (issue triage, deep research, a feature from plan to PR) starts from a blank prompt. Nothing fixes the steps, the checks, or what a good result looks like.
 2. **Nothing improves the loop.** What a person says about a result is lost, so the next run makes the same mistake. Runs are not recorded in a form that can be compared, replayed or scored, so a workflow cannot get measurably better over time.
 3. **Work outlives a session.** Real work waits: for a person to approve a plan, for twelve sub-tasks to finish, for a CI run. An agent session cannot wait two days, and it does not survive a restart.
-4. **Everyone gets the same involvement.** A team decides together, and each person wants a different part in the work. In a software factory, one person only wants to plan and approve the plan, a colleague wants to review each vertical slice the factory builds, and a third wants to write the scaffold that the agents then fill in. Coding agents and software factories fix this for everyone: a person watches the session or reviews the final pull request. No product in the competitor research lets each person choose, but the research did not search for this directly (`ai-platform/research/agent-workflow-platforms/report.md`).
+4. **Everyone gets the same involvement.** A team decides together, and each person wants a different part in the work. In a software factory, one person only wants to plan and approve the plan, a colleague wants to review each vertical slice the factory builds, a third wants to write the scaffold that the agents then fill in, and a fourth wants to write most of the code and have the design challenged. Each product fixes this for everyone. App builders such as [Lovable](https://lovable.dev/) offer to handle everything: a person describes an idea, and the product builds and hosts the application. With coding agents and software factories, a person watches the session or reviews the final pull request. No product in the competitor research lets each person choose, but the research did not search for this directly and did not cover app builders (`docs/research/agent-workflow-platforms/report.md`).
 5. **The data leaves.** Chat history, reports and decisions stay with the vendor. A team that wants to keep its data and run the system itself cannot.
 6. **Every step pays frontier prices.** A coding agent runs every step on one frontier model, and those models keep getting more capable and more expensive. Most steps in routine work do not need one: classifying an issue, extracting fields, summarising a source. Narrow open-source models now do this work well at a fraction of the cost, but a coding agent cannot tell which steps they could take over.
+7. **Code is produced faster than it is checked.** AI multiplies how much code is written. Nothing multiplies the attention it takes to check it. App builders and coding agents run their own checks, but a person's judgement enters at the end, on a finished application or a finished pull request, when a wrong choice costs the most to undo. What is accepted unchecked is slop. The section "Forward pressure and back pressure" names the two forces.
 
 ## Summary
 
@@ -23,11 +24,46 @@ Loom picks the model per role, not per session. A frontier model plans and judge
 
 Every execution of a workflow is a **run**, whatever started it. The project lists them, filtered by workflow, by what started them and by state, and a run is where people answer its gates and give feedback.
 
-Each person chooses how **involved** to be. A workflow declares where people can take part: gates that are optional, and steps a person can take over from the agent. In the software factory, one member only approves the plan, a colleague also reviews each vertical slice, and a third writes the scaffold before the agents fill it in. The project sets the minimum, the gates its roles must always answer, and each person adds to it in their profile. An optional gate that nobody asks for is decided by its program or classifier.
+Each person chooses how **involved** to be. The product does not choose for them. At one end, a person brings an idea and the software factory plans, builds and checks it, as an app builder such as [Lovable](https://lovable.dev/) does. At the other end, the person writes most of the code and Loom mainly pushes back: it checks what they deliver, and it critiques a design or suggests a redesign when they ask. Between the two, one member only approves the plan, a colleague also reviews each vertical slice, and a third writes the scaffold before the agents fill it in. A workflow declares where people can take part: gates that are optional, and steps a person can take over from the agent. The project sets the minimum, the gates its roles must always answer, and each person adds to it in their profile. An optional gate that nobody asks for is decided by its program or classifier. Why the levels exist is in "Forward pressure and back pressure".
 
 A project also lets **users** and **agents** build **views** (dashboards) for a specific purpose. A view shows data produced by programs or agents, or streamed from another source.
 
 Example: a view that summarises every customer and the health of our services for each of them, like a status page. The same view also lists the current CVEs, each analysed and scored against our context: CVE "x7832" is CRITICAL because one of the customers runs software that it affects.
+
+## Forward pressure and back pressure
+
+AI raises how fast software is produced far more than how fast it is checked. In telemetry from over 10,000 developers, teams with high AI adoption merged 98% more pull requests, and pull request review time rose 91% ([Faros AI](https://www.faros.ai/blog/ai-productivity-paradox-report-2025), 2025, a vendor's own report). Loom's gates, budgets and levels of involvement exist to keep the two in balance.
+
+- **Forward pressure** is everything that pushes output forward: the code, plans and documents produced per hour. AI raises it sharply. An agent writes in minutes what took a person a day, several agents run at once, and an automation needs nobody to start it.
+- **Back pressure** is everything that pushes back on output before it is accepted: a compiler, a test, a budget, a review, a critique of the design. The term comes from flow control, where a consumer that cannot keep up makes the producer slow down ([Reactive Manifesto](https://www.reactivemanifesto.org/glossary#Back-Pressure)). Here the consumer is whatever has to absorb the output: the test suite, the existing design, the reviewers, and the team's understanding of its own system. In AI coding the term mostly refers to the automated checks that make an agent correct itself: build systems, compilers, types, tests and linters ([Moss](https://banay.me/dont-waste-your-backpressure/); [Geoffrey Huntley](https://ghuntley.com/pressure/); [Lucas F. Costa](https://lucasfcosta.com/blog/backpressure-is-all-you-need/)). Loom uses it for the whole range, up to a person's judgement.
+- **Slop** is output that was accepted without being checked against what was wanted. It builds up whenever forward pressure is higher than back pressure. Dex Horthy's account is that the industry tried not reading code for six months, and it produced slop that had to be ripped out ([summary](https://rajrajhans.com/bookmarks/300/) of his talk ["Everything We Got Wrong About Research-Plan-Implement"](https://www.youtube.com/watch?v=YwZR6tc7qYg); `docs/research/software-factory-playbook/`).
+
+Loom does not try to produce less. It makes back pressure keep up, by five rules:
+
+1. **The cheapest check goes first.** A program decides before a classifier, and a classifier before a person. A person's attention is the scarcest resource, so it is not spent on what a machine can catch ([Moss](https://banay.me/dont-waste-your-backpressure/)). When machines produce more code than engineers can read closely, a person's approval becomes what one consultant calls "theater approval" ([IEEE Spectrum](https://spectrum.ieee.org/ai-code-review-software-engineers)). That approval is slop with a signature.
+2. **Early checks beat late ones.** A wrong plan costs one comment. A wrong pull request costs a rewrite. The software factory has gates at the plan and at each vertical slice, because checking a small slice and re-steering is far cheaper than reviewing 2,000 lines at the end (`docs/research/dex-horthy-four-layers.md`).
+3. **Production has a limit.** Budgets cap every model call and every loop. A loop that does not converge ends in `limit`. It does not keep producing.
+4. **What was checked is what ships.** An approved gate seals its artifacts, and a later step that requires the seal does not run if they have changed.
+5. **A check does not depend on who did the work.** A step that a person takes over gets the same checks as an agent's.
+
+### You choose the level
+
+Loom serves the person who only has the idea, the engineer who wants to write the code, and everyone between them. A level of involvement is a choice of who applies each pressure. The workflow is the same at every level. A critic role, below, is an agent turn that reviews an artifact and never changes it.
+
+| Level | Forward pressure: who produces | Back pressure: who checks |
+|---|---|---|
+| Bring the idea | Agents plan, design and build | Programs, classifiers and critic roles. The person answers only the gates the project requires, and judges the result. |
+| Approve the plan | Agents | The same, and the person at the plan gate |
+| Review each slice | Agents | The same, and the person at each vertical slice |
+| Write the scaffold | The person writes the scaffold, and agents fill it in | The same checks on the person's work and on the agents' |
+| Write most of the code | The person | Loom: the workflow's checks on each delivery, and a critique or a redesign suggestion when the person asks |
+
+The two ends differ most from the products they resemble:
+
+- **Bring the idea** is how an app builder such as [Lovable](https://lovable.dev/) works, and the software factory can run this way. The person describes what they want and answers only the gates the project requires. Everything before the result is checked by machine, so the result is only as good as the workflow's checks, and the journal shows which checks ran. The run still ends in a signed pull request. Loom builds software at this level, but it does not host or publish it.
+- **Write most of the code** turns Loom into back pressure. The person takes over the build steps, and the workflow's checks run on each delivery. When the person asks, a critic role reviews a design or a change and returns findings or a redesign suggestion. It suggests, and the person decides. A coding agent can also critique a change when asked. What Loom adds is that the checks are the ones the workflow declares, the same ones an agent's work gets, and that the critic has the project's recorded decisions and feedback in its context.
+
+Each person sets their level in their profile and can change it. The project sets the minimum: the gates its roles must always answer.
 
 ## Roadmap
 
@@ -44,7 +80,7 @@ Shows that the kernel works and that a structured workflow beats free-form promp
 - The topology is written by hand as JSON. The workflow builder comes in milestone 3.
 - The journal records every transition and model response. The report and its raw sources are stored by digest in a local directory.
 
-**Done when** a run waits overnight at the plan gate, survives a restart of the kernel and the Dagger engine, and finishes. On 5 to 10 real questions, its reports also beat what one coding-agent prompt produces, judged blind against a pass mark set before the first run. The pass mark is strict enough that a workflow no better than the prompt would meet it less than 1 time in 20: 9 wins of 10, or 6 of 6. The reports are also compared with an existing deep-research harness, because one prompt is a weak opponent. Which harness, and what that comparison has to show, is open in `eval/questions.md`.
+**Done when** a run waits overnight at the plan gate, survives a restart of the kernel and the Dagger engine, and finishes. On 5 to 10 real questions, its reports also beat what one coding-agent prompt produces, judged blind against a pass mark set before the first run. The pass mark is strict enough that a workflow no better than the prompt would meet it less than 1 time in 20: 9 wins of 10, or 6 of 6. On new questions, its reports are also judged against those of an existing deep-research harness (Claude Code's `/deep-research` workflow), because one prompt is a weak opponent. That comparison has to show parity, not a win. The rules are in `eval/questions.md`.
 
 The order of work is in `docs/mvp.md`.
 
@@ -141,7 +177,7 @@ The workflow engine. A durable kernel decides **when** work happens, and Dagger 
 
 - **Kernel:** a Go service with a durable store (Postgres in a cluster, SQLite locally). It holds the state of every run, picks what runs next, and records every transition. A wait (for a person, child runs or an outside event) holds no Dagger session, so it can last for days and survives restarts. Every step is one short Dagger call that ends with one of a closed set of outcomes: done, ask, escalate, limit or invalid. Budgets cap every loop; an agent's loop, which never ends, is capped per period.
 - **Gates:** every decision is a gate with closed answers. A program decides first, then a classifier above a confidence threshold, then a person. Some gates always go to a person (`never_delegate`). An approved gate seals the artifacts it approved; a later step that requires the seal does not run if they have changed.
-- **Involvement:** a workflow declares where people can take part: optional gates (review each vertical slice) and steps a person can take over (write the scaffold). An optional gate goes to a person only when a profile or the project asks for it; otherwise its program or classifier decides. A step that a person takes over waits for them. They deliver the artifact the agent would have produced, through the same channel (a branch, a file), and the run continues with the same checks and outcomes.
+- **Involvement:** a workflow declares where people can take part: optional gates (review each vertical slice) and steps a person can take over (write the scaffold). An optional gate goes to a person only when a profile or the project asks for it; otherwise its program or classifier decides. A step that a person takes over waits for them. They deliver the artifact the agent would have produced, through the same channel (a branch, a file), and the run continues with the same checks and outcomes. A person can also ask for a critique of a design or a change. A critique is a workflow like any other: a critic role returns findings or a redesign suggestion as an artifact, and changes nothing.
 - **Sandbox:** each agent works on a snapshot copy of only the directories it is given. Model API keys stay in the Dagger engine and never enter a tool container. Locally, one Dagger engine serves the project. In a cluster, each run gets its own engine inside its own sandbox, which is the trust boundary. A role reaches the network only through the tools it is granted.
 - **Playback:** every model response, and the workspace digest after every tool call, goes into the journal. A run can be inspected at any point, its workspace rewound to any tool call, and a run forked at any step and resumed with changed inputs. Programs declare side effects, and external tool calls are recorded, so a replay never acts on the outside world.
 - **Insight:** the journal is written in OTLP shape and exported to any OpenTelemetry backend, next to Dagger's own spans for every call and model step. A run manifest makes runs comparable across projects.
@@ -179,7 +215,7 @@ It renders runs (state, journal, playback), the gate cards a person answers and 
 
 ## Risks
 
-Found by comparing this design with the competition (`ai-platform/research/agent-workflow-platforms/report.md`), 2026-11-19. Each one lists what reduces it.
+Found by comparing this design with the competition (`docs/research/agent-workflow-platforms/report.md`), 2026-11-19. Each one lists what reduces it.
 
 1. **The scope is larger than one builder.** v1 is three workflows, a platform on Kubernetes, a sandbox per run, Hearsay, a frontend and views. `docs/mvp.md` estimates 7.5 days for milestone 1 alone. What no rival offers (role-routed gates in a free edition, feedback that changes the next run, involvement per person) is also what a funded team can add in a quarter.
    - *Reduces it:* build first what no rival has, and borrow the rest (traces, cost tracking, sandbox isolation). Proposed, not yet in the roadmap: inside milestone 4, build role-routed gates and profiles first and show them to a second team before the sandboxes and Hearsay.
@@ -201,4 +237,5 @@ The judge's review of kernel options (`docs/research/durable-kernel-options/repo
 3. **Does the kernel ever run as several replicas?** Assumed: one kernel process through milestone 5. Restarts lose nothing, because waits hold no session.
 4. **What happens when nobody answers a gate, or a person never finishes a step they took over?** No gate or taken-over step has a deadline, reminder or escalation, and "never answered" has no closed outcome.
 5. **When several people ask for the same optional gate, who decides?** The first answer (as in Copilot Studio), or every one of them?
+6. **Which milestone shows the two ends of involvement?** Milestone 3 tests two levels in between: approve the plan, and review each slice. No milestone runs the software factory with a person who only brings the idea, or with a person who takes over every build step and asks for a critique. Nothing yet measures whether back pressure lowers slop (problem 7).
 

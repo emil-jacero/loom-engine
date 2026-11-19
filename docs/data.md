@@ -1,6 +1,6 @@
 # Loom data design
 
-Status: proposed, 2026-11-18. Decisions 1 to 4 at the end are still open. This file extends "Hearsay and artifacts" in `design.md`. Evidence: `ai-platform/research/data-collection-and-recall/report.md`.
+Status: proposed, 2026-11-18. Decisions 1 to 4 at the end are still open. This file extends "Hearsay and artifacts" in `design.md`. Evidence: `docs/research/data-collection-and-recall/report.md`.
 
 ## What Loom keeps
 
