@@ -80,7 +80,7 @@ Shows that the kernel works and that a structured workflow beats free-form promp
 - The topology is written by hand as JSON. The workflow builder comes in milestone 3.
 - The journal records every transition and model response. The report and its raw sources are stored by digest in a local directory.
 
-**Done when** a run waits overnight at the plan gate, survives a restart of the kernel and the Dagger engine, and finishes. On 5 to 10 real questions, its reports also beat what one coding-agent prompt produces, judged blind against a pass mark set before the first run. The pass mark is strict enough that a workflow no better than the prompt would meet it less than 1 time in 20: 9 wins of 10, or 6 of 6. On new questions, its reports are also judged against those of an existing deep-research harness (Claude Code's `/deep-research` workflow), because one prompt is a weak opponent. That comparison has to show parity, not a win. The rules are in `eval/questions.md`.
+**Done when** a run waits overnight at the plan gate, survives a restart of the kernel and the Dagger engine, and finishes. On 5 to 10 real questions, its reports also beat what one coding-agent prompt produces, judged blind against a pass mark set before the first run. The pass mark is strict enough that a workflow no better than the prompt would meet it about 1 time in 100: 9 wins of 10. On new questions, its reports are also judged against those of an existing deep-research harness (Claude Code's `/deep-research` workflow), because one prompt is a weak opponent. That comparison has to show parity, not a win. The rules are in `eval/questions.md`.
 
 The order of work is in `docs/mvp.md`.
 
@@ -230,7 +230,7 @@ Found by comparing this design with the competition (`docs/research/agent-workfl
 
 ## Open questions
 
-The judge's review of kernel options (`docs/research/durable-kernel-options/report.md`) had to assume answers to these. They are product decisions, not MVP work.
+The judge's review of kernel options (`docs/research/eval-questions/durable-kernel-options/report.md`) had to assume answers to these. They are product decisions, not MVP work.
 
 1. **Who operates Loom?** Assumed: a small team, with one person building the MVP.
 2. **Is Loom also offered as a hosted service, or only self-hosted?** It affects which licences a dependency may have (for example Restate's BSL).

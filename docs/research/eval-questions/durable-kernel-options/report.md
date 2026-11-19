@@ -255,7 +255,7 @@ The journal stays Loom's regardless of engine, because the Lab, playback and fee
 - Whether Loom is sold as a hosted service (Q3), whether the kernel has replicas (Q4), and who operates it (Q2) are not in the docs. My answers rest on the stated assumptions.
 
 Files read:
-- `docs/research/durable-kernel-options/report.md`
+- `docs/research/eval-questions/durable-kernel-options/report.md`
 - `docs/design.md`
 - `docs/mvp.md`
 - `docs/research/loom-v1/report.html`

@@ -4,12 +4,12 @@
 - `mvp.md`: the MVP plan, its steps and the ADRs.
 - `data.md`: which data goes in which store, and how fresh it must be. Proposed.
 - `research/loom-v1/`: design reasoning behind v1 (report, prompt parts, feedback, runners).
-- `research/durable-kernel-options/`: the evidence for ADR 5, "No workflow engine". The judge's verdict is in `judge.md`.
+- `research/eval-questions/durable-kernel-options/`: the evidence for ADR 5, "No workflow engine". The judge's verdict is in `judge.md`.
 - `research/agent-workflow-platforms/`: the comparison with the competition behind "Risks" in `design.md`.
 - `research/dex-horthy-four-layers.md` and `research/software-factory-playbook/`: Dex Horthy's planning layers and the software factory playbook. `mvp.md` and "Forward pressure and back pressure" in `design.md` build on them.
 - `research/osmia-hearsay-architecture/`, `research/dagger-container-use/` and `research/dagger-substrate-sandboxing/`: background for the v1 report.
-- `research/data-collection-and-recall/`: the evidence for `data.md`.
-- `research/llm-workflow-evaluation/`, `research/comment-anchoring-prior-art/`, `research/contextual-cve-scoring/` and `research/llm-prompt-caching/`: general research. Each report closes with what it means for Loom.
+- `research/eval-questions/data-collection-and-recall/`: the evidence for `data.md`.
+- `research/eval-questions/llm-workflow-evaluation/`, `research/eval-questions/comment-anchoring-prior-art/`, `research/eval-questions/contextual-cve-scoring/` and `research/eval-questions/llm-prompt-caching/`: general research. Each report closes with what it means for Loom.
 
 The research was copied in from the owner's workspace on 2026-11-19, without the raw run journals. A report can still name an absolute path on the owner's machine.
 

@@ -43,7 +43,7 @@ About 7.5 days of focused work in total. These are estimates, not measurements.
 1. Write down 5 to 10 real questions you want answered, in `eval/questions.md`.
 2. Run each one through Claude Code with a single prompt. Save the outputs. They are the baseline.
 3. Fix the judging method before seeing any results. Proposal: blind pairwise comparison. For each question, the two reports are shown as A and B in random order, and the owner picks the better one or a tie, with one line saying why.
-4. Fix the pass mark before seeing any results. A workflow no better than the baseline wins 7 of 10 by chance 17% of the time, so the mark is at least 9 of 10 (1%), or 6 of 6 with six questions (2%). A tie counts as no win. The workflow also loses none on wrong facts.
+4. Fix the pass mark before seeing any results. A workflow no better than the baseline wins 7 of 10 by chance 17% of the time, so the mark is at least 9 of 10 (1%), on ten questions. A tie counts as no win. The workflow also loses none on wrong facts.
 5. Run the second baseline: Claude Code's built-in `/deep-research` workflow, on new questions that have no reference report. Save its reports unread. One prompt is a weak opponent, so Loom's reports are later judged against these, and the bar is parity, not a win. The rules are in `eval/questions.md`.
 
 **Done when** the questions, the reports from both baselines, the judging method and the pass mark are written down.
@@ -84,7 +84,7 @@ Decisions to record as ADRs:
    - **Recommendation:** run the step again from its recorded inputs. The ADR should say why 0014's reasons do not apply.
    - **Alternative:** follow 0014 and end the run. That still meets the "done when", which only needs a restart during a wait.
 4. **Where the code lives.** Decided: this repo (`loom-engine`), next to `ai-platform/loom-framework-v0/`, named after the component in `docs/design.md`.
-5. **No workflow engine.** Recommended: hand-write the kernel as a persisted state machine. The workflow is data and `Next()` is pure, so Temporal, Restate, DBOS and the Go libraries solve no problem Loom has, and each adds a second journal next to Loom's own. Keep `Next()` free of I/O and every effect behind `Runner` and `Store`, so an engine can still host the same loop later. Evidence and the conditions that would change this: `docs/research/durable-kernel-options/report.md` (the judge's verdict at the end).
+5. **No workflow engine.** Recommended: hand-write the kernel as a persisted state machine. The workflow is data and `Next()` is pure, so Temporal, Restate, DBOS and the Go libraries solve no problem Loom has, and each adds a second journal next to Loom's own. Keep `Next()` free of I/O and every effect behind `Runner` and `Store`, so an engine can still host the same loop later. Evidence and the conditions that would change this: `docs/research/eval-questions/durable-kernel-options/report.md` (the judge's verdict at the end).
 
 #### Test strategy (`docs/test-strategy.md`, at most one page)
 
