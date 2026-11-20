@@ -1,6 +1,6 @@
 # Loom MVP: order of work
 
-Status: proposed, 2026-11-17. Covers milestone 1 in `docs/design.md` ("MVP: one workflow that survives a wait").
+Status: proposed, 2026-11-17. Covers milestone 1 in `docs/roadmap.md` ("MVP: one workflow that survives a wait").
 
 ## What the MVP has to prove
 
@@ -23,7 +23,7 @@ Dex Horthy's four planning layers (`docs/research/dex-horthy-four-layers.md`) ar
 
 | Dex's layer or discipline | Where it is in this plan | Scaled for the MVP |
 |---|---|---|
-| Product: what and why, one success metric | Step 1, and the MVP section of `docs/design.md` | No separate document. The pass mark is the metric. |
+| Product: what and why, one success metric | Step 1, and the MVP section of `docs/roadmap.md` | No separate document. The pass mark is the metric. |
 | Research comes first | `docs/research/` is already done. Step 2 starts by reading the v0 ADRs. | About 30 minutes |
 | System architecture | Step 2, architecture | One page |
 | Program design | Step 2, program design | Two pages, "like a C header file" |
@@ -182,7 +182,7 @@ Run the whole question set through the kernel and judge the reports blind agains
 
 ## Cut from the MVP
 
-All of these belong to later milestones in `docs/design.md`.
+All of these belong to later milestones in `docs/roadmap.md`.
 
 | Cut | Use instead | Comes back in |
 |---|---|---|

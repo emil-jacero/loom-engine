@@ -1,7 +1,8 @@
 # Docs
 
 - `design.md`: what Loom v1 is and why. The source of truth.
-- `mvp.md`: the MVP plan, its steps and the ADRs.
+- `roadmap.md`: the five milestones of v1, what each contains and when it is done, and what comes after v1.
+- `mvp.md`: the MVP plan for milestone 1, its steps and the ADRs.
 - `data.md`: which data goes in which store, and how fresh it must be. Proposed.
 - `research/loom-v1/`: design reasoning behind v1 (report, prompt parts, feedback, runners).
 - `research/eval-questions/durable-kernel-options/`: the evidence for ADR 5, "No workflow engine". The judge's verdict is in `judge.md`.

@@ -1,6 +1,6 @@
 # The feedback system
 
-Status: proposed, 2026-11-17. Decided by the owner: recall comes first; the Lab comes after v1 and improves both loops; the project owner approves recall changes. The roadmap in `docs/design.md` reflects this. Summarised in `report.html` (Feedback).
+Status: proposed, 2026-11-17. Decided by the owner: recall comes first; the Lab comes after v1 and improves both loops; the project owner approves recall changes. The roadmap in `docs/roadmap.md` reflects this. Summarised in `report.html` (Feedback).
 
 ## What it is for
 
@@ -167,5 +167,6 @@ The two loops connect through promotion. When the same recall statement appears 
 
 - The owner's proposal and decisions, 2026-11-17.
 - `prompt-parts.md`: declared slots, authority and precedence.
-- `docs/design.md`: the roadmap, Hearsay and the Lab.
+- `docs/roadmap.md`: the roadmap.
+- `docs/design.md`: Hearsay and the Lab.
 - W3C Web Annotation Data Model (W3C Recommendation, 2017): selector types.
