@@ -1,0 +1,42 @@
+# Architecture
+
+Status: approved by the owner, 2026-11-21. MVP step 2 in `docs/mvp.md`. This page covers milestone 1, the MVP, and nothing later. `docs/design.md` describes v1, and "Cut from the MVP" in `docs/mvp.md` lists what comes back in which milestone. The reasons for the choices here are in `docs/adr/`.
+
+## Components
+
+```
+person ──▶ loom CLI ──▶ store (SQLite) ◀──▶ kernel loop ──▶ dagger api call ──▶ Dagger engine
+                                               │                                 │
+                                               ▼                                 ├─ workflow module ──▶ model provider
+                                       artifact directory                        └─ tools module ─────▶ web search, web pages
+```
+
+| Component | What it does |
+|---|---|
+| `loom` CLI | One Go binary. `start`, `status` and `answer` read and write the store. `serve` runs the kernel loop. |
+| Kernel loop | Picks a run that is `ready`, launches its step, records the result and picks the next state. It is the only writer of the journal and the artifact directory. |
+| Store | One SQLite file. `runs` holds where each run is, and `journal` holds what happened (ADR 0006). |
+| Artifact directory | One file per artifact, named by its SHA-256 digest. |
+| `dagger api call` | One subprocess per launch. It prints the step's envelope as JSON (ADR 0001). |
+| Workflow module | Python. `scope`, `research` and `write` each run one role on Dagger's agent loop and return an envelope. `workflow()` returns the topology. |
+| Tools module | Python. `search` and `fetch`, which a role's model calls as tools. |
+| Model provider | Anthropic's API. A role's model calls leave from the Dagger engine. |
+| Web search | The Brave Search API. `search` calls it, and a small model summarises the results (ADR 0002). `fetch` gets a page with a plain HTTP request. |
+
+## One run, end to end
+
+1. **Start.** `loom start deep-research "<question>"` calls the module's `workflow()` and writes a `runs` row: a copy of the topology, the module digest, the question, state `scope` and status `ready`.
+2. **Launch.** `loom serve` picks the run. It writes a start record, sets the status to `running`, and launches `scope` with the question.
+3. **Record.** `scope` returns an envelope with the outcome `done` and a plan. In one transaction the kernel writes the end record (outcome, output, conversation, token usage) and moves the run to the state `plan`. That state is a gate, so the status becomes `waiting`.
+4. **Wait.** Nothing runs. No process holds the run, so the kernel and the engine can stop and start again.
+5. **Answer.** `loom answer <run> approve` writes the answer to the journal and sets the status to `ready`. With `revise`, the run goes back to `scope`, and the comment is part of that step's input.
+6. **Research.** The kernel launches `research` with the approved plan, read from the journal. The model calls `search` and `fetch`. The envelope holds the findings and every raw source: each search response and each fetched page. The kernel stores each one under its digest, and the end record points to them.
+7. **Write.** The kernel launches `write` with the findings. Its envelope holds the report, which is stored the same way. `write` is the last step, so the run becomes `delivered`, and `loom status <run>` shows where the report is.
+
+A launch that returns no valid envelope is launched once more (ADR 0003). A step that ends as `limit` or `invalid` ends the run as `abandoned`.
+
+## Where the keys live
+
+- **The model key** is in the environment of `loom serve`, which hands it to `dagger api call`. The Dagger engine uses it for every model call, including the small model inside `search`. No module code reads it.
+- **The search key** is a Brave Search API key. The topology names it for the step that needs it, it reaches the tools module as a Dagger secret, and only `search` reads it.
+- **No key is in** the store, the journal, an artifact, a module's source or a model's context. A model can only call `search` and `fetch`, and neither returns a key.

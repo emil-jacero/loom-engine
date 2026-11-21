@@ -1,0 +1,33 @@
+# Design principles
+
+Status: approved by the owner, 2026-11-21. MVP step 2 in `docs/mvp.md`. Every later diff is checked against these rules. Several carry lessons from v0's ADRs 0003, 0005, 0012 and 0014 (`ai-platform/loom-framework-v0/docs/adr/`).
+
+1. **Code decides when, models decide what.** Every path a run can take is declared in its topology before the run starts. A model chooses a path only by answering a gate with one of its closed answers, as a person does. A topology that a model wrote is run like any other. The kernel never calls a model.
+   *Violation:* kernel code that calls a model, or that reads free model text to choose a transition.
+
+2. **Every step ends in a closed outcome.** Loom's set is `done`, `ask`, `escalate`, `limit` and `invalid`. The MVP produces `done`, `limit` and `invalid`. A launch that returns no valid envelope (a crash, a timeout or bad JSON) is not an outcome. The step is launched once more, and a second failed launch ends it as `invalid`.
+   *Violation:* an outcome outside the set, an error that is logged and dropped, or a relaunch that no start record counts.
+
+3. **Every end is final.** A run that is `delivered` or `abandoned` never runs again. To try again, a person starts a new run. The run's row holds where the run is, and the journal holds what happened.
+   *Violation:* a `resume` or `retry` command, or code that works out a run's state by replaying the journal.
+
+4. **Record, then act.** Only the kernel writes the journal. It writes a start record before it launches a step, and it writes the end record and the run's new state in one transaction.
+   *Violation:* a change of state with no journal record in the same transaction, a second writer, or a launch with no start record.
+
+5. **The journal holds what the model saw.** Each model call is recorded whole: the system prompt, the tool definitions, every message and tool result, and the token usage. Nothing is redacted or shortened. Keys are never part of a call's content, so they never reach the journal.
+   *Violation:* a model call that cannot be rebuilt from the journal alone.
+
+6. **A step starts from the record.** Each step is a new process and a new model conversation. What it knows of earlier steps is what the kernel stored and passes in: their outputs and artifacts.
+   *Violation:* a step that continues an earlier conversation, or that reads what an earlier step left in memory or in a container.
+
+7. **The kernel knows no workflow.** The kernel reads only the topology JSON.
+   *Violation:* kernel code that names a step or a workflow, such as `scope` or `deep-research`.
+
+8. **Model output is checked before it counts.** Structured output gets a JSON Schema, and a stricter check in code runs after it. The schema is never stricter than the check. Long prose, such as the report, is an artifact, and code checks its shape. A failed check goes back to the model once. A second failure ends the step as `invalid`.
+   *Violation:* code that reads fields out of free model text, or a repair loop with no limit.
+
+9. **Artifacts never change.** The report and each raw source are stored once, under their SHA-256 digest, and the step's end record points to them. A conversation stays inline in the journal.
+   *Violation:* code that overwrites or deletes a file in the artifact directory, or an artifact whose name is not its digest.
+
+10. **Boring tools.** The Go standard library, SQLite and subprocesses. A new dependency needs a reason, written in an ADR.
+    *Violation:* a new line in `go.mod` or `pyproject.toml` that no ADR explains.
