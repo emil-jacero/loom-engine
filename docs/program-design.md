@@ -1,0 +1,200 @@
+# Program design
+
+Status: approved by the owner, 2026-11-22. MVP step 2 in `docs/mvp.md`. Signatures without bodies. The reasons are in `docs/principles.md` and `docs/adr/`.
+
+## File tree
+
+```
+loom-engine/
+├── go.mod                  # one dependency: modernc.org/sqlite (ADR 0006)
+├── cmd/loom/main.go        # start, status, answer, serve
+├── internal/kernel/
+│   ├── topology.go         # Topology, Step, Jump
+│   ├── next.go             # Next(): no I/O
+│   ├── envelope.go         # Envelope, ParseEnvelope
+│   ├── loop.go             # Tick(): one launch for one run
+│   ├── store.go            # Store, Run, Record
+│   ├── sqlite.go           # Store on SQLite
+│   ├── artifacts.go        # files named by digest
+│   ├── runner.go           # Runner
+│   ├── dagger.go           # Runner: dagger api call
+│   └── fake_test.go        # fake Runner, with kill points
+├── modules/
+│   ├── research/           # workflow module: scope, research, write, workflow
+│   ├── tools/              # search, fetch
+│   └── stub/               # the same topology, canned envelopes
+├── test/restart.sh         # end-to-end restart test
+├── eval/
+└── docs/
+```
+
+## Go: types and interfaces
+
+```go
+type Topology struct { Name string; Steps []Step }
+type Step struct {
+    ID, Kind   string            // Kind: "agent" or "gate"
+    Function   string            // agent: the module function
+    MaxVisits  int               // 0 means no limit
+    Secrets    map[string]string // agent: argument name -> environment variable
+    Answers    []string          // gate
+    ContinueOn string            // gate: the answer that goes on
+    Jumps      []Jump            // {On, To}: outcome or answer, step id
+}
+
+type Outcome string // done, ask, escalate, limit, invalid
+type Status  string // ready, running, waiting, delivered, abandoned
+
+type Run struct {
+    ID, Workflow, ModuleDigest string
+    Topology Topology           // copied at start
+    Input    json.RawMessage    // the question
+    State    string             // a step id
+    Status   Status
+    Visits   map[string]int     // times each step was entered
+    Launches int                // launches of the current step: 0, 1 or 2
+}
+
+// Next returns where the run goes after result: an outcome of an agent step,
+// or an answer at a gate. Entering a step past MaxVisits gives limit. No I/O.
+func Next(t Topology, state string, visits map[string]int, result string) (string, Status, map[string]int)
+
+type Envelope struct{ /* the JSON below, field for field */ }
+
+type Store interface {
+    CreateRun(Run) error
+    Requeue() error                      // at startup: running -> ready
+    NextReady() (Run, bool, error)
+    Bundle(Run) ([]byte, error)          // the step's input, built from the store
+    Begin(Run, bundle []byte) error      // start record, status running, Launches+1
+    Retry(Run, reason string) error      // loom.retry record, status ready
+    Finish(Run, Record, state string, Status, visits map[string]int) error
+    Answer(runID, answer, comment string) error // answer record and Next(), together
+}
+type Runner interface {
+    Workflow(module string) (Topology, string, error)              // topology, module digest
+    Launch(ctx context.Context, module string, s Step, bundle []byte) ([]byte, error)
+}
+```
+
+`Begin`, `Retry`, `Finish` and `Answer` are one transaction each. An error from `Launch` is a failed launch.
+
+## Store
+
+`runs` holds the fields of `Run`, one row per run. `journal(seq INTEGER PRIMARY KEY, run_id, time, event, step, attrs, body)` holds one row per record.
+
+Events: `loom.run.start`, `loom.step.start` (the bundle), `loom.step.end` (outcome, output, conversations, tool calls, artifact digests), `loom.retry` (why a launch failed), `loom.gate.answer` and `loom.run.end`.
+
+## The bundle and the envelope
+
+Every step gets the same bundle. The kernel fills it from the store without knowing the workflow, and the function takes what it needs.
+
+```json
+{"run": "r-01", "step": "scope",
+ "input":   {"question": "…"},
+ "outputs": {"scope": {"angles": []}, "research": {"findings": []}},
+ "answer":  {"step": "plan", "answer": "revise", "comment": "…"}}
+```
+
+`outputs` holds the last output of each step that ended as `done`. Every step returns the envelope, with no Dagger-specific field:
+
+```json
+{"outcome": "done",
+ "output": {"angles": [{"question": "…", "why": "…"}]},
+ "artifacts": [{"name": "report.md", "media_type": "text/markdown", "content": "…"}],
+ "conversations": [{"model": "claude-opus-5-5", "system": "…", "tools": [], "messages": [],
+                    "usage": {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}}],
+ "tool_calls": {"search": 0, "fetch": 0},
+ "error": ""}
+```
+
+## Python: signatures
+
+```python
+# modules/research. Each step returns the envelope as a JSON string.
+@function(cache="never")
+async def scope(self, bundle: dagger.File) -> str: ...     # output: angles (question, why)
+@function(cache="never")
+async def research(self, bundle: dagger.File, search_key: dagger.Secret) -> str: ...
+                                                            # output: findings (claim, url, quote)
+@function(cache="never")
+async def write(self, bundle: dagger.File) -> str: ...     # artifact: report.md
+@function
+def workflow(self) -> str: ...                              # the topology JSON
+
+def check_plan(plan: dict) -> list[str]: ...                # the errors; empty means valid
+                                                            # also check_findings and check_report (shape only)
+
+# modules/tools
+@object_type
+class Tools:
+    search_key: dagger.Secret
+    @function
+    async def search(self, query: str) -> str: ...   # {"links": [{"title", "url"}], "summary", "source": digest}
+    @function
+    async def fetch(self, url: str) -> str: ...      # {"url", "text", "source": digest}
+```
+
+A step runs its role with a turn and token budget. A budget that runs out gives `limit`. A failed check goes back to the model once, and a second failure gives `invalid`.
+
+## One tick
+
+```
+loom serve
+├─ store.Requeue()                       # once, at startup
+└─ Tick()                                # repeated
+   ├─ run := store.NextReady()
+   ├─ if run.Launches == 2: store.Finish(run, invalid, …); return     # ADR 0003
+   ├─ bundle := store.Bundle(run)
+   ├─ store.Begin(run, bundle)
+   ├─ out, err := runner.Launch(ctx, module, step, bundle)            # with a time limit
+   ├─ env, err2 := ParseEnvelope(out)
+   ├─ if err or err2: store.Retry(run, reason); return
+   ├─ digests := artifacts.Put(env.Artifacts)
+   ├─ state, status, visits := Next(run.Topology, run.State, run.Visits, env.Outcome)
+   └─ store.Finish(run, endRecord(env, digests), state, status, visits)
+```
+
+`loom answer` calls `store.Answer`, which applies `Next()` to the gate's answer.
+
+## Test expectations
+
+The number in brackets is the principle a test checks.
+
+**Unit, Go**
+
+- `Next`: `done` goes to the next step or to `delivered`. A gate's `ContinueOn` goes on, and another answer follows its jump.
+- `Next`: a step past `MaxVisits` gives `limit`. `limit` or `invalid` with no jump gives `abandoned`.
+- A toy topology with step names of its own runs to `delivered` (7).
+- `ParseEnvelope` rejects bad JSON, an unknown outcome, and `done` without an output (2).
+- `Tick`: a failed launch is launched again with the same bundle. A second ends the step as `invalid`. An `invalid` envelope is not launched again (2).
+- `Tick` never picks a `delivered` or `abandoned` run (3).
+- `Bundle` gives the same bytes from a new kernel on the same store (6).
+- `artifacts.Put` twice gives one file, named by its SHA-256 (9).
+
+**Unit, Python**
+
+- Each check accepts a valid value and names each error in a bad one.
+- A step returns `invalid` after a second failed check (8).
+
+**Integration**
+
+- `Launch` on the stub module returns an envelope that parses.
+- A run survives closing and reopening the SQLite file.
+- A non-zero exit, bad JSON and a timeout each count as a failed launch (2).
+- The stub's conversation is in the journal unchanged (5).
+
+**Crash injection.** Kill at five points: before `Begin`, during `Launch`, after `Launch`, and before and after the commit in `Finish`. After `Requeue`, each case has an unbroken `seq`, at most two start records for the step, and no end record without its change of state (4).
+
+**End to end**
+
+- `restart.sh`: start, wait at the gate, stop the kernel and the engine, start both, answer, `delivered`.
+- Killing `loom serve` ends its `dagger api call` process group.
+
+## Open points
+
+1. **Scaffold:** `dagger api call` takes the bundle as a file argument (ADR 0001).
+2. **Scaffold:** a tool function can make its own model call through the engine (ADR 0002).
+3. **Scaffold:** how a role gets the `Tools` object and a typed `submit` tool on Dagger's agent loop.
+4. **Step 4:** how a raw source travels from a tool to the envelope, and whether artifacts stay inline or leave as an exported directory. Measure the largest envelope first.
+5. **Before step 3:** the Dagger engine must start. The beta.27 image stopped starting on 2026-11-17 (`docs/mvp.md`).
