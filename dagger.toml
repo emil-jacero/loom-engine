@@ -7,3 +7,7 @@ module = "python-sdk"
 [sdks.python.scopes."modules/stub"]
 is-module = true
 name = "stub"
+
+[sdks.python.scopes."modules/research"]
+is-module = true
+name = "research"

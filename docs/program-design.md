@@ -23,6 +23,8 @@ loom-engine/
 │   └── testdata/           # a stand-in for the dagger CLI, for tests without an engine
 ├── modules/
 │   ├── research/           # workflow module: scope, research, write, workflow
+│   │   ├── src/research/   # __init__.py (the steps), prompts.py, checks.py, role.py, chat.py
+│   │   └── tests/          # checks.py and role.py, without Dagger
 │   ├── tools/              # search, fetch
 │   └── stub/               # the same topology, canned envelopes
 ├── test/restart.sh         # end-to-end restart test
@@ -140,6 +142,8 @@ class Tools:
 
 A step runs its role with a turn and token budget. A budget that runs out gives `limit`. A failed check goes back to the model once, and a second failure gives `invalid`.
 
+A role's reply is its output. `scope` replies with the plan as one JSON object, and the step parses and checks it. It uses no `submit` tool (open point 3): the plan needs nested values, which a tool's arguments cannot hold, and without it the model call carries no tool at all. Built in step 4, with `scope`.
+
 ## One tick
 
 ```
@@ -213,4 +217,4 @@ The number in brackets is the principle a test checks.
    - **The proxy can leave a chosen tool in.** With `ListSkills` kept, the stand-in called it and Dagger ran it.
    - **A hidden tool still runs.** The stand-in called `ListServices` by name after the proxy had removed it, and Dagger ran it. When the proxy closed the connection on such a reply, Dagger tried three times and the function failed with exit code 2.
    - **Each launch can have its own address.** Dagger accepts a path in `ANTHROPIC_BASE_URL` and calls `<address>/v1/messages`.
-8. **Step 4:** with a real model key, confirm that the API accepts the requests as Dagger sends them: `max_tokens` of 128000 for `claude-opus-5-5` and 8192 for `claude-haiku-5-5`, prompt caching on the system prompt and the last message, and no thinking setting. Dagger reads `ANTHROPIC_API_KEY` from the environment of the `dagger` command, or from a `.env` file in the directory where it runs. The runner starts `dagger` in an empty directory (ADR 0007), so for Loom the key is in the environment of `loom serve`. Its default model is `claude-sonnet-4-6`, so a role names its model.
+8. **Step 4:** with a real model key, confirm that the API accepts the requests as Dagger sends them: `max_tokens` of 128000 for `claude-opus-5-5` and 8192 for `claude-haiku-5-5`, prompt caching on the system prompt and the last message, and no thinking setting. Dagger reads `ANTHROPIC_API_KEY` from the environment of the `dagger` command, or from a `.env` file in the directory where it runs. The runner starts `dagger` in an empty directory (ADR 0007), so for Loom the key is in the environment of `loom serve`. Its default model is `claude-sonnet-4-6`, so a role names its model. Seen in step 4 against the stand-in: `with_reasoning_effort("high")` on `claude-opus-5-5` makes Dagger send adaptive thinking and `output_config.effort`, and `step(max_tokens=)` sets the request's `max_tokens`. By Dagger's source, a reply that the cap cuts off raises `model finished: max_tokens`, and a role ends that as `limit`. This path has not run. **Checked in step 4 with a real model:** `scope` ran on the three tuning questions. The model took the request as Dagger sends it (adaptive thinking, effort, `max_tokens` of 16000, caching on the system prompt and the last message), and its streamed reply with thinking came back through the kernel's proxy. The upstream was a local proxy of the owner's in front of the API (`ANTHROPIC_BASE_URL` of `loom serve`), not the API itself. Still open: the request of `claude-haiku-5-5`, a call with tools, and a long reply.

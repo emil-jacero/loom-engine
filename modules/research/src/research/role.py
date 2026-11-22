@@ -1,0 +1,85 @@
+"""What every role does around its model.
+
+It reads the reply, runs the step's check, sends a failed check back to the
+model once, and builds the envelope. The conversation itself is behind
+`chat.send`, so this file imports nothing from the package and its tests run
+without Dagger.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+
+Read = Callable[[str], tuple[object, list[str]]]  # a reply -> its value and the errors in it
+
+
+def parse_json(reply: str) -> object:
+    """Return the JSON object in a reply.
+
+    A model sometimes puts a code fence or a sentence around the object, so
+    the text before the first brace and after the last one is dropped.
+    """
+    start, end = reply.find("{"), reply.rfind("}")
+    if start < 0 or end < start:
+        raise ValueError("it holds no JSON object")
+    return json.loads(reply[start : end + 1])
+
+
+def json_reader(check: Callable[[object], list[str]]) -> Read:
+    """Return a Read that parses a reply as JSON and runs check on it."""
+
+    def read(reply: str) -> tuple[object, list[str]]:
+        try:
+            value = parse_json(reply)
+        except ValueError as err:
+            return None, [f"the reply is not JSON: {err}"]
+        return value, check(value)
+
+    return read
+
+
+def retry_prompt(errors: list[str]) -> str:
+    lines = "\n".join(f"- {e}" for e in errors)
+    return f"Your reply did not pass the check:\n{lines}\n\nReply again in full, in the format you were given, and with nothing else."
+
+
+async def checked(chat, prompt: str, read: Read) -> tuple[str, object, str]:
+    """Send prompt and return the outcome, the reply's value and the error.
+
+    A reply with errors goes back to the model once. A second one ends the
+    step as invalid. `chat.send` returns None when the budget ran out, which
+    ends the step as limit.
+    """
+    errors: list[str] = []
+    for _ in range(2):
+        reply = await chat.send(prompt)
+        if reply is None:
+            return "limit", None, "the budget ran out before the model gave its reply"
+        value, errors = read(reply)
+        if not errors:
+            return "done", value, ""
+        prompt = retry_prompt(errors)
+    return "invalid", None, "the reply failed its check twice: " + "; ".join(errors)
+
+
+def envelope(
+    outcome: str,
+    output: object = None,
+    *,
+    artifacts: list[dict] | None = None,
+    conversations: list[dict] | None = None,
+    tool_calls: dict[str, int] | None = None,
+    error: str = "",
+) -> str:
+    """Return the envelope that every step prints (docs/program-design.md)."""
+    return json.dumps(
+        {
+            "outcome": outcome,
+            "output": output,
+            "artifacts": artifacts or [],
+            "conversations": conversations or [],
+            "tool_calls": tool_calls or {},
+            "error": error,
+        }
+    )

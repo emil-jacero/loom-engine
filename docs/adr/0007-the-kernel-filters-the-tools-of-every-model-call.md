@@ -41,7 +41,7 @@ So some of them will be on by default, and Loom must be able to turn any of them
 - **A refused call ends the launch after one model call.** The proxy ends the reply with an error, and Dagger does not try again.
 - **The tests need a model endpoint.** A stand-in written in Go serves as the real API, so the tests of the filter need no key. The integration test runs the real engine through the proxy.
 - **Open, for step 4:** the proxy sees every model call as the model saw it, and Dagger's own `tools()` still lists all 13. So the tool list in the journal has to come from the proxy or from the step's list (principle 5).
-- **Not checked:** the real API. The tests' stand-in streams a reply event by event, and Dagger read it through the proxy. The real API's replies need a real key.
+- **Checked in step 4 with a real model:** the `scope` step's streamed reply, with thinking, came through the proxy. The proxy's upstream was a local proxy of the owner's in front of the API. Not checked yet: a real call with tools, and a refused call.
 
 ## Review when
 

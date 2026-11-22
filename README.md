@@ -16,6 +16,8 @@ go build -o loom ./cmd/loom
 
 The store and the artifacts are in `.loom/` (`LOOM_HOME`). `modules/stub` is the workflow with canned steps. It calls no model.
 
+`modules/research` is the real workflow, started with `./loom start research "<question>"`. Its `scope` step calls a model. `research` and `write` are still canned (MVP step 4).
+
 ## Model calls
 
 `loom serve` runs a proxy between the Dagger engine and the Anthropic API (ADR 0007). It takes Dagger's own tools out of every model call, except the ones a step's topology names in `builtin_tools`.
@@ -29,6 +31,7 @@ The store and the artifacts are in `.loom/` (`LOOM_HOME`). `modules/stub` is the
 | Level | Command | Needs |
 |---|---|---|
 | Unit | `go test ./...` | Go |
+| Unit, Python | `python3 -m unittest discover -s modules/research/tests` | Python 3 |
 | Integration | `go test -tags integration ./...` | A local Dagger engine |
 | End to end | `sh test/restart.sh` and `sh test/stop.sh` | Dagger and Docker |
 
