@@ -114,6 +114,52 @@ func TestWorkflowReturnsTheTopologyAndADigest(t *testing.T) {
 	}
 }
 
+func TestTheDigestCoversEveryModuleInTheModulesDirectory(t *testing.T) {
+	modules, outside := t.TempDir(), t.TempDir()
+	write := func(name, content string) {
+		t.Helper()
+		path := filepath.Join(modules, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	research := filepath.Join(modules, "research")
+	digest := func(d Dagger) string {
+		t.Helper()
+		digest, err := DirDigest(d.digestDir(research))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return digest
+	}
+	write("research/prompts.py", "a")
+	write("tools/prompt.py", "a")
+
+	// Without Modules the digest is the workflow module's own.
+	alone := digest(Dagger{})
+	// With it, a change in a module that the workflow uses shows.
+	all := digest(Dagger{Modules: modules})
+	write("tools/prompt.py", "b")
+	if digest(Dagger{}) != alone {
+		t.Errorf("another module changed the digest of a module that stands alone")
+	}
+	if digest(Dagger{Modules: modules}) == all || all == alone {
+		t.Errorf("a change in another module did not change the digest")
+	}
+
+	// A workflow module outside Modules, and Modules itself, keep their own.
+	d := Dagger{Modules: modules}
+	if got := d.digestDir(outside); got != outside {
+		t.Errorf("a module outside Modules is digested as %s", got)
+	}
+	if got := d.digestDir(modules); got != modules {
+		t.Errorf("Modules itself is digested as %s", got)
+	}
+}
+
 func TestDirDigestFollowsTheSource(t *testing.T) {
 	dir := t.TempDir()
 	write := func(name, content string) {

@@ -77,7 +77,7 @@ type Store interface {
     Answer(runID, answer, comment string) error // answer record and Next(), together
 }
 type Runner interface {
-    Workflow(ctx context.Context, module string) (Topology, string, error) // topology, module digest
+    Workflow(ctx context.Context, module string) (Topology, string, error) // topology, digest of the modules directory
     Launch(ctx context.Context, module string, s Step, bundle []byte) ([]byte, error)
 }
 ```
@@ -150,6 +150,8 @@ class Tools:
     @function(cache="session")
     async def fetch_record(self, url: str) -> str: ...      # for the step: the page as it came, and as text
 ```
+
+A run's digest covers every module in the modules directory (`LOOM_MODULES`), not only the workflow module. A step also runs the code and the prompts of the modules it uses: the summary prompt of `search` is in `modules/tools`. So the digest of the scored round shows that all of them were frozen (`eval/judging.md`).
 
 A step runs its role with a turn and token budget. A budget that runs out gives `limit`. A failed check goes back to the model once, and a second failure gives `invalid`.
 

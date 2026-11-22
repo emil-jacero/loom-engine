@@ -30,12 +30,18 @@ type Dagger struct {
 	// BuiltinTools is the default for a step whose topology has no
 	// builtin_tools list. The MVP's default is empty.
 	BuiltinTools []string
+	// Modules is the directory that holds the workflow modules and the
+	// modules they use. A step also runs the code and the prompts of the
+	// modules it uses, such as the tools. So the digest of a workflow module
+	// in this directory covers the whole directory. Empty, or a module
+	// elsewhere, gives the digest of the workflow module alone.
+	Modules string
 }
 
 var _ Runner = Dagger{}
 
-// Workflow calls the module's workflow() function and hashes the module's
-// files.
+// Workflow calls the module's workflow() function and hashes the files that
+// its steps run from (see Modules).
 func (d Dagger) Workflow(ctx context.Context, module string) (Topology, string, error) {
 	dir, err := os.MkdirTemp("", "loom-workflow-*")
 	if err != nil {
@@ -65,11 +71,31 @@ func (d Dagger) Workflow(ctx context.Context, module string) (Topology, string, 
 			}
 		}
 	}
-	digest, err := DirDigest(module)
+	digest, err := DirDigest(d.digestDir(module))
 	if err != nil {
 		return Topology{}, "", err
 	}
 	return t, digest, nil
+}
+
+// digestDir returns the directory that a run's digest covers: Modules when
+// the workflow module is inside it, and the module itself otherwise.
+func (d Dagger) digestDir(module string) string {
+	if d.Modules == "" {
+		return module
+	}
+	root, err := filepath.Abs(d.Modules)
+	if err != nil {
+		return module
+	}
+	inside, err := filepath.Abs(module)
+	if err != nil {
+		return module
+	}
+	if rel, err := filepath.Rel(root, inside); err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return module
+	}
+	return root
 }
 
 // Launch writes the bundle to a file and passes it to the step's function. A
@@ -179,8 +205,9 @@ func (d Dagger) call(ctx context.Context, dir string, env []string, module, func
 	return stdout.Bytes(), nil
 }
 
-// DirDigest returns a SHA-256 over the names and contents of a module's
-// files. It skips what Dagger and Python generate.
+// DirDigest returns a SHA-256 over the names and contents of the files in a
+// module, or in a directory of modules. It skips what Dagger and Python
+// generate.
 func DirDigest(dir string) (string, error) {
 	h := sha256.New()
 	err := filepath.WalkDir(dir, func(path string, e fs.DirEntry, err error) error {

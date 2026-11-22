@@ -29,7 +29,8 @@ const usage = `usage:
 
 environment:
   LOOM_HOME     where loom.db and artifacts/ are (default .loom)
-  LOOM_MODULES  where the workflow modules are (default modules)
+  LOOM_MODULES  where the workflow modules are (default modules). A run's
+                digest covers every module in it
   LOOM_DAGGER   the dagger binary (default dagger)
   LOOM_PROXY_ADDR  where serve listens for the engine's model calls
                    (default: the Docker bridge address, any port)
@@ -60,7 +61,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	}
 	defer store.Close()
 	artifacts := kernel.Artifacts{Dir: filepath.Join(home, "artifacts")}
-	runner := kernel.Dagger{Bin: env("LOOM_DAGGER", "dagger")}
+	runner := kernel.Dagger{Bin: env("LOOM_DAGGER", "dagger"), Modules: env("LOOM_MODULES", "modules")}
 
 	switch cmd, rest := args[0], args[1:]; cmd {
 	case "start":

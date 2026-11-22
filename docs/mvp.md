@@ -192,7 +192,7 @@ All of these belong to later milestones in `docs/roadmap.md`.
 | The assess (critic) loop, seals, classifier deciders | The plan gate, answered by a person | Milestone 3 |
 | The stepped turn and workspace playback | `messages` and `token_usage` journaled after each turn | Milestone 3 |
 | The Go SDK as the kernel's way to call Dagger | One `dagger api call` subprocess per launch (ADR 0001) | Milestone 3 |
-| Project slots, Hearsay, the Catalog, versioning | The module directory's digest is recorded with each run, nothing more | Milestones 2 to 5 |
+| Project slots, Hearsay, the Catalog, versioning | The digest of the modules directory is recorded with each run, nothing more | Milestones 2 to 5 |
 
 ## Known weak spots
 
