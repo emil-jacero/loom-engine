@@ -31,16 +31,17 @@ So some of them will be on by default, and Loom must be able to turn any of them
 
 ## Consequences
 
-- **About 150 lines of Go** in the Dagger runner, with the standard library only.
+- **About 380 lines of Go** in `internal/kernel/proxy.go`, with the standard library only.
 - **The engine must reach the kernel.** Locally the proxy listens on the Docker bridge address, in plain HTTP. `LOOM_PROXY_ADDR` sets another address. An engine on another machine needs a different answer.
 - **The model key passes through the kernel.** It is already in the kernel's environment. The proxy adds no key to a call, so a call from elsewhere gains nothing from it.
-- **Only the Anthropic API is filtered.** The runner passes no other provider's key to Dagger.
+- **Only the Anthropic API is filtered.** The runner passes no other provider's settings to Dagger. It also runs `dagger` in an empty directory, because Dagger reads model settings from a `.env` file where it runs, and those would go past the proxy. So the model key comes from the kernel's environment only. A provider that is set up in Dagger's own config file is not covered.
+- **Without the proxy a launch gets no model key,** so a step cannot call a model unfiltered.
 - **The trace tools see one launch.** By their descriptions they read "this session", and each launch has its own Dagger session (ADR 0001). So they show the step that is running. An earlier step or run reaches them only through `LoadTrace`, which needs Dagger Cloud. Loom's own record of earlier steps is the journal.
 - **Each tool that is on costs tokens in every call of its step.** The log and trace tools are 8.7 KB, about 2,200 tokens. The artifact and call-history tools are 6.8 KB, about 1,700.
-- **A refused call costs three model calls.** Dagger tries a failed call three times before it gives up.
-- **The tests need a model endpoint.** A stand-in written in Go serves as the real API, so the tests of the filter need no key.
+- **A refused call ends the launch after one model call.** The proxy ends the reply with an error, and Dagger does not try again.
+- **The tests need a model endpoint.** A stand-in written in Go serves as the real API, so the tests of the filter need no key. The integration test runs the real engine through the proxy.
 - **Open, for step 4:** the proxy sees every model call as the model saw it, and Dagger's own `tools()` still lists all 13. So the tool list in the journal has to come from the proxy or from the step's list (principle 5).
-- **Not checked:** the real API. The stand-in sends a reply in one piece. A streamed reply through the proxy, and a long reply that the proxy holds until it has read all of it, are to be checked with a real key.
+- **Not checked:** the real API. The tests' stand-in streams a reply event by event, and Dagger read it through the proxy. The real API's replies need a real key.
 
 ## Review when
 

@@ -16,6 +16,14 @@ go build -o loom ./cmd/loom
 
 The store and the artifacts are in `.loom/` (`LOOM_HOME`). `modules/stub` is the workflow with canned steps. It calls no model.
 
+## Model calls
+
+`loom serve` runs a proxy between the Dagger engine and the Anthropic API (ADR 0007). It takes Dagger's own tools out of every model call, except the ones a step's topology names in `builtin_tools`.
+
+- The model key is `ANTHROPIC_API_KEY` in the environment of `loom serve`. A `.env` file is not read.
+- The proxy listens on the Docker bridge address. `LOOM_PROXY_ADDR` sets another address that the engine can reach.
+- `ANTHROPIC_BASE_URL` in the environment of `loom serve` is where the proxy sends the calls. The default is the Anthropic API.
+
 ## Tests
 
 | Level | Command | Needs |
