@@ -39,7 +39,7 @@ Prices as listed on 2026-11-21.
 
 - **A new vendor.** The owner needs a Brave Search API account and key before the `research` slice of step 4. Brave sees every search query.
 - **The step's cost includes Brave's fee and the small model's tokens,** so the envelope counts both.
-- **Open, for the scaffold:** whether a function that a model calls as a tool can make a model call of its own through the Dagger engine. If it can, the tools module needs no model key and no package. If it cannot, `search` uses the `anthropic` package with a key of its own, and this ADR is amended.
+- **Checked in the scaffold:** a function that a model calls as a tool can make a model call of its own through the Dagger engine. So the tools module needs no model key and no package. The check ran on beta.28 against a local stand-in for the Anthropic API, not the real one. The call that `search` makes also carries Dagger's 13 built-in tools, about 5,000 tokens (`docs/program-design.md`, open point 7).
 - **Open, for step 4:** which Brave endpoint to use and how many results to ask for. Both are tuned on the tuning questions, not on the ten.
 
 ## Review when
