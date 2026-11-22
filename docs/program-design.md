@@ -18,7 +18,8 @@ loom-engine/
 │   ├── artifacts.go        # files named by digest
 │   ├── runner.go           # Runner
 │   ├── dagger.go           # Runner: dagger api call
-│   └── fake_test.go        # fake Runner, with kill points
+│   ├── fake_test.go        # fake Runner, with kill points
+│   └── testdata/           # a stand-in for the dagger CLI, for tests without an engine
 ├── modules/
 │   ├── research/           # workflow module: scope, research, write, workflow
 │   ├── tools/              # search, fetch
@@ -46,7 +47,7 @@ type Outcome string // done, ask, escalate, limit, invalid
 type Status  string // ready, running, waiting, delivered, abandoned
 
 type Run struct {
-    ID, Workflow, ModuleDigest string
+    ID, Workflow, Module, ModuleDigest string // Module: where the workflow module is
     Topology Topology           // copied at start
     Input    json.RawMessage    // the question
     State    string             // a step id
@@ -72,7 +73,7 @@ type Store interface {
     Answer(runID, answer, comment string) error // answer record and Next(), together
 }
 type Runner interface {
-    Workflow(module string) (Topology, string, error)              // topology, module digest
+    Workflow(ctx context.Context, module string) (Topology, string, error) // topology, module digest
     Launch(ctx context.Context, module string, s Step, bundle []byte) ([]byte, error)
 }
 ```
@@ -193,8 +194,9 @@ The number in brackets is the principle a test checks.
 
 ## Open points
 
-1. **Scaffold:** `dagger api call` takes the bundle as a file argument (ADR 0001).
+1. **Closed in the scaffold:** `dagger api call` takes the bundle as a file argument. A `File` argument accepts a path on the host (checked on beta.28).
 2. **Scaffold:** a tool function can make its own model call through the engine (ADR 0002).
 3. **Scaffold:** how a role gets the `Tools` object and a typed `submit` tool on Dagger's agent loop.
 4. **Step 4:** how a raw source travels from a tool to the envelope, and whether artifacts stay inline or leave as an exported directory. Measure the largest envelope first.
-5. **Before step 3:** the Dagger engine must start. The beta.27 image stopped starting on 2026-11-17 (`docs/mvp.md`).
+5. **Closed in the scaffold:** the engine starts on beta.28, which holds the upstream fix. The released Python SDK (v1.8.0) does not compile on beta.28, so `dagger.toml` pins the SDK to a commit after it. That commit changed the SDK's Python API, so step 4 rechecks the agent-loop facts of `docs/research/loom-v1/report.html`.
+6. **New:** Dagger reads a module's function list from generated files (`sdk/`, `clients/` and `sdk/entrypoint/types.dang`, about 1.2 MB per module). They are committed, and a change of a module's source needs `dagger generate -y`.

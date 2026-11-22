@@ -2,7 +2,7 @@
 
 Status: decided by the owner, 2026-11-22. MVP step 2 in `docs/mvp.md`.
 
-**Context.** The kernel is written in Go. A step is a function in a Python Dagger module. The kernel has to run that function and get its result. The facts below were checked on Dagger v1.0.0-beta.27 (`docs/research/loom-v1/report.html`).
+**Context.** The kernel is written in Go. A step is a function in a Python Dagger module. The kernel has to run that function and get its result. The facts below were checked on Dagger v1.0.0-beta.27 (`docs/research/loom-v1/report.html`) and again on beta.28 in the scaffold.
 
 ## Decided
 
@@ -23,7 +23,7 @@ Status: decided by the owner, 2026-11-22. MVP step 2 in `docs/mvp.md`.
 
 - Each launch costs a few seconds of startup. That does not matter for four steps.
 - A failed launch gives the kernel an exit code and the text on stderr, not a typed error.
-- **Open, for the scaffold:** one command-line argument holds at most 128 KB on Linux, and the findings passed to `write` can be larger. The scaffold confirms that `dagger api call` accepts the step's input as a file argument.
+- One command-line argument holds at most 128 KB on Linux, and the findings passed to `write` can be larger. So the step's input is a file: `dagger api call --silent -m <module> <function> --bundle <file>`. The scaffold confirmed on beta.28 that a `File` argument takes a path on the host, with a bundle of 300 KB.
 
 ## Review when
 
