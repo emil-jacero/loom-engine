@@ -5,6 +5,8 @@ package kernel
 import (
 	"context"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -83,4 +85,75 @@ func TestDaggerReportsAFailedCall(t *testing.T) {
 	if err == nil {
 		t.Fatal("a call to a missing function returned no error")
 	}
+}
+
+// probe launches the stub's probe function, which asks the model one
+// question. The model is a stand-in, and the engine reaches it only through
+// the proxy on the Docker bridge.
+func probe(t *testing.T, builtin []string, replies ...standInReply) (*modelStandIn, Envelope, error) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
+	model := newModelStandIn(t, replies...)
+	proxy, err := StartModelProxy("", model.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer proxy.Close()
+
+	step := Step{Function: "probe", BuiltinTools: builtin}
+	out, err := Dagger{Proxy: proxy}.Launch(ctx, stubModule(t), step, []byte(`{"input": {"question": "hi"}}`))
+	if err != nil {
+		return model, Envelope{}, err
+	}
+	env, err := ParseEnvelope(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return model, env, nil
+}
+
+func TestAStepsModelSeesNoneOfDaggersToolsByDefault(t *testing.T) {
+	model, env, err := probe(t, nil, standInReply{Text: "hello"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(env.Output), `"reply": "hello"`) {
+		t.Fatalf("the step got %s", env.Output)
+	}
+	got := model.request(t, 0)
+	if names := got.tools(t); names != nil {
+		t.Fatalf("the model saw the tools %v", names)
+	}
+	if got.Header.Get("X-Api-Key") != "a-key-for-the-stand-in" {
+		t.Fatal("the model key did not reach the model API")
+	}
+}
+
+func TestAStepCanUseTheToolsItsTopologyNames(t *testing.T) {
+	model, env, err := probe(t, []string{"ListServices"}, standInReply{Tool: "ListServices"}, standInReply{Text: "done"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if names := model.request(t, 0).tools(t); !slices.Equal(names, []string{"ListServices"}) {
+		t.Fatalf("the model saw the tools %v, want only ListServices", names)
+	}
+	// Dagger ran the tool and sent its result back in the second call.
+	if out := string(env.Output); !strings.Contains(out, `"calls": ["ListServices"]`) || !strings.Contains(out, `"reply": "done"`) {
+		t.Fatalf("the step got %s", out)
+	}
+	if second := string(model.request(t, 1).Body["messages"]); !strings.Contains(second, "tool_result") {
+		t.Fatalf("the second call holds no tool result: %s", second)
+	}
+}
+
+func TestACallToAHiddenToolFailsTheLaunch(t *testing.T) {
+	// The model was not shown ListServices and calls it by name. Dagger
+	// would run it, so the proxy must not let the call through.
+	model, _, err := probe(t, nil, standInReply{Tool: "ListServices"})
+	if err == nil || !strings.Contains(err.Error(), "the model called ListServices, which this step does not allow") {
+		t.Fatalf("the launch gave the error %v", err)
+	}
+	t.Logf("Dagger made %d model calls before it gave up", model.count())
 }

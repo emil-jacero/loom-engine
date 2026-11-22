@@ -5,6 +5,12 @@ type ModuleTypes {
     [
       typeDef.withObject("Stub")
         .withFunction(
+          function("probe", typeDef.withKind(TypeDefKind.STRING_KIND))
+            .withDescription("Ask the model the bundle's question and return what it did.")
+            .withCachePolicy(FunctionCachePolicy.NEVER)
+            .withArg("bundle", typeDef.withObject("File"), description: "A file.")
+        )
+        .withFunction(
           function("research", typeDef.withKind(TypeDefKind.STRING_KIND))
             .withDescription("Return one canned finding for each angle of the plan.")
             .withCachePolicy(FunctionCachePolicy.NEVER)
