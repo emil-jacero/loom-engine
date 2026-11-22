@@ -8,10 +8,11 @@ without Dagger.
 
 from __future__ import annotations
 
+import inspect
 import json
 from collections.abc import Callable
 
-Read = Callable[[str], tuple[object, list[str]]]  # a reply -> its value and the errors in it
+Read = Callable[[str], object]  # a reply -> (its value, the errors in it), or a coroutine that gives them
 
 
 def parse_json(reply: str) -> object:
@@ -44,19 +45,23 @@ def retry_prompt(errors: list[str]) -> str:
     return f"Your reply did not pass the check:\n{lines}\n\nReply again in full, in the format you were given, and with nothing else."
 
 
-async def checked(chat, prompt: str, read: Read) -> tuple[str, object, str]:
+async def checked(chat, prompt: str, read: Read, final: Read | None = None) -> tuple[str, object, str]:
     """Send prompt and return the outcome, the reply's value and the error.
 
     A reply with errors goes back to the model once. A second one ends the
     step as invalid. `chat.send` returns None when the budget ran out, which
     ends the step as limit.
+
+    A read may be a coroutine function. final reads the second reply in
+    place of read: a role uses it to keep the part of a reply that passed.
     """
     errors: list[str] = []
-    for _ in range(2):
+    for reader in (read, final or read):
         reply = await chat.send(prompt)
         if reply is None:
-            return "limit", None, "the budget ran out before the model gave its reply"
-        value, errors = read(reply)
+            return "limit", None, f"the budget ran out before the model gave its reply: {chat.stopped}"
+        result = reader(reply)
+        value, errors = await result if inspect.isawaitable(result) else result
         if not errors:
             return "done", value, ""
         prompt = retry_prompt(errors)

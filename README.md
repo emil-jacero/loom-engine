@@ -25,16 +25,17 @@ The store and the artifacts are in `.loom/` (`LOOM_HOME`). `modules/stub` is the
 - The model key is `ANTHROPIC_API_KEY` in the environment of `loom serve`. A `.env` file is not read.
 - The proxy listens on the Docker bridge address. `LOOM_PROXY_ADDR` sets another address that the engine can reach.
 - `ANTHROPIC_BASE_URL` in the environment of `loom serve` is where the proxy sends the calls. The default is the Anthropic API.
+- The `research` step searches with Brave Search. Its key is `BRAVE_API_KEY` in the environment of `loom serve`.
 
 ## Tests
 
 | Level | Command | Needs |
 |---|---|---|
 | Unit | `go test ./...` | Go |
-| Unit, Python | `python3 -m unittest discover -s modules/research/tests` | Python 3 |
+| Unit, Python | `python3 -m unittest discover -s modules/research/tests` and the same for `modules/tools/tests` | Python 3 |
 | Integration | `go test -tags integration ./...` | A local Dagger engine |
 | End to end | `sh test/restart.sh` and `sh test/stop.sh` | Dagger and Docker |
 
 ## Dagger
 
-The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. After a change of a module's source, run `dagger generate -y`.
+The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. After a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, because that module's client for itself is one generation behind.

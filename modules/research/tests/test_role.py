@@ -14,7 +14,7 @@ class FakeChat:
     """Gives its replies in order, and None once they are used up."""
 
     def __init__(self, *replies):
-        self.replies, self.prompts = list(replies), []
+        self.replies, self.prompts, self.stopped = list(replies), [], "the cap on model calls was reached"
 
     async def send(self, prompt):
         self.prompts.append(prompt)
@@ -52,6 +52,23 @@ class Checked(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((outcome, value), ("limit", None))
         outcome, _, _ = await role.checked(FakeChat('{"y": 1}'), "plan it", READ)
         self.assertEqual(outcome, "limit")
+
+
+class CheckedWithItsOwnReaders(unittest.IsolatedAsyncioTestCase):
+    async def test_a_read_may_be_a_coroutine(self):
+        async def read(reply):
+            return reply.upper(), []
+
+        self.assertEqual(await role.checked(FakeChat("ok"), "go", read), ("done", "OK", ""))
+
+    async def test_the_second_reply_is_read_by_final(self):
+        def keep_what_passed(reply):
+            return {"kept": reply}, []
+
+        chat = FakeChat('{"y": 1}', '{"y": 2}')
+        self.assertEqual(await role.checked(chat, "go", READ, keep_what_passed), ("done", {"kept": '{"y": 2}'}, ""))
+        # A first reply that passes is never read by final.
+        self.assertEqual(await role.checked(FakeChat('{"x": 1}'), "go", READ, keep_what_passed), ("done", {"x": 1}, ""))
 
 
 class ParseJSON(unittest.TestCase):

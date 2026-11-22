@@ -40,7 +40,8 @@ Prices as listed on 2026-11-21.
 - **A new vendor.** The owner needs a Brave Search API account and key before the `research` slice of step 4. Brave sees every search query.
 - **The step's cost includes Brave's fee and the small model's tokens,** so the envelope counts both.
 - **Checked in the scaffold:** a function that a model calls as a tool can make a model call of its own through the Dagger engine. So the tools module needs no model key and no package. The check ran on beta.28 against a local stand-in for the Anthropic API, not the real one. The call that `search` makes also carries Dagger's 13 built-in tools, about 5,000 tokens (`docs/program-design.md`, open point 7).
-- **Open, for step 4:** which Brave endpoint to use and how many results to ask for. Both are tuned on the tuning questions, not on the ten.
+- **Set in step 4:** `search` uses Brave's web search endpoint (`/res/v1/web/search`) and asks for 10 results. Each result has a title, an address, a date and a snippet of about 250 characters. The owner's plan gives no extra snippets, and Brave's endpoint for page extracts (`/res/v1/llm/context`) is not in it. The number of results is tuned on the tuning questions, not on the ten.
+- **The small model's call has a cap of 4,096 output tokens.** `claude-haiku-5-5` thinks by default, and a cap of 1,024 cut off most summaries (`docs/program-design.md`, open point 9).
 
 ## Review when
 

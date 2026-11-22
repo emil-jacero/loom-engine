@@ -1,0 +1,5 @@
+name = "tools"
+
+[entrypoint]
+kind = "dang"
+source = "./sdk/entrypoint"

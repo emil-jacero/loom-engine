@@ -24,10 +24,14 @@ type standInRequest struct {
 	Body   map[string]json.RawMessage
 }
 
-// standInReply is a text, or a call to Tool with no arguments.
+// standInReply is a text, or a call to Tool with Input as its arguments.
+// Input is JSON, and an empty Input means no arguments. Stop is the reply's
+// stop reason when it is not the usual one: "max_tokens" is a cut-off reply.
 type standInReply struct {
-	Text string
-	Tool string
+	Text  string
+	Tool  string
+	Input string
+	Stop  string
 }
 
 func newModelStandIn(t *testing.T, replies ...standInReply) *modelStandIn {
@@ -50,9 +54,16 @@ func (m *modelStandIn) serve(w http.ResponseWriter, r *http.Request) {
 
 	block := map[string]any{"type": "text", "text": reply.Text}
 	stop := "end_turn"
+	input := reply.Input
+	if input == "" {
+		input = "{}"
+	}
 	if reply.Tool != "" {
-		block = map[string]any{"type": "tool_use", "id": fmt.Sprintf("toolu_%d", n), "name": reply.Tool, "input": map[string]any{}}
+		block = map[string]any{"type": "tool_use", "id": fmt.Sprintf("toolu_%d", n), "name": reply.Tool, "input": json.RawMessage(input)}
 		stop = "tool_use"
+	}
+	if reply.Stop != "" {
+		stop = reply.Stop
 	}
 	usage := map[string]int{"input_tokens": 3, "output_tokens": 2}
 	message := map[string]any{"id": fmt.Sprintf("msg_%d", n), "type": "message", "role": "assistant", "model": "stand-in",
@@ -68,8 +79,10 @@ func (m *modelStandIn) serve(w http.ResponseWriter, r *http.Request) {
 	start := map[string]any{"type": "text", "text": ""}
 	delta := map[string]any{"type": "text_delta", "text": reply.Text}
 	if reply.Tool != "" {
-		start = block
-		delta = map[string]any{"type": "input_json_delta", "partial_json": "{}"}
+		// As the real API streams it: the block starts with an empty input,
+		// and the arguments follow as text.
+		start = map[string]any{"type": "tool_use", "id": block["id"], "name": reply.Tool, "input": map[string]any{}}
+		delta = map[string]any{"type": "input_json_delta", "partial_json": input}
 	}
 	opening := map[string]any{"id": message["id"], "type": "message", "role": "assistant", "model": "stand-in",
 		"content": []any{}, "stop_reason": nil, "stop_sequence": nil, "usage": usage}

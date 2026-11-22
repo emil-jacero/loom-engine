@@ -120,29 +120,47 @@ Every step gets the same bundle. The kernel fills it from the store without know
 @function(cache="never")
 async def scope(self, bundle: dagger.File) -> str: ...     # output: angles (question, why)
 @function(cache="never")
-async def research(self, bundle: dagger.File, search_key: dagger.Secret) -> str: ...
-                                                            # output: findings (claim, url, quote)
+async def research(self, bundle: dagger.File, search_key: dagger.Secret,
+                   search_url: str = "", private_hosts: bool = False) -> str: ...
+                                                            # output: findings (angle, claim, url, quote, source), gaps, dropped
+                                                            # search_url and private_hosts are for the tests
 @function(cache="never")
 async def write(self, bundle: dagger.File) -> str: ...     # artifact: report.md
 @function
 def workflow(self) -> str: ...                              # the topology JSON
 
 def check_plan(plan: dict) -> list[str]: ...                # the errors; empty means valid
-                                                            # also check_findings and check_report (shape only)
+def check_findings(reply: dict) -> list[str]: ...           # the same for a researcher's reply (shape only)
+def check_quotes(findings: list, pages: dict) -> dict[int, str]: ...
+                                                            # the findings whose quote is not on its fetched page
 
-# modules/tools
+# modules/tools. Every function is cached for the session (open point 9).
 @object_type
 class Tools:
     search_key: dagger.Secret
-    @function
-    async def search(self, query: str) -> str: ...   # {"links": [{"title", "url"}], "summary", "source": digest}
-    @function
-    async def fetch(self, url: str) -> str: ...      # {"url", "text", "source": digest}
+    search_url: str = BRAVE        # a test has a search service of its own
+    private_hosts: bool = False    # and a page on a local address
+    @function(cache="session")
+    async def search(self, query: str) -> str: ...          # for the model: the summary, then each result's title and address
+    @function(cache="session")
+    async def fetch(self, url: str, start: int = 0) -> str: ...
+                                                            # for the model: address, title, range, then up to 20,000 characters
+    @function(cache="session")
+    async def search_record(self, query: str) -> str: ...   # for the step: Brave's answer as it came, and the small model's conversation
+    @function(cache="session")
+    async def fetch_record(self, url: str) -> str: ...      # for the step: the page as it came, and as text
 ```
 
 A step runs its role with a turn and token budget. A budget that runs out gives `limit`. A failed check goes back to the model once, and a second failure gives `invalid`.
 
 A role's reply is its output. `scope` replies with the plan as one JSON object, and the step parses and checks it. It uses no `submit` tool (open point 3): the plan needs nested values, which a tool's arguments cannot hold, and without it the model call carries no tool at all. Built in step 4, with `scope`.
+
+`research` runs one researcher for each angle, all at once. A researcher has `search` and `fetch` and a budget of 24 model calls, and is told when 4 are left. One reply has 32,000 output tokens, thinking included. A reply that hits that cap is asked for once more with twice the room, because Dagger keeps nothing of a cut-off reply and the researcher's work would be lost. Its reply is one JSON object with findings and gaps. Built in step 4:
+
+- **The quote of every finding is checked by code.** The step looks for the quote in the text of the page that the researcher fetched. A finding that fails goes back to the model once. One that fails again is left out and listed under `dropped` with the reason.
+- **An angle that fails does not fail the step.** An angle that ends as `limit` or `invalid` becomes a gap. The step is `done` when at least one angle gave a finding.
+- **The step asks the tools for the record of each call** when the researchers are done. Every page and every search answer goes into the envelope as an artifact, as it came (principles 5 and 9). A finding's `source` is the digest of the page that holds its quote, and each tool result names the digest of what it was made from. Each call of the small model in `search` is a conversation in the envelope, and a failed one carries its error.
+- **`fetch` refuses an address that is not public,** because a model picks the address after it has read pages that anyone may have written. It reads HTML and plain text. It does not read PDF files.
 
 ## One tick
 
@@ -182,6 +200,8 @@ The number in brackets is the principle a test checks.
 **Unit, Python**
 
 - Each check accepts a valid value and names each error in a bad one.
+- A quote is found on its page whatever the quote marks, dashes, line breaks and link targets are, and a quote that is not there is named.
+- A page's HTML becomes text with its headings, lists, tables and links. A long line is broken at a space. An address that is not public is refused.
 - A step returns `invalid` after a second failed check (8).
 
 **Integration**
@@ -190,6 +210,9 @@ The number in brackets is the principle a test checks.
 - A run survives closing and reopening the SQLite file.
 - A non-zero exit, bad JSON and a timeout each count as a failed launch (2).
 - The stub's conversation is in the journal unchanged (5).
+- `scope` against the model stand-in: the request has the step's model, budget and prompt and no tool, and a plan that fails its check twice ends as `invalid` (8).
+- `research` against the stand-in, with a search service and a page on a local address: the model sees only `search` and `fetch` and gets the page to its end, each source is requested once and is an artifact as it came, and a wrong quote goes back once and is then dropped (5, 8, 9).
+- A researcher is told when 4 model calls are left. A reply that is cut off is asked for once more with twice the room, and a second cut-off ends as `limit`. A cut-off summary is on record.
 
 **Crash injection.** Kill at five points: before `Begin`, during `Launch`, after `Launch`, and before and after the commit in `Finish`. After `Requeue`, each case has an unbroken `seq`, at most two start records for the step, and no end record without its change of state (4).
 
@@ -208,7 +231,7 @@ The number in brackets is the principle a test checks.
    - **A failed check.** An exception in `submit` reaches the model as `exit code: 2`, without its message. So the role runs the check itself and sends the errors as the next prompt.
    - **The budget.** `loop(max_steps=N)` raises at its cap and the conversation is lost. A role calls `step()` in a loop of its own until `has_pending()` is false, which keeps the conversation for a `limit` envelope.
    - **The conversation.** `messages()` gives every block, tool call and tool result, and the token usage of each message. Reading 9 messages took about 1 second.
-4. **Step 4:** how a raw source travels from a tool to the envelope, and whether artifacts stay inline or leave as an exported directory. Measure the largest envelope first.
+4. **Closed in step 4:** a raw source travels through Dagger's session cache, and artifacts stay inline. `search` and `fetch` call `search_record` and `fetch_record` through the module's own client. The step calls the same two functions with the same arguments when its model is done, and gets the cached records. A test asserts that each source is requested once. A function that returned 60 MB as a string came back through `dagger api call --silent` in 3.3 seconds. The first real run of `research` returned 90 pages and 37 search answers, about 13 MB in all.
 5. **Closed in the scaffold:** the engine starts on beta.28, which holds the upstream fix. The released Python SDK (v1.8.0) does not compile on beta.28, so `dagger.toml` pins the SDK to a commit after it. That commit changed the SDK's Python API, so step 4 rechecks the agent-loop facts of `docs/research/loom-v1/report.html`.
 6. **New:** Dagger reads a module's function list from generated files (`sdk/`, `clients/` and `sdk/entrypoint/types.dang`, about 1.2 MB per module). They are committed, and a change of a module's source needs `dagger generate -y`.
 7. **Decided in ADR 0007 and built in the scaffold:** the kernel runs a proxy that removes them, and a step's topology names the ones it keeps. The facts behind it: Dagger adds 13 tools of its own to every model call. One of them, `DangEval`, runs code against the Dagger API. Their definitions are 20 KB, about 5,000 tokens in each call. Neither beta.28 nor Dagger's main branch has an option that leaves them out (`MCP.Tools` in `core/mcp.go`). So a role's tool list is not only what its workflow gives it, and the model call inside `search` carries the 13 tools too. Two ways around it were tried in the scaffold:
@@ -217,4 +240,9 @@ The number in brackets is the principle a test checks.
    - **The proxy can leave a chosen tool in.** With `ListSkills` kept, the stand-in called it and Dagger ran it.
    - **A hidden tool still runs.** The stand-in called `ListServices` by name after the proxy had removed it, and Dagger ran it. When the proxy closed the connection on such a reply, Dagger tried three times and the function failed with exit code 2.
    - **Each launch can have its own address.** Dagger accepts a path in `ANTHROPIC_BASE_URL` and calls `<address>/v1/messages`.
-8. **Step 4:** with a real model key, confirm that the API accepts the requests as Dagger sends them: `max_tokens` of 128000 for `claude-opus-5-5` and 8192 for `claude-haiku-5-5`, prompt caching on the system prompt and the last message, and no thinking setting. Dagger reads `ANTHROPIC_API_KEY` from the environment of the `dagger` command, or from a `.env` file in the directory where it runs. The runner starts `dagger` in an empty directory (ADR 0007), so for Loom the key is in the environment of `loom serve`. Its default model is `claude-sonnet-4-6`, so a role names its model. Seen in step 4 against the stand-in: `with_reasoning_effort("high")` on `claude-opus-5-5` makes Dagger send adaptive thinking and `output_config.effort`, and `step(max_tokens=)` sets the request's `max_tokens`. By Dagger's source, a reply that the cap cuts off raises `model finished: max_tokens`, and a role ends that as `limit`. This path has not run. **Checked in step 4 with a real model:** `scope` ran on the three tuning questions. The model took the request as Dagger sends it (adaptive thinking, effort, `max_tokens` of 16000, caching on the system prompt and the last message), and its streamed reply with thinking came back through the kernel's proxy. The upstream was a local proxy of the owner's in front of the API (`ANTHROPIC_BASE_URL` of `loom serve`), not the API itself. Still open: the request of `claude-haiku-5-5`, a call with tools, and a long reply.
+8. **Step 4:** with a real model key, confirm that the API accepts the requests as Dagger sends them: `max_tokens` of 128000 for `claude-opus-5-5` and 8192 for `claude-haiku-5-5`, prompt caching on the system prompt and the last message, and no thinking setting. Dagger reads `ANTHROPIC_API_KEY` from the environment of the `dagger` command, or from a `.env` file in the directory where it runs. The runner starts `dagger` in an empty directory (ADR 0007), so for Loom the key is in the environment of `loom serve`. Its default model is `claude-sonnet-4-6`, so a role names its model. Seen in step 4 against the stand-in: `with_reasoning_effort("high")` on `claude-opus-5-5` makes Dagger send adaptive thinking and `output_config.effort`, and `step(max_tokens=)` sets the request's `max_tokens`. A reply that the cap cuts off raises `model finished: max_tokens`. The role asks once more with twice the cap, and a second cut-off ends as `limit`. This ran against the stand-in and with real models: a cap of 16,000 cut off one researcher's last reply on tuning question T2, and a cap of 1,024 cut off most search summaries (point 9). The cut-off call is not in the conversation, so its tokens are not counted. **Checked in step 4 with a real model:** `scope` ran on the three tuning questions. The model took the request as Dagger sends it (adaptive thinking, effort, `max_tokens` of 16000, caching on the system prompt and the last message), and its streamed reply with thinking came back through the kernel's proxy. The upstream was a local proxy of the owner's in front of the API (`ANTHROPIC_BASE_URL` of `loom serve`), not the API itself. The first real run of `research` added calls with tools and the requests of `claude-haiku-5-5`. Still open: a refused call (ADR 0007).
+9. **Found in step 4,** on beta.28:
+   - **Dagger cuts each line of a tool result at 2,000 bytes.** By its source (`core/mcp.go`) it also cuts a whole result at 48 KiB. `fetch` first returned a page as one line of JSON, so a researcher got the first 2,000 bytes of a page and a note that the others were cut. The first real run showed it: 199 of 207 fetch results were cut. `search` and `fetch` now return plain text, with lines of at most 1,800 bytes and at most 40,000 bytes for a result. An engine-level test asserts that the model gets a page to its end. The stand-in could not show this before, because it does not read what a tool returns.
+   - **Dagger's default function cache lasts across runs.** A function with the default cache returned the same value in two separate `dagger api call` commands. `cache="session"` keeps a result for one session, which is one launch. An argument that is left out and one that is given with its default value are the same call.
+   - **`claude-haiku-5-5` thinks by default, and thinking counts toward `max_tokens`.** A summary of 110 words used 780 output tokens. With a cap of 1,024, the reply was cut off in 27 of 37 searches of the first real run, and the researcher got the links without a summary. The cap is 4,096 now.
+   - **`with_tools(object, except_=[...])` hides functions from the model.** It takes the names as the Dagger API has them (`searchRecord`, not `search_record`).

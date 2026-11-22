@@ -6,9 +6,12 @@ type ModuleTypes {
       typeDef.withObject("Research")
         .withFunction(
           function("research", typeDef.withKind(TypeDefKind.STRING_KIND))
-            .withDescription("Canned for now: one finding for each angle of the plan.")
+            .withDescription("Research the approved plan: one researcher for each angle, all at once.\n\nsearch_url and private_hosts are for tests, which have a search\nservice and pages of their own on a local address.")
             .withCachePolicy(FunctionCachePolicy.NEVER)
             .withArg("bundle", typeDef.withObject("File"), description: "A file.")
+            .withArg("search_key", typeDef.withObject("Secret"), description: "A reference to a secret value, which can be handled more safely\nthan the value itself.")
+            .withArg("search_url", typeDef.withKind(TypeDefKind.STRING_KIND), defaultValue: ("\"\"" :: Dagger.JSON!))
+            .withArg("private_hosts", typeDef.withKind(TypeDefKind.BOOLEAN_KIND), defaultValue: ("false" :: Dagger.JSON!))
         )
         .withFunction(
           function("scope", typeDef.withKind(TypeDefKind.STRING_KIND))

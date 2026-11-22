@@ -11,3 +11,9 @@ name = "stub"
 [sdks.python.scopes."modules/research"]
 is-module = true
 name = "research"
+clients = ["./modules/tools"]
+
+[sdks.python.scopes."modules/tools"]
+is-module = true
+name = "tools"
+clients = ["./modules/tools"]
