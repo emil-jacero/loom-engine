@@ -3,10 +3,14 @@
 It calls no model and no network, so the integration test and the restart
 test are fast, free and repeatable. After a change here, run
 `dagger generate -y`: the function list that Dagger reads is generated.
+
+A question of the form "sleep N" makes `scope` wait N seconds first. The
+stop test uses it to have a step that is still running when the kernel stops.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 from dagger import function, object_type
@@ -69,6 +73,8 @@ class Stub:
         """Return a canned plan for the bundle's question."""
         b = await read(bundle)
         question = b["input"]["question"]
+        if question.startswith("sleep "):
+            await asyncio.sleep(float(question.removeprefix("sleep ")))
         angle = {"question": f"What is known about: {question}", "why": "It is the question."}
         answer = b.get("answer") or {}
         if answer.get("answer") == "revise":

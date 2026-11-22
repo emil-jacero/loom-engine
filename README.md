@@ -22,7 +22,7 @@ The store and the artifacts are in `.loom/` (`LOOM_HOME`). `modules/stub` is the
 |---|---|---|
 | Unit | `go test ./...` | Go |
 | Integration | `go test -tags integration ./...` | A local Dagger engine |
-| End to end | `sh test/restart.sh` | Dagger and Docker |
+| End to end | `sh test/restart.sh` and `sh test/stop.sh` | Dagger and Docker |
 
 ## Dagger
 
