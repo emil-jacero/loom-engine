@@ -24,7 +24,7 @@ Dex Horthy's four planning layers (`docs/research/dex-horthy-four-layers.md`) ar
 | Dex's layer or discipline | Where it is in this plan | Scaled for the MVP |
 |---|---|---|
 | Product: what and why, one success metric | Step 1, and the MVP section of `docs/roadmap.md` | No separate document. The pass mark is the metric. |
-| Research comes first | `docs/research/` is already done. Step 2 starts by reading the v0 ADRs. | About 30 minutes |
+| Research comes first | `docs/research/` is already done. | Nothing new |
 | System architecture | Step 2, architecture | One page |
 | Program design | Step 2, program design | Two pages, "like a C header file" |
 | Vertical slices (tracer bullets) | Step 3 is the first slice. Steps 4 and 5 replace one stub at a time. | Each slice is one diff of 100 to 200 lines |
@@ -52,8 +52,6 @@ About 8 days of focused work in total. These are estimates, not measurements.
 
 Four short documents in the new repository, plus one ADR for each decision that had a real alternative. Each document has a length limit, so the design stays smaller than the code it describes.
 
-Start by reading the v0 ADRs that carry lessons for the kernel: 0003 (bad ends), 0005 (typed submit schema), 0012 (the journal as OTLP log records) and 0014 (a run does not resume). Carry the lessons over. Do not decide the same questions again.
-
 #### Design principles (`docs/principles.md`, at most one page)
 
 Rules that every later diff is checked against. Each principle says how a reviewer spots a violation. Proposed starting list, for the owner to trim:
@@ -79,10 +77,10 @@ Decisions to record as ADRs:
 1. **How the kernel calls Dagger.** Recommended: `dagger api call` as a subprocess (v0's `dagger call`, which still works in v1). Each step gets its own session and no code is generated. The step function returns the envelope as a JSON string, because `--json` prints an object as a reference (`Type@xxh3:…`), not as JSON. The alternative is the Go SDK loading the Python module at runtime. It works, but it needs more setup and nothing in the MVP requires it. The subprocess adds a few seconds of startup per step, which does not matter for four steps. Review this at milestone 3's stepped-turn spike: a kernel-driven `llm.step()` loop makes many calls per turn, and then the Go SDK may be the better choice.
 2. **Which web search API `research` uses.** It sits behind the `search` function in the tools module, so changing it later touches one function.
 3. **What happens to a step that was running when the kernel died.**
-   - **Context:** v0's ADR 0014 removed resume, because redoing an interrupted unit grew hard-to-predict rules around worktree state.
-   - **Why the MVP differs:** its steps have no worktree, and a step's output lands only after the step returns.
-   - **Recommendation:** run the step again from its recorded inputs. The ADR should say why 0014's reasons do not apply.
-   - **Alternative:** follow 0014 and end the run. That still meets the "done when", which only needs a restart during a wait.
+   - **Context:** running an interrupted step again is hard to get right when the step leaves state behind, such as a worktree.
+   - **Why the MVP can do it:** its steps have no worktree, and a step's output lands only after the step returns.
+   - **Recommendation:** run the step again from its recorded inputs.
+   - **Alternative:** end the run. That still meets the "done when", which only needs a restart during a wait.
 4. **Where the code lives.** Decided: this repo (`loom-engine`), next to `ai-platform/loom-framework-v0/`, named after the component in `docs/design.md`.
 5. **No workflow engine.** Recommended: hand-write the kernel as a persisted state machine. The workflow is data and `Next()` is pure, so Temporal, Restate, DBOS and the Go libraries solve no problem Loom has, and each adds a second journal next to Loom's own. Keep `Next()` free of I/O and every effect behind `Runner` and `Store`, so an engine can still host the same loop later. Evidence and the conditions that would change this: `docs/research/eval-questions/durable-kernel-options/report.md` (the judge's verdict at the end).
 
@@ -193,6 +191,7 @@ All of these belong to later milestones in `docs/roadmap.md`.
 | `spawn` and child runs | Parallel model calls inside `research` | Milestone 3 |
 | The assess (critic) loop, seals, classifier deciders | The plan gate, answered by a person | Milestone 3 |
 | The stepped turn and workspace playback | `messages` and `token_usage` journaled after each turn | Milestone 3 |
+| The Go SDK as the kernel's way to call Dagger | One `dagger api call` subprocess per launch (ADR 0001) | Milestone 3 |
 | Project slots, Hearsay, the Catalog, versioning | The module directory's digest is recorded with each run, nothing more | Milestones 2 to 5 |
 
 ## Known weak spots

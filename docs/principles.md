@@ -1,6 +1,6 @@
 # Design principles
 
-Status: approved by the owner, 2026-11-21. MVP step 2 in `docs/mvp.md`. Every later diff is checked against these rules. Several carry lessons from v0's ADRs 0003, 0005, 0012 and 0014 (`ai-platform/loom-framework-v0/docs/adr/`).
+Status: approved by the owner, 2026-11-21. MVP step 2 in `docs/mvp.md`. Every later diff is checked against these rules.
 
 1. **Code decides when, models decide what.** Every path a run can take is declared in its topology before the run starts. A model chooses a path only by answering a gate with one of its closed answers, as a person does. A topology that a model wrote is run like any other. The kernel never calls a model.
    *Violation:* kernel code that calls a model, or that reads free model text to choose a transition.

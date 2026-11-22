@@ -5,6 +5,7 @@
 - `mvp.md`: the MVP plan for milestone 1, its steps and the ADRs.
 - `principles.md`: the rules every diff is checked against, and how a reviewer spots a violation. Approved 2026-11-21.
 - `architecture.md`: the components of milestone 1, one run traced end to end, and where the keys live. Approved 2026-11-21.
+- `adr/`: one record per decision that had a real alternative. 0001 to 0006 are the MVP's. All six are decided.
 - `data.md`: which data goes in which store, and how fresh it must be. Proposed.
 - `research/loom-v1/`: design reasoning behind v1 (report, prompt parts, feedback, runners).
 - `research/eval-questions/durable-kernel-options/`: the evidence for ADR 5, "No workflow engine". The judge's verdict is in `judge.md`.

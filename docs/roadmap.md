@@ -40,6 +40,7 @@ Shows that the kernel is general.
 - The software factory (feature to signed PR) runs on the same kernel.
 - What both workflows need becomes a loom-engine primitive: child runs, seals and classifier deciders.
 - A typed workflow builder replaces the hand-written topology. It is designed from both workflows and produces the same JSON.
+- The kernel calls Dagger through the Go SDK. It replaces the MVP's `dagger api call` subprocess (ADR 0001).
 - Playback rewinds the workspace to any tool call, and can fork a run at a step and resume it with changed inputs.
 - Programs declare side effects, and calls to external tools are recorded, so a replay never acts on the outside world.
 - Workflows declare optional gates and steps a person can take over. Locally, the one person picks them when starting a run.
