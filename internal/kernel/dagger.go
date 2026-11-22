@@ -23,6 +23,13 @@ import (
 // launch (ADR 0001).
 type Dagger struct {
 	Bin string // the dagger binary; empty means "dagger" on the PATH
+
+	// Proxy filters the tools of every model call (ADR 0007). Without it a
+	// launch gets no model key, so a step cannot call a model unfiltered.
+	Proxy *ModelProxy
+	// BuiltinTools is the default for a step whose topology has no
+	// builtin_tools list. The MVP's default is empty.
+	BuiltinTools []string
 }
 
 var _ Runner = Dagger{}
@@ -30,13 +37,33 @@ var _ Runner = Dagger{}
 // Workflow calls the module's workflow() function and hashes the module's
 // files.
 func (d Dagger) Workflow(ctx context.Context, module string) (Topology, string, error) {
-	out, err := d.call(ctx, module, "workflow")
+	dir, err := os.MkdirTemp("", "loom-workflow-*")
+	if err != nil {
+		return Topology{}, "", err
+	}
+	defer os.RemoveAll(dir)
+	out, err := d.call(ctx, dir, modelEnv(os.Environ(), ""), module, "workflow")
 	if err != nil {
 		return Topology{}, "", err
 	}
 	t, err := ParseTopology(out)
 	if err != nil {
 		return Topology{}, "", err
+	}
+	// The default is settled here and stored with the run, so a run keeps
+	// its tools when the default changes.
+	for i, s := range t.Steps {
+		if s.Kind != KindAgent {
+			continue
+		}
+		if s.BuiltinTools == nil {
+			t.Steps[i].BuiltinTools = append([]string{}, d.BuiltinTools...)
+		}
+		for _, name := range t.Steps[i].BuiltinTools {
+			if !isBuiltinTool(name) {
+				return Topology{}, "", fmt.Errorf("topology: step %s: builtin_tools names %q, which is not a tool of Dagger's own", s.ID, name)
+			}
+		}
 	}
 	digest, err := DirDigest(module)
 	if err != nil {
@@ -64,17 +91,67 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 		// and hands it to the function as a secret.
 		args = append(args, "--"+strings.ReplaceAll(arg, "_", "-"), "env://"+s.Secrets[arg])
 	}
-	return d.call(ctx, module, s.Function, args...)
+	if d.Proxy == nil {
+		return d.call(ctx, dir, modelEnv(os.Environ(), ""), module, s.Function, args...)
+	}
+
+	launch, err := d.Proxy.Open(s.BuiltinTools)
+	if err != nil {
+		return nil, err
+	}
+	out, err := d.call(ctx, dir, modelEnv(os.Environ(), launch.URL), module, s.Function, args...)
+	if tool := launch.Close(); tool != "" {
+		// The proxy did not pass the call on, so the step's result is not
+		// what the model meant. The launch has failed whatever it printed.
+		return nil, fmt.Errorf("dagger api call %s: %s", s.Function, refusal(tool))
+	}
+	return out, err
+}
+
+// otherProviders are the variables that route Dagger's model calls to a
+// provider the proxy does not filter.
+var otherProviders = []string{"OPENAI_", "OPENROUTER_", "GEMINI_", "LOCAL_API_KEY=", "LOCAL_BASE_URL=", "LOCAL_MODEL=", "LOCAL_SMALL_MODEL=", "LOCAL_API_COMPAT="}
+
+// modelEnv returns the environment of a dagger subprocess. Model calls go to
+// proxyURL and to no other provider. With no proxy the subprocess gets no
+// model key at all.
+func modelEnv(environ []string, proxyURL string) []string {
+	drop := append([]string{"ANTHROPIC_BASE_URL="}, otherProviders...)
+	if proxyURL == "" {
+		drop = append(drop, "ANTHROPIC_API_KEY=", "ANTHROPIC_AUTH_TOKEN")
+	}
+	env := make([]string, 0, len(environ)+1)
+	for _, kv := range environ {
+		if !slices.ContainsFunc(drop, func(prefix string) bool { return strings.HasPrefix(kv, prefix) }) {
+			env = append(env, kv)
+		}
+	}
+	if proxyURL != "" {
+		env = append(env, "ANTHROPIC_BASE_URL="+proxyURL)
+	}
+	return env
 }
 
 // call runs `dagger api call` on one function and returns its standard output.
-func (d Dagger) call(ctx context.Context, module, function string, args ...string) ([]byte, error) {
+// It runs in dir, which holds no .env file: Dagger reads model settings from
+// a .env in its working directory, and those would go past the proxy.
+func (d Dagger) call(ctx context.Context, dir string, env []string, module, function string, args ...string) ([]byte, error) {
 	bin := d.Bin
 	if bin == "" {
 		bin = "dagger"
 	}
+	var err error
+	if strings.ContainsRune(bin, filepath.Separator) {
+		if bin, err = filepath.Abs(bin); err != nil {
+			return nil, err
+		}
+	}
+	if module, err = filepath.Abs(module); err != nil {
+		return nil, err
+	}
 	argv := append([]string{"api", "call", "--silent", "-m", module, strings.ReplaceAll(function, "_", "-")}, args...)
 	cmd := exec.CommandContext(ctx, bin, argv...)
+	cmd.Dir, cmd.Env = dir, env
 
 	// The subprocess gets its own process group, so the kernel can end the
 	// CLI and everything it started. It is also killed if the kernel dies

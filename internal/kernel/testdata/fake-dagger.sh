@@ -7,6 +7,9 @@ module=$5
 function=$6
 shift 6
 echo "$function $*" >> "$module/calls.log"
+# What the runner gave this call: its model settings and its directory.
+env | grep -E '^(ANTHROPIC|OPENAI|OPENROUTER|GEMINI|LOCAL)_' | sort > "$module/env-$function.txt" || true
+pwd > "$module/cwd-$function.txt"
 
 bundle=""
 while [ $# -gt 0 ]; do

@@ -32,6 +32,12 @@ type Step struct {
 	Answers    []string          `json:"answers,omitempty"`     // gate
 	ContinueOn string            `json:"continue_on,omitempty"` // gate: the answer that goes on
 	Jumps      []Jump            `json:"jumps,omitempty"`
+
+	// BuiltinTools names the tools of the runner's own that the step's model
+	// may use (ADR 0007). In the JSON a module returns, a step without the
+	// list gets the runner's default and an empty list gives none. The
+	// runner settles that when the run starts, so on a run nil means none.
+	BuiltinTools []string `json:"builtin_tools,omitempty"` // agent
 }
 
 // Jump leaves the written order: on this outcome or answer, go to that step.

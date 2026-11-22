@@ -2,9 +2,11 @@ package kernel
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -144,5 +146,97 @@ func TestDirDigestFollowsTheSource(t *testing.T) {
 	write("src/main.py", "b")
 	if digest() == first {
 		t.Errorf("a change of the source did not change the digest")
+	}
+}
+
+func TestALaunchSendsItsModelCallsToTheProxyOnly(t *testing.T) {
+	t.Setenv("ANTHROPIC_API_KEY", "the-key")
+	t.Setenv("ANTHROPIC_BASE_URL", "http://elsewhere.example")
+	t.Setenv("OPENAI_API_KEY", "another-provider")
+	t.Setenv("GEMINI_MODEL", "another-model")
+	runner, module := fakeModule(t, map[string]string{"scope.json": `{"outcome": "done", "output": {}}`})
+	runner.Proxy = startProxy(t, "http://127.0.0.1:1")
+
+	if _, err := runner.Launch(context.Background(), module, Step{Function: "scope"}, []byte(`{}`)); err != nil {
+		t.Fatal(err)
+	}
+	env, err := os.ReadFile(filepath.Join(module, "env-scope.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Fields(string(env))
+	if len(lines) != 2 || lines[0] != "ANTHROPIC_API_KEY=the-key" ||
+		!strings.HasPrefix(lines[1], "ANTHROPIC_BASE_URL=http://"+runner.Proxy.listener.Addr().String()+"/launch/") {
+		t.Fatalf("the launch's model settings are %q", lines)
+	}
+
+	// Dagger reads a .env in its working directory, which would go past the
+	// proxy. So the launch does not run where the kernel runs.
+	cwd, err := os.ReadFile(filepath.Join(module, "cwd-scope.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	here, _ := os.Getwd()
+	if dir := strings.TrimSpace(string(cwd)); dir == here || !strings.Contains(dir, "loom-launch-") {
+		t.Fatalf("the launch ran in %s", dir)
+	}
+}
+
+func TestWithoutAProxyALaunchGetsNoModelKey(t *testing.T) {
+	t.Setenv("ANTHROPIC_API_KEY", "the-key")
+	t.Setenv("ANTHROPIC_AUTH_TOKEN", "a-token")
+	t.Setenv("OPENROUTER_API_KEY", "another-provider")
+	runner, module := fakeModule(t, map[string]string{"workflow.json": `{"name": "w", "steps": [{"id": "a", "kind": "agent", "function": "a"}]}`, "a.json": `{}`})
+
+	if _, _, err := runner.Workflow(context.Background(), module); err != nil {
+		t.Fatal(err)
+	}
+	runner.Launch(context.Background(), module, Step{Function: "a"}, []byte(`{}`)) //nolint:errcheck // only its environment matters
+	for _, name := range []string{"env-workflow.txt", "env-a.txt"} {
+		if env, err := os.ReadFile(filepath.Join(module, name)); err != nil || strings.TrimSpace(string(env)) != "" {
+			t.Fatalf("%s: a call without the proxy got model settings %q (error %v)", name, env, err)
+		}
+	}
+}
+
+func TestWorkflowSettlesEachStepsBuiltinTools(t *testing.T) {
+	topology := `{"name": "w", "steps": [
+		{"id": "default", "kind": "agent", "function": "f"},
+		{"id": "none", "kind": "agent", "function": "f", "builtin_tools": []},
+		{"id": "own", "kind": "agent", "function": "f", "builtin_tools": ["ReadTrace"]},
+		{"id": "gate", "kind": "gate", "answers": ["ok"], "continue_on": "ok"}]}`
+	runner, module := fakeModule(t, map[string]string{"workflow.json": topology})
+	runner.BuiltinTools = []string{"ReadLogs"}
+
+	top, _, err := runner.Workflow(context.Background(), module)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]string{"default": {"ReadLogs"}, "none": {}, "own": {"ReadTrace"}, "gate": nil}
+	for _, s := range top.Steps {
+		if !slices.Equal(s.BuiltinTools, want[s.ID]) {
+			t.Errorf("step %s has the tools %v, want %v", s.ID, s.BuiltinTools, want[s.ID])
+		}
+	}
+
+	// The settled list is what the run stores: a later default changes nothing.
+	stored, err := json.Marshal(top)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := ParseTopology(stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range again.Steps {
+		if !slices.Equal(s.BuiltinTools, want[s.ID]) {
+			t.Errorf("stored step %s has the tools %v, want %v", s.ID, s.BuiltinTools, want[s.ID])
+		}
+	}
+
+	bad := strings.Replace(topology, "ReadTrace", "readTrace", 1)
+	runner, module = fakeModule(t, map[string]string{"workflow.json": bad})
+	if _, _, err := runner.Workflow(context.Background(), module); err == nil || !strings.Contains(err.Error(), "readTrace") {
+		t.Fatalf("a name that is not a tool of Dagger's own gave the error %v", err)
 	}
 }

@@ -31,6 +31,9 @@ environment:
   LOOM_HOME     where loom.db and artifacts/ are (default .loom)
   LOOM_MODULES  where the workflow modules are (default modules)
   LOOM_DAGGER   the dagger binary (default dagger)
+  LOOM_PROXY_ADDR  where serve listens for the engine's model calls
+                   (default: the Docker bridge address, any port)
+  ANTHROPIC_API_KEY, and the keys a step names, are read from here too
 `
 
 func main() {
@@ -224,7 +227,7 @@ func answer(store *kernel.SQLite, args []string, out io.Writer) error {
 	return nil
 }
 
-func serve(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, artifacts kernel.Artifacts, args []string) error {
+func serve(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, artifacts kernel.Artifacts, args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	drain := fs.Bool("drain", false, "stop when no run is ready")
 	poll := fs.Duration("poll", time.Second, "how often to look for a ready run")
@@ -232,6 +235,14 @@ func serve(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, arti
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	// Every model call of a step goes through the proxy, which sets the
+	// step's tool list (ADR 0007).
+	proxy, err := kernel.StartModelProxy(os.Getenv("LOOM_PROXY_ADDR"), os.Getenv("ANTHROPIC_BASE_URL"))
+	if err != nil {
+		return err
+	}
+	defer proxy.Close()
+	runner.Proxy = proxy
 	k := kernel.Kernel{Store: store, Runner: runner, Artifacts: artifacts, Timeout: *timeout}
 	return k.Serve(ctx, *poll, *drain)
 }

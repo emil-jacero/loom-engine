@@ -56,6 +56,7 @@ func TestTheCommandsDeliverAReport(t *testing.T) {
 	t.Setenv("LOOM_HOME", t.TempDir())
 	t.Setenv("LOOM_MODULES", modules)
 	t.Setenv("LOOM_DAGGER", bin)
+	t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
 
 	id := strings.TrimSpace(loom(t, "start", "stub", "why is the sky blue?"))
 	loom(t, "serve", "--drain")
