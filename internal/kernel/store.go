@@ -1,0 +1,102 @@
+package kernel
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+)
+
+// Journal event names (ADR 0006).
+const (
+	EventRunStart   = "loom.run.start"
+	EventStepStart  = "loom.step.start"
+	EventStepEnd    = "loom.step.end"
+	EventRetry      = "loom.retry"
+	EventGateAnswer = "loom.gate.answer"
+	EventRunEnd     = "loom.run.end"
+)
+
+// MaxLaunches is how often one step is launched before the kernel ends it as
+// invalid (ADR 0003).
+const MaxLaunches = 2
+
+// ErrNotReady means a run changed under the kernel: it was not ready when a
+// launch was about to be recorded.
+var ErrNotReady = errors.New("run is not ready")
+
+// Run is one row of the runs table: where the run is. What happened is in the
+// journal.
+type Run struct {
+	ID           string
+	Workflow     string // the topology's name
+	Module       string // where the workflow module is
+	ModuleDigest string
+	Topology     Topology        // copied at start
+	Input        json.RawMessage // the question
+	State        string          // a step id
+	Status       Status
+	Visits       map[string]int // times each step was entered
+	Launches     int            // launches of the current step: 0, 1 or 2
+}
+
+// NewRun returns a run that has entered the first step of its topology.
+func NewRun(id, module, digest string, t Topology, input json.RawMessage) Run {
+	state, status, visits := Next(t, "", nil, "")
+	return Run{
+		ID: id, Workflow: t.Name, Module: module, ModuleDigest: digest,
+		Topology: t, Input: input, State: state, Status: status, Visits: visits,
+	}
+}
+
+// NewRunID returns a short random id such as r-3fa91c.
+func NewRunID() string {
+	b := make([]byte, 3)
+	rand.Read(b) // never fails (crypto/rand)
+	return "r-" + hex.EncodeToString(b)
+}
+
+// Record is what the end record of a step holds.
+type Record struct {
+	Outcome       Outcome
+	Output        json.RawMessage
+	Conversations []json.RawMessage
+	ToolCalls     map[string]int
+	Artifacts     []ArtifactRef
+	Error         string
+}
+
+// Entry is one row of the journal.
+type Entry struct {
+	Seq   int64
+	RunID string
+	Time  string
+	Event string
+	Step  string
+	Attrs json.RawMessage
+	Body  json.RawMessage
+}
+
+// Store holds the runs and the journal. Begin, Retry, Finish and Answer are
+// one transaction each, so a change of state and its record land together
+// (principle 4).
+type Store interface {
+	// CreateRun writes the run's row and its start record.
+	CreateRun(Run) error
+	// Requeue runs once at startup. A run found running had an open launch
+	// when the kernel stopped. That launch has failed, and the run is ready
+	// again.
+	Requeue() error
+	NextReady() (Run, bool, error)
+	// Bundle builds the step's input from the store alone.
+	Bundle(Run) ([]byte, error)
+	// Begin writes the start record, sets the status to running and counts
+	// the launch.
+	Begin(run Run, bundle []byte) error
+	// Retry records why a launch failed and makes the run ready again.
+	Retry(run Run, reason string) error
+	// Finish writes the end record and moves the run to its next state.
+	Finish(run Run, rec Record, state string, status Status, visits map[string]int) error
+	// Answer records a gate's answer and applies Next to it.
+	Answer(runID, answer, comment string) error
+}

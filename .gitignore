@@ -1,0 +1,9 @@
+# Local state of the kernel: the store and the artifact directory.
+/.loom/
+# A built binary.
+/loom
+
+# Python and Dagger.
+.venv/
+__pycache__/
+.env

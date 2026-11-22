@@ -1,0 +1,424 @@
+package kernel
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"path/filepath"
+	"slices"
+	"time"
+
+	_ "modernc.org/sqlite" // the driver (ADR 0006)
+)
+
+const schema = `
+CREATE TABLE IF NOT EXISTS runs (
+	id            TEXT PRIMARY KEY,
+	workflow      TEXT NOT NULL,
+	module        TEXT NOT NULL,
+	module_digest TEXT NOT NULL,
+	topology      TEXT NOT NULL,
+	input         TEXT NOT NULL,
+	state         TEXT NOT NULL,
+	status        TEXT NOT NULL,
+	visits        TEXT NOT NULL,
+	launches      INTEGER NOT NULL,
+	created       TEXT NOT NULL,
+	updated       TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS journal (
+	seq    INTEGER PRIMARY KEY,
+	run_id TEXT NOT NULL,
+	time   TEXT NOT NULL,
+	event  TEXT NOT NULL,
+	step   TEXT NOT NULL,
+	attrs  TEXT NOT NULL,
+	body   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS journal_run ON journal (run_id, seq);
+`
+
+const runColumns = `id, workflow, module, module_digest, topology, input, state, status, visits, launches`
+
+// SQLite is the Store on one SQLite file.
+type SQLite struct {
+	db  *sql.DB
+	Now func() time.Time
+}
+
+var _ Store = (*SQLite)(nil)
+
+// OpenSQLite opens the store and creates its tables if they are missing.
+func OpenSQLite(path string) (*SQLite, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+	q := url.Values{}
+	q.Add("_pragma", "busy_timeout(5000)")
+	q.Add("_pragma", "journal_mode(WAL)")
+	q.Add("_pragma", "synchronous(FULL)")
+	q.Set("_txlock", "immediate")
+	dsn := (&url.URL{Scheme: "file", Path: abs, RawQuery: q.Encode()}).String()
+
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	if _, err := db.Exec(schema); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("store %s: %w", path, err)
+	}
+	return &SQLite{db: db, Now: time.Now}, nil
+}
+
+// Close closes the SQLite file.
+func (s *SQLite) Close() error { return s.db.Close() }
+
+func (s *SQLite) now() string {
+	return s.Now().UTC().Format(time.RFC3339Nano)
+}
+
+func (s *SQLite) tx(fn func(tx *sql.Tx, now string) error) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	if err := fn(tx, s.now()); err != nil {
+		tx.Rollback()
+		return err
+	}
+	return tx.Commit()
+}
+
+// record appends one journal row. attrs and body are marshalled as JSON.
+func record(tx *sql.Tx, now, runID, event, step string, attrs, body any) error {
+	a, err := json.Marshal(attrs)
+	if err != nil {
+		return err
+	}
+	b, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(`INSERT INTO journal (run_id, time, event, step, attrs, body) VALUES (?, ?, ?, ?, ?, ?)`,
+		runID, now, event, step, string(a), string(b))
+	return err
+}
+
+type scanner interface{ Scan(dest ...any) error }
+
+func scanRun(row scanner) (Run, error) {
+	var r Run
+	var topology, input, visits string
+	err := row.Scan(&r.ID, &r.Workflow, &r.Module, &r.ModuleDigest, &topology, &input,
+		&r.State, &r.Status, &visits, &r.Launches)
+	if err != nil {
+		return Run{}, err
+	}
+	if err := json.Unmarshal([]byte(topology), &r.Topology); err != nil {
+		return Run{}, fmt.Errorf("run %s: topology: %w", r.ID, err)
+	}
+	if err := json.Unmarshal([]byte(visits), &r.Visits); err != nil {
+		return Run{}, fmt.Errorf("run %s: visits: %w", r.ID, err)
+	}
+	r.Input = json.RawMessage(input)
+	return r, nil
+}
+
+func (s *SQLite) CreateRun(r Run) error {
+	topology, err := json.Marshal(r.Topology)
+	if err != nil {
+		return err
+	}
+	visits, err := json.Marshal(r.Visits)
+	if err != nil {
+		return err
+	}
+	return s.tx(func(tx *sql.Tx, now string) error {
+		_, err := tx.Exec(`INSERT INTO runs (`+runColumns+`, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			r.ID, r.Workflow, r.Module, r.ModuleDigest, string(topology), string(r.Input),
+			r.State, r.Status, string(visits), r.Launches, now, now)
+		if err != nil {
+			return err
+		}
+		return record(tx, now, r.ID, EventRunStart, r.State,
+			map[string]any{"workflow": r.Workflow, "module": r.Module, "module_digest": r.ModuleDigest},
+			map[string]any{"input": r.Input, "topology": r.Topology})
+	})
+}
+
+func (s *SQLite) Requeue() error {
+	return s.tx(func(tx *sql.Tx, now string) error {
+		rows, err := tx.Query(`SELECT id, state, launches FROM runs WHERE status = ? ORDER BY rowid`, Running)
+		if err != nil {
+			return err
+		}
+		type open struct {
+			id, state string
+			launches  int
+		}
+		var found []open
+		for rows.Next() {
+			var o open
+			if err := rows.Scan(&o.id, &o.state, &o.launches); err != nil {
+				rows.Close()
+				return err
+			}
+			found = append(found, o)
+		}
+		if err := rows.Close(); err != nil {
+			return err
+		}
+		for _, o := range found {
+			err := record(tx, now, o.id, EventRetry, o.state,
+				map[string]any{"launch": o.launches},
+				map[string]any{"reason": "the kernel stopped during this launch"})
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`UPDATE runs SET status = ?, updated = ? WHERE id = ?`, Ready, now, o.id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (s *SQLite) NextReady() (Run, bool, error) {
+	row := s.db.QueryRow(`SELECT `+runColumns+` FROM runs WHERE status = ? ORDER BY rowid LIMIT 1`, Ready)
+	r, err := scanRun(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Run{}, false, nil
+	}
+	return r, err == nil, err
+}
+
+// Get returns one run.
+func (s *SQLite) Get(id string) (Run, bool, error) {
+	row := s.db.QueryRow(`SELECT `+runColumns+` FROM runs WHERE id = ?`, id)
+	r, err := scanRun(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Run{}, false, nil
+	}
+	return r, err == nil, err
+}
+
+// List returns every run, oldest first.
+func (s *SQLite) List() ([]Run, error) {
+	rows, err := s.db.Query(`SELECT ` + runColumns + ` FROM runs ORDER BY rowid`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var runs []Run
+	for rows.Next() {
+		r, err := scanRun(rows)
+		if err != nil {
+			return nil, err
+		}
+		runs = append(runs, r)
+	}
+	return runs, rows.Err()
+}
+
+// Journal returns a run's records in order.
+func (s *SQLite) Journal(runID string) ([]Entry, error) {
+	rows, err := s.db.Query(`SELECT seq, run_id, time, event, step, attrs, body FROM journal WHERE run_id = ? ORDER BY seq`, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var entries []Entry
+	for rows.Next() {
+		var e Entry
+		var attrs, body string
+		if err := rows.Scan(&e.Seq, &e.RunID, &e.Time, &e.Event, &e.Step, &attrs, &body); err != nil {
+			return nil, err
+		}
+		e.Attrs, e.Body = json.RawMessage(attrs), json.RawMessage(body)
+		entries = append(entries, e)
+	}
+	return entries, rows.Err()
+}
+
+type bundle struct {
+	Run     string                     `json:"run"`
+	Step    string                     `json:"step"`
+	Input   json.RawMessage            `json:"input"`
+	Outputs map[string]json.RawMessage `json:"outputs"`
+	Answer  *bundleAnswer              `json:"answer,omitempty"`
+}
+
+type bundleAnswer struct {
+	Step    string `json:"step"`
+	Answer  string `json:"answer"`
+	Comment string `json:"comment"`
+}
+
+// Bundle holds the run's input, the last output of each step that ended as
+// done, and the last answer at a gate. It is the same for every step, so the
+// kernel builds it without knowing the workflow.
+func (s *SQLite) Bundle(r Run) ([]byte, error) {
+	entries, err := s.Journal(r.ID)
+	if err != nil {
+		return nil, err
+	}
+	b := bundle{Run: r.ID, Step: r.State, Input: r.Input, Outputs: map[string]json.RawMessage{}}
+	for _, e := range entries {
+		switch e.Event {
+		case EventStepEnd:
+			var attrs struct {
+				Outcome Outcome `json:"outcome"`
+			}
+			var body struct {
+				Output json.RawMessage `json:"output"`
+			}
+			if err := json.Unmarshal(e.Attrs, &attrs); err != nil {
+				return nil, fmt.Errorf("journal %d: %w", e.Seq, err)
+			}
+			if attrs.Outcome != Done {
+				continue
+			}
+			if err := json.Unmarshal(e.Body, &body); err != nil {
+				return nil, fmt.Errorf("journal %d: %w", e.Seq, err)
+			}
+			b.Outputs[e.Step] = body.Output
+		case EventGateAnswer:
+			var attrs struct {
+				Answer string `json:"answer"`
+			}
+			var body struct {
+				Comment string `json:"comment"`
+			}
+			if err := json.Unmarshal(e.Attrs, &attrs); err != nil {
+				return nil, fmt.Errorf("journal %d: %w", e.Seq, err)
+			}
+			if err := json.Unmarshal(e.Body, &body); err != nil {
+				return nil, fmt.Errorf("journal %d: %w", e.Seq, err)
+			}
+			b.Answer = &bundleAnswer{Step: e.Step, Answer: attrs.Answer, Comment: body.Comment}
+		}
+	}
+	return json.Marshal(b)
+}
+
+func (s *SQLite) Begin(r Run, bundle []byte) error {
+	return s.tx(func(tx *sql.Tx, now string) error {
+		res, err := tx.Exec(`UPDATE runs SET status = ?, launches = launches + 1, updated = ? WHERE id = ? AND status = ?`,
+			Running, now, r.ID, Ready)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n != 1 {
+			return fmt.Errorf("run %s: %w", r.ID, ErrNotReady)
+		}
+		launch, err := launches(tx, r.ID)
+		if err != nil {
+			return err
+		}
+		return record(tx, now, r.ID, EventStepStart, r.State,
+			map[string]any{"launch": launch}, json.RawMessage(bundle))
+	})
+}
+
+func (s *SQLite) Retry(r Run, reason string) error {
+	return s.tx(func(tx *sql.Tx, now string) error {
+		launch, err := launches(tx, r.ID)
+		if err != nil {
+			return err
+		}
+		res, err := tx.Exec(`UPDATE runs SET status = ?, updated = ? WHERE id = ? AND status = ?`,
+			Ready, now, r.ID, Running)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n != 1 {
+			return fmt.Errorf("run %s: retry: the run is not running", r.ID)
+		}
+		return record(tx, now, r.ID, EventRetry, r.State,
+			map[string]any{"launch": launch}, map[string]any{"reason": reason})
+	})
+}
+
+func (s *SQLite) Finish(r Run, rec Record, state string, status Status, visits map[string]int) error {
+	v, err := json.Marshal(visits)
+	if err != nil {
+		return err
+	}
+	return s.tx(func(tx *sql.Tx, now string) error {
+		attrs := map[string]any{"outcome": rec.Outcome, "tool_calls": rec.ToolCalls}
+		if rec.Error != "" {
+			attrs["error"] = rec.Error
+		}
+		body := map[string]any{"output": rec.Output, "conversations": rec.Conversations, "artifacts": rec.Artifacts}
+		if err := record(tx, now, r.ID, EventStepEnd, r.State, attrs, body); err != nil {
+			return err
+		}
+		return move(tx, now, r.ID, state, status, string(v), Running, Ready)
+	})
+}
+
+func (s *SQLite) Answer(runID, answer, comment string) error {
+	return s.tx(func(tx *sql.Tx, now string) error {
+		r, err := scanRun(tx.QueryRow(`SELECT `+runColumns+` FROM runs WHERE id = ?`, runID))
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("run %s: not found", runID)
+		}
+		if err != nil {
+			return err
+		}
+		step, _ := r.Topology.Step(r.State)
+		if r.Status != Waiting || step.Kind != KindGate {
+			return fmt.Errorf("run %s: not waiting for an answer (status %s at %s)", runID, r.Status, r.State)
+		}
+		if !slices.Contains(step.Answers, answer) {
+			return fmt.Errorf("run %s: %q is not an answer of %s (answers: %v)", runID, answer, step.ID, step.Answers)
+		}
+		err = record(tx, now, r.ID, EventGateAnswer, r.State,
+			map[string]any{"answer": answer}, map[string]any{"comment": comment})
+		if err != nil {
+			return err
+		}
+		state, status, visits := Next(r.Topology, r.State, r.Visits, answer)
+		v, err := json.Marshal(visits)
+		if err != nil {
+			return err
+		}
+		return move(tx, now, r.ID, state, status, string(v), Waiting)
+	})
+}
+
+// move sets a run's new state in the transaction that holds the record of why.
+// A run that has ended also gets its end record.
+func move(tx *sql.Tx, now, runID, state string, status Status, visits string, from ...Status) error {
+	q := `UPDATE runs SET state = ?, status = ?, visits = ?, launches = 0, updated = ? WHERE id = ? AND status IN (`
+	args := []any{state, status, visits, now, runID}
+	for i, f := range from {
+		if i > 0 {
+			q += ", "
+		}
+		q += "?"
+		args = append(args, f)
+	}
+	res, err := tx.Exec(q+`)`, args...)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return fmt.Errorf("run %s: its status changed under the kernel", runID)
+	}
+	if status.Final() {
+		return record(tx, now, runID, EventRunEnd, state, map[string]any{"status": status}, map[string]any{})
+	}
+	return nil
+}
+
+func launches(tx *sql.Tx, runID string) (int, error) {
+	var n int
+	err := tx.QueryRow(`SELECT launches FROM runs WHERE id = ?`, runID).Scan(&n)
+	return n, err
+}
