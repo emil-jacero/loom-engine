@@ -1,0 +1,8 @@
+{
+  "name": "loom-engine-openspec",
+  "private": true,
+  "description": "The OpenSpec version that loom-engine pins. Install with: npm ci --prefix tools/openspec",
+  "devDependencies": {
+    "@fission-ai/openspec": "2.1.1"
+  }
+}

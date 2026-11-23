@@ -1,0 +1,30 @@
+#!/bin/sh
+# The test command of loom-engine: unit and integration tests.
+#
+# The integration tests need a running Dagger engine. They give the model a
+# stand-in key, so they call no model and cost nothing. The end-to-end scripts
+# in test/ are not part of this command.
+#
+# Usage: sh scripts/test.sh
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+
+echo "== Go unit tests"
+go test ./...
+
+echo "== Python unit tests"
+python3 -m unittest discover -s modules/research/tests
+python3 -m unittest discover -s modules/tools/tests
+# Only the test files at the top of eval/, named one by one. A discover run on
+# eval/ would walk into the sealed eval folders (AGENTS.md, blind evaluation).
+eval_tests=$(cd eval && for f in test_*.py; do [ -f "$f" ] && printf '%s ' "${f%.py}"; done; true)
+if [ -n "$eval_tests" ]; then
+  # shellcheck disable=SC2086 # one word per module name
+  (cd eval && python3 -m unittest $eval_tests)
+fi
+
+echo "== Go integration tests"
+go test -tags integration ./...
+
+echo "== All tests passed"

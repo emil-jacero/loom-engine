@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(/eval/baseline/**)",
+      "Read(/eval/harness/**)",
+      "Read(/eval/loom/**)",
+      "Read(/eval/round/**)",
+      "Read(/.loom/round/**)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PROJECT_DIR:-.}/scripts/openspec-env.sh\""
+          }
+        ]
+      }
+    ]
+  }
+}

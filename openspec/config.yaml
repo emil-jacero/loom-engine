@@ -1,0 +1,101 @@
+# OpenSpec config for loom-engine, set up for the Idea to Code flow. Checked on OpenSpec 2.1.1.
+#
+# Three rules for this file:
+# - It points only at files inside the repo, so the repo works in a lone clone.
+# - Every entry under `rules:` and under `operations.<id>.guidance` is plain text, and every key
+#   under `rules:` names an artifact of the `spec-driven` schema: proposal, specs, design, tasks.
+#   One bad guidance line makes OpenSpec drop that operation's whole guidance list.
+# - `operations:` takes only `apply` and `archive`. OpenSpec drops a `verify` key, so the verify
+#   rules live in `openspec/verify.md`, not here.
+#
+# Lines marked "Flow" carry the flow. Keep their meaning when you reword them.
+
+schema: spec-driven
+
+# `context` reaches every artifact and the apply step. Keep it short: it is read on every run.
+context: |
+  Verify follows `openspec/verify.md`. Read it before you verify a change.
+  Owner gates: the plan gate and the result gate are on (skill `owner-gate`).
+
+  loom-engine holds the Loom kernel, a Go program, and its workflow modules, which are Dagger
+  modules in Python. The kernel runs each step of a run as a Dagger call and records every
+  step in a SQLite journal.
+  The hard rules, the blind evaluation rule first, are in `AGENTS.md`. Read it before you act.
+
+  Checks before a commit: `sh scripts/check.sh`. Tests: `sh scripts/test.sh`.
+
+rules:
+  proposal:
+    - "Say why the change exists, what it changes, and what is out of scope."
+    # Flow (user stories, on for Loom):
+    - "Add a `## User stories` list of at most about seven lines, one story per line:
+      `As a <actor>, I want <feature>, so that <benefit>`. A change with no user-visible
+      behaviour has no list."
+
+  specs:
+    - "Describe behaviour that a user or a caller can observe, not how the code does it."
+    - "Use ADDED, MODIFIED and REMOVED sections. State each requirement with SHALL or MUST,
+      and give it at least one scenario in WHEN and THEN form."
+    - "A capability with no main spec under `openspec/specs/` takes only ADDED requirements.
+      Write the existing behaviour that the change touches as ADDED requirements, taken from
+      the code and `docs/program-design.md`. MODIFIED, REMOVED and RENAMED apply only to a
+      capability that has a main spec. Archive refuses any other delta."
+    - "A MODIFIED requirement keeps the name of every scenario it had. To retire a scenario,
+      remove the requirement and add it again."
+    - "The delta spec is the only place for the change's behaviour. Never write behaviour into
+      `docs/program-design.md` or `docs/architecture.md`: they keep structure only."
+    - "Until the rewrite of `docs/program-design.md`, a new test is not listed in its Test
+      expectations. The delta spec's scenarios stand for the change's tests. This overrides
+      that line of `docs/test-strategy.md`."
+    - "Write no scenario about the quality of model output, such as a good report. It varies
+      and is judged, not tested (`docs/test-strategy.md`)."
+
+  design:
+    # Flow: the Slices section. The build reads it, slice by slice.
+    - "End the design with a `## Slices` section. It holds one block per slice, headed
+      `### S<n>: <name>`, with exactly four fields, one per line: `Delivers:` (the scenarios the
+      slice makes true), `Seam:` (the public interface where its tests go), `Depends on:` (the
+      slices it needs first, or `none`) and `Done when:` (one checkable sentence, which gets a
+      test too)."
+    - "Every slice is a real slice that leaves the tests green. None is a try-out or a spike:
+      an open assumption is settled before the change is proposed."
+    - "A small change (one repo, at most two task sections) needs no Slices section, and may
+      have no design at all."
+    - "Check the design against the ten rules of `docs/principles.md`, which every diff is
+      checked against. When the change must break one, stop and put that rule to the owner
+      before you write the design."
+    - "Pick each slice's test level by `docs/test-strategy.md`: unit tests for decisions,
+      integration tests for boundaries. A test never calls a model or the web."
+    - "Write each decision of explore, and each assumption, into the design. Never write a
+      decision record in propose. A record in `docs/adr/` is written only in explore, by the
+      `domain-modeling` skill, on the owner's yes."
+    - "A new dependency needs such a record (rule 10 of `docs/principles.md`). When the change
+      adds one and explore wrote no record for it, stop and put it to the owner."
+
+  tasks:
+    # Flow: one task section per slice.
+    - "Write one `## N.` section per slice: section N holds every task of slice S<n> and
+      nothing else. Number the tasks N.1, N.2 and so on."
+    - "Put an extra line of a section directly under its `## N.` heading, never as a plain line
+      after a checkbox."
+    - "Write no task for a commit, a push, a pull request, a tag or a release. The build makes
+      the commits, and a slice closes with its code commit."
+    - "A section that changes a Dagger module's source has a task to run `dagger generate -y`.
+      Run it twice when the function list of `modules/tools` changes (`README.md`, Dagger)."
+
+operations:
+  apply:
+    guidance:
+      # Flow: the build.
+      - "Build the change with the `slice-build` skill: slice by slice, tests first, each slice
+        by fresh sub-agents. A slice closes with its code commit."
+      - "Commit only on the working branch, never on the default branch. Apply pushes nothing
+        and opens no pull request."
+      - "Tests follow `docs/test-strategy.md`. No test calls a model or the web: the stub module
+        and the fake runner stand in for both."
+  archive:
+    guidance:
+      # Flow: the archive.
+      # Agent default: who starts the archive is not decided. Until the owner decides, the agent
+      # asks the owner before the push (AGENTS.md, step 5).
+      - "The archive commit goes into the change's own pull request."
