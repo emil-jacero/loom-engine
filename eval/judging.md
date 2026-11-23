@@ -23,8 +23,8 @@ Decided by the owner, 2026-11-19.
 ## A scored round
 
 1. **Freeze.** The prompts and the workflow are fixed, and the module digest is recorded. Every arm uses the same model version. A baseline report made with an older model is run again.
-2. **Run.** Every arm answers its questions under the rules in `questions.md`. Every report is saved unread. A check that a run produced a report looks at its length, not at its content.
-3. **Blind.** A script copies each question's reports under the names A and B, and C on questions 7 to 10, in random order. It removes file names and metadata, drops any text before the report's title in every arm, and writes which report is which to a key file. The owner does not open the key.
+2. **Run.** Every arm answers its questions under the rules in `questions.md`. Every report is saved unread. A check that a run produced a report looks at its length, not at its content. `loom_arm.py` runs Loom's arm through the kernel and saves its reports in `loom/`.
+3. **Blind.** `blind.py` copies each question's reports to `round/` under the names A and B, and C on questions 7 to 10, in random order. It removes file names and metadata, drops any text before the report's title in every arm, and writes which report is which to a key file. It puts the key's SHA-256 into `round/verdicts.md`, so the key that is opened later is the key of this blinding. The owner does not open the key.
 4. **Judge.** One question at a time, as described below.
 5. **Commit, then open the key.** The verdicts are committed to git before the key is opened. No verdict changes after that.
 6. **Count.** Apply the cost rule from `questions.md`, then compare the result with both marks.
@@ -34,7 +34,7 @@ Decided by the owner, 2026-11-19.
 1. Read every report for the question in full.
 2. Check the facts while still blind, as described in the next section.
 3. Pick the better report, or a tie. On questions 7 to 10, rank the three reports. Two may share a place.
-4. Write one line that says why, in `verdicts.md`.
+4. Write one line that says why, in `round/verdicts.md`.
 
 "Better" means, in this order:
 
@@ -51,7 +51,7 @@ Length and polish are not on the list.
 - **What decides.** The primary source. A reference report points to the facts, but it can be out of date, so it does not settle a disagreement alone. A claim that its own cited source does not support counts as wrong.
 - **A wrong fact that matters.** The claim is wrong, and either the report's answer rests on it or the question asks for it directly. A wrong detail that changes nothing does not count.
 - **What it costs.** A report with a wrong fact that matters loses the question to every report without one. If every report has one, the question is a tie.
-- **The record.** Each wrong fact goes into `verdicts.md` with the claim and the source that contradicts it.
+- **The record.** Each wrong fact goes into `round/verdicts.md` with the claim and the source that contradicts it.
 
 "Loom loses none on wrong facts" means Loom never loses a question this way.
 

@@ -32,7 +32,7 @@ The store and the artifacts are in `.loom/` (`LOOM_HOME`). `modules/stub` is the
 | Level | Command | Needs |
 |---|---|---|
 | Unit | `go test ./...` | Go |
-| Unit, Python | `python3 -m unittest discover -s modules/research/tests` and the same for `modules/tools/tests` | Python 3 |
+| Unit, Python | `python3 -m unittest discover -s modules/research/tests`, the same for `modules/tools/tests`, and `python3 -m unittest discover -s eval` for the script that blinds a scored round | Python 3 |
 | Integration | `go test -tags integration ./...` | A local Dagger engine |
 | End to end | `sh test/restart.sh` and `sh test/stop.sh` | Dagger and Docker |
 
