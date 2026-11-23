@@ -1,15 +1,21 @@
 # Docs
 
 - `design.md`: what Loom v1 is and why. The source of truth.
-- `mvp.md`: the MVP plan, its steps and the ADRs.
+- `roadmap.md`: the five milestones of v1, what each contains and when it is done, and what comes after v1.
+- `mvp.md`: the MVP plan for milestone 1, its steps and the ADRs.
+- `principles.md`: the rules every diff is checked against, and how a reviewer spots a violation. Approved 2026-11-21.
+- `architecture.md`: the components of milestone 1, one run traced end to end, and where the keys live. Approved 2026-11-21.
+- `test-strategy.md`: what is tested at which level, when it runs, and what the MVP leaves out. Approved 2026-11-22.
+- `program-design.md`: the file tree, the types and signatures, the envelope, one loop tick, and one line per test. Approved 2026-11-22.
+- `adr/`: one record per decision that had a real alternative. 0001 to 0006 are the MVP's, and 0007 came out of the scaffold. All seven are decided.
 - `data.md`: which data goes in which store, and how fresh it must be. Proposed.
 - `research/loom-v1/`: design reasoning behind v1 (report, prompt parts, feedback, runners).
-- `research/durable-kernel-options/`: the evidence for ADR 5, "No workflow engine". The judge's verdict is in `judge.md`.
+- `research/eval-questions/durable-kernel-options/`: the evidence for ADR 5, "No workflow engine". The judge's verdict is in `judge.md`.
 - `research/agent-workflow-platforms/`: the comparison with the competition behind "Risks" in `design.md`.
 - `research/dex-horthy-four-layers.md` and `research/software-factory-playbook/`: Dex Horthy's planning layers and the software factory playbook. `mvp.md` and "Forward pressure and back pressure" in `design.md` build on them.
 - `research/osmia-hearsay-architecture/`, `research/dagger-container-use/` and `research/dagger-substrate-sandboxing/`: background for the v1 report.
-- `research/data-collection-and-recall/`: the evidence for `data.md`.
-- `research/llm-workflow-evaluation/`, `research/comment-anchoring-prior-art/`, `research/contextual-cve-scoring/` and `research/llm-prompt-caching/`: general research. Each report closes with what it means for Loom.
+- `research/eval-questions/data-collection-and-recall/`: the evidence for `data.md`.
+- `research/eval-questions/llm-workflow-evaluation/`, `research/eval-questions/comment-anchoring-prior-art/`, `research/eval-questions/contextual-cve-scoring/` and `research/eval-questions/llm-prompt-caching/`: general research. Each report closes with what it means for Loom.
 
 The research was copied in from the owner's workspace on 2026-11-19, without the raw run journals. A report can still name an absolute path on the owner's machine.
 

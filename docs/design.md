@@ -67,91 +67,15 @@ Each person sets their level in their profile and can change it. The project set
 
 ## Roadmap
 
-Each milestone builds on the one before it. v1 is all five milestones.
+v1 is five milestones, and each builds on the one before it. What each one contains, and when it is done, is in `docs/roadmap.md`.
 
-### 1. MVP: one workflow that survives a wait
+1. **MVP:** shows that the kernel works and that a structured workflow beats free-form prompting.
+2. **Feedback:** shows that what people say about a result makes the next run better.
+3. **Second workflow:** shows that the kernel is general.
+4. **Teams:** shows that several people can work in one project.
+5. **Automations, agents and views:** shows that Loom does routine work on its own and shows the results.
 
-Shows that the kernel works and that a structured workflow beats free-form prompting.
-
-- The kernel runs locally on SQLite, for one project, against a local Dagger engine.
-- One workflow, deep research: scope the question, a plan gate, research the angles in parallel inside one step, write the report. A revised plan loops back to scope.
-- One person answers the gate from the command line.
-- Every step ends in one of the closed outcomes, and budgets cap every model call and the revise loop.
-- The topology is written by hand as JSON. The workflow builder comes in milestone 3.
-- The journal records every transition and model response. The report and its raw sources are stored by digest in a local directory.
-
-**Done when** a run waits overnight at the plan gate, survives a restart of the kernel and the Dagger engine, and finishes. On 5 to 10 real questions, its reports also beat what one coding-agent prompt produces, judged blind against a pass mark set before the first run. The pass mark is strict enough that a workflow no better than the prompt would meet it less than 1 time in 20: 9 wins of 10, or 6 of 6. On new questions, its reports are also judged against those of an existing deep-research harness (Claude Code's `/deep-research` workflow), because one prompt is a weak opponent. That comparison has to show parity, not a win. The rules are in `eval/questions.md`.
-
-The order of work is in `docs/mvp.md`.
-
-### 2. Feedback
-
-Shows that what people say about a result makes the next run better. It comes straight after the MVP because it is the claim most likely to fail, and it needs only the deep-research workflow on one machine.
-
-- The feedback system, from the command line: a person comments on, rates and corrects an artifact, or one part of it (a line, a section, an item). Agreeing takes one command; disagreeing takes a reason.
-- Each workflow declares, per artifact type, which fields can be rated or corrected.
-- The feedback store keeps every record exactly as given.
-- Recall: a small model condenses the project's feedback into a recall set, rebuilt at most daily. Roles receive it through a declared slot, and the person can see and delete what it says. Hearsay takes over the condensing in milestone 4.
-- The run manifest records which recall set and which slot contents each run used.
-
-**Done when** a comment on one run's report changes the next report, and on 5 to 10 questions, runs with recall beat runs without it in a blind comparison. Its pass mark is set before the first run and is as strict as the MVP's.
-
-The blind comparison is the first Lab experiment, run by hand. The design is in `docs/research/loom-v1/feedback.md`.
-
-### 3. Second workflow
-
-Shows that the kernel is general.
-
-- The software factory (feature to signed PR) runs on the same kernel.
-- What both workflows need becomes a loom-engine primitive: child runs, seals and classifier deciders.
-- A typed workflow builder replaces the hand-written topology. It is designed from both workflows and produces the same JSON.
-- Playback rewinds the workspace to any tool call, and can fork a run at a step and resume it with changed inputs.
-- Programs declare side effects, and calls to external tools are recorded, so a replay never acts on the outside world.
-- Workflows declare optional gates and steps a person can take over. Locally, the one person picks them when starting a run.
-- The software factory declares its feedback fields, so a correction to a plan or a slice reaches its next run through recall.
-
-**Done when** both workflows run on one kernel that contains no code specific to either, and one person runs the software factory at two levels of involvement (approve the plan only, and also review each vertical slice) without changing the workflow.
-
-Two measurements are taken as well. Neither has to come out one way, but both have to exist:
-
-1. **Cost:** one routine step of a recorded run is forked onto a small open model, and its results are scored blind against the original. This is the first test of problem 6.
-2. **Agent loop:** the software factory's builder role, on Dagger's agent loop, and a coding-agent harness (Claude Code or Codex) fix the same seeded bug. People will compare the software factory with those harnesses. What follows from the result is in `docs/research/loom-v1/runners.md`.
-
-### 4. Teams
-
-Shows that several people can work in one project.
-
-- loom-platform on Kubernetes, with Postgres.
-- Each run gets its own Dagger engine, inside its own sandbox (a microVM or equivalent). The sandbox is the trust boundary, so runs in one project cannot reach each other. The engine is stopped while the run waits and its state is saved with the run.
-- A self-hosted remote cache per project, so a new engine starts warm.
-- Projects, members and roles. A gate goes to a role.
-- Profiles: each person picks which optional gates they answer and which steps they take over, above the minimum the project sets. Gate cards in loom-frontend.
-- loom-frontend shows feedback on the artifact, next to the part it is about.
-- Hearsay records gate verdicts as decisions, supplies context for the next turn, and takes over condensing feedback into recall.
-
-**Done when** two people in one project each get the part of a software factory run their profiles ask for (one approves only the plan, the other also reviews each vertical slice), an agent's turn uses a decision a person made in an earlier run, and two runs in one project execute in separate sandboxes with a shared warm cache.
-
-### 5. Automations, agents and views
-
-Shows that Loom does routine work on its own and shows the results.
-
-- Catalog, Sources, Triggers and Automations.
-- Agents: an agent is a run whose workflow loops. It waits for an event, takes one short turn, and waits again. It needs no new mechanism, only two additions: a budget per period instead of per loop, and journal compaction, so a run that never ends does not grow without limit.
-- Views, filled by agents and programs from templates.
-- Cost per run and a budget per project.
-- A third workflow, CVE triage, as the first agent. It takes in advisories from a Source as they arrive, scores each one, and keeps them in order in a view.
-- Corrections to an advisory's severity go through the feedback system, each with its reason.
-
-**Done when** CVE triage runs as an agent that scores each advisory as it arrives and stays within its budget per period, its scored advisories appear in a view, and its next turn uses the corrections people made to earlier scores.
-
-### After v1
-
-- **Lab:** experiments that improve any part of a run: the workflow, the recall process and the project's context. It replays recorded runs from the start, or forks them at a step with changed context and resumes, runs each variant several times, and scores the results against the feedback store. One experiment can test several changes at once, within a cost budget. A winning workflow change goes to the workflow's author at a gate and reaches a share of runs first. A winning recall or context change goes to the project owner.
-- **Other runners:** Pi, or another harness, in a container behind the same step envelope, chosen per role. Extremely low priority; revisited only if Dagger's agent loop falls short. The design is in `docs/research/loom-v1/runners.md`.
-- **Model router:** part of loom-platform, between every role and the models. It sends each request to a model suited to the task, balances load across providers and the project's own models, and keeps each project within its budget. A role names a model, or what it needs from one, and the router picks.
-- **Chat:** a free-form session that uses Loom's tools and workflows.
-- Users designing their own view layouts.
-- The BI platform.
+The Lab, other runners, the model router and chat come after v1.
 
 Loom does not replace coding agents for free-form work. It runs structured work.
 
@@ -182,7 +106,7 @@ The workflow engine. A durable kernel decides **when** work happens, and Dagger 
 - **Playback:** every model response, and the workspace digest after every tool call, goes into the journal. A run can be inspected at any point, its workspace rewound to any tool call, and a run forked at any step and resumed with changed inputs. Programs declare side effects, and external tool calls are recorded, so a replay never acts on the outside world.
 - **Insight:** the journal is written in OTLP shape and exported to any OpenTelemetry backend, next to Dagger's own spans for every call and model step. A run manifest makes runs comparable across projects.
 - **Context-aware prompts:** the context for each turn is rebuilt from the record every time. Projects fill named slots (architecture, charter) that roles declare, and each part records where it came from. A `recall` slot carries what the project's feedback has taught.
-- **Tools:** written as Dagger modules or external (MCP). Each role has a fixed set of tools and a fixed list of who it may ask.
+- **Tools:** written as Dagger modules or external (MCP). Each role has a fixed set of tools and a fixed list of who it may ask. **To look at:** reusing Claude Code's tools. Study how they work and what their interfaces are (names, parameters, results) before Loom writes more tools of its own. `search` already returns the result shape of Claude Code's WebSearch (ADR 0002).
 
 ### Hearsay and artifacts
 
@@ -217,7 +141,7 @@ It renders runs (state, journal, playback), the gate cards a person answers and 
 
 Found by comparing this design with the competition (`docs/research/agent-workflow-platforms/report.md`), 2026-11-19. Each one lists what reduces it.
 
-1. **The scope is larger than one builder.** v1 is three workflows, a platform on Kubernetes, a sandbox per run, Hearsay, a frontend and views. `docs/mvp.md` estimates 7.5 days for milestone 1 alone. What no rival offers (role-routed gates in a free edition, feedback that changes the next run, involvement per person) is also what a funded team can add in a quarter.
+1. **The scope is larger than one builder.** v1 is three workflows, a platform on Kubernetes, a sandbox per run, Hearsay, a frontend and views. `docs/mvp.md` estimates 8 days for milestone 1 alone. What no rival offers (role-routed gates in a free edition, feedback that changes the next run, involvement per person) is also what a funded team can add in a quarter.
    - *Reduces it:* build first what no rival has, and borrow the rest (traces, cost tracking, sandbox isolation). Proposed, not yet in the roadmap: inside milestone 4, build role-routed gates and profiles first and show them to a second team before the sandboxes and Hearsay.
 2. **Coding agents are gaining what Loom offers.** Problems 1, 2 and 6 are weaker than when they were written. Claude Code, for one, now has scripted multi-agent workflows, scheduled runs, memory kept from corrections and a model per sub-agent. The competitor research did not cover these features. Problems 3, 4 and 5 still hold.
    - *Reduces it:* research this group next. Lead with what a coding agent's vendor is least likely to offer: gates shared by a team, self-hosting, and improvement measured on recorded runs.
@@ -225,12 +149,12 @@ Found by comparing this design with the competition (`docs/research/agent-workfl
    - *Reduces it:* milestone 2 tests it straight after the MVP, against a pass mark set before the first run. If it fails, Loom's case rests on gates, involvement and self-hosting.
 4. **Nobody but the owner has asked for involvement levels.** That no rival offers them can mean nobody built them, or that nobody wants them.
    - *Reduces it:* ask two or three teams before milestone 4 builds profiles. Milestone 3 already tests the mechanism with one person.
-5. **Loom depends on Dagger features that are in beta or untested.** Dagger v1 is a beta (`docs/mvp.md`, "Known weak spots"). Nobody has compared its agent loop with an established harness. Milestone 4 assumes a self-hosted remote cache, and an engine that can be stopped and restored with its run. No research in `docs/` covers either.
+5. **Loom depends on Dagger features that are in beta or untested.** Dagger v1 is a beta (`docs/mvp.md`, "Known weak spots"). Nobody has compared its agent loop with an established harness. Milestone 4 assumes a self-hosted remote cache, and an engine that can be stopped and restored with its run. Dagger v1 has no remote cache that can be self-hosted (see the note under milestone 4 in `docs/roadmap.md`). The engine restore has been read in source but never run (`docs/research/dagger-substrate-sandboxing/report-engine-internals.md`).
    - *Reduces it:* milestone 3 compares the agent loop with a coding-agent harness, and the step envelope stays runner-neutral (`docs/research/loom-v1/runners.md`). Test the cache and the engine restore in a spike before milestone 4 starts.
 
 ## Open questions
 
-The judge's review of kernel options (`docs/research/durable-kernel-options/report.md`) had to assume answers to these. They are product decisions, not MVP work.
+The judge's review of kernel options (`docs/research/eval-questions/durable-kernel-options/report.md`) had to assume answers to these. They are product decisions, not MVP work.
 
 1. **Who operates Loom?** Assumed: a small team, with one person building the MVP.
 2. **Is Loom also offered as a hosted service, or only self-hosted?** It affects which licences a dependency may have (for example Restate's BSL).

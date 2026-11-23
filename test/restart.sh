@@ -1,0 +1,51 @@
+#!/bin/sh
+# The end-to-end restart test (docs/test-strategy.md): a run waits at its
+# gate, the kernel and the Dagger engine stop, both start again, and the run
+# is delivered with one unbroken journal. It uses the stub module, so it calls
+# no model. It needs go, dagger and docker.
+set -eu
+cd "$(dirname "$0")/.."
+
+fail() {
+	echo "restart test: FAIL: $*" >&2
+	exit 1
+}
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+go build -o "$work/loom" ./cmd/loom
+loom="$work/loom"
+export LOOM_HOME="$work/home" DAGGER_NO_NAG=1
+
+id=$("$loom" start stub "Does a run survive a restart?")
+"$loom" serve --drain # the kernel runs scope, finds nothing ready and stops
+"$loom" status "$id" | grep -q '^status    waiting$' || fail "the run does not wait at the gate"
+
+# The engine stops while the run waits. Nothing holds the run.
+engine=$(docker ps -q --filter name=dagger-engine)
+[ -n "$engine" ] || fail "no Dagger engine is running"
+docker stop $engine > /dev/null
+[ -z "$(docker ps -q --filter name=dagger-engine)" ] || fail "the Dagger engine did not stop"
+
+# A new kernel process and a new engine take the run from the store.
+"$loom" answer "$id" approve > /dev/null
+"$loom" serve --drain
+"$loom" status "$id" | grep -q '^status    delivered$' || fail "the run was not delivered after the restart"
+
+want="1 loom.run.start scope
+2 loom.step.start scope
+3 loom.step.end scope
+4 loom.gate.answer plan
+5 loom.step.start research
+6 loom.step.end research
+7 loom.step.start write
+8 loom.step.end write
+9 loom.run.end write"
+got=$("$loom" status "$id" | sed -n 's/^journal   //p')
+[ "$got" = "$want" ] || fail "the journal is not one unbroken history:
+$got"
+
+report=$("$loom" status "$id" | sed -n 's/^artifact  report.md (write): //p')
+grep -q "Does a run survive a restart?" "$report" || fail "the report is missing at $report"
+
+echo "restart test: PASS ($id delivered after a restart of the kernel and the engine)"

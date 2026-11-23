@@ -1,0 +1,81 @@
+package kernel
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+)
+
+// Artifacts is a directory of files named by their SHA-256 digest. A file is
+// written once and never changed (principle 9).
+type Artifacts struct {
+	Dir string
+}
+
+// ArtifactRef points from a journal record to a stored artifact.
+type ArtifactRef struct {
+	Name      string `json:"name"`
+	MediaType string `json:"media_type"`
+	Digest    string `json:"digest"`
+}
+
+// Put stores content under its digest and returns the digest. Storing the
+// same content again changes nothing.
+func (a Artifacts) Put(content []byte) (string, error) {
+	sum := sha256.Sum256(content)
+	digest := hex.EncodeToString(sum[:])
+	path := a.Path(digest)
+	if _, err := os.Stat(path); err == nil {
+		return digest, nil
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+	if err := os.MkdirAll(a.Dir, 0o755); err != nil {
+		return "", err
+	}
+	tmp, err := os.CreateTemp(a.Dir, ".put-*")
+	if err != nil {
+		return "", err
+	}
+	defer os.Remove(tmp.Name()) // a no-op once the file has its final name
+	if _, err := tmp.Write(content); err != nil {
+		tmp.Close()
+		return "", err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return "", err
+	}
+	if err := tmp.Close(); err != nil {
+		return "", err
+	}
+	if err := os.Chmod(tmp.Name(), 0o444); err != nil {
+		return "", err
+	}
+	// Link fails if the name exists, so a file is never overwritten.
+	if err := os.Link(tmp.Name(), path); err != nil && !errors.Is(err, fs.ErrExist) {
+		return "", err
+	}
+	return digest, nil
+}
+
+// PutAll stores a step's artifacts and returns what the end record holds.
+func (a Artifacts) PutAll(arts []Artifact) ([]ArtifactRef, error) {
+	refs := make([]ArtifactRef, 0, len(arts))
+	for _, art := range arts {
+		digest, err := a.Put([]byte(art.Content))
+		if err != nil {
+			return nil, err
+		}
+		refs = append(refs, ArtifactRef{Name: art.Name, MediaType: art.MediaType, Digest: digest})
+	}
+	return refs, nil
+}
+
+// Path returns where the artifact with this digest is stored.
+func (a Artifacts) Path(digest string) string {
+	return filepath.Join(a.Dir, digest)
+}

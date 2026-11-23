@@ -1,0 +1,55 @@
+{
+  "arm": "prompt",
+  "question": "q05",
+  "started": "2026-11-20T17:55:07+00:00",
+  "seconds": 164,
+  "model_asked": "claude-opus-5-5",
+  "models_used": [
+    "claude-haiku-5-5",
+    "claude-opus-5-5"
+  ],
+  "effort": "high",
+  "cost_usd": 0.43851070000000003,
+  "turns": 16,
+  "words": 2353,
+  "usage": {
+    "input_tokens": 16,
+    "cache_creation_input_tokens": 19313,
+    "cache_read_input_tokens": 95341,
+    "output_tokens": 10921,
+    "output_tokens_details": {
+      "thinking_tokens": 793
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 19313,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 7768,
+        "cache_read_input_tokens": 20266,
+        "cache_creation_input_tokens": 2051,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 2051
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "tools": "WebSearch,WebFetch",
+  "permission_denials": 0,
+  "is_error": false,
+  "subtype": "success",
+  "prompt_sha256": "1e6ecc9b1e465f480a40299a43941edd263ac906bd4e6e6f3e81e1638765ba36",
+  "claude_version": "2.1.329 (Claude Code)"
+}
