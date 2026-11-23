@@ -35,7 +35,6 @@ import hashlib
 import json
 import os
 import pathlib
-import re
 import sqlite3
 import subprocess
 import sys
@@ -45,7 +44,6 @@ import baseline
 
 EVAL = pathlib.Path(__file__).resolve().parent
 REPO = EVAL.parent
-TUNING_ROW = re.compile(r"^\|\s*(T\d+)\s*\|[^|]*\|\s*(.+?)\s*\|\s*$")
 FROZEN = ["modules", "cmd", "internal", "go.mod", "go.sum"]
 KEYS = ["ANTHROPIC_API_KEY", "BRAVE_API_KEY"]
 # USD per million tokens: input, output, cache read, cache write.
@@ -57,11 +55,6 @@ PRICES = {
 SEARCH_USD = 0.005  # Brave, for one search
 COST_BASIS = "list prices on the journal's token counts, and $5 per 1,000 searches"
 NOT_RESEARCHED = "This angle was not researched:"  # how `research` records an angle that failed
-
-
-def tuning_questions():
-    rows = (TUNING_ROW.match(line) for line in (EVAL / "tuning.md").read_text().splitlines())
-    return {m.group(1): m.group(2) for m in rows if m}
 
 
 def git(*args):
@@ -241,7 +234,7 @@ def main():
 
     template = (EVAL / "template.md").read_text().strip()
     if args.tuning:
-        known = tuning_questions()
+        known = baseline.tuning_questions()
         if missing := [t for t in args.tuning if t not in known]:
             parser.error(f"no tuning question {', '.join(missing)} in tuning.md")
         todo = {t: known[t] for t in args.tuning}

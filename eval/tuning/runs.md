@@ -25,3 +25,11 @@ Module digest `c9471f9e8079`. After the runs above, `write` got a step that coun
 | T3 | 2,426 | 142 | 56 | yes, from 2,557 | $0.52 |
 
 Words are counted as a reader counts them: a link's address and a table's rule are not words. The ten one-prompt baseline reports have 1,604 to 2,386 words by the same count, and the four harness reports 1,868 to 2,226. Only their length was read.
+
+## Against the one-prompt baseline
+
+On 2026-11-23 the first baseline answered T2 with `baseline.py --tuning T2`: claude-opus-5-5 at effort high, Claude Code 2.1.330, 2,157 words by `split()`, $0.52, 164 seconds. It is in `T2-baseline.md`. The owner read it next to `T2-report-c9471f9e8079.md`, not blind.
+
+- **Verdict: Loom better.** Loom keeps the reports of vendors and framework authors apart from independent studies, as the question asks. Both reach the same conclusion. The owner found Loom easier to follow.
+- **Cost:** Loom about $5.74 (research $5.43, `write` $0.31), about 11 times the baseline, so a tie would have been a loss under rule 2.
+- **What it shows:** Loom beats the baseline on one question on a point the question asks for. It says nothing yet about 9 of 10.

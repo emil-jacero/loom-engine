@@ -17,12 +17,17 @@ The harness gets the same prompt after `/deep-research `. The report is saved
 unread to qNN.md. Its cost, time and models go to qNN.json. This script never
 prints a report.
 
+A tuning run answers a question from eval/tuning.md with the first baseline
+and saves it to eval/tuning/ as T2-baseline.md, for comparing with Loom's
+report on the same question. It may be read freely.
+
 The rules are in eval/questions.md and eval/judging.md.
 
     python3 eval/baseline.py --model <model-id>                 # first baseline, all ten
     python3 eval/baseline.py --model <model-id> --only 3 7      # some
     python3 eval/baseline.py --model <model-id> --arm harness   # second baseline, 7 to 10
     python3 eval/baseline.py --model <model-id> --smoke         # one throwaway question
+    python3 eval/baseline.py --model <model-id> --tuning T2     # a tuning question, into eval/tuning/
     python3 eval/baseline.py --dry-run                          # show the command, run nothing
 """
 
@@ -42,6 +47,7 @@ import time
 
 EVAL = pathlib.Path(__file__).resolve().parent
 ROW = re.compile(r"^\|\s*(\d+)\s*\|[^|]*\|\s*(.+?)\s*\|[^|]*\|\s*$")
+TUNING_ROW = re.compile(r"^\|\s*(T\d+)\s*\|[^|]*\|\s*(.+?)\s*\|\s*$")
 ARMS = {
     # Restricted mode ignores every settings file and has no slash commands.
     "prompt": {
@@ -83,6 +89,11 @@ def questions():
     if sorted(found) != list(range(1, 11)):
         sys.exit(f"expected questions 1 to 10 in questions.md, found {sorted(found)}")
     return found
+
+
+def tuning_questions():
+    rows = (TUNING_ROW.match(line) for line in (EVAL / "tuning.md").read_text().splitlines())
+    return {m.group(1): m.group(2) for m in rows if m}
 
 
 def command(arm, prompt, model, effort, resume=None):
@@ -207,6 +218,7 @@ def main():
     parser.add_argument("--timeout", type=int, default=3600, help="seconds per run (default 3600)")
     parser.add_argument("--force", action="store_true", help="run again even if the report exists")
     parser.add_argument("--smoke", action="store_true", help="run one throwaway question into a temp directory")
+    parser.add_argument("--tuning", nargs="+", metavar="T", help="tuning questions to run, such as T2 (first baseline only)")
     parser.add_argument("--dry-run", action="store_true", help="print the command and the first prompt, run nothing")
     args = parser.parse_args()
 
@@ -216,6 +228,13 @@ def main():
     if args.only and sorted(args.only) != wanted:
         parser.error(f"the {args.arm} arm answers questions {arm['questions'][0]} to {arm['questions'][-1]}")
     todo = {f"q{n:02d}": q for n, q in questions().items() if n in wanted}
+    if args.tuning:
+        if args.arm != "prompt" or args.only or args.smoke:
+            parser.error("--tuning runs the first baseline, without --only or --smoke")
+        known = tuning_questions()
+        if missing := [t for t in args.tuning if t not in known]:
+            parser.error(f"no tuning question {', '.join(missing)} in tuning.md")
+        todo = {f"{t}-baseline": known[t] for t in args.tuning}
 
     if args.dry_run:
         label, question = next(iter(todo.items()))
@@ -232,7 +251,7 @@ def main():
         outdir = pathlib.Path(tempfile.mkdtemp(prefix="loom-baseline-smoke-"))
         todo = {"smoke": SMOKE_QUESTION}
     else:
-        outdir = EVAL / arm["outdir"]
+        outdir = EVAL / ("tuning" if args.tuning else arm["outdir"])
         outdir.mkdir(exist_ok=True)
 
     print(f"{len(todo)} run(s), arm {args.arm}, model {args.model}, effort {args.effort or 'default'}, into {outdir}")
