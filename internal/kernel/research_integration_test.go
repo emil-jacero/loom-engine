@@ -404,3 +404,86 @@ func TestAReplyThatIsCutOffTwiceEndsTheAngleAsLimit(t *testing.T) {
 		t.Errorf("the model was called %d times, want 2", model.count())
 	}
 }
+
+// writeBundle is what the kernel gives the write step: the plan and the
+// findings of one angle.
+const writeBundle = `{"input": {"question": "A or B?"}, "outputs": {
+	"scope": {"angles": [{"question": "How fast does A start?", "why": "Speed decides."}]},
+	"research": {"findings": [{"angle": 1, "claim": "A starts in 150 ms.", "url": "https://a.example/guide",
+		"quote": "starts in 150 milliseconds", "source": "0a"}],
+		"gaps": [{"angle": 1, "text": "No figure for B."}], "dropped": []}}}`
+
+func TestWriteReturnsTheReportItsModelWrote(t *testing.T) {
+	report := "# A or B\n\n" + strings.Repeat("A starts fast. ", 80) + "[The guide](https://a.example/guide) says so."
+	model, env := launchResearch(t, "write", writeBundle, standInReply{Text: report}, standInReply{Text: "OK"})
+	if env.Outcome != Done {
+		t.Fatalf("write ended as %s: %s", env.Outcome, env.Error)
+	}
+	// The step counted the words and told the writer, who had nothing to cut.
+	if told := string(model.request(t, 1).Body["messages"]); model.count() != 2 || !strings.Contains(told, "A program counted your report: 247 words in all, and 244 words in the part before the second heading") {
+		t.Errorf("the writer was not told its report's length: %d calls, %s", model.count(), told)
+	}
+
+	// The report is the artifact, and the output counts what a reader of
+	// the journal wants to know.
+	if len(env.Artifacts) != 1 || env.Artifacts[0].Name != "report.md" || env.Artifacts[0].Content != report+"\n" {
+		t.Errorf("the artifacts are %+v", env.Artifacts)
+	}
+	if want := `{"title": "A or B", "words": 247, "sources": 1, "shortened": false}`; string(env.Output) != want {
+		t.Errorf("write's output is %s, want %s", env.Output, want)
+	}
+
+	// The writer has no tool, and its prompt holds the request and what the
+	// researcher found.
+	got := model.request(t, 0)
+	if string(got.Body["model"]) != `"claude-opus-5-5"` || string(got.Body["max_tokens"]) != "32000" || got.tools(t) != nil {
+		t.Errorf("the request: model %s, max_tokens %s, tools %v", got.Body["model"], got.Body["max_tokens"], got.tools(t))
+	}
+	var prompts []struct{ Content []struct{ Text string } }
+	if err := json.Unmarshal(got.Body["messages"], &prompts); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"<request>\nA or B?\n</request>", "How fast does A start?", "A starts in 150 ms.",
+		"https://a.example/guide", "starts in 150 milliseconds", "No figure for B."} {
+		if len(prompts) != 1 || !strings.Contains(prompts[0].Content[0].Text, want) {
+			t.Errorf("the prompt does not hold %q: %s", want, got.Body["messages"])
+		}
+	}
+	if len(env.Conversations) != 1 {
+		t.Errorf("the envelope has %d conversations", len(env.Conversations))
+	}
+}
+
+func TestWriteSendsBackAnAddressThatIsNoFinding(t *testing.T) {
+	report := "# A or B\n\n" + strings.Repeat("A starts fast. ", 80) + "[A blog](https://b.example/post) says so."
+	model, env := launchResearch(t, "write", writeBundle, standInReply{Text: report})
+
+	if env.Outcome != Invalid || !strings.Contains(env.Error, "https://b.example/post is not the address of a finding") {
+		t.Fatalf("write ended as %s: %s", env.Outcome, env.Error)
+	}
+	if model.count() != 2 {
+		t.Fatalf("the model was called %d times, want 2", model.count())
+	}
+	if second := string(model.request(t, 1).Body["messages"]); !strings.Contains(second, "https://b.example/post is not the address of a finding") {
+		t.Errorf("the second call does not hold the error: %s", second)
+	}
+	if len(env.Artifacts) != 0 {
+		t.Errorf("a report that failed its check is an artifact")
+	}
+}
+
+func TestWriteTakesAShorterReportThatPassesTheCheck(t *testing.T) {
+	long := "# A or B\n\n" + strings.Repeat("A starts fast. ", 200) + "[The guide](https://a.example/guide) says so."
+	short := "# A or B\n\n" + strings.Repeat("A starts fast. ", 80) + "[The guide](https://a.example/guide) says so."
+	_, env := launchResearch(t, "write", writeBundle, standInReply{Text: long}, standInReply{Text: short})
+	if env.Outcome != Done || len(env.Artifacts) != 1 || env.Artifacts[0].Content != short+"\n" || !strings.Contains(string(env.Output), `"shortened": true`) {
+		t.Fatalf("write ended as %s with output %s: %s", env.Outcome, env.Output, env.Error)
+	}
+
+	// A shorter report that fails the check is not taken.
+	broken := "# A or B\n\n" + strings.Repeat("A starts fast. ", 80) + "[A blog](https://b.example/post) says so."
+	_, env = launchResearch(t, "write", writeBundle, standInReply{Text: long}, standInReply{Text: broken})
+	if env.Outcome != Done || len(env.Artifacts) != 1 || env.Artifacts[0].Content != long+"\n" || !strings.Contains(string(env.Output), `"shortened": false`) {
+		t.Fatalf("write ended as %s with output %s: %s", env.Outcome, env.Output, env.Error)
+	}
+}

@@ -110,3 +110,71 @@ def check_quotes(findings: list[dict], pages: dict[str, str]) -> dict[int, str]:
         elif not all(part in plain(page) for part in parts):
             wrong[n] = f"the quote is not on the page at {finding['url']} word for word"
     return wrong
+
+
+MIN_WORDS = 200  # fewer is not a report
+ADDRESS = re.compile(r"https?://[^\s<>\"]+")
+
+
+def check_report(report: str, urls: set[str]) -> list[str]:
+    """Return what is wrong with a report. An empty list means it passes.
+
+    urls are the addresses of the findings. The check is of shape only: a
+    title, some length, and no address that is not a finding's. Whether the
+    report is good is for a reader to say.
+    """
+    errors = []
+    lines = report.strip().splitlines()
+    if not lines or not lines[0].startswith("# ") or not lines[0][2:].strip():
+        errors.append('the first line is not the title, which starts with "# "')
+    if len(report.split()) < MIN_WORDS:
+        errors.append(f"the report has fewer than {MIN_WORDS} words")
+    linked, unknown = report_links(report, urls)
+    if not linked and not unknown:
+        errors.append("the report links to no finding")
+    errors += [
+        f"{url} is not the address of a finding. Link only to the address of a finding, copied exactly"
+        for url in unknown[:10]
+    ]
+    return errors
+
+
+def report_links(report: str, urls: set[str]) -> tuple[list[str], list[str]]:
+    """Return the findings' addresses that the report links to, and the other addresses in it."""
+    linked, rest = [], report
+    # The longest first, so that an address inside a longer one is not taken for it.
+    for url in sorted(urls, key=len, reverse=True):
+        if f"]({url})" in rest:
+            linked.append(url)
+            rest = rest.replace(f"]({url})", "]")
+    keys = {page_key(url): url for url in urls}
+    unknown = []
+    for found in ADDRESS.findall(rest):
+        url = found.rstrip(").,;:!?'*_")
+        if page_key(url) in keys:  # a finding's address with a fragment, or not written as a link
+            linked.append(keys[page_key(url)])
+        elif url not in unknown:
+            unknown.append(url)
+    return sorted(set(linked)), unknown
+
+
+def title(report: str) -> str:
+    """Return the report's title, without the "# "."""
+    return report.strip().splitlines()[0][2:].strip()
+
+
+LINK_ADDRESS = re.compile(r"\]\([^)\s]*(?:\([^)]*\))?[^)\s]*\)")
+TABLE_RULE = re.compile(r"^\s*\|?[\s:|-]+\|?\s*$", re.MULTILINE)
+WORD = re.compile(r"[^\W_][\w'’./%-]*")
+
+
+def words(text: str) -> int:
+    """Count the words as a reader does: a link's address and a table's rule are not words."""
+    return len(WORD.findall(TABLE_RULE.sub("", LINK_ADDRESS.sub("]", text))))
+
+
+def opening(report: str) -> str:
+    """Return the part that a reader meets first: the text under the title, or the first section if there is none."""
+    parts = re.split(r"^## .*$", report.strip(), flags=re.MULTILINE)
+    top = "\n".join(parts[0].splitlines()[1:])
+    return top if words(top) >= 5 or len(parts) < 2 else parts[1]

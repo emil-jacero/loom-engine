@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src" / "research"))
 
-from checks import check_findings, check_plan, check_quotes, page_key  # noqa: E402
+from checks import check_findings, check_plan, check_quotes, check_report, opening, page_key, report_links, title, words  # noqa: E402
 
 
 def plan(*angles):
@@ -101,6 +101,62 @@ class CheckQuotes(unittest.TestCase):
         self.assertIn("is not on the page at https://example.org/guide word for word", got[2])
         self.assertIn("shorter than 20 characters", got[4])
         self.assertIn("https://example.org/other was not fetched", got[5])
+
+
+
+URLS = {"https://a.example/guide", "https://a.example/guide/start", "https://en.example/wiki/Sandbox_(computing)"}
+BODY = " ".join(["The sandbox starts fast."] * 60)  # 240 words
+
+
+def report(text):
+    return f"# Which sandbox\n\n{BODY}\n\n{text}\n"
+
+
+class CheckReport(unittest.TestCase):
+    def test_a_report_that_links_to_findings_passes(self):
+        text = "It starts in 150 ms ([the guide](https://a.example/guide/start)), as [the wiki](https://en.example/wiki/Sandbox_(computing)) says."
+        self.assertEqual(check_report(report(text), URLS), [])
+        self.assertEqual(
+            report_links(report(text), URLS),
+            (["https://a.example/guide/start", "https://en.example/wiki/Sandbox_(computing)"], []),
+        )
+
+    def test_an_address_that_is_no_finding_is_named(self):
+        text = "See [the guide](https://a.example/guide) and [a blog](https://b.example/post)."
+        self.assertEqual(
+            check_report(report(text), URLS),
+            ["https://b.example/post is not the address of a finding. Link only to the address of a finding, copied exactly"],
+        )
+
+    def test_a_findings_address_with_a_fragment_or_without_a_link_passes(self):
+        text = "See [the guide](https://a.example/guide#start), or https://a.example/guide/."
+        self.assertEqual(report_links(report(text), URLS), (["https://a.example/guide"], []))
+
+    def test_a_report_without_a_title_a_body_or_a_link_is_named(self):
+        self.assertEqual(
+            check_report("Here is the report.\n\n# Which sandbox\n", URLS),
+            [
+                'the first line is not the title, which starts with "# "',
+                "the report has fewer than 200 words",
+                "the report links to no finding",
+            ],
+        )
+
+    def test_the_title_is_the_first_line(self):
+        self.assertEqual(title("# Which sandbox \n\nText."), "Which sandbox")
+
+
+
+class Words(unittest.TestCase):
+    def test_a_links_address_and_a_tables_rule_are_not_words(self):
+        text = "# Two words\n\nSee [the guide](https://a.example/wiki/Sandbox_(computing)) now.\n\n| A | B |\n|---|:-:|\n| 1.5 ms | 20% |\n"
+        self.assertEqual(words(text), 11)
+
+    def test_the_opening_is_the_text_under_the_title(self):
+        self.assertEqual(opening("# Title\n\n**Summary.** One two three four five.\n\n## Body\n\nMore.\n").strip(), "**Summary.** One two three four five.")
+
+    def test_the_opening_is_the_first_section_when_the_title_has_no_text(self):
+        self.assertEqual(opening("# Title\n\n## Summary\n\nOne two three.\n\n## Body\n\nMore.\n").strip(), "One two three.")
 
 
 if __name__ == "__main__":

@@ -125,7 +125,7 @@ async def research(self, bundle: dagger.File, search_key: dagger.Secret,
                                                             # output: findings (angle, claim, url, quote, source), gaps, dropped
                                                             # search_url and private_hosts are for the tests
 @function(cache="never")
-async def write(self, bundle: dagger.File) -> str: ...     # artifact: report.md
+async def write(self, bundle: dagger.File) -> str: ...     # artifact: report.md. output: title, words, sources, shortened
 @function
 def workflow(self) -> str: ...                              # the topology JSON
 
@@ -133,6 +133,8 @@ def check_plan(plan: dict) -> list[str]: ...                # the errors; empty 
 def check_findings(reply: dict) -> list[str]: ...           # the same for a researcher's reply (shape only)
 def check_quotes(findings: list, pages: dict) -> dict[int, str]: ...
                                                             # the findings whose quote is not on its fetched page
+def check_report(report: str, urls: set[str]) -> list[str]: ...
+                                                            # a title, some length, and no address that is not a finding's
 
 # modules/tools. Every function is cached for the session (open point 9).
 @object_type
@@ -163,6 +165,12 @@ A role's reply is its output. `scope` replies with the plan as one JSON object, 
 - **An angle that fails does not fail the step.** An angle that ends as `limit` or `invalid` becomes a gap. The step is `done` when at least one angle gave a finding.
 - **The step asks the tools for the record of each call** when the researchers are done. Every page and every search answer goes into the envelope as an artifact, as it came (principles 5 and 9). A finding's `source` is the digest of the page that holds its quote, and each tool result names the digest of what it was made from. Each call of the small model in `search` is a conversation in the envelope, and a failed one carries its error.
 - **`fetch` refuses an address that is not public,** because a model picks the address after it has read pages that anyone may have written. It reads HTML and plain text. It does not read PDF files.
+
+`write` is one model call without tools. Its prompt holds the request, and each angle with its findings and gaps. Its reply is the report. Built in step 4:
+
+- **The step checks every address in the report.** An address that is not a finding's address goes back to the model once, and a second failure ends the step as `invalid`. The check also wants a title on the first line and at least 200 words. The shape that a request asks for, such as a word limit, is left to the model.
+- **The step counts the report's words and tells the writer.** A request may set a word limit, and a model counts badly: one report had 2,800 words against a limit of 2,500. The writer compares the count with the request and replies with a shorter report or with `OK`. A shorter report is taken if it passes the same check. The step itself knows no limit, because the limit belongs to the request.
+- **The output counts the report:** its title, its words, the number of findings' pages it links to, and whether it was shortened.
 
 ## One tick
 
@@ -202,6 +210,8 @@ The number in brackets is the principle a test checks.
 **Unit, Python**
 
 - Each check accepts a valid value and names each error in a bad one.
+- A report's words are counted without link addresses and table rules.
+- A report passes with links to findings, also with a fragment or brackets in the address. An address that is no finding's is named.
 - A quote is found on its page whatever the quote marks, dashes, line breaks and link targets are, and a quote that is not there is named.
 - A page's HTML becomes text with its headings, lists, tables and links. A long line is broken at a space. An address that is not public is refused.
 - A step returns `invalid` after a second failed check (8).
@@ -214,6 +224,7 @@ The number in brackets is the principle a test checks.
 - The stub's conversation is in the journal unchanged (5).
 - `scope` against the model stand-in: the request has the step's model, budget and prompt and no tool, and a plan that fails its check twice ends as `invalid` (8).
 - `research` against the stand-in, with a search service and a page on a local address: the model sees only `search` and `fetch` and gets the page to its end, each source is requested once and is an artifact as it came, and a wrong quote goes back once and is then dropped (5, 8, 9).
+- `write` against the stand-in: the prompt holds the request, the findings and the gaps, the report is the artifact, and an address that is no finding's goes back once and then ends as `invalid` (8). The writer is told the report's length, and a shorter report is taken only if it passes the check.
 - A researcher is told when 4 model calls are left. A reply that is cut off is asked for once more with twice the room, and a second cut-off ends as `limit`. A cut-off summary is on record.
 
 **Crash injection.** Kill at five points: before `Begin`, during `Launch`, after `Launch`, and before and after the commit in `Finish`. After `Requeue`, each case has an unbroken `seq`, at most two start records for the step, and no end record without its change of state (4).

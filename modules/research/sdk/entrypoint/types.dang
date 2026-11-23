@@ -25,7 +25,7 @@ type ModuleTypes {
         )
         .withFunction(
           function("write", typeDef.withKind(TypeDefKind.STRING_KIND))
-            .withDescription("Canned for now: a report that lists the findings.")
+            .withDescription("Write the report from the findings.")
             .withCachePolicy(FunctionCachePolicy.NEVER)
             .withArg("bundle", typeDef.withObject("File"), description: "A file.")
         )

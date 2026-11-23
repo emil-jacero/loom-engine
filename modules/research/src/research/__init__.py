@@ -30,6 +30,7 @@ EFFORT = "high"
 RESEARCH_STEPS = 24
 RESEARCH_RESERVE = 4
 RESEARCH_TOKENS = 32000  # for one reply, thinking included. 16,000 cut off a reply with 20 findings
+WRITE_TOKENS = 32000  # for the report, thinking included
 # The functions of the tools module that are not for a model.
 NOT_TOOLS = ("searchRecord", "fetchRecord")
 
@@ -189,9 +190,38 @@ class Research:
 
     @function(cache="never")
     async def write(self, bundle: File) -> str:
-        """Canned for now: a report that lists the findings."""
+        """Write the report from the findings."""
         b = await read(bundle)
-        lines = [f"# {b['input']['question']}", "", "A canned report.", ""]
-        lines += [f"- {f['claim']} ({f['url']})" for f in b["outputs"]["research"]["findings"]]
-        report = {"name": "report.md", "media_type": "text/markdown", "content": "\n".join(lines) + "\n"}
-        return role.envelope("done", {"title": b["input"]["question"]}, artifacts=[report])
+        urls = {f["url"] for f in b["outputs"]["research"]["findings"]}
+        # One model call for the report, one more if its check fails, one for
+        # its length, and one in case a reply is cut off.
+        chat = Chat(MODEL, prompts.WRITE_SYSTEM, effort=EFFORT, max_steps=4, max_tokens=WRITE_TOKENS)
+
+        def read_report(reply: str) -> tuple[object, list[str]]:
+            report = reply.strip() + "\n"
+            return report, checks.check_report(report, urls)
+
+        prompt = prompts.write(b, datetime.date.today().isoformat())
+        outcome, report, error = await role.checked(chat, prompt, read_report)
+        if outcome != "done":
+            return role.envelope(outcome, conversations=[await chat.conversation()], error=error)
+
+        # A request may set word limits, and a model counts badly. So the
+        # step counts, and the writer compares the numbers with the request.
+        # A shorter report is taken if it passes the same check.
+        reply = await chat.send(prompts.length(checks.words(report), checks.words(checks.opening(report))))
+        shortened = False
+        if reply is not None and reply.strip().rstrip(".").upper() != "OK":
+            shorter, errors = read_report(reply)
+            if not errors:
+                report, shortened = shorter, True
+
+        linked, _ = checks.report_links(report, urls)
+        output = {
+            "title": checks.title(report),
+            "words": checks.words(report),
+            "sources": len(linked),
+            "shortened": shortened,
+        }
+        artifact = {"name": "report.md", "media_type": "text/markdown", "content": report}
+        return role.envelope("done", output, artifacts=[artifact], conversations=[await chat.conversation()])
