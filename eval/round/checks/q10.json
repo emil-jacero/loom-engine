@@ -1,0 +1,22 @@
+{
+  "question": "q10",
+  "started": "2026-11-25T16:31:13+00:00",
+  "seconds": 342,
+  "model_asked": "claude-opus-5-5",
+  "models_used": [
+    "claude-haiku-5-5",
+    "claude-opus-5-5"
+  ],
+  "effort": "high",
+  "cost_usd": 1.4501518999999996,
+  "turns": 76,
+  "claims": 45,
+  "flagged": 4,
+  "is_error": false,
+  "brief_sha256": "d02aa563799c730534735cdb22b1bf7955756bb4a490b8448115f2e29cf4c5d8",
+  "reports": [
+    "A",
+    "B",
+    "C"
+  ]
+}

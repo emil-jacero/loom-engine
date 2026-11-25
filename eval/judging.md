@@ -55,6 +55,26 @@ Length and polish are not on the list.
 
 "Loom loses none on wrong facts" means Loom never loses a question this way.
 
+## The fact-check agent
+
+Decided by the owner, 2026-11-25, before any report on the ten questions was read.
+
+- **What it does.** `factcheck.py` gives each question's blinded copies to one Claude Code run with web search, under the brief in `factcheck.md`. For each report it lists the claims that the conclusion rests on, at most 15, and says whether each claim's cited source supports it. It also lists the facts on which two reports contradict each other. Its output is in `round/checks/`, sealed like the reports.
+- **What it does not do.** The check gives no verdict and no ranking. It is not told which arm wrote which report.
+- **A proposed verdict on facts.** Decided by the owner, 2026-11-25, after reading the reports on question 1 and before writing any verdict. A second run, `factcheck.py --propose`, takes each question's copies and check under the brief in `factcheck-verdict.md`. It decides for each flagged claim whether it is wrong and whether it matters, by the rules below. The script derives the verdict on facts from that by the rule in "What it costs", and adds two lines marked "Agent" to each question in `round/verdicts.md`. They are a proposal. The owner's own verdict is the record, and the owner may keep or strike each wrong fact the agent lists.
+- **How the owner uses it.** The owner reads a question's reports first, then its check and the agent's lines. The owner checks the wrong facts that the agent lists against the primary source, and decides.
+- **Its limit.** The agent runs on the same model as every arm, so it tends to accept what the arms claim. A claim it marks supported is not cleared by that alone.
+- **It changes the work, not the rules.** "Better" and the rules above stay as they are.
+
+## Look and feel
+
+Decided by the owner, 2026-11-25, before any report on the ten questions was read. These lines carry no weight in the verdict or the count.
+
+- **When.** The owner writes them for a question after its verdict, so that they do not steer it.
+- **Look and feel, for each copy.** A mark from 1 to 3 and one line on what made it so. 1 is hard to read. 3 is "every report should read like this".
+- **Arm guess.** The letter that the owner thinks is Loom's, or "can't tell". It shows how often a report gives away its arm, the bias named under "The judge".
+- **What they are for.** After the key is opened, they are compared by arm and used for the `write` prompt in the later MVP steps. The template is the same for every arm, so a difference points to the `write` prompt, and partly to the angles that `scope` picks.
+
 ## The result
 
 The result of a round states, for each baseline: wins, ties and losses, the losses on wrong facts, and the cost and time of each arm. A question where a report gives away its arm keeps its verdict and is listed with the result.

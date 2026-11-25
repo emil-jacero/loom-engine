@@ -1,0 +1,50 @@
+{
+  "arm": "loom",
+  "question": "q05",
+  "started": "2026-11-25T12:11:29+00:00",
+  "seconds": 573,
+  "words": 2605,
+  "run": "r-06e497",
+  "status": "delivered",
+  "module_digest": "c9471f9e8079b0e83b34a3ad72d70d0bd747cccce363a087b6e6d257590590fc",
+  "models_used": [
+    "claude-haiku-5-5",
+    "claude-opus-5-5"
+  ],
+  "cost_usd": 6.152419799999999,
+  "cost_basis": "list prices on the journal's token counts, and $5 per 1,000 searches",
+  "steps": {
+    "scope": {
+      "seconds": 25,
+      "cost_usd": 0.054861,
+      "tool_calls": {},
+      "outcome": "done"
+    },
+    "research": {
+      "seconds": 169,
+      "cost_usd": 5.425658799999999,
+      "tool_calls": {
+        "fetch": 98,
+        "search": 19
+      },
+      "outcome": "done"
+    },
+    "write": {
+      "seconds": 160,
+      "cost_usd": 0.6719,
+      "tool_calls": {},
+      "outcome": "done"
+    }
+  },
+  "angles": 5,
+  "angles_failed": 0,
+  "angle_errors": [],
+  "model_calls_failed": 0,
+  "findings": 111,
+  "gaps": 35,
+  "dropped": 0,
+  "sources": 33,
+  "shortened": true,
+  "git_commit": "0dcd08fadbb1332ec2fe19b8d152bb97803b344e",
+  "prompt_sha256": "1e6ecc9b1e465f480a40299a43941edd263ac906bd4e6e6f3e81e1638765ba36"
+}

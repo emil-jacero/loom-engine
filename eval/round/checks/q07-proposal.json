@@ -1,0 +1,210 @@
+{
+  "question": "q07",
+  "seconds": 55,
+  "model_asked": "claude-opus-5-5",
+  "effort": "high",
+  "cost_usd": 0.3314088,
+  "turns": 1,
+  "brief_sha256": "76ade518f229e7d2db3cdd05577d797edb42addd3e76eb7ced50ab4eb6a7ae6c",
+  "claims": [
+    {
+      "report": "A",
+      "claim": "Tian 2023: stated confidence cut ECE ~50% relative to token probabilities",
+      "wrong": true,
+      "why": "Tian et al. compared against conditional probabilities estimated from 10 samples, because many RLHF models give no per-token probabilities, so these were not token log-probabilities.",
+      "source": "https://arxiv.org/html/2305.14975v2",
+      "matters": true,
+      "why_it_matters": "The question asks directly how token log-probs and stated confidence compare, and A uses this as evidence that token probabilities are worse than stated confidence in RLHF models."
+    },
+    {
+      "report": "A",
+      "claim": "Thresholds plus model disagreement cut human effort 24\u201345%",
+      "wrong": true,
+      "why": "The abstract says only that human effort falls by up to 45%, and no 24% lower bound appears.",
+      "source": "https://arxiv.org/abs/2507.00543",
+      "matters": false,
+      "why_it_matters": "The exact lower bound of the saving does not change A's advice to use cascades."
+    },
+    {
+      "report": "A",
+      "claim": "Conformal sets with fewer than ~50 calibration points showed visible variance",
+      "wrong": true,
+      "why": "Kumar et al. used at least 50 calibration samples and report no results below 50; they say only that more calibration data reduces variance.",
+      "source": "https://arxiv.org/html/2305.18404",
+      "matters": false,
+      "why_it_matters": "A's calibration-set guidance rests mainly on the ~1,000-example figure, so this side detail changes nothing."
+    },
+    {
+      "report": "A",
+      "claim": "Conformal risk control listed as a way to bound error among auto-decided items",
+      "wrong": true,
+      "why": "Error among accepted items is not monotone in the cutoff, so CRC cannot control it; the Angelopoulos & Bates guide uses Learn-then-Test for selective classification.",
+      "source": "https://arxiv.org/html/2107.07511v6",
+      "matters": true,
+      "why_it_matters": "The question asks directly how to set the hand-off threshold, and A recommends CRC for exactly that, although it also lists LTT and Conformal Alignment."
+    },
+    {
+      "report": "A",
+      "claim": "Stated confidence ranks errors near chance (AUROC 0.51\u20130.63)",
+      "wrong": false,
+      "why": "Xiong et al. report vanilla verbalized AUROC of 51.3\u201362.7, so the figure matches its source; other studies disagree, but this does not contradict it.",
+      "source": "https://arxiv.org/html/2306.13063",
+      "matters": false,
+      "why_it_matters": "Not wrong."
+    },
+    {
+      "report": "A",
+      "claim": "Stated confidence clusters at 80\u2013100%",
+      "wrong": false,
+      "why": "Xiong et al. report values mostly between 80% and 100%, in multiples of 5.",
+      "source": "https://arxiv.org/html/2306.13063",
+      "matters": false,
+      "why_it_matters": "Not wrong."
+    },
+    {
+      "report": "A",
+      "claim": "P(True) showed encouraging calibration",
+      "wrong": false,
+      "why": "This quotes the Kadavath et al. abstract ('encouraging performance, calibration, and scaling').",
+      "source": "https://arxiv.org/abs/2207.05221",
+      "matters": false,
+      "why_it_matters": "Not wrong."
+    },
+    {
+      "report": "A",
+      "claim": "A LLaMA-13B conformal set with more than one label is a natural hand-off signal",
+      "wrong": false,
+      "why": "Kumar et al. report a robust negative correlation between set size and accuracy, which supports using set size as a signal.",
+      "source": "https://arxiv.org/html/2305.18404",
+      "matters": false,
+      "why_it_matters": "Not wrong."
+    },
+    {
+      "report": "B",
+      "claim": "Orgad et al.: P(True) AUROC 0.45\u20130.73",
+      "wrong": true,
+      "why": "Table 1 of Orgad et al. gives P(True) values from 0.40 to 0.74.",
+      "source": "https://arxiv.org/html/2410.02707",
+      "matters": false,
+      "why_it_matters": "The small range error does not change B's conclusion that P(True) is weak."
+    },
+    {
+      "report": "B",
+      "claim": "Stated numbers cluster at 90\u201395% (summary)",
+      "wrong": true,
+      "why": "Xiong et al. report clustering at 80\u2013100% across models; the 95% figure comes from one model (Qwen3-32B) on SST-2.",
+      "source": "https://arxiv.org/html/2306.13063",
+      "matters": false,
+      "why_it_matters": "Under either range stated confidence is coarse and overconfident, so B's advice is the same."
+    },
+    {
+      "report": "B",
+      "claim": "P(True) poorly calibrated zero-shot",
+      "wrong": true,
+      "why": "Kadavath et al. say P(True) is well calibrated few-shot and only less well calibrated zero-shot; 'poorly' overstates this.",
+      "source": "https://arxiv.org/html/2207.05221v4",
+      "matters": false,
+      "why_it_matters": "B's verdict on P(True) rests mainly on the Orgad AUROC figures, so this overstatement changes no recommendation."
+    },
+    {
+      "report": "B",
+      "claim": "Conformal abstention bounds a joint rate over all queries",
+      "wrong": false,
+      "why": "Yadkori et al. define the risk as an expectation over all queries, with abstentions scoring zero.",
+      "source": "https://arxiv.org/html/2405.01563v1",
+      "matters": false,
+      "why_it_matters": "Not wrong."
+    },
+    {
+      "report": "B",
+      "claim": "CRC cannot bound error on accepted items; LTT can",
+      "wrong": false,
+      "why": "This matches the selective classification section of Angelopoulos & Bates.",
+      "source": "https://arxiv.org/html/2107.07511v6",
+      "matters": false,
+      "why_it_matters": "Not wrong."
+    },
+    {
+      "report": "B",
+      "claim": "Tian's label probability came from 10 samples, not true log-probs",
+      "wrong": false,
+      "why": "The paper says it estimated these with n=10 samples.",
+      "source": "https://arxiv.org/html/2305.14975v2",
+      "matters": false,
+      "why_it_matters": "Not wrong."
+    },
+    {
+      "report": "B",
+      "claim": "Log-probs rank best (0.74\u20130.77 vs 0.57\u20130.66)",
+      "wrong": false,
+      "why": "The fact check found these figures in Cook & Song, and B itself reports the studies that disagree.",
+      "source": "https://arxiv.org/html/2611.25289",
+      "matters": false,
+      "why_it_matters": "Not wrong."
+    },
+    {
+      "report": "B",
+      "claim": "LLaMA-13B conformal sets (2.4\u20133.7 of 4) too large to be useful",
+      "wrong": false,
+      "why": "The set sizes are correct; calling them too large is an interpretation the source does not contradict.",
+      "source": "https://arxiv.org/html/2305.18404",
+      "matters": false,
+      "why_it_matters": "Not wrong."
+    },
+    {
+      "report": "C",
+      "claim": "Radiology ECE reached 0.525",
+      "wrong": false,
+      "why": "0.525 is the highest radiology ECE in the paper (GPT-4.1 on the OBS-U category), so 'reached' is accurate, though overall radiology ECE was 0.147 and 0.085.",
+      "source": "https://arxiv.org/html/2603.00924v2",
+      "matters": false,
+      "why_it_matters": "The point C makes, that miscalibration flips direction across domains, is supported either way."
+    },
+    {
+      "report": "C",
+      "claim": "Conformal abstention keeps the error rate among answered queries under a bound",
+      "wrong": true,
+      "why": "Yadkori et al. bound the expected loss over all queries, with abstentions scoring zero, which is a joint rate and not error conditional on answering.",
+      "source": "https://arxiv.org/html/2405.01563v1",
+      "matters": true,
+      "why_it_matters": "C's threshold procedure (step 4) relies on this method to guarantee error among automated items, which is the hand-off guarantee the question asks about."
+    },
+    {
+      "report": "C",
+      "claim": "Set the cutoff with conformal risk control to bound error among automated items",
+      "wrong": true,
+      "why": "Error among accepted items is not monotone in the threshold, so CRC does not apply; Angelopoulos & Bates use Learn-then-Test for this.",
+      "source": "https://arxiv.org/html/2107.07511v6",
+      "matters": true,
+      "why_it_matters": "This is C's central recommendation for setting the human-review threshold, which the question asks for directly."
+    },
+    {
+      "report": "C",
+      "claim": "Tian compared stated confidence against conditional probabilities",
+      "wrong": false,
+      "why": "This matches the wording of the Tian et al. abstract.",
+      "source": "https://arxiv.org/html/2305.14975v2",
+      "matters": false,
+      "why_it_matters": "Not wrong."
+    },
+    {
+      "report": "C",
+      "claim": "A stated number ranks well; hedging words beat token probs",
+      "wrong": false,
+      "why": "Both are supported by their cited studies (Sun 2026; Tao 2025, sec. 3.6); other studies disagree, but the claims match their sources.",
+      "source": "https://arxiv.org/html/2505.23854",
+      "matters": false,
+      "why_it_matters": "Not wrong."
+    },
+    {
+      "report": "C",
+      "claim": "P(True) well calibrated few-shot, less so zero-shot",
+      "wrong": false,
+      "why": "This matches Kadavath et al.",
+      "source": "https://arxiv.org/html/2207.05221v4",
+      "matters": false,
+      "why_it_matters": "Not wrong."
+    }
+  ],
+  "verdict_on_facts": "B, then A = C"
+}

@@ -53,6 +53,14 @@ Decided by the owner, 2026-11-19. One prompt is a weak opponent, so Loom's repor
 - **Checking facts without a reference:** where reports disagree on a fact, check the source each one cites. A report that is wrong loses that question to each report that is right.
 - **If Loom loses:** step 4 of `docs/mvp.md` copies the harness's claim-verification step into Loom's workflow, and the comparison runs again. That second comparison is recorded as not blind (`judging.md`).
 
+## Question 11, after the scored round
+
+Decided by the owner, 2026-11-25. The scored round missed the pass mark, and step 4 of `docs/mvp.md` replaces the stop rule with a fix and one new question. The owner had read nothing on this topic before the runs. It needs at least 15 sources, and no single page answers it. Loom and the first baseline answer it under the rules below, the reports are blinded and fact-checked as in the round, and the owner judges. It passes when Loom wins and has no wrong fact that matters. One question is a smoke check, not a measurement.
+
+| # | Type | Question | Reference |
+|---|---|---|---|
+| 11 | Survey a field | Which open-weight LLMs released in 2026 score highest on agentic coding benchmarks such as SWE-bench Verified and Terminal-Bench? For each, give its licence, the hardware it needs to serve at 8-bit precision, and how the vendor's own scores compare with independent leaderboards. | None. Cited sources. |
+
 ## Rules for every scored run
 
 They apply to both baselines.

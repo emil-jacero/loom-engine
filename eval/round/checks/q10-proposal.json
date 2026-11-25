@@ -1,0 +1,111 @@
+{
+  "question": "q10",
+  "seconds": 33,
+  "model_asked": "claude-opus-5-5",
+  "effort": "high",
+  "cost_usd": 0.2763208,
+  "turns": 1,
+  "brief_sha256": "76ade518f229e7d2db3cdd05577d797edb42addd3e76eb7ced50ab4eb6a7ae6c",
+  "claims": [
+    {
+      "report": "B",
+      "claim": "Jellyfish says the bug-fix PR rise could mean more bugs or more fixing of old bugs",
+      "wrong": true,
+      "why": "The Jellyfish page says only that high-adoption companies 'push more bug fixes' and does not offer either reading.",
+      "source": "https://jellyfish.co/?p=31055",
+      "matters": false,
+      "why_it_matters": "The 7.5% to 9.5% figure is correct, and B would still call the signal ambiguous whoever gave that reading."
+    },
+    {
+      "report": "C",
+      "claim": "Faros says longer review times are partly explained by larger diffs",
+      "wrong": true,
+      "why": "The Faros page gives both the +154% PR size and the +91% review time but never says one explains the other.",
+      "source": "https://www.faros.ai/blog/ai-productivity-paradox-report-2025",
+      "matters": false,
+      "why_it_matters": "It is a side caveat, and C's conclusion that review is the bottleneck does not depend on it."
+    },
+    {
+      "report": "C",
+      "claim": "GitHub RCT: Copilot users 56% more likely to pass all 10 unit tests",
+      "wrong": true,
+      "why": "After a dataset correction GitHub's page gives 53.2%, and the figure 56% does not appear.",
+      "source": "https://github.blog/news-insights/research/does-github-copilot-improve-code-quality-heres-what-the-data-says/",
+      "matters": false,
+      "why_it_matters": "The gap is under three points and the direction is the same, so C's reading of this narrow vendor study still holds."
+    },
+    {
+      "report": "C",
+      "claim": "CodeRabbit: AI PRs had 1.4x more critical issues",
+      "wrong": true,
+      "why": "CodeRabbit gives one combined range of ~1.4\u20131.7x more critical and major findings, not a separate 1.4x for critical issues.",
+      "source": "https://www.coderabbit.ai/blog/state-of-ai-vs-human-code-generation-report",
+      "matters": false,
+      "why_it_matters": "The headline 10.83 vs 6.45 issues (1.7x) is right, and the direction does not change."
+    },
+    {
+      "report": "C",
+      "claim": "GitClear 2026: moved code fell from 21% (2022) to 3.8% (2026)",
+      "wrong": true,
+      "why": "The cited LeadDev article says only that moved code is 'down 70%'. GitClear's own page does give 21% to 3.8%, but the 3.8% covers 2026 to date.",
+      "source": "https://www.gitclear.com/the_ai_code_quality_maintainability_gap",
+      "matters": false,
+      "why_it_matters": "The figure is right according to the primary source; only the citation is wrong, so the answer does not change."
+    },
+    {
+      "report": "C",
+      "claim": "DORA 2024 survey had ~39,000 respondents",
+      "wrong": true,
+      "why": "RedMonk's correction says 39,000 is the total across all survey years and about 3,000 people took the 2024 survey.",
+      "source": "https://redmonk.com/rstephens/2024/11/26/dora2024/",
+      "matters": false,
+      "why_it_matters": "The DORA effect sizes C reports are right, and its conclusion does not depend on the sample size."
+    },
+    {
+      "report": "A",
+      "claim": "GitHub RCT: 53.2% more likely to pass all unit tests",
+      "wrong": false,
+      "why": "GitHub's corrected page gives 53.2%.",
+      "source": "https://github.blog/news-insights/research/does-github-copilot-improve-code-quality-heres-what-the-data-says/",
+      "matters": false,
+      "why_it_matters": "Not wrong."
+    },
+    {
+      "report": "A",
+      "claim": "LinearB: AI PRs wait 4.6x longer for pickup (agentic 5.3x)",
+      "wrong": false,
+      "why": "LinearB's benchmark page gives 4.6x for AI-assisted PRs and 5.3x for agentic PRs.",
+      "source": "https://linearb.io/library/engineering-benchmarks-and-research/ai-coding-adoption-statistics",
+      "matters": false,
+      "why_it_matters": "Not wrong."
+    },
+    {
+      "report": "C",
+      "claim": "LinearB: AI PRs wait more than 5x longer for a first reviewer (16 h vs ~200 min)",
+      "wrong": false,
+      "why": "C's cited LinearB blog says 'more than five times' and the benchmark gives 5.3x for agentic PRs, though the blog's own 16 h vs 200 min works out to about 4.8x.",
+      "source": "https://linearb.io/blog/8-million-prs-engineering-productivity",
+      "matters": false,
+      "why_it_matters": "At most a slight overstatement, and the finding that pickup waits are several times longer stands either way."
+    },
+    {
+      "report": "A",
+      "claim": "Fu et al.: static-analysis feedback raised fix rate from 19.3% to 55.5%",
+      "wrong": false,
+      "why": "Table 7 of the paper gives 19.3% for Copilot's /fix command and 55.5% with warnings in the prompt.",
+      "source": "https://arxiv.org/html/2310.02059v4",
+      "matters": false,
+      "why_it_matters": "Not wrong."
+    },
+    {
+      "report": "B",
+      "claim": "Fu et al.: static-analysis feedback raised fix rate from 31.8% to 55.5%",
+      "wrong": false,
+      "why": "Table 7 of the paper gives 31.8% for a basic prompt, so this is a valid alternative baseline.",
+      "source": "https://arxiv.org/html/2310.02059v4",
+      "matters": false,
+      "why_it_matters": "Not wrong."
+    }
+  ],
+  "verdict_on_facts": "no decision on facts: no report has a wrong fact that matters"
+}

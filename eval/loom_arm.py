@@ -240,7 +240,7 @@ def main():
         todo = {t: known[t] for t in args.tuning}
         outdir = EVAL / "tuning"
     else:
-        todo = {f"q{n:02d}": q for n, q in baseline.questions().items() if not args.only or n in args.only}
+        todo = {f"q{n:02d}": q for n, q in baseline.questions().items() if (n in args.only if args.only else n <= 10)}
         outdir = EVAL / "loom"
     outdir = (args.out or outdir).resolve()
     home = (args.home or REPO / ".loom" / ("tuning" if args.tuning else "round")).resolve()
@@ -257,7 +257,7 @@ def main():
     commit = git("rev-parse", "HEAD")
 
     home.mkdir(parents=True, exist_ok=True)
-    outdir.mkdir(exist_ok=True)
+    outdir.mkdir(parents=True, exist_ok=True)
     build = subprocess.run(["go", "build", "-o", str(home / "loom"), "./cmd/loom"], cwd=REPO, capture_output=True, text=True)
     if build.returncode:
         sys.exit(f"go build failed:\n{build.stderr}")

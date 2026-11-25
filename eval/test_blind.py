@@ -64,6 +64,24 @@ class Blind(unittest.TestCase):
         self.assertIn(key_sha256, verdicts)
         self.assertEqual(verdicts.count("- **Verdict:**"), 10)
 
+    def test_a_question_after_ten_is_blinded_from_loom_and_the_baseline_alone(self):
+        for arm in ("baseline", "loom"):
+            (self.root / arm).mkdir()
+            (self.root / arm / "q11.md").write_text(f"# Report 11\n\nwritten by {arm}\n")
+        result = run(self.root, "--only", "11")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        key = json.loads((self.root / "round/key.json").read_text())
+        self.assertEqual(sorted(key), ["q11"])
+        self.assertEqual(sorted(key["q11"].values()), ["baseline", "loom"])
+
+    def test_each_question_has_a_look_and_feel_line_for_each_copy_and_an_arm_guess(self):
+        round_in(self.root)
+        run(self.root)
+        verdicts = (self.root / "round/verdicts.md").read_text()
+        self.assertEqual(verdicts.count("- **Look and feel A:**"), 10)
+        self.assertEqual(verdicts.count("- **Look and feel C:**"), 4)
+        self.assertEqual(verdicts.count("- **Arm guess:**"), 10)
+
     def test_a_round_is_not_blinded_twice(self):
         round_in(self.root)
         run(self.root)

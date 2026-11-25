@@ -1,0 +1,111 @@
+{
+  "question": "q02",
+  "seconds": 39,
+  "model_asked": "claude-opus-5-5",
+  "effort": "high",
+  "cost_usd": 0.2592934,
+  "turns": 1,
+  "brief_sha256": "76ade518f229e7d2db3cdd05577d797edb42addd3e76eb7ced50ab4eb6a7ae6c",
+  "claims": [
+    {
+      "report": "A",
+      "claim": "Bjarnason: 2\u20133 full reruns needed to detect a 5-point gain (plus SD above 1.5 at temp 0)",
+      "wrong": true,
+      "why": "The paper's Table 2 gives 2 runs for a 5-point gain, not 2\u20133. The SD above 1.5 points comes from the abstract, although only 3 of 6 configurations in Table 1 exceed it. The other figures (2.2\u20136.0, ~9, ~36, 34.4%/15.5%) match.",
+      "source": "https://arxiv.org/html/2602.07150v1",
+      "matters": false,
+      "why_it_matters": "The question asks for run counts, but 2\u20133 includes the correct value of 2, so no conclusion or step in the recipe changes."
+    },
+    {
+      "report": "A",
+      "claim": "Langfuse units include traces, observations and scores created by experiments and judges",
+      "wrong": true,
+      "why": "The cited pricing page lists the prices and unit types but does not say that units created by experiments or judges count. The billable-units doc does say so, so only the citation is wrong, not the fact.",
+      "source": "https://langfuse.com/docs/administration/billable-units",
+      "matters": false,
+      "why_it_matters": "A primary Langfuse doc confirms the fact, so the report's cost picture stays correct."
+    },
+    {
+      "report": "A",
+      "claim": "Braintrust self-hosting is Enterprise-only and hybrid self-hosting is now 'legacy'",
+      "wrong": false,
+      "why": "Braintrust's docs call the self-hosted data plane 'legacy' and send new organizations to BYOC. The pricing page lists on-prem deployment under Enterprise only.",
+      "source": "https://docs.braintrust.dev/admin/self-hosting",
+      "matters": false,
+      "why_it_matters": "The claim is correct."
+    },
+    {
+      "report": "A",
+      "claim": "5-point gain needs 2\u20133 full reruns of 500 tasks (contradiction with B)",
+      "wrong": true,
+      "why": "Bjarnason's Table 2 gives 2 runs, not 2\u20133. The claim also doesn't conflict with B, because it counts repeated runs of a fixed set, not distinct cases.",
+      "source": "https://arxiv.org/html/2602.07150v1",
+      "matters": false,
+      "why_it_matters": "The gap between 2 and 2\u20133 runs changes neither the answer nor the recipe."
+    },
+    {
+      "report": "B",
+      "claim": "Haldar & Hockenmaier found low intra-rater reliability across repeated runs with identical settings",
+      "wrong": true,
+      "why": "The abstract reports 'low intra-rater reliability\u2026 across different runs' but does not say the settings were identical.",
+      "source": "https://aclanthology.org/2025.findings-emnlp.1361",
+      "matters": false,
+      "why_it_matters": "The main point, that LLM judges are inconsistent across runs, holds and is backed by other cited work."
+    },
+    {
+      "report": "B",
+      "claim": "Miller found per-question correlations of 0.3\u20130.7 between frontier models",
+      "wrong": true,
+      "why": "The cited arXiv paper gives no such range; its Table 5 shows 0.37/0.50/0.64 on fictional data. Anthropic's summary of the same work does say 'roughly 0.3 to 0.7'.",
+      "source": "https://www.anthropic.com/research/statistical-approach-to-model-evals",
+      "matters": false,
+      "why_it_matters": "Miller's own summary states the figure, so the case for paired analysis stands."
+    },
+    {
+      "report": "B",
+      "claim": "Postgres became a bottleneck at millions of tracing rows by mid-2024",
+      "wrong": true,
+      "why": "The Langfuse blog dates the ingestion problems to summer 2023 (IOPS exhaustion, 50-second responses) and mentions millions of rows only for slow dashboards.",
+      "source": "https://langfuse.com/blog/2024-12-langfuse-v3-infrastructure-evolution",
+      "matters": false,
+      "why_it_matters": "The date is background. The point B relies on, that Langfuse outgrew Postgres and moved to ClickHouse, still holds."
+    },
+    {
+      "report": "B",
+      "claim": "ClickHouse said Langfuse stays open source under MIT and Cloud keeps running",
+      "wrong": false,
+      "why": "The Langfuse post says it stays open source with 'no planned changes to licensing'. Since the license is MIT, 'stays MIT' follows, even though the post doesn't name MIT. The date and the Cloud continuity are supported.",
+      "source": "https://langfuse.com/blog/joining-clickhouse",
+      "matters": false,
+      "why_it_matters": "The substance is supported, and B itself notes the long-term direction is uncertain."
+    },
+    {
+      "report": "B",
+      "claim": "Braintrust data plane sends only health and system metrics, no traces",
+      "wrong": true,
+      "why": "Default telemetry also includes Braintrust-specific metrics and billing usage telemetry, and Braintrust may ask customers to enable logs and traces for troubleshooting.",
+      "source": "https://docs.braintrust.dev/admin/self-hosting",
+      "matters": false,
+      "why_it_matters": "Traces still aren't sent by default, and B's data-residency advice (self-host Langfuse or Phoenix; closed tools self-host only on Enterprise) doesn't rest on this detail."
+    },
+    {
+      "report": "B",
+      "claim": "Braintrust self-hosting presented as a current option: you host the data plane, Braintrust runs the control plane",
+      "wrong": false,
+      "why": "The control-plane/data-plane split and the Enterprise-only gate are accurate. B leaves out that the docs now call this 'legacy' and send new organizations to BYOC.",
+      "source": "https://docs.braintrust.dev/admin/self-hosting",
+      "matters": false,
+      "why_it_matters": "B's conclusion that closed tools offer self-hosting only on Enterprise still holds, so the omission changes nothing."
+    },
+    {
+      "report": "B",
+      "claim": "Detecting a 5-point gain needs ~660\u20131,300 distinct cases (own illustration)",
+      "wrong": false,
+      "why": "B's own power calculation, labeled illustrative, checks out: at a 70% baseline, 5% significance and 80% power, a two-sample test needs about 1,250 cases, and correlation 0.5 halves that. It doesn't conflict with A's rerun count because it measures something different.",
+      "source": "https://www.anthropic.com/research/statistical-approach-to-model-evals",
+      "matters": false,
+      "why_it_matters": "The claim is correct."
+    }
+  ],
+  "verdict_on_facts": "no decision on facts: no report has a wrong fact that matters"
+}

@@ -1,0 +1,57 @@
+{
+  "question": "q06",
+  "seconds": 30,
+  "model_asked": "claude-opus-5-5",
+  "effort": "high",
+  "cost_usd": 0.22705000000000003,
+  "turns": 2,
+  "brief_sha256": "76ade518f229e7d2db3cdd05577d797edb42addd3e76eb7ced50ab4eb6a7ae6c",
+  "claims": [
+    {
+      "report": "A",
+      "claim": "Chroma compared ~300-token vs ~113k-token histories 'at the same task difficulty'",
+      "wrong": true,
+      "why": "Chroma gives both sizes but never says task difficulty was equal; it says the full prompt adds a retrieval step, because the model must first find the relevant content among irrelevant material.",
+      "source": "https://www.trychroma.com/research/context-rot",
+      "matters": false,
+      "why_it_matters": "A's case for curated context rests on the general finding that accuracy falls as input grows, which is supported; the 'same difficulty' qualifier changes nothing."
+    },
+    {
+      "report": "A",
+      "claim": "Context editing warns the agent before clearing so it can save to memory first",
+      "wrong": true,
+      "why": "The cited Anthropic page says only that context editing automatically clears stale tool calls and results near token limits; it does not mention warning the agent first. The 29% and 39% figures are confirmed.",
+      "source": "https://claude.com/blog/context-management",
+      "matters": false,
+      "why_it_matters": "A's advice to save important state to memory before context is cleared stands as a design practice without this vendor detail."
+    },
+    {
+      "report": "A",
+      "claim": "ChatGPT Temporary Chats neither read nor create memories",
+      "wrong": true,
+      "why": "OpenAI says Temporary Chats do not create or update memories, but they can use existing memories unless the user turns that off before the chat starts.",
+      "source": "https://help.openai.com/en/articles/8590148-memory-in-chatgpt",
+      "matters": false,
+      "why_it_matters": "It is a side example in the governance section; A's points on deletion cascades and provenance do not depend on whether temporary chats read memories."
+    },
+    {
+      "report": "B",
+      "claim": "LangSmith upgrades annotated traces to longer retention",
+      "wrong": true,
+      "why": "LangSmith's page says annotation queues and UI feedback or notes do not upgrade retention; upgrades come only from API/SDK feedback with extend_trace_retention=true, or from evaluators and automation rules with retention extension turned on.",
+      "source": "https://docs.langchain.com/langsmith/usage-and-billing",
+      "matters": false,
+      "why_it_matters": "The tiered-retention pattern B recommends, extending retention for traces that get feedback or evaluation, still exists in LangSmith through another trigger, so the design advice holds."
+    },
+    {
+      "report": "B",
+      "claim": "LangSmith Plus is $39/seat/month with 10k base traces",
+      "wrong": true,
+      "why": "The cited usage-and-billing page has no prices, so the cited source does not support the claim, although LangSmith's pricing page confirms both figures.",
+      "source": "https://www.langchain.com/pricing",
+      "matters": false,
+      "why_it_matters": "The figures are correct according to the vendor's pricing page, and they only fill in a comparison table cell; no recommendation rests on them."
+    }
+  ],
+  "verdict_on_facts": "no decision on facts: no report has a wrong fact that matters"
+}

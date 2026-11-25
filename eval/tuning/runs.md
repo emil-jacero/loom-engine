@@ -26,6 +26,16 @@ Module digest `c9471f9e8079`. After the runs above, `write` got a step that coun
 
 Words are counted as a reader counts them: a link's address and a table's rule are not words. The ten one-prompt baseline reports have 1,604 to 2,386 words by the same count, and the four harness reports 1,868 to 2,226. Only their length was read.
 
+## The rehearsal of the scored round
+
+2026-11-23, module digest `c9471f9e8079`, commit `f5e5211`, run `r-99c209`. `loom_arm.py --tuning T2` ran the whole flow through the kernel, as a scored run does: the first plan approved unchanged, and the final `write` on a real model. Delivered, nothing failed. The findings are in `T2-findings-c9471f9e8079-r-99c209.md`, the report in `T2-report-c9471f9e8079-r-99c209.md`.
+
+| Question | Angles | Findings / gaps / dropped | Searches / fetches | Words | Pages linked | Time: scope + research + write | Cost: scope + research + write |
+|---|---|---|---|---|---|---|---|
+| T2 | 5 | 114 / 42 / 0 | 40 / 102 | 2,211 | 35 | 30 + 211 + 73 = 314 s | 0.06 + 5.94 + 0.39 = $6.39 |
+
+Words are counted here by `split()`, as `loom_arm.py` counts them.
+
 ## Against the one-prompt baseline
 
 On 2026-11-23 the first baseline answered T2 with `baseline.py --tuning T2`: claude-opus-5-5 at effort high, Claude Code 2.1.330, 2,157 words by `split()`, $0.52, 164 seconds. It is in `T2-baseline.md`. The owner read it next to `T2-report-c9471f9e8079.md`, not blind.

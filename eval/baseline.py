@@ -86,7 +86,7 @@ def questions():
         match = ROW.match(line)
         if match:
             found[int(match.group(1))] = match.group(2)
-    if sorted(found) != list(range(1, 11)):
+    if not set(range(1, 11)) <= set(found):
         sys.exit(f"expected questions 1 to 10 in questions.md, found {sorted(found)}")
     return found
 
@@ -219,12 +219,14 @@ def main():
     parser.add_argument("--force", action="store_true", help="run again even if the report exists")
     parser.add_argument("--smoke", action="store_true", help="run one throwaway question into a temp directory")
     parser.add_argument("--tuning", nargs="+", metavar="T", help="tuning questions to run, such as T2 (first baseline only)")
+    parser.add_argument("--out", type=pathlib.Path, help="where the reports go (default the arm's folder)")
     parser.add_argument("--dry-run", action="store_true", help="print the command and the first prompt, run nothing")
     args = parser.parse_args()
 
     arm = ARMS[args.arm]
     template = (EVAL / "template.md").read_text().strip()
-    wanted = [n for n in arm["questions"] if not args.only or n in args.only]
+    extra = [n for n in questions() if n > 10] if args.arm == "prompt" else []  # one-question rounds after the scored round
+    wanted = [n for n in [*arm["questions"], *extra] if (n in args.only if args.only else n <= 10)]
     if args.only and sorted(args.only) != wanted:
         parser.error(f"the {args.arm} arm answers questions {arm['questions'][0]} to {arm['questions'][-1]}")
     todo = {f"q{n:02d}": q for n, q in questions().items() if n in wanted}
@@ -251,8 +253,8 @@ def main():
         outdir = pathlib.Path(tempfile.mkdtemp(prefix="loom-baseline-smoke-"))
         todo = {"smoke": SMOKE_QUESTION}
     else:
-        outdir = EVAL / ("tuning" if args.tuning else arm["outdir"])
-        outdir.mkdir(exist_ok=True)
+        outdir = args.out or EVAL / ("tuning" if args.tuning else arm["outdir"])
+        outdir.mkdir(parents=True, exist_ok=True)
 
     print(f"{len(todo)} run(s), arm {args.arm}, model {args.model}, effort {args.effort or 'default'}, into {outdir}")
     all_ok = True
