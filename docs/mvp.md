@@ -199,6 +199,12 @@ Run the ten questions through the finished kernel. This checks that the kernel w
 
 **Done when** all ten questions are delivered, each with its journal and its artifacts. With the scored round from step 4 and the restart from step 6, the MVP is then done.
 
+**What happened.** On 2026-11-25 the owner closed step 7 without a new run, to reach the MVP sooner.
+
+- Step 5 changed no kernel code, so the kernel that would run the ten questions is the kernel of the scored round.
+- The scored round ran all ten questions through that kernel, and each was delivered with its journal and its artifacts (`eval/round/result.md`).
+- `write` gained the figure check after the round. Only question 11 ran on that workflow code, and it was delivered (`eval/q11/result.md`). The ten questions have not run on it.
+
 ## Cut from the MVP
 
 All of these belong to later milestones in `docs/roadmap.md`.
