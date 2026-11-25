@@ -55,6 +55,16 @@ Length and polish are not on the list.
 
 "Loom loses none on wrong facts" means Loom never loses a question this way.
 
+## The fact-check agent
+
+Decided by the owner, 2026-11-25, before any report on the ten questions was read.
+
+- **What it does.** `factcheck.py` gives each question's blinded copies to one Claude Code run with web search, under the brief in `factcheck.md`. For each report it lists the claims that the conclusion rests on, at most 15, and says whether each claim's cited source supports it. It also lists the facts on which two reports contradict each other. Its output is in `round/checks/`, sealed like the reports.
+- **What it does not do.** It gives no verdict and no ranking. It is not told which arm wrote which report.
+- **How the owner uses it.** The owner reads a question's reports first, then its check. The owner checks each claim that the agent marks not supported or contradicted against the primary source, and decides.
+- **Its limit.** The agent runs on the same model as every arm, so it tends to accept what the arms claim. A claim it marks supported is not cleared by that alone.
+- **It changes the work, not the rules.** "Better" and the rules above stay as they are.
+
 ## The result
 
 The result of a round states, for each baseline: wins, ties and losses, the losses on wrong facts, and the cost and time of each arm. A question where a report gives away its arm keeps its verdict and is listed with the result.
