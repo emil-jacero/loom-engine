@@ -144,3 +144,15 @@ def length(total: int, opening: int) -> str:
         "keep the source next to every claim that stays, and change nothing else.\n\n"
         "If the report is within every limit, or the request sets none, reply with the one word OK."
     )
+
+
+def figure_error(mismatch: dict, page_findings: list[dict]) -> str:
+    """Return the error for a sentence with figures that no finding of its pages holds, with those findings."""
+    figures = mismatch["figures"]
+    lines = [
+        f'This sentence gives {", ".join(figures)}, and no finding from the page it links to holds '
+        f'{"it" if len(figures) == 1 else "them"}: "{mismatch["sentence"]}" '
+        "Give only the figures of that page's findings next to its link. The findings from that page:"
+    ]
+    lines += [f'  Finding: {f["claim"]} quote: "{f["quote"]}"' for f in page_findings]
+    return "\n".join(lines)

@@ -487,3 +487,38 @@ func TestWriteTakesAShorterReportThatPassesTheCheck(t *testing.T) {
 		t.Fatalf("write ended as %s with output %s: %s", env.Outcome, env.Output, env.Error)
 	}
 }
+
+func TestWriteSendsBackAFigureThatNoFindingOfItsPageHolds(t *testing.T) {
+	body := "# A or B\n\n" + strings.Repeat("A starts fast. ", 80)
+	wrong := body + "A starts in 90 ms ([The guide](https://a.example/guide))."
+	right := body + "A starts in 150 ms ([The guide](https://a.example/guide))."
+	model, env := launchResearch(t, "write", writeBundle, standInReply{Text: wrong}, standInReply{Text: right}, standInReply{Text: "OK"})
+	if env.Outcome != Done || len(env.Artifacts) != 1 || env.Artifacts[0].Content != right+"\n" {
+		t.Fatalf("write ended as %s with output %s: %s", env.Outcome, env.Output, env.Error)
+	}
+	// The second call names the sentence, its figure and the findings of its page.
+	second := string(model.request(t, 1).Body["messages"])
+	for _, want := range []string{"A starts in 90 ms ([The guide](https://a.example/guide)).", "90", "A starts in 150 ms.", "starts in 150 milliseconds"} {
+		if model.count() != 3 || !strings.Contains(second, want) {
+			t.Errorf("the second call does not hold %q: %d calls, %s", want, model.count(), second)
+		}
+	}
+	if strings.Contains(string(env.Output), "unmatched_figures") {
+		t.Errorf("a report whose figures passed lists unmatched figures: %s", env.Output)
+	}
+}
+
+func TestWriteKeepsAReportWhoseFiguresFailTwiceAndListsThem(t *testing.T) {
+	wrong := "# A or B\n\n" + strings.Repeat("A starts fast. ", 80) + "A starts in 90 ms ([The guide](https://a.example/guide))."
+	model, env := launchResearch(t, "write", writeBundle, standInReply{Text: wrong}, standInReply{Text: wrong}, standInReply{Text: "OK"})
+	if env.Outcome != Done || len(env.Artifacts) != 1 || env.Artifacts[0].Content != wrong+"\n" {
+		t.Fatalf("write ended as %s with output %s: %s", env.Outcome, env.Output, env.Error)
+	}
+	if model.count() != 3 {
+		t.Errorf("the model was called %d times, want 3", model.count())
+	}
+	want := `"unmatched_figures": [{"sentence": "A starts in 90 ms ([The guide](https://a.example/guide)).", "urls": ["https://a.example/guide"], "figures": ["90"]}]`
+	if !strings.Contains(string(env.Output), want) {
+		t.Errorf("write's output is %s, want it to hold %s", env.Output, want)
+	}
+}

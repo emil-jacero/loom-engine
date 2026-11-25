@@ -178,3 +178,56 @@ def opening(report: str) -> str:
     parts = re.split(r"^## .*$", report.strip(), flags=re.MULTILINE)
     top = "\n".join(parts[0].splitlines()[1:])
     return top if words(top) >= 5 or len(parts) < 2 else parts[1]
+
+
+# A figure stands on its own: not part of a name such as H100, GPT-4 or v1.2.
+_FIGURE = re.compile(r"(?<![\w.,])(?<![A-Za-z]-)(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(\s?%|\s?percent\b)?")
+_NAME = re.compile(r"\b[A-Z][\w-]* $")
+_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+_LIST_MARK = re.compile(r"^\s*(?:#+\s*)?\d+\.\s", re.MULTILINE)
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
+
+
+def figures(text: str) -> list[str]:
+    """Return the figures in text, in one form: 1,000 is 1000, 90 % and 90 percent are 90%.
+
+    A year alone, a date, the number of a list item and a version after a name
+    are not figures.
+    """
+    text = _LIST_MARK.sub("", _DATE.sub("", _LINK.sub(r"\1", text)))
+    found = []
+    for match in _FIGURE.finditer(text):
+        whole, fraction, percent = match.groups()
+        if not percent and _NAME.search(text, 0, match.start()):
+            continue  # a version in a name, such as Gemini 2.5
+        number = whole.replace(",", "") + (fraction.rstrip("0").rstrip(".") if fraction else "")
+        if not percent and not fraction and len(number) == 4 and 1900 <= int(number) <= 2099:
+            continue
+        figure = number + ("%" if percent else "")
+        if figure not in found:
+            found.append(figure)
+    return found
+
+
+def check_figures(report: str, findings: list[dict]) -> list[dict]:
+    """Return each sentence with a figure that no finding of its linked pages holds.
+
+    A figure passes when the claim or the quote of a finding from a page that
+    the sentence links to holds it. A bare number also matches the same
+    number as a percentage, as in "75 to 90%". A sentence with no link to a
+    finding is not checked: check_report names an address that is no finding's.
+    """
+    urls = {f["url"] for f in findings}
+    by_page: dict[str, set[str]] = {}
+    for f in findings:
+        by_page.setdefault(page_key(f["url"]), set()).update(figures(f["claim"] + "\n" + f["quote"]))
+    wrong = []
+    for sentence in (s.strip() for s in _SENTENCE_END.split(report)):
+        linked, _ = report_links(sentence, urls)
+        if not sentence or not linked:
+            continue
+        held = set().union(*(by_page[page_key(url)] for url in linked))
+        missing = [x for x in figures(sentence) if x not in held and x + "%" not in held]
+        if missing:
+            wrong.append({"sentence": sentence, "urls": linked, "figures": missing})
+    return wrong
