@@ -1,0 +1,84 @@
+{
+  "question": "q04",
+  "seconds": 43,
+  "model_asked": "claude-opus-5-5",
+  "effort": "high",
+  "cost_usd": 0.2718556,
+  "turns": 3,
+  "brief_sha256": "76ade518f229e7d2db3cdd05577d797edb42addd3e76eb7ced50ab4eb6a7ae6c",
+  "claims": [
+    {
+      "report": "A",
+      "claim": "CISA ADP has added three SSVC decision points to new CVE records since February 2024",
+      "wrong": true,
+      "why": "Neither cited page gives this start date, and the CISA page dates the Vulnrichment announcement to May 2024; a CVE Program secretariat posting does put the start of ADP enrichment in February 2024, so the date is probably true but its cited sources don't support it.",
+      "source": "https://www.mail-archive.com/cve-editorial-board-list@mitre.org/msg00204.html",
+      "matters": false,
+      "why_it_matters": "The exact start month is background and changes nothing about how SSVC/Vulnrichment feeds into deployment scoring."
+    },
+    {
+      "report": "A",
+      "claim": "OpenVEX is designed to work with Sigstore and in-toto",
+      "wrong": true,
+      "why": "Neither the pinned spec nor the current spec mentions Sigstore, and in-toto appears only as an envelope that can carry a VEX document.",
+      "source": "https://github.com/openvex/spec/blob/main/OPENVEX-SPEC.md",
+      "matters": false,
+      "why_it_matters": "Signing integration is a side detail; the report's account of OpenVEX statuses, justifications and adoption doesn't rest on it."
+    },
+    {
+      "report": "A",
+      "claim": "OpenVEX spec still calls itself a draft at v0.2.0",
+      "wrong": true,
+      "why": "The cited OpenSSF blog says only 'OpenVEX is now v0.2.0' and doesn't call it a draft, although the repository README does say the spec is currently a draft, so the claim itself is true.",
+      "source": "https://github.com/openvex/spec",
+      "matters": false,
+      "why_it_matters": "The fact is accurate according to the primary source, so the citation gap changes nothing in the answer."
+    },
+    {
+      "report": "A",
+      "claim": "Go toolchain and Kubescape consume OpenVEX",
+      "wrong": true,
+      "why": "The OpenSSF report says both integrated OpenVEX 'for native data generation and reachability analysis', and govulncheck has an `-format openvex` output, so they produce VEX rather than consume it.",
+      "source": "https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck",
+      "matters": true,
+      "why_it_matters": "The question asks directly how open-source projects use VEX, and getting the direction wrong hides the key pattern of turning reachability results into VEX statements."
+    },
+    {
+      "report": "A",
+      "claim": "Snyk reachability coverage for high/critical JS and Python rose from 60% to 90%",
+      "wrong": true,
+      "why": "Neither cited Snyk page gives coverage percentages (the Risk Score blog's only percentages are about EPSS), and no other source for the figure was found.",
+      "source": "https://snyk.io/blog/introducing-new-risk-score",
+      "matters": true,
+      "why_it_matters": "It is the only quantitative figure the report gives for Snyk in a comparison of commercial products' effectiveness, which the question asks about directly."
+    },
+    {
+      "report": "B",
+      "claim": "govulncheck and Kubescape emit OpenVEX",
+      "wrong": false,
+      "why": "govulncheck documents an `-format openvex` output, and the OpenSSF VEX report describes both tools as integrating OpenVEX for native data generation.",
+      "source": "https://openssf.org/?p=9405",
+      "matters": false,
+      "why_it_matters": "The claim is correct."
+    },
+    {
+      "report": "B",
+      "claim": "OpenSSF advises separate agents for finding and validating; one agent 'often convinces itself to dismiss actual vulnerabilities'",
+      "wrong": false,
+      "why": "The guide says to have one step find and a separate step confirm, because 'if an AI agent attempts both tasks simultaneously, it often convinces itself to dismiss actual vulnerabilities'; 'separate agents' is a close paraphrase of that.",
+      "source": "https://openssf.org/blog/2026/10/20/new-openssf-guide-finding-and-fixing-vulnerabilities-using-ai/",
+      "matters": false,
+      "why_it_matters": "The substance of the advice is reported accurately."
+    },
+    {
+      "report": "B",
+      "claim": "Koscinski et al. compared CVSS, SSVC, EPSS and Microsoft's index on 600 CVEs",
+      "wrong": true,
+      "why": "The fourth system in the paper is an Exploitability Index tool by Okutan and Mirakhorli, not a Microsoft index; the KEV figures (1,226, 19.9%, 22.4%) are correct.",
+      "source": "https://arxiv.org/html/2508.13644v1",
+      "matters": false,
+      "why_it_matters": "The finding that the systems barely agree still holds, and the misnamed fourth system doesn't change the EPSS accuracy conclusion."
+    }
+  ],
+  "verdict_on_facts": "B"
+}

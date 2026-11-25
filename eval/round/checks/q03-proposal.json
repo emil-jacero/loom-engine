@@ -1,0 +1,75 @@
+{
+  "question": "q03",
+  "seconds": 39,
+  "model_asked": "claude-opus-5-5",
+  "effort": "high",
+  "cost_usd": 0.2537139,
+  "turns": 2,
+  "brief_sha256": "76ade518f229e7d2db3cdd05577d797edb42addd3e76eb7ced50ab4eb6a7ae6c",
+  "claims": [
+    {
+      "report": "A",
+      "claim": "Yjs relative positions are 'the recommended way' to build comments",
+      "wrong": true,
+      "why": "The Yjs ProseMirror binding page says comments 'should either be implemented as document state or using relative positions', so relative positions are one of two options, not the recommended one.",
+      "source": "https://docs.yjs.dev/ecosystem/editor-bindings/prosemirror",
+      "matters": false,
+      "why_it_matters": "This is a minor point in one prior-art row, and the report's point that Yjs anchors move with the document holds either way."
+    },
+    {
+      "report": "A",
+      "claim": "Before the Sept 2018 change, nearby edits were enough to outdate a GitHub comment",
+      "wrong": false,
+      "why": "The changelog says users 'should now only see their conversations as outdated when the line of code that started the conversation is changed', which implies that changes other than the anchored line used to outdate comments; calling them 'nearby edits' goes only slightly beyond the source.",
+      "source": "https://github.blog/changelog/2018-09-25-precision-review-comment-outdating/",
+      "matters": false,
+      "why_it_matters": "The claim is not wrong, and the current rule the report relies on is stated correctly anyway."
+    },
+    {
+      "report": "B",
+      "claim": "Ink & Switch tested Word, Google Docs and Pages and found that in all three, text typed at a comment's edge goes outside the comment",
+      "wrong": true,
+      "why": "The Peritext article tested the three editors only for bold formatting at span edges; for comments it says only in general that 'the major rich-text editors place the new text outside of the link/comment span'.",
+      "source": "https://www.inkandswitch.com/peritext/",
+      "matters": false,
+      "why_it_matters": "The behaviour B reports is still backed by the article's general statement about major editors, so only the claim that each editor was tested for comments is overstated, and B's answer about Google Docs does not change."
+    },
+    {
+      "report": "A",
+      "claim": "Google Docs comment ranges appear to shift under OT the way cursors do",
+      "wrong": false,
+      "why": "A labels this an inference from Google's 2010 OT posts and the 'comments will follow the text' tip, and the tip does confirm that comments follow moved text; A never says Google documents the OT link.",
+      "source": "https://drive.googleblog.com/2010/05/tips-tricks-comments-in-google-documents.html",
+      "matters": false,
+      "why_it_matters": "The claim is not wrong, since A presents it as a hedged inference and lists it under uncertainties."
+    },
+    {
+      "report": "B",
+      "claim": "No Google source links comment anchors to OT; how Docs anchors behave under edits is undocumented",
+      "wrong": false,
+      "why": "No Google source found ties comment anchors to OT; Google documents only that comments follow moved text.",
+      "source": "https://drive.googleblog.com/2010/05/tips-tricks-comments-in-google-documents.html",
+      "matters": false,
+      "why_it_matters": "The claim is not wrong."
+    },
+    {
+      "report": "A",
+      "claim": "Users report that outdated comments sometimes disappear from 'Files changed', and this is unexplained",
+      "wrong": false,
+      "why": "Users do report this; a 2019 accepted answer calls hiding comments on changed lines 'intended behavior', so A's 'unexplained' is incomplete, but the reports it cites are real.",
+      "source": "https://github.com/orgs/community/discussions/23138",
+      "matters": false,
+      "why_it_matters": "The claim is not wrong, and A's main GitHub account (the comment stays put and is marked outdated, and the thread stays in Conversation) does not depend on it."
+    },
+    {
+      "report": "B",
+      "claim": "Hiding outdated comments from 'Files changed' is deliberate, per a 2019 GitHub answer",
+      "wrong": false,
+      "why": "The accepted 2019 answer says 'this is the intended behavior'; the page does not mark the person who posted it as GitHub staff, but that does not change what the answer says.",
+      "source": "https://github.com/orgs/community/discussions/23138",
+      "matters": false,
+      "why_it_matters": "The claim is not wrong."
+    }
+  ],
+  "verdict_on_facts": "no decision on facts: no report has a wrong fact that matters"
+}
