@@ -38,9 +38,9 @@
     "idea-to-code": {
       "source": {
         "source": "github",
-        "repo": "emil-jacero/idea-to-code",
-        "ref": "bcb83a5e3ff0d5dde223eb85d82de0dc8e1b2cfb"
-      }
+        "repo": "emil-jacero/idea-to-code"
+      },
+      "autoUpdate": true
     }
   }
 }
