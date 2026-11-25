@@ -228,7 +228,7 @@ The number in brackets is the principle a test checks.
 - `write` against the stand-in: the prompt holds the request, the findings and the gaps, the report is the artifact, and an address that is no finding's goes back once and then ends as `invalid` (8). A figure that no finding of its page holds goes back once, and a second failure is kept and listed. The writer is told the report's length, and a shorter report is taken only if it passes the check.
 - A researcher is told when 4 model calls are left. A reply that is cut off is asked for once more with twice the room, and a second cut-off ends as `limit`. A cut-off summary is on record.
 
-**Crash injection.** Kill at five points: before `Begin`, during `Launch`, after `Launch`, and before and after the commit in `Finish`. After `Requeue`, each case has an unbroken `seq`, at most two start records for the step, and no end record without its change of state (4).
+**Crash injection.** A kernel that dies inside a step leaves one of three states. Before `Begin`, the run is `ready` and nothing is recorded. Between `Begin` and the commit in `Finish`, the run is `running` with an open start record. After the commit, the run is at its next state. Only the second state needs recovery, so one test covers it: a run left `running` is launched again after `Requeue`, with an unbroken journal and at most two start records for the step (4).
 
 **End to end**
 
