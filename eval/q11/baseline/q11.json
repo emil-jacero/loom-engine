@@ -1,0 +1,91 @@
+{
+  "arm": "prompt",
+  "question": "q11",
+  "started": "2026-11-25T20:32:27+00:00",
+  "seconds": 253,
+  "model_asked": "claude-opus-5-5",
+  "models_used": [
+    "claude-haiku-5-5",
+    "claude-opus-5-5"
+  ],
+  "effort": "high",
+  "cost_usd": 0.8795094999999998,
+  "turns": 32,
+  "words": 1965,
+  "usage": {
+    "input_tokens": 24,
+    "cache_creation_input_tokens": 42558,
+    "cache_read_input_tokens": 260276,
+    "output_tokens": 15985,
+    "output_tokens_details": {
+      "thinking_tokens": 3642
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 42558,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 9618,
+        "cache_read_input_tokens": 43729,
+        "cache_creation_input_tokens": 636,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 636
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "model_usage": {
+    "claude-opus-5-5": {
+      "inputTokens": 24,
+      "outputTokens": 15985,
+      "cacheReadInputTokens": 260276,
+      "cacheCreationInputTokens": 42558,
+      "webSearchRequests": 0,
+      "costUSD": 0.7123152,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 3642,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 42558,
+      "canonicalModel": "claude-opus-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    },
+    "claude-haiku-5-5": {
+      "inputTokens": 380023,
+      "outputTokens": 58384,
+      "cacheReadInputTokens": 0,
+      "cacheCreationInputTokens": 0,
+      "webSearchRequests": 10,
+      "costUSD": 0.16719429999999996,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 30944,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-haiku-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "tools": "WebSearch,WebFetch",
+  "workflow_runs": null,
+  "proceed_replies": 0,
+  "permission_denials": 0,
+  "is_error": false,
+  "subtype": "success",
+  "prompt_sha256": "6ecce1191c2f0374b6e72b336709c1f6a53190a5f521eae92a832100b22dd6fa",
+  "claude_version": "2.1.332 (Claude Code)"
+}
