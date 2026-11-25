@@ -64,6 +64,14 @@ class Blind(unittest.TestCase):
         self.assertIn(key_sha256, verdicts)
         self.assertEqual(verdicts.count("- **Verdict:**"), 10)
 
+    def test_each_question_has_a_look_and_feel_line_for_each_copy_and_an_arm_guess(self):
+        round_in(self.root)
+        run(self.root)
+        verdicts = (self.root / "round/verdicts.md").read_text()
+        self.assertEqual(verdicts.count("- **Look and feel A:**"), 10)
+        self.assertEqual(verdicts.count("- **Look and feel C:**"), 4)
+        self.assertEqual(verdicts.count("- **Arm guess:**"), 10)
+
     def test_a_round_is_not_blinded_twice(self):
         round_in(self.root)
         run(self.root)

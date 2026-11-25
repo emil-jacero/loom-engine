@@ -33,6 +33,11 @@ LETTERS = "ABC"
 VERDICT = "- **Verdict:**\n- **Why:**\n- **Wrong facts that matter:**\n"
 
 
+def form(letters):
+    """The part of verdicts.md that the owner fills in for one question."""
+    return VERDICT + "".join(f"- **Look and feel {letter}:**\n" for letter in letters) + "- **Arm guess:**\n"
+
+
 def from_title(report):
     """Return (the report from its title on, whether it has a title)."""
     lines = report.strip().splitlines()
@@ -74,7 +79,7 @@ def verdicts(key, key_sha256, today):
         "Judge one question at a time, as `../judging.md` says. A verdict is the better report or a tie. On questions 7 to 10 it is a ranking of the three, and two may share a place. A wrong fact that matters is written with the claim and the source that contradicts it.", "",
     ]
     for label, letters in key.items():
-        lines += [f"## {label} ({', '.join(letters)})", "", VERDICT]
+        lines += [f"## {label} ({', '.join(letters)})", "", form(letters)]
     return "\n".join(lines)
 
 
