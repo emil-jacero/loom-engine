@@ -257,7 +257,7 @@ def main():
     commit = git("rev-parse", "HEAD")
 
     home.mkdir(parents=True, exist_ok=True)
-    outdir.mkdir(exist_ok=True)
+    outdir.mkdir(parents=True, exist_ok=True)
     build = subprocess.run(["go", "build", "-o", str(home / "loom"), "./cmd/loom"], cwd=REPO, capture_output=True, text=True)
     if build.returncode:
         sys.exit(f"go build failed:\n{build.stderr}")
