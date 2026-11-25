@@ -8,13 +8,6 @@ metadata:
   author: openspec
   version: "1.0"
 ---
-<!-- verify-block:begin. scripts/kit/verify-block.sh writes this block; never edit it by hand. -->
-**This repo's verify steps.** After the change is selected, and before the steps below, do these two things in order:
-
-1. Run the repo's check scripts. This repo has none, so skip this step.
-2. Read `openspec/verify.md` with the Read tool, and follow it for the selected change. Its checks are part of this verify, and their findings go in the same report.
-<!-- verify-block:end -->
-
 
 Verify that an implementation matches the change artifacts (specs, tasks, design).
 

@@ -18,6 +18,29 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR:-.}/scripts/kit/sealed-diff-guard.py\""
+          }
+        ]
+      }
     ]
+  },
+  "enabledPlugins": {
+    "idea-to-code@idea-to-code": true
+  },
+  "extraKnownMarketplaces": {
+    "idea-to-code": {
+      "source": {
+        "source": "github",
+        "repo": "emil-jacero/idea-to-code",
+        "ref": "bcb83a5e3ff0d5dde223eb85d82de0dc8e1b2cfb"
+      }
+    }
   }
 }

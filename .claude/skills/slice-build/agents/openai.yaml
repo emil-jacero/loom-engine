@@ -1,3 +1,0 @@
-interface:
-  display_name: "Slice Build"
-  short_description: "Build a change slice by slice, tests first"
