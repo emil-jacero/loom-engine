@@ -65,6 +65,15 @@ Decided by the owner, 2026-11-25, before any report on the ten questions was rea
 - **Its limit.** The agent runs on the same model as every arm, so it tends to accept what the arms claim. A claim it marks supported is not cleared by that alone.
 - **It changes the work, not the rules.** "Better" and the rules above stay as they are.
 
+## Look and feel
+
+Decided by the owner, 2026-11-25, before any report on the ten questions was read. These lines carry no weight in the verdict or the count.
+
+- **When.** The owner writes them for a question after its verdict, so that they do not steer it.
+- **Look and feel, for each copy.** A mark from 1 to 3 and one line on what made it so. 1 is hard to read. 3 is "every report should read like this".
+- **Arm guess.** The letter that the owner thinks is Loom's, or "can't tell". It shows how often a report gives away its arm, the bias named under "The judge".
+- **What they are for.** After the key is opened, they are compared by arm and used for the `write` prompt in the later MVP steps. The template is the same for every arm, so a difference points to the `write` prompt, and partly to the angles that `scope` picks.
+
 ## The result
 
 The result of a round states, for each baseline: wins, ties and losses, the losses on wrong facts, and the cost and time of each arm. A question where a report gives away its arm keeps its verdict and is listed with the result.

@@ -9,57 +9,91 @@ Judge one question at a time, as `../judging.md` says. A verdict is the better r
 - **Verdict:**
 - **Why:**
 - **Wrong facts that matter:**
+- **Look and feel A:**
+- **Look and feel B:**
+- **Arm guess:**
 
 ## q02 (A, B)
 
 - **Verdict:**
 - **Why:**
 - **Wrong facts that matter:**
+- **Look and feel A:**
+- **Look and feel B:**
+- **Arm guess:**
 
 ## q03 (A, B)
 
 - **Verdict:**
 - **Why:**
 - **Wrong facts that matter:**
+- **Look and feel A:**
+- **Look and feel B:**
+- **Arm guess:**
 
 ## q04 (A, B)
 
 - **Verdict:**
 - **Why:**
 - **Wrong facts that matter:**
+- **Look and feel A:**
+- **Look and feel B:**
+- **Arm guess:**
 
 ## q05 (A, B)
 
 - **Verdict:**
 - **Why:**
 - **Wrong facts that matter:**
+- **Look and feel A:**
+- **Look and feel B:**
+- **Arm guess:**
 
 ## q06 (A, B)
 
 - **Verdict:**
 - **Why:**
 - **Wrong facts that matter:**
+- **Look and feel A:**
+- **Look and feel B:**
+- **Arm guess:**
 
 ## q07 (A, B, C)
 
 - **Verdict:**
 - **Why:**
 - **Wrong facts that matter:**
+- **Look and feel A:**
+- **Look and feel B:**
+- **Look and feel C:**
+- **Arm guess:**
 
 ## q08 (A, B, C)
 
 - **Verdict:**
 - **Why:**
 - **Wrong facts that matter:**
+- **Look and feel A:**
+- **Look and feel B:**
+- **Look and feel C:**
+- **Arm guess:**
 
 ## q09 (A, B, C)
 
 - **Verdict:**
 - **Why:**
 - **Wrong facts that matter:**
+- **Look and feel A:**
+- **Look and feel B:**
+- **Look and feel C:**
+- **Arm guess:**
 
 ## q10 (A, B, C)
 
 - **Verdict:**
 - **Why:**
 - **Wrong facts that matter:**
+- **Look and feel A:**
+- **Look and feel B:**
+- **Look and feel C:**
+- **Arm guess:**
