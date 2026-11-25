@@ -154,6 +154,12 @@ Replace one stub at a time, in this order: `scope`, `research`, `write`. Each re
 
 **Done when** the scored round meets both marks in `eval/questions.md`.
 
+**What happened.** The scored round of 2026-11-25 missed the pass mark by one question and met parity (`eval/round/result.md`). Loom lost q05 on a figure that its cited page does not hold. The owner then replaced the stop rule, on 2026-11-25, to reach the MVP sooner. The round stays on record as missed.
+
+1. **Fix the cause.** `write` checks that each figure in a linked sentence appears in a finding from that page. A report that fails goes back to the writer once. If it fails again, the report is kept and the mismatches are recorded in the output.
+2. **One new question.** The owner writes one hard question before any run: newer than the model's training cutoff or little known, needing five or more sources, with no single page that answers it. Loom and the first baseline answer it, the reports are blinded and fact-checked as in the round, and the owner judges. It passes when Loom wins and has no wrong fact that matters. One question is a smoke check, not a measurement.
+3. **Then step 5,** whatever the result of the one question.
+
 ### 5. Finish the kernel (1.5 days)
 
 Replace what the scaffold left as a skeleton, one slice at a time, each with the tests the strategy asks for.
