@@ -47,15 +47,15 @@ def from_title(report):
     return "\n".join(lines) + "\n", False
 
 
-def blind(root, shuffle):
+def blind(root, shuffle, questions=range(1, 11), answering=ARMS):
     """Return (files to write by path under round/, the key, notes). Reads the arms' reports."""
     files, key, missing, untitled = {}, {}, [], 0
-    for n in range(1, 11):
+    for n in questions:
         label = f"q{n:02d}"
         reports = {}
-        for arm, questions in ARMS.items():
+        for arm, answered in answering.items():
             path = root / arm / f"{label}.md"
-            if n not in questions:
+            if n not in answered:
                 continue
             if not path.exists() or not path.read_text().strip():
                 missing.append(f"{arm}/{label}.md")
@@ -87,13 +87,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--root", type=pathlib.Path, default=EVAL, help="the folder that holds the arms' folders (default eval)")
     parser.add_argument("--allow-missing", action="store_true", help="blind the round although a report is missing")
+    parser.add_argument("--only", nargs="+", type=int, metavar="N",
+                        help="blind these questions only. A question after 10 has a Loom and a baseline report.")
     parser.add_argument("--dry-run", action="store_true", help="count the reports, write nothing")
     args = parser.parse_args()
 
     out = args.root / "round"
     if out.exists():
         sys.exit(f"{out} exists. A round is blind only once, so it is not written again.")
-    files, key, missing, untitled = blind(args.root, random.SystemRandom().shuffle)
+    questions = args.only or range(1, 11)
+    arms = {arm: [*answered, *(n for n in questions if n > 10 and arm != "harness")] for arm, answered in ARMS.items()}
+    files, key, missing, untitled = blind(args.root, random.SystemRandom().shuffle, questions, arms)
     print(f"{len(files)} reports for {len(key)} questions, {untitled} without a title line")
     if missing:
         print("missing: " + ", ".join(missing))

@@ -203,6 +203,7 @@ def main():
     parser.add_argument("--jobs", type=int, default=2, help="runs at the same time (default 2)")
     parser.add_argument("--timeout", type=int, default=3600, help="seconds per run (default 3600)")
     parser.add_argument("--force", action="store_true", help="run again even if the check exists")
+    parser.add_argument("--round", type=pathlib.Path, default=EVAL / "round", help="the blinded round (default eval/round)")
     parser.add_argument("--propose", action="store_true", help="propose a verdict on facts from the checks, into verdicts.md")
     parser.add_argument("--dry-run", action="store_true", help="print the command and the brief, run nothing")
     args = parser.parse_args()
@@ -220,13 +221,13 @@ def main():
         jobs[f"{args.tuning}-factcheck"] = (prompt_for(brief, question, reports), {"letters": {k: a for k, (a, _) in letters.items()}})
         outdir = EVAL / "tuning"
     else:
-        rounddir = EVAL / "round"
+        rounddir = args.round
         if not rounddir.is_dir():
-            sys.exit("no eval/round/: run blind.py first")
+            sys.exit(f"no {rounddir}: run blind.py first")
         for n, question in baseline.questions().items():
-            if args.only and n not in args.only:
-                continue
             qdir = rounddir / f"q{n:02d}"
+            if (args.only and n not in args.only) or not qdir.is_dir():
+                continue
             reports = {p.stem: p.read_text() for p in sorted(qdir.glob("[A-C].md"))}
             if args.propose:
                 check = (rounddir / "checks" / f"q{n:02d}.md").read_text()
@@ -250,7 +251,7 @@ def main():
 
     outdir.mkdir(exist_ok=True)
     if args.propose:
-        verdicts = EVAL / "round" / "verdicts.md"
+        verdicts = args.round / "verdicts.md"
         if AGENT_VERDICT in verdicts.read_text():
             sys.exit("verdicts.md already holds the agent's lines")
         print(f"{len(jobs)} proposal(s), model {args.model}, effort {args.effort or 'default'}")
