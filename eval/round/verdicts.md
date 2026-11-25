@@ -6,8 +6,8 @@ Judge one question at a time, as `../judging.md` says. A verdict is the better r
 
 ## q01 (A, B)
 
-- **Verdict:**
-- **Why:**
+- **Verdict:** A
+- **Why:** Easies to read and clearest.
 - **Wrong facts that matter:**
 - **Look and feel A:** Structure of the headings are good and clear.
 - **Look and feel B:** I like that it includes reference links.
@@ -18,8 +18,8 @@ Judge one question at a time, as `../judging.md` says. A verdict is the better r
 
 ## q02 (A, B)
 
-- **Verdict:**
-- **Why:**
+- **Verdict:** A
+- **Why:** Structure of the headings are good and clear. Easy to read and understand
 - **Wrong facts that matter:**
 - **Look and feel A:**
 - **Look and feel B:**
@@ -29,8 +29,8 @@ Judge one question at a time, as `../judging.md` says. A verdict is the better r
 
 ## q03 (A, B)
 
-- **Verdict:**
-- **Why:**
+- **Verdict:** A
+- **Why:** Structure of the headings are good and clear. Easy to read and understand. Clearest language.
 - **Wrong facts that matter:**
 - **Look and feel A:**
 - **Look and feel B:**
@@ -40,8 +40,8 @@ Judge one question at a time, as `../judging.md` says. A verdict is the better r
 
 ## q04 (A, B)
 
-- **Verdict:**
-- **Why:**
+- **Verdict:** B
+- **Why:** Structure of the headings are good and clear. Easy to read and understand.
 - **Wrong facts that matter:**
 - **Look and feel A:**
 - **Look and feel B:**
@@ -53,8 +53,8 @@ Judge one question at a time, as `../judging.md` says. A verdict is the better r
 
 ## q05 (A, B)
 
-- **Verdict:**
-- **Why:**
+- **Verdict:** B
+- **Why:** Structure of the headings are good and clear. Easy to read and understand.
 - **Wrong facts that matter:**
 - **Look and feel A:**
 - **Look and feel B:**
@@ -65,8 +65,8 @@ Judge one question at a time, as `../judging.md` says. A verdict is the better r
 
 ## q06 (A, B)
 
-- **Verdict:**
-- **Why:**
+- **Verdict:** B
+- **Why:** Structure of the headings are good and clear. Easy to read and understand.
 - **Wrong facts that matter:**
 - **Look and feel A:**
 - **Look and feel B:**
@@ -76,8 +76,8 @@ Judge one question at a time, as `../judging.md` says. A verdict is the better r
 
 ## q07 (A, B, C)
 
-- **Verdict:**
-- **Why:**
+- **Verdict:** B
+- **Why:** Structure of the headings are good and clear. Easy to read and understand.
 - **Wrong facts that matter:**
 - **Look and feel A:**
 - **Look and feel B:**
@@ -92,8 +92,8 @@ Judge one question at a time, as `../judging.md` says. A verdict is the better r
 
 ## q08 (A, B, C)
 
-- **Verdict:**
-- **Why:**
+- **Verdict:** A
+- **Why:** Structure of the headings are good and clear. Easy to read and understand.
 - **Wrong facts that matter:**
 - **Look and feel A:**
 - **Look and feel B:**
@@ -107,8 +107,8 @@ Judge one question at a time, as `../judging.md` says. A verdict is the better r
 
 ## q09 (A, B, C)
 
-- **Verdict:**
-- **Why:**
+- **Verdict:** B
+- **Why:** Structure of the headings are good and clear. Easy to read and understand.
 - **Wrong facts that matter:**
 - **Look and feel A:**
 - **Look and feel B:**
@@ -121,8 +121,8 @@ Judge one question at a time, as `../judging.md` says. A verdict is the better r
 
 ## q10 (A, B, C)
 
-- **Verdict:**
-- **Why:**
+- **Verdict:** A
+- **Why:** Structure of the headings are good and clear. Easy to read and understand.
 - **Wrong facts that matter:**
 - **Look and feel A:**
 - **Look and feel B:**
