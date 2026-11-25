@@ -9,9 +9,9 @@ Judge one question at a time, as `../judging.md` says. A verdict is the better r
 - **Verdict:**
 - **Why:**
 - **Wrong facts that matter:**
-- **Look and feel A:**
-- **Look and feel B:**
-- **Arm guess:**
+- **Look and feel A:** Structure of the headings are good and clear.
+- **Look and feel B:** I like that it includes reference links.
+- **Arm guess:** A
 
 ## q02 (A, B)
 
