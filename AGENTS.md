@@ -33,25 +33,17 @@ Start every Claude Code session for Loom work in `loom-engine`, not at the works
 - Loom has no text hook. The `## Text rules` section below, loaded at session start through `CLAUDE.md`, carries the text rules.
 - A prototype check is a Go `main` package, a Python script or a shell script. Loom has no CUE and no UI. A Go check in a change's `evidence/` folder carries its own `go.mod`, so that `go build ./...`, `go vet ./...` and `go test ./...` never load it.
 
-## The evaluation is blind
+## The blind evaluation
 
-MVP step 4 judges Loom's reports blind (`eval/judging.md`). Until the owner says the judging is done, no agent reads a report on the ten scored questions.
+MVP step 4 judged Loom's reports blind (`eval/judging.md`). The owner said on 2026-11-25 that the judging is done. The result is in `eval/round/result.md`. The reports under `eval/baseline/`, `eval/harness/`, `eval/loom/` and `eval/round/`, and the store in `.loom/round/`, may now be read and quoted.
 
-- The paths in this section are named only to keep every agent out of them. They are never among the files that a step reads because the repo guide names them.
-- Never open, print, quote or search the files under `eval/baseline/`, `eval/harness/`, `eval/loom/`, `eval/round/` or `.loom/round/`. A check of a report looks at its length and shape only. Never print `eval/round/key.json`.
-- Search with a path that leaves these folders out. A `grep -r` or `rg` from the repo root reaches them.
-- Git prints file content too. A `git diff`, `git show` or `git log -p` that may reach a sealed folder leaves them out with this pathspec: `-- . ':(exclude)eval/baseline' ':(exclude)eval/harness' ':(exclude)eval/loom' ':(exclude)eval/round' ':(exclude).loom/round'`, run from the repo root. This holds where a plugin skill shows a plain command: the diff that `idea-to-code:code-review` captures and gives its sub-agent, its check that the diff is not empty, and the `git diff --cached` of `idea-to-code:commit`.
-- A PreToolUse hook in `.claude/settings.json` (`scripts/kit/sealed-diff-guard.py`) blocks a git command that would print a sealed file: a `git diff`, `git show` or `git log` with a patch, a `git stash show -p`, and every `git format-patch`. When it blocks, ask the owner one question in the form of `idea-to-code:grilling`, with "run it again with the pathspec above" as the recommended option. Never work around the hook.
-- The reports on the tuning questions T1 to T3, under `eval/tuning/`, may be read.
-- One exception, decided by the owner on 2026-11-25: `eval/factcheck.py` gives the blinded copies in `eval/round/` to a headless Claude Code run that checks their facts, as `eval/judging.md` says. Its output in `eval/round/checks/` is sealed like the reports. With `--propose` it also writes the agent's proposed verdict on facts into `eval/round/verdicts.md`. No other agent reads any of these.
-- `.claude/settings.json` denies the Read tool on these folders, for the session and for every sub-agent. It does not stop a script, or a shell command that does not name the file. This rule covers what the settings and the hook miss.
-- At the result gate, before Plannotator opens a `review`, set `M=$(git merge-base <Base> HEAD)` and count the sealed paths: `git diff --name-only $M HEAD -- eval/baseline eval/harness eval/loom eval/round | wc -l`. It prints no name. At 0, open the `review` with `options.base` set to the commit `$M`, never to a branch name. Above 0, open no `review`: write `git diff $M HEAD` with the pathspec above to a patch file in the scratch folder, open Plannotator `annotate` on that file with `gate: true`, and tell the owner why.
-- A change built through the flow starts from `main`. Run `/idea-to-code:explore`, `/idea-to-code:propose` and `/idea-to-code:build` only on `main`, or on a branch cut from `main` that holds no commit outside `main` and the change. Never on `move-eval-research`, or on any branch with eval work that `main` lacks: Base is always `main`, so such a branch puts the sealed folders in every diff of the build and of verify.
-- Every brief to a sub-agent names this rule: the writer briefs of `idea-to-code:slice-build`, the sub-agent of `idea-to-code:code-review` and a research agent included.
+- A later round, or a new comparison on the same ten questions, is not blind. Record it as not blind, as `eval/judging.md` says.
+- `.claude/settings.json` still denies the Read tool on these folders, and its PreToolUse hook (`scripts/kit/sealed-diff-guard.py`) still blocks a git command that would print a file in them. Only the owner changes that file. Until then, read these files with a shell command, and give a git command the pathspec `-- . ':(exclude)eval/baseline' ':(exclude)eval/harness' ':(exclude)eval/loom' ':(exclude)eval/round' ':(exclude).loom/round'` when the hook blocks it. Never work around the hook in another way.
+- A change built through the flow starts from `main`. Run `/idea-to-code:explore`, `/idea-to-code:propose` and `/idea-to-code:build` only on `main`, or on a branch cut from `main` that holds no commit outside `main` and the change. Never on `move-eval-research`, or on any branch with eval work that `main` lacks: Base is always `main`, so such a branch puts the eval records in every diff of the build and of verify.
 
 ## Model runs cost money
 
-Never start a real model run, a `loom` run or a run of the research workflow without the owner's word. Never run the eval scripts (`eval/loom_arm.py`, `eval/baseline.py`, `eval/blind.py`) without it either. A feedback loop, a prototype check or a red check uses `modules/stub`, or the stand-in key of the integration tests.
+Never start a real model run, a `loom` run or a run of the research workflow without the owner's word. Never run the eval scripts (`eval/loom_arm.py`, `eval/baseline.py`, `eval/blind.py`, `eval/factcheck.py`) without it either. A feedback loop, a prototype check or a red check uses `modules/stub`, or the stand-in key of the integration tests.
 
 ## Tests and checks
 
