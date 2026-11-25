@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src" / "research"))
 
-from checks import check_findings, check_plan, check_quotes, check_report, opening, page_key, report_links, title, words  # noqa: E402
+from checks import check_figures, check_findings, check_plan, check_quotes, check_report, opening, page_key, report_links, title, words  # noqa: E402
 
 
 def plan(*angles):
@@ -145,6 +145,50 @@ class CheckReport(unittest.TestCase):
     def test_the_title_is_the_first_line(self):
         self.assertEqual(title("# Which sandbox \n\nText."), "Which sandbox")
 
+
+
+VERTEX = "https://cloud.example/vertex-ai/context-cache"
+PRICES = "https://ai.example/pricing"
+SOURCES = [
+    {"claim": "Implicit caching on Vertex AI gives a 90% discount on cached tokens.", "url": VERTEX,
+     "quote": "Implicit caching gives a 90 % discount on cached input tokens"},
+    {"claim": "Output costs $1,000 per billion tokens.", "url": PRICES, "quote": "Output: 1000 dollars per 1B tokens, since 2025"},
+]
+
+
+class CheckFigures(unittest.TestCase):
+    def test_figures_that_a_finding_of_the_linked_page_holds_pass(self):
+        text = (
+            "Implicit caching gives a 90% discount ([Vertex AI](https://cloud.example/vertex-ai/context-cache#implicit)). "
+            "Output costs $1000 per 1 billion tokens in 2026, as [the price list](https://ai.example/pricing) shows.\n\n"
+            "1. The discount of 90 percent is automatic, says https://cloud.example/vertex-ai/context-cache.\n"
+        )
+        self.assertEqual(check_figures(report(text), SOURCES), [])
+
+    def test_the_q05_figures_next_to_a_page_that_holds_only_one_are_named(self):
+        sentence = "Implicit caching gives a 95%, 90% or 75% discount by model ([Vertex AI](https://cloud.example/vertex-ai/context-cache))."
+        self.assertEqual(
+            check_figures(report("Caching pays. " + sentence + " It is on by default."), SOURCES),
+            [{"sentence": sentence, "urls": [VERTEX], "figures": ["95%", "75%"]}],
+        )
+
+    def test_a_figure_from_another_page_is_named(self):
+        sentence = "| Output | $1,000 per 1B tokens | 90% off when cached | [Prices](https://ai.example/pricing) |"
+        self.assertEqual(
+            check_figures(report(sentence), SOURCES),
+            [{"sentence": sentence, "urls": [PRICES], "figures": ["90%"]}],
+        )
+
+    def test_a_figure_passes_when_any_page_linked_in_its_sentence_holds_it(self):
+        text = "Cached tokens cost 90% less ([Vertex AI](https://cloud.example/vertex-ai/context-cache)), and output costs $1,000 per 1B ([prices](https://ai.example/pricing))."
+        self.assertEqual(check_figures(report(text), SOURCES), [])
+
+    def test_years_versions_and_sentences_without_a_link_are_not_checked(self):
+        text = (
+            "In 2024 Gemini 2.5 and GPT-4 came out on 2025-03-01 ([Vertex AI](https://cloud.example/vertex-ai/context-cache)). "
+            "Some say 40% of tokens are cached."
+        )
+        self.assertEqual(check_figures(report(text), SOURCES), [])
 
 
 class Words(unittest.TestCase):

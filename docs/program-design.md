@@ -125,7 +125,7 @@ async def research(self, bundle: dagger.File, search_key: dagger.Secret,
                                                             # output: findings (angle, claim, url, quote, source), gaps, dropped
                                                             # search_url and private_hosts are for the tests
 @function(cache="never")
-async def write(self, bundle: dagger.File) -> str: ...     # artifact: report.md. output: title, words, sources, shortened
+async def write(self, bundle: dagger.File) -> str: ...     # artifact: report.md. output: title, words, sources, shortened, unmatched_figures
 @function
 def workflow(self) -> str: ...                              # the topology JSON
 
@@ -169,8 +169,9 @@ A role's reply is its output. `scope` replies with the plan as one JSON object, 
 `write` is one model call without tools. Its prompt holds the request, and each angle with its findings and gaps. Its reply is the report. Built in step 4:
 
 - **The step checks every address in the report.** An address that is not a finding's address goes back to the model once, and a second failure ends the step as `invalid`. The check also wants a title on the first line and at least 200 words. The shape that a request asks for, such as a word limit, is left to the model.
-- **The step counts the report's words and tells the writer.** A request may set a word limit, and a model counts badly: one report had 2,800 words against a limit of 2,500. The writer compares the count with the request and replies with a shorter report or with `OK`. A shorter report is taken if it passes the same check. The step itself knows no limit, because the limit belongs to the request.
-- **The output counts the report:** its title, its words, the number of findings' pages it links to, and whether it was shortened.
+- **The step checks the figures next to each link.** A sentence that links to a finding's page holds only the figures of that page's findings, in their claims or quotes. One report put three discount rates next to a link to a page that held only one of them. Where a sentence links to several pages, a figure passes if one of them holds it. The check reads `1,000` as `1000` and `90 %` or `90 percent` as `90%`. It skips a year alone, a date, the number of a list item and a version after a name, such as Gemini 2.5. A sentence that fails goes back to the writer once, with the findings of its page. A second report that fails is kept, and the output lists each such sentence under `unmatched_figures`. The step does not end as `invalid` for it, because the rest of the report may serve.
+- **The step counts the report's words and tells the writer.** A request may set a word limit, and a model counts badly: one report had 2,800 words against a limit of 2,500. The writer compares the count with the request and replies with a shorter report or with `OK`. A shorter report is taken if it passes the same check and has no more unmatched figures. The step itself knows no limit, because the limit belongs to the request.
+- **The output counts the report:** its title, its words, the number of findings' pages it links to, and whether it was shortened. It lists `unmatched_figures` only when there are some.
 
 ## One tick
 
@@ -224,7 +225,7 @@ The number in brackets is the principle a test checks.
 - The stub's conversation is in the journal unchanged (5).
 - `scope` against the model stand-in: the request has the step's model, budget and prompt and no tool, and a plan that fails its check twice ends as `invalid` (8).
 - `research` against the stand-in, with a search service and a page on a local address: the model sees only `search` and `fetch` and gets the page to its end, each source is requested once and is an artifact as it came, and a wrong quote goes back once and is then dropped (5, 8, 9).
-- `write` against the stand-in: the prompt holds the request, the findings and the gaps, the report is the artifact, and an address that is no finding's goes back once and then ends as `invalid` (8). The writer is told the report's length, and a shorter report is taken only if it passes the check.
+- `write` against the stand-in: the prompt holds the request, the findings and the gaps, the report is the artifact, and an address that is no finding's goes back once and then ends as `invalid` (8). A figure that no finding of its page holds goes back once, and a second failure is kept and listed. The writer is told the report's length, and a shorter report is taken only if it passes the check.
 - A researcher is told when 4 model calls are left. A reply that is cut off is asked for once more with twice the room, and a second cut-off ends as `limit`. A cut-off summary is on record.
 
 **Crash injection.** Kill at five points: before `Begin`, during `Launch`, after `Launch`, and before and after the commit in `Finish`. After `Requeue`, each case has an unbroken `seq`, at most two start records for the step, and no end record without its change of state (4).
