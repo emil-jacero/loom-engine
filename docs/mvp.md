@@ -172,6 +172,18 @@ Replace what the scaffold left as a skeleton, one slice at a time, each with the
 
 **Done when** every unit and integration test in the strategy passes and a real question is delivered through the kernel.
 
+**What happened.** On 2026-11-25 a check of the code and the tests found all five items built and tested during steps 3 and 4. The owner closed step 5 with no new code.
+
+1. The journal holds each step's `conversations`. Each conversation holds its messages and their `usage`, and a total `usage` for the conversation. These are the names in the code, in place of `messages` and `token_usage` above.
+2. Artifacts are stored by digest, written once and read-only.
+3. `scope` has `max_visits: 3`, and every model call has `max_steps` and `max_tokens`.
+4. A non-zero exit, bad JSON and a timeout each count as a failed launch, and a second failed launch ends the step as `invalid` (ADR 0003).
+5. A kernel that finds a run `running` at startup counts the open launch as failed. One crash test checks this. It is the only state a crash leaves that needs recovery, so the crash injection has one test, not five (`docs/program-design.md`).
+
+Every unit and integration test passes. The scored round and question 11 ran through this kernel, and no kernel code has changed since.
+
+Two gaps stay open on purpose. Bad JSON is not tested through the real stub module, and no test sets a timeout on a whole step. A timeout takes the same path as a crash.
+
 ### 6. Test the restart criterion (half a day)
 
 1. Run the end-to-end restart test against the stub module. It should already pass from step 3.
