@@ -61,7 +61,7 @@ Shows that several people can work in one project.
 - Each run gets its own Dagger engine, inside its own sandbox (a microVM or equivalent). The sandbox is the trust boundary, so runs in one project cannot reach each other. The engine is stopped while the run waits and its state is saved with the run.
 - A self-hosted remote cache per project, so a new engine starts warm.
   - **To look into: Loom's own remote cache.** Dagger v1 has none that can be self-hosted (read in its source at `fcce0f8`, 2026-11-18). The engine has a client for Dagger Cloud's cache service (`engine/remotecache`), switched on by `_EXPERIMENTAL_DAGGER_REMOTE_CACHE_URL` and a Dagger Cloud engine token. The service is not in the repo. Its protocol is (`engine/remotecache/protocol`), so one route is a Loom service that speaks it. The protocol is experimental and can change with any release. Compare that route with a snapshot of one engine disk per project, from which each run's engine starts. A cold cache costs time, not correctness (`docs/research/dagger-substrate-sandboxing/report-engine-internals.md`).
-- Projects, members and roles. A gate goes to a role.
+- Projects, members and project roles. A gate goes to a project role.
 - Profiles: each person picks which optional gates they answer and which steps they take over, above the minimum the project sets. Gate cards in loom-frontend.
 - loom-frontend shows feedback on the artifact, next to the part it is about.
 - Hearsay records gate verdicts as decisions, supplies context for the next turn, and takes over condensing feedback into recall.
