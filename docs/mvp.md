@@ -193,6 +193,13 @@ Two gaps stay open on purpose. Bad JSON is not tested through the real stub modu
 
 **Done when** both the scripted and the real restart pass.
 
+**What happened.** Both passed.
+
+- **Scripted:** `sh test/restart.sh` passed on 2026-11-25 against the stub module.
+- **Real:** run `r-c77241` on tuning question T3, module digest `78c67de8f5a8`. It stopped at the plan gate on 2026-11-25 at 22:07 UTC, and the Dagger engine was stopped. On 2026-11-26 a new kernel process and a new engine took the run from the store. `loom answer r-c77241 approve` and `loom serve --drain` delivered it at 10:57 UTC: 2,633 words, 105 findings from 5 angles, no failed launch, $6.33 at list prices. The journal is one unbroken history, `seq` 1 to 9: run start, `scope`, the gate answer, `research`, `write`, run end.
+
+With the scored round from step 4, the restart and the closed steps 5 and 7, the MVP is done (2026-11-26).
+
 ### 7. Run the set through the finished kernel (half a day)
 
 Run the ten questions through the finished kernel. This checks that the kernel work in step 5 did not break the workflow. The reports are not judged again, because a second round on the same questions would not be blind (`eval/judging.md`).
