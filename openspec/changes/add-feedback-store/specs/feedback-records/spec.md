@@ -8,7 +8,7 @@ What a feedback record is, how the kernel checks one, how a person writes and li
 
 ### Requirement: A feedback record has one target
 
-A feedback record SHALL point at exactly one target: a part of an artifact, or a gate in a run. A part of an artifact is the whole artifact, a quote from it, or one item and one field of it. The kernel MUST refuse a record whose target it cannot find.
+A feedback record SHALL point at exactly one target: a part of an artifact, or a gate in a run. A part of an artifact is the whole artifact, a quote from it, or one item and one field of it. A record on a gate SHALL be of kind `answer` or `comment`. The kernel MUST refuse a record whose target it cannot find.
 
 #### Scenario: A comment on a quote is accepted
 - **WHEN** a record of kind `comment` names an artifact and a quote that is in the artifact once
@@ -37,6 +37,14 @@ A feedback record SHALL point at exactly one target: a part of an artifact, or a
 #### Scenario: A gate that the run does not have is refused
 - **WHEN** a record names a run and a step that is not a gate of that run
 - **THEN** the record is refused, and the reason names the step
+
+#### Scenario: A comment on a gate is accepted
+- **WHEN** a record of kind `comment` names a run and a gate of that run
+- **THEN** the record is accepted
+
+#### Scenario: A rating on a gate is refused
+- **WHEN** a record of kind `rating` names a run and a gate of that run
+- **THEN** the record is refused, and the reason says that only an answer or a comment targets a gate
 
 ### Requirement: A record states its kind, its author and an optional scope
 
@@ -229,6 +237,10 @@ The kernel MUST NOT change or remove a stored record. `loom` SHALL offer no comm
 #### Scenario: A file that is not in the format is refused
 - **WHEN** a person imports a file that is not JSON, or holds no list of records
 - **THEN** the command fails and stores nothing
+
+#### Scenario: A comment on a gate is imported
+- **WHEN** a person imports a file with a record of kind `comment` on a gate of the run
+- **THEN** the command prints its id, and `loom feedback list <run>` shows the comment on that gate
 
 #### Scenario: A gate answer in a file is refused
 - **WHEN** a person imports a file that holds a record of kind `answer`

@@ -371,6 +371,24 @@ func TestFeedbackImportOfAGateAnswerIsRefused(t *testing.T) {
 	}
 }
 
+// Scenario: A comment on a gate is imported. The run already holds the
+// answer to plan, so the test finds the comment by its id.
+func TestFeedbackImportOfACommentOnAGateIsStored(t *testing.T) {
+	w := newFeedbackWorld(t)
+	file := writeFile(t, `{"records": [
+		{"target": {"run": "`+w.run+`", "step": "plan"}, "kind": "comment", "value": "the plan misses the costs", `+personAuthor+`}
+	]}`)
+	id := recordID(t, loom(t, "feedback", "import", w.run, file))
+	list := loom(t, "feedback", "list", w.run)
+	for _, l := range strings.Split(list, "\n") {
+		if strings.Contains(l, id) {
+			mustContain(t, "the comment line", l, "comment", "gate plan")
+			return
+		}
+	}
+	t.Fatalf("the list does not show the comment %s:\n%s", id, list)
+}
+
 func TestFeedbackIsCheckedByTheTopologyTheRunStartedWith(t *testing.T) {
 	w := newFeedbackWorld(t)
 	// The module no longer declares any rating.
