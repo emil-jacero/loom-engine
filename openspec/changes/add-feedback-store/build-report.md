@@ -223,3 +223,32 @@ The third verify pass of 2026-11-27 left one finding open. The owner asked for a
 
 Project rules: Commit rules, Release rules, Text rules
 Check command: PATH="$PWD/tools/openspec/node_modules/.bin:$PATH" sh scripts/check.sh, passed at f4ba618
+
+## Fix round
+
+Base: main
+
+The fourth verify pass of 2026-11-27 left one finding open: a correction of an undeclared field on an artifact with no items got the reason about the missing items, not the field. Each pass since the second had found a pair of broken rules of this kind.
+
+### Findings
+
+- The spec did not say which reason a record gets when it breaks several rules. Route: Owner. The owner chose to write the order into the spec and to change no code. The new requirement "A record that breaks several rules names the first one" gives the order: kind, author, scope, the form of target, the part that the selector names, then the other rules of the kind. Its scenario "A missing part comes before an undeclared field" is the case of the finding.
+
+### Commits
+
+- 1df3bae test(kernel): cover the reason of a record that breaks two rules
+
+### Questions to the owner
+
+- What should a refusal say when a record breaks more than one rule? Answer: write the order into the spec, and fix no more code.
+
+### Tests
+
+- Guard, with a break check that failed: `TestCheckRecordNamesTheMissingItemBeforeAnUndeclaredField`. It guards "A missing part comes before an undeclared field".
+
+### Checks
+
+- The test command and the check command passed. The round has no code commit, so it has no test lock run.
+
+Project rules: Commit rules, Release rules, Text rules
+Check command: PATH="$PWD/tools/openspec/node_modules/.bin:$PATH" sh scripts/check.sh, passed at the report commit
