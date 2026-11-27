@@ -72,6 +72,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return answer(store, rest, out)
 	case "serve":
 		return serve(ctx, store, runner, artifacts, rest)
+	case "feedback":
+		return feedback(store, rest, out)
 	case "help", "-h", "--help":
 		fmt.Fprint(out, usage)
 		return nil
@@ -253,4 +255,9 @@ func env(name, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// feedback is a compile-only stub: the feedback commands are not written yet.
+func feedback(store *kernel.SQLite, args []string, out io.Writer) error {
+	return errors.New("not implemented")
 }
