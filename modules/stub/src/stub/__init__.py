@@ -34,6 +34,18 @@ TOPOLOGY = {
             "answers": ["approve", "revise"],
             "continue_on": "approve",
             "jumps": [{"on": "revise", "to": "scope"}],
+            # A person answers the plan on the command line, or on a page
+            # that shows plan.md (modules/plannotator).
+            "methods": [
+                {"kind": "command"},
+                {
+                    "kind": "annotate",
+                    "module": "plannotator",
+                    "function": "annotate",
+                    "inputs": ["plan.md"],
+                    "results": {"approve": "approve", "feedback": "revise"},
+                },
+            ],
         },
         {"id": "research", "kind": "agent", "function": "research"},
         {"id": "write", "kind": "agent", "function": "write"},
@@ -44,7 +56,12 @@ TOPOLOGY = {
             "style": "How the report is written and laid out.",
             "coverage": "Which parts of the question the report answers, and which it misses.",
         },
-        "artifacts": {"report.md": {"ratings": {"overall": {"scale": [1, 5], "pass": 4}, "useful": "thumbs"}}},
+        "artifacts": {
+            "report.md": {
+                "ratings": {"overall": {"scale": [1, 5], "pass": 4}, "useful": "thumbs"},
+                "methods": [{"kind": "command"}, {"kind": "annotate", "module": "plannotator", "function": "annotate"}],
+            }
+        },
     },
 }
 
@@ -132,6 +149,18 @@ http.server.ThreadingHTTPServer(("0.0.0.0", 8080), Page).serve_forever()
 """
 
 
+def render_plan(plan: dict) -> str:
+    """Return plan.md: each angle's question, and its reason after it.
+
+    The stub cannot import the research package, so it renders its own.
+    """
+    lines = ["# The plan", ""]
+    for n, angle in enumerate(plan["angles"], 1):
+        question = " ".join(angle["question"].split())  # a heading holds one line
+        lines += [f"## {n}. {question}", "", f"Why: {angle['why']}", ""]
+    return "\n".join(lines)
+
+
 async def read(bundle: File) -> dict:
     return json.loads(await bundle.contents())
 
@@ -145,7 +174,7 @@ class Stub:
 
     @function(cache="never")
     async def scope(self, bundle: File) -> str:
-        """Return a canned plan for the bundle's question."""
+        """Return a canned plan for the bundle's question, and plan.md."""
         b = await read(bundle)
         question = b["input"]["question"]
         if question.startswith("sleep "):
@@ -154,7 +183,8 @@ class Stub:
         answer = b.get("answer") or {}
         if answer.get("answer") == "revise":
             angle["why"] = f"Revised after the comment: {answer.get('comment', '')}"
-        return envelope("scope", {"angles": [angle]})
+        plan = {"angles": [angle]}
+        return envelope("scope", plan, [{"name": "plan.md", "media_type": "text/markdown", "content": render_plan(plan)}])
 
     @function(cache="never")
     async def research(self, bundle: File) -> str:

@@ -28,7 +28,7 @@ type ModuleTypes {
         )
         .withFunction(
           function("scope", typeDef.withKind(TypeDefKind.STRING_KIND))
-            .withDescription("Return a canned plan for the bundle's question.")
+            .withDescription("Return a canned plan for the bundle's question, and plan.md.")
             .withCachePolicy(FunctionCachePolicy.NEVER)
             .withArg("bundle", typeDef.withObject("File"), description: "A file.")
         )

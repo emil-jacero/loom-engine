@@ -52,10 +52,10 @@
 
 ## 8. The workflows declare their methods and deliver the plan
 
-- [ ] 8.1 Add integration tests through `run(ctx, args, out)` on a real SQLite file, with the real modules, for every scenario of "The deep-research workflow declares its methods" and for the scenario "A run of the stub workflow lists its plan". Verify: each test runs on its own with `go test -tags integration ./cmd/loom -run <Name>`.
-- [ ] 8.2 Add a Python test in `modules/research/tests/` for the scenario "The plan of the deep-research workflow names each angle". Verify: the test runs on its own with `python3 -m unittest <module>.<Class>.<test>` from `modules/research/tests`.
-- [ ] 8.3 Make the plan step of `modules/stub` and of `modules/research` deliver `plan.md`, rendered in code from the plan's angles (assumption A1). Verify: the test of 8.2 passes.
-- [ ] 8.4 Declare the methods of the gate `plan` and of `report.md` in the topology of `modules/stub` and of `modules/research`, in the form of assumption A13. Verify: the tests of 8.1 pass.
-- [ ] 8.5 Run `dagger generate -y`. Verify: `sh scripts/check.sh` passes and `git status --short` shows no generated file that is left out.
-- [ ] 8.6 Describe the methods, `loom open`, `loom review` and the open port of a page in `README.md`. Verify: `grep -n "loom open" README.md` prints the new lines.
-- [ ] 8.7 Correct `docs/research/loom-v1/feedback-architecture.md`: a gate has a list of methods in place of one `ui` block, the token is not recorded at the gate, and "agree" is the record kind `accept`. Verify: `grep -n -w "agree" docs/research/loom-v1/feedback-architecture.md` prints nothing, and `sh scripts/test.sh` passes.
+- [x] 8.1 Add integration tests through `run(ctx, args, out)` on a real SQLite file, with the real modules, for every scenario of "The deep-research workflow declares its methods" and for the scenario "A run of the stub workflow lists its plan". Verify: each test runs on its own with `go test -tags integration ./cmd/loom -run <Name>`.
+- [x] 8.2 Add a Python test in `modules/research/tests/` for the scenario "The plan of the deep-research workflow names each angle". Verify: the test runs on its own with `python3 -m unittest <module>.<Class>.<test>` from `modules/research/tests`.
+- [x] 8.3 Make the plan step of `modules/stub` and of `modules/research` deliver `plan.md`, rendered in code from the plan's angles (assumption A1). Verify: the test of 8.2 passes.
+- [x] 8.4 Declare the methods of the gate `plan` and of `report.md` in the topology of `modules/stub` and of `modules/research`, in the form of assumption A13. Verify: the tests of 8.1 pass.
+- [x] 8.5 Run `dagger generate -y`. Verify: `sh scripts/check.sh` passes and `git status --short` shows no generated file that is left out.
+- [x] 8.6 Describe the methods, `loom open`, `loom review` and the open port of a page in `README.md`. Verify: `grep -n "loom open" README.md` prints the new lines.
+- [x] 8.7 Correct `docs/research/loom-v1/feedback-architecture.md`: a gate has a list of methods in place of one `ui` block, the token is not recorded at the gate, and "agree" is the record kind `accept`. Verify: `grep -n -w "agree" docs/research/loom-v1/feedback-architecture.md` prints nothing, and `sh scripts/test.sh` passes.
