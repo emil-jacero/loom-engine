@@ -1,0 +1,113 @@
+package kernel
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+)
+
+// FeedbackRow is a stored feedback record. Run and Step say where the record
+// came from. Digest is the artifact's digest, or empty for a record on a gate.
+// The store sets ID and Time. A caller never does.
+type FeedbackRow struct {
+	ID       string
+	Time     string
+	Run      string
+	Step     string
+	Digest   string
+	Selector json.RawMessage
+	Kind     string
+	Scope    string
+	Value    json.RawMessage
+	Reason   string
+	Repeats  string
+	Author   Author
+}
+
+// RefusedRow is the error of AddFeedback for a row that names no stored
+// record in its repeats field. Index counts from 1.
+type RefusedRow struct {
+	Index int
+	Err   error
+}
+
+func (e *RefusedRow) Error() string { return fmt.Sprintf("record %d: %v", e.Index, e.Err) }
+func (e *RefusedRow) Unwrap() error { return e.Err }
+
+// AddFeedback appends rows in one transaction and returns their ids. It
+// refuses a row whose Repeats names no stored record, and then it stores no
+// row at all. It only inserts: no statement of the kernel updates or deletes
+// a feedback row.
+func (s *SQLite) AddFeedback(rows []FeedbackRow) ([]string, error) {
+	ids := make([]string, 0, len(rows))
+	err := s.tx(func(tx *sql.Tx, now string) error {
+		var last int64
+		if err := tx.QueryRow(`SELECT COALESCE(MAX(seq), 0) FROM feedback`).Scan(&last); err != nil {
+			return err
+		}
+		for i, r := range rows {
+			if r.Repeats != "" {
+				var found int
+				err := tx.QueryRow(`SELECT COUNT(*) FROM feedback WHERE id = ?`, r.Repeats).Scan(&found)
+				if err != nil {
+					return err
+				}
+				if found == 0 {
+					return &RefusedRow{Index: i + 1, Err: fmt.Errorf("repeats %q names no stored record", r.Repeats)}
+				}
+			}
+			author, err := json.Marshal(r.Author)
+			if err != nil {
+				return err
+			}
+			last++
+			id := fmt.Sprintf("f-%d", last)
+			_, err = tx.Exec(`INSERT INTO feedback (seq, id, time, run, step, artifact_digest, selector, kind, scope, value, reason, repeats, author)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				last, id, now, r.Run, r.Step, r.Digest, jsonOrNull(r.Selector), r.Kind, r.Scope,
+				jsonOrNull(r.Value), r.Reason, r.Repeats, string(author))
+			if err != nil {
+				return err
+			}
+			ids = append(ids, id)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return ids, nil
+}
+
+func jsonOrNull(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return "null"
+	}
+	return string(raw)
+}
+
+// Feedback returns the records of a run in the order in which they were stored.
+func (s *SQLite) Feedback(run string) ([]FeedbackRow, error) {
+	rows, err := s.db.Query(`SELECT id, time, run, step, artifact_digest, selector, kind, scope, value, reason, repeats, author
+		FROM feedback WHERE run = ? ORDER BY seq`, run)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []FeedbackRow
+	for rows.Next() {
+		var r FeedbackRow
+		var selector, value, author string
+		err := rows.Scan(&r.ID, &r.Time, &r.Run, &r.Step, &r.Digest, &selector, &r.Kind, &r.Scope,
+			&value, &r.Reason, &r.Repeats, &author)
+		if err != nil {
+			return nil, err
+		}
+		r.Selector, r.Value = json.RawMessage(selector), json.RawMessage(value)
+		if err := json.Unmarshal([]byte(author), &r.Author); err != nil {
+			return nil, fmt.Errorf("feedback %s: author: %w", r.ID, err)
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}

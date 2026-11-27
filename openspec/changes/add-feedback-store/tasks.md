@@ -19,9 +19,9 @@
 
 ## 4. The store and the feedback commands
 
-- [ ] 4.1 Add tests through `run(ctx, args, out)` on a real SQLite file for every scenario of "A person gives feedback on a run's artifact from the command line", "A record keeps where it came from", "Feedback on a delivered run leaves the run delivered", "A record names an earlier record that said the same thing", "A stored record never changes", "A person lists the records of a run", "A file of records is imported as a whole" and "A run is checked by the fields that it started with". Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
-- [ ] 4.2 Add the `feedback` table of assumption A11 to the store, with a write that only appends and a read by run. Verify: `go test ./internal/kernel` passes.
-- [ ] 4.3 Add the commands `loom feedback comment`, `rate`, `correct`, `accept`, `list` and `import` to `cmd/loom`, with the author kind `person`, and add them to the usage text. Verify: the tests of 4.1 pass, and `sh scripts/test.sh` passes.
+- [x] 4.1 Add tests through `run(ctx, args, out)` on a real SQLite file for every scenario of "A person gives feedback on a run's artifact from the command line", "A record keeps where it came from", "Feedback on a delivered run leaves the run delivered", "A record names an earlier record that said the same thing", "A stored record never changes", "A person lists the records of a run", "A file of records is imported as a whole" and "A run is checked by the fields that it started with". Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
+- [x] 4.2 Add the `feedback` table of assumption A11 to the store, with a write that only appends and a read by run. Verify: `go test ./internal/kernel` passes.
+- [x] 4.3 Add the commands `loom feedback comment`, `rate`, `correct`, `accept`, `list` and `import` to `cmd/loom`, with the author kind `person`, and add them to the usage text. Verify: the tests of 4.1 pass, and `sh scripts/test.sh` passes.
 
 ## 5. A gate answer with feedback
 

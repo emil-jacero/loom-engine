@@ -38,6 +38,22 @@ CREATE TABLE IF NOT EXISTS journal (
 	body   TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS journal_run ON journal (run_id, seq);
+CREATE TABLE IF NOT EXISTS feedback (
+	seq             INTEGER PRIMARY KEY,
+	id              TEXT NOT NULL UNIQUE,
+	time            TEXT NOT NULL,
+	run             TEXT NOT NULL,
+	step            TEXT NOT NULL,
+	artifact_digest TEXT NOT NULL,
+	selector        TEXT NOT NULL,
+	kind            TEXT NOT NULL,
+	scope           TEXT NOT NULL,
+	value           TEXT NOT NULL,
+	reason          TEXT NOT NULL,
+	repeats         TEXT NOT NULL,
+	author          TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS feedback_run ON feedback (run, seq);
 `
 
 const runColumns = `id, workflow, module, module_digest, topology, input, state, status, visits, launches`

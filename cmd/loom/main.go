@@ -25,6 +25,13 @@ const usage = `usage:
   loom start <module> "<question>"     start a run and print its id
   loom status [run]                    list the runs, or show one
   loom answer <run> <answer> [--comment "..."]
+  loom feedback comment <run> <artifact> [flags] "<text>"
+  loom feedback rate <run> <artifact> <rating> <value> [flags]
+  loom feedback correct <run> <artifact> [flags] "<new value>"
+  loom feedback accept <run> <artifact> [flags]
+  loom feedback list <run>             list the records of a run
+  loom feedback import <run> <file>    store a file of records, all or none
+` + feedbackFlagsUsage + `
   loom serve [--drain] [--poll 1s] [--timeout 30m]
 
 environment:
@@ -255,9 +262,4 @@ func env(name, fallback string) string {
 		return v
 	}
 	return fallback
-}
-
-// feedback is a compile-only stub: the feedback commands are not written yet.
-func feedback(store *kernel.SQLite, args []string, out io.Writer) error {
-	return errors.New("not implemented")
 }
