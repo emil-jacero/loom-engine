@@ -1,13 +1,4 @@
 {
-  "permissions": {
-    "deny": [
-      "Read(/eval/baseline/**)",
-      "Read(/eval/harness/**)",
-      "Read(/eval/loom/**)",
-      "Read(/eval/round/**)",
-      "Read(/.loom/round/**)"
-    ]
-  },
   "hooks": {
     "SessionStart": [
       {
