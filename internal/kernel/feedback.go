@@ -92,6 +92,17 @@ func CheckRecord(topo Topology, artifact []byte, rec FeedbackRecord) error {
 	if rec.Kind == FeedbackAnswer {
 		return fmt.Errorf("feedback record: kind %q targets a gate, not an artifact", FeedbackAnswer)
 	}
+	// A rating and an accept target the whole artifact. Their kind is checked
+	// before the selector, so that a selector on them is refused for its kind
+	// and not for a part that the artifact lacks.
+	if t.Selector != nil {
+		switch rec.Kind {
+		case FeedbackRating:
+			return fmt.Errorf("feedback record: a rating targets the whole artifact")
+		case FeedbackAccept:
+			return fmt.Errorf("feedback record: an accept targets the whole artifact, not a part of it")
+		}
+	}
 	decl := topo.Feedback.Artifacts[t.Artifact]
 	if err := checkSelector(decl, artifact, t); err != nil {
 		return err
@@ -260,9 +271,6 @@ func checkComment(rec FeedbackRecord) error {
 }
 
 func checkRating(decl FeedbackArtifact, rec FeedbackRecord) error {
-	if rec.Target.Selector != nil {
-		return fmt.Errorf("feedback record: a rating targets the whole artifact")
-	}
 	var v struct {
 		Rating string          `json:"rating"`
 		Value  json.RawMessage `json:"value"`
@@ -332,9 +340,6 @@ func isNull(raw json.RawMessage) bool {
 }
 
 func checkAccept(rec FeedbackRecord) error {
-	if rec.Target.Selector != nil {
-		return fmt.Errorf("feedback record: an accept targets the whole artifact, not a part of it")
-	}
 	if !isNull(rec.Value) {
 		return fmt.Errorf("feedback record: an accept carries no value")
 	}
