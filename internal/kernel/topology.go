@@ -7,6 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
 )
 
 // Step kinds.
@@ -20,31 +23,145 @@ type Topology struct {
 	Name  string `json:"name"`
 	Steps []Step `json:"steps"`
 
-	// Feedback is a compile-only stub for the tests of slice S2.
-	Feedback Feedback `json:"-"`
+	// Feedback declares what a person can rate and correct. It is optional.
+	// ParseTopology checks it.
+	Feedback Feedback `json:"feedback,omitzero"`
 }
 
-// Feedback, Artifact, Rating and Items are compile-only stubs (design A2).
+// Feedback is the optional block of a topology that declares feedback fields.
 type Feedback struct {
-	Scopes    map[string]string
-	Artifacts map[string]FeedbackArtifact
+	// Scopes maps each scope name to its description.
+	Scopes map[string]string `json:"scopes,omitempty"`
+	// Artifacts maps an artifact name to what a person can rate and correct on it.
+	Artifacts map[string]FeedbackArtifact `json:"artifacts,omitempty"`
 }
 
+// FeedbackArtifact declares the ratings and the correctable items of one artifact.
 type FeedbackArtifact struct {
-	Ratings map[string]Rating
-	Items   Items
+	Ratings map[string]Rating `json:"ratings,omitempty"`
+	Items   Items             `json:"items,omitzero"`
 }
 
+// UnmarshalJSON reads the artifact and names the rating that it cannot read.
+func (a *FeedbackArtifact) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Ratings map[string]json.RawMessage `json:"ratings"`
+		Items   Items                      `json:"items"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	a.Items = raw.Items
+	a.Ratings = nil
+	if len(raw.Ratings) > 0 {
+		a.Ratings = make(map[string]Rating, len(raw.Ratings))
+	}
+	for _, name := range slices.Sorted(maps.Keys(raw.Ratings)) {
+		msg := raw.Ratings[name]
+		var r Rating
+		if err := json.Unmarshal(msg, &r); err != nil {
+			return fmt.Errorf("rating %q: %w", name, err)
+		}
+		a.Ratings[name] = r
+	}
+	return nil
+}
+
+// Rating is a declared rating. It is either a scale with a pass mark, or
+// thumbs. In JSON it is {"scale":[lo,hi],"pass":n} or the string "thumbs".
 type Rating struct {
 	Scale  [2]int
 	Pass   int
 	Thumbs bool
 }
 
+type ratingJSON struct {
+	Scale *[2]int `json:"scale"`
+	Pass  *int    `json:"pass"`
+}
+
+// UnmarshalJSON reads the two forms of a rating and refuses any other.
+func (r *Rating) UnmarshalJSON(data []byte) error {
+	var word string
+	if json.Unmarshal(data, &word) == nil {
+		if word != "thumbs" {
+			return fmt.Errorf("%q is neither a scale with a pass mark nor \"thumbs\"", word)
+		}
+		*r = Rating{Thumbs: true}
+		return nil
+	}
+	var raw struct {
+		Scale []int `json:"scale"`
+		Pass  *int  `json:"pass"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return errors.New("is neither a scale with a pass mark nor \"thumbs\"")
+	}
+	if raw.Scale == nil || raw.Pass == nil {
+		return errors.New("needs both a scale and a pass mark")
+	}
+	if len(raw.Scale) != 2 {
+		return fmt.Errorf("has a scale of %d numbers, and a scale is [low, high]", len(raw.Scale))
+	}
+	*r = Rating{Scale: [2]int{raw.Scale[0], raw.Scale[1]}, Pass: *raw.Pass}
+	return nil
+}
+
+// MarshalJSON writes a rating in the form that UnmarshalJSON reads.
+func (r Rating) MarshalJSON() ([]byte, error) {
+	if r.Thumbs {
+		return json.Marshal("thumbs")
+	}
+	return json.Marshal(ratingJSON{Scale: &r.Scale, Pass: &r.Pass})
+}
+
+// Items says where the items of a JSON artifact are, which field names one,
+// and which fields a person can correct, each with its allowed values.
 type Items struct {
-	Path   string
-	Key    string
-	Fields map[string][]string
+	Path   string              `json:"path,omitempty"`
+	Key    string              `json:"key,omitempty"`
+	Fields map[string][]string `json:"fields,omitempty"`
+}
+
+func (it Items) declared() bool {
+	return it.Path != "" || it.Key != "" || len(it.Fields) > 0
+}
+
+// check refuses a feedback block that is not well formed. It names the part.
+func (f Feedback) check() error {
+	for _, name := range slices.Sorted(maps.Keys(f.Scopes)) {
+		if strings.TrimSpace(f.Scopes[name]) == "" {
+			return fmt.Errorf("topology: feedback scope %q has no description", name)
+		}
+	}
+	for _, art := range slices.Sorted(maps.Keys(f.Artifacts)) {
+		a := f.Artifacts[art]
+		for _, name := range slices.Sorted(maps.Keys(a.Ratings)) {
+			r := a.Ratings[name]
+			if r.Thumbs {
+				continue
+			}
+			lo, hi := r.Scale[0], r.Scale[1]
+			if lo >= hi {
+				return fmt.Errorf("topology: feedback rating %q of %q has an empty scale %d to %d", name, art, lo, hi)
+			}
+			if r.Pass < lo || r.Pass > hi {
+				return fmt.Errorf("topology: feedback rating %q of %q has pass mark %d outside its scale %d to %d", name, art, r.Pass, lo, hi)
+			}
+		}
+		if !a.Items.declared() {
+			continue
+		}
+		if a.Items.Path == "" || a.Items.Key == "" {
+			return fmt.Errorf("topology: feedback items of %q need a path and a key", art)
+		}
+		for _, field := range slices.Sorted(maps.Keys(a.Items.Fields)) {
+			if len(a.Items.Fields[field]) == 0 {
+				return fmt.Errorf("topology: feedback field %q of %q has no allowed value", field, art)
+			}
+		}
+	}
+	return nil
 }
 
 // Step is one state of a run. An agent step is launched. A gate waits for an
@@ -72,8 +189,9 @@ type Jump struct {
 	To string `json:"to"`
 }
 
-// ParseTopology reads the JSON a module's workflow() returns. It does not
-// check jump targets or answers. That check is deferred (docs/mvp.md,
+// ParseTopology reads the JSON a module's workflow() returns. It refuses a
+// feedback block that is not well formed. It does not check jump targets or
+// answers. That check is deferred (docs/mvp.md,
 // "Known weak spots").
 func ParseTopology(data []byte) (Topology, error) {
 	var t Topology
@@ -85,6 +203,9 @@ func ParseTopology(data []byte) (Topology, error) {
 	}
 	if len(t.Steps) == 0 {
 		return Topology{}, errors.New("topology: no steps")
+	}
+	if err := t.Feedback.check(); err != nil {
+		return Topology{}, err
 	}
 	return t, nil
 }

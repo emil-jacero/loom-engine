@@ -9,8 +9,8 @@
 
 ## 2. The topology takes a feedback block
 
-- [ ] 2.1 Add tests of `ParseTopology` for the scenarios "A well-formed block starts a run", "A scope with no description is refused", "A pass mark outside its scale is refused", "A rating that is neither a scale nor thumbs is refused", "A correctable field with no allowed value is refused" and "A topology with no block still starts". Verify: each test runs on its own with `go test ./internal/kernel -run <Name>`.
-- [ ] 2.2 Add the `feedback` block to the topology types, and its check to `ParseTopology`, in the form of assumption A2 in `design.md`. Verify: the tests of 2.1 pass, and `go test ./internal/kernel` passes.
+- [x] 2.1 Add tests of `ParseTopology` for the scenarios "A well-formed block starts a run", "A scope with no description is refused", "A pass mark outside its scale is refused", "A rating that is neither a scale nor thumbs is refused", "A correctable field with no allowed value is refused" and "A topology with no block still starts". Verify: each test runs on its own with `go test ./internal/kernel -run <Name>`.
+- [x] 2.2 Add the `feedback` block to the topology types, and its check to `ParseTopology`, in the form of assumption A2 in `design.md`. Verify: the tests of 2.1 pass, and `go test ./internal/kernel` passes.
 
 ## 3. The record check
 
