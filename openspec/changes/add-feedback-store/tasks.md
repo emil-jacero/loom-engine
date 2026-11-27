@@ -32,8 +32,8 @@
 
 ## 6. The workflows declare their fields
 
-- [ ] 6.1 Add integration tests through `run(ctx, args, out)` on a real SQLite file, with the real modules, for every scenario of "A person sees the feedback fields of a run" and "The deep-research workflow declares its feedback fields". A test only starts a run and never serves it, so it calls no model. Verify: each test runs on its own with `go test -tags integration ./cmd/loom -run <Name>`.
-- [ ] 6.2 Add the command `loom feedback fields <run>` and add it to the usage text. Verify: `go test ./cmd/loom` passes.
-- [ ] 6.3 Declare the `feedback` block of assumption A8 in the topology of `modules/stub` and of `modules/research`. Verify: the tests of 6.1 pass.
-- [ ] 6.4 Run `dagger generate -y`. Verify: `sh scripts/check.sh` passes and `git status --short` shows no generated file that is left out.
-- [ ] 6.5 Describe the `loom feedback` commands and the `--feedback` flag of `loom answer` in `README.md`. Verify: `grep -n "loom feedback" README.md` prints the new lines, and `sh scripts/test.sh` passes.
+- [x] 6.1 Add integration tests through `run(ctx, args, out)` on a real SQLite file, with the real modules, for every scenario of "A person sees the feedback fields of a run" and "The deep-research workflow declares its feedback fields". A test only starts a run and never serves it, so it calls no model. Verify: each test runs on its own with `go test -tags integration ./cmd/loom -run <Name>`.
+- [x] 6.2 Add the command `loom feedback fields <run>` and add it to the usage text. Verify: `go test ./cmd/loom` passes.
+- [x] 6.3 Declare the `feedback` block of assumption A8 in the topology of `modules/stub` and of `modules/research`. Verify: the tests of 6.1 pass.
+- [x] 6.4 Run `dagger generate -y`. Verify: `sh scripts/check.sh` passes and `git status --short` shows no generated file that is left out.
+- [x] 6.5 Describe the `loom feedback` commands and the `--feedback` flag of `loom answer` in `README.md`. Verify: `grep -n "loom feedback" README.md` prints the new lines, and `sh scripts/test.sh` passes.

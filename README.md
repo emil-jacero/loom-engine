@@ -18,6 +18,19 @@ The store and the artifacts are in `.loom/` (`LOOM_HOME`). `modules/stub` is the
 
 `modules/research` is the real workflow, started with `./loom start research "<question>"`. Its `scope` step calls a model. `research` and `write` are still canned (MVP step 4).
 
+## Feedback
+
+A person can leave feedback on a run. Loom stores each record with the run (ADR 0008).
+
+- `loom feedback comment <run> <artifact> "<text>"` stores a comment.
+- `loom feedback rate <run> <artifact> <rating> <value>` stores a rating.
+- `loom feedback correct <run> <artifact> "<new value>"` stores a correction.
+- `loom feedback accept <run> <artifact>` stores an accept.
+- `loom feedback list <run>` lists the records of a run.
+- `loom feedback import <run> <file>` stores a file of records. Loom stores all of them or none.
+- `loom feedback fields <run>` lists the scopes, ratings and correctable fields that the workflow declares.
+- `loom answer <run> <answer> --feedback <file>` saves a gate answer and the records of the file together.
+
 ## Model calls
 
 `loom serve` runs a proxy between the Dagger engine and the Anthropic API (ADR 0007). It takes Dagger's own tools out of every model call, except the ones a step's topology names in `builtin_tools`.

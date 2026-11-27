@@ -22,6 +22,7 @@ const feedbackUsage = `usage:
   loom feedback accept <run> <artifact> [flags]
   loom feedback list <run>
   loom feedback import <run> <file>
+  loom feedback fields <run>
 ` + feedbackFlagsUsage
 
 // feedbackFlagsUsage names the flags of the four commands that store one

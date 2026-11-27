@@ -31,6 +31,7 @@ const usage = `usage:
   loom feedback accept <run> <artifact> [flags]
   loom feedback list <run>             list the records of a run
   loom feedback import <run> <file>    store a file of records, all or none
+  loom feedback fields <run>           list the fields the workflow declares
 ` + feedbackFlagsUsage + `
   loom serve [--drain] [--poll 1s] [--timeout 30m]
 

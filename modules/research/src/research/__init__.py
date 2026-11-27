@@ -45,6 +45,14 @@ TOPOLOGY = {
         {"id": "research", "kind": "agent", "function": "research", "secrets": {"search_key": "BRAVE_API_KEY"}},
         {"id": "write", "kind": "agent", "function": "write"},
     ],
+    "feedback": {
+        "scopes": {
+            "sources": "Which sources the report uses, and how it cites them.",
+            "style": "How the report is written and laid out.",
+            "coverage": "Which parts of the question the report answers, and which it misses.",
+        },
+        "artifacts": {"report.md": {"ratings": {"overall": {"scale": [1, 5], "pass": 4}, "useful": "thumbs"}}},
+    },
 }
 
 
