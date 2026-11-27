@@ -195,6 +195,19 @@ func TestCheckRecordTakesAnAllowedValueForADeclaredField(t *testing.T) {
 	accepted(t, dataJSON, `{"target":{"artifact":"data.json","selector":{"item":"CVE-2026-1234","field":"severity"}},"kind":"correction","value":"MEDIUM","reason":"vendor lowered it",`+person+`}`)
 }
 
+// Scenario: A declared field takes an allowed value. The item's key is a
+// JSON number, and the selector names it as the digits the artifact holds.
+// A large number must still be found: the kernel refuses only a target it
+// cannot find.
+func TestCheckRecordFindsAnItemWhoseKeyIsALargeNumber(t *testing.T) {
+	accepted(t, `{"advisories":[{"id":12345678,"severity":"HIGH"}]}`, `{"target":{"artifact":"data.json","selector":{"item":"12345678","field":"severity"}},"kind":"correction","value":"MEDIUM","reason":"vendor lowered it",`+person+`}`)
+}
+
+// Guard: an item whose key is a small JSON number is found.
+func TestCheckRecordFindsAnItemWhoseKeyIsASmallNumber(t *testing.T) {
+	accepted(t, `{"advisories":[{"id":42,"severity":"HIGH"}]}`, `{"target":{"artifact":"data.json","selector":{"item":"42","field":"severity"}},"kind":"correction","value":"MEDIUM","reason":"vendor lowered it",`+person+`}`)
+}
+
 func TestCheckRecordRefusesAValueThatIsNotAllowed(t *testing.T) {
 	refusedWith(t, dataJSON, `{"target":{"artifact":"data.json","selector":{"item":"CVE-2026-1234","field":"severity"}},"kind":"correction","value":"SEVERE","reason":"r",`+person+`}`, "LOW", "MEDIUM", "HIGH", "CRITICAL")
 }
