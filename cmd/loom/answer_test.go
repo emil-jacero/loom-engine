@@ -204,3 +204,21 @@ func TestAnswerWithARecordThatRepeatsAnUnknownIdSavesNothing(t *testing.T) {
 		{"target": {"artifact": "report.md"}, "kind": "comment", "value": "fine", "repeats": "f-999", `+personAuthor+`}
 	]}`, "f-999")
 }
+
+// Scenario: A gate answer in the file is refused. The record answers the
+// gate at which the run waits, with an answer that the gate declares, so
+// only its kind is wrong.
+func TestAnswerWithAGateAnswerInTheFileSavesNothing(t *testing.T) {
+	w := newGateWorld(t)
+	before := loom(t, "feedback", "list", w.run)
+	file := writeFile(t, `{"records": [
+		{"target": {"artifact": "report.md"}, "kind": "comment", "value": "fine", `+personAuthor+`},
+		{"target": {"run": "`+w.run+`", "step": "review"}, "kind": "answer", "value": "approve", `+personAuthor+`}
+	]}`)
+	got := loomFails(t, "answer", w.run, "revise", "--feedback", file)
+	mustContain(t, "the error", got, "loom answer")
+	w.stillWaits(t)
+	if after := loom(t, "feedback", "list", w.run); after != before {
+		t.Errorf("a refused answer changed the list:\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+}

@@ -64,7 +64,7 @@ A record SHALL have one of the kinds `comment`, `rating`, `correction`, `accept`
 
 ### Requirement: A rating follows its declaration
 
-A record of kind `rating` SHALL name a rating that the run's topology declares for the artifact, with a value on its scale, or `up` or `down` for a thumbs rating.
+A record of kind `rating` SHALL target the whole of an artifact. It SHALL name a rating that the run's topology declares for the artifact, with a value on its scale, or `up` or `down` for a thumbs rating.
 
 #### Scenario: A rating on its scale is accepted
 - **WHEN** a record rates `overall` as 4, and the topology declares `overall` from 1 to 5 with pass mark 4
@@ -77,6 +77,10 @@ A record of kind `rating` SHALL name a rating that the run's topology declares f
 #### Scenario: A rating that is not declared is refused
 - **WHEN** a record rates `clarity`, and the topology declares no such rating for the artifact
 - **THEN** the record is refused, and the reason names the rating
+
+#### Scenario: A rating on a part of an artifact is refused
+- **WHEN** a record rates `overall` as 4 with a quote selector
+- **THEN** the record is refused, and the reason says that a rating targets the whole artifact
 
 ### Requirement: Accepting an artifact needs no declaration
 
@@ -212,7 +216,7 @@ The kernel MUST NOT change or remove a stored record. `loom` SHALL offer no comm
 
 ### Requirement: A file of records is imported as a whole
 
-`loom feedback import <run> <file>` SHALL read a JSON file that holds a list of records in the record format, check every record, and store all of them or none. A target in the file names an artifact by its digest, or by its name in the run.
+`loom feedback import <run> <file>` SHALL read a JSON file that holds a list of records in the record format, check every record, and store all of them or none. A target in the file names an artifact by its digest, or by its name in the run. A file MUST NOT hold a record of kind `answer`: only `loom answer` records a gate answer.
 
 #### Scenario: A file of valid records is stored
 - **WHEN** a person imports a file with three valid records on the run's report
@@ -225,3 +229,7 @@ The kernel MUST NOT change or remove a stored record. `loom` SHALL offer no comm
 #### Scenario: A file that is not in the format is refused
 - **WHEN** a person imports a file that is not JSON, or holds no list of records
 - **THEN** the command fails and stores nothing
+
+#### Scenario: A gate answer in a file is refused
+- **WHEN** a person imports a file that holds a record of kind `answer`
+- **THEN** the command fails, says that an answer is given with `loom answer`, and `loom feedback list <run>` shows no new record

@@ -355,6 +355,22 @@ func TestFeedbackImportOfAFileWithNoListOfRecordsIsRefused(t *testing.T) {
 	refusedImportLeavesTheList(t, `{"something": "else"}`)
 }
 
+// Scenario: A gate answer in a file is refused. The file holds a valid
+// accept first, so a partial import would show in the list.
+func TestFeedbackImportOfAGateAnswerIsRefused(t *testing.T) {
+	w := newFeedbackWorld(t)
+	before := loom(t, "feedback", "list", w.run)
+	file := writeFile(t, `{"records": [
+		{"target": {"artifact": "report.md"}, "kind": "accept", `+personAuthor+`},
+		{"target": {"run": "`+w.run+`", "step": "plan"}, "kind": "answer", "value": "approve", `+personAuthor+`}
+	]}`)
+	got := loomFails(t, "feedback", "import", w.run, file)
+	mustContain(t, "the error", got, "loom answer")
+	if after := loom(t, "feedback", "list", w.run); after != before {
+		t.Errorf("a refused import changed the list:\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+}
+
 func TestFeedbackIsCheckedByTheTopologyTheRunStartedWith(t *testing.T) {
 	w := newFeedbackWorld(t)
 	// The module no longer declares any rating.

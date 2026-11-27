@@ -36,7 +36,7 @@ Every accepted gate answer SHALL also be stored as a feedback record of kind `an
 
 ### Requirement: A gate answer takes a file of feedback records
 
-`loom answer <run> <answer> --feedback <file>` SHALL read a file of records in the record format, check every record, and save the answer and all records together. When one record is refused, the kernel MUST save nothing, and the run MUST still wait at the gate.
+`loom answer <run> <answer> --feedback <file>` SHALL read a file of records in the record format, check every record, and save the answer and all records together. When one record is refused, the kernel MUST save nothing, and the run MUST still wait at the gate. The file MUST NOT hold a record of kind `answer`.
 
 #### Scenario: An answer and its records are saved together
 - **WHEN** a person answers `revise` with a file of two valid comments on the artifact that the gate shows
@@ -45,6 +45,10 @@ Every accepted gate answer SHALL also be stored as a feedback record of kind `an
 #### Scenario: A refused record saves nothing
 - **WHEN** a person answers `revise` with a file whose second record names a quote that is not in the artifact
 - **THEN** the command fails, says which record was refused and why, the run still waits at the gate, and `loom feedback list <run>` shows no new record
+
+#### Scenario: A gate answer in the file is refused
+- **WHEN** a person answers `revise` with a file that holds a record of kind `answer`
+- **THEN** the command fails, says that an answer is given with `loom answer`, and the run still waits at the gate
 
 #### Scenario: A stop halfway leaves both or neither
 - **WHEN** the kernel stops while it saves an answer with its records, and is started again

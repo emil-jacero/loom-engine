@@ -124,6 +124,24 @@ func TestCheckRecordRefusesAnAcceptOnAPartOfAnArtifact(t *testing.T) {
 	refusedWith(t, reportText, `{"target":{"artifact":"report.md","selector":{"quote":"gamma"}},"kind":"accept",`+person+`}`, "whole")
 }
 
+// The reason is about the whole artifact even when the quote is not there:
+// the kind refuses a part before the part is looked up.
+func TestCheckRecordRefusesAnAcceptOnAQuoteThatIsNotInTheArtifact(t *testing.T) {
+	refusedWith(t, reportText, `{"target":{"artifact":"report.md","selector":{"quote":"omega"}},"kind":"accept",`+person+`}`, "accept", "whole artifact")
+}
+
+func TestCheckRecordRefusesAnAcceptOnAnItemOfAnArtifactWithNoItems(t *testing.T) {
+	refusedWith(t, reportText, `{"target":{"artifact":"report.md","selector":{"item":"CVE-2026-1234","field":"severity"}},"kind":"accept",`+person+`}`, "accept", "whole artifact")
+}
+
+func TestCheckRecordRefusesARatingOnAQuoteOfAnArtifact(t *testing.T) {
+	refusedWith(t, reportText, `{"target":{"artifact":"report.md","selector":{"quote":"gamma"}},"kind":"rating","value":{"rating":"overall","value":4},`+person+`}`, "rating", "whole artifact")
+}
+
+func TestCheckRecordRefusesARatingOnAQuoteThatIsNotInTheArtifact(t *testing.T) {
+	refusedWith(t, reportText, `{"target":{"artifact":"report.md","selector":{"quote":"omega"}},"kind":"rating","value":{"rating":"overall","value":4},`+person+`}`, "rating", "whole artifact")
+}
+
 func TestCheckRecordRefusesAnAcceptWithAValue(t *testing.T) {
 	refusedWith(t, reportText, `{"target":{"artifact":"report.md"},"kind":"accept","value":"yes",`+person+`}`, "value")
 }
