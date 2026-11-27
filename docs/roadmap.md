@@ -50,7 +50,7 @@ Shows that the kernel is general.
 
 Two measurements are taken as well. Neither has to come out one way, but both have to exist:
 
-1. **Cost:** one routine step of a recorded run is forked onto a small open model, and its results are scored blind against the original. This is the first test of problem 6.
+1. **Cost:** one routine step of a recorded run is forked onto a small open model, and its results are scored blind against the original. This is the first test of the problem "Every step pays frontier prices".
 2. **Agent loop:** the software factory's builder role, on Dagger's agent loop, and a coding-agent harness (Claude Code or Codex) fix the same seeded bug. People will compare the software factory with those harnesses. What follows from the result is in `docs/research/loom-v1/runners.md`.
 
 ## 4. Teams
@@ -61,7 +61,7 @@ Shows that several people can work in one project.
 - Each run gets its own Dagger engine, inside its own sandbox (a microVM or equivalent). The sandbox is the trust boundary, so runs in one project cannot reach each other. The engine is stopped while the run waits and its state is saved with the run.
 - A self-hosted remote cache per project, so a new engine starts warm.
   - **To look into: Loom's own remote cache.** Dagger v1 has none that can be self-hosted (read in its source at `fcce0f8`, 2026-11-18). The engine has a client for Dagger Cloud's cache service (`engine/remotecache`), switched on by `_EXPERIMENTAL_DAGGER_REMOTE_CACHE_URL` and a Dagger Cloud engine token. The service is not in the repo. Its protocol is (`engine/remotecache/protocol`), so one route is a Loom service that speaks it. The protocol is experimental and can change with any release. Compare that route with a snapshot of one engine disk per project, from which each run's engine starts. A cold cache costs time, not correctness (`docs/research/dagger-substrate-sandboxing/report-engine-internals.md`).
-- Projects, members and roles. A gate goes to a role.
+- Projects, members and project roles. A gate goes to a project role.
 - Profiles: each person picks which optional gates they answer and which steps they take over, above the minimum the project sets. Gate cards in loom-frontend.
 - loom-frontend shows feedback on the artifact, next to the part it is about.
 - Hearsay records gate verdicts as decisions, supplies context for the next turn, and takes over condensing feedback into recall.
