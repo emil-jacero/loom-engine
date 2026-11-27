@@ -44,40 +44,26 @@ func open(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, args 
 		return fmt.Errorf("the page of gate %s: %w", step.ID, err)
 	}
 
-	page, err := runner.OpenPage(ctx, kernel.PageRequest{
-		Module: module, Function: method.Function,
-		Artifact: fr.artifacts.Path(shown.ref.Digest), Name: shown.ref.Name,
-	})
+	left := fmt.Sprintf("no answer was given, and run %s still waits at %s", r.ID, r.State)
+	page, err := startPage(ctx, runner, fr, method, module, shown, out)
 	if err != nil {
-		return interrupted(ctx, r, err)
+		return interrupted(ctx, err, left)
 	}
 	defer page.Close()
-	fmt.Fprintf(out, "page: http://%s\n", page.Addr)
 
-	res, err := page.Result(ctx)
+	res, rows, err := fr.waitPage(ctx, page, shown)
 	if err != nil {
-		return interrupted(ctx, r, err)
+		if ctx.Err() != nil {
+			return interrupted(ctx, err, left)
+		}
+		return fmt.Errorf("%w; run %s still waits at %s", err, r.ID, r.State)
 	}
-	var answer string
-	switch res.Result {
-	case kernel.PageApprove, kernel.PageFeedback:
-		answer = method.Results[res.Result]
-	case kernel.PageNone:
+	if res.Result == kernel.PageNone {
 		page.Close()
 		fmt.Fprintf(out, "no answer was given: run %s still waits at %s\n", r.ID, r.State)
 		return nil
-	default:
-		return fmt.Errorf("the page handed in the unknown result %q (results: %s, %s, %s); run %s still waits at %s",
-			res.Result, kernel.PageApprove, kernel.PageFeedback, kernel.PageNone, r.ID, r.State)
 	}
-	rows := make([]kernel.FeedbackRow, 0, len(res.Records))
-	for i, raw := range res.Records {
-		row, err := fr.pageRow(shown, raw)
-		if err != nil {
-			return fmt.Errorf("the page's result: record %d: %w; nothing is saved", i+1, err)
-		}
-		rows = append(rows, row)
-	}
+	answer := method.Results[res.Result]
 	ids, err := store.AnswerFromPage(r.ID, answer, res.Comment, rows...)
 	if err != nil {
 		var refused *kernel.RefusedRow
@@ -109,10 +95,56 @@ func firstPage(methods []kernel.Method) (kernel.Method, bool) {
 	return kernel.Method{}, false
 }
 
-// interrupted says that an interrupted command stored nothing.
-func interrupted(ctx context.Context, r kernel.Run, err error) error {
+// startPage starts the page of a method on the artifact shown, from the
+// module's folder, and prints the page's address. The caller closes the
+// page.
+func startPage(ctx context.Context, runner kernel.Dagger, fr feedbackRun, method kernel.Method,
+	module string, shown deliveredArtifact, out io.Writer) (*kernel.Page, error) {
+	page, err := runner.OpenPage(ctx, kernel.PageRequest{
+		Module: module, Function: method.Function,
+		Artifact: fr.artifacts.Path(shown.ref.Digest), Name: shown.ref.Name,
+	})
+	if err != nil {
+		return nil, err
+	}
+	fmt.Fprintf(out, "page: http://%s\n", page.Addr)
+	return page, nil
+}
+
+// waitPage waits for the one result of a page and checks it. An approve
+// and a feedback come back with the rows of their records, each checked
+// by pageRow. A none comes back with no rows. An unknown result, and a
+// result with a refused record, give an error, and nothing of the result
+// is to be saved.
+func (fr feedbackRun) waitPage(ctx context.Context, page *kernel.Page, shown deliveredArtifact) (kernel.PageResult, []kernel.FeedbackRow, error) {
+	res, err := page.Result(ctx)
+	if err != nil {
+		return res, nil, err
+	}
+	switch res.Result {
+	case kernel.PageApprove, kernel.PageFeedback:
+	case kernel.PageNone:
+		return res, nil, nil
+	default:
+		return res, nil, fmt.Errorf("the page handed in the unknown result %q (results: %s, %s, %s); nothing is saved",
+			res.Result, kernel.PageApprove, kernel.PageFeedback, kernel.PageNone)
+	}
+	rows := make([]kernel.FeedbackRow, 0, len(res.Records))
+	for i, raw := range res.Records {
+		row, err := fr.pageRow(shown, raw)
+		if err != nil {
+			return res, nil, fmt.Errorf("the page's result: record %d: %w; nothing is saved", i+1, err)
+		}
+		rows = append(rows, row)
+	}
+	return res, rows, nil
+}
+
+// interrupted turns the error of an interrupted command into one that says
+// what is left: nothing was stored.
+func interrupted(ctx context.Context, err error, left string) error {
 	if ctx.Err() != nil {
-		return fmt.Errorf("interrupted: no answer was given, and run %s still waits at %s", r.ID, r.State)
+		return fmt.Errorf("interrupted: %s", left)
 	}
 	return err
 }

@@ -27,6 +27,8 @@ const usage = `usage:
   loom answer <run> <answer> [--comment "..."] [--feedback <file>]
   loom open <run>                      open the page of a waiting gate, and
                                        save the answer it hands in
+  loom review <run> <artifact>         open the page of an artifact, and
+                                       store the feedback it hands in
   loom feedback comment <run> <artifact> [flags] "<text>"
   loom feedback rate <run> <artifact> <rating> <value> [flags]
   loom feedback correct <run> <artifact> [flags] "<new value>"
@@ -82,6 +84,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return answer(store, rest, out)
 	case "open":
 		return open(ctx, store, runner, rest, out)
+	case "review":
+		return review(ctx, store, runner, rest, out)
 	case "serve":
 		return serve(ctx, store, runner, artifacts, rest)
 	case "feedback":

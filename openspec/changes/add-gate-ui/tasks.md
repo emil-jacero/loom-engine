@@ -30,8 +30,8 @@
 
 ## 5. A person reviews an artifact of a run on a page
 
-- [ ] 5.1 Add tests through `run(ctx, args, out)` on a real SQLite file, with a fake page, for every scenario of "A person reviews an artifact of a run on a page". Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
-- [ ] 5.2 Add the command `loom review <run> <artifact>` to `cmd/loom`, and add it to the usage text. It stores the records with one append, and it changes neither the run nor its journal (assumption A9). Verify: the tests of 5.1 pass, and `sh scripts/test.sh` passes.
+- [x] 5.1 Add tests through `run(ctx, args, out)` on a real SQLite file, with a fake page, for every scenario of "A person reviews an artifact of a run on a page". Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
+- [x] 5.2 Add the command `loom review <run> <artifact>` to `cmd/loom`, and add it to the usage text. It stores the records with one append, and it changes neither the run nor its journal (assumption A9). Verify: the tests of 5.1 pass, and `sh scripts/test.sh` passes.
 
 ## 6. The Plannotator module
 
