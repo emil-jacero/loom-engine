@@ -14,8 +14,8 @@
 
 ## 3. The record check
 
-- [ ] 3.1 Add tests of the record check for every scenario of "A feedback record has one target", "A record states its kind, its author and an optional scope", "A rating follows its declaration", "Accepting an artifact needs no declaration", "Disagreeing takes a reason" and "A correction names what it corrects". One test uses a toy topology that declares `items`. Verify: each test runs on its own with `go test ./internal/kernel -run <Name>`.
-- [ ] 3.2 Add the record type in the format of assumption A1, and the check as a pure function that takes a topology, an artifact's bytes and one record. Verify: the tests of 3.1 pass, and `go test ./internal/kernel` passes.
+- [x] 3.1 Add tests of the record check for every scenario of "A feedback record has one target", "A record states its kind, its author and an optional scope", "A rating follows its declaration", "Accepting an artifact needs no declaration", "Disagreeing takes a reason" and "A correction names what it corrects". One test uses a toy topology that declares `items`. Verify: each test runs on its own with `go test ./internal/kernel -run <Name>`.
+- [x] 3.2 Add the record type in the format of assumption A1, and the check as a pure function that takes a topology, an artifact's bytes and one record. Verify: the tests of 3.1 pass, and `go test ./internal/kernel` passes.
 
 ## 4. The store and the feedback commands
 
