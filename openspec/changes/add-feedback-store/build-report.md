@@ -144,3 +144,46 @@ The verify run of 2026-11-27 reported three findings. This round ran in the same
 
 Project rules: Commit rules, Release rules, Text rules
 Check command: PATH="$PWD/tools/openspec/node_modules/.bin:$PATH" sh scripts/check.sh, passed at a225762
+
+## Fix round
+
+Base: main
+
+The second verify pass of 2026-11-27 left two findings open. The owner asked for a fix for both, so this second round ran in the same verify run.
+
+### Findings
+
+- The record check refused a comment on a gate. No requirement asked for this. Route: Owner. The owner chose to allow a comment on a gate. The requirement "A feedback record has one target" now says that a record on a gate is of kind `answer` or `comment`. It has the new scenarios "A comment on a gate is accepted", "A rating on a gate is refused" and "A comment on a gate is imported". Route after the answer: Test first. The stored row of such a comment names the gate's step.
+- On an artifact that declares no items, the refusal of an unknown item did not name the item. The spec asks for the name. Route: Owner, then Test first. The owner chose to name the item in the reason. The two reasons about a missing array now name the item too.
+
+### Commits
+
+- 320777e test(kernel): cover a comment on a gate and the unknown item reason
+- 303ead0 feat(kernel): take a comment on a gate of a run
+
+### Questions to the owner
+
+- Should a comment or another record kind be allowed to target a gate? Answer: allow a comment. A rating, a correction and an accept stay refused there.
+- How should the unknown item finding be closed? Answer: name the item in those reasons.
+
+### Tests
+
+- Red, then green:
+  - `TestCheckRecordAcceptsACommentOnAGate`
+  - `TestCheckRecordRefusesARatingOnAGate`
+  - `TestCheckRecordRefusesAnUnknownItemOnAnArtifactWithNoItems`
+  - `TestFeedbackImportOfACommentOnAGateIsStored`
+
+### Checks
+
+- The red check, the test lock against 320777e, the test command and the check command passed.
+
+### Leads
+
+- The panel of the second pass refuted four issues: the wording of an empty list of allowed values, the field name for a correction on an artifact with no items, the order of the checks in `loom answer`, and the order of the checks in a file with an answer record.
+- Two integration tests are the same. The refusal tests of `ParseTopology` do not go through `loom start`.
+- The `feedback` block is the same in `modules/research` and `modules/stub`.
+- `AGENTS.md` no longer warns against test patterns with no slash, while rule 1 of `openspec/verify.md` still does.
+
+Project rules: Commit rules, Release rules, Text rules
+Check command: PATH="$PWD/tools/openspec/node_modules/.bin:$PATH" sh scripts/check.sh, passed at 303ead0
