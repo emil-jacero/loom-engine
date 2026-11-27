@@ -245,3 +245,11 @@ The kernel MUST NOT change or remove a stored record. `loom` SHALL offer no comm
 #### Scenario: A gate answer in a file is refused
 - **WHEN** a person imports a file that holds a record of kind `answer`
 - **THEN** the command fails, says that an answer is given with `loom answer`, and `loom feedback list <run>` shows no new record
+
+### Requirement: A record that breaks several rules names the first one
+
+When a record breaks more than one rule, the kernel SHALL refuse it with the reason of the first rule that it breaks, in this order: its kind, its author, its scope, the form of target that its kind takes (a gate or an artifact, and the whole artifact for a rating and an accept), the part of the artifact that its selector names, and then the other rules of its kind.
+
+#### Scenario: A missing part comes before an undeclared field
+- **WHEN** a record corrects the field `vendor` of the item `CVE-2026-1234` of `report.md`, and the topology declares no items for `report.md`
+- **THEN** the record is refused, and the reason names the item and says that the artifact declares no items

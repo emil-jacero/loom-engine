@@ -78,6 +78,13 @@ func TestCheckRecordRefusesAnUnknownItemOnAnArtifactWithNoItems(t *testing.T) {
 	refusedWith(t, reportText, `{"target":{"artifact":"report.md","selector":{"item":"CVE-0000-0000","field":"severity"}},"kind":"comment","value":"x",`+person+`}`, "CVE-0000-0000")
 }
 
+// Scenario: A missing part comes before an undeclared field. The record
+// breaks two rules: report.md declares no items, and so no field vendor.
+// The reason is the one of the missing item.
+func TestCheckRecordNamesTheMissingItemBeforeAnUndeclaredField(t *testing.T) {
+	refusedWith(t, reportText, `{"target":{"artifact":"report.md","selector":{"item":"CVE-2026-1234","field":"vendor"}},"kind":"correction","value":"y","reason":"r",`+person+`}`, "CVE-2026-1234", "declares no items")
+}
+
 // Scenario: A comment on a gate is accepted.
 func TestCheckRecordAcceptsACommentOnAGate(t *testing.T) {
 	accepted(t, "", `{"target":{"run":"r-01","step":"plan"},"kind":"comment","value":"the plan misses the costs",`+person+`}`)
