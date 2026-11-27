@@ -155,6 +155,7 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 	fmt.Fprintf(out, "run       %s\nworkflow  %s\nstatus    %s\nstate     %s\n", r.ID, r.Workflow, r.Status, r.State)
 	if step, _ := r.Topology.Step(r.State); r.Status == kernel.Waiting {
 		fmt.Fprintf(out, "answers   %s\n", strings.Join(step.Answers, ", "))
+		fmt.Fprintf(out, "methods   %s\n", strings.Join(kernel.MethodKinds(step.Methods), ", "))
 	}
 
 	// The last step that ended shows what a gate asks about, or why a run

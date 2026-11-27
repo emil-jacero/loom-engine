@@ -193,6 +193,33 @@ type Method struct {
 	Results  map[string]string `json:"results,omitempty"` // gate: page result -> answer
 }
 
+// MethodKinds returns the kinds of a list of methods, in the order of the
+// list. A target with no list allows the command line only.
+func MethodKinds(methods []Method) []string {
+	if methods == nil {
+		return []string{MethodCommand}
+	}
+	kinds := make([]string, len(methods))
+	for i, m := range methods {
+		kinds[i] = m.Kind
+	}
+	return kinds
+}
+
+// MethodName names a kind of method for a person, as an error prints it.
+func MethodName(kind string) string {
+	if kind == MethodCommand {
+		return "the command line"
+	}
+	return fmt.Sprintf("the method %q", kind)
+}
+
+// AllowsMethod reports whether a list of methods allows the kind. A target
+// with no list allows the command line only.
+func AllowsMethod(methods []Method, kind string) bool {
+	return slices.Contains(MethodKinds(methods), kind)
+}
+
 // The results a page of the kind annotate hands in at a gate.
 var pageResults = []string{"approve", "feedback"}
 

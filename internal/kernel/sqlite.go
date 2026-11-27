@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite" // the driver (ADR 0006)
@@ -381,10 +382,18 @@ func (s *SQLite) Finish(r Run, rec Record, state string, status Status, visits m
 	})
 }
 
-// Answer records a gate's answer, stores it as a feedback record of kind
-// answer with the rows that come with it, and applies Next, all in one
-// transaction. A refused row, or an error from Stop, saves nothing.
+// Answer records a gate's answer from the command line, stores it as a
+// feedback record of kind answer with the rows that come with it, and
+// applies Next, all in one transaction. A gate whose list of methods does
+// not hold the command line refuses it. A refused row, or an error from
+// Stop, saves nothing.
 func (s *SQLite) Answer(runID, answer, comment string, rows ...FeedbackRow) error {
+	return s.answer(runID, MethodCommand, answer, comment, rows)
+}
+
+// answer records an answer that came through the method of the kind given.
+// The journal record names the method (ADR 0009).
+func (s *SQLite) answer(runID, method, answer, comment string, rows []FeedbackRow) error {
 	stop := func() error {
 		if s.Stop != nil {
 			return s.Stop()
@@ -403,11 +412,15 @@ func (s *SQLite) Answer(runID, answer, comment string, rows ...FeedbackRow) erro
 		if r.Status != Waiting || step.Kind != KindGate {
 			return fmt.Errorf("run %s: not waiting for an answer (status %s at %s)", runID, r.Status, r.State)
 		}
+		if !AllowsMethod(step.Methods, method) {
+			return fmt.Errorf("run %s: gate %s does not allow %s (methods: %s)",
+				runID, step.ID, MethodName(method), strings.Join(MethodKinds(step.Methods), ", "))
+		}
 		if !slices.Contains(step.Answers, answer) {
 			return fmt.Errorf("run %s: %q is not an answer of %s (answers: %v)", runID, answer, step.ID, step.Answers)
 		}
 		err = record(tx, now, r.ID, EventGateAnswer, r.State,
-			map[string]any{"answer": answer}, map[string]any{"comment": comment})
+			map[string]any{"answer": answer, "method": method}, map[string]any{"comment": comment})
 		if err != nil {
 			return err
 		}

@@ -7,10 +7,10 @@
 
 ## 2. The command line is a method
 
-- [ ] 2.1 Add tests through `run(ctx, args, out)` on a real SQLite file for every scenario of "A method that is not listed is refused", of "An answer records its method" and of "A person sees the allowed methods", and for the scenario "A gate that does not list the command line refuses the answer". Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
-- [ ] 2.2 Make `loom answer`, the `loom feedback` commands for one record and `loom feedback import` refuse a target whose list does not hold `command`, with an error that names the allowed methods (assumption A15). Verify: `go test ./cmd/loom` passes.
-- [ ] 2.3 Write the method into the attributes of the journal record of an answer (assumption A23). Verify: `go test ./internal/kernel` passes.
-- [ ] 2.4 Print the methods of the waiting gate in `loom status <run>`, and the methods of each artifact in `loom feedback fields <run>`. Verify: the tests of 2.1 pass, and `sh scripts/test.sh` passes.
+- [x] 2.1 Add tests through `run(ctx, args, out)` on a real SQLite file for every scenario of "A method that is not listed is refused", of "An answer records its method" and of "A person sees the allowed methods", and for the scenario "A gate that does not list the command line refuses the answer". Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
+- [x] 2.2 Make `loom answer`, the `loom feedback` commands for one record and `loom feedback import` refuse a target whose list does not hold `command`, with an error that names the allowed methods (assumption A15). Verify: `go test ./cmd/loom` passes.
+- [x] 2.3 Write the method into the attributes of the journal record of an answer (assumption A23). Verify: `go test ./internal/kernel` passes.
+- [x] 2.4 Print the methods of the waiting gate in `loom status <run>`, and the methods of each artifact in `loom feedback fields <run>`. Verify: the tests of 2.1 pass, and `sh scripts/test.sh` passes.
 
 ## 3. The kernel opens a page and takes its result
 
