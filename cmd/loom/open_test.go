@@ -61,6 +61,16 @@ type pageWorld struct {
 // pagePost, when loom open starts it.
 func newPageWorld(t *testing.T, methods, posts string) pageWorld {
 	t.Helper()
+	w := servedPageWorld(t, pageTopology(methods), posts)
+	w.stillWaits(t)
+	return w
+}
+
+// servedPageWorld starts a run of the topology, which writes report.md and
+// notes.md, and serves it until no step is ready. The fake page module
+// sends the posts given, a JSON list of pagePost, when a command starts it.
+func servedPageWorld(t *testing.T, topology, posts string) pageWorld {
+	t.Helper()
 	bin, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -81,7 +91,7 @@ func newPageWorld(t *testing.T, methods, posts string) pageWorld {
 		{"name": "report.md", "media_type": "text/markdown", "content": ` + jsonString(reportText) + `},
 		{"name": "notes.md", "media_type": "text/markdown", "content": ` + jsonString(notesText) + `}]}`
 	files := map[string]string{
-		filepath.Join(module, "workflow.json"): pageTopology(methods),
+		filepath.Join(module, "workflow.json"): topology,
 		filepath.Join(module, "write.json"):    write,
 		filepath.Join(module, "publish.json"):  `{"outcome": "done", "output": {"title": "T"}}`,
 		filepath.Join(page, "page.json"):       `{"posts": ` + posts + `}`,
@@ -99,9 +109,7 @@ func newPageWorld(t *testing.T, methods, posts string) pageWorld {
 
 	id := strings.TrimSpace(loom(t, "start", "stub", "why is the sky blue?"))
 	loom(t, "serve", "--drain")
-	w := pageWorld{gateWorld: gateWorld{run: id}, page: page}
-	w.stillWaits(t)
-	return w
+	return pageWorld{gateWorld: gateWorld{run: id}, page: page}
 }
 
 func (w pageWorld) calls(t *testing.T) []pageCall {
