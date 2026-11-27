@@ -19,6 +19,7 @@ type FeedbackRecord struct {
 	Reason  string          `json:"reason,omitempty"`
 	Repeats string          `json:"repeats,omitempty"`
 	Author  Author          `json:"author"`
+	Failed  string          `json:"failed,omitempty"`
 }
 
 // Target is a part of an artifact, or a gate in a run.
@@ -118,6 +119,11 @@ func CheckRecord(topo Topology, artifact []byte, rec FeedbackRecord) error {
 	default:
 		return checkAccept(rec)
 	}
+}
+
+// CheckPageRecord is CheckRecord for a record that a page hands in.
+func CheckPageRecord(topo Topology, artifact []byte, rec FeedbackRecord) (FeedbackRecord, error) {
+	panic("not implemented")
 }
 
 func checkKind(kind string) error {
