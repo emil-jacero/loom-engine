@@ -2,8 +2,8 @@
 
 ## 1. The topology takes a list of methods
 
-- [ ] 1.1 Add tests of `ParseTopology` for every scenario of "A workflow declares the methods of a gate" and of "A workflow declares the methods of an artifact". Verify: each test runs on its own with `go test ./internal/kernel -run <Name>`.
-- [ ] 1.2 Add the list of methods to the gate step and to an artifact of the `feedback` block, in the form of assumption A13 in `design.md`, and its check to `ParseTopology` by the rules of assumption A14. Verify: the tests of 1.1 pass, and `go test ./internal/kernel` passes.
+- [x] 1.1 Add tests of `ParseTopology` for every scenario of "A workflow declares the methods of a gate" and of "A workflow declares the methods of an artifact". Verify: each test runs on its own with `go test ./internal/kernel -run <Name>`.
+- [x] 1.2 Add the list of methods to the gate step and to an artifact of the `feedback` block, in the form of assumption A13 in `design.md`, and its check to `ParseTopology` by the rules of assumption A14. Verify: the tests of 1.1 pass, and `go test ./internal/kernel` passes.
 
 ## 2. The command line is a method
 

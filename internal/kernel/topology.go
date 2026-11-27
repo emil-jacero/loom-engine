@@ -36,10 +36,14 @@ type Feedback struct {
 	Artifacts map[string]FeedbackArtifact `json:"artifacts,omitempty"`
 }
 
-// FeedbackArtifact declares the ratings and the correctable items of one artifact.
+// FeedbackArtifact declares the ratings, the correctable items and the
+// methods of feedback of one artifact.
 type FeedbackArtifact struct {
 	Ratings map[string]Rating `json:"ratings,omitempty"`
 	Items   Items             `json:"items,omitzero"`
+	// Methods lists how a person gives feedback on the artifact. It is
+	// optional. A method on an artifact names no input and no result.
+	Methods []Method `json:"methods,omitempty"`
 }
 
 // UnmarshalJSON reads the artifact and names the rating that it cannot read.
@@ -47,11 +51,13 @@ func (a *FeedbackArtifact) UnmarshalJSON(data []byte) error {
 	var raw struct {
 		Ratings map[string]json.RawMessage `json:"ratings"`
 		Items   Items                      `json:"items"`
+		Methods []Method                   `json:"methods"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
 	a.Items = raw.Items
+	a.Methods = raw.Methods
 	a.Ratings = nil
 	if len(raw.Ratings) > 0 {
 		a.Ratings = make(map[string]Rating, len(raw.Ratings))
@@ -149,6 +155,11 @@ func (f Feedback) check() error {
 				return fmt.Errorf("topology: feedback rating %q of %q has pass mark %d outside its scale %d to %d", name, art, r.Pass, lo, hi)
 			}
 		}
+		if a.Methods != nil {
+			if err := checkMethods(a.Methods, nil); err != nil {
+				return fmt.Errorf("topology: feedback methods of %q: %w", art, err)
+			}
+		}
 		if !a.Items.declared() {
 			continue
 		}
@@ -160,6 +171,111 @@ func (f Feedback) check() error {
 				return fmt.Errorf("topology: feedback field %q of %q has no allowed value", field, art)
 			}
 		}
+	}
+	return nil
+}
+
+// Method kinds: how a person answers a gate or gives feedback on an artifact.
+const (
+	MethodCommand  = "command"  // the command line
+	MethodAnnotate = "annotate" // a page that a module function serves
+)
+
+// Method is one way through which a person answers a gate or gives feedback
+// on an artifact. A method of the kind annotate names the module function
+// that serves the page. At a gate it also names the one artifact it shows
+// and maps each result of the page to an answer of the gate.
+type Method struct {
+	Kind     string            `json:"kind"`
+	Module   string            `json:"module,omitempty"`
+	Function string            `json:"function,omitempty"`
+	Inputs   []string          `json:"inputs,omitempty"`  // gate: the one artifact the page shows
+	Results  map[string]string `json:"results,omitempty"` // gate: page result -> answer
+}
+
+// The results a page of the kind annotate hands in at a gate.
+var pageResults = []string{"approve", "feedback"}
+
+// checkMethods refuses a list of methods that is not well formed. A gate
+// passes its declared answers. An artifact passes nil, and then a method
+// may name no input and no result.
+func checkMethods(methods []Method, gate *Step) error {
+	if len(methods) == 0 {
+		return errors.New("the list of methods is empty")
+	}
+	commands := 0
+	for i, m := range methods {
+		switch m.Kind {
+		case MethodCommand:
+			commands++
+			if commands > 1 {
+				return fmt.Errorf("lists the method %q more than once", MethodCommand)
+			}
+			if m.Module != "" || m.Function != "" || m.Inputs != nil || m.Results != nil {
+				return fmt.Errorf("method %d: the method %q names no module, function, input or result", i+1, MethodCommand)
+			}
+		case MethodAnnotate:
+			if err := checkAnnotate(m, gate); err != nil {
+				return fmt.Errorf("method %d: %w", i+1, err)
+			}
+		default:
+			return fmt.Errorf("method %d: unknown kind %q, want %q or %q", i+1, m.Kind, MethodCommand, MethodAnnotate)
+		}
+	}
+	return nil
+}
+
+func checkAnnotate(m Method, gate *Step) error {
+	if m.Module == "" {
+		return fmt.Errorf("the method %q has no module", MethodAnnotate)
+	}
+	if m.Function == "" {
+		return fmt.Errorf("the method %q has no function", MethodAnnotate)
+	}
+	if gate == nil {
+		if m.Inputs != nil {
+			return fmt.Errorf("the method %q of an artifact names no input, because the artifact is its input", MethodAnnotate)
+		}
+		if m.Results != nil {
+			return fmt.Errorf("the method %q of an artifact names no result, because it answers no gate", MethodAnnotate)
+		}
+		return nil
+	}
+	if len(m.Inputs) != 1 {
+		return fmt.Errorf("the method %q names %d inputs, and a page takes one input", MethodAnnotate, len(m.Inputs))
+	}
+	if strings.TrimSpace(m.Inputs[0]) == "" {
+		return fmt.Errorf("the method %q names an input with no name, and a page takes one input", MethodAnnotate)
+	}
+	for _, result := range pageResults {
+		answer, ok := m.Results[result]
+		if !ok {
+			return fmt.Errorf("the method %q maps no answer to the result %q", MethodAnnotate, result)
+		}
+		if !slices.Contains(gate.Answers, answer) {
+			return fmt.Errorf("the method %q maps the result %q to %q, which the gate does not declare (answers: %s)",
+				MethodAnnotate, result, answer, strings.Join(gate.Answers, ", "))
+		}
+	}
+	for _, result := range slices.Sorted(maps.Keys(m.Results)) {
+		if !slices.Contains(pageResults, result) {
+			return fmt.Errorf("the method %q maps the unknown result %q, want %q and %q", MethodAnnotate, result, pageResults[0], pageResults[1])
+		}
+	}
+	return nil
+}
+
+// check refuses a list of methods on a step that is not a gate, and a list
+// on a gate that is not well formed. It names the step.
+func (s Step) check() error {
+	if s.Methods == nil {
+		return nil
+	}
+	if s.Kind != KindGate {
+		return fmt.Errorf("topology: step %q is of the kind %q and takes no list of methods", s.ID, s.Kind)
+	}
+	if err := checkMethods(s.Methods, &s); err != nil {
+		return fmt.Errorf("topology: methods of gate %q: %w", s.ID, err)
 	}
 	return nil
 }
@@ -176,6 +292,10 @@ type Step struct {
 	ContinueOn string            `json:"continue_on,omitempty"` // gate: the answer that goes on
 	Jumps      []Jump            `json:"jumps,omitempty"`
 
+	// Methods lists how a person answers the gate. It is optional. A gate
+	// with no list takes the command line only.
+	Methods []Method `json:"methods,omitempty"` // gate
+
 	// BuiltinTools names the tools of the runner's own that the step's model
 	// may use (ADR 0007). In the JSON a module returns, a step without the
 	// list gets the runner's default and an empty list gives none. The
@@ -190,8 +310,8 @@ type Jump struct {
 }
 
 // ParseTopology reads the JSON a module's workflow() returns. It refuses a
-// feedback block that is not well formed. It does not check jump targets or
-// answers. That check is deferred (docs/mvp.md,
+// list of methods and a feedback block that are not well formed. It does not
+// check jump targets, or the answers of a gate outside its list of methods. That check is deferred (docs/mvp.md,
 // "Known weak spots").
 func ParseTopology(data []byte) (Topology, error) {
 	var t Topology
@@ -203,6 +323,11 @@ func ParseTopology(data []byte) (Topology, error) {
 	}
 	if len(t.Steps) == 0 {
 		return Topology{}, errors.New("topology: no steps")
+	}
+	for _, s := range t.Steps {
+		if err := s.check(); err != nil {
+			return Topology{}, err
+		}
 	}
 	if err := t.Feedback.check(); err != nil {
 		return Topology{}, err
