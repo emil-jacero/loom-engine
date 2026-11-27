@@ -2,8 +2,9 @@
 
 page_result turns the result file of Plannotator 0.28.32 into the result of
 a page of the kind annotate (ADR 0009): one result, one text and one comment
-record for each item of Plannotator's feedback text. check_sha256 checks the
-binary against its pin.
+record for each item of Plannotator's feedback text. shown_comments turns the
+comments that the kernel hands the page into Plannotator's comments from
+outside. check_sha256 checks the binary against its pin.
 
 The file imports nothing outside the standard library. The page's container
 runs it with plain Python after Plannotator exits, and the tests import it
@@ -25,6 +26,9 @@ NO_FEEDBACK = "User reviewed the document and has no feedback."
 
 PERSON = {"kind": "person"}
 
+# The source that Plannotator shows for a comment that the page posts.
+SOURCE = "loom"
+
 # A line that opens or closes a fenced block.
 FENCE = re.compile(r"^(`{3,}|~{3,})")
 # The heading of a numbered item: "## 1. " for one file, "### 1. " in a group.
@@ -39,6 +43,10 @@ DELETION = re.compile(r"^Remove this\n(?P<fence>`{3,})\n(?P<quote>.*?)\n(?P=fenc
 
 # What a deletion's record says before the person's note.
 REMOVE = "Remove this passage."
+
+# The id of a record that the page showed again, in brackets at the start of
+# a comment's text, such as "[f-12] " (assumption A21).
+SHOWN_ID = re.compile(r"\[(f-\d+)\]\s*")
 
 
 def page_result(plannotator_result: str, source: str, name: str) -> dict:
@@ -79,7 +87,10 @@ def feedback_records(feedback: str, source: str, name: str) -> list[dict]:
     for heading, lines in sections(feedback):
         items = split_items(lines)
         if items:
-            records += [item_record(item, source, name) for item in items]
+            for item in items:
+                rec = item_record(item, source, name)
+                if rec is not None:
+                    records.append(rec)
             continue
         text = "\n".join(([heading] if heading else []) + lines)
         text = strip_rules(text)
@@ -137,8 +148,14 @@ def strip_rules(text: str) -> str:
     return "\n".join(lines)
 
 
-def item_record(item: str, source: str, name: str) -> dict:
-    """Turn one item of a section into a comment record."""
+def item_record(item: str, source: str, name: str) -> dict | None:
+    """Turn one item of a section into a comment record.
+
+    A comment on a selection whose text holds the id of a comment that the
+    page showed again names that id in repeats, and the id leaves its text.
+    A comment on no selection that holds such an id was not attached to a
+    passage, and gives no record (assumption A21).
+    """
     label = None
     m = LABEL.match(item)
     if m:
@@ -146,18 +163,32 @@ def item_record(item: str, source: str, name: str) -> dict:
         item = item[m.end():]
     if g := GENERAL.match(item):
         body = unquote(g.group("body") or "")
+        if SHOWN_ID.search(body):
+            return None
         return record(name, None, body or item)
     if s := SELECTION.match(item):
-        body = unquote(s.group("body") or "")
-        return record(name, selector(source, s.group("quote"), label), body or item)
+        body, repeats = shown_id(unquote(s.group("body") or ""))
+        return record(name, selector(source, s.group("quote"), label), body or item, repeats)
     if d := DELETION.match(item):
-        note = unquote(d.group("body") or "")
+        note, repeats = shown_id(unquote(d.group("body") or ""))
         value = f"{REMOVE} {note}" if note else REMOVE
-        return record(name, selector(source, d.group("quote"), label), value)
+        return record(name, selector(source, d.group("quote"), label), value, repeats)
     # A kind of item that this parser does not know, such as a comment on an
     # image: the whole item becomes a comment on the whole file, so that the
-    # person's text is kept.
+    # person's text is kept. One that holds the id of a shown comment is
+    # attached to no passage, and is left out.
+    if SHOWN_ID.search(item):
+        return None
     return record(name, None, item)
+
+
+def shown_id(text: str) -> tuple[str, str | None]:
+    """Take the first id of a shown comment out of a text, and return the
+    text without it and the id, or the text and None."""
+    m = SHOWN_ID.search(text)
+    if not m:
+        return text, None
+    return (text[: m.start()] + text[m.end():]).strip(), m.group(1)
 
 
 def unquote(body: str) -> str:
@@ -172,11 +203,14 @@ def unquote(body: str) -> str:
     return "\n".join(lines).strip()
 
 
-def record(name: str, sel: dict | None, value: str) -> dict:
+def record(name: str, sel: dict | None, value: str, repeats: str | None = None) -> dict:
     target: dict = {"artifact": name}
     if sel is not None:
         target["selector"] = sel
-    return {"target": target, "kind": "comment", "value": value, "author": dict(PERSON)}
+    rec = {"target": target, "kind": "comment", "value": value, "author": dict(PERSON)}
+    if repeats:
+        rec["repeats"] = repeats
+    return rec
 
 
 def selector(source: str, selection: str, label: str | None) -> dict | None:
@@ -314,6 +348,26 @@ def collapse(chars: list[tuple[str, int]]) -> tuple[str, list[int]]:
         out.append(c)
         index.append(i)
     return "".join(out), index
+
+
+def shown_comments(handed: str) -> list[dict]:
+    """Turn the file of --comments, {"records": [...]}, into one general
+    comment of Plannotator for each record (assumption A21). Its text starts
+    with the record's id in brackets, then the first quote and the first
+    text."""
+    data = json.loads(handed)
+    out = []
+    for rec in data.get("records") or []:
+        value = rec.get("value")
+        text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+        quote = ((rec.get("target") or {}).get("selector") or {}).get("quote")
+        parts = [f"[{rec['id']}]"]
+        if quote:
+            parts.append(json.dumps(quote, ensure_ascii=False))
+        if text:
+            parts.append(text)
+        out.append({"source": SOURCE, "type": "GLOBAL_COMMENT", "text": " ".join(parts)})
+    return out
 
 
 def check_sha256(data: bytes, pinned: str) -> None:

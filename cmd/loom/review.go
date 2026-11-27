@@ -17,7 +17,8 @@ import (
 // comments. A page that is closed with no decision stores nothing. The
 // command changes neither the run nor its journal, so it works on a run
 // in any status. It stops the page when the records are stored, and when
-// the command ends.
+// the command ends. It prints each marked comment of the result and the
+// command to review again.
 func review(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, args []string, out io.Writer) error {
 	if len(args) != 2 {
 		return errors.New("usage: loom review <run> <artifact>")
@@ -42,7 +43,7 @@ func review(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, arg
 	}
 
 	const left = "no feedback was given, and nothing is saved"
-	page, err := startPage(ctx, runner, fr, method, module, shown, out)
+	page, err := startPage(ctx, store, runner, fr, method, module, shown, out)
 	if err != nil {
 		return interrupted(ctx, err, left)
 	}
@@ -87,5 +88,6 @@ func review(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, arg
 	for _, id := range ids {
 		fmt.Fprintln(out, id)
 	}
+	printMarked(out, fr.run.ID, shown.ref.Name, rows, ids)
 	return nil
 }

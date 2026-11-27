@@ -108,6 +108,19 @@ func (fr feedbackRun) find(ref string) (deliveredArtifact, error) {
 	return deliveredArtifact{}, fmt.Errorf("run %s: no step delivered an artifact %q", fr.run.ID, ref)
 }
 
+// artifactName returns the name in the run of the artifact that a stored
+// row targets, by its digest and its step. A row whose artifact the run's
+// journal does not name gives the digest.
+func (fr feedbackRun) artifactName(r kernel.FeedbackRow) string {
+	name := r.Digest
+	for _, d := range fr.delivered {
+		if d.ref.Digest == r.Digest && d.step == r.Step {
+			name = d.ref.Name
+		}
+	}
+	return name
+}
+
 // row checks one record against the topology that the run started with and
 // returns the row to store. The name in the record's target is a name or a
 // digest of the run's artifacts. Of the records on a gate, only a comment
@@ -336,13 +349,7 @@ func feedbackList(store *kernel.SQLite, args []string, out io.Writer) error {
 	for _, r := range rows {
 		target := "gate " + r.Step
 		if r.Digest != "" {
-			name := r.Digest
-			for _, d := range fr.delivered {
-				if d.ref.Digest == r.Digest && d.step == r.Step {
-					name = d.ref.Name
-				}
-			}
-			target = fmt.Sprintf("%s (step %s, sha256:%s)", name, r.Step, r.Digest)
+			target = fmt.Sprintf("%s (step %s, sha256:%s)", fr.artifactName(r), r.Step, r.Digest)
 		}
 		fmt.Fprintf(out, "%s  %s  %s  %s  by %s", r.ID, r.Time, r.Kind, target, r.Author.Kind)
 		if r.Scope != "" {

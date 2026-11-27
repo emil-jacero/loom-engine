@@ -44,11 +44,11 @@
 
 ## 7. The second review
 
-- [ ] 7.1 Add tests through `run(ctx, args, out)` on a real SQLite file, with a fake page, for every scenario of "A person is asked to review again". Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
-- [ ] 7.2 Add Python tests in `modules/plannotator/tests/` for every scenario of "A comment that is shown again names its first record". The test of the post uses a fake server. Verify: each test runs on its own with `python3 -m unittest <module>.<Class>.<test>` from `modules/plannotator/tests`.
-- [ ] 7.3 Make `loom open` and `loom review` hand the page every marked comment of the run that targets the same artifact name and that no later record names in `repeats`, as the file of assumption A16. Print each marked comment and the command to review again (assumptions A20 and A21). Verify: the tests of 7.1 pass.
-- [ ] 7.4 Make the Plannotator module post each handed comment to Plannotator's endpoint for comments from outside, and read the id in a comment's text back into `repeats` (assumption A21). Verify: the tests of 7.2 pass.
-- [ ] 7.5 Run `dagger generate -y`. Verify: `sh scripts/check.sh` passes, and `sh scripts/test.sh` passes.
+- [x] 7.1 Add tests through `run(ctx, args, out)` on a real SQLite file, with a fake page, for every scenario of "A person is asked to review again". Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
+- [x] 7.2 Add Python tests in `modules/plannotator/tests/` for every scenario of "A comment that is shown again names its first record". The test of the post uses a fake server. Verify: each test runs on its own with `python3 -m unittest <module>.<Class>.<test>` from `modules/plannotator/tests`.
+- [x] 7.3 Make `loom open` and `loom review` hand the page every marked comment of the run that targets the same artifact name and that no later record names in `repeats`, as the file of assumption A16. Print each marked comment and the command to review again (assumptions A20 and A21). Verify: the tests of 7.1 pass.
+- [x] 7.4 Make the Plannotator module post each handed comment to Plannotator's endpoint for comments from outside, and read the id in a comment's text back into `repeats` (assumption A21). Verify: the tests of 7.2 pass.
+- [x] 7.5 Run `dagger generate -y`. Verify: `sh scripts/check.sh` passes, and `sh scripts/test.sh` passes.
 
 ## 8. The workflows declare their methods and deliver the plan
 

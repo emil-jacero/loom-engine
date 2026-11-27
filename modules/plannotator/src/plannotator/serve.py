@@ -1,7 +1,9 @@
 """The entry of the page's container: run the review, then hand in its result.
 
 It runs Plannotator on the artifact, on port 8080, and waits until the
-person ends the review. Then it turns Plannotator's result into the result
+person ends the review. When the kernel handed the page marked comments, it
+posts them to Plannotator once its server answers, so that the person sees
+them again (assumption A21). Then it turns Plannotator's result into the result
 of a page with review.page_result, adds the token and posts it to /result of
 the kernel's listener (ADR 0009). It uses only the standard library.
 
@@ -13,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -22,6 +25,10 @@ import urllib.request
 import review
 
 RESULT_FILE = "/tmp/plannotator-result.json"
+# Plannotator's port in the container, and its endpoint for comments from
+# outside (evidence/03-plannotator-research/preload.md).
+PORT = int(os.environ.get("PLANNOTATOR_PORT", "8080"))
+EXTERNAL = "/api/external-annotations"
 
 
 def check(path: str, pinned: str) -> int:
@@ -41,10 +48,15 @@ def run() -> int:
     # Plannotator refuses a result file that is already there.
     if os.path.exists(RESULT_FILE):
         os.remove(RESULT_FILE)
-    done = subprocess.run(
+    done = subprocess.Popen(
         ["plannotator", "annotate", artifact, "--gate", "--json", "--result-file", RESULT_FILE],
         stdout=subprocess.DEVNULL,
     )
+    comments = os.environ.get("LOOM_COMMENTS")
+    if comments and os.path.exists(comments):
+        with open(comments, encoding="utf-8") as f:
+            show_again(done, f.read())
+    done.wait()
     try:
         with open(RESULT_FILE, encoding="utf-8") as f:
             raw = f.read()
@@ -62,8 +74,44 @@ def run() -> int:
 
 def post_comments(base_url: str, handed: str) -> None:
     """Post each handed comment to Plannotator's endpoint for comments from
-    outside, as a general comment that starts with its record's id."""
-    raise NotImplementedError("post_comments")
+    outside, as a general comment that starts with its record's id.
+
+    handed is the file of --comments, {"records": [...]}. All comments go in
+    one post, as a batch. It raises OSError when Plannotator does not take
+    them.
+    """
+    annotations = review.shown_comments(handed)
+    if not annotations:
+        return
+    body = json.dumps({"annotations": annotations}).encode()
+    request = urllib.request.Request(
+        base_url.rstrip("/") + EXTERNAL, data=body, method="POST", headers={"Content-Type": "application/json"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as resp:
+            resp.read()
+    except urllib.error.HTTPError as e:
+        raise OSError(f"Plannotator answered {e.code}: {e.read().decode(errors='replace')}") from None
+
+
+def show_again(proc: subprocess.Popen, handed: str) -> None:
+    """Wait until Plannotator's server answers on its port, then post the
+    handed comments to it. A comment that is not shown is reported, and the
+    review goes on without it."""
+    deadline = time.monotonic() + 120
+    while proc.poll() is None and time.monotonic() < deadline:
+        try:
+            socket.create_connection(("127.0.0.1", PORT), timeout=1).close()
+            break
+        except OSError:
+            time.sleep(0.2)
+    else:
+        print("plannotator page: Plannotator's server did not answer, and no comment is shown again", file=sys.stderr)
+        return
+    try:
+        post_comments(f"http://127.0.0.1:{PORT}", handed)
+    except (OSError, ValueError) as e:
+        print(f"plannotator page: the marked comments are not shown again: {e}", file=sys.stderr)
 
 
 def post(result: dict) -> int:

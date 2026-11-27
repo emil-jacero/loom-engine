@@ -180,17 +180,28 @@ class Stub:
         )
 
     @function
-    def page(self, artifact: File, name: str, callback: Service, callback_port: int, token: str) -> Service:
+    def page(
+        self,
+        artifact: File,
+        name: str,
+        callback: Service,
+        callback_port: int,
+        token: str,
+        comments: File | None = None,
+    ) -> Service:
         """Serve the stand-in page of the artifact on port 8080.
 
         It keeps the contract of the kind annotate: callback is the kernel's
         listener, and the page posts its one result to /result there, with
         the token. It sends a canned result when a POST /send asks it to.
+        comments, the file of the marked comments to show again, is kept at
+        /page/comments.json and shown nowhere.
         """
+        ctr = core().container().from_("python:3-slim")
+        if comments is not None:
+            ctr = ctr.with_file("/page/comments.json", comments)
         return (
-            core()
-            .container()
-            .from_("python:3-slim")
+            ctr
             .with_file("/page/artifact", artifact)
             .with_new_file("/page/server.py", PAGE_SERVER)
             .with_env_variable("LOOM_CALLBACK", f"http://callback:{callback_port}/result")

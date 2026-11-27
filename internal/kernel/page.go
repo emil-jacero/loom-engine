@@ -37,6 +37,10 @@ type PageRequest struct {
 	Function string // the page function
 	Artifact string // the file of the artifact to show
 	Name     string // the artifact's name in the run, such as plan.md
+	// Comments is the content of the file of --comments, the marked
+	// comments to show again, as {"records": [...]}. With none, the page
+	// gets no --comments.
+	Comments []byte
 }
 
 // PageResult is the one result that a page hands in. Records are in the
@@ -106,8 +110,15 @@ func (p *Page) start(ctx context.Context, d Dagger, req PageRequest, artifact st
 		"--callback", "tcp://127.0.0.1:" + callback,
 		"--callback-port", callback,
 		"--token", p.listener.token,
-		"up", "--ports", fmt.Sprintf("%d:%d", host, pagePort),
 	}
+	if len(req.Comments) > 0 {
+		comments := filepath.Join(p.dir, "comments.json")
+		if err := os.WriteFile(comments, req.Comments, 0o600); err != nil {
+			return err
+		}
+		args = append(args, "--comments", comments)
+	}
+	args = append(args, "up", "--ports", fmt.Sprintf("%d:%d", host, pagePort))
 	cmdCtx, cancel := context.WithCancel(ctx)
 	p.cancel = cancel
 	cmd, err := d.command(cmdCtx, p.dir, modelEnv(os.Environ(), ""), req.Module, req.Function, args...)

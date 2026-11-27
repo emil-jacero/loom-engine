@@ -29,19 +29,29 @@ HERE = Path(__file__).parent
 @object_type
 class Plannotator:
     @function
-    async def annotate(self, artifact: File, name: str, callback: Service, callback_port: int, token: str) -> Service:
+    async def annotate(
+        self,
+        artifact: File,
+        name: str,
+        callback: Service,
+        callback_port: int,
+        token: str,
+        comments: File | None = None,
+    ) -> Service:
         """Serve Plannotator on the artifact on port 8080.
 
         It keeps the contract of the kind annotate: callback is the kernel's
         listener, and when the person ends the review the page posts its one
-        result to /result there, with the token. The binary is Plannotator
-        0.28.32 for Linux x86-64, checked against its SHA-256.
+        result to /result there, with the token. comments is the file of the
+        marked comments to show again, as {"records": [...]}: the page shows
+        each one as a general comment that starts with its id. The binary is
+        Plannotator 0.28.32 for Linux x86-64, checked against its SHA-256.
         """
         platform = str(await core().default_platform())
         if platform != PLATFORM:
             raise ValueError(f"Plannotator {VERSION} is pinned for {PLATFORM}, and this engine runs {platform}")
         path = f"/review/{PurePosixPath(name).name or 'artifact'}"
-        return (
+        ctr = (
             core()
             .container()
             .from_(IMAGE)
@@ -58,5 +68,9 @@ class Plannotator:
             .with_env_variable("LOOM_TOKEN", token)
             .with_service_binding("callback", callback)
             .with_exposed_port(PORT)
-            .as_service(args=["python3", "/page/serve.py"])
         )
+        if comments is not None:
+            ctr = ctr.with_file("/page/comments.json", comments).with_env_variable(
+                "LOOM_COMMENTS", "/page/comments.json"
+            )
+        return ctr.as_service(args=["python3", "/page/serve.py"])
