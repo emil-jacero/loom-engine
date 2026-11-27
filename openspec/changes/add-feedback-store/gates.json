@@ -23,5 +23,18 @@
       }
     ],
     "datetime": "2026-11-27T10:30:58Z"
+  },
+  "result": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "fix-round",
+      "report",
+      "open-finding"
+    ],
+    "reason": "The build report holds five fix rounds and names four stops of the build. The verify report lists five leads, such as duplicated flag parsing and commit 303ead0 that spans two scopes.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-11-27T15:28:07Z"
   }
 }
