@@ -329,6 +329,24 @@ func TestFeedbackImportWithOneRefusedRecordStoresNone(t *testing.T) {
 	}
 }
 
+// Scenario: An artifact that the run does not have comes before an unknown
+// kind. The file holds a valid accept first, so a partial import would show
+// in the list.
+func TestFeedbackImportOfAnUnknownKindOnAMissingArtifactNamesTheArtifact(t *testing.T) {
+	w := newFeedbackWorld(t)
+	loom(t, "feedback", "accept", w.run, "report.md")
+	before := loom(t, "feedback", "list", w.run)
+	file := writeFile(t, `{"records": [
+		{"target": {"artifact": "report.md"}, "kind": "accept", `+personAuthor+`},
+		{"target": {"artifact": "missing.md"}, "kind": "note", "value": "x", `+personAuthor+`}
+	]}`)
+	got := loomFails(t, "feedback", "import", w.run, file)
+	mustContain(t, "the error", got, "missing.md")
+	if after := loom(t, "feedback", "list", w.run); after != before {
+		t.Errorf("a refused import changed the list:\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+}
+
 // refusedImportLeavesTheList first proves that import is wired, by importing
 // one valid record, and then imports the bad file and checks the list.
 func refusedImportLeavesTheList(t *testing.T, bad string) {

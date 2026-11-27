@@ -248,8 +248,12 @@ The kernel MUST NOT change or remove a stored record. `loom` SHALL offer no comm
 
 ### Requirement: A record that breaks several rules names the first one
 
-When a record breaks more than one rule, the kernel SHALL refuse it with the reason of the first rule that it breaks, in this order: its kind, its author, its scope, the form of target that its kind takes (a gate or an artifact, and the whole artifact for a rating and an accept), the part of the artifact that its selector names, and then the other rules of its kind.
+When a record breaks more than one rule, it SHALL be refused with the reason of the first rule that it breaks. A file of records refuses a record of kind `answer` before any other rule. After that the order is: the run and the artifact that its target names, its kind, its author, its scope, the form of target that its kind takes (a gate or an artifact, and the whole artifact for a rating and an accept), the part of the artifact that its selector names, and then the other rules of its kind.
 
 #### Scenario: A missing part comes before an undeclared field
 - **WHEN** a record corrects the field `vendor` of the item `CVE-2026-1234` of `report.md`, and the topology declares no items for `report.md`
 - **THEN** the record is refused, and the reason names the item and says that the artifact declares no items
+
+#### Scenario: An artifact that the run does not have comes before an unknown kind
+- **WHEN** a person imports a file with a record of kind `note` on the artifact `missing.md`, which no step of the run delivered
+- **THEN** the command fails, names the artifact `missing.md`, and stores nothing
