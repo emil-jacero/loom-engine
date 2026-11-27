@@ -187,3 +187,39 @@ The second verify pass of 2026-11-27 left two findings open. The owner asked for
 
 Project rules: Commit rules, Release rules, Text rules
 Check command: PATH="$PWD/tools/openspec/node_modules/.bin:$PATH" sh scripts/check.sh, passed at 303ead0
+
+## Fix round
+
+Base: main
+
+The third verify pass of 2026-11-27 left one finding open. The owner asked for a fix, so this third round ran in the same verify run.
+
+### Findings
+
+- The record check could not find an item whose key is a JSON number of 7 digits or more. It printed the key as a float, such as `1.2345678e+07`. Route: Owner, then Test first. The owner chose to fix it now. `checkItem` now decodes the artifact with `UseNumber`, so a numeric key compares by the digits that the artifact writes.
+
+### Commits
+
+- 4709306 test(kernel): cover an item whose key is a number
+- f4ba618 fix(kernel): find an item whose key is a large number
+
+### Questions to the owner
+
+- How should the numeric item key bug be handled? Answer: fix it now, in one more short round.
+
+### Tests
+
+- Red, then green: `TestCheckRecordFindsAnItemWhoseKeyIsALargeNumber`.
+- Guard, with a break check that failed: `TestCheckRecordFindsAnItemWhoseKeyIsASmallNumber`. It guards the item keys that worked before the fix.
+
+### Checks
+
+- The red check, the test lock against 4709306, the test command and the check command passed.
+
+### Leads
+
+- The panel of the third pass refuted three issues: the wording of an empty list of allowed values, the order of the checks for a correction with no reason, and the order of the checks in `loom answer`.
+- The test for "A gate answer in the file is refused" checks only for the words "loom answer", which the usage error also holds.
+
+Project rules: Commit rules, Release rules, Text rules
+Check command: PATH="$PWD/tools/openspec/node_modules/.bin:$PATH" sh scripts/check.sh, passed at f4ba618
