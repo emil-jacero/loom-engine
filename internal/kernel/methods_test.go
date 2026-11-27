@@ -1,0 +1,162 @@
+package kernel
+
+import (
+	"encoding/json"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+// The list of methods of a gate and of an artifact (design.md, A13 and A14).
+// A run keeps its topology as the JSON of the parsed Topology, so these tests
+// read the list back through that JSON, in the form that A13 gives.
+
+// gateTopology puts a gate after an agent step named "scope".
+func gateTopology(gate string) []byte {
+	return []byte(`{"name":"toy","steps":[{"id":"scope","kind":"agent","function":"f"},` + gate + `]}`)
+}
+
+// planGate is the gate of A13 with the given list of methods.
+func planGate(methods string) string {
+	return `{"id":"plan","kind":"gate","answers":["approve","revise"],"continue_on":"approve",` +
+		`"jumps":[{"on":"revise","to":"scope"}],"methods":` + methods + `}`
+}
+
+const goodGateMethods = `[{"kind":"command"},` +
+	`{"kind":"annotate","module":"plannotator","function":"annotate",` +
+	`"inputs":["plan.md"],"results":{"approve":"approve","feedback":"revise"}}]`
+
+// reread returns the parsed topology as the generic JSON a run keeps.
+func reread(t *testing.T, topo Topology) map[string]any {
+	t.Helper()
+	data, err := json.Marshal(topo)
+	if err != nil {
+		t.Fatalf("marshal topology: %v", err)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(data, &out); err != nil {
+		t.Fatalf("unmarshal topology: %v", err)
+	}
+	return out
+}
+
+func generic(t *testing.T, src string) any {
+	t.Helper()
+	var v any
+	if err := json.Unmarshal([]byte(src), &v); err != nil {
+		t.Fatalf("bad literal %s: %v", src, err)
+	}
+	return v
+}
+
+func refusesTopology(t *testing.T, src []byte, part string) {
+	t.Helper()
+	topo, err := ParseTopology(src)
+	if err == nil {
+		t.Fatalf("accepted %s", src)
+	}
+	if !strings.Contains(err.Error(), part) {
+		t.Errorf("error %q does not name %q", err, part)
+	}
+	if topo.Name != "" || len(topo.Steps) != 0 {
+		t.Errorf("returned a topology with the error: %+v", topo)
+	}
+}
+
+func TestParseTopologyReadsTheMethodsOfAGate(t *testing.T) {
+	topo, err := ParseTopology(gateTopology(planGate(goodGateMethods)))
+	if err != nil {
+		t.Fatalf("refused a well-formed list: %v", err)
+	}
+	steps, _ := reread(t, topo)["steps"].([]any)
+	if len(steps) != 2 {
+		t.Fatalf("read %d steps, want 2", len(steps))
+	}
+	gate, _ := steps[1].(map[string]any)
+	if got, want := gate["methods"], generic(t, goodGateMethods); !reflect.DeepEqual(got, want) {
+		t.Errorf("methods of the gate read as %v, want %v", got, want)
+	}
+}
+
+// Guard: a gate with no list of methods starts as before.
+func TestParseTopologyAcceptsAGateWithNoMethods(t *testing.T) {
+	gate := `{"id":"plan","kind":"gate","answers":["approve","revise"],"continue_on":"approve","jumps":[{"on":"revise","to":"scope"}]}`
+	if _, err := ParseTopology(gateTopology(gate)); err != nil {
+		t.Errorf("refused a gate with no list of methods: %v", err)
+	}
+}
+
+func TestParseTopologyRefusesAnUnknownKindOfMethod(t *testing.T) {
+	refusesTopology(t, gateTopology(planGate(`[{"kind":"form"}]`)), "form")
+}
+
+func TestParseTopologyRefusesAnEmptyListOfMethods(t *testing.T) {
+	refusesTopology(t, gateTopology(planGate(`[]`)), "plan")
+}
+
+func TestParseTopologyRefusesAPageWithNoModule(t *testing.T) {
+	methods := `[{"kind":"annotate","function":"annotate","inputs":["plan.md"],"results":{"approve":"approve","feedback":"revise"}}]`
+	refusesTopology(t, gateTopology(planGate(methods)), "module")
+}
+
+func TestParseTopologyRefusesAResultThatMapsToAnUndeclaredAnswer(t *testing.T) {
+	methods := `[{"kind":"annotate","module":"plannotator","function":"annotate","inputs":["plan.md"],"results":{"approve":"approve","feedback":"reject"}}]`
+	refusesTopology(t, gateTopology(planGate(methods)), "reject")
+}
+
+func TestParseTopologyRefusesAPageWithTwoInputs(t *testing.T) {
+	methods := `[{"kind":"annotate","module":"plannotator","function":"annotate","inputs":["plan.md","notes.md"],"results":{"approve":"approve","feedback":"revise"}}]`
+	refusesTopology(t, gateTopology(planGate(methods)), "one input")
+}
+
+func TestParseTopologyRefusesAListOfMethodsOnAnAgentStep(t *testing.T) {
+	src := `{"name":"toy","steps":[{"id":"gather","kind":"agent","function":"f","methods":[{"kind":"command"}]}]}`
+	refusesTopology(t, []byte(src), "gather")
+}
+
+// The rules of A14 that no scenario names, for the Done when line of S1.
+
+func TestParseTopologyRefusesAPageWithNoFunction(t *testing.T) {
+	methods := `[{"kind":"annotate","module":"plannotator","inputs":["plan.md"],"results":{"approve":"approve","feedback":"revise"}}]`
+	refusesTopology(t, gateTopology(planGate(methods)), "function")
+}
+
+func TestParseTopologyRefusesAPageAtAGateWithNoResultForFeedback(t *testing.T) {
+	methods := `[{"kind":"annotate","module":"plannotator","function":"annotate","inputs":["plan.md"],"results":{"approve":"approve"}}]`
+	refusesTopology(t, gateTopology(planGate(methods)), "feedback")
+}
+
+func TestParseTopologyRefusesTheCommandLineListedTwice(t *testing.T) {
+	refusesTopology(t, gateTopology(planGate(`[{"kind":"command"},{"kind":"command"}]`)), "command")
+}
+
+// The methods of an artifact in the feedback block.
+
+const goodArtifactMethods = `[{"kind":"command"},{"kind":"annotate","module":"plannotator","function":"annotate"}]`
+
+func TestParseTopologyReadsTheMethodsOfAnArtifact(t *testing.T) {
+	block := `{"artifacts":{"report.md":{"ratings":{"overall":{"scale":[1,5],"pass":4},"useful":"thumbs"},"methods":` + goodArtifactMethods + `}}}`
+	topo, err := ParseTopology(feedbackTopology(block))
+	if err != nil {
+		t.Fatalf("refused a well-formed list: %v", err)
+	}
+	if r := topo.Feedback.Artifacts["report.md"].Ratings["overall"]; r.Scale != [2]int{1, 5} || r.Pass != 4 {
+		t.Errorf("overall read as %+v, want scale 1 to 5, pass 4", r)
+	}
+	fb, _ := reread(t, topo)["feedback"].(map[string]any)
+	arts, _ := fb["artifacts"].(map[string]any)
+	report, _ := arts["report.md"].(map[string]any)
+	if got, want := report["methods"], generic(t, goodArtifactMethods); !reflect.DeepEqual(got, want) {
+		t.Errorf("methods of report.md read as %v, want %v", got, want)
+	}
+}
+
+func TestParseTopologyRefusesAResultOnTheMethodOfAnArtifact(t *testing.T) {
+	block := `{"artifacts":{"report.md":{"methods":[{"kind":"annotate","module":"plannotator","function":"annotate","results":{"approve":"approve"}}]}}}`
+	refusesTopology(t, feedbackTopology(block), "report.md")
+}
+
+func TestParseTopologyRefusesAnInputOnTheMethodOfAnArtifact(t *testing.T) {
+	block := `{"artifacts":{"report.md":{"methods":[{"kind":"annotate","module":"plannotator","function":"annotate","inputs":["report.md"]}]}}}`
+	refusesTopology(t, feedbackTopology(block), "report.md")
+}
