@@ -60,6 +60,12 @@ def run() -> int:
     return post(result)
 
 
+def post_comments(base_url: str, handed: str) -> None:
+    """Post each handed comment to Plannotator's endpoint for comments from
+    outside, as a general comment that starts with its record's id."""
+    raise NotImplementedError("post_comments")
+
+
 def post(result: dict) -> int:
     body = json.dumps({"token": os.environ["LOOM_TOKEN"], **result}).encode()
     request = urllib.request.Request(

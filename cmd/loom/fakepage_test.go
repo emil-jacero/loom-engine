@@ -83,8 +83,12 @@ type pageCall struct {
 	Callback        string   `json:"callback"`
 	CallbackPort    string   `json:"callback_port"`
 	Token           string   `json:"token"`
-	Up              bool     `json:"up"`
-	Ports           string   `json:"ports"`
+	// Comments is the file of --comments, the marked comments to show
+	// again, and CommentsContent is what it held when the page started.
+	Comments        string `json:"comments,omitempty"`
+	CommentsContent string `json:"comments_content,omitempty"`
+	Up              bool   `json:"up"`
+	Ports           string `json:"ports"`
 }
 
 // HostPort is the host side of `up --ports <host>:<container>`.
@@ -141,11 +145,17 @@ func fakePage(module, function string, args []string) int {
 			call.CallbackPort = value
 		case name == "token":
 			call.Token = value
+		case name == "comments":
+			call.Comments = value
 		}
 	}
 	if call.Artifact != "" {
 		content, _ := os.ReadFile(call.Artifact)
 		call.ArtifactContent = string(content)
+	}
+	if call.Comments != "" {
+		content, _ := os.ReadFile(call.Comments)
+		call.CommentsContent = string(content)
 	}
 	appendLine(filepath.Join(module, "page-calls.jsonl"), call)
 
