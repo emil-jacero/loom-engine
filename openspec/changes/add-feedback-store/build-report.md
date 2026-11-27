@@ -97,3 +97,50 @@ None.
 
 Project rules: Commit rules, Release rules, Text rules
 Check command: PATH="$PWD/tools/openspec/node_modules/.bin:$PATH" sh scripts/check.sh, passed at every code commit
+
+## Fix round
+
+Base: main
+
+The verify run of 2026-11-27 reported three findings. This round ran in the same worktree.
+
+### Findings
+
+- An import file or an answer file could not hold a record of kind `answer`. No requirement asked for this. Route: Owner. The owner chose to keep the refusal. The delta specs now say so in two new scenarios: "A gate answer in a file is refused" and "A gate answer in the file is refused".
+- A rating on a part of an artifact was refused. No requirement asked for this. Route: Owner. The owner chose to keep the refusal. The requirement "A rating follows its declaration" now says that a rating targets the whole artifact. It has the new scenario "A rating on a part of an artifact is refused".
+- An accept with a quote that is not in the artifact gave the error of the quote. The spec asks for the error of the kind. Route: Test first. A rating had the same fault. Fixed in `CheckRecord`, which now checks the kind before the selector.
+
+### Commits
+
+- 82ff274 test(kernel): cover the whole-artifact kinds and answers in a file
+- a225762 fix(kernel): refuse a part of an artifact for a rating or an accept
+
+### Questions to the owner
+
+- Should a file of records be allowed to hold a gate answer? Answer: no, keep the refusal and write it into the spec.
+- Should a rating be allowed to target a part of an artifact? Answer: no, keep the refusal and write it into the spec.
+
+### Tests
+
+- Red, then green:
+  - `TestCheckRecordRefusesAnAcceptOnAQuoteThatIsNotInTheArtifact`
+  - `TestCheckRecordRefusesAnAcceptOnAnItemOfAnArtifactWithNoItems`
+  - `TestCheckRecordRefusesARatingOnAQuoteThatIsNotInTheArtifact`
+- Guard tests, each with a break check that failed:
+  - `TestCheckRecordRefusesARatingOnAQuoteOfAnArtifact` guards "A rating on a part of an artifact is refused".
+  - `TestFeedbackImportOfAGateAnswerIsRefused` guards "A gate answer in a file is refused".
+  - `TestAnswerWithAGateAnswerInTheFileSavesNothing` guards "A gate answer in the file is refused".
+
+### Checks
+
+- The red check, the test lock against 82ff274, the test command and the check command passed.
+
+### Leads
+
+- The smells of the standards review: duplicated code, repeated switches on the command name and on the kind, kinds as plain strings, and the same fields in `FeedbackRecord` and `FeedbackRow`.
+- Names: `SQLite.Stop`, `own` and `fr.row`.
+- The scopes of commits 16dc367, 0e1e6bc and 04b2ef7.
+- The single-record commands also take an artifact by its digest.
+
+Project rules: Commit rules, Release rules, Text rules
+Check command: PATH="$PWD/tools/openspec/node_modules/.bin:$PATH" sh scripts/check.sh, passed at a225762
