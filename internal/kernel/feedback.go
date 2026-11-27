@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 )
@@ -227,8 +228,15 @@ func checkItem(decl FeedbackArtifact, artifact []byte, name string, s Selector) 
 	if !decl.Items.declared() {
 		return fmt.Errorf("feedback record: item %q is not in artifact %q: the artifact declares no items", s.Item, name)
 	}
+	// UseNumber keeps a numeric key as the digits the artifact writes, so a
+	// key of 7 digits or more does not turn into a float such as 1.2345678e+07.
 	var doc any
-	if err := json.Unmarshal(artifact, &doc); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(artifact))
+	dec.UseNumber()
+	if err := dec.Decode(&doc); err != nil {
+		return fmt.Errorf("feedback record: artifact %q is not JSON, so it has no item %q", name, s.Item)
+	}
+	if _, err := dec.Token(); err != io.EOF {
 		return fmt.Errorf("feedback record: artifact %q is not JSON, so it has no item %q", name, s.Item)
 	}
 	for _, part := range strings.Split(decl.Items.Path, ".") {
