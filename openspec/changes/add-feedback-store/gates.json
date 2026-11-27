@@ -1,0 +1,27 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "assumption",
+      "contract"
+    ],
+    "reason": "The design rests on eleven assumptions (A1 to A11) that no answer of the owner settled, such as the record's JSON format and the `loom feedback fields` command. The change adds to public contracts: new `loom` commands, a `feedback` block in the topology and a table in the store. It breaks none.",
+    "result": "approve",
+    "comments": [
+      {
+        "comment": "proposal.md, the bullet 'A check of every record': I don't understand what you mean here. Please explain more clearly.",
+        "change": "proposal.md: the bullet now says that every record is checked before it is saved, gives three examples of a refused record, and says that the rules are the ones the workflow declared when the run started."
+      },
+      {
+        "comment": "design.md, the record format: we don't need the name of the person in this milestone. Please remove from the schema.",
+        "change": "design.md: the author is its kind only (decision 11), and the old assumption A6 with `LOOM_AUTHOR` is gone. specs/feedback-records: the name and `LOOM_AUTHOR` are removed. tasks.md: 4.3 and 6.5 no longer name them."
+      },
+      {
+        "comment": "design.md, the scopes: the scopes are not well-known, so maybe include a required description for each scope in the schema.",
+        "change": "design.md: `scopes` maps each name to a required description (decision 12, assumption A2), and the wording of the three descriptions is the new assumption A6. specs/feedback-fields: a scope with no description is refused, and `loom feedback fields` prints each description. tasks.md: 2.1 names the new scenario."
+      }
+    ],
+    "datetime": "2026-11-27T10:30:58Z"
+  }
+}
