@@ -62,6 +62,9 @@ const runColumns = `id, workflow, module, module_digest, topology, input, state,
 type SQLite struct {
 	db  *sql.DB
 	Now func() time.Time
+	// Stop is a failure point that only a test sets. Answer calls it at each
+	// point of its save, and an error from it stops the save.
+	Stop func() error
 }
 
 var _ Store = (*SQLite)(nil)
@@ -378,7 +381,10 @@ func (s *SQLite) Finish(r Run, rec Record, state string, status Status, visits m
 	})
 }
 
-func (s *SQLite) Answer(runID, answer, comment string) error {
+func (s *SQLite) Answer(runID, answer, comment string, rows ...FeedbackRow) error {
+	if len(rows) > 0 {
+		return errors.New("not implemented")
+	}
 	return s.tx(func(tx *sql.Tx, now string) error {
 		r, err := scanRun(tx.QueryRow(`SELECT `+runColumns+` FROM runs WHERE id = ?`, runID))
 		if errors.Is(err, sql.ErrNoRows) {

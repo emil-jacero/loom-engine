@@ -98,5 +98,5 @@ type Store interface {
 	// Finish writes the end record and moves the run to its next state.
 	Finish(run Run, rec Record, state string, status Status, visits map[string]int) error
 	// Answer records a gate's answer and applies Next to it.
-	Answer(runID, answer, comment string) error
+	Answer(runID, answer, comment string, rows ...FeedbackRow) error
 }
