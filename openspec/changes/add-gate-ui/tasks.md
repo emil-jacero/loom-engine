@@ -14,12 +14,12 @@
 
 ## 3. The kernel opens a page and takes its result
 
-- [ ] 3.1 Add tests through `run(ctx, args, out)` on a real SQLite file, with a fake page that posts a canned result, for every scenario of "A person opens the page of a waiting gate", of "A page hands in its result with a token" and of "A page ends with its command". Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
-- [ ] 3.2 Add one integration test on a real Dagger engine for the scenario "A page function of a module returns its result", with a toy topology that names the stand-in page of `modules/stub`. Verify: the test runs on its own with `go test -tags integration ./cmd/loom -run <Name>`.
-- [ ] 3.3 Add the function `page` to `modules/stub`: a stand-in page that keeps the contract of assumption A16 and sends a canned result when a request asks it to (assumption A24). Verify: `dagger api call -m modules/stub page --help` lists the arguments of A16.
-- [ ] 3.4 Run `dagger generate -y`. Verify: `sh scripts/check.sh` passes and `git status --short` shows no generated file that is left out.
-- [ ] 3.5 Add the start and the stop of a page to the kernel's Dagger runner, and the listener with its token, by assumptions A16 and A17. Verify: `go test ./internal/kernel` passes.
-- [ ] 3.6 Add the command `loom open <run>` to `cmd/loom`, and add it to the usage text. It saves the answer and the records through `SQLite.Answer` in its one transaction. Verify: the tests of 3.1 and 3.2 pass, and `sh scripts/test.sh` passes.
+- [x] 3.1 Add tests through `run(ctx, args, out)` on a real SQLite file, with a fake page that posts a canned result, for every scenario of "A person opens the page of a waiting gate", of "A page hands in its result with a token" and of "A page ends with its command". Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
+- [x] 3.2 Add one integration test on a real Dagger engine for the scenario "A page function of a module returns its result", with a toy topology that names the stand-in page of `modules/stub`. Verify: the test runs on its own with `go test -tags integration ./cmd/loom -run <Name>`.
+- [x] 3.3 Add the function `page` to `modules/stub`: a stand-in page that keeps the contract of assumption A16 and sends a canned result when a request asks it to (assumption A24). Verify: `dagger api call -m modules/stub page --help` lists the arguments of A16.
+- [x] 3.4 Run `dagger generate -y`. Verify: `sh scripts/check.sh` passes and `git status --short` shows no generated file that is left out.
+- [x] 3.5 Add the start and the stop of a page to the kernel's Dagger runner, and the listener with its token, by assumptions A16 and A17. Verify: `go test ./internal/kernel` passes.
+- [x] 3.6 Add the command `loom open <run>` to `cmd/loom`, and add it to the usage text. It saves the answer and the records through `SQLite.Answer` in its one transaction. Verify: the tests of 3.1 and 3.2 pass, and `sh scripts/test.sh` passes.
 
 ## 4. A quote that is not found is kept and marked
 

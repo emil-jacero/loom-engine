@@ -111,10 +111,18 @@ func (fr feedbackRun) find(ref string) (deliveredArtifact, error) {
 // row checks one record against the topology that the run started with and
 // returns the row to store. The name in the record's target is a name or a
 // digest of the run's artifacts. Of the records on a gate, only a comment
-// is stored here: an answer is given with loom answer. Every record here
-// comes from the command line, so a target whose list of methods does not
-// hold the command line refuses it.
+// is stored here: an answer is given with loom answer. The record comes
+// from the command line, so a target whose list of methods does not hold
+// the command line refuses it.
 func (fr feedbackRun) row(rec kernel.FeedbackRecord) (kernel.FeedbackRow, error) {
+	return fr.checkedRow(rec, true)
+}
+
+// checkedRow is row. A record that came from the command line is refused
+// by a target whose list of methods does not hold the command line. A
+// record that a page hands in at a gate came through the gate's page, so
+// the methods of its artifact do not apply.
+func (fr feedbackRun) checkedRow(rec kernel.FeedbackRecord, commandLine bool) (kernel.FeedbackRow, error) {
 	if rec.Kind == kernel.FeedbackAnswer {
 		return kernel.FeedbackRow{}, errors.New("feedback record: an answer is given with loom answer")
 	}
@@ -137,7 +145,7 @@ func (fr feedbackRun) row(rec kernel.FeedbackRecord) (kernel.FeedbackRow, error)
 		rec.Target.Artifact = d.ref.Name
 		row.Digest, row.Step = d.ref.Digest, d.step
 		methods := fr.run.Topology.Feedback.Artifacts[d.ref.Name].Methods
-		if !kernel.AllowsMethod(methods, kernel.MethodCommand) {
+		if commandLine && !kernel.AllowsMethod(methods, kernel.MethodCommand) {
 			return row, fmt.Errorf("artifact %s does not allow the command line (methods: %s)",
 				d.ref.Name, strings.Join(kernel.MethodKinds(methods), ", "))
 		}
@@ -145,7 +153,7 @@ func (fr feedbackRun) row(rec kernel.FeedbackRecord) (kernel.FeedbackRow, error)
 		// A record on a gate names the gate's step and no digest, so
 		// that loom feedback list prints it as gate <step>.
 		row.Step = rec.Target.Step
-		if step, ok := fr.run.Topology.Step(rec.Target.Step); ok && step.Kind == kernel.KindGate &&
+		if step, ok := fr.run.Topology.Step(rec.Target.Step); commandLine && ok && step.Kind == kernel.KindGate &&
 			!kernel.AllowsMethod(step.Methods, kernel.MethodCommand) {
 			return row, fmt.Errorf("gate %s does not allow the command line (methods: %s)",
 				step.ID, strings.Join(kernel.MethodKinds(step.Methods), ", "))

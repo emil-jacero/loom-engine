@@ -388,19 +388,30 @@ func (s *SQLite) Finish(r Run, rec Record, state string, status Status, visits m
 // not hold the command line refuses it. A refused row, or an error from
 // Stop, saves nothing.
 func (s *SQLite) Answer(runID, answer, comment string, rows ...FeedbackRow) error {
-	return s.answer(runID, MethodCommand, answer, comment, rows)
+	_, err := s.answer(runID, MethodCommand, answer, comment, rows)
+	return err
 }
 
-// answer records an answer that came through the method of the kind given.
-// The journal record names the method (ADR 0009).
-func (s *SQLite) answer(runID, method, answer, comment string, rows []FeedbackRow) error {
+// AnswerFromPage records a gate's answer that a page of the kind annotate
+// handed in, with the page's records, as Answer does in one transaction. A
+// gate whose list of methods does not hold that kind refuses it. It returns
+// the ids of the rows given, in their order.
+func (s *SQLite) AnswerFromPage(runID, answer, comment string, rows ...FeedbackRow) ([]string, error) {
+	return s.answer(runID, MethodAnnotate, answer, comment, rows)
+}
+
+// answer records an answer that came through the method of the kind given,
+// and returns the ids of the rows given. The journal record names the
+// method (ADR 0009).
+func (s *SQLite) answer(runID, method, answer, comment string, rows []FeedbackRow) ([]string, error) {
+	var ids []string
 	stop := func() error {
 		if s.Stop != nil {
 			return s.Stop()
 		}
 		return nil
 	}
-	return s.tx(func(tx *sql.Tx, now string) error {
+	err := s.tx(func(tx *sql.Tx, now string) error {
 		r, err := scanRun(tx.QueryRow(`SELECT `+runColumns+` FROM runs WHERE id = ?`, runID))
 		if errors.Is(err, sql.ErrNoRows) {
 			return fmt.Errorf("run %s: not found", runID)
@@ -436,7 +447,7 @@ func (s *SQLite) answer(runID, method, answer, comment string, rows []FeedbackRo
 		if _, err := insertFeedback(tx, now, []FeedbackRow{own}, stop); err != nil {
 			return err
 		}
-		if _, err := insertFeedback(tx, now, rows, stop); err != nil {
+		if ids, err = insertFeedback(tx, now, rows, stop); err != nil {
 			return err
 		}
 		state, status, visits := Next(r.Topology, r.State, r.Visits, answer)
@@ -446,6 +457,10 @@ func (s *SQLite) answer(runID, method, answer, comment string, rows []FeedbackRo
 		}
 		return move(tx, now, r.ID, state, status, string(v), Waiting)
 	})
+	if err != nil {
+		return nil, err
+	}
+	return ids, nil
 }
 
 // move sets a run's new state in the transaction that holds the record of why.

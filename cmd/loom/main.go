@@ -1,5 +1,5 @@
-// Command loom starts runs, shows them, answers their gates and runs the
-// kernel loop.
+// Command loom starts runs, shows them, answers their gates on the command
+// line or on a page, and runs the kernel loop.
 package main
 
 import (
@@ -25,6 +25,8 @@ const usage = `usage:
   loom start <module> "<question>"     start a run and print its id
   loom status [run]                    list the runs, or show one
   loom answer <run> <answer> [--comment "..."] [--feedback <file>]
+  loom open <run>                      open the page of a waiting gate, and
+                                       save the answer it hands in
   loom feedback comment <run> <artifact> [flags] "<text>"
   loom feedback rate <run> <artifact> <rating> <value> [flags]
   loom feedback correct <run> <artifact> [flags] "<new value>"
@@ -78,6 +80,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return status(store, artifacts, rest, out)
 	case "answer":
 		return answer(store, rest, out)
+	case "open":
+		return open(ctx, store, runner, rest, out)
 	case "serve":
 		return serve(ctx, store, runner, artifacts, rest)
 	case "feedback":
