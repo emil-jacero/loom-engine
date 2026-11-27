@@ -35,12 +35,12 @@
 
 ## 6. The Plannotator module
 
-- [ ] 6.1 Add Python tests in `modules/plannotator/tests/` for every scenario of "The Plannotator module turns a review into the result of a page", of "Each comment type becomes a comment record", of "A quote is found in the file's source" and of "The module pins Plannotator". One sample is the real result of `evidence/01-plannotator-service/run2/host-result.json`, copied beside the tests. Verify: each test runs on its own with `python3 -m unittest <module>.<Class>.<test>` from `modules/plannotator/tests`.
-- [ ] 6.2 Add the module `modules/plannotator` and its entry in the workspace `dagger.toml` (assumption A22). Verify: `dagger api call -m modules/plannotator --help` lists the function `annotate`.
-- [ ] 6.3 Add the parser, the two searches for a quote and the check of the binary's SHA-256 as pure Python functions (assumptions A4, A10 and A22). Verify: the tests of 6.1 pass.
-- [ ] 6.4 Add the function `annotate`, which returns the page as a service by the contract of assumption A16: the container, the pinned binary, the run of Plannotator on port 8080, the parser after it exits, and the `POST` of the result to the listener. Verify: `dagger api call -m modules/plannotator annotate --help` lists the arguments of A16.
-- [ ] 6.5 Run `dagger generate -y`. Verify: `sh scripts/check.sh` passes and `git status --short` shows no generated file that is left out.
-- [ ] 6.6 Add the module's tests to `scripts/test.sh`, beside the other Python suites. Verify: `sh scripts/test.sh` prints the run of the new suite and passes.
+- [x] 6.1 Add Python tests in `modules/plannotator/tests/` for every scenario of "The Plannotator module turns a review into the result of a page", of "Each comment type becomes a comment record", of "A quote is found in the file's source" and of "The module pins Plannotator". One sample is the real result of `evidence/01-plannotator-service/run2/host-result.json`, copied beside the tests. Verify: each test runs on its own with `python3 -m unittest <module>.<Class>.<test>` from `modules/plannotator/tests`.
+- [x] 6.2 Add the module `modules/plannotator` and its entry in the workspace `dagger.toml` (assumption A22). Verify: `dagger api call -m modules/plannotator --help` lists the function `annotate`.
+- [x] 6.3 Add the parser, the two searches for a quote and the check of the binary's SHA-256 as pure Python functions (assumptions A4, A10 and A22). Verify: the tests of 6.1 pass.
+- [x] 6.4 Add the function `annotate`, which returns the page as a service by the contract of assumption A16: the container, the pinned binary, the run of Plannotator on port 8080, the parser after it exits, and the `POST` of the result to the listener. Verify: `dagger api call -m modules/plannotator annotate --help` lists the arguments of A16.
+- [x] 6.5 Run `dagger generate -y`. Verify: `sh scripts/check.sh` passes and `git status --short` shows no generated file that is left out.
+- [x] 6.6 Add the module's tests to `scripts/test.sh`, beside the other Python suites. Verify: `sh scripts/test.sh` prints the run of the new suite and passes.
 
 ## 7. The second review
 

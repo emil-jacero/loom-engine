@@ -16,6 +16,7 @@ go test ./...
 echo "== Python unit tests"
 python3 -m unittest discover -s modules/research/tests
 python3 -m unittest discover -s modules/tools/tests
+python3 -m unittest discover -s modules/plannotator/tests
 # Only the test files at the top of eval/, named one by one. A discover run on
 # eval/ would walk into its record folders, which hold no unit tests.
 eval_tests=$(cd eval && for f in test_*.py; do [ -f "$f" ] && printf '%s ' "${f%.py}"; done; true)

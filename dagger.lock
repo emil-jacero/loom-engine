@@ -5,4 +5,5 @@
 ["","git-latest",["github.com/dagger/sdk-helpers",["version","v1.0.12"]],"refs/tags/v1.0.12"]
 ["","git-sha",["github.com/dagger/sdk-helpers","refs/tags/v1.0.12"],"69e2b90a3dce437cb07f5ee19ad901bf83fff097"]
 ["","oci-sha",["docker.io/library/golang:1.25-alpine"],"sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59"]
+["","oci-sha",["docker.io/library/python:3.14-slim"],"sha256:22eafb370920ad8b429e0aec3fff433e0669968519f5d60469d83729c138b28b"]
 ["","oci-sha",["ghcr.io/astral-sh/uv:python3.14-alpine"],"sha256:cf4d33eb056b454a922b80e3594c0621ac56e83e118ec4e7415c58ae65466ede"]

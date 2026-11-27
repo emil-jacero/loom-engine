@@ -17,3 +17,7 @@ clients = ["./modules/tools"]
 is-module = true
 name = "tools"
 clients = ["./modules/tools"]
+
+[sdks.python.scopes."modules/plannotator"]
+is-module = true
+name = "plannotator"
