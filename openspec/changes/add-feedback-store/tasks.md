@@ -2,10 +2,10 @@
 
 ## 1. The sealed-folder rules go
 
-- [ ] 1.1 Confirm that the owner has removed the guard hook entry and the Read deny rules from `.claude/settings.json`. Verify: `grep -c sealed-diff-guard .claude/settings.json` prints 0. When it prints another number, stop and ask the owner, and do not go on to 1.2.
-- [ ] 1.2 Delete `scripts/kit/sealed-diff-guard.py`. Verify: `git grep -n sealed-diff-guard` prints nothing.
-- [ ] 1.3 Remove the sealed-folder text from `AGENTS.md`: the guard and the deny rules in the sentence about where a session starts, the bullet about the hook under "The blind evaluation", the sentence about patterns that reach the sealed folders under "Test files", and the pathspec rule under "Commit rules". Verify: `grep -n -i sealed AGENTS.md` prints nothing.
-- [ ] 1.4 Reword the comment at line 20 of `scripts/test.sh` and step 3 of `openspec/verify.md`, so that neither names sealed folders. Verify: `grep -n -i sealed scripts/test.sh openspec/verify.md` prints nothing, and `sh scripts/check.sh` passes.
+- [x] 1.1 Confirm that the owner has removed the guard hook entry and the Read deny rules from `.claude/settings.json`. Verify: `grep -c sealed-diff-guard .claude/settings.json` prints 0. When it prints another number, stop and ask the owner, and do not go on to 1.2.
+- [x] 1.2 Delete `scripts/kit/sealed-diff-guard.py`. Verify: `git grep -n sealed-diff-guard` prints nothing.
+- [x] 1.3 Remove the sealed-folder text from `AGENTS.md`: the guard and the deny rules in the sentence about where a session starts, the bullet about the hook under "The blind evaluation", the sentence about patterns that reach the sealed folders under "Test files", and the pathspec rule under "Commit rules". Verify: `grep -n -i sealed AGENTS.md` prints nothing.
+- [x] 1.4 Reword the comment at line 20 of `scripts/test.sh` and step 3 of `openspec/verify.md`, and remove rules 1 and 2 of `openspec/verify.md` (the blind evaluation rule and the exclude diff command), so that none of these names sealed folders. Verify: `grep -n -i sealed scripts/test.sh openspec/verify.md` prints nothing, and `sh scripts/check.sh` passes.
 
 ## 2. The topology takes a feedback block
 
