@@ -52,7 +52,8 @@ CREATE TABLE IF NOT EXISTS feedback (
 	value           TEXT NOT NULL,
 	reason          TEXT NOT NULL,
 	repeats         TEXT NOT NULL,
-	author          TEXT NOT NULL
+	author          TEXT NOT NULL,
+	failed          TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS feedback_run ON feedback (run, seq);
 `
@@ -70,7 +71,9 @@ type SQLite struct {
 
 var _ Store = (*SQLite)(nil)
 
-// OpenSQLite opens the store and creates its tables if they are missing.
+// OpenSQLite opens the store and creates its tables if they are missing. A
+// store that was made before the feedback table had the column failed gets
+// it, empty for every record that is there.
 func OpenSQLite(path string) (*SQLite, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -92,7 +95,22 @@ func OpenSQLite(path string) (*SQLite, error) {
 		db.Close()
 		return nil, fmt.Errorf("store %s: %w", path, err)
 	}
+	if err := addFailedColumn(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("store %s: %w", path, err)
+	}
 	return &SQLite{db: db, Now: time.Now}, nil
+}
+
+// addFailedColumn adds the column failed to a feedback table that lacks it.
+func addFailedColumn(db *sql.DB) error {
+	var n int
+	err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('feedback') WHERE name = 'failed'`).Scan(&n)
+	if err != nil || n > 0 {
+		return err
+	}
+	_, err = db.Exec(`ALTER TABLE feedback ADD COLUMN failed TEXT NOT NULL DEFAULT ''`)
+	return err
 }
 
 // Close closes the SQLite file.

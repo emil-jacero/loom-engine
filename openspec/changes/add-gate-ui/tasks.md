@@ -23,10 +23,10 @@
 
 ## 4. A quote that is not found is kept and marked
 
-- [ ] 4.1 Add tests of the record check for the scenarios "A page comment whose quote is not in the artifact is kept and marked" and "A page comment whose quote matches more than once is kept and marked". Verify: each test runs on its own with `go test ./internal/kernel -run <Name>`.
-- [ ] 4.2 Add tests through `run(ctx, args, out)` on a real SQLite file, with a fake page, for the scenario "A page result with one quote that is not found saves every record" and for every scenario of "A marked record shows its mark". Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
-- [ ] 4.3 Add the field `failed` to the record type and the rule for a page result to the record check (assumption A18). The check stays a pure function. Verify: the tests of 4.1 pass, and `go test ./internal/kernel` passes.
-- [ ] 4.4 Add the column `failed` to the `feedback` table, give it to a store that lacks it when the store is opened, and print the mark in `loom feedback list`. Refuse a record from a file that holds the mark. Verify: the tests of 4.2 pass, and `sh scripts/test.sh` passes.
+- [x] 4.1 Add tests of the record check for the scenarios "A page comment whose quote is not in the artifact is kept and marked" and "A page comment whose quote matches more than once is kept and marked". Verify: each test runs on its own with `go test ./internal/kernel -run <Name>`.
+- [x] 4.2 Add tests through `run(ctx, args, out)` on a real SQLite file, with a fake page, for the scenario "A page result with one quote that is not found saves every record" and for every scenario of "A marked record shows its mark". Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
+- [x] 4.3 Add the field `failed` to the record type and the rule for a page result to the record check (assumption A18). The check stays a pure function. Verify: the tests of 4.1 pass, and `go test ./internal/kernel` passes.
+- [x] 4.4 Add the column `failed` to the `feedback` table, give it to a store that lacks it when the store is opened, and print the mark in `loom feedback list`. Refuse a record from a file that holds the mark. Verify: the tests of 4.2 pass, and `sh scripts/test.sh` passes.
 
 ## 5. A person reviews an artifact of a run on a page
 

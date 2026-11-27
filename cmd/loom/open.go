@@ -119,7 +119,9 @@ func interrupted(ctx context.Context, r kernel.Run, err error) error {
 
 // pageRow checks one record that a page handed in and returns the row to
 // store. A page hands in comments on the one artifact it showed, for a
-// person. The record then gets the same check as a record from a file.
+// person. The record then gets the record check for a page: a comment
+// whose quote is not found exactly once is kept and marked, and every
+// other fault refuses it, as it refuses a record from a file.
 func (fr feedbackRun) pageRow(shown deliveredArtifact, raw json.RawMessage) (kernel.FeedbackRow, error) {
 	var rec kernel.FeedbackRecord
 	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -137,5 +139,5 @@ func (fr feedbackRun) pageRow(shown deliveredArtifact, raw json.RawMessage) (ker
 	case rec.Target.Artifact != shown.ref.Name:
 		return kernel.FeedbackRow{}, fmt.Errorf("the record targets the artifact %q, and the page showed %s", rec.Target.Artifact, shown.ref.Name)
 	}
-	return fr.checkedRow(rec, false)
+	return fr.checkedRow(rec, true)
 }

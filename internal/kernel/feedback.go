@@ -19,7 +19,10 @@ type FeedbackRecord struct {
 	Reason  string          `json:"reason,omitempty"`
 	Repeats string          `json:"repeats,omitempty"`
 	Author  Author          `json:"author"`
-	Failed  string          `json:"failed,omitempty"`
+	// Failed is the mark: the reason why the kernel did not find the
+	// record's quote. Only the kernel sets it, for a comment from a page
+	// (assumption A18).
+	Failed string `json:"failed,omitempty"`
 }
 
 // Target is a part of an artifact, or a gate in a run.
@@ -67,8 +70,16 @@ const (
 // artifact, Target.Artifact is the artifact's name in the topology's feedback
 // block, and artifact holds its bytes. For a record on a gate, artifact is not
 // read. Every error names the part that it refuses, and the same input gives
-// the same error.
+// the same error. A record that holds the mark is refused, because only the
+// kernel sets it.
 func CheckRecord(topo Topology, artifact []byte, rec FeedbackRecord) error {
+	if rec.Failed != "" {
+		return fmt.Errorf("feedback record: only the kernel sets the mark failed")
+	}
+	return checkRecord(topo, artifact, rec)
+}
+
+func checkRecord(topo Topology, artifact []byte, rec FeedbackRecord) error {
 	if err := checkKind(rec.Kind); err != nil {
 		return err
 	}
@@ -121,10 +132,32 @@ func CheckRecord(topo Topology, artifact []byte, rec FeedbackRecord) error {
 	}
 }
 
-// CheckPageRecord is CheckRecord for a record that a page hands in.
+// CheckPageRecord is CheckRecord for a record that a page hands in, with one
+// exception (assumption A18). A comment whose quote the kernel does not find
+// exactly once is kept with its quote, and the returned record holds the
+// mark: Failed says why. Every other fault refuses the record. A mark that
+// the page set is not kept: the kernel sets the mark from its own check. Like
+// CheckRecord, it is pure.
 func CheckPageRecord(topo Topology, artifact []byte, rec FeedbackRecord) (FeedbackRecord, error) {
-	panic("not implemented")
+	rec.Failed = ""
+	err := checkRecord(topo, artifact, rec)
+	var fault *quoteFault
+	if err == nil || rec.Kind != FeedbackComment || !errors.As(err, &fault) {
+		return rec, err
+	}
+	// The quote stopped the check before the comment's text was read.
+	if err := checkComment(rec); err != nil {
+		return rec, err
+	}
+	rec.Failed = fault.reason
+	return rec, nil
 }
+
+// quoteFault is the error for a quote that is not in the artifact exactly
+// once. Its reason becomes the mark of a comment from a page.
+type quoteFault struct{ reason string }
+
+func (e *quoteFault) Error() string { return "feedback record: " + e.reason }
 
 func checkKind(kind string) error {
 	switch kind {
@@ -208,11 +241,11 @@ func checkQuote(artifact []byte, s Selector) error {
 	n := countOverlapping(string(artifact), s.Prefix+s.Quote+s.Suffix)
 	switch {
 	case n == 0:
-		return fmt.Errorf("feedback record: quote %q is not in the artifact", s.Quote)
+		return &quoteFault{fmt.Sprintf("quote %q is not in the artifact", s.Quote)}
 	case n > 1 && s.Prefix == "" && s.Suffix == "":
-		return fmt.Errorf("feedback record: quote %q matches more than once, so it needs a prefix or a suffix", s.Quote)
+		return &quoteFault{fmt.Sprintf("quote %q matches more than once, so it needs a prefix or a suffix", s.Quote)}
 	case n > 1:
-		return fmt.Errorf("feedback record: quote %q with its prefix and suffix matches more than once", s.Quote)
+		return &quoteFault{fmt.Sprintf("quote %q with its prefix and suffix matches more than once", s.Quote)}
 	}
 	return nil
 }

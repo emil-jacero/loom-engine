@@ -22,6 +22,9 @@ type FeedbackRow struct {
 	Reason   string
 	Repeats  string
 	Author   Author
+	// Failed is the mark of a comment from a page whose quote the kernel
+	// did not find, with the reason. It is empty for every other record.
+	Failed string
 }
 
 // RefusedRow is the error for a row that names no stored record in its
@@ -78,10 +81,10 @@ func insertFeedback(tx *sql.Tx, now string, rows []FeedbackRow, after func() err
 		}
 		last++
 		id := fmt.Sprintf("f-%d", last)
-		_, err = tx.Exec(`INSERT INTO feedback (seq, id, time, run, step, artifact_digest, selector, kind, scope, value, reason, repeats, author)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		_, err = tx.Exec(`INSERT INTO feedback (seq, id, time, run, step, artifact_digest, selector, kind, scope, value, reason, repeats, author, failed)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			last, id, now, r.Run, r.Step, r.Digest, jsonOrNull(r.Selector), r.Kind, r.Scope,
-			jsonOrNull(r.Value), r.Reason, r.Repeats, string(author))
+			jsonOrNull(r.Value), r.Reason, r.Repeats, string(author), r.Failed)
 		if err != nil {
 			return nil, err
 		}
@@ -104,7 +107,7 @@ func jsonOrNull(raw json.RawMessage) string {
 
 // Feedback returns the records of a run in the order in which they were stored.
 func (s *SQLite) Feedback(run string) ([]FeedbackRow, error) {
-	rows, err := s.db.Query(`SELECT id, time, run, step, artifact_digest, selector, kind, scope, value, reason, repeats, author
+	rows, err := s.db.Query(`SELECT id, time, run, step, artifact_digest, selector, kind, scope, value, reason, repeats, author, failed
 		FROM feedback WHERE run = ? ORDER BY seq`, run)
 	if err != nil {
 		return nil, err
@@ -115,7 +118,7 @@ func (s *SQLite) Feedback(run string) ([]FeedbackRow, error) {
 		var r FeedbackRow
 		var selector, value, author string
 		err := rows.Scan(&r.ID, &r.Time, &r.Run, &r.Step, &r.Digest, &selector, &r.Kind, &r.Scope,
-			&value, &r.Reason, &r.Repeats, &author)
+			&value, &r.Reason, &r.Repeats, &author, &r.Failed)
 		if err != nil {
 			return nil, err
 		}
