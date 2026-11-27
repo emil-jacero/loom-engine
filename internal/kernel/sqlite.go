@@ -381,9 +381,15 @@ func (s *SQLite) Finish(r Run, rec Record, state string, status Status, visits m
 	})
 }
 
+// Answer records a gate's answer, stores it as a feedback record of kind
+// answer with the rows that come with it, and applies Next, all in one
+// transaction. A refused row, or an error from Stop, saves nothing.
 func (s *SQLite) Answer(runID, answer, comment string, rows ...FeedbackRow) error {
-	if len(rows) > 0 {
-		return errors.New("not implemented")
+	stop := func() error {
+		if s.Stop != nil {
+			return s.Stop()
+		}
+		return nil
 	}
 	return s.tx(func(tx *sql.Tx, now string) error {
 		r, err := scanRun(tx.QueryRow(`SELECT `+runColumns+` FROM runs WHERE id = ?`, runID))
@@ -403,6 +409,21 @@ func (s *SQLite) Answer(runID, answer, comment string, rows ...FeedbackRow) erro
 		err = record(tx, now, r.ID, EventGateAnswer, r.State,
 			map[string]any{"answer": answer}, map[string]any{"comment": comment})
 		if err != nil {
+			return err
+		}
+		if err := stop(); err != nil {
+			return err
+		}
+		value, err := json.Marshal(answer)
+		if err != nil {
+			return err
+		}
+		own := FeedbackRow{Run: r.ID, Step: r.State, Kind: FeedbackAnswer, Value: value, Reason: comment,
+			Author: Author{Kind: AuthorPerson}}
+		if _, err := insertFeedback(tx, now, []FeedbackRow{own}, stop); err != nil {
+			return err
+		}
+		if _, err := insertFeedback(tx, now, rows, stop); err != nil {
 			return err
 		}
 		state, status, visits := Next(r.Topology, r.State, r.Visits, answer)

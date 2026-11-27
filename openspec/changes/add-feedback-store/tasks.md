@@ -25,10 +25,10 @@
 
 ## 5. A gate answer with feedback
 
-- [ ] 5.1 Add tests through `run(ctx, args, out)` on a real SQLite file for every scenario of "A waiting gate takes one of its declared answers" and "A gate answer is a feedback record", and for the scenarios "An answer and its records are saved together" and "A refused record saves nothing". Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
-- [ ] 5.2 Add a crash test through `SQLite.Answer` on a real SQLite file for the scenario "A stop halfway leaves both or neither". Verify: the test runs on its own with `go test ./internal/kernel -run <Name>`.
-- [ ] 5.3 Make `SQLite.Answer` write the answer's feedback record and the records of a file in its one transaction, with a failure point that only a test sets. Verify: the test of 5.2 passes.
-- [ ] 5.4 Add the `--feedback <file>` flag to `loom answer`, and add it to the usage text. Verify: the tests of 5.1 pass, and `sh scripts/test.sh` passes.
+- [x] 5.1 Add tests through `run(ctx, args, out)` on a real SQLite file for every scenario of "A waiting gate takes one of its declared answers" and "A gate answer is a feedback record", and for the scenarios "An answer and its records are saved together" and "A refused record saves nothing". Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
+- [x] 5.2 Add a crash test through `SQLite.Answer` on a real SQLite file for the scenario "A stop halfway leaves both or neither". Verify: the test runs on its own with `go test ./internal/kernel -run <Name>`.
+- [x] 5.3 Make `SQLite.Answer` write the answer's feedback record and the records of a file in its one transaction, with a failure point that only a test sets. Verify: the test of 5.2 passes.
+- [x] 5.4 Add the `--feedback <file>` flag to `loom answer`, and add it to the usage text. Verify: the tests of 5.1 pass, and `sh scripts/test.sh` passes.
 
 ## 6. The workflows declare their fields
 

@@ -264,41 +264,9 @@ func feedbackImport(store *kernel.SQLite, args []string, out io.Writer) error {
 	if len(args) != 2 {
 		return fmt.Errorf("feedback import: wrong number of arguments\n%s", feedbackUsage)
 	}
-	data, err := os.ReadFile(args[1])
+	_, rows, err := loadRecordFile(store, args[0], args[1], "feedback import")
 	if err != nil {
 		return err
-	}
-	var file struct {
-		Records []json.RawMessage `json:"records"`
-	}
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&file); err != nil {
-		return fmt.Errorf("feedback import: %s is not a file of records: %w", args[1], err)
-	}
-	if _, err := dec.Token(); err != io.EOF {
-		return fmt.Errorf("feedback import: %s is not a file of records: text follows the first JSON value", args[1])
-	}
-	if len(file.Records) == 0 {
-		return fmt.Errorf(`feedback import: %s holds no list of records, as {"records": [...]}`, args[1])
-	}
-	fr, err := loadFeedbackRun(store, args[0])
-	if err != nil {
-		return err
-	}
-	rows := make([]kernel.FeedbackRow, 0, len(file.Records))
-	for i, raw := range file.Records {
-		var rec kernel.FeedbackRecord
-		dec := json.NewDecoder(bytes.NewReader(raw))
-		dec.DisallowUnknownFields()
-		if err := dec.Decode(&rec); err != nil {
-			return fmt.Errorf("record %d: %w", i+1, err)
-		}
-		row, err := fr.row(rec)
-		if err != nil {
-			return fmt.Errorf("record %d: %w", i+1, err)
-		}
-		rows = append(rows, row)
 	}
 	ids, err := store.AddFeedback(rows)
 	if err != nil {
@@ -357,4 +325,47 @@ func feedbackList(store *kernel.SQLite, args []string, out io.Writer) error {
 		fmt.Fprintln(out)
 	}
 	return nil
+}
+
+// loadRecordFile reads a file of records and checks each one against the
+// topology of the run. It returns the rows to store. A refusal names the
+// record, counted from 1. The prefix starts the errors about the file.
+func loadRecordFile(store *kernel.SQLite, runID, path, prefix string) (feedbackRun, []kernel.FeedbackRow, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return feedbackRun{}, nil, err
+	}
+	var file struct {
+		Records []json.RawMessage `json:"records"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&file); err != nil {
+		return feedbackRun{}, nil, fmt.Errorf("%s: %s is not a file of records: %w", prefix, path, err)
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return feedbackRun{}, nil, fmt.Errorf("%s: %s is not a file of records: text follows the first JSON value", prefix, path)
+	}
+	if len(file.Records) == 0 {
+		return feedbackRun{}, nil, fmt.Errorf(`%s: %s holds no list of records, as {"records": [...]}`, prefix, path)
+	}
+	fr, err := loadFeedbackRun(store, runID)
+	if err != nil {
+		return feedbackRun{}, nil, err
+	}
+	rows := make([]kernel.FeedbackRow, 0, len(file.Records))
+	for i, raw := range file.Records {
+		var rec kernel.FeedbackRecord
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&rec); err != nil {
+			return fr, nil, fmt.Errorf("record %d: %w", i+1, err)
+		}
+		row, err := fr.row(rec)
+		if err != nil {
+			return fr, nil, fmt.Errorf("record %d: %w", i+1, err)
+		}
+		rows = append(rows, row)
+	}
+	return fr, rows, nil
 }
