@@ -1,0 +1,6 @@
+container \
+| from debian:bookworm-slim \
+| with-mounted-cache /cache $(cache-volume proto-plannotator-result) \
+| with-env-variable BUST $(host | file ./nonce | digest) \
+| with-exec -- sh -c "cat /cache/result.json; echo; echo ---stdout; cat /cache/stdout.json" \
+| stdout

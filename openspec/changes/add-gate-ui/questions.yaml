@@ -1,0 +1,1213 @@
+idea: >-
+  A workflow declares, for each gate and for each artifact, the methods by which
+  a person can answer or give feedback. The command line is one method. A page
+  in the browser is another: Plannotator, run as a Dagger service from a module
+  on the person's machine. The kernel takes a page's result with a token and
+  stores it as feedback records, at a gate together with the gate's answer.
+idea_history:
+  - >-
+    A person reviews an artifact of a run on a page in the browser. The page is
+    Plannotator, run as a Dagger service from a module on the person's machine.
+    The kernel takes the page's result with a token and stores it as feedback
+    records, at a gate together with the gate's answer.
+entries:
+  - id: q1
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-11-27T15:54:31Z
+    question: Where does a person use the review page?
+    options:
+      a: At a gate, and on an artifact of a run that is delivered, such as the report
+      b: Only at a gate, as the architecture note has it. Report feedback stays on the command line
+      c: Only on an artifact of a run. The page at a gate comes in a later change
+      d: Only at a gate, and the deep-research workflow gets a second gate after the report is written
+    recommended: a
+    reason: >-
+      Milestone 2 is measured on comments on the report (docs/roadmap.md, line 32).
+      The only gate of the deep-research workflow is before the research, so a page
+      that opens only at a gate never shows the report. Both entrances share the
+      render function, the parser and the listener.
+    predicted_answer: a
+    predicted_outcome: >-
+      The change has two entrances on one render function and one parser. A person
+      annotates report.md of a delivered run in the browser, and loom feedback list
+      shows the records. The run stays delivered, and its journal gets no record.
+    answer:
+      choice: a
+      text: >-
+        A. I want the system to be modular. Meaning we can approve the gate in
+        multiple ways. The configuration of what methods are to be allowed should
+        reside in the workflow and is owned by the workflow author. We will use
+        plannotator for now
+      by: owner
+      rule: null
+      at: 2026-11-27T16:50:55Z
+    thoughts: >-
+      The owner sees the page as one of several ways to answer, not as the one
+      screen of a gate. Two questions came back first: what a review page is, and
+      whether the choice changes code. The first estimate of the cost of A was one
+      slice too low.
+    leads_to: none
+    observed: null
+  - id: q2
+    phase: explore
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: q1
+    replaces: null
+    asked: 2026-11-27T16:50:55Z
+    question: In how many ways can a gate be answered, and who says which ways are allowed?
+    options:
+      a: In several ways. The workflow declares the allowed methods, and the workflow author owns that list
+    recommended: null
+    reason: Stated outright by the owner in the answer to q1. No question was put.
+    predicted_answer: null
+    predicted_outcome: >-
+      The topology takes a list of methods, and ParseTopology checks it. The single
+      ui block of the architecture note becomes one entry of that list.
+    answer:
+      choice: a
+      text: >-
+        I want the system to be modular. Meaning we can approve the gate in multiple
+        ways. The configuration of what methods are to be allowed should reside in
+        the workflow and is owned by the workflow author. We will use plannotator
+        for now
+      by: owner
+      rule: null
+      at: 2026-11-27T16:50:55Z
+    thoughts: >-
+      This replaces the single ui block (kind, inputs, render) with a list of
+      methods. Plannotator stays the one page renderer of milestone 2.
+    leads_to: idea
+    observed: null
+  - id: q3
+    phase: explore
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: q2
+    replaces: null
+    asked: 2026-11-27T16:50:55Z
+    question: Can a workflow leave the command line out of a gate's allowed methods?
+    options:
+      a: Yes. The command line is a method like any other. A gate with no list allows the command line only, as today
+      b: No. The command line always works. The list names only the extra methods, such as the page
+    recommended: a
+    reason: >-
+      The owner's rule is that the workflow says which methods are allowed. Only
+      option a lets an author require a real review of the artifact. My judgement,
+      not researched.
+    predicted_answer: a
+    predicted_outcome: >-
+      A gate with no list takes loom answer as today, so no existing test changes.
+      A toy gate that lists only the page refuses loom answer, and the error names
+      the allowed methods. The gate-answers spec gets a MODIFIED requirement.
+    answer:
+      choice: a
+      text: >-
+        NOTE: doing it like i said will allow us to make the plannotator into a
+        dagger module that we can reuse. A
+      by: owner
+      rule: null
+      at: 2026-11-27T16:56:11Z
+    thoughts: >-
+      The owner ties the list of methods to reuse: a method is something a workflow
+      plugs in, and Plannotator is one such part.
+    leads_to: none
+    observed: null
+  - id: q4
+    phase: explore
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: q3
+    replaces: null
+    asked: 2026-11-27T16:56:11Z
+    question: Where does the code that runs Plannotator live?
+    options:
+      a: In a Dagger module of its own, which every workflow can reuse
+    recommended: null
+    reason: Stated outright by the owner with the answer to q3. No question was put.
+    predicted_answer: null
+    predicted_outcome: >-
+      The repo gets one new module beside modules/tools. Neither modules/research
+      nor modules/stub holds Plannotator code.
+    answer:
+      choice: a
+      text: >-
+        doing it like i said will allow us to make the plannotator into a dagger
+        module that we can reuse.
+      by: owner
+      rule: null
+      at: 2026-11-27T16:56:11Z
+    thoughts: >-
+      This settles where the wrapper and the parser live. It opens how a workflow
+      points at that module.
+    leads_to: none
+    observed: null
+  - id: c1
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q1
+    replaces: null
+    asked: 2026-11-27T16:56:11Z
+    question: What does the page show at the plan gate, where no step delivers an artifact today?
+    options:
+      a: The plan step also delivers the plan as an artifact, plan.md, and the page shows that file
+      b: The kernel writes the last step's JSON output to a file and the page shows the JSON
+    recommended: a
+    reason: >-
+      A record on a passage needs the digest of an artifact (ADR 0008). Only a step
+      delivers an artifact, and the kernel knows no workflow (principle 7), so it
+      cannot render a plan.
+    predicted_outcome: >-
+      loom status on a run that waits at the plan gate lists the artifact plan.md.
+      The scope functions of modules/research and modules/stub change, and dagger
+      generate runs.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T16:56:11Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c2
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q1
+    replaces: null
+    asked: 2026-11-27T16:56:11Z
+    question: After a revise from the page, how does the next step learn what the person said?
+    options:
+      a: The page's result carries one text with all remarks. It is stored as the answer's comment, which the bundle already carries
+      b: The bundle gets a new field with the feedback records of the answer
+    recommended: a
+    reason: >-
+      The bundle is a contract of every module function. Option a changes no
+      contract and no prompt, and the records are stored as well for the later
+      loops. My judgement, not researched.
+    predicted_outcome: >-
+      No change to the bundle format. After a revise from the page, the journal
+      record of the answer holds the text, and the stub's next plan quotes it.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T16:56:11Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c3
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q2
+    replaces: null
+    asked: 2026-11-27T16:56:11Z
+    question: Who says which gate answer each button of the page gives?
+    options:
+      a: The workflow, in the method's entry. It maps the two results of the kind annotate, approve and feedback, to two of the gate's answers
+      b: A fixed convention in the kernel, such as Approve gives the answer that goes on
+    recommended: a
+    reason: The owner's rule of q2 puts the configuration of a method in the workflow.
+    predicted_outcome: >-
+      ParseTopology refuses a method whose mapping names an answer that the gate
+      does not declare.
+    answer:
+      choice: a
+      text: null
+      by: rule
+      rule: openspec/explore/add-gate-ui/questions.yaml, entry q2
+      at: 2026-11-27T16:56:11Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: q5
+    phase: explore
+    scope: product
+    kind: question
+    status: replaced
+    opened_by: q1
+    replaces: null
+    asked: 2026-11-27T16:56:11Z
+    question: What happens to a comment when its quoted text cannot be found in the artifact?
+    options:
+      a: The comment is kept. It is attached to the whole artifact, and its text holds the selected text and the line
+      b: The whole review is refused, as a file on the command line is. Nothing is stored
+      c: The other comments are stored. The one that failed is dropped and reported
+    recommended: a
+    reason: >-
+      A person cannot type a review again once the page has closed. The kernel's
+      check stays strict, because the module does the fallback before it sends.
+      My judgement, not researched.
+    predicted_answer: a
+    predicted_outcome: >-
+      A review with one selection that is not in the source is saved. loom feedback
+      list shows that comment on the whole artifact, with the selected text and its
+      line in the text. A parser test covers it with a fixed sample.
+    answer:
+      choice: a
+      text: >-
+        A. keep the comment but mark it. It continues and makes any other changes
+        from sucessful comments. After they are done it asks the user to review
+        again. This time opening plannotator with that comment already if that is
+        possible. This let the user fix the issue and try again. Both records are
+        kept as a log we can use to fix the issue upstream later.
+      by: owner
+      rule: null
+      at: 2026-11-27T17:25:47Z
+    thoughts: >-
+      The owner wants more than a fallback: a mark that a tool can find, a second
+      review that repairs the comment, and both records kept as a log. Before the
+      answer the owner asked how the code detects the case.
+    leads_to: none
+    observed: null
+  - id: q6
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: q5
+    replaces: null
+    asked: 2026-11-27T17:25:47Z
+    question: What does Loom do after it has stored a comment that it could not attach to its passage?
+    options:
+      a: >-
+        The run goes on with the other comments. Loom then asks the person to review
+        again, and opens the page with that comment already in it when Plannotator
+        allows that. The first record and the repaired record are both kept
+    recommended: null
+    reason: Stated outright by the owner with the answer to q5. No question was put.
+    predicted_answer: null
+    predicted_outcome: >-
+      A comment with no anchor is stored with a mark, and the answer is saved. The
+      command names each such comment and how to review again. A repaired record
+      names the first one in its repeats field, and loom feedback list shows both.
+    answer:
+      choice: a
+      text: >-
+        It continues and makes any other changes from sucessful comments. After
+        they are done it asks the user to review again. This time opening
+        plannotator with that comment already if that is possible. Both records are
+        kept as a log we can use to fix the issue upstream later.
+      by: owner
+      rule: null
+      at: 2026-11-27T17:25:47Z
+    thoughts: >-
+      Whether Plannotator can open with a comment already in it is an open fact.
+      A research run reads its source for that.
+    leads_to: none
+    observed: null
+  - id: c4
+    phase: explore
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: q5
+    replaces: null
+    asked: 2026-11-27T17:25:47Z
+    question: Does the Plannotator module try a second search before it gives up on a quote?
+    options:
+      a: >-
+        Yes. It strips the Markdown syntax from the paragraph that Plannotator names,
+        finds the quote there with runs of spaces as one, and stores the matching
+        span of the file as the quote
+      b: No. A quote that is not an exact substring of the file has no anchor
+    recommended: a
+    reason: >-
+      Plannotator returns the browser's selection string
+      (packages/ui/hooks/useAnnotationHighlighter.ts, line 601, tag v0.28.32), so
+      every selection across a link or bold text fails an exact search. A report
+      is full of links.
+    predicted_outcome: >-
+      A parser test with a selection across a link gives a record whose quote holds
+      the link syntax and passes the kernel's check.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T17:25:47Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c5
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: replaced
+    opened_by: q6
+    replaces: null
+    asked: 2026-11-27T17:25:47Z
+    question: How does a record say that its comment could not be attached to its passage?
+    options:
+      a: >-
+        A third selector form holds the text as the page showed it and the line.
+        The kernel stores it and does not search for it. Only a comment takes it
+      b: A fixed prefix in the comment's text
+    recommended: a
+    reason: >-
+      The owner asked for a mark that a later step can find. A prefix in free text
+      is not a field. This adds to the record format, which is a public contract.
+    predicted_outcome: >-
+      The feedback-records spec gets a requirement for the new selector form.
+      loom feedback list shows the mark, and a rating with that selector is refused.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T17:25:47Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: q7
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: q1
+    replaces: q5
+    asked: 2026-11-27T17:28:51Z
+    question: What happens to a comment when its quoted text cannot be found in the artifact?
+    options:
+      a: The comment is kept, and it stays attached to its quote. The record is marked as failed, with the reason
+    recommended: null
+    reason: >-
+      The owner corrected the agent's reading of the answer to q5. Option a of q5
+      moved the comment to the whole artifact, and the owner did not mean that.
+    predicted_answer: null
+    predicted_outcome: >-
+      loom feedback list shows the comment with its quote and a mark that says the
+      quote was not found. The feedback-records spec changes: the kernel no longer
+      refuses every record whose quote it cannot find.
+    answer:
+      choice: other
+      text: >-
+        That is not what i meant, i meant the comment record should be kept but
+        marked failed for some reason. The comment should stay attached to the
+        quote, NOT changed to the artifact
+      by: owner
+      rule: null
+      at: 2026-11-27T17:28:51Z
+    thoughts: >-
+      To the owner the quote is what the person pointed at, also when the code
+      cannot find it. The failure is a property of the record, not a new target.
+    leads_to: none
+    observed: null
+  - id: c6
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q7
+    replaces: c5
+    asked: 2026-11-27T17:28:51Z
+    question: How does a record say that its quote could not be found, and who sets that mark?
+    options:
+      a: >-
+        The record keeps its quote selector and gets one new field with the reason.
+        The kernel sets it, from its own check, for a record that comes from a page.
+        A file on the command line is still refused
+      b: The Plannotator module sets the mark, and the kernel accepts a marked record with no search
+    recommended: a
+    reason: >-
+      The mark is then the result of the kernel's own check (principle 8), and no
+      sender can claim it. A person at the command line can correct the file, so
+      that entrance keeps its rule. My judgement, not researched.
+    predicted_outcome: >-
+      The requirement "A feedback record has one target" of the feedback-records
+      spec is MODIFIED. A page result with one quote that is not in the artifact
+      saves every record, and that one has the mark. The same record in a file for
+      loom feedback import is refused as before.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T17:28:51Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: q8
+    phase: explore
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: q4
+    replaces: null
+    asked: 2026-11-27T17:31:53Z
+    question: How does a workflow point at the Plannotator module?
+    options:
+      a: The method's entry names the module and its function, and the kernel calls that module directly
+      b: The method's entry names a function of the workflow's own module, and that function calls the Plannotator module as a Dagger dependency
+    recommended: a
+    reason: >-
+      The owner wants a part that a workflow reuses by configuration (q2, q4).
+      With option a a workflow needs one entry and no code. The kernel already
+      finds a module by name in LOOM_MODULES (cmd/loom/main.go, modulePath).
+    predicted_answer: a
+    predicted_outcome: >-
+      modules/research and modules/stub get no function for the page. Their
+      topologies name the module. The kernel refuses a method whose module it
+      cannot find.
+    answer:
+      choice: a
+      text: >-
+        A. Note that we are keeping it simple for now, meaning the "module" value
+        is plannotator but in the future this should probably point to a Dagger
+        module OCI artifact or however Dagger themselves prefer it.
+      by: owner
+      rule: null
+      at: 2026-11-27T17:36:53Z
+    thoughts: >-
+      The module value is a reference that the kernel hands to Dagger. Today it is
+      a name in the modules folder. Later it is whatever reference Dagger takes for
+      a published module, so the design must not tie it to a local folder.
+    leads_to: none
+    observed: null
+  - id: q9
+    phase: explore
+    scope: flow
+    kind: question
+    status: settled
+    opened_by: q2
+    replaces: null
+    asked: 2026-11-27T17:36:53Z
+    question: Do I write the decision records for this change now?
+    options:
+      a: Two records, 0009 for the methods of a gate and 0010 for Plannotator as the page
+      b: One record for both decisions
+      c: No record now
+    recommended: a
+    reason: >-
+      AGENTS.md says that an ADR for a change is written in explore. Principle 10
+      asks for a record for a new dependency, and the design rules of
+      openspec/config.yaml stop propose without one. Two records let the page
+      program change later without a new record on methods.
+    predicted_answer: a
+    predicted_outcome: >-
+      docs/adr/ holds 0009 and 0010, uncommitted, in the form of ADR 0008. Propose
+      does not stop on the dependency rule.
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-27T17:41:08Z
+    thoughts: >-
+      Record 0009 is written. Record 0010 waits for the prototype, because it
+      states how the kernel starts the page.
+    leads_to: adr
+    observed: null
+  - id: q10
+    phase: explore
+    scope: program-design
+    kind: question
+    status: settled
+    opened_by: q4
+    replaces: null
+    asked: 2026-11-27T17:42:00Z
+    question: Where do the tests of the Plannotator parser go?
+    options:
+      a: A pure Python function that takes the file's text and Plannotator's result, tested with fixed samples in the module's tests folder
+      b: The module function on a real Dagger engine, called with a canned result file
+    recommended: a
+    reason: >-
+      docs/test-strategy.md asks for unit tests for decisions. Every parsing rule
+      is a decision, and a container adds seconds to each case.
+    predicted_answer: a
+    predicted_outcome: >-
+      modules/plannotator/tests/ holds test_*.py files that sh scripts/test.sh
+      runs with no container. One sample is the real result of the prototype.
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-27T17:43:35Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: q11
+    phase: explore
+    scope: program-design
+    kind: question
+    status: replaced
+    opened_by: q1
+    replaces: null
+    asked: 2026-11-27T17:43:35Z
+    question: Where do the tests of opening a page and taking its result go?
+    options:
+      a: >-
+        The loom commands through run(ctx, args, out) on a real SQLite file with a
+        fake page that posts a canned result, and one integration test on a real
+        Dagger engine with a stand-in page function in modules/stub
+      b: Only the real Dagger engine with the stand-in page function, for every case
+      c: Option a, and a test that drives the real Plannotator page with a headless browser
+    recommended: a
+    reason: >-
+      docs/test-strategy.md asks for unit tests for decisions and integration
+      tests for boundaries. The owner agreed both seams for the first change. A
+      browser in the test command is a new dependency (principle 10).
+    predicted_answer: a
+    predicted_outcome: >-
+      The test command needs no browser and no Plannotator. One integration test
+      starts a page function of modules/stub through Dagger and gets its canned
+      result. The real page is checked by hand at the result gate.
+    answer:
+      choice: null
+      text: null
+      by: null
+      rule: null
+      at: null
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: q12
+    phase: explore
+    scope: architecture
+    kind: question
+    status: replaced
+    opened_by: q1
+    replaces: null
+    asked: 2026-11-27T17:44:25Z
+    question: The page is reachable from the local network while a review is open. What does Loom do about that?
+    options:
+      a: Accept it for now. The page gets a random port, and the command shows the result in the terminal and saves it only after the person confirms
+      b: Accept it for now, with a random port and no confirmation
+      c: Guard the page with a key. A small check inside the container refuses every request that does not carry the key from the link
+    recommended: a
+    reason: >-
+      Dagger v1.0.0-beta.28 cannot limit the forwarded port to 127.0.0.1 (the
+      follow-up of the prototype in proto-page-service). The costly risk is a
+      forged approve that starts paid model calls, and a confirmation stops it
+      with a few lines. A guard inside the container has to pass Plannotator's
+      live stream through a proxy. My judgement, not researched.
+    predicted_answer: a
+    predicted_outcome: >-
+      A result that arrives while the person has not confirmed is not saved, and
+      the run still waits. A flag skips the confirmation for scripts. ADR 0010
+      names the open port as a known limit.
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-27T17:51:16Z
+    thoughts: >-
+      The owner accepts the open port on one machine and wants the forged answer
+      stopped. Record 0010 is written and names the limit.
+    leads_to: adr
+    observed: null
+  - id: q13
+    phase: explore
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: q1
+    replaces: q12
+    asked: 2026-11-27T17:54:47Z
+    question: The page is reachable from the local network while a review is open. What does Loom do about that?
+    options:
+      a: Accept it for now. The page gets a random port, and the command shows the result in the terminal and saves it only after the person confirms
+      b: Accept it for now, with a random port and no confirmation
+      c: Guard the page with a key. A small check inside the container refuses every request that does not carry the key from the link
+    recommended: a
+    reason: >-
+      The same question as q12. The owner changed the answer from a to b one
+      message later, with no new option.
+    predicted_answer: null
+    predicted_outcome: >-
+      The commands save a page's result as soon as it arrives. The docs say to
+      open a page only on a trusted network. ADR 0010 names the forged answer as
+      an accepted risk.
+    answer:
+      choice: b
+      text: Actually i want to change my answer to the previous question. I want B
+      by: owner
+      rule: null
+      at: 2026-11-27T17:54:47Z
+    thoughts: >-
+      The owner prefers no extra key press over a guard against a forged answer
+      on one person's machine. The prediction for q12 was wrong.
+    leads_to: adr
+    observed: null
+  - id: q14
+    phase: explore
+    scope: program-design
+    kind: question
+    status: settled
+    opened_by: q1
+    replaces: q11
+    asked: 2026-11-27T17:57:02Z
+    question: Where do the tests of opening a page and taking its result go?
+    options:
+      a: >-
+        The loom commands through run(ctx, args, out) on a real SQLite file with a
+        fake page that posts a canned result, and one integration test on a real
+        Dagger engine with a stand-in page function in modules/stub
+      b: Only the real Dagger engine with the stand-in page function, for every case
+      c: Option a, and a test that drives the real Plannotator page with a headless browser
+      d: Only the loom commands with a fake page. The real Dagger call is checked by hand
+    recommended: a
+    reason: >-
+      The owner asked for the simplest and fastest option and wants few tests at
+      first, so option d is added. The fake page cannot tell whether the real
+      Dagger command works, and docs/test-strategy.md asks for an integration
+      test at a boundary. One such test keeps a broken call out of the result gate.
+    predicted_answer: d
+    predicted_outcome: >-
+      One integration test starts a page function of modules/stub through Dagger
+      and gets its canned result. The test command needs no browser.
+    answer:
+      choice: a
+      text: >-
+        Yes. The owner answered a yes or no form of the question: a fake page for
+        the rules, and one test of the engine's own Dagger call with modules/stub.
+      by: owner
+      rule: null
+      at: 2026-11-27T18:04:30Z
+    thoughts: >-
+      The prediction was option d. The owner took the integration test once it was
+      clear that it tests the engine's own call and no module.
+    leads_to: none
+    observed: null
+  - id: q15
+    phase: explore
+    scope: program-design
+    kind: question
+    status: settled
+    opened_by: q14
+    replaces: null
+    asked: 2026-11-27T18:02:18Z
+    question: Which tests belong to the engine, and which to a module?
+    options:
+      a: The engine tests only its own interfaces. The tests of a specific module belong to that module
+    recommended: null
+    reason: Stated outright by the owner while q14 was open. No question was put.
+    predicted_answer: null
+    predicted_outcome: >-
+      No test under cmd/ or internal/ runs Plannotator, its parser or the logic of
+      a workflow module. Option c of q14 is ruled out.
+    answer:
+      choice: a
+      text: >-
+        But i DO NOT want to run specific module tests in the engine, those belong
+        to the module. The engine should only tests its own interfaces.
+      by: owner
+      rule: null
+      at: 2026-11-27T18:02:18Z
+    thoughts: >-
+      Four exchanges on q14 settled nothing, because the options read as if the
+      engine tested the Plannotator module. The owner's line is the boundary, not
+      the amount of tests. The rule is not yet in docs/test-strategy.md.
+    leads_to: none
+    observed: null
+  - id: c7
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q1
+    replaces: null
+    asked: 2026-11-27T18:04:30Z
+    question: Which process starts the page and holds the listener?
+    options:
+      a: The command that opens the page. It runs in the foreground, starts the page, listens with a random token that it keeps in memory, saves the result and stops the page
+      b: loom serve, with a resume token that is written to the journal when the run reaches the gate
+    recommended: a
+    reason: >-
+      loom answer works today with no loom serve running, and a page ends with its command (ADR 0010). The kernel has this pattern for model calls (internal/kernel/proxy.go). The architecture note said that the token is recorded at the gate, and this choice differs from it.
+    predicted_outcome: >-
+      No journal record and no table holds a token. A page works with no loom serve running.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T18:04:30Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c8
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q1
+    replaces: null
+    asked: 2026-11-27T18:04:30Z
+    question: Which commands open a page?
+    options:
+      a: loom open <run> at a waiting gate, and loom review <run> <artifact> for an artifact of a run. Both are new commands
+      b: One command for both cases
+    recommended: a
+    reason: >-
+      A gate saves an answer and moves the run. An artifact saves records only and leaves the run as it is. Two commands keep the two results apart. The names are a public contract.
+    predicted_outcome: >-
+      The usage text lists both commands. loom review on a delivered run adds no journal record.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T18:04:30Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c9
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q2
+    replaces: null
+    asked: 2026-11-27T18:04:30Z
+    question: Where does the list of methods for an artifact live?
+    options:
+      a: In the feedback block of the topology, under the artifact's name, beside its ratings
+      b: In a new block of the topology
+    recommended: a
+    reason: >-
+      The feedback block already declares, for each artifact, what a person can rate and correct (openspec/specs/feedback-fields).
+    predicted_outcome: >-
+      loom feedback fields <run> prints the methods of each artifact.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T18:04:30Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c10
+    phase: explore
+    scope: product
+    kind: choice
+    status: settled
+    opened_by: q1
+    replaces: null
+    asked: 2026-11-27T18:04:30Z
+    question: What does each result of the page give?
+    options:
+      a: At a gate the workflow's mapping gives the answer. On an artifact, approve gives a record of kind accept and feedback gives the comments only. A page closed with no decision stores nothing, and a gate still waits
+      b: A page closed with no decision counts as feedback
+    recommended: a
+    reason: >-
+      Accepting an artifact is its own record kind since the first change. Plannotator has a third result, dismissed, for a page that is closed (the research note).
+    predicted_outcome: >-
+      loom feedback list shows an accept record after an approve on a report. After a closed page it shows no new record.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T18:04:30Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c11
+    phase: explore
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: q4
+    replaces: null
+    asked: 2026-11-27T18:04:30Z
+    question: Where does the parser run, and what becomes of a deletion and of a direct edit?
+    options:
+      a: In the page's container, after Plannotator exits, so one function call returns checked input for the kernel. A deletion becomes a comment on its quote. A direct edit becomes one comment on the whole artifact that holds the diff
+      b: The container sends the raw result, and the kernel calls a second module function to parse it
+    recommended: a
+    reason: >-
+      One function keeps the contract of a page module small. A correction needs a reason and a new value, which a deletion does not always have.
+    predicted_outcome: >-
+      The page module has one function that the kernel calls. A parser test covers a deletion and a direct edit.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T18:04:30Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c12
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q6
+    replaces: null
+    asked: 2026-11-27T18:04:30Z
+    question: How does the second review get the comment that failed?
+    options:
+      a: The kernel hands the marked records to the page function as a file. The Plannotator module posts each one to Plannotator's own endpoint for comments from outside, as a general comment with the first quote in its text
+      b: The comments are shown as a second file beside the artifact
+    recommended: a
+    reason: >-
+      Plannotator's server takes comments at POST /api/external-annotations (packages/server/external-annotations.ts, line 155, tag v0.28.32). The data shape is read from source and not yet run.
+    predicted_outcome: >-
+      A module test posts a canned comment to a fake server. The contract of the kind annotate has an optional input for comments to show again.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T18:04:30Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c13
+    phase: explore
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: q14
+    replaces: null
+    asked: 2026-11-27T18:04:30Z
+    question: Where do the tests of the methods list and of the mark on a failed quote go?
+    options:
+      a: At ParseTopology and at the record check, both pure functions in internal/kernel, as in the first change
+      b: Only through the loom commands
+    recommended: a
+    reason: >-
+      The owner agreed these two seams for the first change in this conversation, and the new rules are of the same kind.
+    predicted_outcome: >-
+      Each new rule of the topology and of the check has a test that runs with go test ./internal/kernel -run <Name>.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T18:04:30Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c14
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q8
+    replaces: null
+    asked: 2026-11-27T18:15:25Z
+    question: "Which fields does the entry of a method have?"
+    options:
+      a: "kind, module, function, inputs, and results with the keys approve and feedback (design.md, A13)"
+      b: "The fields of the first sketch: kind, inputs and render"
+    recommended: a
+    reason: >-
+      The owner chose a module and a function in q8. The name results fits the two results of the kind annotate.
+    predicted_outcome: >-
+      A topology with these fields starts a run, and the plan gate reviews the names.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T18:15:25Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c15
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q2
+    replaces: null
+    asked: 2026-11-27T18:15:25Z
+    question: "Which lists does ParseTopology refuse?"
+    options:
+      a: "An empty list, a second command entry, an unknown kind, a page with no module or function, a page of a gate with another number of inputs than one or with a result that maps to an undeclared answer, inputs or results on an artifact's method, and a list on an agent step (A14)"
+      b: "Only an unknown kind"
+    recommended: a
+    reason: >-
+      A wrong list is found when the run starts and not when a person opens the page. One input keeps the parser to one file.
+    predicted_outcome: >-
+      Each rule has a test of ParseTopology that names the refused part.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T18:15:25Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c16
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q3
+    replaces: null
+    asked: 2026-11-27T18:15:25Z
+    question: "Does the rule of the command line cover the loom feedback commands too?"
+    options:
+      a: "Yes. loom answer, the commands for one record and loom feedback import are refused for a target whose list does not hold command (A15)"
+      b: "Only loom answer is refused"
+    recommended: a
+    reason: >-
+      The owner's rule has no exception (q3), and ADR 0009 gives an artifact the same kind of list.
+    predicted_outcome: >-
+      loom feedback comment on an artifact that lists only a page fails and names the allowed method.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T18:15:25Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c17
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q8
+    replaces: null
+    asked: 2026-11-27T18:15:25Z
+    question: "What is the contract between the kernel and a page function?"
+    options:
+      a: "Six arguments (artifact, name, callback, callback-port, token, and optional comments), a service on port 8080, and one POST of token, result, comment and records to /result (A16)"
+      b: "The page writes its result to a cache volume that a second call reads"
+    recommended: a
+    reason: >-
+      The prototype in evidence/02-page-module-call ran this form. The owner chose a listener with a token in the first explore.
+    predicted_outcome: >-
+      The stand-in page of modules/stub and the Plannotator module take the same arguments.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T18:15:25Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c18
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q13
+    replaces: null
+    asked: 2026-11-27T18:15:25Z
+    question: "How does the kernel pick ports and end a page?"
+    options:
+      a: "It asks the system for two free ports, prints the address when the port answers, opens no browser, waits with no time limit, and ends the process group after the result or an interrupt (A17)"
+      b: "A fixed port and a time limit"
+    recommended: a
+    reason: >-
+      The owner chose a random port (q13). A fixed port collides when two pages are open.
+    predicted_outcome: >-
+      Two pages open at the same time on one machine. An interrupted command leaves the run waiting.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T18:15:25Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c19
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q7
+    replaces: null
+    asked: 2026-11-27T18:15:25Z
+    question: "What is the mark called, and where is it stored?"
+    options:
+      a: "A field failed on the record that holds the reason, and a column of that name that a store gets when it is opened. It marks a comment from a page whose quote is found not at all, or more than once (A18)"
+      b: "A separate table of failed records"
+    recommended: a
+    reason: >-
+      The owner asked for a record that is marked as failed for a reason. One column keeps the store to one table (ADR 0008).
+    predicted_outcome: >-
+      loom feedback list prints the mark. A store of the first change opens with no error.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T18:15:25Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c20
+    phase: propose
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: q8
+    replaces: null
+    asked: 2026-11-27T18:15:25Z
+    question: "Which page does loom open use, and when is the module looked up?"
+    options:
+      a: "The first method of the kind annotate in the list. The module is resolved when the page opens, as a path or a name in LOOM_MODULES (A19)"
+      b: "A flag picks the page, and loom start checks that the module exists"
+    recommended: a
+    reason: >-
+      No workflow of this repo lists two pages. ParseTopology is pure and reads no folder.
+    predicted_outcome: >-
+      loom open with a module that is not there fails and names the module.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T18:15:25Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c21
+    phase: propose
+    scope: product
+    kind: choice
+    status: settled
+    opened_by: q6
+    replaces: null
+    asked: 2026-11-27T18:15:25Z
+    question: "What do loom open and loom review print?"
+    options:
+      a: "The page's address, the run's new status and state for a gate, the ids of the stored records, and for each marked record its id, quote and reason with the command to review again (A20)"
+      b: "Only the ids"
+    recommended: a
+    reason: >-
+      The owner wants the person to be asked to review again (q6).
+    predicted_outcome: >-
+      A test reads the id, the quote and the reason of a marked record from the command's output.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T18:15:25Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c22
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q6
+    replaces: null
+    asked: 2026-11-27T18:15:25Z
+    question: "How does a repaired comment find its first record?"
+    options:
+      a: "The module shows each marked comment as a general comment that starts with its id in brackets. A comment on a passage whose text holds that id gets it in repeats. A general comment that still holds an id is left out (A21)"
+      b: "The person types the id into a flag of the command"
+    recommended: a
+    reason: >-
+      The person stays on the page. Whether Plannotator lets a person attach a shown comment to a passage is not known, and a typed id needs no such feature.
+    predicted_outcome: >-
+      A parser test turns a comment that holds an id into a record with repeats, and drops a shown comment that was not attached.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T18:15:25Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c23
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q4
+    replaces: null
+    asked: 2026-11-27T18:15:25Z
+    question: "What does the Plannotator module pin and run?"
+    options:
+      a: "Plannotator 0.28.32 for Linux x86-64 in a slim Python image, checked against the SHA-256 of its release, run with annotate, gate, json and a result file on port 8080. sh scripts/test.sh runs the module's Python tests (A22)"
+      b: "The Plannotator that is installed on the host"
+    recommended: a
+    reason: >-
+      ADR 0010 pins the version and keeps the program in a container. The prototype ran this version.
+    predicted_outcome: >-
+      A binary with another checksum stops the page. The test command prints the run of the new suite.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T18:15:25Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c24
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q2
+    replaces: null
+    asked: 2026-11-27T18:15:25Z
+    question: "Where does an answer record its method?"
+    options:
+      a: "In the attributes of the journal record of the answer (A23)"
+      b: "In a new column of the feedback table"
+    recommended: a
+    reason: >-
+      ADR 0009 says that the journal record of an answer names the method. The feedback table then changes by one column only.
+    predicted_outcome: >-
+      A test reads the method command from the journal record of an answer.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T18:15:25Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c25
+    phase: propose
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: q14
+    replaces: null
+    asked: 2026-11-27T18:15:25Z
+    question: "What does the kernel's integration test start?"
+    options:
+      a: "A function page of modules/stub that keeps the page contract with no Plannotator and sends a canned result when a request asks it to. A toy topology names it (A24)"
+      b: "A test module of its own"
+    recommended: a
+    reason: >-
+      The stub is the kernel's test fixture, and the kernel's integration tests run it today (q14, q15).
+    predicted_outcome: >-
+      One integration test passes with no browser and no Plannotator.
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-27T18:15:25Z
+    thoughts: null
+    leads_to: none
+    observed: null
