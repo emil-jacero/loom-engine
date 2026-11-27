@@ -1,0 +1,1 @@
+auth=ok {"decision": "approved", "bundle_bytes": 28}

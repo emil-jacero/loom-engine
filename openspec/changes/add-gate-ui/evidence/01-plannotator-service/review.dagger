@@ -1,0 +1,13 @@
+container \
+| from debian:bookworm-slim \
+| with-exec -- sh -c "apt-get update -qq && apt-get install -y -qq curl ca-certificates >/dev/null" \
+| with-file /usr/local/bin/plannotator $(host | file ./plannotator) \
+| with-file /usr/local/bin/wrap.sh $(host | file ./wrap.sh) \
+| with-file /review/plan.md $(host | file ./plan.md) \
+| with-mounted-cache /cache $(cache-volume proto-plannotator-result) \
+| with-env-variable PLANNOTATOR_REMOTE 1 \
+| with-env-variable PLANNOTATOR_PORT 19432 \
+| with-service-binding hostcb $(host | service --ports 8099:8099) \
+| with-exposed-port 19432 \
+| as-service --args wrap.sh \
+| up --ports 19432:19432
