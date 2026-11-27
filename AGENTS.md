@@ -23,7 +23,7 @@ A bug fix or a chore may be work outside a change. Then one agent may write both
 
 The kit skills and the four step commands come from the Claude Code plugin `idea-to-code`, which `.claude/settings.json` names. It follows the plugin's `main` branch, and Claude Code updates it at session start (`autoUpdate`, owner, 2026-11-25). Each person installs it once in each clone: `claude plugin install idea-to-code@idea-to-code --scope project` (owner, 2026-11-25). Load a kit skill by its full name, `idea-to-code:<skill>`. A short name can load another skill: Claude Code has skills of its own named `code-review`, `commit`, `pr` and `verify`. When a session has no `/idea-to-code:build`, the plugin is missing: stop and tell the owner. The `openspec-*` folders in `.claude/skills/` are links to OpenSpec's generated skills in `.agents/skills/`, and their names stay bare.
 
-Start every Claude Code session for Loom work in `loom-engine`, not at the workspace root. The plugin, the OpenSpec PATH hook, the sealed-folder guard and the Read deny rules come from `loom-engine/.claude/settings.json`, which a session started elsewhere does not load.
+Start every Claude Code session for Loom work in `loom-engine`, not at the workspace root. The plugin and the OpenSpec PATH hook come from `loom-engine/.claude/settings.json`, which a session started elsewhere does not load.
 
 - Both owner gates are on: the plan gate and the result gate, with the flow's default criteria (owner, 2026-11-23). The review tool is Plannotator.
 - The `contract` criterion of the plan gate uses the default definition of a public contract in the `idea-to-code:owner-gate` skill. The list of Loom's contracts under `## Release rules` gives its examples. It is not the whole set.
@@ -38,7 +38,6 @@ Start every Claude Code session for Loom work in `loom-engine`, not at the works
 MVP step 4 judged Loom's reports blind (`eval/judging.md`). The owner said on 2026-11-25 that the judging is done. The result is in `eval/round/result.md`. The reports under `eval/baseline/`, `eval/harness/`, `eval/loom/` and `eval/round/`, and the store in `.loom/round/`, may now be read and quoted.
 
 - A later round, or a new comparison on the same ten questions, is not blind. Record it as not blind, as `eval/judging.md` says.
-- `.claude/settings.json` still denies the Read tool on these folders, and its PreToolUse hook (`scripts/kit/sealed-diff-guard.py`) still blocks a git command that would print a file in them. Only the owner changes that file. Until then, read these files with a shell command, and give a git command the pathspec `-- . ':(exclude)eval/baseline' ':(exclude)eval/harness' ':(exclude)eval/loom' ':(exclude)eval/round' ':(exclude).loom/round'` when the hook blocks it. Never work around the hook in another way.
 - A change built through the flow starts from `main`. Run `/idea-to-code:explore`, `/idea-to-code:propose` and `/idea-to-code:build` only on `main`, or on a branch cut from `main` that holds no commit outside `main` and the change. Never on `move-eval-research`, or on any branch with eval work that `main` lacks: Base is always `main`, so such a branch puts the eval records in every diff of the build and of verify.
 
 ## Model runs cost money
@@ -49,7 +48,7 @@ Never start a real model run, a `loom` run or a run of the research workflow wit
 
 - **Test command:** `sh scripts/test.sh`, named after `Tests:` in `openspec/config.yaml`. It runs the Go unit tests, the Python unit tests and the Go integration tests. It needs a running Dagger engine and takes about 25 seconds. The integration tests give the model a stand-in key, so they call no model. The end-to-end scripts in `test/` are not part of it.
 - **Check command:** `sh scripts/check.sh`, named after `Checks before a commit:` in `openspec/config.yaml`. It runs the OpenSpec pin check, the OpenSpec config check, the generated-skills check and `go vet ./...`, and stops at the first failure. It runs no test. The `idea-to-code:commit` skill runs it before every commit that is not a tests commit, and a failure stops that commit. The code commit runs the test command as well.
-- **Test files:** the patterns after `Test files:` in `openspec/config.yaml`. The test lock of the build and of verify uses them. Each pattern is rooted at a folder outside the sealed ones: never add a pattern with no slash, or one that starts with `**`, because it reaches the sealed folders. A compile-only stub is not a test file.
+- **Test files:** the patterns after `Test files:` in `openspec/config.yaml`. The test lock of the build and of verify uses them. A compile-only stub is not a test file.
 - **Generated Dagger code:** after a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, because that module's client for itself is one generation behind (`README.md`). The generated code goes into the same commit as the source change.
 - **One test on its own.** The test command takes no arguments and stops at the first failing tier, so it cannot show each new test's result. For the red check, run each new test on its own: `go test ./<pkg> -run <Name>`, `go test -tags integration ./<pkg> -run <Name>`, or `python3 -m unittest <module>.<Class>.<test>` from the suite's folder (`modules/research/tests`, `modules/tools/tests` or `eval`). Add `-v` to a Go run to see a test that passes.
 - Test levels follow `docs/test-strategy.md`: unit tests for decisions, integration tests for boundaries. No test calls a model or the web.
@@ -94,7 +93,6 @@ These rules sit outside the rules sections, because they name files that a clone
 - Subject: the description is imperative and in plain English, as the docs are written. Its first word is lowercase, and it ends with no period. The whole title is under 72 characters.
 - Body: write a body when the diff does not say why: the reason, the rule that the change follows, what was tried and rejected, or what the owner decided ("Decided by the owner."). Wrap lines at 72 characters. Use plain sentences or a short list, and do not restate the diff. A small, obvious change needs no body.
 - Read `docs/commits.md` before you pick a scope.
-- Read staged and unstaged changes only with the sealed folders left out: `git diff --cached` and `git diff` take the pathspec of `## The evaluation is blind`.
 - Code that `dagger generate -y` writes goes into the same commit as the source change that made it.
 - Commit only on a branch other than `main`.
 - Add files by path. Never use `git add -A` or `git add .`.

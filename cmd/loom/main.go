@@ -24,7 +24,15 @@ import (
 const usage = `usage:
   loom start <module> "<question>"     start a run and print its id
   loom status [run]                    list the runs, or show one
-  loom answer <run> <answer> [--comment "..."]
+  loom answer <run> <answer> [--comment "..."] [--feedback <file>]
+  loom feedback comment <run> <artifact> [flags] "<text>"
+  loom feedback rate <run> <artifact> <rating> <value> [flags]
+  loom feedback correct <run> <artifact> [flags] "<new value>"
+  loom feedback accept <run> <artifact> [flags]
+  loom feedback list <run>             list the records of a run
+  loom feedback import <run> <file>    store a file of records, all or none
+  loom feedback fields <run>           list the fields the workflow declares
+` + feedbackFlagsUsage + `
   loom serve [--drain] [--poll 1s] [--timeout 30m]
 
 environment:
@@ -72,6 +80,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return answer(store, rest, out)
 	case "serve":
 		return serve(ctx, store, runner, artifacts, rest)
+	case "feedback":
+		return feedback(store, rest, out)
 	case "help", "-h", "--help":
 		fmt.Fprint(out, usage)
 		return nil
@@ -201,7 +211,7 @@ func answer(store *kernel.SQLite, args []string, out io.Writer) error {
 	// The comment flag may come after the positional arguments, which the
 	// flag package does not allow.
 	var pos []string
-	comment := ""
+	comment, file := "", ""
 	for i := 0; i < len(args); i++ {
 		name, isFlag := strings.TrimLeft(args[i], "-"), strings.HasPrefix(args[i], "-")
 		switch {
@@ -210,14 +220,30 @@ func answer(store *kernel.SQLite, args []string, out io.Writer) error {
 			comment = args[i]
 		case isFlag && strings.HasPrefix(name, "comment="):
 			comment = strings.TrimPrefix(name, "comment=")
+		case isFlag && name == "feedback" && i+1 < len(args):
+			i++
+			file = args[i]
+		case isFlag && strings.HasPrefix(name, "feedback="):
+			file = strings.TrimPrefix(name, "feedback=")
 		default:
 			pos = append(pos, args[i])
 		}
 	}
 	if len(pos) != 2 {
-		return errors.New(`usage: loom answer <run> <answer> [--comment "..."]`)
+		return errors.New(`usage: loom answer <run> <answer> [--comment "..."] [--feedback <file>]`)
 	}
-	if err := store.Answer(pos[0], pos[1], comment); err != nil {
+	var rows []kernel.FeedbackRow
+	if file != "" {
+		var err error
+		if _, rows, err = loadRecordFile(store, pos[0], file, "answer"); err != nil {
+			return err
+		}
+	}
+	if err := store.Answer(pos[0], pos[1], comment, rows...); err != nil {
+		var refused *kernel.RefusedRow
+		if errors.As(err, &refused) {
+			return fmt.Errorf("feedback record: %w", refused)
+		}
 		return err
 	}
 	r, _, err := store.Get(pos[0])

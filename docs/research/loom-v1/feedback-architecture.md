@@ -220,7 +220,7 @@ The owner's idea (2026-11-27): models give feedback in the same system, and the 
 | 3 | `add-recall` | the first derivation workflow, its slot, the binding in the run record, see and remove |
 | 4 | `recall-experiment` | the pass mark, then the blind runs. No kernel code. |
 
-The order is decided by the owner. Change 1 also removes the outdated text about sealed folders from `AGENTS.md`, and the hook `scripts/kit/sealed-diff-guard.py` (owner).
+The order is decided by the owner. Change 1 also removes the outdated text about sealed folders from `AGENTS.md`, and the hook script that guarded the sealed folders (owner).
 
 ## How later workflows use it
 

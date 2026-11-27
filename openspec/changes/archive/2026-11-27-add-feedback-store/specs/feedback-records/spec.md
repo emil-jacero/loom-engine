@@ -8,7 +8,7 @@ What a feedback record is, how the kernel checks one, how a person writes and li
 
 ### Requirement: A feedback record has one target
 
-A feedback record SHALL point at exactly one target: a part of an artifact, or a gate in a run. A part of an artifact is the whole artifact, a quote from it, or one item and one field of it. The kernel MUST refuse a record whose target it cannot find.
+A feedback record SHALL point at exactly one target: a part of an artifact, or a gate in a run. A part of an artifact is the whole artifact, a quote from it, or one item and one field of it. A record on a gate SHALL be of kind `answer` or `comment`. The kernel MUST refuse a record whose target it cannot find.
 
 #### Scenario: A comment on a quote is accepted
 - **WHEN** a record of kind `comment` names an artifact and a quote that is in the artifact once
@@ -38,9 +38,17 @@ A feedback record SHALL point at exactly one target: a part of an artifact, or a
 - **WHEN** a record names a run and a step that is not a gate of that run
 - **THEN** the record is refused, and the reason names the step
 
+#### Scenario: A comment on a gate is accepted
+- **WHEN** a record of kind `comment` names a run and a gate of that run
+- **THEN** the record is accepted
+
+#### Scenario: A rating on a gate is refused
+- **WHEN** a record of kind `rating` names a run and a gate of that run
+- **THEN** the record is refused, and the reason says that only an answer or a comment targets a gate
+
 ### Requirement: A record states its kind, its author and an optional scope
 
-A record SHALL have one of the kinds `comment`, `rating`, `correction` and `answer`. It SHALL name the kind of its author, `person` or `model`. The record format has no field for the name of a person. An author of kind `model` SHALL also name its role, its model and its run. A scope is optional, and a scope that is given MUST be one that the run's topology declares.
+A record SHALL have one of the kinds `comment`, `rating`, `correction`, `accept` and `answer`. It SHALL name the kind of its author, `person` or `model`. The record format has no field for the name of a person. An author of kind `model` SHALL also name its role, its model and its run. A scope is optional, and a scope that is given MUST be one that the run's topology declares.
 
 #### Scenario: An unknown kind is refused
 - **WHEN** a record has the kind `note`
@@ -64,7 +72,7 @@ A record SHALL have one of the kinds `comment`, `rating`, `correction` and `answ
 
 ### Requirement: A rating follows its declaration
 
-A record of kind `rating` SHALL name a rating that the run's topology declares for the artifact, with a value on its scale, or `up` or `down` for a thumbs rating. The value `agree` on the whole artifact SHALL be accepted on every artifact, with no declaration.
+A record of kind `rating` SHALL target the whole of an artifact. It SHALL name a rating that the run's topology declares for the artifact, with a value on its scale, or `up` or `down` for a thumbs rating.
 
 #### Scenario: A rating on its scale is accepted
 - **WHEN** a record rates `overall` as 4, and the topology declares `overall` from 1 to 5 with pass mark 4
@@ -78,9 +86,25 @@ A record of kind `rating` SHALL name a rating that the run's topology declares f
 - **WHEN** a record rates `clarity`, and the topology declares no such rating for the artifact
 - **THEN** the record is refused, and the reason names the rating
 
-#### Scenario: Agreeing needs no declaration
-- **WHEN** a record of kind `rating` has the value `agree` on the whole of an artifact whose run declares no feedback fields
+#### Scenario: A rating on a part of an artifact is refused
+- **WHEN** a record rates `overall` as 4 with a quote selector
+- **THEN** the record is refused, and the reason says that a rating targets the whole artifact
+
+### Requirement: Accepting an artifact needs no declaration
+
+A record of kind `accept` says that its author accepts an artifact as it is. It SHALL target the whole of an artifact, and it SHALL carry no value. It needs no declaration and no reason, so it SHALL be accepted on every artifact of a run.
+
+#### Scenario: Accepting needs no declaration
+- **WHEN** a record of kind `accept` targets the whole of an artifact whose run declares no feedback fields
 - **THEN** the record is accepted
+
+#### Scenario: An accept on a part of an artifact is refused
+- **WHEN** a record of kind `accept` has a quote selector
+- **THEN** the record is refused, and the reason says that an accept targets the whole artifact
+
+#### Scenario: An accept with a value is refused
+- **WHEN** a record of kind `accept` carries a value
+- **THEN** the record is refused, and the reason says that an accept carries no value
 
 ### Requirement: Disagreeing takes a reason
 
@@ -124,7 +148,7 @@ A record of kind `correction` SHALL name an item and a field that the run's topo
 
 ### Requirement: A person gives feedback on a run's artifact from the command line
 
-The commands `loom feedback comment`, `rate`, `correct` and `agree` SHALL each take a run and the name of one of its artifacts, check one record, store it, and print its id. The stored record has the author kind `person`. A refused record MUST leave the store unchanged.
+The commands `loom feedback comment`, `rate`, `correct` and `accept` SHALL each take a run and the name of one of its artifacts, check one record, store it, and print its id. The stored record has the author kind `person`. A refused record MUST leave the store unchanged.
 
 #### Scenario: A comment on a quote is stored
 - **WHEN** a person runs `loom feedback comment <run> report.md --quote "<text in the report>" "<remark>"`
@@ -138,8 +162,8 @@ The commands `loom feedback comment`, `rate`, `correct` and `agree` SHALL each t
 - **WHEN** a person runs `loom feedback correct` on a run with the item, the field, an allowed value and a reason
 - **THEN** the command prints the id of the new record
 
-#### Scenario: Agreeing takes one command
-- **WHEN** a person runs `loom feedback agree <run> report.md`
+#### Scenario: Accepting takes one command
+- **WHEN** a person runs `loom feedback accept <run> report.md`
 - **THEN** the command prints the id of the new record, and asks for nothing more
 
 #### Scenario: A refused record stores nothing
@@ -200,7 +224,7 @@ The kernel MUST NOT change or remove a stored record. `loom` SHALL offer no comm
 
 ### Requirement: A file of records is imported as a whole
 
-`loom feedback import <run> <file>` SHALL read a JSON file that holds a list of records in the record format, check every record, and store all of them or none. A target in the file names an artifact by its digest, or by its name in the run.
+`loom feedback import <run> <file>` SHALL read a JSON file that holds a list of records in the record format, check every record, and store all of them or none. A target in the file names an artifact by its digest, or by its name in the run. A file MUST NOT hold a record of kind `answer`: only `loom answer` records a gate answer.
 
 #### Scenario: A file of valid records is stored
 - **WHEN** a person imports a file with three valid records on the run's report
@@ -213,3 +237,23 @@ The kernel MUST NOT change or remove a stored record. `loom` SHALL offer no comm
 #### Scenario: A file that is not in the format is refused
 - **WHEN** a person imports a file that is not JSON, or holds no list of records
 - **THEN** the command fails and stores nothing
+
+#### Scenario: A comment on a gate is imported
+- **WHEN** a person imports a file with a record of kind `comment` on a gate of the run
+- **THEN** the command prints its id, and `loom feedback list <run>` shows the comment on that gate
+
+#### Scenario: A gate answer in a file is refused
+- **WHEN** a person imports a file that holds a record of kind `answer`
+- **THEN** the command fails, says that an answer is given with `loom answer`, and `loom feedback list <run>` shows no new record
+
+### Requirement: A record that breaks several rules names the first one
+
+When a record breaks more than one rule, it SHALL be refused with the reason of the first rule that it breaks. A file of records refuses a record of kind `answer` before any other rule. After that the order is: the run and the artifact that its target names, its kind, its author, its scope, the form of target that its kind takes (a gate or an artifact, and the whole artifact for a rating and an accept), the part of the artifact that its selector names, and then the other rules of its kind.
+
+#### Scenario: A missing part comes before an undeclared field
+- **WHEN** a record corrects the field `vendor` of the item `CVE-2026-1234` of `report.md`, and the topology declares no items for `report.md`
+- **THEN** the record is refused, and the reason names the item and says that the artifact declares no items
+
+#### Scenario: An artifact that the run does not have comes before an unknown kind
+- **WHEN** a person imports a file with a record of kind `note` on the artifact `missing.md`, which no step of the run delivered
+- **THEN** the command fails, names the artifact `missing.md`, and stores nothing
