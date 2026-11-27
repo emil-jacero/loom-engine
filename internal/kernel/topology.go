@@ -19,6 +19,32 @@ const (
 type Topology struct {
 	Name  string `json:"name"`
 	Steps []Step `json:"steps"`
+
+	// Feedback is a compile-only stub for the tests of slice S2.
+	Feedback Feedback `json:"-"`
+}
+
+// Feedback, Artifact, Rating and Items are compile-only stubs (design A2).
+type Feedback struct {
+	Scopes    map[string]string
+	Artifacts map[string]FeedbackArtifact
+}
+
+type FeedbackArtifact struct {
+	Ratings map[string]Rating
+	Items   Items
+}
+
+type Rating struct {
+	Scale  [2]int
+	Pass   int
+	Thumbs bool
+}
+
+type Items struct {
+	Path   string
+	Key    string
+	Fields map[string][]string
 }
 
 // Step is one state of a run. An agent step is launched. A gate waits for an
