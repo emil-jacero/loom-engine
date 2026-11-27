@@ -71,7 +71,7 @@ A feedback record is one thing a person said about one target.
   - `{artifact: sha256:ab…, selector: {quote: "…"}}`
   - `{run: r-01, step: plan}`
 - **Selector** (owner): the whole artifact, a quote, or an item and a field. The kernel checks that the quote is in the artifact and that the item exists. An artifact never changes, so a selector never loses its place.
-- **Kind:** a comment, a rating or a correction. To agree takes one command. To disagree takes a reason.
+- **Kind:** a comment, a rating, a correction or an accept. To accept takes one command, and gives a record of the kind `accept`. To disagree takes a reason.
 - **Scope:** a name that the workflow declares. Deep research declares `sources`, `style` and `coverage`. The software factory declares `product`, `architecture` and `program`.
 - **`repeats`** (owner): the id of an earlier record that said the same thing. A person sets it.
 - **Declared in the topology** (owner): each workflow declares its scopes, its ratings with their scale and pass mark, and the fields that a person can correct. The kernel checks ratings and corrections against the run's own copy of the topology. A comment is free on any part.
@@ -87,40 +87,44 @@ The owner has not decided to use Hearsay. This design does not depend on it.
 One JSON format for records, and three entrances (owner):
 
 ```
-review page at a gate        -->  kernel listener, with the gate's resume token
+review page at a gate        -->  kernel listener, with the token of loom open
 gate from the command line   -->  loom answer r-01 revise --feedback review.json
 after the run is delivered   -->  loom feedback import review.json
-                                  loom feedback comment | rate | correct | agree
+                                  loom feedback comment | rate | correct | accept
 ```
 
 The kernel saves a gate answer and its records in one transaction (principle 4).
 
 ## Gates and review pages
 
-A gate declares its page in the topology (owner):
+A gate declares a list of methods in the topology, and a person answers it through one of them (owner, ADR 0009). An artifact declares its own list in the `feedback` block. A gate or an artifact with no list takes the command line only.
 
 ```
 gate "plan"
   answers: approve | revise
-  ui:
-    kind:   annotate
-    inputs: [plan.md]          artifacts, by digest
-    render: <module function that returns the page as a Dagger service>
+  methods:
+    - kind: command
+    - kind:     annotate
+      module:   plannotator
+      function: annotate        returns the page as a Dagger service
+      inputs:   [plan.md]       one artifact, by digest
+      results:  {approve: approve, feedback: revise}
 ```
 
-- **Kind** says what the answer is. Each kind has one fixed answer schema, and the kernel checks it. The `annotate` answer is one of the gate's answers, plus one feedback record per comment.
-- **Render** says which program shows the page. A workflow keeps its kind when the program changes.
-- **Milestone 2 builds one kind and one renderer** (owner): `annotate`, shown by Plannotator. Plannotator runs in a container as a service from the workflow module, on the person's own machine. The name `form` is reserved for a later kind.
+- **Kind** says what the answer is. `command` is the command line. Each other kind has one fixed answer schema, and the kernel checks it. The `annotate` answer is one of the gate's answers, plus one feedback record per comment.
+- **Module and function** say which program shows the page. A workflow keeps its kind when the program changes.
+- **Results** map the two results of a page, `approve` and `feedback`, each to one of the gate's answers. A method on an artifact has no inputs and no results.
+- **Milestone 2 builds one page kind and one page program** (owner): `annotate`, shown by Plannotator. Plannotator runs in a container as a service from a module of its own, on the person's own machine (ADR 0010). The name `form` is reserved for a later kind.
 - **The kernel names no product.** The wrapper around Plannotator lives in the module.
 
 The flow at a gate:
 
-1. The run reaches the gate. The kernel records the gate, its inputs and a resume token.
-2. The person opens the gate (assumed: `loom open <run>`). The kernel starts the service through Dagger, with the recorded artifacts as input.
+1. The run reaches the gate. The kernel records the gate and its inputs. It records no token.
+2. The person opens the gate with `loom open <run>`. The command makes a random token and keeps it in memory only. It starts the service through Dagger, with the recorded artifact and the address of its listener as input.
 3. The person reviews the page in the browser.
-4. The wrapper turns Plannotator's result into feedback records, and maps its decision to one of the gate's answers (assumed).
-5. The wrapper sends the answer and the records to a listener in the kernel, with the resume token (owner).
-6. The kernel checks the token, saves the answer and the records, and stops the service.
+4. The wrapper turns Plannotator's result into feedback records and one result, `approve` or `feedback`. The command maps that result to one of the gate's answers, by the method's `results`.
+5. The wrapper sends the answer and the records to the listener of `loom open`, with the token.
+6. The command checks the token, saves the answer and the records, and stops the service.
 
 What the prototype showed (2026-11-27, Plannotator 0.28.32, Dagger v1.0.0-beta.28):
 
@@ -216,7 +220,7 @@ The owner's idea (2026-11-27): models give feedback in the same system, and the 
 | # | Change | Builds |
 |---|---|---|
 | 1 | `add-feedback-store` | feedback records with `repeats` and an author kind, selectors, the `loom feedback` commands, the declarations in the topology |
-| 2 | `add-gate-ui` | the `ui` contract, the kernel listener and resume token, Plannotator as a module service, its wrapper and parser |
+| 2 | `add-gate-ui` | the list of methods of a gate and of an artifact, the listener of `loom open` and its token, Plannotator as a module service, its wrapper and parser |
 | 3 | `add-recall` | the first derivation workflow, its slot, the binding in the run record, see and remove |
 | 4 | `recall-experiment` | the pass mark, then the blind runs. No kernel code. |
 

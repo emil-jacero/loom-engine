@@ -31,6 +31,19 @@ A person can leave feedback on a run. Loom stores each record with the run (ADR 
 - `loom feedback fields <run>` lists the scopes, ratings and correctable fields that the workflow declares.
 - `loom answer <run> <answer> --feedback <file>` saves a gate answer and the records of the file together.
 
+## Methods and pages
+
+A workflow lists the methods through which a person answers a gate or gives feedback on an artifact (ADR 0009). The method `command` is the command line. A method of the kind `annotate` is a page in the browser, served by a module function. `loom status <run>` prints the methods of the gate at which the run waits. `loom feedback fields <run>` prints the methods of each artifact. A gate or an artifact with no list takes the command line only. Loom refuses a method that the list does not name.
+
+The stub and the research workflow list both methods for the gate `plan` and for `report.md`. Their plan step delivers the plan as the artifact `plan.md`. The page is Plannotator, in `modules/plannotator` (ADR 0010).
+
+- `loom open <run>` opens the page of the gate at which the run waits. It prints the page's address. It saves the answer and the comments that the page hands in.
+- `loom review <run> <artifact>` opens the page of an artifact of a run. It stores the comments that the page hands in. An approve also stores an accept. It changes nothing in the run.
+- Both commands run until the page hands in its result, and then they stop the page. Ctrl-C stops the page and saves nothing.
+- A comment whose quote Loom does not find in the artifact is stored and marked as failed. The command prints it, with the `loom review` command that shows it again on the page.
+
+The page listens on a random port on every network interface, not only on the loopback address. Dagger cannot limit a forwarded port. While a page is open, a person on the same network who finds the port can read the artifact and answer in your place. Open a page only on a trusted network.
+
 ## Model calls
 
 `loom serve` runs a proxy between the Dagger engine and the Anthropic API (ADR 0007). It takes Dagger's own tools out of every model call, except the ones a step's topology names in `builtin_tools`.
