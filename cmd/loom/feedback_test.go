@@ -52,6 +52,20 @@ type feedbackWorld struct {
 // delivered. The stand-in for dagger answers from files, so no engine runs.
 func newFeedbackWorld(t *testing.T) feedbackWorld {
 	t.Helper()
+	module := feedbackEnv(t)
+	id := startedWaiting(t)
+	loom(t, "answer", id, "approve")
+	loom(t, "serve", "--drain")
+	if got := loom(t, "status", id); !strings.Contains(got, "delivered") {
+		t.Fatalf("the run is not delivered:\n%s", got)
+	}
+	return feedbackWorld{run: id, module: module}
+}
+
+// feedbackEnv sets up the stub module and the environment, and returns the
+// module folder.
+func feedbackEnv(t *testing.T) string {
+	t.Helper()
 	bin, err := filepath.Abs("../../internal/kernel/testdata/fake-dagger.sh")
 	if err != nil {
 		t.Fatal(err)
@@ -74,14 +88,17 @@ func newFeedbackWorld(t *testing.T) feedbackWorld {
 	t.Setenv("LOOM_DAGGER", bin)
 	t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
 
+	return module
+}
+
+// startedWaiting starts a run and serves it to its waiting gate. Nobody
+// answers the gate, so the run holds no feedback record. It needs the
+// environment that newFeedbackWorld sets.
+func startedWaiting(t *testing.T) string {
+	t.Helper()
 	id := strings.TrimSpace(loom(t, "start", "stub", "why is the sky blue?"))
 	loom(t, "serve", "--drain")
-	loom(t, "answer", id, "approve")
-	loom(t, "serve", "--drain")
-	if got := loom(t, "status", id); !strings.Contains(got, "delivered") {
-		t.Fatalf("the run is not delivered:\n%s", got)
-	}
-	return feedbackWorld{run: id, module: module}
+	return id
 }
 
 func jsonString(s string) string {
@@ -267,8 +284,11 @@ func TestFeedbackListIsInTheOrderOfStoring(t *testing.T) {
 }
 
 func TestFeedbackListOfARunWithNoRecordsSaysSo(t *testing.T) {
-	w := newFeedbackWorld(t)
-	mustContain(t, "the list", loom(t, "feedback", "list", w.run), "no feedback")
+	// An accepted gate answer is a record, so a run that someone answered
+	// holds one. This run waits at its gate, unanswered.
+	feedbackEnv(t)
+	id := startedWaiting(t)
+	mustContain(t, "the list", loom(t, "feedback", "list", id), "no feedback")
 }
 
 const personAuthor = `"author": {"kind": "person"}`
