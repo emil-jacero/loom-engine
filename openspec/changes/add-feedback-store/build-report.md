@@ -252,3 +252,31 @@ The fourth verify pass of 2026-11-27 left one finding open: a correction of an u
 
 Project rules: Commit rules, Release rules, Text rules
 Check command: PATH="$PWD/tools/openspec/node_modules/.bin:$PATH" sh scripts/check.sh, passed at the report commit
+
+## Fix round
+
+Base: main
+
+The fifth verify pass of 2026-11-27 left one finding open. The rule order of "A record that breaks several rules names the first one" began with the kind. But a command finds the run and the artifact of a target before it can check a record. So `loom feedback import` named a missing artifact before an unknown kind.
+
+### Findings
+
+- The spec text of the rule order did not match the commands. The code was right: a record cannot be checked against an artifact that is not found. Route: Owner. The owner chose to put the lookup first in the spec, with no code change. The order now starts with a refused `answer` in a file, then the run and the artifact that the target names. The new scenario "An artifact that the run does not have comes before an unknown kind" covers it.
+
+### Commits
+
+- 3ee5b46 test(cli): cover a missing artifact before an unknown kind in a file
+
+### Questions to the owner
+
+- How should the rule order requirement be worded? Answer: put the lookup of the run and the artifact first, and change no code.
+
+### Tests
+
+- Guard, with a break check that failed: `TestFeedbackImportOfAnUnknownKindOnAMissingArtifactNamesTheArtifact`. An independent checker ran the test and its break check again.
+
+### Checks
+
+- The test command and the check command passed. The round has no code commit.
+
+Project rules: Commit rules, Release rules, Text rules
