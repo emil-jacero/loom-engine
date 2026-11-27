@@ -43,6 +43,8 @@ func feedback(store *kernel.SQLite, args []string, out io.Writer) error {
 		return feedbackList(store, rest, out)
 	case "import":
 		return feedbackImport(store, rest, out)
+	case "fields":
+		return feedbackFields(store, rest, out)
 	}
 	return fmt.Errorf("unknown feedback command %q\n%s", cmd, feedbackUsage)
 }
