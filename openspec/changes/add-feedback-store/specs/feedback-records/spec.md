@@ -40,7 +40,7 @@ A feedback record SHALL point at exactly one target: a part of an artifact, or a
 
 ### Requirement: A record states its kind, its author and an optional scope
 
-A record SHALL have one of the kinds `comment`, `rating`, `correction` and `answer`. It SHALL name the kind of its author, `person` or `model`. The record format has no field for the name of a person. An author of kind `model` SHALL also name its role, its model and its run. A scope is optional, and a scope that is given MUST be one that the run's topology declares.
+A record SHALL have one of the kinds `comment`, `rating`, `correction`, `accept` and `answer`. It SHALL name the kind of its author, `person` or `model`. The record format has no field for the name of a person. An author of kind `model` SHALL also name its role, its model and its run. A scope is optional, and a scope that is given MUST be one that the run's topology declares.
 
 #### Scenario: An unknown kind is refused
 - **WHEN** a record has the kind `note`
@@ -64,7 +64,7 @@ A record SHALL have one of the kinds `comment`, `rating`, `correction` and `answ
 
 ### Requirement: A rating follows its declaration
 
-A record of kind `rating` SHALL name a rating that the run's topology declares for the artifact, with a value on its scale, or `up` or `down` for a thumbs rating. The value `agree` on the whole artifact SHALL be accepted on every artifact, with no declaration.
+A record of kind `rating` SHALL name a rating that the run's topology declares for the artifact, with a value on its scale, or `up` or `down` for a thumbs rating.
 
 #### Scenario: A rating on its scale is accepted
 - **WHEN** a record rates `overall` as 4, and the topology declares `overall` from 1 to 5 with pass mark 4
@@ -78,9 +78,21 @@ A record of kind `rating` SHALL name a rating that the run's topology declares f
 - **WHEN** a record rates `clarity`, and the topology declares no such rating for the artifact
 - **THEN** the record is refused, and the reason names the rating
 
-#### Scenario: Agreeing needs no declaration
-- **WHEN** a record of kind `rating` has the value `agree` on the whole of an artifact whose run declares no feedback fields
+### Requirement: Accepting an artifact needs no declaration
+
+A record of kind `accept` says that its author accepts an artifact as it is. It SHALL target the whole of an artifact, and it SHALL carry no value. It needs no declaration and no reason, so it SHALL be accepted on every artifact of a run.
+
+#### Scenario: Accepting needs no declaration
+- **WHEN** a record of kind `accept` targets the whole of an artifact whose run declares no feedback fields
 - **THEN** the record is accepted
+
+#### Scenario: An accept on a part of an artifact is refused
+- **WHEN** a record of kind `accept` has a quote selector
+- **THEN** the record is refused, and the reason says that an accept targets the whole artifact
+
+#### Scenario: An accept with a value is refused
+- **WHEN** a record of kind `accept` carries a value
+- **THEN** the record is refused, and the reason says that an accept carries no value
 
 ### Requirement: Disagreeing takes a reason
 
@@ -124,7 +136,7 @@ A record of kind `correction` SHALL name an item and a field that the run's topo
 
 ### Requirement: A person gives feedback on a run's artifact from the command line
 
-The commands `loom feedback comment`, `rate`, `correct` and `agree` SHALL each take a run and the name of one of its artifacts, check one record, store it, and print its id. The stored record has the author kind `person`. A refused record MUST leave the store unchanged.
+The commands `loom feedback comment`, `rate`, `correct` and `accept` SHALL each take a run and the name of one of its artifacts, check one record, store it, and print its id. The stored record has the author kind `person`. A refused record MUST leave the store unchanged.
 
 #### Scenario: A comment on a quote is stored
 - **WHEN** a person runs `loom feedback comment <run> report.md --quote "<text in the report>" "<remark>"`
@@ -138,8 +150,8 @@ The commands `loom feedback comment`, `rate`, `correct` and `agree` SHALL each t
 - **WHEN** a person runs `loom feedback correct` on a run with the item, the field, an allowed value and a reason
 - **THEN** the command prints the id of the new record
 
-#### Scenario: Agreeing takes one command
-- **WHEN** a person runs `loom feedback agree <run> report.md`
+#### Scenario: Accepting takes one command
+- **WHEN** a person runs `loom feedback accept <run> report.md`
 - **THEN** the command prints the id of the new record, and asks for nothing more
 
 #### Scenario: A refused record stores nothing

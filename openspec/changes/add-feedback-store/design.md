@@ -42,6 +42,7 @@ What exists today:
 10. **A locked test that has to change sends the work back to the start.**
 11. **A record holds no name of a person in this milestone.** The author of a record is its kind only (plan gate).
 12. **Each scope has a required description** (plan gate).
+13. **Accepting an artifact is its own kind, `accept`** (owner, in the build of S3). The plan stored it as a rating with the value `agree`, which reads as agreeing with a rating. No rating is involved: the person accepts the artifact as it is. So the record has the kind `accept`, targets the whole artifact and carries no value, and the command is `loom feedback accept`. The name is not `approve`, which is a gate answer of the deep-research workflow.
 
 ### The record format (assumption A1)
 
@@ -61,7 +62,7 @@ What exists today:
 - `target.artifact` is a digest (`sha256:…`), or the artifact's name in the run that the command names. The kernel stores the digest.
 - A selector is absent (the whole artifact), `{"quote", "prefix"?, "suffix"?}`, or `{"item", "field"}`.
 - The other target form is `{"run": "r-01", "step": "plan"}`.
-- `value` is the comment's text, the rating (`{"rating": "overall", "value": 2}`), or the correction's new value.
+- `value` is the comment's text, the rating (`{"rating": "overall", "value": 2}`), or the correction's new value. A record of kind `accept` has no value.
 - The kernel assigns the id (`f-<n>`) and the time. A file never sets them.
 - An author is its kind only. A record holds no name of a person. An author of kind `model` also names its role, its model and its run.
 
@@ -89,7 +90,7 @@ What exists today:
 
 ### Other assumptions
 
-- **A3. `loom feedback agree` writes a rating with the value `agree` on the whole artifact.** It needs no declaration and no reason. The explore sketch said "a rating at the pass mark", which needs one declared rating to be the main one.
+- **A3. `loom feedback accept` writes a record of kind `accept` on the whole artifact.** It carries no value, and it needs no declaration and no reason (decision 13).
 - **A4. A scope is optional.** A scope that is given is a declared one.
 - **A5. A quote that matches more than once needs a prefix or a suffix.** The kernel refuses it otherwise.
 - **A6. The wording of the three scope descriptions** of the deep-research workflow, as the example above gives them.
@@ -141,7 +142,7 @@ Depends on: none
 Done when: `ParseTopology` reads a well-formed `feedback` block and refuses each malformed one with an error that names the part.
 
 ### S3: The record check
-Delivers: every scenario of "A feedback record has one target", "A record states its kind, its author and an optional scope", "A rating follows its declaration", "Disagreeing takes a reason" and "A correction names what it corrects".
+Delivers: every scenario of "A feedback record has one target", "A record states its kind, its author and an optional scope", "A rating follows its declaration", "Accepting an artifact needs no declaration", "Disagreeing takes a reason" and "A correction names what it corrects".
 Seam: the record check, a pure function in `internal/kernel` that takes a topology, an artifact's bytes and one record (decided by the owner).
 Depends on: S2
 Done when: the check accepts each valid record of the scenarios and refuses each other one with its named reason.
