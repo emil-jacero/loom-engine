@@ -161,8 +161,12 @@ func checkGateRecord(topo Topology, rec FeedbackRecord) error {
 	if !ok || step.Kind != KindGate {
 		return fmt.Errorf("feedback record: step %q is not a gate of the run", t.Step)
 	}
-	if rec.Kind != FeedbackAnswer {
-		return fmt.Errorf("feedback record: a record of kind %q targets an artifact, and only an answer targets a gate", rec.Kind)
+	switch rec.Kind {
+	case FeedbackComment:
+		return checkComment(rec)
+	case FeedbackAnswer:
+	default:
+		return fmt.Errorf("feedback record: a record of kind %q targets an artifact, and only an answer or a comment targets a gate", rec.Kind)
 	}
 	var answer string
 	if err := json.Unmarshal(rec.Value, &answer); err != nil || !slices.Contains(step.Answers, answer) {
@@ -221,7 +225,7 @@ func checkItem(decl FeedbackArtifact, artifact []byte, name string, s Selector) 
 		return fmt.Errorf("feedback record: an item selector needs an item and a field")
 	}
 	if !decl.Items.declared() {
-		return fmt.Errorf("feedback record: artifact %q declares no items", name)
+		return fmt.Errorf("feedback record: item %q is not in artifact %q: the artifact declares no items", s.Item, name)
 	}
 	var doc any
 	if err := json.Unmarshal(artifact, &doc); err != nil {
@@ -230,13 +234,13 @@ func checkItem(decl FeedbackArtifact, artifact []byte, name string, s Selector) 
 	for _, part := range strings.Split(decl.Items.Path, ".") {
 		obj, ok := doc.(map[string]any)
 		if !ok {
-			return fmt.Errorf("feedback record: artifact %q has no array at path %q", name, decl.Items.Path)
+			return fmt.Errorf("feedback record: item %q is not in artifact %q: the artifact has no array at path %q", s.Item, name, decl.Items.Path)
 		}
 		doc = obj[part]
 	}
 	list, ok := doc.([]any)
 	if !ok {
-		return fmt.Errorf("feedback record: artifact %q has no array at path %q", name, decl.Items.Path)
+		return fmt.Errorf("feedback record: item %q is not in artifact %q: the artifact has no array at path %q", s.Item, name, decl.Items.Path)
 	}
 	n := 0
 	var match map[string]any

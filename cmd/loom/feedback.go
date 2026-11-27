@@ -110,7 +110,8 @@ func (fr feedbackRun) find(ref string) (deliveredArtifact, error) {
 
 // row checks one record against the topology that the run started with and
 // returns the row to store. The name in the record's target is a name or a
-// digest of the run's artifacts.
+// digest of the run's artifacts. Of the records on a gate, only a comment
+// is stored here: an answer is given with loom answer.
 func (fr feedbackRun) row(rec kernel.FeedbackRecord) (kernel.FeedbackRow, error) {
 	if rec.Kind == kernel.FeedbackAnswer {
 		return kernel.FeedbackRow{}, errors.New("feedback record: an answer is given with loom answer")
@@ -133,6 +134,10 @@ func (fr feedbackRun) row(rec kernel.FeedbackRecord) (kernel.FeedbackRow, error)
 		}
 		rec.Target.Artifact = d.ref.Name
 		row.Digest, row.Step = d.ref.Digest, d.step
+	} else {
+		// A record on a gate names the gate's step and no digest, so
+		// that loom feedback list prints it as gate <step>.
+		row.Step = rec.Target.Step
 	}
 	if err := kernel.CheckRecord(fr.run.Topology, content, rec); err != nil {
 		return row, err
