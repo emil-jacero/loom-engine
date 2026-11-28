@@ -20,9 +20,9 @@
 
 ## 4. A step receives the snapshot as a folder
 
-- [ ] 4.1 Make the stand-in script of the command tests keep the folder that it is handed (assumption A12), and add tests through `run(ctx, args, out)` on a real SQLite file and a real artifact folder for every scenario of "A step that names a snapshot argument receives the snapshot as a folder", of "The folder holds the journal of each listed run" and of "The folder holds the artifacts that the frozen file points at". Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
-- [ ] 4.2 Build the folder of a launch from the run's own record, by assumptions A7 and A8: the frozen file as `snapshot.json`, one journal file for each listed run up to its named record, and one file for each artifact that a listed record or a listed revision points at. Verify: `go test ./internal/kernel` passes.
-- [ ] 4.3 Hand the folder to the function of a step that names a snapshot argument: give `Runner.Launch` the path of the folder, and add the flag to the call of the Dagger runner (assumption A8). A step that names no argument keeps the call of today. Change the fake runner of the kernel tests to the new signature. Verify: the tests of 4.1 pass, and `sh scripts/test.sh` passes.
+- [x] 4.1 Make the stand-in script of the command tests keep the folder that it is handed (assumption A12), and add tests through `run(ctx, args, out)` on a real SQLite file and a real artifact folder for every scenario of "A step that names a snapshot argument receives the snapshot as a folder", of "The folder holds the journal of each listed run" and of "The folder holds the artifacts that the frozen file points at". Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
+- [x] 4.2 Build the folder of a launch from the run's own record, by assumptions A7 and A8: the frozen file as `snapshot.json`, one journal file for each listed run up to its named record, and one file for each artifact that a listed record or a listed revision points at. Verify: `go test ./internal/kernel` passes.
+- [x] 4.3 Hand the folder to the function of a step that names a snapshot argument: give `Runner.Launch` the path of the folder, and add the flag to the call of the Dagger runner (assumption A8). A step that names no argument keeps the call of today. Change the fake runner of the kernel tests to the new signature. Verify: the tests of 4.1 pass, and `sh scripts/test.sh` passes.
 
 ## 5. A real Dagger call hands the folder to a module function
 

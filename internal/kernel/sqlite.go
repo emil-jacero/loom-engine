@@ -78,9 +78,11 @@ const runColumns = `id, workflow, module, module_digest, topology, input, state,
 type SQLite struct {
 	db  *sql.DB
 	Now func() time.Time
-	// Artifacts is where Bundle reads the content of a filled slot, and
-	// where Freeze stores a frozen file. OpenSQLite sets it to the folder
-	// artifacts beside the SQLite file, as loom lays out its local state.
+	// Artifacts is where Bundle reads the content of a filled slot, where
+	// Freeze stores a frozen file, and where WriteSnapshotFolder reads that
+	// file and the artifacts that it points at. OpenSQLite sets it to the
+	// folder artifacts beside the SQLite file, as loom lays out its local
+	// state.
 	Artifacts Artifacts
 	// Stop is a failure point that only a test sets. Answer calls it at each
 	// point of its save, and an error from it stops the save.

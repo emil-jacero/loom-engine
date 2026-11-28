@@ -48,8 +48,8 @@ type Run struct {
 	// and the digest of its frozen file. It is set when a run of a workflow
 	// with a snapshot is created, after the file is stored, and CreateRun
 	// writes it into the run start record. It is nil for a run with no
-	// snapshot. Any read of a run leaves it nil: the status reads that
-	// record (FrozenSnapshot).
+	// snapshot. Any read of a run leaves it nil: the status and the
+	// snapshot folder of a launch read that record (FrozenSnapshot).
 	Snapshot *SnapshotRef
 }
 
@@ -137,6 +137,10 @@ type Store interface {
 	NextReady() (Run, bool, error)
 	// Bundle builds the step's input from the store alone.
 	Bundle(Run) ([]byte, error)
+	// WriteSnapshotFolder writes the snapshot of the run as a folder at
+	// dir, from the frozen file that the run start record names. The kernel
+	// calls it for each launch of a step that names a snapshot argument.
+	WriteSnapshotFolder(run Run, dir string) error
 	// Begin writes the start record, sets the status to running and counts
 	// the launch.
 	Begin(run Run, bundle []byte) error

@@ -100,9 +100,10 @@ func (d Dagger) digestDir(module string) string {
 
 // Launch writes the bundle to a file and passes it to the step's function. A
 // file has no size limit. One command-line argument holds at most 128 KB.
-//
-// Wiring of add-snapshots S4: the parameter snapshotFolder is taken and not
-// read yet. The code writer completes it.
+// A step that names a snapshot argument also gets the snapshot folder that
+// the kernel wrote, as --<argument> <folder>, with each underscore of the
+// argument written as a hyphen (ADR 0013 point 5). The kernel owns that
+// folder: Launch reads its path and changes nothing in it.
 func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte, snapshotFolder string) ([]byte, error) {
 	dir, err := os.MkdirTemp("", "loom-launch-*")
 	if err != nil {
@@ -115,6 +116,15 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 	}
 
 	args := []string{"--bundle", path}
+	if s.Snapshot != "" && snapshotFolder != "" {
+		// The subprocess runs in dir, so the path must not depend on the
+		// directory of the kernel.
+		folder, err := filepath.Abs(snapshotFolder)
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, "--"+strings.ReplaceAll(s.Snapshot, "_", "-"), folder)
+	}
 	for _, arg := range slices.Sorted(maps.Keys(s.Secrets)) {
 		// The key stays in the kernel's environment. Dagger reads it there
 		// and hands it to the function as a secret.

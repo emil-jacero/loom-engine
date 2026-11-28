@@ -1,12 +1,17 @@
 package kernel
 
 import (
+	"bufio"
 	"bytes"
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"io"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 )
 
 // SnapshotRef names what a run froze when it was created: the workflow that
@@ -250,4 +255,193 @@ func FrozenSnapshot(entries []Entry) (SnapshotRef, bool, error) {
 		return *attrs.Snapshot, true, nil
 	}
 	return SnapshotRef{}, false, nil
+}
+
+// The names of what a snapshot folder holds (ADR 0013 point 5).
+const (
+	snapshotFile       = "snapshot.json" // the frozen file
+	snapshotJournals   = "journals"      // <run id>.jsonl for each listed run
+	snapshotArtifacts  = "artifacts"     // <digest> for each artifact pointed at
+	snapshotJournalExt = ".jsonl"
+)
+
+// WriteSnapshotFolder writes the snapshot of a run as a folder at dir, for
+// one launch of a step that names a snapshot argument. The folder holds the
+// frozen file as snapshot.json, journals/<run id>.jsonl for each listed run
+// with its journal records up to journal_end, and artifacts/<digest> with a
+// copy of each artifact that a listed feedback record or a listed revision
+// points at. Every file is a file of its own: the function of a step runs
+// in a container, which gets the folder and not what a link points at.
+//
+// All of it comes from the frozen file that the run start record of the run
+// names, so every launch of the run gets the same content (principle 6): a
+// journal only grows and an artifact never changes, and nothing here reads
+// the feedback table. It is an error when the run froze no snapshot, and
+// when a file that the frozen file points at is missing. Nothing in the
+// artifact folder is changed (principle 9).
+func (s *SQLite) WriteSnapshotFolder(r Run, dir string) error {
+	entries, err := s.Journal(r.ID)
+	if err != nil {
+		return err
+	}
+	ref, ok, err := FrozenSnapshot(entries)
+	if err != nil {
+		return fmt.Errorf("run %s: %w", r.ID, err)
+	}
+	if !ok {
+		return fmt.Errorf("run %s: step %s reads a snapshot, and the run start record names none", r.ID, r.State)
+	}
+	if err := s.writeSnapshotFolder(ref, dir); err != nil {
+		return fmt.Errorf("run %s: snapshot %s: %w", r.ID, ref.Digest, err)
+	}
+	return nil
+}
+
+func (s *SQLite) writeSnapshotFolder(ref SnapshotRef, dir string) error {
+	content, err := os.ReadFile(s.Artifacts.Path(ref.Digest))
+	if err != nil {
+		return fmt.Errorf("frozen file: %w", err)
+	}
+	var f FrozenFile
+	if err := json.Unmarshal(content, &f); err != nil {
+		return fmt.Errorf("frozen file: %w", err)
+	}
+	for _, sub := range []string{snapshotJournals, snapshotArtifacts} {
+		if err := os.MkdirAll(filepath.Join(dir, sub), 0o700); err != nil {
+			return err
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, snapshotFile), content, 0o600); err != nil {
+		return err
+	}
+	for _, run := range f.Runs {
+		if err := checkFileName(run.ID); err != nil {
+			return fmt.Errorf("frozen file: run %w", err)
+		}
+		path := filepath.Join(dir, snapshotJournals, run.ID+snapshotJournalExt)
+		if err := s.writeJournal(run.ID, run.JournalEnd, path); err != nil {
+			return fmt.Errorf("journal of %s: %w", run.ID, err)
+		}
+	}
+	digests, err := f.artifacts()
+	if err != nil {
+		return fmt.Errorf("frozen file: %w", err)
+	}
+	for _, digest := range digests {
+		if err := copyFile(s.Artifacts.Path(digest), filepath.Join(dir, snapshotArtifacts, digest)); err != nil {
+			return fmt.Errorf("artifact: %w", err)
+		}
+	}
+	return nil
+}
+
+// artifacts returns the digest of each artifact that a feedback record or a
+// revision in the frozen file points at, once each, sorted. A record on a
+// gate points at none.
+func (f FrozenFile) artifacts() ([]string, error) {
+	found := map[string]bool{}
+	for _, rec := range f.Feedback {
+		if rec.Target.Artifact == "" {
+			continue
+		}
+		digest, ok := strings.CutPrefix(rec.Target.Artifact, digestPrefix)
+		if !ok {
+			return nil, fmt.Errorf("feedback %s points at the artifact %q, which is not %s<digest>", rec.ID, rec.Target.Artifact, digestPrefix)
+		}
+		if err := checkFileName(digest); err != nil {
+			return nil, fmt.Errorf("feedback %s: artifact %w", rec.ID, err)
+		}
+		found[digest] = true
+	}
+	for name, revs := range f.Revisions {
+		for _, v := range revs {
+			if err := checkFileName(v.Digest); err != nil {
+				return nil, fmt.Errorf("%s@%d: artifact %w", name, v.Revision, err)
+			}
+			found[v.Digest] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(found)), nil
+}
+
+// checkFileName refuses a name from a frozen file that is not the name of
+// one file in a folder, so that no file is written outside the snapshot
+// folder.
+func checkFileName(name string) error {
+	if name == "." || !filepath.IsLocal(name) || name != filepath.Base(name) {
+		return fmt.Errorf("%q is not the name of a file", name)
+	}
+	return nil
+}
+
+// writeJournal writes the journal records of one run up to the record end,
+// in the order of the journal, as one JSON object on each line with seq,
+// time, event, step, attrs and body. The attributes and the body are the
+// text that the store holds: the kernel does not read them here, and it
+// does not write them in another form. A run with no record up to end gets
+// an empty file.
+func (s *SQLite) writeJournal(runID string, end int64, path string) (err error) {
+	rows, err := s.db.Query(`SELECT seq, time, event, step, attrs, body FROM journal
+		WHERE run_id = ? AND seq <= ? ORDER BY seq`, runID, end)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if cerr := file.Close(); err == nil {
+			err = cerr
+		}
+	}()
+	w := bufio.NewWriter(file)
+	for rows.Next() {
+		var head struct {
+			Seq   int64  `json:"seq"`
+			Time  string `json:"time"`
+			Event string `json:"event"`
+			Step  string `json:"step"`
+		}
+		var attrs, body sql.RawBytes
+		if err := rows.Scan(&head.Seq, &head.Time, &head.Event, &head.Step, &attrs, &body); err != nil {
+			return err
+		}
+		line, err := json.Marshal(head)
+		if err != nil {
+			return err
+		}
+		w.Write(line[:len(line)-1]) // the object stays open for the two fields that follow
+		w.WriteString(`,"attrs":`)
+		w.Write(attrs)
+		w.WriteString(`,"body":`)
+		w.Write(body)
+		w.WriteString("}\n")
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	return w.Flush() // the first error of a write, if one failed
+}
+
+// copyFile writes a file of its own at to, with the content of the file at
+// from. It reads no content.
+func copyFile(from, to string) (err error) {
+	src, err := os.Open(from)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	dst, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if cerr := dst.Close(); err == nil {
+			err = cerr
+		}
+	}()
+	_, err = io.Copy(dst, src)
+	return err
 }
