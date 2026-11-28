@@ -41,9 +41,9 @@
 
 ## 7. The roles of the deep-research workflow read the lesson texts
 
-- [ ] 7.1 Add tests to `modules/research/tests` for every scenario of "A role of the deep-research workflow reads the texts of the lessons" and of "A role refuses content that it cannot read". The tests call the prompt code as plain functions and read the sample bundle file of `cmd/loom/testdata/`. Verify: each test runs on its own with `python3 -m unittest <module>.<Class>.<test>` from `modules/research/tests`.
-- [ ] 7.2 Add the code that reads the lessons of the slot `recall` from a bundle, by assumptions A21 and A23, and the lessons section to the prompts of the roles `scope`, `research` and `write`, by assumption A22. Verify: the tests of 7.1 pass, and `python3 -m unittest discover -s modules/research/tests` passes.
-- [ ] 7.3 Run `dagger generate -y`. Verify: `sh scripts/check.sh` passes and `git status --short` shows no generated file that is left out.
+- [x] 7.1 Add tests to `modules/research/tests` for every scenario of "A role of the deep-research workflow reads the texts of the lessons" and of "A role refuses content that it cannot read". The tests call the prompt code as plain functions and read the sample bundle file of `cmd/loom/testdata/`. Verify: each test runs on its own with `python3 -m unittest <module>.<Class>.<test>` from `modules/research/tests`.
+- [x] 7.2 Add the code that reads the lessons of the slot `recall` from a bundle, by assumptions A21 and A23, and the lessons section to the prompts of the roles `scope`, `research` and `write`, by assumption A22. Verify: the tests of 7.1 pass, and `python3 -m unittest discover -s modules/research/tests` passes.
+- [x] 7.3 Run `dagger generate -y`. Verify: `sh scripts/check.sh` passes and `git status --short` shows no generated file that is left out.
 
 ## 8. The workflows declare the slot recall
 
