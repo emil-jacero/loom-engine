@@ -38,6 +38,18 @@ The module SHALL turn Plannotator's result and the text of the reviewed file int
 - **WHEN** Plannotator exits and leaves no result file, or a result that the module cannot parse
 - **THEN** the page hands in the result `none`, its text gives the reason, and it has no record
 
+### Requirement: The module sends its result again when the listener is not reached
+
+When the post of the result does not reach the kernel's listener, the module SHALL send it again, up to five tries in all, with a longer wait before each new try. A post that the listener answers, with any status, MUST NOT be sent again.
+
+#### Scenario: A result that does not reach the listener at once is sent again
+- **WHEN** the first post of the result does not reach the kernel's listener, and the second post does
+- **THEN** the listener gets the result once, and the module ends with no error
+
+#### Scenario: A result that the listener refuses is not sent again
+- **WHEN** the kernel's listener answers the post of the result with the status 409
+- **THEN** the module sends no second post, and it ends with an error
+
 ### Requirement: Each comment type becomes a comment record
 
 The module SHALL turn each item of Plannotator's feedback text into one record of kind `comment`. A general comment targets the whole file. A comment on a selection targets its quote. A deletion targets its quote, and its text says that the passage is to be removed, followed by the person's note. A direct edit of the file becomes one comment on the whole file that holds the diff. Any other item keeps its text on the whole file.
