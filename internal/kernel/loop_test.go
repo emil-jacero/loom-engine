@@ -12,7 +12,7 @@ func researchReplies() map[string][]reply {
 		"scope":    {ok(`{"angles": [{"question": "what?", "why": "because"}]}`)},
 		"research": {ok(`{"findings": [{"claim": "c", "url": "https://example.com", "quote": "q"}]}`)},
 		"write": {{out: `{"outcome": "done", "output": {"title": "T"},
-			"artifacts": [{"name": "report.md", "media_type": "text/markdown", "content": "# T\n"}],
+			"artifacts": [{"name": "report.md", "why": "The stand-in returns it.", "media_type": "text/markdown", "content": "# T\n"}],
 			"conversations": [{"model": "stub", "system": "s", "messages": [{"role": "user", "content": "hi"}]}],
 			"tool_calls": {"search": 0, "fetch": 0}}`}},
 	}
