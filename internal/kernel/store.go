@@ -38,6 +38,11 @@ type Run struct {
 	Status       Status
 	Visits       map[string]int // times each step was entered
 	Launches     int            // launches of the current step: 0, 1 or 2
+	// Slots holds what each filled slot holds, by slot name. It is set when
+	// the run is created, and CreateRun writes it into the run start record.
+	// A run read back from the store has none: the bundle and the status
+	// read it from that record (FilledSlots).
+	Slots map[string]FilledSlot
 }
 
 // NewRun returns a run that has entered the first step of its topology.
@@ -103,7 +108,8 @@ type Entry struct {
 // one transaction each, so a change of state and its record land together
 // (principle 4).
 type Store interface {
-	// CreateRun writes the run's row and its start record.
+	// CreateRun writes the run's row and its start record, which holds what
+	// each filled slot holds.
 	CreateRun(Run) error
 	// Requeue runs once at startup. A run found running had an open launch
 	// when the kernel stopped. That launch has failed, and the run is ready

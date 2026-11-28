@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -77,6 +78,10 @@ const runColumns = `id, workflow, module, module_digest, topology, input, state,
 type SQLite struct {
 	db  *sql.DB
 	Now func() time.Time
+	// Artifacts is where Bundle reads the content of a filled slot. OpenSQLite
+	// sets it to the folder artifacts beside the SQLite file, as loom lays
+	// out its local state.
+	Artifacts Artifacts
 	// Stop is a failure point that only a test sets. Answer calls it at each
 	// point of its save, and an error from it stops the save.
 	Stop func() error
@@ -114,7 +119,7 @@ func OpenSQLite(path string) (*SQLite, error) {
 		db.Close()
 		return nil, fmt.Errorf("store %s: %w", path, err)
 	}
-	return &SQLite{db: db, Now: time.Now}, nil
+	return &SQLite{db: db, Now: time.Now, Artifacts: Artifacts{Dir: filepath.Join(filepath.Dir(abs), "artifacts")}}, nil
 }
 
 // addFailedColumn adds the column failed to a feedback table that lacks it.
@@ -198,9 +203,12 @@ func (s *SQLite) CreateRun(r Run) error {
 		if err != nil {
 			return err
 		}
+		body := map[string]any{"input": r.Input, "topology": r.Topology}
+		if len(r.Slots) > 0 {
+			body["slots"] = r.Slots
+		}
 		return record(tx, now, r.ID, EventRunStart, r.State,
-			map[string]any{"workflow": r.Workflow, "module": r.Module, "module_digest": r.ModuleDigest},
-			map[string]any{"input": r.Input, "topology": r.Topology})
+			map[string]any{"workflow": r.Workflow, "module": r.Module, "module_digest": r.ModuleDigest}, body)
 	})
 }
 
@@ -304,6 +312,14 @@ type bundle struct {
 	Input   json.RawMessage            `json:"input"`
 	Outputs map[string]json.RawMessage `json:"outputs"`
 	Answer  *bundleAnswer              `json:"answer,omitempty"`
+	Slots   map[string]bundleSlot      `json:"slots,omitempty"`
+}
+
+// bundleSlot is a filled slot in the bundle, with the content of its
+// revision as it is stored. The kernel neither reads nor checks the content.
+type bundleSlot struct {
+	FilledSlot
+	Content string `json:"content"`
 }
 
 type bundleAnswer struct {
@@ -313,14 +329,31 @@ type bundleAnswer struct {
 }
 
 // Bundle holds the run's input, the last output of each step that ended as
-// done, and the last answer at a gate. It is the same for every step, so the
-// kernel builds it without knowing the workflow.
+// done, the last answer at a gate, and the content of each filled slot. It
+// is the same for every step, so the kernel builds it without knowing the
+// workflow. The filled slots come from the run start record, so every step
+// reads the revision of the run's start (principle 6). A run with no filled
+// slot gets no field slots.
 func (s *SQLite) Bundle(r Run) ([]byte, error) {
 	entries, err := s.Journal(r.ID)
 	if err != nil {
 		return nil, err
 	}
 	b := bundle{Run: r.ID, Step: r.State, Input: r.Input, Outputs: map[string]json.RawMessage{}}
+	filled, err := FilledSlots(entries)
+	if err != nil {
+		return nil, err
+	}
+	for name, f := range filled {
+		content, err := os.ReadFile(s.Artifacts.Path(f.Digest))
+		if err != nil {
+			return nil, fmt.Errorf("run %s: slot %s: %s@%d: %w", r.ID, name, f.Artifact, f.Revision, err)
+		}
+		if b.Slots == nil {
+			b.Slots = map[string]bundleSlot{}
+		}
+		b.Slots[name] = bundleSlot{FilledSlot: f, Content: string(content)}
+	}
 	for _, e := range entries {
 		switch e.Event {
 		case EventStepEnd:

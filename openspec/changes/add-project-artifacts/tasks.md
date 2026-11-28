@@ -27,10 +27,10 @@
 
 ## 5. A run binds a slot and every step receives its content
 
-- [ ] 5.1 Add the sample bundle file of assumption A25 to `cmd/loom/testdata/`, and add tests through `run(ctx, args, out)` on a real SQLite file and a real artifact folder, with the stand-in for Dagger that keeps the bundle, for every scenario of "A run binds a slot when it starts", of "A run records what each slot held", of "A run keeps the revision of its start" and of "Every step receives the content of a filled slot". One test compares the `slots` field of the kept bundle with the sample bundle file. Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
-- [ ] 5.2 Add the flag `--slot` to `loom start`, by assumptions A3 and A14, and add it to the usage text. The command resolves each project artifact to one revision before it creates the run (assumptions A2 and A15). Verify: `go test ./cmd/loom` passes.
-- [ ] 5.3 Write the slots of a run into the run start record, in the transaction that creates the run, and print one line for each filled slot in `loom status <run>` (assumption A18). Verify: `go test ./internal/kernel` passes.
-- [ ] 5.4 Add the `slots` field to the bundle, by assumption A18. A run with no filled slot gets no such field. Verify: the tests of 5.1 pass, and `sh scripts/test.sh` passes.
+- [x] 5.1 Add the sample bundle file of assumption A25 to `cmd/loom/testdata/`, and add tests through `run(ctx, args, out)` on a real SQLite file and a real artifact folder, with the stand-in for Dagger that keeps the bundle, for every scenario of "A run binds a slot when it starts", of "A run records what each slot held", of "A run keeps the revision of its start" and of "Every step receives the content of a filled slot". One test compares the `slots` field of the kept bundle with the sample bundle file. Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
+- [x] 5.2 Add the flag `--slot` to `loom start`, by assumptions A3 and A14, and add it to the usage text. The command resolves each project artifact to one revision before it creates the run (assumptions A2 and A15). Verify: `go test ./cmd/loom` passes.
+- [x] 5.3 Write the slots of a run into the run start record, in the transaction that creates the run, and print one line for each filled slot in `loom status <run>` (assumption A18). Verify: `go test ./internal/kernel` passes.
+- [x] 5.4 Add the `slots` field to the bundle, by assumption A18. A run with no filled slot gets no such field. Verify: the tests of 5.1 pass, and `sh scripts/test.sh` passes.
 
 ## 6. A step writes the next revision through a bound slot
 

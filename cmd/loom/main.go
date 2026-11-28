@@ -11,9 +11,12 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -23,7 +26,11 @@ import (
 )
 
 const usage = `usage:
-  loom start <module> "<question>"     start a run and print its id
+  loom start <module> "<question>" [--slot <slot>=<name>[@<revision>]]...
+                                       start a run and print its id. Each
+                                       --slot binds a slot of the workflow
+                                       to a revision of a project artifact,
+                                       the newest by default
   loom status [run]                    list the runs, or show one
   loom answer <run> <answer> [--comment "..."] [--feedback <file>]
   loom open <run>                      open the page of a waiting gate, and
@@ -110,11 +117,30 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	}
 }
 
+const startUsage = `usage: loom start <module> "<question>" [--slot <slot>=<name>[@<revision>]]...`
+
+// slotFlags collects the values of --slot, once for each flag.
+type slotFlags []string
+
+func (f *slotFlags) String() string     { return strings.Join(*f, " ") }
+func (f *slotFlags) Set(v string) error { *f = append(*f, v); return nil }
+
+// start creates a run. Each --slot, before or after the question, is
+// resolved to one revision of a project artifact before the run is created,
+// and a flag that is refused creates no run.
 func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args []string, out io.Writer) error {
-	if len(args) != 2 {
-		return errors.New(`usage: loom start <module> "<question>"`)
+	fs := flag.NewFlagSet("start", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var slots slotFlags
+	fs.Var(&slots, "slot", "")
+	pos, err := parseInterspersed(fs, args)
+	if err != nil {
+		return fmt.Errorf("start: %w\n%s", err, startUsage)
 	}
-	module, err := modulePath(args[0])
+	if len(pos) != 2 {
+		return errors.New(startUsage)
+	}
+	module, err := modulePath(pos[0])
 	if err != nil {
 		return err
 	}
@@ -122,16 +148,55 @@ func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args
 	if err != nil {
 		return err
 	}
-	input, err := json.Marshal(map[string]string{"question": args[1]})
+	filled, err := fillSlots(store, topology, slots)
+	if err != nil {
+		return err
+	}
+	input, err := json.Marshal(map[string]string{"question": pos[1]})
 	if err != nil {
 		return err
 	}
 	r := kernel.NewRun(kernel.NewRunID(), module, digest, topology, input)
+	r.Slots = filled
 	if err := store.CreateRun(r); err != nil {
 		return err
 	}
 	fmt.Fprintln(out, r.ID)
 	return nil
+}
+
+// fillSlots resolves each value of --slot, <slot>=<name> or
+// <slot>=<name>@<revision>, to one revision. A slot named twice is refused.
+// An @ that is not followed by digits only is part of the name, which the
+// name rule then refuses.
+func fillSlots(store *kernel.SQLite, t kernel.Topology, values []string) (map[string]kernel.FilledSlot, error) {
+	if len(values) == 0 {
+		return nil, nil
+	}
+	filled := map[string]kernel.FilledSlot{}
+	for _, v := range values {
+		slot, name, ok := strings.Cut(v, "=")
+		if !ok {
+			return nil, fmt.Errorf("start: --slot %q: give <slot>=<name> or <slot>=<name>@<revision>\n%s", v, startUsage)
+		}
+		if _, twice := filled[slot]; twice {
+			return nil, fmt.Errorf("start: slot %s is named twice; give one --slot for each slot", slot)
+		}
+		revision := 0
+		if i := strings.LastIndex(name, "@"); i >= 0 && isDigits(name[i+1:]) {
+			n, err := strconv.Atoi(name[i+1:])
+			if err != nil || n == 0 {
+				return nil, fmt.Errorf("slot %s: the project artifact %s has no revision %s", slot, name[:i], name[i+1:])
+			}
+			name, revision = name[:i], n
+		}
+		f, err := store.FillSlot(t, slot, name, revision)
+		if err != nil {
+			return nil, err
+		}
+		filled[slot] = f
+	}
+	return filled, nil
 }
 
 // modulePath finds a module by path, or by name in LOOM_MODULES.
@@ -173,6 +238,15 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 		return err
 	}
 	fmt.Fprintf(out, "run       %s\nworkflow  %s\nstatus    %s\nstate     %s\n", r.ID, r.Workflow, r.Status, r.State)
+	// One line for each filled slot: the revision that every step reads.
+	filled, err := kernel.FilledSlots(entries)
+	if err != nil {
+		return err
+	}
+	for _, name := range slices.Sorted(maps.Keys(filled)) {
+		f := filled[name]
+		fmt.Fprintf(out, "slot      %s: %s@%d, digest %s\n", name, f.Artifact, f.Revision, f.Digest)
+	}
 	if step, _ := r.Topology.Step(r.State); r.Status == kernel.Waiting {
 		fmt.Fprintf(out, "answers   %s\n", strings.Join(step.Answers, ", "))
 		fmt.Fprintf(out, "methods   %s\n", strings.Join(kernel.MethodKinds(step.Methods), ", "))
