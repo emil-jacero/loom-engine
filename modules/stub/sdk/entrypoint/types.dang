@@ -5,6 +5,16 @@ type ModuleTypes {
     [
       typeDef.withObject("Stub")
         .withFunction(
+          function("page", typeDef.withObject("Service"))
+            .withDescription("Serve the stand-in page of the artifact on port 8080.\n\nIt keeps the contract of the kind annotate: callback is the kernel's\nlistener, and the page posts its one result to /result there, with\nthe token. It sends a canned result when a POST /send asks it to.\ncomments, the file of the marked comments to show again, is kept at\n/page/comments.json and shown nowhere.")
+            .withArg("artifact", typeDef.withObject("File"), description: "A file.")
+            .withArg("name", typeDef.withKind(TypeDefKind.STRING_KIND))
+            .withArg("callback", typeDef.withObject("Service"), description: "A content-addressed service providing TCP connectivity.")
+            .withArg("callback_port", typeDef.withKind(TypeDefKind.INTEGER_KIND))
+            .withArg("token", typeDef.withKind(TypeDefKind.STRING_KIND))
+            .withArg("comments", typeDef.withOptional(true).withObject("File").withOptional(true), defaultValue: ("null" :: Dagger.JSON!))
+        )
+        .withFunction(
           function("probe", typeDef.withKind(TypeDefKind.STRING_KIND))
             .withDescription("Ask the model the bundle's question and return what it did.")
             .withCachePolicy(FunctionCachePolicy.NEVER)
@@ -18,7 +28,7 @@ type ModuleTypes {
         )
         .withFunction(
           function("scope", typeDef.withKind(TypeDefKind.STRING_KIND))
-            .withDescription("Return a canned plan for the bundle's question.")
+            .withDescription("Return a canned plan for the bundle's question, and plan.md.")
             .withCachePolicy(FunctionCachePolicy.NEVER)
             .withArg("bundle", typeDef.withObject("File"), description: "A file.")
         )

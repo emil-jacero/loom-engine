@@ -1,0 +1,27 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "assumption",
+      "contract"
+    ],
+    "reason": "The design rests on 24 assumptions (A1 to A24) that no answer of the owner settled, such as the fields of a method's entry, the contract of a page function and the new record field for the mark. The change adds to public contracts: the topology format, two loom commands, the record format, the schema of the store and the function of a page module. It breaks none.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-11-27T18:20:04Z"
+  },
+  "result": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "fix-round",
+      "report",
+      "open-finding"
+    ],
+    "reason": "Two fix rounds ran. The build report names a bug, the listener that took a second result, fixed in 319f3ad. Leads stay in the verify report.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-11-28T10:31:11Z"
+  }
+}

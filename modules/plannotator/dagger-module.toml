@@ -1,0 +1,5 @@
+name = "plannotator"
+
+[entrypoint]
+kind = "dang"
+source = "./sdk/entrypoint"

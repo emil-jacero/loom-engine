@@ -15,7 +15,7 @@ type ModuleTypes {
         )
         .withFunction(
           function("scope", typeDef.withKind(TypeDefKind.STRING_KIND))
-            .withDescription("Plan the research: the angles for the bundle's question.")
+            .withDescription("Plan the research: the angles for the bundle's question, and plan.md.")
             .withCachePolicy(FunctionCachePolicy.NEVER)
             .withArg("bundle", typeDef.withObject("File"), description: "A file.")
         )

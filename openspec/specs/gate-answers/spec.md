@@ -8,7 +8,7 @@ How a run that waits at a gate takes a person's answer, alone or together with a
 
 ### Requirement: A waiting gate takes one of its declared answers
 
-`loom answer <run> <answer>` SHALL record the answer of the gate at which the run waits, move the run on as the topology says, and print the run's new status and state. It takes an optional comment. The kernel MUST refuse an answer that the gate does not declare, and an answer to a run that is not waiting at a gate.
+`loom answer <run> <answer>` SHALL record the answer of the gate at which the run waits, move the run on as the topology says, and print the run's new status and state. It takes an optional comment. The kernel MUST refuse an answer that the gate does not declare, and an answer to a run that is not waiting at a gate. The kernel MUST also refuse `loom answer` at a gate whose list of methods does not hold the command line.
 
 #### Scenario: A declared answer moves the run on
 - **WHEN** a run waits at a gate that declares `approve` and `revise`, and a person runs `loom answer <run> approve`
@@ -25,6 +25,10 @@ How a run that waits at a gate takes a person's answer, alone or together with a
 #### Scenario: An unknown run is refused
 - **WHEN** a person answers a run id that does not exist
 - **THEN** the command fails and names the run
+
+#### Scenario: A gate that does not list the command line refuses the answer
+- **WHEN** a run waits at a gate whose list of methods holds only a page, and a person runs `loom answer <run> approve`
+- **THEN** the command fails, says that the gate does not allow the command line, names the allowed method, and the run still waits
 
 ### Requirement: A gate answer is a feedback record
 

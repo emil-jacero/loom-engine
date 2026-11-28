@@ -162,6 +162,31 @@ func modelEnv(environ []string, proxyURL string) []string {
 // It runs in dir, which holds no .env file: Dagger reads model settings from
 // a .env in its working directory, and those would go past the proxy.
 func (d Dagger) call(ctx context.Context, dir string, env []string, module, function string, args ...string) ([]byte, error) {
+	cmd, err := d.command(ctx, dir, env, module, function, args...)
+	if err != nil {
+		return nil, err
+	}
+	var stdout bytes.Buffer
+	stderr := &tail{max: 4096}
+	cmd.Stdout, cmd.Stderr = &stdout, stderr
+
+	// Pdeathsig follows the thread that started the child, so this goroutine
+	// keeps its thread until the child has ended.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
+	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			err = ctx.Err()
+		}
+		return nil, fmt.Errorf("dagger api call %s: %w: %s", function, err, strings.TrimSpace(stderr.String()))
+	}
+	return stdout.Bytes(), nil
+}
+
+// command builds `dagger api call --silent -m <module> <function> args...`
+// with an absolute module path, in its own process group.
+func (d Dagger) command(ctx context.Context, dir string, env []string, module, function string, args ...string) (*exec.Cmd, error) {
 	bin := d.Bin
 	if bin == "" {
 		bin = "dagger"
@@ -182,27 +207,12 @@ func (d Dagger) call(ctx context.Context, dir string, env []string, module, func
 	// The subprocess gets its own process group, so the kernel can end the
 	// CLI and everything it started. It is also killed if the kernel dies
 	// without the chance to do that. A step must not outlive the kernel,
-	// because it keeps paying for model calls.
+	// because it keeps paying for model calls, and a page must not outlive
+	// the command that opened it (ADR 0010).
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = 5 * time.Second
-
-	var stdout bytes.Buffer
-	stderr := &tail{max: 4096}
-	cmd.Stdout, cmd.Stderr = &stdout, stderr
-
-	// Pdeathsig follows the thread that started the child, so this goroutine
-	// keeps its thread until the child has ended.
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-
-	if err := cmd.Run(); err != nil {
-		if ctx.Err() != nil {
-			err = ctx.Err()
-		}
-		return nil, fmt.Errorf("dagger api call %s: %w: %s", function, err, strings.TrimSpace(stderr.String()))
-	}
-	return stdout.Bytes(), nil
+	return cmd, nil
 }
 
 // DirDigest returns a SHA-256 over the names and contents of the files in a

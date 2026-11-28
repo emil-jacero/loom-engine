@@ -108,11 +108,37 @@ func (fr feedbackRun) find(ref string) (deliveredArtifact, error) {
 	return deliveredArtifact{}, fmt.Errorf("run %s: no step delivered an artifact %q", fr.run.ID, ref)
 }
 
+// artifactName returns the name in the run of the artifact that a stored
+// row targets, by its digest and its step. A row whose artifact the run's
+// journal does not name gives the digest.
+func (fr feedbackRun) artifactName(r kernel.FeedbackRow) string {
+	name := r.Digest
+	for _, d := range fr.delivered {
+		if d.ref.Digest == r.Digest && d.step == r.Step {
+			name = d.ref.Name
+		}
+	}
+	return name
+}
+
 // row checks one record against the topology that the run started with and
 // returns the row to store. The name in the record's target is a name or a
 // digest of the run's artifacts. Of the records on a gate, only a comment
-// is stored here: an answer is given with loom answer.
+// is stored here: an answer is given with loom answer. The record comes
+// from the command line, so a target whose list of methods does not hold
+// the command line refuses it. A record that holds the mark failed is
+// refused, because only the kernel sets it.
 func (fr feedbackRun) row(rec kernel.FeedbackRecord) (kernel.FeedbackRow, error) {
+	return fr.checkedRow(rec, false)
+}
+
+// checkedRow is row. A record that came from the command line is refused
+// by a target whose list of methods does not hold the command line. A
+// record that a page hands in at a gate came through the gate's page, so
+// the methods of its artifact do not apply, and it gets the record check
+// for a page: a quote that is not found exactly once gives the mark.
+func (fr feedbackRun) checkedRow(rec kernel.FeedbackRecord, fromPage bool) (kernel.FeedbackRow, error) {
+	commandLine := !fromPage
 	if rec.Kind == kernel.FeedbackAnswer {
 		return kernel.FeedbackRow{}, errors.New("feedback record: an answer is given with loom answer")
 	}
@@ -134,12 +160,28 @@ func (fr feedbackRun) row(rec kernel.FeedbackRecord) (kernel.FeedbackRow, error)
 		}
 		rec.Target.Artifact = d.ref.Name
 		row.Digest, row.Step = d.ref.Digest, d.step
+		methods := fr.run.Topology.Feedback.Artifacts[d.ref.Name].Methods
+		if commandLine && !kernel.AllowsMethod(methods, kernel.MethodCommand) {
+			return row, fmt.Errorf("artifact %s does not allow the command line (methods: %s)",
+				d.ref.Name, strings.Join(kernel.MethodKinds(methods), ", "))
+		}
 	} else {
 		// A record on a gate names the gate's step and no digest, so
 		// that loom feedback list prints it as gate <step>.
 		row.Step = rec.Target.Step
+		if step, ok := fr.run.Topology.Step(rec.Target.Step); commandLine && ok && step.Kind == kernel.KindGate &&
+			!kernel.AllowsMethod(step.Methods, kernel.MethodCommand) {
+			return row, fmt.Errorf("gate %s does not allow the command line (methods: %s)",
+				step.ID, strings.Join(kernel.MethodKinds(step.Methods), ", "))
+		}
 	}
-	if err := kernel.CheckRecord(fr.run.Topology, content, rec); err != nil {
+	if fromPage {
+		checked, err := kernel.CheckPageRecord(fr.run.Topology, content, rec)
+		if err != nil {
+			return row, err
+		}
+		row.Failed = checked.Failed
+	} else if err := kernel.CheckRecord(fr.run.Topology, content, rec); err != nil {
 		return row, err
 	}
 	if len(rec.Value) > 0 {
@@ -286,7 +328,8 @@ func feedbackImport(store *kernel.SQLite, args []string, out io.Writer) error {
 	return nil
 }
 
-// feedbackList prints one line for each record of a run, in the order of storing.
+// feedbackList prints one line for each record of a run, in the order of
+// storing. A marked record ends with failed= and the reason of its mark.
 func feedbackList(store *kernel.SQLite, args []string, out io.Writer) error {
 	if len(args) != 1 {
 		return fmt.Errorf("feedback list: wrong number of arguments\n%s", feedbackUsage)
@@ -306,13 +349,7 @@ func feedbackList(store *kernel.SQLite, args []string, out io.Writer) error {
 	for _, r := range rows {
 		target := "gate " + r.Step
 		if r.Digest != "" {
-			name := r.Digest
-			for _, d := range fr.delivered {
-				if d.ref.Digest == r.Digest && d.step == r.Step {
-					name = d.ref.Name
-				}
-			}
-			target = fmt.Sprintf("%s (step %s, sha256:%s)", name, r.Step, r.Digest)
+			target = fmt.Sprintf("%s (step %s, sha256:%s)", fr.artifactName(r), r.Step, r.Digest)
 		}
 		fmt.Fprintf(out, "%s  %s  %s  %s  by %s", r.ID, r.Time, r.Kind, target, r.Author.Kind)
 		if r.Scope != "" {
@@ -329,6 +366,9 @@ func feedbackList(store *kernel.SQLite, args []string, out io.Writer) error {
 		}
 		if r.Repeats != "" {
 			fmt.Fprintf(out, "  repeats=%s", r.Repeats)
+		}
+		if r.Failed != "" {
+			fmt.Fprintf(out, "  failed=%q", r.Failed)
 		}
 		fmt.Fprintln(out)
 	}

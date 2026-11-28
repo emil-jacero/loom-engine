@@ -8,18 +8,18 @@ What a feedback record is, how the kernel checks one, how a person writes and li
 
 ### Requirement: A feedback record has one target
 
-A feedback record SHALL point at exactly one target: a part of an artifact, or a gate in a run. A part of an artifact is the whole artifact, a quote from it, or one item and one field of it. A record on a gate SHALL be of kind `answer` or `comment`. The kernel MUST refuse a record whose target it cannot find.
+A feedback record SHALL point at exactly one target: a part of an artifact, or a gate in a run. A part of an artifact is the whole artifact, a quote from it, or one item and one field of it. A record on a gate SHALL be of kind `answer` or `comment`. The kernel MUST refuse a record whose target it cannot find. One exception: a comment from a page SHALL keep a quote that the kernel does not find exactly once, and the kernel SHALL mark that record as failed, with the reason.
 
 #### Scenario: A comment on a quote is accepted
 - **WHEN** a record of kind `comment` names an artifact and a quote that is in the artifact once
 - **THEN** the record is accepted
 
 #### Scenario: A quote that is not in the artifact is refused
-- **WHEN** a record names a quote that is not in the artifact
+- **WHEN** a record that does not come from a page names a quote that is not in the artifact
 - **THEN** the record is refused, and the reason says that the quote is not in the artifact
 
 #### Scenario: A quote that matches more than once is refused
-- **WHEN** a record names a quote that is in the artifact twice, with no text before or after it
+- **WHEN** a record that does not come from a page names a quote that is in the artifact twice, with no text before or after it
 - **THEN** the record is refused, and the reason says that the quote matches more than once
 
 #### Scenario: Text before the quote picks one match
@@ -45,6 +45,18 @@ A feedback record SHALL point at exactly one target: a part of an artifact, or a
 #### Scenario: A rating on a gate is refused
 - **WHEN** a record of kind `rating` names a run and a gate of that run
 - **THEN** the record is refused, and the reason says that only an answer or a comment targets a gate
+
+#### Scenario: A page comment whose quote is not in the artifact is kept and marked
+- **WHEN** a record of kind `comment` that comes from a page names a quote that is not in the artifact
+- **THEN** the record is accepted with its quote, and it is marked as failed with the reason that the quote is not in the artifact
+
+#### Scenario: A page comment whose quote matches more than once is kept and marked
+- **WHEN** a record of kind `comment` that comes from a page names a quote that is in the artifact twice, with no text before or after it
+- **THEN** the record is accepted with its quote, and it is marked as failed with the reason that the quote matches more than once
+
+#### Scenario: A page result with one quote that is not found saves every record
+- **WHEN** a page hands in three comments, and the quote of the second one is not in the artifact
+- **THEN** `loom feedback list <run>` shows the three comments, and only the second one has a mark
 
 ### Requirement: A record states its kind, its author and an optional scope
 
@@ -224,7 +236,7 @@ The kernel MUST NOT change or remove a stored record. `loom` SHALL offer no comm
 
 ### Requirement: A file of records is imported as a whole
 
-`loom feedback import <run> <file>` SHALL read a JSON file that holds a list of records in the record format, check every record, and store all of them or none. A target in the file names an artifact by its digest, or by its name in the run. A file MUST NOT hold a record of kind `answer`: only `loom answer` records a gate answer.
+`loom feedback import <run> <file>` SHALL read a JSON file that holds a list of records in the record format, check every record, and store all of them or none. A target in the file names an artifact by its digest, or by its name in the run. A file MUST NOT hold a record of kind `answer`: only `loom answer` and `loom open` record a gate answer.
 
 #### Scenario: A file of valid records is stored
 - **WHEN** a person imports a file with three valid records on the run's report
@@ -257,3 +269,19 @@ When a record breaks more than one rule, it SHALL be refused with the reason of 
 #### Scenario: An artifact that the run does not have comes before an unknown kind
 - **WHEN** a person imports a file with a record of kind `note` on the artifact `missing.md`, which no step of the run delivered
 - **THEN** the command fails, names the artifact `missing.md`, and stores nothing
+
+### Requirement: A marked record shows its mark
+
+A record SHALL take one mark, which says that the kernel did not find the record's quote, with the reason. Only the kernel sets it. `loom feedback list <run>` SHALL print the mark and its reason with the record. The kernel MUST refuse a record that comes from a file and holds the mark.
+
+#### Scenario: A marked comment is listed with its mark
+- **WHEN** a run holds a comment from a page whose quote is not in the artifact
+- **THEN** `loom feedback list <run>` shows that comment with its quote, and says that the quote was not found
+
+#### Scenario: A record with no mark is listed as before
+- **WHEN** a run holds a comment whose quote is in the artifact once
+- **THEN** `loom feedback list <run>` shows that comment with no mark
+
+#### Scenario: A file cannot set the mark
+- **WHEN** a person imports a file whose record holds the mark
+- **THEN** the command fails, says that only the kernel sets the mark, and stores nothing

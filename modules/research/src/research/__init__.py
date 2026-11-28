@@ -17,6 +17,7 @@ from dagger_clients.tools import tools
 
 from . import checks, prompts, role
 from .chat import Chat
+from .plan_text import render_plan
 
 # The model and effort of both baselines (eval/questions.md).
 MODEL = "claude-opus-5-5"
@@ -41,6 +42,18 @@ TOPOLOGY = {
             "answers": ["approve", "revise"],
             "continue_on": "approve",
             "jumps": [{"on": "revise", "to": "scope"}],
+            # A person answers the plan on the command line, or on a page
+            # that shows plan.md (modules/plannotator).
+            "methods": [
+                {"kind": "command"},
+                {
+                    "kind": "annotate",
+                    "module": "plannotator",
+                    "function": "annotate",
+                    "inputs": ["plan.md"],
+                    "results": {"approve": "approve", "feedback": "revise"},
+                },
+            ],
         },
         {"id": "research", "kind": "agent", "function": "research", "secrets": {"search_key": "BRAVE_API_KEY"}},
         {"id": "write", "kind": "agent", "function": "write"},
@@ -51,7 +64,12 @@ TOPOLOGY = {
             "style": "How the report is written and laid out.",
             "coverage": "Which parts of the question the report answers, and which it misses.",
         },
-        "artifacts": {"report.md": {"ratings": {"overall": {"scale": [1, 5], "pass": 4}, "useful": "thumbs"}}},
+        "artifacts": {
+            "report.md": {
+                "ratings": {"overall": {"scale": [1, 5], "pass": 4}, "useful": "thumbs"},
+                "methods": [{"kind": "command"}, {"kind": "annotate", "module": "plannotator", "function": "annotate"}],
+            }
+        },
     },
 }
 
@@ -130,17 +148,20 @@ class Research:
 
     @function(cache="never")
     async def scope(self, bundle: File) -> str:
-        """Plan the research: the angles for the bundle's question."""
+        """Plan the research: the angles for the bundle's question, and plan.md."""
         b = await read(bundle)
         # One model call for the plan, and one more if its check fails.
         chat = Chat(MODEL, prompts.SCOPE_SYSTEM, effort=EFFORT, max_steps=2, max_tokens=16000)
         prompt = prompts.scope(b, datetime.date.today().isoformat())
         outcome, plan, error = await role.checked(chat, prompt, role.json_reader(checks.check_plan))
-        output = None
+        output, artifacts = None, []
         if outcome == "done":
             # Only the fields of the contract go on, whatever else the model added.
             output = {"angles": [{"question": a["question"].strip(), "why": a["why"].strip()} for a in plan["angles"]]}
-        return role.envelope(outcome, output, conversations=[await chat.conversation()], error=error)
+            # The plan as a text for a person, rendered here and not by the
+            # model, so that a page can show it at the gate plan.
+            artifacts = [{"name": "plan.md", "media_type": "text/markdown", "content": render_plan(output)}]
+        return role.envelope(outcome, output, artifacts=artifacts, conversations=[await chat.conversation()], error=error)
 
     @function(cache="never")
     async def research(self, bundle: File, search_key: Secret, search_url: str = "", private_hosts: bool = False) -> str:

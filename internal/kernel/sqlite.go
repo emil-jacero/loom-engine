@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite" // the driver (ADR 0006)
@@ -51,7 +52,8 @@ CREATE TABLE IF NOT EXISTS feedback (
 	value           TEXT NOT NULL,
 	reason          TEXT NOT NULL,
 	repeats         TEXT NOT NULL,
-	author          TEXT NOT NULL
+	author          TEXT NOT NULL,
+	failed          TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS feedback_run ON feedback (run, seq);
 `
@@ -69,7 +71,9 @@ type SQLite struct {
 
 var _ Store = (*SQLite)(nil)
 
-// OpenSQLite opens the store and creates its tables if they are missing.
+// OpenSQLite opens the store and creates its tables if they are missing. A
+// store that was made before the feedback table had the column failed gets
+// it, empty for every record that is there.
 func OpenSQLite(path string) (*SQLite, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -91,7 +95,22 @@ func OpenSQLite(path string) (*SQLite, error) {
 		db.Close()
 		return nil, fmt.Errorf("store %s: %w", path, err)
 	}
+	if err := addFailedColumn(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("store %s: %w", path, err)
+	}
 	return &SQLite{db: db, Now: time.Now}, nil
+}
+
+// addFailedColumn adds the column failed to a feedback table that lacks it.
+func addFailedColumn(db *sql.DB) error {
+	var n int
+	err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('feedback') WHERE name = 'failed'`).Scan(&n)
+	if err != nil || n > 0 {
+		return err
+	}
+	_, err = db.Exec(`ALTER TABLE feedback ADD COLUMN failed TEXT NOT NULL DEFAULT ''`)
+	return err
 }
 
 // Close closes the SQLite file.
@@ -381,17 +400,36 @@ func (s *SQLite) Finish(r Run, rec Record, state string, status Status, visits m
 	})
 }
 
-// Answer records a gate's answer, stores it as a feedback record of kind
-// answer with the rows that come with it, and applies Next, all in one
-// transaction. A refused row, or an error from Stop, saves nothing.
+// Answer records a gate's answer from the command line, stores it as a
+// feedback record of kind answer with the rows that come with it, and
+// applies Next, all in one transaction. A gate whose list of methods does
+// not hold the command line refuses it. A refused row, or an error from
+// Stop, saves nothing.
 func (s *SQLite) Answer(runID, answer, comment string, rows ...FeedbackRow) error {
+	_, err := s.answer(runID, MethodCommand, answer, comment, rows)
+	return err
+}
+
+// AnswerFromPage records a gate's answer that a page of the kind annotate
+// handed in, with the page's records, as Answer does in one transaction. A
+// gate whose list of methods does not hold that kind refuses it. It returns
+// the ids of the rows given, in their order.
+func (s *SQLite) AnswerFromPage(runID, answer, comment string, rows ...FeedbackRow) ([]string, error) {
+	return s.answer(runID, MethodAnnotate, answer, comment, rows)
+}
+
+// answer records an answer that came through the method of the kind given,
+// and returns the ids of the rows given. The journal record names the
+// method (ADR 0009).
+func (s *SQLite) answer(runID, method, answer, comment string, rows []FeedbackRow) ([]string, error) {
+	var ids []string
 	stop := func() error {
 		if s.Stop != nil {
 			return s.Stop()
 		}
 		return nil
 	}
-	return s.tx(func(tx *sql.Tx, now string) error {
+	err := s.tx(func(tx *sql.Tx, now string) error {
 		r, err := scanRun(tx.QueryRow(`SELECT `+runColumns+` FROM runs WHERE id = ?`, runID))
 		if errors.Is(err, sql.ErrNoRows) {
 			return fmt.Errorf("run %s: not found", runID)
@@ -403,11 +441,15 @@ func (s *SQLite) Answer(runID, answer, comment string, rows ...FeedbackRow) erro
 		if r.Status != Waiting || step.Kind != KindGate {
 			return fmt.Errorf("run %s: not waiting for an answer (status %s at %s)", runID, r.Status, r.State)
 		}
+		if !AllowsMethod(step.Methods, method) {
+			return fmt.Errorf("run %s: gate %s does not allow %s (methods: %s)",
+				runID, step.ID, MethodName(method), strings.Join(MethodKinds(step.Methods), ", "))
+		}
 		if !slices.Contains(step.Answers, answer) {
 			return fmt.Errorf("run %s: %q is not an answer of %s (answers: %v)", runID, answer, step.ID, step.Answers)
 		}
 		err = record(tx, now, r.ID, EventGateAnswer, r.State,
-			map[string]any{"answer": answer}, map[string]any{"comment": comment})
+			map[string]any{"answer": answer, "method": method}, map[string]any{"comment": comment})
 		if err != nil {
 			return err
 		}
@@ -423,7 +465,7 @@ func (s *SQLite) Answer(runID, answer, comment string, rows ...FeedbackRow) erro
 		if _, err := insertFeedback(tx, now, []FeedbackRow{own}, stop); err != nil {
 			return err
 		}
-		if _, err := insertFeedback(tx, now, rows, stop); err != nil {
+		if ids, err = insertFeedback(tx, now, rows, stop); err != nil {
 			return err
 		}
 		state, status, visits := Next(r.Topology, r.State, r.Visits, answer)
@@ -433,6 +475,10 @@ func (s *SQLite) Answer(runID, answer, comment string, rows ...FeedbackRow) erro
 		}
 		return move(tx, now, r.ID, state, status, string(v), Waiting)
 	})
+	if err != nil {
+		return nil, err
+	}
+	return ids, nil
 }
 
 // move sets a run's new state in the transaction that holds the record of why.

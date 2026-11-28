@@ -5,13 +5,15 @@ import (
 	"io"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
 )
 
 // feedbackFields prints the feedback fields that the topology of a run
-// declares: its scopes, then each artifact with its ratings and its
-// correctable item fields. It prints in sorted order.
+// declares: its scopes, then each artifact with its methods, its ratings
+// and its correctable item fields. It prints in sorted order. An artifact
+// with no list of methods prints none.
 func feedbackFields(store *kernel.SQLite, args []string, out io.Writer) error {
 	if len(args) != 1 {
 		return fmt.Errorf("feedback fields: wrong number of arguments\n%s", feedbackUsage)
@@ -34,6 +36,9 @@ func feedbackFields(store *kernel.SQLite, args []string, out io.Writer) error {
 	for _, art := range slices.Sorted(maps.Keys(fb.Artifacts)) {
 		a := fb.Artifacts[art]
 		fmt.Fprintf(out, "artifact %s\n", art)
+		if a.Methods != nil {
+			fmt.Fprintf(out, "  methods: %s\n", strings.Join(kernel.MethodKinds(a.Methods), ", "))
+		}
 		for _, name := range slices.Sorted(maps.Keys(a.Ratings)) {
 			r := a.Ratings[name]
 			if r.Thumbs {

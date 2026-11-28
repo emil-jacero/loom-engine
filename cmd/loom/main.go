@@ -1,5 +1,5 @@
-// Command loom starts runs, shows them, answers their gates and runs the
-// kernel loop.
+// Command loom starts runs, shows them, answers their gates on the command
+// line or on a page, and runs the kernel loop.
 package main
 
 import (
@@ -25,6 +25,10 @@ const usage = `usage:
   loom start <module> "<question>"     start a run and print its id
   loom status [run]                    list the runs, or show one
   loom answer <run> <answer> [--comment "..."] [--feedback <file>]
+  loom open <run>                      open the page of a waiting gate, and
+                                       save the answer it hands in
+  loom review <run> <artifact>         open the page of an artifact, and
+                                       store the feedback it hands in
   loom feedback comment <run> <artifact> [flags] "<text>"
   loom feedback rate <run> <artifact> <rating> <value> [flags]
   loom feedback correct <run> <artifact> [flags] "<new value>"
@@ -78,6 +82,10 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return status(store, artifacts, rest, out)
 	case "answer":
 		return answer(store, rest, out)
+	case "open":
+		return open(ctx, store, runner, rest, out)
+	case "review":
+		return review(ctx, store, runner, rest, out)
 	case "serve":
 		return serve(ctx, store, runner, artifacts, rest)
 	case "feedback":
@@ -155,6 +163,7 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 	fmt.Fprintf(out, "run       %s\nworkflow  %s\nstatus    %s\nstate     %s\n", r.ID, r.Workflow, r.Status, r.State)
 	if step, _ := r.Topology.Step(r.State); r.Status == kernel.Waiting {
 		fmt.Fprintf(out, "answers   %s\n", strings.Join(step.Answers, ", "))
+		fmt.Fprintf(out, "methods   %s\n", strings.Join(kernel.MethodKinds(step.Methods), ", "))
 	}
 
 	// The last step that ended shows what a gate asks about, or why a run
