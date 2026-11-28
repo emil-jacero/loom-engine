@@ -23,3 +23,7 @@ _Avoid_: Input, parameter, context variable
 **Lesson**:
 One thing learned from feedback: what was observed, why, and a text for later runs. A lesson says to change a thing or to keep it.
 _Avoid_: Problem, feedback item, entry, statement
+
+**Snapshot**:
+A frozen copy of the feedback and the run records of one workflow. It is made when a run that learns from them starts, and that run records what was frozen.
+_Avoid_: Frozen copy, export, dump
