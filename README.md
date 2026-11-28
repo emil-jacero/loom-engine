@@ -63,6 +63,87 @@ A workflow declares its slots in the `slots` block of its topology. Each slot ha
 
 The stub and the research workflow declare the slot `recall`, without `write`. Its content is a JSON object with a list `lessons`. Each role of the research workflow puts the `text` of each lesson into its prompt. The stub makes no use of the content.
 
+## The prompt of a run
+
+`loom start` takes the flag `--prompt "<text>"`, before or after the question. It adds a text of the person to the input of the run, beside the question:
+
+```
+./loom start research "<question>" --prompt "Use primary sources where they exist."
+```
+
+- The input of the run is then `{"question": "<question>", "prompt": "<text>"}`. Every step receives the input in its bundle. With no flag, the input has no field `prompt`.
+- Loom stores and passes the text unchanged. It does not read it.
+- Loom refuses an empty text, a text that holds only spaces, and a second `--prompt`. It then creates no run.
+- The flag works for every workflow. The roles of the stub and of the research workflow do not read the text yet.
+
+## Snapshots
+
+A workflow that learns from feedback never reads the feedback table (ADR 0008). It reads a snapshot (ADR 0013). A snapshot is a frozen copy of the feedback and the run records of one workflow. Loom makes it when the run starts, and the run records what was frozen.
+
+A workflow declares in its topology that it reads a snapshot:
+
+```
+{
+  "name": "read-records",
+  "snapshot": {"description": "The feedback on the runs of one workflow."},
+  "steps": [
+    {"id": "read", "kind": "agent", "function": "read_snapshot", "snapshot": "records"}
+  ]
+}
+```
+
+- The `snapshot` block has one field, `description`. It is a text that is not empty.
+- A step that reads the snapshot names, in its field `snapshot`, the argument of its function that takes the snapshot folder. Only an agent step names one.
+- The name of the argument holds lowercase letters, digits and underscores, starts with a letter, and has at most 64 characters. It is not `bundle`, and it is not a name in the `secrets` of the same step.
+- Loom refuses a step that names an argument in a topology with no `snapshot` block. A block that no step reads is allowed.
+
+The question of a run of such a workflow is the name of the workflow to learn from:
+
+```
+./loom start <module> "deep-research" --prompt "Look at the comments on sources first."
+./loom status <run>                         # names the workflow, the digest and the frozen file
+```
+
+- The name is the `name` of a topology. `loom status` prints it in its WORKFLOW column.
+- Loom removes the spaces at the ends of the question. At least one run in the store has to have that name. Loom refuses any other question, names it, and creates no run.
+- The input of the run keeps the question as typed. The frozen file and the run start record hold the name with the spaces at its ends removed.
+- A workflow can learn from its own runs. The run that is created is not in its own snapshot.
+- Two modules that return the same workflow name count as one workflow. The stub and the research workflow are both named `deep-research`.
+- The text of `--prompt` is never read as a name.
+- For a workflow with no `snapshot` block, the question stays free text.
+
+When the run is created, Loom writes one file, the frozen file, and stores it under its digest in the artifact folder. The frozen file never changes. A feedback record that a person adds later is not in it. The run start record names the workflow and the digest, in the field `snapshot` of its attributes. `loom status <run>` prints one line for them:
+
+```
+snapshot  <workflow>, digest <digest>: <artifact folder>/<digest>
+```
+
+The frozen file is one JSON object with four fields:
+
+- `workflow` is the name of the workflow to learn from.
+- `runs` lists every run of that workflow, in any status, in the order of creation. Each entry holds `id`, `status`, `module_digest`, `input`, `created`, `slots` and `journal_end`. `slots` is an object by slot name. For each slot that the run bound, it holds the `artifact`, the `revision` and the `digest`. `journal_end` is the number of the last journal record of that run when the snapshot was frozen.
+- `feedback` lists the feedback records of those runs, in the order of the store. Each entry is the record in the JSON format of a feedback record, with its `id`, its `time`, and the `run` and the `step` that it belongs to. A record on an artifact names it in `target.artifact` as `sha256:<digest>`. A record on a gate names the run and the gate in its target. A record that Loom marked as failed keeps its mark.
+- `revisions` is an object by the name of each project artifact that the new run bound to a slot. Each value lists every revision of that project artifact, whoever made it. Each entry holds `revision`, `digest`, `maker`, `time` and `why`. `maker` is `person` or `<run>/<step>`. A slot with `write` that is bound to a new name gives that name with an empty list. A run that bound no slot gets an empty object.
+
+The frozen file holds no time of its own. So two runs that freeze the same content name the same digest, and the artifact folder holds the frozen file once.
+
+A step that names a snapshot argument receives the snapshot as a folder, beside the bundle:
+
+```
+snapshot.json             the frozen file
+journals/<run id>.jsonl   the journal of one listed run
+artifacts/<digest>        the content of one artifact
+```
+
+- `journals` holds one file for each listed run. Each line is one JSON object with `seq`, `time`, `event`, `step`, `attrs` and `body`. The lines are in the order of the journal, and they end at the record that `journal_end` names.
+- `artifacts` holds one file for each artifact that a listed feedback record points at, and one for each listed revision. `<digest>` is the name of that file in the artifact folder, with no `sha256:` before it. An artifact that no listed record and no listed revision points at is not in the folder, also when a listed journal names it.
+- Loom writes the folder again for each launch of such a step, and removes it after the launch. It builds the folder from the run start record, so every launch of a run gets the same content.
+- Loom passes the folder as `--<argument> <absolute folder>`, with each underscore of the argument written as a hyphen. The function takes an argument of the Dagger type `Directory`.
+- A step that names no snapshot argument gets the bundle only.
+- Loom reads no journal body and no artifact content. It passes them unchanged.
+
+The stub's own topology has no `snapshot` block. `modules/stub` has the function `read_snapshot`, which takes the bundle and the folder as `records`. It reads `snapshot.json` and returns the name of the workflow and the ids of the feedback records. It calls no model. No step of the stub's own topology names it. An integration test calls it through a toy topology.
+
 ## Methods and pages
 
 A workflow lists the methods through which a person answers a gate or gives feedback on an artifact (ADR 0009). The method `command` is the command line. A method of the kind `annotate` is a page in the browser, served by a module function. `loom status <run>` prints the methods of the gate at which the run waits. `loom feedback fields <run>` prints the methods of each artifact. A gate or an artifact with no list takes the command line only. Loom refuses a method that the list does not name.
