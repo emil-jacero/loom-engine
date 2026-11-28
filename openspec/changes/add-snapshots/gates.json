@@ -1,0 +1,11 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": ["assumption", "contract"],
+    "reason": "The design rests on 17 assumptions that no answer of the owner settled (E1 to E4 and A1 to A13), such as the fields of the frozen file, the layout of the folder and the module of the engine case. The change adds to public contracts: the loom start command, the topology format, the run start record and the layout of the snapshot folder. It breaks none.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-11-28T20:59:57Z"
+  }
+}
