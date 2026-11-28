@@ -63,6 +63,11 @@ TOPOLOGY = {
             }
         },
     },
+    # A run reads one revision of a project artifact through this slot,
+    # bound with --slot recall=<project artifact> at loom start (ADR 0011).
+    "slots": {
+        "recall": {"description": "The lessons of earlier runs, as the deep-research workflow reads them. The stub makes no use of the content."},
+    },
 }
 
 
