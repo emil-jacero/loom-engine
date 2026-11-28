@@ -7,9 +7,9 @@
 
 ## 2. The deep-research workflow gives a why for each artifact
 
-- [ ] 2.1 Add tests to `modules/research/tests` for every scenario of "The deep-research workflow gives a why for each artifact that it returns". The tests call the code that builds the artifacts of a step as plain functions. Verify: each test runs on its own with `python3 -m unittest <module>.<Class>.<test>` from `modules/research/tests`.
-- [ ] 2.2 Move the code that builds the artifacts of the steps `scope`, `research` and `write` into plain functions that the tests can call, and give each artifact a why by assumption A19. No prompt changes. Verify: the tests of 2.1 pass, and `python3 -m unittest discover -s modules/research/tests` passes.
-- [ ] 2.3 Run `dagger generate -y`. Verify: `sh scripts/check.sh` passes, `sh scripts/test.sh` passes, and `git status --short` shows no generated file that is left out.
+- [x] 2.1 Add tests to `modules/research/tests` for every scenario of "The deep-research workflow gives a why for each artifact that it returns". The tests call the code that builds the artifacts of a step as plain functions. Verify: each test runs on its own with `python3 -m unittest <module>.<Class>.<test>` from `modules/research/tests`.
+- [x] 2.2 Move the code that builds the artifacts of the steps `scope`, `research` and `write` into plain functions that the tests can call, and give each artifact a why by assumption A19. No prompt changes. Verify: the tests of 2.1 pass, and `python3 -m unittest discover -s modules/research/tests` passes.
+- [x] 2.3 Run `dagger generate -y`. Verify: `sh scripts/check.sh` passes, `sh scripts/test.sh` passes, and `git status --short` shows no generated file that is left out.
 
 ## 3. Every artifact that a step returns is a revision with a why
 

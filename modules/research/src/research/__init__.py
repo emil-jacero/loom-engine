@@ -16,8 +16,8 @@ from dagger_clients.core import File, Secret
 from dagger_clients.tools import tools
 
 from . import checks, prompts, role
+from .artifacts import plan_artifacts, report_artifacts, source_artifacts
 from .chat import Chat
-from .plan_text import render_plan
 
 # The model and effort of both baselines (eval/questions.md).
 MODEL = "claude-opus-5-5"
@@ -158,9 +158,7 @@ class Research:
         if outcome == "done":
             # Only the fields of the contract go on, whatever else the model added.
             output = {"angles": [{"question": a["question"].strip(), "why": a["why"].strip()} for a in plan["angles"]]}
-            # The plan as a text for a person, rendered here and not by the
-            # model, so that a page can show it at the gate plan.
-            artifacts = [{"name": "plan.md", "media_type": "text/markdown", "content": render_plan(output)}]
+            artifacts = plan_artifacts(output, b.get("answer"))
         return role.envelope(outcome, output, artifacts=artifacts, conversations=[await chat.conversation()], error=error)
 
     @function(cache="never")
@@ -193,26 +191,20 @@ class Research:
 
         # What lies behind each tool call: the session's cache gives the
         # records that the tools used, so nothing is requested twice.
-        artifacts = {}
-        for record in await asyncio.gather(*[source_record(desk, tool, key) for tool, key in sources if key]):
+        records = await asyncio.gather(*[source_record(desk, tool, key) for tool, key in sources if key])
+        for record in records:
             if "conversation" in record:
                 conversations.append({"name": f"search: {record['query']}", **record["conversation"]})
-            if "raw" in record and "source" in record:
-                ending = {"text/html": "html", "application/json": "json"}.get(record.get("media_type", "application/json"), "txt")
-                artifacts[record["source"]] = {
-                    "name": f"sources/{record['source'][:16]}.{ending}",
-                    "media_type": record.get("media_type", "application/json"),
-                    "content": record["raw"],
-                }
+        artifacts = source_artifacts(records)
 
         if not output["findings"]:
             # No angle gave a finding. limit comes first: more budget may have helped.
             outcome = "limit" if any(o == "limit" for o, _ in errors) else "invalid"
             return role.envelope(
-                outcome, conversations=conversations, tool_calls=calls, artifacts=list(artifacts.values()),
+                outcome, conversations=conversations, tool_calls=calls, artifacts=artifacts,
                 error="no angle gave a finding: " + "; ".join(e for _, e in errors),
             )  # fmt: skip
-        return role.envelope("done", output, conversations=conversations, tool_calls=calls, artifacts=list(artifacts.values()))
+        return role.envelope("done", output, conversations=conversations, tool_calls=calls, artifacts=artifacts)
 
     @function(cache="never")
     async def write(self, bundle: File) -> str:
@@ -265,5 +257,5 @@ class Research:
         }
         if unmatched:
             output["unmatched_figures"] = unmatched
-        artifact = {"name": "report.md", "media_type": "text/markdown", "content": report}
-        return role.envelope("done", output, artifacts=[artifact], conversations=[await chat.conversation()])
+        artifacts = report_artifacts(report, findings)
+        return role.envelope("done", output, artifacts=artifacts, conversations=[await chat.conversation()])
