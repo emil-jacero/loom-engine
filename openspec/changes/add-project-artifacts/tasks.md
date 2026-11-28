@@ -47,9 +47,9 @@
 
 ## 8. The workflows declare the slot recall
 
-- [ ] 8.1 Add one case for each scenario of "The deep-research workflow and the stub workflow declare the slot recall" to the integration tests of `cmd/loom` that load the real modules on a local Dagger engine. Verify: each test runs on its own with `go test -tags integration ./cmd/loom -run <Name>`.
-- [ ] 8.2 Add the `slots` block with the slot `recall` and its description to the topology of `modules/research` and of `modules/stub` (assumption A24). Verify: the tests of 8.1 pass.
-- [ ] 8.3 Run `dagger generate -y`. Verify: `sh scripts/check.sh` passes and `git status --short` shows no generated file that is left out.
-- [ ] 8.4 Describe revisions, the `why` of the envelope, the `loom artifact` commands and the flag `--slot` in `README.md`, with the words of `GLOSSARY.md`. Verify: `grep -n "loom artifact" README.md` prints the new lines.
-- [ ] 8.5 Replace the sentence on recall in `docs/roadmap.md` (section 2, Feedback) by what ADR 0011 and ADR 0012 decide: a distillation workflow that runs on a person's command, lessons as a project artifact with revisions, and a run that reads one revision through a slot. Verify: `grep -n "at most daily" docs/roadmap.md` prints nothing.
-- [ ] 8.6 Correct `docs/research/loom-v1/feedback-architecture.md`: milestone 2 has five changes, with `add-project-artifacts` before `add-recall`, and the fast loop binds a slot with a flag at the start of a run. Verify: `grep -n "add-project-artifacts" docs/research/loom-v1/feedback-architecture.md` prints the new lines, and `sh scripts/test.sh` passes.
+- [x] 8.1 Add one case for each scenario of "The deep-research workflow and the stub workflow declare the slot recall" to the integration tests of `cmd/loom` that load the real modules on a local Dagger engine. Verify: each test runs on its own with `go test -tags integration ./cmd/loom -run <Name>`.
+- [x] 8.2 Add the `slots` block with the slot `recall` and its description to the topology of `modules/research` and of `modules/stub` (assumption A24). Verify: the tests of 8.1 pass.
+- [x] 8.3 Run `dagger generate -y`. Verify: `sh scripts/check.sh` passes and `git status --short` shows no generated file that is left out.
+- [x] 8.4 Describe revisions, the `why` of the envelope, the `loom artifact` commands and the flag `--slot` in `README.md`, with the words of `GLOSSARY.md`. Verify: `grep -n "loom artifact" README.md` prints the new lines.
+- [x] 8.5 Replace the sentence on recall in `docs/roadmap.md` (section 2, Feedback) by what ADR 0011 and ADR 0012 decide: a distillation workflow that runs on a person's command, lessons as a project artifact with revisions, and a run that reads one revision through a slot. Verify: `grep -n "at most daily" docs/roadmap.md` prints nothing.
+- [x] 8.6 Correct `docs/research/loom-v1/feedback-architecture.md`: milestone 2 has five changes, with `add-project-artifacts` before `add-recall`, and the fast loop binds a slot with a flag at the start of a run. Verify: `grep -n "add-project-artifacts" docs/research/loom-v1/feedback-architecture.md` prints the new lines, and `sh scripts/test.sh` passes.
