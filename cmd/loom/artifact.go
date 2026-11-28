@@ -85,13 +85,9 @@ func listRevisions(store *kernel.SQLite, name string, out io.Writer) error {
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(w, "REVISION\tTIME\tMAKER\tDIGEST\tWHY")
 	for _, v := range revs {
-		maker := v.Maker
-		if v.Maker == kernel.MakerRun {
-			maker = v.Run + "/" + v.Step
-		}
 		// A why is printed on one line, so that each revision is one line.
 		why := strings.Join(strings.Fields(v.Why), " ")
-		fmt.Fprintf(w, "%d\t%s\t%s\t%s\t%s\n", v.Number, v.Time, maker, v.Digest, why)
+		fmt.Fprintf(w, "%d\t%s\t%s\t%s\t%s\n", v.Number, v.Time, v.MakerName(), v.Digest, why)
 	}
 	return w.Flush()
 }

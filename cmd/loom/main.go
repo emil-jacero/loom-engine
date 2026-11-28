@@ -38,7 +38,12 @@ const usage = `usage:
                                        name with no revision yet. --prompt
                                        adds a text of the person to the
                                        input of the run, beside the
-                                       question, and every step receives it
+                                       question, and every step receives it.
+                                       For a workflow that reads a snapshot,
+                                       the question is the name of the
+                                       workflow to learn from, as loom
+                                       status lists it, and a run of that
+                                       workflow has to exist
   loom status [run]                    list the runs, or show one
   loom answer <run> <answer> [--comment "..."] [--feedback <file>]
   loom open <run>                      open the page of a waiting gate, and
@@ -168,6 +173,12 @@ func (f *promptFlag) check() error {
 // The text of --prompt, before or after the question, goes into the input of
 // the run unchanged, as prompt beside the question. A flag that is refused
 // creates no run.
+//
+// For a topology with a snapshot block, the question names the workflow to
+// learn from, with the spaces at its ends removed (ADR 0013). The frozen
+// file of that workflow is stored before the run is created, and the run
+// start record names it. A name that no run in the store has creates no run.
+// The prompt is never read as a name.
 func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("start", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -207,6 +218,17 @@ func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args
 	}
 	r := kernel.NewRun(kernel.NewRunID(), module, digest, topology, input)
 	r.Slots = filled
+	if topology.Snapshot != nil {
+		name := strings.TrimSpace(pos[1])
+		frozen, found, err := store.Freeze(name, filled)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return fmt.Errorf("start: the question %q names no workflow that has a run; the workflow %s reads a snapshot, so its question is the name of the workflow to learn from, as loom status lists it", name, topology.Name)
+		}
+		r.Snapshot = &frozen
+	}
 	if err := store.CreateRun(r); err != nil {
 		return err
 	}
@@ -302,6 +324,15 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 			continue
 		}
 		fmt.Fprintf(out, "slot      %s: %s@%d, digest %s\n", name, f.Artifact, f.Revision, f.Digest)
+	}
+	// One line for the snapshot of a run that learns from a workflow: the
+	// workflow, the digest of the frozen file and the file that holds it.
+	frozen, found, err := kernel.FrozenSnapshot(entries)
+	if err != nil {
+		return err
+	}
+	if found {
+		fmt.Fprintf(out, "snapshot  %s, digest %s: %s\n", frozen.Workflow, frozen.Digest, artifacts.Path(frozen.Digest))
 	}
 	if step, _ := r.Topology.Step(r.State); r.Status == kernel.Waiting {
 		fmt.Fprintf(out, "answers   %s\n", strings.Join(step.Answers, ", "))

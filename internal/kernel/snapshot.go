@@ -1,0 +1,253 @@
+package kernel
+
+import (
+	"bytes"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+)
+
+// SnapshotRef names what a run froze when it was created: the workflow that
+// it learns from, and the digest of its frozen file in the artifact folder
+// (ADR 0013). The run start record holds it in its attributes.
+type SnapshotRef struct {
+	Workflow string `json:"workflow"`
+	Digest   string `json:"digest"`
+}
+
+// FrozenFile is the one file of a snapshot that the kernel stores: the runs
+// of one workflow, the feedback records of those runs, and the revisions of
+// each project artifact that the new run bound to a slot (ADR 0008 point 6,
+// ADR 0013 point 4). It holds no time of its own and names no run that reads
+// it, so two runs that freeze the same content name the same digest.
+type FrozenFile struct {
+	Workflow string `json:"workflow"`
+	// Runs lists the runs of the workflow in the order of their creation.
+	Runs []FrozenRun `json:"runs"`
+	// Feedback lists the feedback records of those runs in the order of the
+	// store.
+	Feedback []FrozenRecord `json:"feedback"`
+	// Revisions lists every revision of each bound project artifact, oldest
+	// first, by the name of the project artifact.
+	Revisions map[string][]FrozenRevision `json:"revisions"`
+}
+
+// FrozenRun is one run in a frozen file, with its state at the freeze.
+// JournalEnd is the number of its last journal record then: the journal of
+// a run only grows, so the records up to that number are frozen with no
+// copy. Slots holds what each slot that the run bound holds, by slot name.
+type FrozenRun struct {
+	ID           string                `json:"id"`
+	Status       Status                `json:"status"`
+	ModuleDigest string                `json:"module_digest"`
+	Input        json.RawMessage       `json:"input"`
+	Created      string                `json:"created"`
+	Slots        map[string]FilledSlot `json:"slots"`
+	JournalEnd   int64                 `json:"journal_end"`
+}
+
+// FrozenRecord is one feedback record in a frozen file: the record in the
+// JSON format of a feedback record, with its id, its time, and the run and
+// the step that it belongs to. A record on an artifact names it in its
+// target as sha256:<digest>, the name of the file in the artifact folder. A
+// record on a gate names the run and the gate in its target.
+type FrozenRecord struct {
+	ID   string `json:"id"`
+	Time string `json:"time"`
+	Run  string `json:"run"`
+	Step string `json:"step"`
+	FeedbackRecord
+}
+
+// FrozenRevision is one revision of a project artifact in a frozen file.
+// Maker is the word person, or <run>/<step> for a revision that a step of a
+// run wrote (Revision.MakerName).
+type FrozenRevision struct {
+	Revision int    `json:"revision"`
+	Digest   string `json:"digest"`
+	Maker    string `json:"maker"`
+	Time     string `json:"time"`
+	Why      string `json:"why"`
+}
+
+// digestPrefix starts the name of an artifact in the target of a frozen
+// feedback record, before its digest.
+const digestPrefix = "sha256:"
+
+// Bytes returns the frozen file in its fixed form: one JSON object with the
+// fields in the order of the types, the keys of each object by name sorted,
+// an indent of two spaces, and <, > and & as they were written. The same
+// content gives the same bytes.
+func (f FrozenFile) Bytes() ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(f); err != nil {
+		return nil, fmt.Errorf("frozen file of %s: %w", f.Workflow, err)
+	}
+	return buf.Bytes(), nil
+}
+
+// Freeze freezes the snapshot of a run that is about to be created: it
+// selects what the frozen file holds, in one read of the store, and stores
+// the file under its digest in the artifact folder. It returns what the run
+// start record names. The bool is false when no run in the store has the
+// workflow name, and then no file is stored. bound holds the slots that the
+// new run binds. Freeze changes no row, and the run that is about to be
+// created is not in the file. The caller creates the run after it (principle
+// 4): a file that no run names harms nothing.
+func (s *SQLite) Freeze(workflow string, bound map[string]FilledSlot) (SnapshotRef, bool, error) {
+	f, err := s.frozenFile(workflow, bound)
+	if err != nil {
+		return SnapshotRef{}, false, err
+	}
+	if len(f.Runs) == 0 {
+		return SnapshotRef{}, false, nil
+	}
+	content, err := f.Bytes()
+	if err != nil {
+		return SnapshotRef{}, false, err
+	}
+	digest, err := s.Artifacts.Put(content)
+	if err != nil {
+		return SnapshotRef{}, false, err
+	}
+	return SnapshotRef{Workflow: workflow, Digest: digest}, true, nil
+}
+
+// frozenFile reads what a frozen file holds in one transaction, so that the
+// runs, their feedback records and the revisions are of one moment: every
+// run of the workflow in any status, each with its status, its module
+// digest, its input, its slots and the number of its last journal record,
+// the feedback records of those runs in the order of the store, and every
+// revision of each project artifact in bound, whoever made it. It changes
+// no row.
+func (s *SQLite) frozenFile(workflow string, bound map[string]FilledSlot) (FrozenFile, error) {
+	f := FrozenFile{
+		Workflow:  workflow,
+		Runs:      []FrozenRun{},
+		Feedback:  []FrozenRecord{},
+		Revisions: map[string][]FrozenRevision{},
+	}
+	for _, slot := range bound {
+		f.Revisions[slot.Artifact] = []FrozenRevision{}
+	}
+	err := s.tx(func(tx *sql.Tx, _ string) error {
+		var err error
+		if f.Runs, err = frozenRuns(tx, workflow); err != nil {
+			return err
+		}
+		if f.Feedback, err = frozenFeedback(tx, workflow); err != nil {
+			return err
+		}
+		for _, name := range slices.Sorted(maps.Keys(f.Revisions)) {
+			revs, err := revisions(tx, name)
+			if err != nil {
+				return err
+			}
+			for _, v := range revs {
+				f.Revisions[name] = append(f.Revisions[name], FrozenRevision{
+					Revision: v.Number, Digest: v.Digest, Maker: v.MakerName(), Time: v.Time, Why: v.Why,
+				})
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return FrozenFile{}, err
+	}
+	return f, nil
+}
+
+// frozenRuns returns the runs of one workflow in the order of their
+// creation. The slots of a run come from its run start record.
+func frozenRuns(tx *sql.Tx, workflow string) ([]FrozenRun, error) {
+	rows, err := tx.Query(`SELECT r.id, r.status, r.module_digest, r.input, r.created,
+			COALESCE((SELECT MAX(j.seq) FROM journal j WHERE j.run_id = r.id), 0),
+			COALESCE((SELECT j.body FROM journal j WHERE j.run_id = r.id AND j.event = ? ORDER BY j.seq LIMIT 1), '{}')
+		FROM runs r WHERE r.workflow = ? ORDER BY r.rowid`, EventRunStart, workflow)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	runs := []FrozenRun{}
+	for rows.Next() {
+		var r FrozenRun
+		var input, start string
+		if err := rows.Scan(&r.ID, &r.Status, &r.ModuleDigest, &input, &r.Created, &r.JournalEnd, &start); err != nil {
+			return nil, err
+		}
+		r.Input = json.RawMessage(input)
+		var body struct {
+			Slots map[string]FilledSlot `json:"slots"`
+		}
+		if err := json.Unmarshal([]byte(start), &body); err != nil {
+			return nil, fmt.Errorf("run %s: run start record: %w", r.ID, err)
+		}
+		if r.Slots = body.Slots; r.Slots == nil {
+			r.Slots = map[string]FilledSlot{}
+		}
+		runs = append(runs, r)
+	}
+	return runs, rows.Err()
+}
+
+// frozenFeedback returns the feedback records of the runs of one workflow,
+// in the order of the store, each in the JSON format of a feedback record.
+func frozenFeedback(tx *sql.Tx, workflow string) ([]FrozenRecord, error) {
+	rows, err := tx.Query(`SELECT `+feedbackColumns+` FROM feedback
+		WHERE run IN (SELECT id FROM runs WHERE workflow = ?) ORDER BY seq`, workflow)
+	if err != nil {
+		return nil, err
+	}
+	stored, err := scanFeedback(rows)
+	if err != nil {
+		return nil, err
+	}
+	records := make([]FrozenRecord, 0, len(stored))
+	for _, r := range stored {
+		rec := FrozenRecord{ID: r.ID, Time: r.Time, Run: r.Run, Step: r.Step, FeedbackRecord: FeedbackRecord{
+			Kind: r.Kind, Scope: r.Scope, Reason: r.Reason, Repeats: r.Repeats, Author: r.Author, Failed: r.Failed,
+		}}
+		if !isNull(r.Value) {
+			rec.Value = r.Value
+		}
+		if r.Digest == "" {
+			rec.Target = Target{Run: r.Run, Step: r.Step}
+		} else {
+			rec.Target = Target{Artifact: digestPrefix + r.Digest}
+			if !isNull(r.Selector) {
+				rec.Target.Selector = &Selector{}
+				if err := json.Unmarshal(r.Selector, rec.Target.Selector); err != nil {
+					return nil, fmt.Errorf("feedback %s: selector: %w", r.ID, err)
+				}
+			}
+		}
+		records = append(records, rec)
+	}
+	return records, nil
+}
+
+// FrozenSnapshot returns what a run froze, from the run start record in its
+// journal. The bool is false for a run with no snapshot.
+func FrozenSnapshot(entries []Entry) (SnapshotRef, bool, error) {
+	for _, e := range entries {
+		if e.Event != EventRunStart {
+			continue
+		}
+		var attrs struct {
+			Snapshot *SnapshotRef `json:"snapshot"`
+		}
+		if err := json.Unmarshal(e.Attrs, &attrs); err != nil {
+			return SnapshotRef{}, false, fmt.Errorf("journal %d: %w", e.Seq, err)
+		}
+		if attrs.Snapshot == nil {
+			return SnapshotRef{}, false, nil
+		}
+		return *attrs.Snapshot, true, nil
+	}
+	return SnapshotRef{}, false, nil
+}
