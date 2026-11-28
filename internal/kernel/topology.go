@@ -26,6 +26,23 @@ type Topology struct {
 	// Feedback declares what a person can rate and correct. It is optional.
 	// ParseTopology checks it.
 	Feedback Feedback `json:"feedback,omitzero"`
+
+	// Slots declares the slots of the workflow, by slot name. It is optional.
+	Slots Slots `json:"slots,omitempty"`
+}
+
+// Slots maps each slot name of a workflow to its declaration.
+type Slots map[string]Slot
+
+// Slot is one declared slot of a workflow.
+type Slot struct {
+	Description string `json:"description"`
+	Write       bool   `json:"write,omitempty"`
+}
+
+// UnmarshalJSON is a compile-only stub of slice S1.
+func (s *Slots) UnmarshalJSON(data []byte) error {
+	panic("not implemented")
 }
 
 // Feedback is the optional block of a topology that declares feedback fields.
