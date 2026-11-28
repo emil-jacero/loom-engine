@@ -177,3 +177,56 @@ Check command: `sh scripts/check.sh`, passed at `319f3ad`. Not run before the tw
 ### Answers
 
 - Answer: past | 97863c82f7353f0a7ee247832aeb9e0d36ea3437 | keep | docs commit title has no scope | 2026-11-28T09:50Z
+
+## Fix round
+
+Base: main
+
+The second verify run found two findings. The owner answered each one.
+
+| Finding | Route | Outcome |
+|---|---|---|
+| The Plannotator page sends the post of its result again, up to five tries, when the listener is not reached (unasked work, `modules/plannotator/src/plannotator/serve.py`) | Owner, then Test first | Kept. A requirement with two scenarios is in the spec, and the tests are guards. No code changed. |
+| The commit `e291bbf` is typed `test` and also edits three delta specs (AGENTS.md, Release rules, `test`) | Past commit | The owner kept it as it is. Record below. |
+
+The fix round of the flow puts each spec edit in the round's first commit. In the first fix round that was the tests commit, which caused the second finding. This round commits its spec edit on its own, before the tests commit.
+
+### Commits
+
+- `789463f` docs(openspec): state the retry of the plannotator result post. This commit holds the spec edit.
+- `f32ac81` test(plannotator): cover the retry of the result post
+
+### Checks
+
+- Red check: three guard tests passed and failed their break check on an assertion. Breaks: one try in place of five, a retry after a 409, six tries, and a wait that does not grow.
+- Test lock: the round has no code writer, and no test file differs from `f32ac81`.
+- Test command: passed. Check command: passed at `789463f`. Not run before the tests commit.
+
+### Guard tests
+
+- `test_a_result_that_does_not_reach_the_listener_at_once_is_sent_again` guards "A result that does not reach the listener at once is sent again".
+- `test_a_result_that_the_listener_refuses_is_not_sent_again` guards "A result that the listener refuses is not sent again".
+- `test_a_listener_that_is_never_reached_gets_five_tries_with_longer_waits` guards the requirement text "up to five tries in all, with a longer wait before each new try".
+
+### Bugs
+
+- Fixed: none.
+- Left: none.
+
+### Leads
+
+- Duplicated code: `pageResults` in `internal/kernel/topology.go` repeats `PageApprove` and `PageFeedback`. The refusal "does not allow ... (methods: ...)" is built in four or five places. `open` and `review` share one page sequence. `render_plan` is in both `modules/stub` and `modules/research`.
+- The bool flag of `checkedRow`. A method kind and a page result are bare strings.
+- The commits `7c667ed`, `33af986` and `644db00` span more than one scope.
+- About 23 code comments cite assumption ids of `design.md`, such as A16. After the archive, these ids point into the archive folder.
+- The stand-in page of `modules/stub` uses the image `python:3-slim`, with no pinned version.
+
+### Commit skill lines
+
+Project rules: `## Commit rules`, `## Release rules`, `## Text rules` of `AGENTS.md`, with the scopes of `docs/commits.md`.
+
+Check command: `sh scripts/check.sh`, passed at `789463f`. Not run before the tests commit.
+
+### Answers
+
+- Answer: past | e291bbfb54a960ce26bc49445198bb4770fa8364 | keep | test commit also edits three delta specs | 2026-11-28T10:26Z
