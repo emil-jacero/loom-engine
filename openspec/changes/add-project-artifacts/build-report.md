@@ -116,3 +116,42 @@ Check command: `sh scripts/check.sh`, passed before every code commit, with the 
 ### Answers
 
 None.
+
+## Fix round
+
+The fix round of the verify run of 2026-11-28. Base: main. The verify run found one finding and no failed check. The test command, the check command and the test lock passed. OpenSpec's comparison found no CRITICAL and no WARNING issue.
+
+### Findings
+
+| Finding | Route | Outcome |
+| --- | --- | --- |
+| The commit 7648ef7 has the title `docs: describe revisions, project artifacts and slots`, with no scope. `docs/commits.md` says that a `docs` commit takes the scope of the doc, or the scope of the code that it documents. | Past commit | The owner answered Keep it as it is. The finding is closed, and the record is under Answers. |
+
+No finding went to Fix or to Test first, so no writer started, and the round changed no code, no test and no spec.
+
+### Questions to the owner
+
+- Does the docs commit of this build stay with a title that has no scope? Options: Keep it as it is (recommended), or Stop. Answer: Keep it as it is. The basis of the recommendation: pull requests are squash-merged, so the title does not reach `main` (`docs/commits.md`).
+
+### Commits of the round
+
+- The commit of this report, `chore(openspec): record the build report of add-project-artifacts`. The round made no other commit.
+
+### Leads
+
+- The empty write slot has two forms. The kernel writes `"revision": 0`, `"digest": ""` and `"content": ""` into the bundle for a slot with `write` that is bound to a name with no revision (`internal/kernel/sqlite.go`, `Bundle`). The lesson reader of `modules/research` takes only a missing `content` as empty, and raises on an empty text (`prompts.py`, `lessons`). Its docstring says that such a slot gives no lesson. No run reaches this today, because the slot `recall` has no `write`. The bundle is a public contract, so the form is cheaper to settle before `add-recall`.
+- The tests commits 5bc4520 and 0e3c85a add dispatch lines in `cmd/loom/main.go` and `cmd/loom/artifact.go` beside their compile-only stubs. Whether such a line is part of a compile-only stub is a judgement call.
+- The code commits c960ec2, e784b66 and 8c82787 have no body. e784b66 changes `Finish` and `NextReady`.
+- Duplicated code: the scan of a revision row (three places), the query for the next number (two places), the parsing of `<name>@<revision>` (two places), and two sources for the artifact folder (`internal/kernel/sqlite.go`, `OpenSQLite`, and `cmd/loom/main.go`).
+- `NextReady` reads the whole journal of the run on every tick, to fill the slots of the run.
+- `FilledSlot.Empty()` names a filled slot that holds no revision. ADR 0011 calls a slot with no flag empty.
+- `docs/roadmap.md` line 30 still says "recall set", as the build report says above.
+- `docs/research/loom-v1/feedback-architecture.md` says "the binding in the run record". `GLOSSARY.md` lists "binding" under Avoid for a project artifact. Here the word means the act of binding.
+
+Project rules: `## Written standards` and `## Decision records` of `AGENTS.md` (the code review); `## Commit rules`, `## Release rules` and `## Text rules` of `AGENTS.md` (the commit of this report).
+
+Check command: step 5 of the round made no commit, so no check command ran there. `sh scripts/check.sh` ran before the commit of this report.
+
+### Answers
+
+- Answer: past | 7648ef76bcd978d9501fb7ab592dac99c141544b | keep | docs commit title has no scope | 2026-11-28T20:34Z
