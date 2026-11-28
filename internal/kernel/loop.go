@@ -42,7 +42,9 @@ func (k *Kernel) Tick(ctx context.Context) (bool, error) {
 	if k.Timeout > 0 {
 		launchCtx, cancel = context.WithTimeout(ctx, k.Timeout)
 	}
-	out, err := k.Runner.Launch(launchCtx, run.Module, step, bundle)
+	// Wiring of add-snapshots S4: no snapshot folder is handed yet. The code
+	// writer completes it.
+	out, err := k.Runner.Launch(launchCtx, run.Module, step, bundle, "")
 	cancel()
 	if err != nil {
 		return true, k.Store.Retry(run, "launch: "+err.Error())

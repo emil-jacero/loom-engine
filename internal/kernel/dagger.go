@@ -100,7 +100,10 @@ func (d Dagger) digestDir(module string) string {
 
 // Launch writes the bundle to a file and passes it to the step's function. A
 // file has no size limit. One command-line argument holds at most 128 KB.
-func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte) ([]byte, error) {
+//
+// Wiring of add-snapshots S4: the parameter snapshotFolder is taken and not
+// read yet. The code writer completes it.
+func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte, snapshotFolder string) ([]byte, error) {
 	dir, err := os.MkdirTemp("", "loom-launch-*")
 	if err != nil {
 		return nil, err

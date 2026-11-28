@@ -5,6 +5,14 @@
 # FUNCTION.N.json, when it exists, is printed in its place for the Nth call
 # of FUNCTION, counted from 1, so a step can return another envelope when it
 # runs again.
+#
+# It keeps what the last call of FUNCTION was handed, in MODULE:
+#   bundle-FUNCTION.json     the file after --bundle;
+#   folder-FUNCTION/ARGUMENT a copy of each folder that the call was handed.
+#                            A folder is the value of a flag --ARGUMENT that
+#                            is a directory. A call that is handed no folder
+#                            leaves no folder-FUNCTION, also when an earlier
+#                            call of FUNCTION was handed one.
 set -eu
 module=$5
 function=$6
@@ -15,11 +23,26 @@ env | grep -E '^(ANTHROPIC|OPENAI|OPENROUTER|GEMINI|LOCAL)_' | sort > "$module/e
 pwd > "$module/cwd-$function.txt"
 
 bundle=""
+rm -rf "$module/folder-$function"
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--bundle)
 		bundle=$2
 		shift 2
+		;;
+	--*)
+		if [ $# -ge 2 ] && [ -d "$2" ]; then
+			# -P keeps a link as a link, so the copy shows what the folder
+			# holds and not what a link in it points at. The copy is made
+			# writable, so that the next call and the test can remove it.
+			kept="$module/folder-$function/${1#--}"
+			mkdir -p "$kept"
+			cp -RP "$2/." "$kept/"
+			chmod -R u+w "$kept"
+			shift 2
+		else
+			shift
+		fi
 		;;
 	*) shift ;;
 	esac

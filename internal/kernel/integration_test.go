@@ -81,7 +81,7 @@ func TestDaggerRunsTheStubToDelivered(t *testing.T) {
 func TestDaggerReportsAFailedCall(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	_, err := Dagger{}.Launch(ctx, stubModule(t), Step{Function: "no-such-function"}, []byte(`{}`))
+	_, err := Dagger{}.Launch(ctx, stubModule(t), Step{Function: "no-such-function"}, []byte(`{}`), "")
 	if err == nil {
 		t.Fatal("a call to a missing function returned no error")
 	}
@@ -103,7 +103,7 @@ func probe(t *testing.T, builtin []string, replies ...standInReply) (*modelStand
 	defer proxy.Close()
 
 	step := Step{Function: "probe", BuiltinTools: builtin}
-	out, err := Dagger{Proxy: proxy}.Launch(ctx, stubModule(t), step, []byte(`{"input": {"question": "hi"}}`))
+	out, err := Dagger{Proxy: proxy}.Launch(ctx, stubModule(t), step, []byte(`{"input": {"question": "hi"}}`), "")
 	if err != nil {
 		return model, Envelope{}, err
 	}
