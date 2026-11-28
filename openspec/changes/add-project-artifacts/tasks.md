@@ -2,8 +2,8 @@
 
 ## 1. The topology takes a list of slots
 
-- [ ] 1.1 Add tests of `ParseTopology` for every scenario of "A workflow declares its slots". Verify: each test runs on its own with `go test ./internal/kernel -run <Name>`.
-- [ ] 1.2 Add the `slots` block to the topology, in the form of assumption A6 in `design.md`, and its check to `ParseTopology` by the name rule of assumption A5. Verify: the tests of 1.1 pass, and `go test ./internal/kernel` passes.
+- [x] 1.1 Add tests of `ParseTopology` for every scenario of "A workflow declares its slots". Verify: each test runs on its own with `go test ./internal/kernel -run <Name>`.
+- [x] 1.2 Add the `slots` block to the topology, in the form of assumption A6 in `design.md`, and its check to `ParseTopology` by the name rule of assumption A5. Verify: the tests of 1.1 pass, and `go test ./internal/kernel` passes.
 
 ## 2. The deep-research workflow gives a why for each artifact
 

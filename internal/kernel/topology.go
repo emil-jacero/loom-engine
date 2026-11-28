@@ -28,6 +28,7 @@ type Topology struct {
 	Feedback Feedback `json:"feedback,omitzero"`
 
 	// Slots declares the slots of the workflow, by slot name. It is optional.
+	// ParseTopology checks it.
 	Slots Slots `json:"slots,omitempty"`
 }
 
@@ -40,9 +41,40 @@ type Slot struct {
 	Write       bool   `json:"write,omitempty"`
 }
 
-// UnmarshalJSON is a compile-only stub of slice S1.
-func (s *Slots) UnmarshalJSON(data []byte) error {
-	panic("not implemented")
+// maxNameLen is the most characters a slot name may have.
+const maxNameLen = 64
+
+// checkName refuses a name that breaks the name rule: lowercase letters,
+// digits and hyphens, a letter or a digit first, at most 64 characters.
+func checkName(name string) error {
+	if name == "" {
+		return errors.New("is empty")
+	}
+	if len(name) > maxNameLen {
+		return fmt.Errorf("has %d characters, and a name has at most %d", len(name), maxNameLen)
+	}
+	if name[0] == '-' {
+		return errors.New("starts with a hyphen, and a name starts with a letter or a digit")
+	}
+	for _, c := range name {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '-' {
+			return errors.New("holds a character other than a lowercase letter, a digit or a hyphen")
+		}
+	}
+	return nil
+}
+
+// check refuses a slots block that is not well formed. It names the slot.
+func (s Slots) check() error {
+	for _, name := range slices.Sorted(maps.Keys(s)) {
+		if err := checkName(name); err != nil {
+			return fmt.Errorf("topology: slot name %q %w", name, err)
+		}
+		if strings.TrimSpace(s[name].Description) == "" {
+			return fmt.Errorf("topology: slot %q has no description", name)
+		}
+	}
+	return nil
 }
 
 // Feedback is the optional block of a topology that declares feedback fields.
@@ -354,7 +386,8 @@ type Jump struct {
 }
 
 // ParseTopology reads the JSON a module's workflow() returns. It refuses a
-// list of methods and a feedback block that are not well formed. It does not
+// list of methods, a feedback block and a slots block that are not well
+// formed. It does not
 // check jump targets, or the answers of a gate outside its list of methods. That check is deferred (docs/mvp.md,
 // "Known weak spots").
 func ParseTopology(data []byte) (Topology, error) {
@@ -374,6 +407,9 @@ func ParseTopology(data []byte) (Topology, error) {
 		}
 	}
 	if err := t.Feedback.check(); err != nil {
+		return Topology{}, err
+	}
+	if err := t.Slots.check(); err != nil {
 		return Topology{}, err
 	}
 	return t, nil
