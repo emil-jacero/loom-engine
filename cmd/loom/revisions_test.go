@@ -68,10 +68,10 @@ func moduleEnv(t *testing.T, topology string, files map[string]string) (module, 
 }
 
 // art is one artifact of an envelope. With noWhy, the envelope holds no
-// field why for it.
+// field why for it. A slot that is not empty is the field slot.
 type art struct {
-	name, content, why string
-	noWhy              bool
+	name, content, why, slot string
+	noWhy                    bool
 }
 
 func quoted(s string) string {
@@ -86,6 +86,9 @@ func envelope(arts ...art) string {
 		p := `{"name": ` + quoted(a.name) + `, "media_type": "text/markdown", "content": ` + quoted(a.content)
 		if !a.noWhy {
 			p += `, "why": ` + quoted(a.why)
+		}
+		if a.slot != "" {
+			p += `, "slot": ` + quoted(a.slot)
 		}
 		parts = append(parts, p+"}")
 	}
