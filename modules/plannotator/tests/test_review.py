@@ -232,6 +232,16 @@ class CommentTypes(unittest.TestCase):
         self.assertEqual(with_diff[0]["target"], {"artifact": "plan.md"})
         self.assertIn("Global comment", [r["value"] for r in page["records"]])
 
+    def test_an_item_of_an_unknown_type_becomes_a_comment_on_the_whole_file(self):
+        """Scenario: An item of an unknown type becomes a comment on the whole file."""
+        # An item that is no general comment, no comment on a selection and
+        # no deletion, in the place of Plannotator's comment on an image.
+        item = '(line 4) Feedback on image "chart.png"\n> Make the chart larger.\n'
+        record = only_record(self, PLAN, file_feedback(item))
+        self.assertEqual(record["target"], {"artifact": "report.md"})
+        self.assertEqual(record["kind"], "comment")
+        self.assertIn("Make the chart larger.", record["value"])
+
 
 PATCH = """===================================================================
 --- plan.md (original)

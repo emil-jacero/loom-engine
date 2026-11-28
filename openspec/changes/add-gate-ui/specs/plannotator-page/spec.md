@@ -8,7 +8,7 @@ How the Plannotator module turns a review in Plannotator into the result of a pa
 
 ### Requirement: The Plannotator module turns a review into the result of a page
 
-The module SHALL turn Plannotator's result and the text of the reviewed file into the result of a page of the kind `annotate`. Plannotator's decision `approved` gives the result `approve`, `annotated` gives `feedback`, and `dismissed` gives `none`. The text of the result is Plannotator's feedback text, unchanged. Every record has the kind `comment`, the file's name as its target and the author kind `person`.
+The module SHALL turn Plannotator's result and the text of the reviewed file into the result of a page of the kind `annotate`. Plannotator's decision `approved` gives the result `approve`, `annotated` gives `feedback`, and `dismissed` gives `none`. A result that the module cannot read gives `none`, with the reason as its text. The text of the result is Plannotator's feedback text, unchanged. Every record has the kind `comment`, the file's name as its target and the author kind `person`.
 
 #### Scenario: An approved review gives approve
 - **WHEN** Plannotator's result has the decision `approved` and no feedback text
@@ -34,9 +34,13 @@ The module SHALL turn Plannotator's result and the text of the reviewed file int
 - **WHEN** Plannotator's result has the decision `annotated` and the sentence that says that the reviewer has no feedback
 - **THEN** the result is `feedback`, with no record
 
+#### Scenario: A review with no readable result gives none
+- **WHEN** Plannotator exits and leaves no result file, or a result that the module cannot parse
+- **THEN** the page hands in the result `none`, its text gives the reason, and it has no record
+
 ### Requirement: Each comment type becomes a comment record
 
-The module SHALL turn each item of Plannotator's feedback text into one record of kind `comment`. A general comment targets the whole file. A comment on a selection targets its quote. A deletion targets its quote, and its text says that the passage is to be removed, followed by the person's note. A direct edit of the file becomes one comment on the whole file that holds the diff.
+The module SHALL turn each item of Plannotator's feedback text into one record of kind `comment`. A general comment targets the whole file. A comment on a selection targets its quote. A deletion targets its quote, and its text says that the passage is to be removed, followed by the person's note. A direct edit of the file becomes one comment on the whole file that holds the diff. Any other item keeps its text on the whole file.
 
 #### Scenario: A general comment targets the whole file
 - **WHEN** the feedback text holds a general comment with the text "Global comment"
@@ -53,6 +57,10 @@ The module SHALL turn each item of Plannotator's feedback text into one record o
 #### Scenario: A direct edit becomes one comment with the diff
 - **WHEN** the feedback text holds a section of direct edits with a diff
 - **THEN** one record targets the whole file, and its value holds the diff
+
+#### Scenario: An item of an unknown type becomes a comment on the whole file
+- **WHEN** the feedback text holds an item of a type that the module does not know, such as a comment on an image
+- **THEN** one record targets the whole file, and its value holds the item's text
 
 ### Requirement: A quote is found in the file's source
 
@@ -97,6 +105,10 @@ The module SHALL show each comment that it is handed as a general comment on the
 #### Scenario: A shown comment that is not attached is left out
 - **WHEN** the feedback text holds a general comment whose text starts with `[f-12]`
 - **THEN** the result has no record for it
+
+#### Scenario: A comment that cannot be posted leaves the review open
+- **WHEN** the module is handed the record `f-12`, and the page refuses the post of that comment
+- **THEN** the module reports on its error output that the comment is not shown, and the review goes on
 
 ### Requirement: The module pins Plannotator
 

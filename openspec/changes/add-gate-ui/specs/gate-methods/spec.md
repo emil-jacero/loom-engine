@@ -38,6 +38,18 @@ A gate in the topology SHALL take an optional list of methods. A method has a ki
 - **WHEN** a method `annotate` of a gate names the inputs `plan.md` and `notes.md`
 - **THEN** `loom start` fails, says that a page takes one input, and creates no run
 
+#### Scenario: A command method that names a module is refused
+- **WHEN** a gate lists a method `command` that names a module
+- **THEN** `loom start` fails, says that the method `command` names no module, and creates no run
+
+#### Scenario: A page input with no name is refused
+- **WHEN** a method `annotate` of a gate names one input whose name is empty
+- **THEN** `loom start` fails, says that the input has no name, and creates no run
+
+#### Scenario: A page result with an unknown key is refused
+- **WHEN** a method `annotate` of a gate maps the results `approve`, `feedback` and `later`
+- **THEN** `loom start` fails, names the result `later`, and creates no run
+
 #### Scenario: A list on an agent step is refused
 - **WHEN** a step of the kind `agent` has a list of methods
 - **THEN** `loom start` fails, names the step, and creates no run

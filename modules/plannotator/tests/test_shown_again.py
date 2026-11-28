@@ -11,12 +11,15 @@ result, a comment on a selection whose text holds such an id names it in
 repeats, and a general comment that still holds one is left out.
 """
 
+import io
 import json
 import sys
 import threading
 import unittest
+from contextlib import redirect_stderr
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src" / "plannotator"))
 sys.path.insert(0, str(Path(__file__).parent))
@@ -115,6 +118,56 @@ class ShownAgain(unittest.TestCase):
         self.assertIn("this figure is old", text)
         # The id, then the quote, then the text.
         self.assertLess(text.index("see the pricing page"), text.index("this figure is old"), text)
+
+
+class RefusingPlannotator(FakePlannotator):
+    """A fake Plannotator that refuses every post with 500. It keeps each
+    post."""
+
+    def __init__(self):
+        super().__init__()
+        fake = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                fake.posts.append((self.path, body))
+                reply = b"refused"
+                self.send_response(500)
+                self.send_header("Content-Length", str(len(reply)))
+                self.end_headers()
+                self.wfile.write(reply)
+
+            def log_message(self, *args):
+                pass
+
+        self.server.RequestHandlerClass = Handler
+
+
+class RunningReview:
+    """A stand-in for Plannotator's process that has not exited."""
+
+    returncode = None
+
+    def poll(self):
+        return None
+
+
+class NotPosted(unittest.TestCase):
+    """A comment that is shown again names its first record."""
+
+    def test_a_comment_that_cannot_be_posted_leaves_the_review_open(self):
+        """Scenario: A comment that cannot be posted leaves the review open."""
+        errors = io.StringIO()
+        with RefusingPlannotator() as fake:
+            port = fake.server.server_address[1]
+            with mock.patch.object(serve, "PORT", port), redirect_stderr(errors):
+                try:
+                    serve.show_again(RunningReview(), HANDED)
+                except Exception as e:  # noqa: BLE001
+                    self.fail(f"the review stopped on a refused post: {e!r}")
+        self.assertEqual(len(fake.posts), 1, "the page did not try to post the comment")
+        self.assertIn("not shown", errors.getvalue())
 
 
 class AttachedAgain(unittest.TestCase):

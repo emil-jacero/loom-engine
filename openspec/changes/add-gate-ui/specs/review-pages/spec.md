@@ -48,11 +48,23 @@ How a person opens a page in the browser to answer a gate or to give feedback on
 
 ### Requirement: A page hands in its result with a token
 
-The kernel SHALL give each page a token of its own, and MUST save a result only when it carries that token. The kernel MUST check every record of a result as it checks any feedback record. When a record is refused, the kernel MUST save nothing of that result.
+The kernel SHALL give each page a token of its own, and MUST save a result only when it carries that token. The kernel MUST take one result from a page, sent as a `POST` with a JSON body, and MUST refuse a request that is not a `POST`, a body that is not JSON, and every result after the first. The kernel MUST check every record of a result as it checks any feedback record. When a record is refused, the kernel MUST save nothing of that result.
 
 #### Scenario: A result with a wrong token is not saved
 - **WHEN** a result arrives with another token than the page's own
 - **THEN** nothing is saved, and the run still waits at the gate
+
+#### Scenario: A second result is refused
+- **WHEN** a page hands in the result `approve`, and then hands in the result `feedback` with the same token
+- **THEN** the second result is refused with the status 409, and the command saves the first result only
+
+#### Scenario: A body that is not JSON is refused
+- **WHEN** a page posts a body that is not JSON to the listener
+- **THEN** the post is refused with the status 400, and the page can still hand in its result
+
+#### Scenario: A request that is not a POST is refused
+- **WHEN** a page sends a `GET` to the listener
+- **THEN** the request is refused with the status 405, and the page can still hand in its result
 
 #### Scenario: An unknown result is refused
 - **WHEN** a page hands in the result `later`
