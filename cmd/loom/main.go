@@ -90,6 +90,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return serve(ctx, store, runner, artifacts, rest)
 	case "feedback":
 		return feedback(store, rest, out)
+	case "artifact":
+		return artifact(store, artifacts, rest, out)
 	case "help", "-h", "--help":
 		fmt.Fprint(out, usage)
 		return nil

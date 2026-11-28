@@ -2,6 +2,9 @@
 # A stand-in for the dagger CLI in tests. It answers
 #   dagger api call --silent -m MODULE FUNCTION [--bundle FILE] [--flag value]...
 # from files in MODULE: FUNCTION.json is printed as the function's result.
+# FUNCTION.N.json, when it exists, is printed in its place for the Nth call
+# of FUNCTION, counted from 1, so a step can return another envelope when it
+# runs again.
 set -eu
 module=$5
 function=$6
@@ -35,5 +38,12 @@ hang)
 	echo $! > "$module/child.pid"
 	wait
 	;;
-*) cat "$module/$function.json" ;;
+*)
+	n=$(grep -c "^$function " "$module/calls.log" || true)
+	if [ -f "$module/$function.$n.json" ]; then
+		cat "$module/$function.$n.json"
+	else
+		cat "$module/$function.json"
+	fi
+	;;
 esac
