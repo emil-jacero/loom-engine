@@ -26,6 +26,11 @@ Reply with one JSON object and nothing else:
 {"angles": [{"question": "...", "why": "..."}]}"""
 
 
+def lessons(bundle: dict) -> list[str]:
+    """Return the lesson texts of the slot recall, in the order of its list; raise ValueError on content it cannot read."""
+    raise NotImplementedError
+
+
 def scope(bundle: dict, today: str) -> str:
     """Return scope's prompt: the request, and on a revise the plan and the comment."""
     prompt = f"Today's date is {today}.\n\n<request>\n{bundle['input']['question']}\n</request>"
