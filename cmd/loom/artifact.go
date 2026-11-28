@@ -19,6 +19,12 @@ const artifactUsage = `usage:
 // artifact runs the commands that read the revisions of an artifact. A name
 // is a project artifact or a run's own artifact, <run>/<name>.
 func artifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) error {
+	if len(args) >= 1 && args[0] == "edit" {
+		return editArtifact(store, artifacts, args[1:], out)
+	}
+	if len(args) == 1 && args[0] == "list" {
+		return listProjectArtifacts(store, out)
+	}
 	if len(args) != 2 {
 		return errors.New(artifactUsage)
 	}
@@ -98,4 +104,15 @@ func revisionsOf(store *kernel.SQLite, name string) ([]kernel.Revision, error) {
 
 func isDigits(s string) bool {
 	return s != "" && strings.Trim(s, "0123456789") == ""
+}
+
+// editArtifact is a compile-only stub of loom artifact edit (slice S4).
+func editArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) error {
+	panic("not implemented")
+}
+
+// listProjectArtifacts is a compile-only stub of loom artifact list with no
+// name (slice S4).
+func listProjectArtifacts(store *kernel.SQLite, out io.Writer) error {
+	panic("not implemented")
 }
