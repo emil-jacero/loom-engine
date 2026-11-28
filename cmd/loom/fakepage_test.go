@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -35,14 +36,20 @@ const fakeScriptEnv = "LOOM_TEST_FAKE_DAGGER_SH"
 // fakeDagger answers one call of the kernel by the folder of its module:
 //   - a folder with page.json is a fake page (fakePage);
 //   - a folder with workflow.json is a workflow module that answers from
-//     files, through fake-dagger.sh;
+//     files, through fake-dagger.sh. A file FUNCTION.module in that folder
+//     hands the calls of that one function to the real dagger: the file
+//     holds the folder of a real module, and the real dagger runs the call
+//     on that module, with the kernel's own arguments. FUNCTION is the name
+//     as the kernel writes it in the call, with a hyphen for each
+//     underscore. The call is logged in calls.log, as fake-dagger.sh logs
+//     its calls;
 //   - any other folder is a real module, and the real dagger runs the call
 //     with the kernel's own arguments, in the kernel's process group.
 func fakeDagger(args []string) int {
-	module, function, rest := "", "", []string(nil)
+	at, module, function, rest := 0, "", "", []string(nil)
 	for i := 0; i+2 < len(args); i++ {
 		if args[i] == "-m" {
-			module, function, rest = args[i+1], args[i+2], args[i+3:]
+			at, module, function, rest = i+1, args[i+1], args[i+2], args[i+3:]
 			break
 		}
 	}
@@ -54,6 +61,12 @@ func fakeDagger(args []string) int {
 		return fakePage(module, function, rest)
 	}
 	if _, err := os.Stat(filepath.Join(module, "workflow.json")); err == nil {
+		if real, err := os.ReadFile(filepath.Join(module, function+".module")); err == nil {
+			logCall(module, function, rest)
+			handed := slices.Clone(args)
+			handed[at] = strings.TrimSpace(string(real))
+			return realDagger(handed)
+		}
 		script := os.Getenv(fakeScriptEnv)
 		if script == "" {
 			fmt.Fprintln(os.Stderr, "fake dagger:", fakeScriptEnv, "is not set")
@@ -63,12 +76,29 @@ func fakeDagger(args []string) int {
 		fmt.Fprintln(os.Stderr, "fake dagger:", err)
 		return 2
 	}
+	return realDagger(args)
+}
+
+// realDagger hands a call to the dagger on the PATH, in this process, so
+// the call stays in the kernel's process group.
+func realDagger(args []string) int {
 	real, err := exec.LookPath("dagger")
 	if err == nil {
 		err = syscall.Exec(real, append([]string{real}, args...), os.Environ())
 	}
 	fmt.Fprintln(os.Stderr, "fake dagger: the real dagger:", err)
 	return 2
+}
+
+// logCall appends one call to calls.log in the folder of a module that
+// answers from files: the function and then its arguments, on one line.
+func logCall(module, function string, args []string) {
+	f, err := os.OpenFile(filepath.Join(module, "calls.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	fmt.Fprintln(f, strings.Join(append([]string{function}, args...), " "))
 }
 
 // pageCall is what the kernel handed a page, by the contract of the kind
