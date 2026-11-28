@@ -1,0 +1,1521 @@
+idea: "Recall is a distillation workflow. On a person's command, a run of it reads the feedback on a set of runs, through tools that list and filter, and writes a recall artifact. Later runs of that set receive the artifact as context through a declared slot. The artifact is rewritten only on command."
+idea_history:
+  - "Recall is a read of the feedback store. When a run starts, the kernel selects feedback records by rules that the workflow declares, groups them by problem, and writes them as one artifact that the roles of the run read. No model rewrites what a person said."
+entries:
+  - id: q1
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-11-28T16:27:27Z
+    question: "What creates the recall artifact?"
+    options:
+      a: "The kernel, when a run starts. It selects raw records by declared rules, and no model writes"
+      b: "A separate workflow, in which a model writes the artifact"
+    recommended: a
+    reason: "It is the smaller build, with no model call and no paid run to test. The local research report finds that raw records stay competitive with every condenser tested (docs/research/feedback-loops/report.md, line 23), and the SIM paper (arXiv 2611.18856v1) has no model that rewrites its memory."
+    predicted_answer: null
+    predicted_outcome: "The first recall needs no model call, no derivation workflow and no paid run to test. One sentence of docs/roadmap.md changes."
+    answer:
+      choice: b
+      text: "I think the recall system should be some kind of destilation system. To piggyback on our own work the recall system should be a workflow itself. This workflow gets custom tools that can list runs, automations (runs on schedule or event), recall all the feedback and even filter. Then the rest of the workflow should be designed to analyse the recall data in relation to what set of runs or automation it intends to optimize. This could even include looking at the previous recall artifact for that set of runs. That way the artifact is produced on command and only rewritten on command."
+      by: owner
+      rule: null
+      at: 2026-11-28T16:27:27Z
+    thoughts: "The question was put in the chat, with the recommendation, before this ledger existed, so no predicted answer was written before the answer. The owner's doubt came first: raw records are noisy and large. The answer carries four requirements beyond the letter: tools that list and filter, a target set of runs or an automation, the previous artifact as input, and a rebuild only on command."
+    leads_to: idea
+    observed: null
+  - id: c1
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q1
+    replaces: null
+    asked: 2026-11-28T16:27:27Z
+    question: "Do the tools of the distillation workflow read the live store, or a frozen copy?"
+    options:
+      a: "A frozen copy. The kernel writes the runs and the feedback records of the target as one artifact when the run starts, and the tools list and filter inside it"
+    recommended: a
+    reason: "ADR 0008, point 6: a workflow never reads the table, it reads a snapshot, and the run names that digest as its input."
+    predicted_outcome: "The kernel gets no read interface for steps. The tools are plain functions of the workflow module over one file, and a test of them needs no kernel."
+    answer:
+      choice: a
+      text: null
+      by: rule
+      rule: docs/adr/0008-feedback-is-one-append-only-store-of-records.md
+      at: 2026-11-28T16:27:27Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: q2
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: q1
+    replaces: null
+    asked: 2026-11-28T16:27:27Z
+    question: "What is the set of runs that one recall artifact serves?"
+    options:
+      a: "All runs of one workflow in this store. The command names the workflow"
+      b: "A named set. A person names the set when a run starts, and the command names the set"
+      c: "A list of runs that the person gives on each command"
+    recommended: a
+    reason: "Automations are milestone 5 (docs/roadmap.md, line 71), and the code has no schedule and no event today. The store is the project today, and each run already records its workflow. The copy that the kernel writes can name its target as an object, so a named set or an automation fits later. My judgement, not researched."
+    predicted_answer: a
+    predicted_outcome: "The runs table gets no new column and loom start gets no new flag for a set. The frozen copy names its target as a workflow. One store holds at most one current recall artifact for each workflow."
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-28T16:38:45Z
+    thoughts: "A plain letter. The owner accepts that one store holds one recall artifact for each workflow, and that a named set and an automation come later."
+    leads_to: none
+    observed: null
+  - id: q3
+    phase: explore
+    scope: product
+    kind: question
+    status: replaced
+    opened_by: q2
+    replaces: null
+    asked: 2026-11-28T16:38:45Z
+    question: "Which act of a person puts a new recall artifact into use for later runs?"
+    options:
+      a: "A bind command after the distiller run is delivered. It names the workflow, the slot and the run"
+      b: "The approval at a gate of the distiller run. An approved artifact is in use at once"
+      c: "Both. The approval puts it in use, and the bind command exists to go back to an older artifact"
+    recommended: a
+    reason: "The owner decided that the project owner approves each change of recall (docs/research/loom-v1/feedback.md, line 3), so an artifact never comes into use on its own. A bind command is one generic act of the kernel: a slot of a workflow points at a digest. With b, the kernel has to learn that a delivered run of one workflow fills a slot of another, which is a new link in the topology. My judgement, not researched."
+    predicted_answer: a
+    predicted_outcome: "The store gets one table of bindings, and loom gets a bind command and a command that shows the bindings of a workflow. loom start copies the current binding of each declared slot into the run and writes one journal record. The topology of the distillation workflow names no other workflow."
+    answer:
+      choice: null
+      text: null
+      by: null
+      rule: null
+      at: null
+    thoughts: "Not answered. The owner asked how artifacts are stored and proposed project artifacts with revisions. That changes what \"into use\" means, so q5 asks again with new options."
+    leads_to: none
+    observed: null
+  - id: q4
+    phase: explore
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: q3
+    replaces: null
+    asked: 2026-11-28T16:43:18Z
+    question: "Where does the content that a slot receives live?"
+    options:
+      a: "In a project artifact. It has a name that is unique in the project, and a list of revisions. Each revision is a file that never changes"
+      b: "In a binding. A slot of a workflow points at the digest of one file, and nothing has a name of its own"
+    recommended: a
+    reason: "One concept then covers recall, project documents and every later derived artifact. A revision is a file named by its digest, so principle 9 holds (docs/principles.md): the name and the revision number are rows, and no file is overwritten. Today a name exists only inside a run, in the end record of a step (internal/kernel/artifacts.go, line 73)."
+    predicted_answer: null
+    predicted_outcome: "The store gets one append-only table of revisions: name, revision, digest, who made it, time. A run records the name, the revision and the digest of each slot that it received."
+    answer:
+      choice: a
+      text: "How do we store the artifacts? Can we make the artifacts \"project unique\", where each artifact can have multiple revisions? We don't have the project concept yet so a project for now is just this, what we have here. We don't have multitenancy yet"
+      by: owner
+      rule: null
+      at: 2026-11-28T16:43:18Z
+    thoughts: "The owner proposed this in place of an answer to q3, so no predicted answer was written first. A project is the store on this machine, for now. The proposal is better than the binding of q3: it names the thing, and it gives the distiller its earlier revision."
+    leads_to: none
+    observed: null
+  - id: c2
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: replaced
+    opened_by: q4
+    replaces: null
+    asked: 2026-11-28T16:43:18Z
+    question: "Which artifacts become project artifacts?"
+    options:
+      a: "Only the ones that a slot receives, such as recall. An artifact of a run, such as a report, stays named inside its run"
+      b: "Every artifact of every run"
+    recommended: a
+    reason: "The owner asked in the context of recall. A report belongs to one run and one question, and nothing reads it by a project name. My reading of the owner's words, stated to the owner for correction."
+    predicted_outcome: "The end record of a step and the artifact commands of a run do not change."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T16:43:18Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c3
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q4
+    replaces: null
+    asked: 2026-11-28T16:43:18Z
+    question: "Which revision of a project artifact do later runs receive?"
+    options:
+      a: "The newest. The list only grows, and to go back is to add a revision that points at the older file"
+      b: "A pointer that a person moves to any revision"
+    recommended: a
+    reason: "The feedback table only grows too (ADR 0008, point 3), and a list that only grows keeps who changed what and when. My judgement."
+    predicted_outcome: "No statement of the kernel updates or deletes a row of the revisions table."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T16:43:18Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: q5
+    phase: explore
+    scope: product
+    kind: question
+    status: replaced
+    opened_by: q4
+    replaces: q3
+    asked: 2026-11-28T16:43:18Z
+    question: "Which act of a person adds the result of a distiller run as a new revision?"
+    options:
+      a: "The approval at a gate of the distiller run. The run is started for one project artifact, and its delivery adds the revision"
+      b: "A separate command after the run is delivered. It names the project artifact and the run"
+    recommended: a
+    reason: "The distiller has to be started for one project artifact anyway, because it reads the earlier revision. The delivery can then add the new one, in the same transaction as the end record. The gate is the approval that the owner decided on (docs/research/loom-v1/feedback.md, line 3), and it reuses the review page. This reverses the recommendation of q3, which predated project artifacts. My judgement, not researched."
+    predicted_answer: a
+    predicted_outcome: "loom start takes one flag that names a project artifact. A run with that flag has the current revision in its bundle, and its delivery adds one revision in the transaction of its end record. The distillation workflow has a gate with the answers approve and revise."
+    answer:
+      choice: null
+      text: null
+      by: null
+      rule: null
+      at: null
+    thoughts: "Not answered. The owner settled first how a run reads a project artifact: a flag at the start. The same flag gives the distiller its earlier revision, which removes the reason for the recommendation here. q7 asks again with the same options and the other recommendation."
+    leads_to: none
+    observed: null
+  - id: q6
+    phase: explore
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: q4
+    replaces: null
+    asked: 2026-11-28T16:47:44Z
+    question: "How does a run get a recall artifact?"
+    options:
+      a: "A flag at the start of the run names the project artifact, with a revision or with none for the newest"
+      b: "A default for each workflow in the project, so that every run gets it with no flag"
+      c: "Both. The default, and a flag that overrides it"
+    recommended: a
+    reason: "loom start takes a module and a question today, with no flag and no config file (cmd/loom/main.go, line 101). A flag is the smallest way in, and a run started without it is the arm without recall that the experiment needs. An automation holds the same value in its config later."
+    predicted_answer: null
+    predicted_outcome: "loom start takes one flag that fills a declared slot from a project artifact. The run records the name, the revision and the digest. A run started with no flag has an empty slot."
+    answer:
+      choice: a
+      text: "I need the artifact system to handle revisions. So that one artifact can be updated and we can move between the revisions. The RUN has to bind to a recall artifact somehow, with the version or just trail latest. It has to be in the config of the run, or with a flag. So we start the run with a flag that points to a recall artifact?"
+      by: owner
+      rule: null
+      at: 2026-11-28T16:47:44Z
+    thoughts: "The owner stated this before the entry was written, so no predicted answer exists. Recall is then a choice at each start: a run started without the flag gets none. That is weaker than \"every later run already knows it\", and the owner prefers the explicit form. To move between revisions is to name a revision at the start."
+    leads_to: none
+    observed: null
+  - id: c4
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q6
+    replaces: null
+    asked: 2026-11-28T16:47:44Z
+    question: "When is a name with no revision resolved?"
+    options:
+      a: "Once, when the run starts. The run records the name, the revision and the digest, and every step of the run reads that revision"
+      b: "At each step, so that a long run picks up a newer revision"
+    recommended: a
+    reason: "A run keeps its own copy of the topology for the same reason: what a run was given does not change under it. The roadmap asks that the run records which recall set it used (docs/roadmap.md, line 30). My judgement."
+    predicted_outcome: "A run that waits at a gate while a new revision is added finishes with the revision of its start."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T16:47:44Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c5
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q6
+    replaces: null
+    asked: 2026-11-28T16:47:44Z
+    question: "What happens when the flag and the workflow's declared slots do not match?"
+    options:
+      a: "A flag for a slot that the workflow does not declare is refused, and no run is created. A declared slot with no flag is empty"
+      b: "A declared slot with no flag refuses the start"
+    recommended: a
+    reason: "The workflow's author declares which steps read a slot, so an unknown name is a mistake. An empty slot is a run without recall, which the experiment needs. My judgement."
+    predicted_outcome: "loom start with a flag for an unknown slot fails, names the slot, and creates no run."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T16:47:44Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: q7
+    phase: explore
+    scope: product
+    kind: question
+    status: replaced
+    opened_by: q6
+    replaces: q5
+    asked: 2026-11-28T16:47:44Z
+    question: "Which act of a person adds the result of a distiller run as a new revision?"
+    options:
+      a: "The approval at a gate of the distiller run. The run is started for one project artifact, and its delivery adds the revision"
+      b: "A separate command after the run is delivered. It names the project artifact and the run"
+    recommended: b
+    reason: "The distiller reads its earlier revision through the same flag as every other run (q6), so it no longer has to be started for one project artifact. Reading is then one flag and writing is one command, and the kernel learns no rule that a delivered run adds a revision. The command is the approval that the owner decided on (docs/research/loom-v1/feedback.md, line 3). The same command can later take a file. My judgement, not researched."
+    predicted_answer: b
+    predicted_outcome: "loom gets one command that adds a revision from an artifact of a delivered run. loom start gets no flag for writing, and no code at the end of a step adds a revision. The distillation workflow reads its earlier revision through a slot."
+    answer:
+      choice: b
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-28T16:50:48Z
+    thoughts: "A plain letter, after two wordings that the owner did not answer. Reading is one flag and writing is one command. A gate in the distiller is now only a review, so whether it has one is a smaller question."
+    leads_to: none
+    observed: null
+  - id: c6
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q6
+    replaces: null
+    asked: 2026-11-28T16:50:48Z
+    question: "Is a slot's content attached to the whole workflow, or to single steps?"
+    options:
+      a: "To the whole workflow. The topology names the slots once, the content is part of the bundle that every step gets, and the code of each role decides whether it puts the content in its prompt"
+      b: "To single steps. Each step of the topology names the slots that it reads, and the kernel builds a different bundle for each step"
+    recommended: a
+    reason: "The kernel builds one bundle for every step today (internal/kernel/sqlite.go, line 302). A role is code of the workflow module and no concept of the kernel, so the module is where a role chooses. The journal still shows which model calls held the text (principle 5). A later change can move the list down to the steps with no change to the start flag. The owner asked for the simpler form."
+    predicted_outcome: "The topology takes one list of slot names for the workflow. The bundle has one field with the content of each filled slot, and it is the same for every step of a run."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T16:50:48Z
+    thoughts: "The owner asked which form is simpler for now, and gave no letter. The design note says that roles declare slots (docs/research/loom-v1/prompt-parts.md). Here the role still chooses, in module code, and the topology only names the slot so that the kernel can check the flag."
+    leads_to: none
+    observed: null
+  - id: q8
+    phase: explore
+    scope: architecture
+    kind: question
+    status: replaced
+    opened_by: q1
+    replaces: null
+    asked: 2026-11-28T16:50:48Z
+    question: "What is a recall artifact made of?"
+    options:
+      a: "A list of items. Each item has its text, a scope, and the ids of the feedback records that it came from. Code checks that each id is in the frozen copy"
+      b: "Free text that the distiller writes, with no fixed parts"
+      c: "Items as in a, and under each item one sentence of a person, copied from a record. Code checks that the sentence is in that record"
+    recommended: a
+    reason: "A model that rewrites its own earlier text is the failure that the research report documents (docs/research/feedback-loops/report.md, lines 118 to 123). The link to the records is what lets code check an item, lets a person see why an item is there, and lets a tool count whether its complaint came back. Principle 8 asks for a schema and a check on model output. The design note left the field open for this explore (docs/research/loom-v1/feedback-architecture.md, open point 8). In the SIM paper, the kept record of each attempt is what beat the names alone."
+    predicted_answer: a
+    predicted_outcome: "The distiller's output has a JSON Schema and a check in code. An item that names a record outside the frozen copy goes back to the model once, and a second failure ends the step as invalid. An item with no record is refused."
+    answer:
+      choice: null
+      text: null
+      by: null
+      rule: null
+      at: null
+    thoughts: "Not answered. The owner asked first whether the stored record can hold more than the roles read, such as the reason why something went wrong, and said that the distiller is there to find what went wrong, why, and how to fix it. That is a fuller record than option a, so q9 asks again with it as an option."
+    leads_to: none
+    observed: null
+  - id: q9
+    phase: explore
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: q1
+    replaces: q8
+    asked: 2026-11-28T17:03:07Z
+    question: "What is a recall artifact made of?"
+    options:
+      a: "A list of items. Each item has its text, a scope, and the ids of the feedback records that it came from"
+      b: "A list of problems. Each problem says what went wrong, why, which feedback records show it, the fix as a text for the roles, and what the fix is expected to change. The roles read only the fix texts"
+      c: "Free text that the distiller writes, with no fixed parts"
+    recommended: b
+    reason: "It is the record that the owner described, and it is the shape of the memory in the SIM paper (arXiv 2611.18856v1, section 3.2 and appendix D.3): entries by problem, each with its reason, its prediction and its outcome. There the reader is the model that improves the system, which is the distiller here. The link to the records lets code check each problem and count whether its complaint came back. The role that reads the slot renders only the fix texts, in its own code. The reason why is a guess of a model, so it is stored next to a prediction that later feedback can confirm or refute."
+    predicted_answer: b
+    predicted_outcome: "The distiller's output has a JSON Schema with the fields problem, why, scope, from, fix and predicted, and a check in code that every id in from is in the frozen copy. A test of the research module's prompt code shows that a prompt holds the fix texts and no other field of the artifact."
+    answer:
+      choice: b
+      text: "B. But shall we call it a list of feedback items or something else. Are we sure it will ALWAYS be a problem?"
+      by: owner
+      rule: null
+      at: 2026-11-28T17:07:11Z
+    thoughts: "The owner takes the fuller record and rejects the word problem. He is right: praise, an accept and a project fact are no problems, and a distiller that reads only complaints can break what people liked. The fields need neutral names. q10 asks for the word."
+    leads_to: none
+    observed: null
+  - id: q10
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: q9
+    replaces: null
+    asked: 2026-11-28T17:07:11Z
+    question: "What is one unit of a recall artifact called?"
+    options:
+      a: "A lesson"
+      b: "A feedback item"
+      c: "An entry"
+    recommended: a
+    reason: "A lesson can say to change a thing or to keep it. The word item already means a part of an artifact in the specs (openspec/specs/feedback-fields), and a feedback item reads like a feedback record, which is what a person said. The research report uses lesson for this unit (docs/research/feedback-loops/report.md). My judgement."
+    predicted_answer: a
+    predicted_outcome: "The specs, the docs and the format use the word lesson. The fields of a lesson have neutral names: observed, why, scope, from, text and predicted."
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-28T17:11:58Z
+    thoughts: "A plain letter. Lesson is a new term of the domain, with slot, project artifact and revision. The repo has no glossary file, so the terms are offered for capture with the decision records, before the explore ends."
+    leads_to: none
+    observed: null
+  - id: q11
+    phase: explore
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: q9
+    replaces: null
+    asked: 2026-11-28T17:11:58Z
+    question: "What may the distiller read?"
+    options:
+      a: "The feedback records, and the list of runs with the question, the workflow version and the recall revision of each"
+      b: "As a, and the text of each artifact that a record points at"
+      c: "As b, and the conversations of the steps of each run"
+    recommended: b
+    reason: "A quote with no text around it is hard to explain, and the kernel reads the artifact already to check a quote. The conversations are megabytes for each run. My judgement, not researched."
+    predicted_answer: b
+    predicted_outcome: "The frozen copy holds the text of each artifact that a record points at, once for each digest. It holds no record of a model call."
+    answer:
+      choice: c
+      text: "C. And potentially deeper in the future. Basically whatever is required to do the job right"
+      by: owner
+      rule: null
+      at: 2026-11-28T17:15:00Z
+    thoughts: "The prediction was b. The owner puts the quality of the diagnosis above the size of the build. Measured on the 18 runs of the scored round: a research run's journal is 1.65 MB on average and 3.3 MB at most, nearly all of it conversations, so about half a million tokens for each run. The distiller cannot read a run whole. Its tools have to list, search and cut."
+    leads_to: none
+    observed: null
+  - id: c7
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q11
+    replaces: null
+    asked: 2026-11-28T17:15:00Z
+    question: "How do the distiller's tools reach the conversations of the runs?"
+    options:
+      a: "As files that the kernel passes in. The kernel writes the journal of each ended run once as a file named by its digest, and hands the step a folder with those files, the artifact texts and the frozen copy of the feedback"
+      b: "Through a read interface of the kernel, a local listener with a token that the tools call"
+    recommended: a
+    reason: "The owner decided that a step reads only what the kernel passes to it (docs/research/loom-v1/feedback-architecture.md, line 216), and ADR 0008, point 6, says that a workflow reads a snapshot. An ended run never changes (principle 3), so its file is written once and stored once."
+    predicted_outcome: "The kernel gets no listener that a step can read from. A step that declares it gets one folder argument. The file of an ended run has the same digest in every distiller run. A run that has not ended is not in the folder."
+    answer:
+      choice: a
+      text: null
+      by: rule
+      rule: docs/research/loom-v1/feedback-architecture.md
+      at: 2026-11-28T17:15:00Z
+    thoughts: "Open assumption: dagger api call takes a folder of the host as an argument of a module function, as it takes a file. A prototype settles it before the change is written. This widens c1: the frozen copy is one index file and one file for each run, not one artifact."
+    leads_to: none
+    observed: null
+  - id: q12
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: q7
+    replaces: null
+    asked: 2026-11-28T17:15:00Z
+    question: "How does a person remove or correct one lesson?"
+    options:
+      a: "The person edits a copy of the newest revision and adds the file as a new revision. No model runs"
+      b: "The person comments on the artifact of the distiller run, and runs the distiller again"
+      c: "Both"
+    recommended: a
+    reason: "The roadmap asks that a person can see and delete what recall says (docs/roadmap.md, line 29). A hand edit costs no model call and rewrites nothing else. My judgement."
+    predicted_answer: a
+    predicted_outcome: "One command prints a revision, and the command that adds a revision also takes a file. A revision from a file names a person as its maker. The kernel does not check the content."
+    answer:
+      choice: a
+      text: "A. But it should create a new revision. Maybe we should add a \"loom\" command to open an editor, the default editor of choice like vscode or vim. When saved loom will save a new revision. Question: Do we want git commit style comments to revisions? It could be useful to add the WHY the artifact was edited."
+      by: owner
+      rule: null
+      at: 2026-11-28T17:19:01Z
+    thoughts: "The owner adds an edit command in the style of git: it opens the newest revision in the person's editor and saves a change as a new revision. He also asks for a message on a revision. The message has a use beyond the log: without it, the next distiller run sees a lesson gone and its records still there, and writes the lesson again."
+    leads_to: none
+    observed: null
+  - id: q14
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: q11
+    replaces: null
+    asked: 2026-11-28T17:19:01Z
+    question: "Does the distiller read the conversations in every run?"
+    options:
+      a: "No. It is allowed to, through its tools, and it decides in each run how deep it reads"
+      b: "Yes, for every lesson"
+    recommended: a
+    reason: "A run records about half a million tokens, so reading deep by default costs much and adds little for a plain complaint."
+    predicted_answer: null
+    predicted_outcome: "The tools for conversations exist, and no check requires a call to them."
+    answer:
+      choice: a
+      text: "What i meant is that the destillation workflow should be ALLOWED to go deep but it does not allways have to do that."
+      by: owner
+      rule: null
+      at: 2026-11-28T17:19:01Z
+    thoughts: "The owner stated it as a correction of how q11 was read, before the entry was written."
+    leads_to: none
+    observed: null
+  - id: c8
+    phase: explore
+    scope: product
+    kind: choice
+    status: replaced
+    opened_by: q12
+    replaces: null
+    asked: 2026-11-28T17:19:01Z
+    question: "Does a revision carry a message that says why it was made?"
+    options:
+      a: "Yes. A revision that a person makes by hand needs a message. A revision from a run may have one"
+      b: "Yes, and it is optional everywhere"
+      c: "No message"
+    recommended: a
+    reason: "The owner raised it. The distiller reads the list of revisions with their messages, so a message is how it learns that a person removed a lesson and why. The feedback system has the same rule: to disagree takes a reason (docs/research/loom-v1/feedback.md, line 52). My judgement on which case needs it."
+    predicted_outcome: "The revisions table has a message column. The edit command and the add command with a file refuse an empty message. The folder that the distiller reads holds each revision's message and maker."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T17:19:01Z
+    thoughts: "Stated to the owner for correction."
+    leads_to: none
+    observed: null
+  - id: c9
+    phase: explore
+    scope: program-design
+    kind: choice
+    status: replaced
+    opened_by: q12
+    replaces: null
+    asked: 2026-11-28T17:19:01Z
+    question: "How does the edit command work?"
+    options:
+      a: "It writes the newest revision to a temporary file, starts the editor named in VISUAL, else EDITOR, and waits. A changed file becomes a new revision. An unchanged file adds none. The add command keeps a file form for scripts and tests"
+    recommended: a
+    reason: "It is how git and kubectl do it, and a test sets EDITOR to a script. An editor that returns at once, such as VS Code with no wait flag, changes nothing, and the command says so."
+    predicted_outcome: "A test with EDITOR set to a script adds one revision, and a test with an editor that changes nothing adds none."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T17:19:01Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: q13
+    phase: explore
+    scope: flow
+    kind: question
+    status: settled
+    opened_by: q4
+    replaces: null
+    asked: 2026-11-28T17:19:01Z
+    question: "Is this one change, two or three?"
+    options:
+      a: "Two. First project artifacts with revisions, the slot flag, and the research workflow that reads recall. Then the distillation workflow with the folder that it reads"
+      b: "One change"
+      c: "Three. As a, and the tools that read conversations come in a third change"
+    recommended: a
+    reason: "The first part has no model step and stands alone: a recall file that a person wrote changes the next report. It is about five slices. The second is about seven. One change of twelve slices is larger than any so far. The owner fixed four changes for milestone 2, and this makes five. My judgement."
+    predicted_answer: a
+    predicted_outcome: "Two change folders. The first has no step that calls a model, and its tests need no stub of the distiller."
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-28T17:22:41Z
+    thoughts: "A plain letter. The first change is add-project-artifacts and the second keeps the name add-recall. This ledger holds the decisions of both. The seams of the second change, and the prototype for a folder argument, belong to the second change."
+    leads_to: none
+    observed: null
+  - id: q15
+    phase: explore
+    scope: program-design
+    kind: question
+    status: settled
+    opened_by: q12
+    replaces: c9
+    asked: 2026-11-28T17:22:41Z
+    question: "Which editor does the edit command start?"
+    options:
+      a: "The one named in EDITOR, and no other variable. The command waits for it. A changed file becomes a new revision, and an unchanged file adds none"
+      b: "The one named in VISUAL, else in EDITOR"
+    recommended: b
+    reason: "c9 took the order that git uses."
+    predicted_answer: null
+    predicted_outcome: "The command reads one variable. With EDITOR unset it fails and names the variable."
+    answer:
+      choice: a
+      text: "Lets only allow EDITOR and not VISUAL like vscode then. unecessary complexity."
+      by: owner
+      rule: null
+      at: 2026-11-28T17:22:41Z
+    thoughts: "The owner cut the second variable after reading that an editor has to block. The rest of c9 stands."
+    leads_to: none
+    observed: null
+  - id: q16
+    phase: explore
+    scope: program-design
+    kind: question
+    status: settled
+    opened_by: q13
+    replaces: null
+    asked: 2026-11-28T17:22:41Z
+    question: "Test seam of the kernel part of add-project-artifacts: where do the tests of the artifact commands, the slot flag and the slot list of the topology go?"
+    options:
+      a: "At the two entries that the last two changes used. The commands through run(ctx, args, out) on a real SQLite file and a real artifact folder, with a fake runner that records the bundle. The slot list through ParseTopology with JSON samples"
+      b: "As a, and one more test on a real Dagger engine with the stub workflow, which shows that a step receives the slot"
+    recommended: a
+    reason: "The bundle already reaches a step as one JSON file, and the existing test with the stub on a real engine covers that call (internal/kernel/integration_test.go, line 26). A new field in that file changes no call. The owner asked for few tests and for kernel tests of the kernel's own interfaces only."
+    predicted_answer: a
+    predicted_outcome: "Every new kernel test runs with no Dagger engine. The edit command is tested with EDITOR set to a script."
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-28T17:26:29Z
+    thoughts: "The owner first asked whether a is a unit test with a fake engine. It is a test of the fast tier: the command code, the SQLite file and the artifact folder are real, and only the runner is a stand-in. The gap that a leaves is a field name that the kernel and a module spell differently."
+    leads_to: none
+    observed: null
+  - id: q17
+    phase: explore
+    scope: program-design
+    kind: question
+    status: settled
+    opened_by: q13
+    replaces: null
+    asked: 2026-11-28T17:26:50Z
+    question: "Test seam of the workflow part of add-project-artifacts: where do the tests go for the roles that read lessons, and for the slot that the research and the stub workflow declare?"
+    options:
+      a: "In the module's own Python tests. The prompt code is called as plain functions with one sample bundle file, and a kernel test checks that the kernel writes the same shape"
+      b: "As a, and one case in the existing tests that load the real modules on a local Dagger engine. It shows that both workflows declare the slot, as the last change tested the declared methods"
+    recommended: b
+    reason: "The topology of the research module is a constant in a file that imports Dagger, so the module's plain Python tests cannot read it (modules/research/src/research/__init__.py, line 145). The spec will say that both workflows declare the slot, and a scenario needs a test. The last change tested what the workflows declare in the same way."
+    predicted_answer: b
+    predicted_outcome: "The Python tests show that a prompt holds each lesson's text and no other field, and that an empty slot leaves the prompt as it is today. One integration test starts a run of each real workflow with the slot flag."
+    answer:
+      choice: b
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-28T17:30:04Z
+    thoughts: "A plain letter. The owner takes the one engine case where the spec needs it."
+    leads_to: none
+    observed: null
+  - id: q18
+    phase: explore
+    scope: flow
+    kind: question
+    status: settled
+    opened_by: q13
+    replaces: null
+    asked: 2026-11-28T17:30:04Z
+    question: "Which records of these decisions are written now, in docs/adr/?"
+    options:
+      a: "Two decision records. 0011 says that what a slot receives is a project artifact with revisions. 0012 says that recall is distilled by a workflow, on command, into lessons"
+      b: "Only 0011 now. 0012 is written when the second change is explored"
+      c: "As a, and a new GLOSSARY.md with the four new terms, slot, project artifact, revision and lesson"
+    recommended: a
+    reason: "Both decisions are hard to reverse and came from a real choice between options: the first fixes a table of the store and three commands, the second departs from the roadmap's daily condensing. The repo writes a decision record in explore (AGENTS.md, Decision records). The reasons live only in this conversation and the ledger. The repo has no glossary file, and the records and the specs define the terms."
+    predicted_answer: a
+    predicted_outcome: "Two new files in docs/adr/, uncommitted. The first commit of the build of add-project-artifacts carries them."
+    answer:
+      choice: c
+      text: "C. The second explore session can always change it"
+      by: owner
+      rule: null
+      at: 2026-11-28T17:36:18Z
+    thoughts: "The prediction was a. The owner wants the words in one place as well, and takes 0012 as a record that the explore of add-recall can change. Written: docs/adr/0011, docs/adr/0012 and GLOSSARY.md, the first glossary of the repo."
+    leads_to: adr
+    observed: null
+  - id: q19
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-11-28T17:45:04Z
+    question: "What does the owner want noted for later, beyond the two changes?"
+    options:
+      a: "Three things. Feedback records that an agent writes at any step, with what happened and why. A second version of recall that gathers from several project artifacts and presents a part to each role. A slow loop as an optimization workflow in Loom, with no full Lab"
+    recommended: a
+    reason: "The owner stated them as final thoughts and asked for a note."
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: a
+      text: "Feedback can be produced by a user or agent, on any step in the workflow. We need the feedback very raw, meaning an agent produces a feedback item that details what happened and why. This is where the SIM architecture comes in. The recall system needs to be able to gather data from different artifacts and present it to different roles in the workflow. But this is probably a V2 of the recall system, please note it down. The slow feedback loop: we can still use loom with a custom optimization workflow that is allowed to make changes to any part of said workflow. We don't need the full LAB system. There is a middleground."
+      by: owner
+      rule: null
+      at: 2026-11-28T17:45:04Z
+    thoughts: "Shortened from the owner's message. Written down in docs/research/loom-v1/feedback-architecture.md, under Noted for later. Neither scoped change moves. The agent's condition on the slow loop, a prediction and a count for each change, is not confirmed."
+    leads_to: none
+    observed: null
+  - id: c10
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q4
+    replaces: null
+    asked: 2026-11-28T18:01:19Z
+    question: "Which names does a slot or a project artifact take?"
+    options:
+      a: "Lowercase letters, digits and hyphens, a letter or a digit first, at most 64 characters"
+      b: "Any text with no space"
+    recommended: a
+    reason: "The flag uses = and @ as separators, so both stay out of a name. My judgement."
+    predicted_outcome: "ParseTopology and the add command refuse a name with an upper-case letter or a space."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:01:19Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c11
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: replaced
+    opened_by: c6
+    replaces: null
+    asked: 2026-11-28T18:01:19Z
+    question: "How does the topology declare the slots?"
+    options:
+      a: "An object at the top level that maps each slot name to a description"
+      b: "A list of names with no description"
+    recommended: a
+    reason: "The feedback block declares a scope the same way, and an empty description is refused there (openspec/specs/feedback-fields/spec.md). A description tells a person what to put in the slot."
+    predicted_outcome: "A topology with a slot that has an empty description is refused."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:01:19Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c12
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: replaced
+    opened_by: q7
+    replaces: null
+    asked: 2026-11-28T18:01:19Z
+    question: "Which commands does a person use for project artifacts?"
+    options:
+      a: "One command group, loom artifact, with add, edit, show and list. The add command takes --from with a run, or --file with a path, and never both"
+      b: "Separate commands at the top level"
+    recommended: a
+    reason: "The feedback commands are one group too (cmd/loom/main.go, usage). The owner saw add with --from, and edit, in the explore."
+    predicted_outcome: "The usage text lists the four commands under loom artifact."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:01:19Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c13
+    phase: propose
+    scope: product
+    kind: choice
+    status: replaced
+    opened_by: q4
+    replaces: null
+    asked: 2026-11-28T18:01:19Z
+    question: "How is the first revision of a new name made?"
+    options:
+      a: "The first add under a new name makes the project artifact. Edit needs one that exists"
+      b: "A create command makes an empty project artifact first"
+    recommended: a
+    reason: "A revision is never empty, so an empty project artifact has nothing to show. It is one command less. My judgement."
+    predicted_outcome: "No create command exists. An edit of an unknown name fails and starts no editor."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:01:19Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c14
+    phase: propose
+    scope: product
+    kind: choice
+    status: replaced
+    opened_by: q7
+    replaces: null
+    asked: 2026-11-28T18:01:19Z
+    question: "Which runs can give a revision?"
+    options:
+      a: "Only a delivered run. The artifact flag is needed when the run delivered more than one artifact"
+      b: "Any run that has the artifact"
+    recommended: a
+    reason: "ADR 0011, point 6, says an artifact of a delivered run. A run that still waits at a gate can be sent back and write the artifact again."
+    predicted_outcome: "The add command refuses a run that waits at a gate, and stores no revision."
+    answer:
+      choice: a
+      text: null
+      by: rule
+      rule: docs/adr/0011-what-a-slot-receives-is-a-project-artifact-with-revisions.md
+      at: 2026-11-28T18:01:19Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c15
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: replaced
+    opened_by: c6
+    replaces: null
+    asked: 2026-11-28T18:01:19Z
+    question: "What can the content of a revision be?"
+    options:
+      a: "Text in UTF-8 that is not empty"
+      b: "Any bytes"
+    recommended: a
+    reason: "The bundle is JSON and carries the content as a string (internal/kernel/sqlite.go, bundle). My judgement."
+    predicted_outcome: "The add command refuses a file that is not valid UTF-8, and an empty file."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:01:19Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c16
+    phase: propose
+    scope: product
+    kind: choice
+    status: replaced
+    opened_by: c3
+    replaces: null
+    asked: 2026-11-28T18:01:19Z
+    question: "What happens when new content equals an earlier revision?"
+    options:
+      a: "Add always adds a revision. Edit adds none when the content is unchanged"
+      b: "Both refuse content that equals the newest revision"
+    recommended: a
+    reason: "To go back is to add older content again (c3), so add has to take equal content. An edit that changed nothing has nothing to record."
+    predicted_outcome: "Adding the content of revision 1 again gives a new number with the digest of revision 1."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:01:19Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c17
+    phase: propose
+    scope: program-design
+    kind: choice
+    status: replaced
+    opened_by: q15
+    replaces: null
+    asked: 2026-11-28T18:01:19Z
+    question: "How does the edit command run the editor?"
+    options:
+      a: "It writes a temporary file, starts the value of EDITOR with the file as its last argument, and waits. The value can hold arguments. A failed editor adds nothing. The message is checked before the editor starts"
+      b: "The message is asked for after the editor closes"
+    recommended: a
+    reason: "A person who uses VS Code sets EDITOR to a program with a wait flag, so the value has to take an argument. A message that is checked first costs no lost edit. My judgement."
+    predicted_outcome: "A test with EDITOR set to a script and one argument adds a revision. A test with no message starts no editor."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:01:19Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c18
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q6
+    replaces: null
+    asked: 2026-11-28T18:01:19Z
+    question: "What is the form of the start flag?"
+    options:
+      a: "--slot <slot>=<project artifact>, with @<revision> or with none, once for each slot, before or after the question"
+      b: "One flag for each slot name, such as --recall"
+    recommended: a
+    reason: "The kernel names no slot (principle 7), so a flag cannot be named after one. The answer command takes its flags after the positional arguments too (cmd/loom/main.go, answer)."
+    predicted_outcome: "loom start with the flag before the question, and with the flag after it, both create a run with the slot filled."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:01:19Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c19
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: c4
+    replaces: null
+    asked: 2026-11-28T18:01:19Z
+    question: "Where does a run record what each slot held?"
+    options:
+      a: "In the run start record of the journal, in the transaction that creates the run. No new journal event"
+      b: "A new journal event for each bound slot"
+    recommended: a
+    reason: "The run start record already holds the input and the topology of the run (internal/kernel/sqlite.go, CreateRun), and principle 4 asks for one transaction."
+    predicted_outcome: "The journal of a run with a filled slot has the same events as before, and its first record names the slot."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:01:19Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c20
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: c6
+    replaces: null
+    asked: 2026-11-28T18:01:19Z
+    question: "What does the bundle hold for a filled slot?"
+    options:
+      a: "A slots field by slot name, each with artifact, revision, digest and content. No field when no slot is filled"
+      b: "Only the content, under the slot name"
+    recommended: a
+    reason: "A role can then say which revision it read. The bundle of a run with no slot stays as it is, so no existing test changes. My judgement."
+    predicted_outcome: "The bundle of a run that is started with no flag has no slots field."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:01:19Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c21
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q9
+    replaces: null
+    asked: 2026-11-28T18:01:19Z
+    question: "Which part of the lesson format does a reading role need?"
+    options:
+      a: "A JSON object with a list lessons. A reader uses the field text of each lesson and ignores every other field"
+      b: "A plain text file with one lesson on each line"
+    recommended: a
+    reason: "ADR 0012, points 4 and 5: a recall artifact is a list of lessons, and the roles read only the texts. The other fields belong to add-recall."
+    predicted_outcome: "A lessons file with extra fields in a lesson gives the same prompt as one with the texts only."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:01:19Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c22
+    phase: propose
+    scope: product
+    kind: choice
+    status: settled
+    opened_by: c6
+    replaces: null
+    asked: 2026-11-28T18:01:19Z
+    question: "Which roles of the deep-research workflow read the lessons?"
+    options:
+      a: "All three roles, scope, research and write, read every lesson text, in one section of the prompt"
+      b: "Each role reads the lessons of its own scopes"
+      c: "Only the write role reads them"
+    recommended: a
+    reason: "A part for each role is version 2 of recall, in the owner's words (docs/research/loom-v1/feedback-architecture.md, Noted for later). With every role reading every text, no lesson is lost to a wrong mapping. No source says which is better, so this is an assumption that the experiment of milestone 2 settles."
+    predicted_outcome: "A test builds the prompt of each of the three roles from one bundle and finds both lesson texts in each."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:01:19Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c23
+    phase: propose
+    scope: product
+    kind: choice
+    status: settled
+    opened_by: c6
+    replaces: null
+    asked: 2026-11-28T18:01:19Z
+    question: "What does a role do with content that it cannot read?"
+    options:
+      a: "Building the prompt fails with an error that names the slot. The launch fails by the kernel's existing rule, and no model is called"
+      b: "The role goes on with no lessons"
+    recommended: a
+    reason: "A run that drops its lessons in silence looks like a run with lessons. ADR 0003 already says what a failed launch does."
+    predicted_outcome: "A test of the prompt code gets an error that names the slot recall for content that is not JSON."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:01:19Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c24
+    phase: propose
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: q16
+    replaces: null
+    asked: 2026-11-28T18:01:19Z
+    question: "What does the stub workflow do with the slot?"
+    options:
+      a: "It declares the slot and makes no use of the content"
+      b: "It writes the lesson texts into its output"
+    recommended: a
+    reason: "The owner chose no engine test of a step that receives a slot (q16), so nothing reads such an output."
+    predicted_outcome: "The steps of the stub workflow do not change."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:01:19Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c25
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: replaced
+    opened_by: q4
+    replaces: null
+    asked: 2026-11-28T18:01:19Z
+    question: "How does the store get the table of revisions, and who is the maker of a hand revision?"
+    options:
+      a: "One table, created when the store is opened. A hand revision has the maker person, with no name"
+      b: "A migration step with a schema version, and a name for each person"
+    recommended: a
+    reason: "The schema creates each table when it does not exist (internal/kernel/sqlite.go, schema), and the feedback table came the same way. A feedback record from the command line names its author as a person with no name (cmd/loom/feedback.go). Loom has one user."
+    predicted_outcome: "A store file from before this change opens, and loom artifact list says that there is none."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:01:19Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c26
+    phase: propose
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: q17
+    replaces: null
+    asked: 2026-11-28T18:01:19Z
+    question: "Where does the sample bundle file live?"
+    options:
+      a: "One file in cmd/loom/testdata/, checked by a kernel test and read by the Python tests of modules/research"
+      b: "A copy in each test folder"
+    recommended: a
+    reason: "The owner agreed to one sample bundle file that a kernel test also checks (q17). The test file patterns of openspec/config.yaml cover cmd/**/testdata/**."
+    predicted_outcome: "A change of a field name in the kernel fails the kernel test, and the same file drives the Python tests."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:01:19Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c27
+    phase: propose
+    scope: flow
+    kind: choice
+    status: settled
+    opened_by: q13
+    replaces: null
+    asked: 2026-11-28T18:01:19Z
+    question: "Which docs does this change carry?"
+    options:
+      a: "The roadmap sentence on recall, the count of changes in the architecture note, and a README section"
+      b: "The roadmap waits for add-recall"
+    recommended: a
+    reason: "ADR 0012 says that the roadmap's sentence changes. Until it does, the roadmap contradicts two decision records."
+    predicted_outcome: "docs/roadmap.md holds no rebuild that happens at most daily."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:01:19Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: q20
+    phase: propose
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: q7
+    replaces: q7
+    asked: "2026-11-28T18:16:13Z"
+    question: "Who adds a revision of an artifact?"
+    options:
+      a: "A run. A role writes an artifact through a tool, a run can write the same artifact several times, and each write is a revision. No loom command adds a revision on the side"
+      b: "A person, with a separate command after the run is delivered (the answer to q7)"
+    recommended: b
+    reason: "The answer to q7 stood when the plan was written."
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: a
+      text: "I don't understand this. I thought we added recall artifacts when we start a run. Creation of artifacts are done through a Dagger tool exposed to the Role that is tasked with writing said artifact. Multiple artifacts can be produced by the workflow run. A run can edit the same artifact multiple times, this is the reason we have a revision system. For example, a run can produce a plan and each round of comments informs the workflow on how to update the plan and produce a new revision to review. The system is GENERIC and adaptable. We don't need a \"loom\" command to add artifacts on the side yet. YAGNI principles"
+      by: owner
+      rule: null
+      at: "2026-11-28T18:16:13Z"
+    thoughts: "A comment at the plan gate. It replaces the answer to q7 and the agent's choice c2: revisions are for every artifact that a run writes, not only for what a slot receives. The agent read the owner's words on revisions too narrowly in the explore."
+    leads_to: none
+    observed: null
+  - id: q21
+    phase: propose
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: q20
+    replaces: c8
+    asked: "2026-11-28T18:16:13Z"
+    question: "Which revisions carry a message that says why?"
+    options:
+      a: "Every revision, also one that an agent or a workflow makes"
+      b: "A revision made by hand needs one, and a revision from a run takes one and does not need it (the choice c8)"
+    recommended: b
+    reason: "The choice c8 stood when the plan was written."
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: a
+      text: "This is false. All revisions should get a why comment, even when made by an agent/workflow."
+      by: owner
+      rule: null
+      at: "2026-11-28T18:16:13Z"
+    thoughts: "A comment at the plan gate. Each artifact that a step returns then needs a why. That is a new required field of the envelope, which is a public contract, so the change is breaking."
+    leads_to: none
+    observed: null
+  - id: q22
+    phase: propose
+    scope: product
+    kind: question
+    status: settled
+    opened_by: q20
+    replaces: null
+    asked: "2026-11-28T18:16:13Z"
+    question: "Does the edit command for a person stay in this change?"
+    options:
+      a: "No. No loom command writes a revision. A person corrects a lesson with feedback, and the workflow writes the next revision. Commands that only show revisions stay"
+      b: "Yes. loom artifact edit stays as the one way for a person to write a revision, with its why. The add command goes"
+    recommended: a
+    reason: "The owner wrote at the plan gate that no command adds a revision on the side yet. The edit command does that too. The owner's own example covers a person's correction: each round of comments leads to a new revision by the workflow. This reverses the answers to q12 and q15, so it is asked."
+    predicted_answer: a
+    predicted_outcome: "The change has no command that writes a revision, and no code that reads EDITOR. One command lists the revisions of an artifact and one prints a revision."
+    answer:
+      choice: b
+      text: "B. I want to keep the edit command but my comment was meant to clarify the line \"A person adds a revision with a command. loom artifact add takes an artifact of a delivered run, or a file. No run adds a revision by itself.\" We attach a recall artifact when we start a run. And workflows produce multiple artifacts of various kinds."
+      by: owner
+      rule: null
+      at: "2026-11-28T18:33:22Z"
+    thoughts: "The prediction was a. The edit command stays, with EDITOR only (q15) and a why. The add command goes. The owner did not confirm or correct the four points that the agent drew from the gate comments: write through a slot, a required why in the envelope, newest from a delivered run, and no writer of recall before add-recall. They are asked or stated as assumptions when the plan is rewritten."
+    leads_to: none
+    observed: null
+  - id: c28
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q20
+    replaces: null
+    asked: 2026-11-28T18:45:17Z
+    question: "How is a run's own artifact named in the project?"
+    options:
+      a: "As <run>/<name>. Inside its run it keeps its short name. A project artifact has a plain name with no slash"
+      b: "One flat list of names, in which two runs that write plan.md write one artifact"
+    recommended: a
+    reason: "Two runs that write plan.md write two plans. The run id makes the name unique, and a name with no slash can never be one. My judgement."
+    predicted_outcome: "loom artifact list <run>/plan.md shows the revisions of one run's plan, and a second run has a list of its own."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:45:17Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c29
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q20
+    replaces: c11
+    asked: 2026-11-28T18:45:17Z
+    question: "How does the topology declare the slots, and say that a slot is written?"
+    options:
+      a: "A slots object at the top level. It maps each slot name to an object with a description and an optional write"
+      b: "A slot name mapped to a description only, and a second list of written slots"
+    recommended: a
+    reason: "One entry holds all that is known of a slot. The kernel refuses a write through a slot that the author did not mark. My judgement."
+    predicted_outcome: "ParseTopology reads a slot with write and a slot without it, and refuses a slot with no description."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:45:17Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c30
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q21
+    replaces: null
+    asked: 2026-11-28T18:45:17Z
+    question: "How does a step give the why of an artifact, and name a slot?"
+    options:
+      a: "Two fields on each artifact of the envelope: a required why, and an optional slot. An envelope that breaks either rule is no valid envelope, so the launch fails"
+      b: "A why that the kernel writes itself when the step gives none"
+    recommended: a
+    reason: "The owner asked for a why on every revision, also from a workflow (q21). A why that the kernel makes up says nothing. The envelope is a public contract, so this is breaking, and the plan marks it for the owner as not confirmed."
+    predicted_outcome: "A step that returns an artifact with no why ends as invalid after its second launch, and the reason names the field."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:45:17Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c31
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q20
+    replaces: c16
+    asked: 2026-11-28T18:45:17Z
+    question: "When does a returned artifact add a revision?"
+    options:
+      a: "Always. Each artifact of a valid envelope adds one revision in the transaction of the step's end record, also when its content equals an earlier one"
+      b: "Only when the content differs from the newest revision"
+    recommended: a
+    reason: "A write with a new why is an event of its own, and a count of writes that skips some is hard to read. The file is stored once under its digest. My judgement."
+    predicted_outcome: "A step that returns plan.md twice with the same content gives two revisions with one digest."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:45:17Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c32
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q20
+    replaces: null
+    asked: 2026-11-28T18:45:17Z
+    question: "How is an artifact found inside its run after this change?"
+    options:
+      a: "As today: by its short name in the run, and the newest delivery wins. The end record of a step still names its artifacts, now with the revision and the why"
+      b: "Through the table of revisions only"
+    recommended: a
+    reason: "Gates, review pages and feedback records use the short name today. Keeping that leaves every existing requirement true. My judgement."
+    predicted_outcome: "The change has no MODIFIED delta, and the existing tests of gates and feedback pass unchanged."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:45:17Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c33
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q20
+    replaces: c25
+    asked: 2026-11-28T18:45:17Z
+    question: "How does the store hold the revisions?"
+    options:
+      a: "One new table for the revisions of every artifact, created when the store is opened. An artifact of a run that ended before this change has no row. The maker of a hand revision is person"
+      b: "A table for project artifacts only, and the journal for a run's own artifacts"
+    recommended: a
+    reason: "One list by name serves both kinds, which is what generic means here. The journal stays the record of what a step delivered. My judgement."
+    predicted_outcome: "No statement of the kernel updates or deletes a row of the table, and a store of an earlier version opens with no migration."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:45:17Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c34
+    phase: propose
+    scope: product
+    kind: choice
+    status: settled
+    opened_by: q22
+    replaces: c12
+    asked: 2026-11-28T18:45:17Z
+    question: "Which commands does a person use for artifacts?"
+    options:
+      a: "loom artifact edit <name> -m <why>, loom artifact show <name>[@<revision>] and loom artifact list [<name>]. No command adds a revision from a run or from a file"
+    recommended: a
+    reason: "The owner removed the add command (q20) and kept the edit command (q22). Show and list only read."
+    predicted_outcome: "The usage text names three artifact commands, and none takes --from or --file."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:45:17Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c35
+    phase: propose
+    scope: product
+    kind: choice
+    status: settled
+    opened_by: q22
+    replaces: c17
+    asked: 2026-11-28T18:45:17Z
+    question: "How does the edit command work, and how is a first revision made?"
+    options:
+      a: "It takes a project artifact only. It opens the newest revision that counts, or an empty file for a new name, in the editor of EDITOR, and waits. Changed content that is not empty is the next revision. An unchanged file, an empty file and a failed editor add nothing"
+      b: "A separate command that creates an empty project artifact first"
+    recommended: a
+    reason: "With no add command, the edit command is the one way for a person to start a project artifact. A run writes its own artifacts, so the command refuses one. This also replaces c13. My judgement."
+    predicted_outcome: "A test with EDITOR set to a script makes revision 1 of a new name, and the name of a run's own artifact is refused before an editor starts."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:45:17Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c36
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q20
+    replaces: c15
+    asked: 2026-11-28T18:45:17Z
+    question: "What can the content of a revision be?"
+    options:
+      a: "For a step's artifact, the string of the envelope, as today. For a revision by hand, text in UTF-8 that is not empty"
+    recommended: a
+    reason: "Every artifact of a step is a revision now, and the envelope already carries its content as a string. My judgement."
+    predicted_outcome: "A source file of the research step becomes a revision with no new check of its content."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:45:17Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c37
+    phase: propose
+    scope: product
+    kind: choice
+    status: settled
+    opened_by: q20
+    replaces: c14
+    asked: 2026-11-28T18:45:17Z
+    question: "Which revision does a name with no revision mean?"
+    options:
+      a: "The newest revision that counts: one that a person made, or one that a delivered run wrote. A revision of a run that has not ended is bound only by its number"
+      b: "The newest revision of the list, whoever made it"
+    recommended: a
+    reason: "The owner decided earlier that the project owner approves each change of recall (docs/research/loom-v1/feedback.md, line 3). With b, a draft that waits at a gate reaches other runs. The plan marks this for the owner as not confirmed."
+    predicted_outcome: "A run that is started while the writing run waits at a gate binds the revision before the draft."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:45:17Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c38
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q20
+    replaces: null
+    asked: 2026-11-28T18:45:17Z
+    question: "How does a run write a project artifact?"
+    options:
+      a: "Through a slot. The run is attached at its start with the same flag as a reading run. An artifact of the envelope that names a slot with write adds the next revision of the bound project artifact. A slot with write can be bound to a name with no revision yet"
+      b: "A second start flag that names the project artifact that the run writes"
+    recommended: a
+    reason: "One flag and one concept serve reading and writing, and the later distiller reads its earlier revision through the slot that it writes. The owner removed the command on the side and has not said how a run reaches a project artifact, so the plan marks this as not confirmed."
+    predicted_outcome: "A step that returns an artifact for a bound slot with write adds revision 3 of a project artifact with two revisions."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:45:17Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c39
+    phase: propose
+    scope: product
+    kind: choice
+    status: settled
+    opened_by: q13
+    replaces: null
+    asked: 2026-11-28T18:45:17Z
+    question: "Which workflow writes through a slot in this change?"
+    options:
+      a: "None. Only the stand-in for Dagger of the command tests does. add-recall brings the first workflow that does"
+      b: "The stub workflow gets a written slot"
+    recommended: a
+    reason: "The stub workflow stands in for deep research, which only reads. A written slot in it has no use outside the tests. My judgement."
+    predicted_outcome: "No module of this repo declares a slot with write after this change."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:45:17Z
+    thoughts: null
+    leads_to: none
+    observed: null
+  - id: c40
+    phase: propose
+    scope: product
+    kind: choice
+    status: settled
+    opened_by: q21
+    replaces: null
+    asked: 2026-11-28T18:45:17Z
+    question: "Where does the why of the stub and the deep-research workflow come from?"
+    options:
+      a: "From the code of each step: a fixed sentence in the stub, and in deep research the occasion of the write, such as the first plan, a plan revised after the gate answer with its comment, the query that returned a source, and the count of findings behind the report"
+      b: "From the model, as a new part of each reply"
+    recommended: a
+    reason: "The owner asked for a why on every revision. A why from code needs no new prompt, no new check of a reply and no model run to test. A workflow whose role decides the why can come later. My judgement."
+    predicted_outcome: "The Python tests of modules/research show a why on each artifact, and the prompts of the roles do not change."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T18:45:17Z
+    thoughts: null
+    leads_to: none
+    observed: null

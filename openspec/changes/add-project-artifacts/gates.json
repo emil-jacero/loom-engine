@@ -1,0 +1,23 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "assumption",
+      "contract"
+    ],
+    "reason": "The plan rests on choices that no answer of the owner settled, three of them flagged first in design.md: the write through a slot, the required why in the envelope, and the meaning of newest. It adds commands, a start flag, a topology block, a store table and a bundle field, and it breaks the envelope.",
+    "result": "approve",
+    "comments": [
+      {
+        "comment": "I don't understand this. I thought we added recall artifacts when we start a run. Creation of artifacts are done through a Dagger tool exposed to the Role that is tasked with writing said artifact. Multiple artifacts can be produced by the workflow run. A run can edit the same artifact multiple times, this is the reason we have a revision system. The system is GENERIC and adaptable. We don't need a \"loom\" command to add artifacts on the side yet. YAGNI principles",
+        "change": "The plan was rewritten: every artifact that a step returns is a revision, a step writes the next revision of a project artifact through a bound slot, and loom artifact add is removed. loom artifact edit stays, by the owner's answer to the question that the comment opened. The capability project-artifacts became artifact-revisions, and ADR 0011 and the glossary were rewritten."
+      },
+      {
+        "comment": "This is false. All revisions should get a why comment, even when made by an agent/workflow.",
+        "change": "Each artifact in the envelope needs a why, and the proposal marks the change as BREAKING. The research and stub workflows give a why from their step code."
+      }
+    ],
+    "datetime": "2026-11-28T18:48:26Z"
+  }
+}
