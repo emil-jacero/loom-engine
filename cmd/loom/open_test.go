@@ -393,6 +393,66 @@ func TestOpenResultWithAWrongTokenIsNotSaved(t *testing.T) {
 	}
 }
 
+// Scenario: A second result is refused. The page hands in approve, then
+// feedback with a comment, both with its own token.
+func TestOpenSecondResultIsRefused(t *testing.T) {
+	w := newPageWorld(t, pageMethods, posts(result("approve", ""),
+		result("feedback", "a late remark", pageComment("report.md", "gamma three", "too late"))))
+	openSucceeds(t, w.run)
+
+	sent := w.posts(t)
+	if len(sent) != 2 {
+		t.Fatalf("the fake page sent %d results, want 2: %+v", len(sent), sent)
+	}
+	if sent[1].Status != 409 {
+		t.Errorf("the listener answered the second result with %d (%s), want 409", sent[1].Status, sent[1].Error)
+	}
+	w.noLongerWaits(t)
+	list := loom(t, "feedback", "list", w.run)
+	answer := answerLines(list)
+	if len(answer) != 1 {
+		t.Fatalf("the list has %d records of kind answer, want 1:\n%s", len(answer), list)
+	}
+	mustContain(t, "the answer record", answer[0], "gate review", "approve")
+	if comments := commentLines(list); len(comments) != 0 {
+		t.Errorf("the second result saved %d comments, want none:\n%s", len(comments), list)
+	}
+}
+
+// Scenario: A body that is not JSON is refused. The page then hands in
+// approve.
+func TestOpenBodyThatIsNotJSONIsRefused(t *testing.T) {
+	w := newPageWorld(t, pageMethods, posts(`{"raw": "this is not JSON"}`, result("approve", "")))
+	openSucceeds(t, w.run)
+
+	sent := w.posts(t)
+	if len(sent) != 2 {
+		t.Fatalf("the fake page sent %d requests, want 2: %+v", len(sent), sent)
+	}
+	if sent[0].Status != 400 {
+		t.Errorf("the listener answered a body that is not JSON with %d (%s), want 400", sent[0].Status, sent[0].Error)
+	}
+	w.noLongerWaits(t)
+	mustContain(t, "the answer record", strings.Join(answerLines(loom(t, "feedback", "list", w.run)), "\n"), "gate review", "approve")
+}
+
+// Scenario: A request that is not a POST is refused. The page then hands
+// in approve.
+func TestOpenRequestThatIsNotAPostIsRefused(t *testing.T) {
+	w := newPageWorld(t, pageMethods, posts(`{"method": "GET"}`, result("approve", "")))
+	openSucceeds(t, w.run)
+
+	sent := w.posts(t)
+	if len(sent) != 2 {
+		t.Fatalf("the fake page sent %d requests, want 2: %+v", len(sent), sent)
+	}
+	if sent[0].Status != 405 {
+		t.Errorf("the listener answered a GET with %d (%s), want 405", sent[0].Status, sent[0].Error)
+	}
+	w.noLongerWaits(t)
+	mustContain(t, "the answer record", strings.Join(answerLines(loom(t, "feedback", "list", w.run)), "\n"), "gate review", "approve")
+}
+
 // Scenario: An unknown result is refused.
 func TestOpenUnknownResultIsRefused(t *testing.T) {
 	w := newPageWorld(t, pageMethods, posts(result("later", "")))

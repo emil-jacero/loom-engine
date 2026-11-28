@@ -109,6 +109,23 @@ func TestParseTopologyRefusesAPageWithTwoInputs(t *testing.T) {
 	refusesTopology(t, gateTopology(planGate(methods)), "one input")
 }
 
+// Scenario: A command method that names a module is refused.
+func TestParseTopologyRefusesACommandMethodThatNamesAModule(t *testing.T) {
+	refusesTopology(t, gateTopology(planGate(`[{"kind":"command","module":"plannotator"}]`)), "names no module")
+}
+
+// Scenario: A page input with no name is refused.
+func TestParseTopologyRefusesAPageInputWithNoName(t *testing.T) {
+	methods := `[{"kind":"annotate","module":"plannotator","function":"annotate","inputs":[""],"results":{"approve":"approve","feedback":"revise"}}]`
+	refusesTopology(t, gateTopology(planGate(methods)), "no name")
+}
+
+// Scenario: A page result with an unknown key is refused.
+func TestParseTopologyRefusesAPageResultWithAnUnknownKey(t *testing.T) {
+	methods := `[{"kind":"annotate","module":"plannotator","function":"annotate","inputs":["plan.md"],"results":{"approve":"approve","feedback":"revise","later":"revise"}}]`
+	refusesTopology(t, gateTopology(planGate(methods)), "later")
+}
+
 func TestParseTopologyRefusesAListOfMethodsOnAnAgentStep(t *testing.T) {
 	src := `{"name":"toy","steps":[{"id":"gather","kind":"agent","function":"f","methods":[{"kind":"command"}]}]}`
 	refusesTopology(t, []byte(src), "gather")

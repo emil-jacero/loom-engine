@@ -102,6 +102,11 @@ func (c pageCall) HostPort() string {
 type pagePost struct {
 	Token string          `json:"token,omitempty"`
 	Body  json.RawMessage `json:"body"`
+	// Raw, when set, is sent as the body as it is, with no token: a body
+	// that is not JSON. Method, when set, is the method of the request in
+	// place of POST.
+	Raw    string `json:"raw,omitempty"`
+	Method string `json:"method,omitempty"`
 }
 
 // postRecord is what the listener answered to one post, in page-posts.jsonl.
@@ -200,6 +205,9 @@ func fakePage(module, function string, args []string) int {
 }
 
 func post(call pageCall, p pagePost) postRecord {
+	if p.Raw != "" || p.Method != "" {
+		return send(call, p.Method, []byte(p.Raw))
+	}
 	var body map[string]any
 	if err := json.Unmarshal(p.Body, &body); err != nil {
 		return postRecord{Error: "the body of the post: " + err.Error()}
@@ -212,8 +220,21 @@ func post(call pageCall, p pagePost) postRecord {
 	if err != nil {
 		return postRecord{Error: err.Error()}
 	}
+	return send(call, http.MethodPost, data)
+}
+
+// send sends one request to the kernel's listener. An empty method is POST.
+func send(call pageCall, method string, data []byte) postRecord {
+	if method == "" {
+		method = http.MethodPost
+	}
+	req, err := http.NewRequest(method, "http://127.0.0.1:"+call.CallbackPort+"/result", bytes.NewReader(data))
+	if err != nil {
+		return postRecord{Error: err.Error()}
+	}
+	req.Header.Set("Content-Type", "application/json")
 	client := http.Client{Timeout: 30 * time.Second}
-	resp, err := client.Post("http://127.0.0.1:"+call.CallbackPort+"/result", "application/json", bytes.NewReader(data))
+	resp, err := client.Do(req)
 	if err != nil {
 		return postRecord{Error: err.Error()}
 	}
