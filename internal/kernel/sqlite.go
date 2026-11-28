@@ -56,6 +56,19 @@ CREATE TABLE IF NOT EXISTS feedback (
 	failed          TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS feedback_run ON feedback (run, seq);
+CREATE TABLE IF NOT EXISTS revisions (
+	seq        INTEGER PRIMARY KEY,
+	artifact   TEXT NOT NULL,
+	number     INTEGER NOT NULL,
+	digest     TEXT NOT NULL,
+	media_type TEXT NOT NULL,
+	maker      TEXT NOT NULL,
+	run        TEXT NOT NULL,
+	step       TEXT NOT NULL,
+	why        TEXT NOT NULL,
+	time       TEXT NOT NULL,
+	UNIQUE (artifact, number)
+);
 `
 
 const runColumns = `id, workflow, module, module_digest, topology, input, state, status, visits, launches`
@@ -73,7 +86,9 @@ var _ Store = (*SQLite)(nil)
 
 // OpenSQLite opens the store and creates its tables if they are missing. A
 // store that was made before the feedback table had the column failed gets
-// it, empty for every record that is there.
+// it, empty for every record that is there. A store that was made before
+// the table of revisions gets it, empty: an artifact of a run that ended
+// before then has no revision.
 func OpenSQLite(path string) (*SQLite, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -392,12 +407,60 @@ func (s *SQLite) Finish(r Run, rec Record, state string, status Status, visits m
 		if rec.Error != "" {
 			attrs["error"] = rec.Error
 		}
-		body := map[string]any{"output": rec.Output, "conversations": rec.Conversations, "artifacts": rec.Artifacts}
+		refs, err := addRevisions(tx, now, r, rec.Artifacts)
+		if err != nil {
+			return err
+		}
+		body := map[string]any{"output": rec.Output, "conversations": rec.Conversations, "artifacts": refs}
 		if err := record(tx, now, r.ID, EventStepEnd, r.State, attrs, body); err != nil {
 			return err
 		}
 		return move(tx, now, r.ID, state, status, string(v), Running, Ready)
 	})
+}
+
+// addRevisions adds one revision of the run's own artifact <run>/<name> for
+// each artifact of a step, in the transaction of the step's end record. It
+// returns the refs with their revision numbers, for the end record.
+func addRevisions(tx *sql.Tx, now string, r Run, arts []ArtifactRef) ([]ArtifactRef, error) {
+	refs := make([]ArtifactRef, 0, len(arts))
+	for _, a := range arts {
+		name := r.ID + "/" + a.Name
+		var last int
+		if err := tx.QueryRow(`SELECT COALESCE(MAX(number), 0) FROM revisions WHERE artifact = ?`, name).Scan(&last); err != nil {
+			return nil, err
+		}
+		a.Revision = last + 1
+		_, err := tx.Exec(`INSERT INTO revisions (artifact, number, digest, media_type, maker, run, step, why, time)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			name, a.Revision, a.Digest, a.MediaType, MakerRun, r.ID, r.State, a.Why, now)
+		if err != nil {
+			return nil, err
+		}
+		refs = append(refs, a)
+	}
+	return refs, nil
+}
+
+// Revisions returns the revisions of one artifact, oldest first. An artifact
+// with no revision returns none.
+func (s *SQLite) Revisions(artifact string) ([]Revision, error) {
+	rows, err := s.db.Query(`SELECT artifact, number, digest, media_type, maker, run, step, why, time
+		FROM revisions WHERE artifact = ? ORDER BY number`, artifact)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var revs []Revision
+	for rows.Next() {
+		var v Revision
+		err := rows.Scan(&v.Artifact, &v.Number, &v.Digest, &v.MediaType, &v.Maker, &v.Run, &v.Step, &v.Why, &v.Time)
+		if err != nil {
+			return nil, err
+		}
+		revs = append(revs, v)
+	}
+	return revs, rows.Err()
 }
 
 // Answer records a gate's answer from the command line, stores it as a

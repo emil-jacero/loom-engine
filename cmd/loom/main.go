@@ -1,5 +1,6 @@
 // Command loom starts runs, shows them, answers their gates on the command
-// line or on a page, and runs the kernel loop.
+// line or on a page, reads the revisions of artifacts, and runs the kernel
+// loop.
 package main
 
 import (
@@ -37,6 +38,10 @@ const usage = `usage:
   loom feedback import <run> <file>    store a file of records, all or none
   loom feedback fields <run>           list the fields the workflow declares
 ` + feedbackFlagsUsage + `
+  loom artifact show <name>[@<revision>]  print a revision of an artifact,
+                                       the newest by default
+  loom artifact list <name>            list the revisions of an artifact.
+                                       A run's own artifact is <run>/<name>
   loom serve [--drain] [--poll 1s] [--timeout 30m]
 
 environment:

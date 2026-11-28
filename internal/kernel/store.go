@@ -66,6 +66,24 @@ type Record struct {
 	Error         string
 }
 
+// MakerRun is the maker of a revision that a step of a run returned. The
+// other maker is a person.
+const MakerRun = "run"
+
+// Revision is one state of an artifact (ADR 0011). It never changes. A run's
+// own artifact is named <run>/<name>. The numbers of one artifact count from
+// 1 with no gap.
+type Revision struct {
+	Artifact  string
+	Number    int
+	Digest    string
+	MediaType string
+	Maker     string // MakerRun, or a person
+	Run, Step string // the maker, when it is a run
+	Why       string
+	Time      string // RFC 3339
+}
+
 // Entry is one row of the journal.
 type Entry struct {
 	Seq   int64
@@ -95,7 +113,8 @@ type Store interface {
 	Begin(run Run, bundle []byte) error
 	// Retry records why a launch failed and makes the run ready again.
 	Retry(run Run, reason string) error
-	// Finish writes the end record and moves the run to its next state.
+	// Finish writes the end record, adds a revision for each artifact of the
+	// step, and moves the run to its next state.
 	Finish(run Run, rec Record, state string, status Status, visits map[string]int) error
 	// Answer records a gate's answer and applies Next to it.
 	Answer(runID, answer, comment string, rows ...FeedbackRow) error

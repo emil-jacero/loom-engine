@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // Envelope is what every step returns. It has no Dagger-specific field, so
@@ -18,15 +19,21 @@ type Envelope struct {
 	Error         string            `json:"error"`
 }
 
-// Artifact is a file a step hands over, inline.
+// Artifact is a file a step hands over, inline. Each one adds a revision.
+// Why says why this revision was written, and it is required. Slot names the
+// slot that the artifact is written through. It is only carried for now: no
+// step writes through a slot yet.
 type Artifact struct {
 	Name      string `json:"name"`
 	MediaType string `json:"media_type"`
 	Content   string `json:"content"`
+	Why       string `json:"why"`
+	Slot      string `json:"slot,omitempty"`
 }
 
 // ParseEnvelope checks what a launch printed. An error means the launch
-// failed (ADR 0003). It is not an outcome.
+// failed (ADR 0003). It is not an outcome. An artifact with a why that is
+// empty or only spaces makes the envelope invalid.
 func ParseEnvelope(data []byte) (Envelope, error) {
 	var e Envelope
 	dec := json.NewDecoder(bytes.NewReader(data))
@@ -41,6 +48,11 @@ func ParseEnvelope(data []byte) (Envelope, error) {
 	}
 	if e.Outcome == Done && !hasValue(e.Output) {
 		return Envelope{}, errors.New("envelope: outcome done without an output")
+	}
+	for _, a := range e.Artifacts {
+		if strings.TrimSpace(a.Why) == "" {
+			return Envelope{}, fmt.Errorf("envelope: artifact %q has no why", a.Name)
+		}
 	}
 	return e, nil
 }

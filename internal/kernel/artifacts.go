@@ -15,11 +15,15 @@ type Artifacts struct {
 	Dir string
 }
 
-// ArtifactRef points from a journal record to a stored artifact.
+// ArtifactRef points from a journal record to a stored artifact. Revision
+// and Why name the revision that the artifact added. A record of a step
+// that ended before artifacts had revisions holds neither.
 type ArtifactRef struct {
 	Name      string `json:"name"`
 	MediaType string `json:"media_type"`
 	Digest    string `json:"digest"`
+	Revision  int    `json:"revision,omitempty"`
+	Why       string `json:"why,omitempty"`
 }
 
 // Put stores content under its digest and returns the digest. Storing the
@@ -63,6 +67,7 @@ func (a Artifacts) Put(content []byte) (string, error) {
 }
 
 // PutAll stores a step's artifacts and returns what the end record holds.
+// The store numbers each revision when it writes the end record.
 func (a Artifacts) PutAll(arts []Artifact) ([]ArtifactRef, error) {
 	refs := make([]ArtifactRef, 0, len(arts))
 	for _, art := range arts {
@@ -70,7 +75,7 @@ func (a Artifacts) PutAll(arts []Artifact) ([]ArtifactRef, error) {
 		if err != nil {
 			return nil, err
 		}
-		refs = append(refs, ArtifactRef{Name: art.Name, MediaType: art.MediaType, Digest: digest})
+		refs = append(refs, ArtifactRef{Name: art.Name, MediaType: art.MediaType, Digest: digest, Why: art.Why})
 	}
 	return refs, nil
 }
