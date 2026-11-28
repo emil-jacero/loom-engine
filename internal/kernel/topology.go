@@ -31,15 +31,82 @@ type Topology struct {
 	// ParseTopology checks it.
 	Slots Slots `json:"slots,omitempty"`
 
-	// Snapshot declares that the workflow reads a snapshot. It is optional.
-	// Compile-only stub of add-snapshots S1: ParseTopology does not read it.
-	Snapshot *Snapshot `json:"-"`
+	// Snapshot declares that the workflow reads a snapshot. It is optional,
+	// and nil means that the workflow reads none. ParseTopology checks it.
+	Snapshot *Snapshot `json:"snapshot,omitempty"`
 }
 
-// Snapshot is the optional block of a topology that declares a snapshot.
-// Compile-only stub of add-snapshots S1.
+// Snapshot is the optional block of a topology that declares that the
+// workflow reads a snapshot (ADR 0013). A step that reads the snapshot names
+// the argument of its function that takes the folder, in Step.Snapshot.
 type Snapshot struct {
-	Description string
+	// Description says what the snapshot holds. It is not empty.
+	Description string `json:"description"`
+}
+
+// check refuses a snapshot block with no description. It names the block.
+func (s *Snapshot) check() error {
+	if s == nil {
+		return nil
+	}
+	if strings.TrimSpace(s.Description) == "" {
+		return errors.New("topology: the snapshot block has no description")
+	}
+	return nil
+}
+
+// bundleArgument is the argument of every step function that takes the
+// bundle. A step cannot name it as its snapshot argument.
+const bundleArgument = "bundle"
+
+// maxArgumentLen is the most characters the name of a snapshot argument may
+// have.
+const maxArgumentLen = 64
+
+// checkArgumentName refuses the name of a snapshot argument that breaks the
+// name rule: lowercase letters, digits and underscores, a letter first, at
+// most 64 characters. The caller passes a name that is not empty.
+func checkArgumentName(name string) error {
+	if name[0] < 'a' || name[0] > 'z' {
+		return errors.New("does not start with a lowercase letter")
+	}
+	for _, c := range name {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '_' {
+			return errors.New("holds a character other than a lowercase letter, a digit or an underscore")
+		}
+	}
+	// Every character is one byte here, so the length in bytes is the count.
+	if len(name) > maxArgumentLen {
+		return fmt.Errorf("has %d characters, and an argument name has at most %d", len(name), maxArgumentLen)
+	}
+	return nil
+}
+
+// checkSnapshot refuses a snapshot argument that breaks a rule of the
+// snapshot declaration. Only an agent step names one, and only in a topology
+// with a snapshot block, which declared reports. The name keeps the name
+// rule, and the function of the step uses it for nothing else: it is not the
+// bundle argument and not a secret of the step. The error names the step.
+func (s Step) checkSnapshot(declared bool) error {
+	if s.Snapshot == "" {
+		return nil
+	}
+	if s.Kind != KindAgent {
+		return fmt.Errorf("topology: step %q is of the kind %q and takes no snapshot argument", s.ID, s.Kind)
+	}
+	if !declared {
+		return fmt.Errorf("topology: step %q names the snapshot argument %q, and the topology has no snapshot block", s.ID, s.Snapshot)
+	}
+	if err := checkArgumentName(s.Snapshot); err != nil {
+		return fmt.Errorf("topology: snapshot argument %q of step %q %w", s.Snapshot, s.ID, err)
+	}
+	if s.Snapshot == bundleArgument {
+		return fmt.Errorf("topology: step %q names the snapshot argument %q, which takes the bundle", s.ID, s.Snapshot)
+	}
+	if _, ok := s.Secrets[s.Snapshot]; ok {
+		return fmt.Errorf("topology: step %q names the snapshot argument %q, which is also a secret of the step", s.ID, s.Snapshot)
+	}
+	return nil
 }
 
 // Slots maps each slot name of a workflow to its declaration.
@@ -401,9 +468,9 @@ type Step struct {
 	BuiltinTools []string `json:"builtin_tools,omitempty"` // agent
 
 	// Snapshot names the argument of the step's function that takes the
-	// snapshot folder. Compile-only stub of add-snapshots S1: ParseTopology
-	// does not read it.
-	Snapshot string `json:"-"` // agent
+	// snapshot folder. It is optional, and a step with no name reads no
+	// snapshot. ParseTopology checks it.
+	Snapshot string `json:"snapshot,omitempty"` // agent
 }
 
 // Jump leaves the written order: on this outcome or answer, go to that step.
@@ -413,9 +480,9 @@ type Jump struct {
 }
 
 // ParseTopology reads the JSON a module's workflow() returns. It refuses a
-// list of methods, a feedback block and a slots block that are not well
-// formed. It does not
-// check jump targets, or the answers of a gate outside its list of methods. That check is deferred (docs/mvp.md,
+// list of methods, a feedback block, a slots block and a snapshot declaration
+// that are not well formed. It does not check jump targets, or the answers of
+// a gate outside its list of methods. That check is deferred (docs/mvp.md,
 // "Known weak spots").
 func ParseTopology(data []byte) (Topology, error) {
 	var t Topology
@@ -438,6 +505,14 @@ func ParseTopology(data []byte) (Topology, error) {
 	}
 	if err := t.Slots.check(); err != nil {
 		return Topology{}, err
+	}
+	if err := t.Snapshot.check(); err != nil {
+		return Topology{}, err
+	}
+	for _, s := range t.Steps {
+		if err := s.checkSnapshot(t.Snapshot != nil); err != nil {
+			return Topology{}, err
+		}
 	}
 	return t, nil
 }

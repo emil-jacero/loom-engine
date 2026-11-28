@@ -2,8 +2,8 @@
 
 ## 1. The topology takes a snapshot declaration
 
-- [ ] 1.1 Add tests of `ParseTopology` for every scenario of "A workflow declares that it reads a snapshot". Verify: each test runs on its own with `go test ./internal/kernel -run <Name>`.
-- [ ] 1.2 Add the `snapshot` block to the topology and the `snapshot` field to a step, in the form of assumption A1 in `design.md`, and add their check to `ParseTopology`. Verify: the tests of 1.1 pass, and `go test ./internal/kernel` passes.
+- [x] 1.1 Add tests of `ParseTopology` for every scenario of "A workflow declares that it reads a snapshot". Verify: each test runs on its own with `go test ./internal/kernel -run <Name>`.
+- [x] 1.2 Add the `snapshot` block to the topology and the `snapshot` field to a step, in the form of assumption A1 in `design.md`, and add their check to `ParseTopology`. Verify: the tests of 1.1 pass, and `go test ./internal/kernel` passes.
 
 ## 2. loom start takes a prompt
 
