@@ -30,6 +30,16 @@ type Topology struct {
 	// Slots declares the slots of the workflow, by slot name. It is optional.
 	// ParseTopology checks it.
 	Slots Slots `json:"slots,omitempty"`
+
+	// Snapshot declares that the workflow reads a snapshot. It is optional.
+	// Compile-only stub of add-snapshots S1: ParseTopology does not read it.
+	Snapshot *Snapshot `json:"-"`
+}
+
+// Snapshot is the optional block of a topology that declares a snapshot.
+// Compile-only stub of add-snapshots S1.
+type Snapshot struct {
+	Description string
 }
 
 // Slots maps each slot name of a workflow to its declaration.
@@ -389,6 +399,11 @@ type Step struct {
 	// list gets the runner's default and an empty list gives none. The
 	// runner settles that when the run starts, so on a run nil means none.
 	BuiltinTools []string `json:"builtin_tools,omitempty"` // agent
+
+	// Snapshot names the argument of the step's function that takes the
+	// snapshot folder. Compile-only stub of add-snapshots S1: ParseTopology
+	// does not read it.
+	Snapshot string `json:"-"` // agent
 }
 
 // Jump leaves the written order: on this outcome or answer, go to that step.
