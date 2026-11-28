@@ -1,0 +1,25 @@
+# Loom
+
+Loom runs workflows. Code decides the order of the steps, models do the work of a step, and people answer at gates. This glossary holds the words that the docs, the specs and the code of Loom use with one meaning.
+
+## Language
+
+**Artifact**:
+A named piece of work that a step or a person wrote. It has a name that is unique in the project, and a list of revisions.
+_Avoid_: File, output, document
+
+**Revision**:
+One state of an artifact. It never changes, and it records who made it and why.
+_Avoid_: Version, snapshot
+
+**Project artifact**:
+An artifact that is shared across runs. A run is attached to it through a slot.
+_Avoid_: Shared artifact, binding
+
+**Slot**:
+A named place in a workflow that a run binds to a project artifact when the run starts. A role reads the bound revision there, and a step writes the next one.
+_Avoid_: Input, parameter, context variable
+
+**Lesson**:
+One thing learned from feedback: what was observed, why, and a text for later runs. A lesson says to change a thing or to keep it.
+_Avoid_: Problem, feedback item, entry, statement
