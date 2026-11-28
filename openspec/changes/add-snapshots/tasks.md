@@ -7,8 +7,8 @@
 
 ## 2. loom start takes a prompt
 
-- [ ] 2.1 Add tests through `run(ctx, args, out)` on a real SQLite file and a real artifact folder, with the stand-in for Dagger that keeps the bundle, for every scenario of "A person adds a prompt to a run at its start" and for the scenario "The text reaches a step unchanged". Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
-- [ ] 2.2 Add the flag `--prompt` to `loom start`, by assumption A10, beside the flag `--slot`, and add it to the usage text. The input of the run holds the text as `prompt`, and a run with no flag has no such field. Verify: the tests of 2.1 pass, and `go test ./cmd/loom` passes.
+- [x] 2.1 Add tests through `run(ctx, args, out)` on a real SQLite file and a real artifact folder, with the stand-in for Dagger that keeps the bundle, for every scenario of "A person adds a prompt to a run at its start" and for the scenario "The text reaches a step unchanged". Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
+- [x] 2.2 Add the flag `--prompt` to `loom start`, by assumption A10, beside the flag `--slot`, and add it to the usage text. The input of the run holds the text as `prompt`, and a run with no flag has no such field. Verify: the tests of 2.1 pass, and `go test ./cmd/loom` passes.
 
 ## 3. A run with a snapshot names its workflow and freezes one file
 
