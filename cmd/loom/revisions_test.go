@@ -34,16 +34,26 @@ const (
 // FUNCTION only. It returns the folder of the artifacts.
 func revisionsEnv(t *testing.T, files map[string]string) string {
 	t.Helper()
+	_, artifacts := moduleEnv(t, revisionsTopology, files)
+	return artifacts
+}
+
+// moduleEnv sets up the module stub with this topology and these files, as
+// revisionsEnv does. It returns the folder of the module, where the stand-in
+// keeps the bundle of each function as bundle-FUNCTION.json, and the folder
+// of the artifacts.
+func moduleEnv(t *testing.T, topology string, files map[string]string) (module, artifacts string) {
+	t.Helper()
 	bin, err := filepath.Abs("../../internal/kernel/testdata/fake-dagger.sh")
 	if err != nil {
 		t.Fatal(err)
 	}
 	modules := t.TempDir()
-	module := filepath.Join(modules, "stub")
+	module = filepath.Join(modules, "stub")
 	if err := os.Mkdir(module, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	files["workflow.json"] = revisionsTopology
+	files["workflow.json"] = topology
 	for name, content := range files {
 		if err := os.WriteFile(filepath.Join(module, name), []byte(content), 0o644); err != nil {
 			t.Fatal(err)
@@ -54,7 +64,7 @@ func revisionsEnv(t *testing.T, files map[string]string) string {
 	t.Setenv("LOOM_MODULES", modules)
 	t.Setenv("LOOM_DAGGER", bin)
 	t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
-	return filepath.Join(home, "artifacts")
+	return module, filepath.Join(home, "artifacts")
 }
 
 // art is one artifact of an envelope. With noWhy, the envelope holds no
