@@ -118,8 +118,8 @@ func isDigits(s string) bool {
 const editMediaType = "text/plain; charset=utf-8"
 
 // editArtifact runs loom artifact edit <name> -m <why>. It writes the newest
-// revision of a project artifact to a temporary file, or an empty file for a
-// name with no revision, starts the editor that EDITOR names with the file
+// revision that counts of a project artifact to a temporary file, or an
+// empty file for a name with no revision that counts, starts the editor that EDITOR names with the file
 // as the last argument, and waits. Saved content that is not empty and that
 // differs is the next revision, made by a person, with the why. The why, the
 // name and EDITOR are checked before the editor starts.
@@ -146,13 +146,12 @@ func editArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []strin
 		return errors.New("artifact edit: EDITOR is not set; set it to the editor to start, such as \"code --wait\"")
 	}
 
-	revs, err := store.Revisions(name)
+	newest, found, err := store.NewestThatCounts(name)
 	if err != nil {
 		return err
 	}
 	var before []byte
-	if len(revs) > 0 {
-		newest := revs[len(revs)-1]
+	if found {
 		if before, err = os.ReadFile(artifacts.Path(newest.Digest)); err != nil {
 			return fmt.Errorf("artifact %s@%d: %w", name, newest.Number, err)
 		}

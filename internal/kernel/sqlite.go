@@ -255,7 +255,17 @@ func (s *SQLite) NextReady() (Run, bool, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return Run{}, false, nil
 	}
-	return r, err == nil, err
+	if err != nil {
+		return Run{}, false, err
+	}
+	entries, err := s.Journal(r.ID)
+	if err != nil {
+		return Run{}, false, err
+	}
+	if r.Slots, err = FilledSlots(entries); err != nil {
+		return Run{}, false, fmt.Errorf("run %s: %w", r.ID, err)
+	}
+	return r, true, nil
 }
 
 // Get returns one run.
@@ -317,6 +327,8 @@ type bundle struct {
 
 // bundleSlot is a filled slot in the bundle, with the content of its
 // revision as it is stored. The kernel neither reads nor checks the content.
+// A slot bound to a name with no revision holds the name only, with no
+// revision, no digest and no content.
 type bundleSlot struct {
 	FilledSlot
 	Content string `json:"content"`
@@ -345,12 +357,16 @@ func (s *SQLite) Bundle(r Run) ([]byte, error) {
 		return nil, err
 	}
 	for name, f := range filled {
+		if b.Slots == nil {
+			b.Slots = map[string]bundleSlot{}
+		}
+		if f.Empty() {
+			b.Slots[name] = bundleSlot{FilledSlot: f}
+			continue
+		}
 		content, err := os.ReadFile(s.Artifacts.Path(f.Digest))
 		if err != nil {
 			return nil, fmt.Errorf("run %s: slot %s: %s@%d: %w", r.ID, name, f.Artifact, f.Revision, err)
-		}
-		if b.Slots == nil {
-			b.Slots = map[string]bundleSlot{}
 		}
 		b.Slots[name] = bundleSlot{FilledSlot: f, Content: string(content)}
 	}
@@ -452,13 +468,24 @@ func (s *SQLite) Finish(r Run, rec Record, state string, status Status, visits m
 	})
 }
 
-// addRevisions adds one revision of the run's own artifact <run>/<name> for
-// each artifact of a step, in the transaction of the step's end record. It
-// returns the refs with their revision numbers, for the end record.
+// addRevisions adds one revision for each artifact of a step, in the
+// transaction of the step's end record: of the run's own artifact
+// <run>/<name>, or, for an artifact that names a slot, of the project
+// artifact that the run bound to that slot (assumption A16 of
+// add-project-artifacts). It returns the refs with their revision numbers,
+// for the end record. The kernel checks the slots before (CheckSlotWrites),
+// so a slot that the run did not bind is an error here.
 func addRevisions(tx *sql.Tx, now string, r Run, arts []ArtifactRef) ([]ArtifactRef, error) {
 	refs := make([]ArtifactRef, 0, len(arts))
 	for _, a := range arts {
 		name := r.ID + "/" + a.Name
+		if a.Slot != "" {
+			f, ok := r.Slots[a.Slot]
+			if !ok {
+				return nil, fmt.Errorf("run %s: artifact %s names the slot %s, which the run did not bind", r.ID, a.Name, a.Slot)
+			}
+			name = f.Artifact
+		}
 		var last int
 		if err := tx.QueryRow(`SELECT COALESCE(MAX(number), 0) FROM revisions WHERE artifact = ?`, name).Scan(&last); err != nil {
 			return nil, err

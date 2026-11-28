@@ -40,8 +40,9 @@ type Run struct {
 	Launches     int            // launches of the current step: 0, 1 or 2
 	// Slots holds what each filled slot holds, by slot name. It is set when
 	// the run is created, and CreateRun writes it into the run start record.
-	// A run read back from the store has none: the bundle and the status
-	// read it from that record (FilledSlots).
+	// NextReady reads it back from that record, so that the kernel can check
+	// and add a write through a slot. Any other read of a run leaves it
+	// empty: the bundle and the status read that record (FilledSlots).
 	Slots map[string]FilledSlot
 }
 
@@ -115,6 +116,7 @@ type Store interface {
 	// when the kernel stopped. That launch has failed, and the run is ready
 	// again.
 	Requeue() error
+	// NextReady returns the oldest ready run, with its filled slots.
 	NextReady() (Run, bool, error)
 	// Bundle builds the step's input from the store alone.
 	Bundle(Run) ([]byte, error)
@@ -124,7 +126,8 @@ type Store interface {
 	// Retry records why a launch failed and makes the run ready again.
 	Retry(run Run, reason string) error
 	// Finish writes the end record, adds a revision for each artifact of the
-	// step, and moves the run to its next state.
+	// step, of the run's own artifact or of the project artifact of the slot
+	// it names, and moves the run to its next state.
 	Finish(run Run, rec Record, state string, status Status, visits map[string]int) error
 	// Answer records a gate's answer and applies Next to it.
 	Answer(runID, answer, comment string, rows ...FeedbackRow) error

@@ -34,10 +34,10 @@
 
 ## 6. A step writes the next revision through a bound slot
 
-- [ ] 6.1 Add tests through `run(ctx, args, out)` on a real SQLite file and a real artifact folder, with the stand-in for Dagger of the command tests, for every scenario of "A step writes the next revision of a project artifact through a bound slot" and of "A name with no revision means the newest revision that counts". Add a stand-in workflow with a slot that has `write`, a gate, and a step that returns an artifact for the slot. Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
-- [ ] 6.2 Add the revision of the bound project artifact for an artifact that names a slot, in the transaction of the step's end record, and refuse an envelope that names a slot without `write` or a slot that the run did not bind (assumption A16). Verify: `go test ./internal/kernel` passes.
-- [ ] 6.3 Let `loom start` bind a slot with `write` to a name with no revision, and pass that slot to the bundle with its project artifact only (assumption A17). Verify: `go test ./cmd/loom` passes.
-- [ ] 6.4 Resolve a name with no revision to the newest revision that counts, in `loom start` and in `loom artifact edit` (assumption A15). Verify: the tests of 6.1 pass, and `sh scripts/test.sh` passes.
+- [x] 6.1 Add tests through `run(ctx, args, out)` on a real SQLite file and a real artifact folder, with the stand-in for Dagger of the command tests, for every scenario of "A step writes the next revision of a project artifact through a bound slot" and of "A name with no revision means the newest revision that counts". Add a stand-in workflow with a slot that has `write`, a gate, and a step that returns an artifact for the slot. Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
+- [x] 6.2 Add the revision of the bound project artifact for an artifact that names a slot, in the transaction of the step's end record, and refuse an envelope that names a slot without `write` or a slot that the run did not bind (assumption A16). Verify: `go test ./internal/kernel` passes.
+- [x] 6.3 Let `loom start` bind a slot with `write` to a name with no revision, and pass that slot to the bundle with its project artifact only (assumption A17). Verify: `go test ./cmd/loom` passes.
+- [x] 6.4 Resolve a name with no revision to the newest revision that counts, in `loom start` and in `loom artifact edit` (assumption A15). Verify: the tests of 6.1 pass, and `sh scripts/test.sh` passes.
 
 ## 7. The roles of the deep-research workflow read the lesson texts
 

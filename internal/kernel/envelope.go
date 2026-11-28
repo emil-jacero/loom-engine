@@ -21,8 +21,9 @@ type Envelope struct {
 
 // Artifact is a file a step hands over, inline. Each one adds a revision.
 // Why says why this revision was written, and it is required. Slot names the
-// slot that the artifact is written through. It is only carried for now: no
-// step writes through a slot yet.
+// slot that the artifact is written through: the revision is then one of the
+// project artifact that the run bound to that slot, and not one of the run's
+// own artifact. CheckSlotWrites checks the slot.
 type Artifact struct {
 	Name      string `json:"name"`
 	MediaType string `json:"media_type"`

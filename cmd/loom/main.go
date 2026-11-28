@@ -30,7 +30,10 @@ const usage = `usage:
                                        start a run and print its id. Each
                                        --slot binds a slot of the workflow
                                        to a revision of a project artifact,
-                                       the newest by default
+                                       by default the newest that counts:
+                                       made by a person, or by a delivered
+                                       run. A slot with write also takes a
+                                       name with no revision yet
   loom status [run]                    list the runs, or show one
   loom answer <run> <answer> [--comment "..."] [--feedback <file>]
   loom open <run>                      open the page of a waiting gate, and
@@ -45,8 +48,9 @@ const usage = `usage:
   loom feedback import <run> <file>    store a file of records, all or none
   loom feedback fields <run>           list the fields the workflow declares
 ` + feedbackFlagsUsage + `
-  loom artifact edit <name> -m "<why>"  open the newest revision of a
-                                       project artifact in EDITOR, and save
+  loom artifact edit <name> -m "<why>"  open the newest revision that
+                                       counts of a project artifact in
+                                       EDITOR, and save
                                        a changed file as the next revision
   loom artifact show <name>[@<revision>]  print a revision of an artifact,
                                        the newest by default
@@ -166,7 +170,9 @@ func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args
 }
 
 // fillSlots resolves each value of --slot, <slot>=<name> or
-// <slot>=<name>@<revision>, to one revision. A slot named twice is refused.
+// <slot>=<name>@<revision>, to one revision: the named one, or the newest
+// that counts. A slot with write takes a name with no revision that counts,
+// and then holds no revision. A slot named twice is refused.
 // An @ that is not followed by digits only is part of the name, which the
 // name rule then refuses.
 func fillSlots(store *kernel.SQLite, t kernel.Topology, values []string) (map[string]kernel.FilledSlot, error) {
@@ -238,13 +244,18 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 		return err
 	}
 	fmt.Fprintf(out, "run       %s\nworkflow  %s\nstatus    %s\nstate     %s\n", r.ID, r.Workflow, r.Status, r.State)
-	// One line for each filled slot: the revision that every step reads.
+	// One line for each filled slot: the revision that every step reads. A
+	// slot with write that is bound to a name with no revision says so.
 	filled, err := kernel.FilledSlots(entries)
 	if err != nil {
 		return err
 	}
 	for _, name := range slices.Sorted(maps.Keys(filled)) {
 		f := filled[name]
+		if f.Empty() {
+			fmt.Fprintf(out, "slot      %s: %s, no revision yet\n", name, f.Artifact)
+			continue
+		}
 		fmt.Fprintf(out, "slot      %s: %s@%d, digest %s\n", name, f.Artifact, f.Revision, f.Digest)
 	}
 	if step, _ := r.Topology.Step(r.State); r.Status == kernel.Waiting {
