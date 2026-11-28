@@ -56,7 +56,7 @@ The owner's definition of the fast loop (2026-11-27): it adds new context from e
 |   ADR writer, CVE calibrator                                              |
 +---------------------------------------------------------------------------+
 
-  the project binds a slot to the new artifact  -->  the next run gets it as context
+  a run binds a slot with a flag at its start  -->  the run gets the revision as context
 ```
 
 The kernel never calls a model (principle 1), so every step that learns from feedback is a workflow. The kernel stores, checks and records.
@@ -139,8 +139,8 @@ Plannotator is a new dependency, so principle 10 needs an ADR for it (open). Its
 
 1. People write feedback records.
 2. A derivation workflow starts. It reads a snapshot of records and produces an artifact: a recall set, a set of examples, a proposed ADR or a calibration table.
-3. The project binds a slot to that artifact's digest. The project owner approves the change (`feedback.md`).
-4. The next run gets the bound artifacts as context. The kernel records each binding, slot to digest, for that run.
+3. The artifact is a project artifact with revisions. A revision of the derivation run counts once that run is delivered. The delivery, after its gate, is the approval of the project owner (`feedback.md`, ADR 0011).
+4. A person starts the next run with the flag `--slot <slot>=<project artifact>`. The kernel binds the slot to one revision at the start of the run, and records the project artifact, the revision and the digest. Every step of the run gets that revision as context (`add-project-artifacts`).
 5. A person can see what a slot holds, and can remove it.
 
 Roles declare the slots (`docs/design.md`). A role's prompt text is part of the workflow, unless the role declares a slot for it (assumed, question A).
@@ -215,14 +215,15 @@ The owner's idea (2026-11-27): models give feedback in the same system, and the 
 - **Repeats** (owner): the experiment reports how often the same feedback comes back across runs, with recall and without it. It is a reported number, not a pass mark.
 - **What a step can read** (owner): only what the kernel passes to it, which is its bundle and its bound slots. Dagger gives a function only its arguments. Loom adds no jail.
 
-## The four changes
+## The five changes
 
 | # | Change | Builds |
 |---|---|---|
 | 1 | `add-feedback-store` | feedback records with `repeats` and an author kind, selectors, the `loom feedback` commands, the declarations in the topology |
 | 2 | `add-gate-ui` | the list of methods of a gate and of an artifact, the listener of `loom open` and its token, Plannotator as a module service, its wrapper and parser |
-| 3 | `add-recall` | the first derivation workflow, its slot, the binding in the run record, see and remove |
-| 4 | `recall-experiment` | the pass mark, then the blind runs. No kernel code. |
+| 3 | `add-project-artifacts` | revisions with a why for every artifact, project artifacts, the `loom artifact` commands, the slots block of the topology, the flag `--slot` of `loom start` and the binding in the run record (ADR 0011) |
+| 4 | `add-recall` | the first derivation workflow, which distils feedback into lessons on a person's command and writes them through the slot `recall` (ADR 0012) |
+| 5 | `recall-experiment` | the pass mark, then the blind runs. No kernel code. |
 
 The order is decided by the owner. Change 1 also removes the outdated text about sealed folders from `AGENTS.md`, and the hook script that guarded the sealed folders (owner).
 
