@@ -214,7 +214,10 @@ type pageListener struct {
 	port    int
 	token   string
 	srv     *http.Server
-	results chan PageResult
+	results chan PageResult // holds the one result; the listener sends on it once
+
+	mu    sync.Mutex
+	taken bool // whether the listener has taken a result
 }
 
 func startPageListener() (*pageListener, error) {
@@ -238,9 +241,12 @@ func startPageListener() (*pageListener, error) {
 	return l, nil
 }
 
-// handle takes one post of a result. It answers 403 to a wrong token, and
-// 409 to a second result. It stores nothing: the command that opened the
-// page checks and saves the result.
+// handle takes one post of a result. It answers 405 to a request that is
+// not a POST, 400 to a body that is not JSON and 403 to a wrong token, and
+// none of these counts as the result. It takes the first result with the
+// right token and answers 409 to every later one, whether or not the kernel
+// has read the first. It stores nothing: the command that opened the page
+// checks and saves the result.
 func (l *pageListener) handle(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "a result is sent with POST", http.StatusMethodNotAllowed)
@@ -258,12 +264,18 @@ func (l *pageListener) handle(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "wrong token", http.StatusForbidden)
 		return
 	}
-	select {
-	case l.results <- body.PageResult:
-		fmt.Fprintln(w, "received")
-	default:
+	l.mu.Lock()
+	taken := l.taken
+	l.taken = true
+	l.mu.Unlock()
+	if taken {
 		http.Error(w, "the page has already handed in its result", http.StatusConflict)
+		return
 	}
+	// The channel has room for one result, and only the first result
+	// reaches this send, so it never blocks.
+	l.results <- body.PageResult
+	fmt.Fprintln(w, "received")
 }
 
 func (l *pageListener) close() { l.srv.Close() }
