@@ -88,8 +88,8 @@ func servedPageWorld(t *testing.T, topology, posts string) pageWorld {
 		}
 	}
 	write := `{"outcome": "done", "output": {"title": "T"}, "artifacts": [
-		{"name": "report.md", "media_type": "text/markdown", "content": ` + jsonString(reportText) + `},
-		{"name": "notes.md", "media_type": "text/markdown", "content": ` + jsonString(notesText) + `}]}`
+		{"name": "report.md", "why": "The stand-in returns it.", "media_type": "text/markdown", "content": ` + jsonString(reportText) + `},
+		{"name": "notes.md", "why": "The stand-in returns it.", "media_type": "text/markdown", "content": ` + jsonString(notesText) + `}]}`
 	files := map[string]string{
 		filepath.Join(module, "workflow.json"): topology,
 		filepath.Join(module, "write.json"):    write,

@@ -76,8 +76,8 @@ func feedbackEnv(t *testing.T) string {
 		t.Fatal(err)
 	}
 	write := `{"outcome": "done", "output": {"title": "T"}, "artifacts": [
-		{"name": "report.md", "media_type": "text/markdown", "content": ` + jsonString(reportText) + `},
-		{"name": "advisories.json", "media_type": "application/json", "content": ` + jsonString(advisoriesText) + `}]}`
+		{"name": "report.md", "why": "The stand-in returns it.", "media_type": "text/markdown", "content": ` + jsonString(reportText) + `},
+		{"name": "advisories.json", "why": "The stand-in returns it.", "media_type": "application/json", "content": ` + jsonString(advisoriesText) + `}]}`
 	for name, content := range map[string]string{"workflow.json": feedbackTopology, "write.json": write} {
 		if err := os.WriteFile(filepath.Join(module, name), []byte(content), 0o644); err != nil {
 			t.Fatal(err)

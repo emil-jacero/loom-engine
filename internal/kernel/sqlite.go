@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -56,6 +57,19 @@ CREATE TABLE IF NOT EXISTS feedback (
 	failed          TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS feedback_run ON feedback (run, seq);
+CREATE TABLE IF NOT EXISTS revisions (
+	seq        INTEGER PRIMARY KEY,
+	artifact   TEXT NOT NULL,
+	number     INTEGER NOT NULL,
+	digest     TEXT NOT NULL,
+	media_type TEXT NOT NULL,
+	maker      TEXT NOT NULL,
+	run        TEXT NOT NULL,
+	step       TEXT NOT NULL,
+	why        TEXT NOT NULL,
+	time       TEXT NOT NULL,
+	UNIQUE (artifact, number)
+);
 `
 
 const runColumns = `id, workflow, module, module_digest, topology, input, state, status, visits, launches`
@@ -64,6 +78,10 @@ const runColumns = `id, workflow, module, module_digest, topology, input, state,
 type SQLite struct {
 	db  *sql.DB
 	Now func() time.Time
+	// Artifacts is where Bundle reads the content of a filled slot. OpenSQLite
+	// sets it to the folder artifacts beside the SQLite file, as loom lays
+	// out its local state.
+	Artifacts Artifacts
 	// Stop is a failure point that only a test sets. Answer calls it at each
 	// point of its save, and an error from it stops the save.
 	Stop func() error
@@ -73,7 +91,9 @@ var _ Store = (*SQLite)(nil)
 
 // OpenSQLite opens the store and creates its tables if they are missing. A
 // store that was made before the feedback table had the column failed gets
-// it, empty for every record that is there.
+// it, empty for every record that is there. A store that was made before
+// the table of revisions gets it, empty: an artifact of a run that ended
+// before then has no revision.
 func OpenSQLite(path string) (*SQLite, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -99,7 +119,7 @@ func OpenSQLite(path string) (*SQLite, error) {
 		db.Close()
 		return nil, fmt.Errorf("store %s: %w", path, err)
 	}
-	return &SQLite{db: db, Now: time.Now}, nil
+	return &SQLite{db: db, Now: time.Now, Artifacts: Artifacts{Dir: filepath.Join(filepath.Dir(abs), "artifacts")}}, nil
 }
 
 // addFailedColumn adds the column failed to a feedback table that lacks it.
@@ -183,9 +203,12 @@ func (s *SQLite) CreateRun(r Run) error {
 		if err != nil {
 			return err
 		}
+		body := map[string]any{"input": r.Input, "topology": r.Topology}
+		if len(r.Slots) > 0 {
+			body["slots"] = r.Slots
+		}
 		return record(tx, now, r.ID, EventRunStart, r.State,
-			map[string]any{"workflow": r.Workflow, "module": r.Module, "module_digest": r.ModuleDigest},
-			map[string]any{"input": r.Input, "topology": r.Topology})
+			map[string]any{"workflow": r.Workflow, "module": r.Module, "module_digest": r.ModuleDigest}, body)
 	})
 }
 
@@ -232,7 +255,17 @@ func (s *SQLite) NextReady() (Run, bool, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return Run{}, false, nil
 	}
-	return r, err == nil, err
+	if err != nil {
+		return Run{}, false, err
+	}
+	entries, err := s.Journal(r.ID)
+	if err != nil {
+		return Run{}, false, err
+	}
+	if r.Slots, err = FilledSlots(entries); err != nil {
+		return Run{}, false, fmt.Errorf("run %s: %w", r.ID, err)
+	}
+	return r, true, nil
 }
 
 // Get returns one run.
@@ -289,6 +322,16 @@ type bundle struct {
 	Input   json.RawMessage            `json:"input"`
 	Outputs map[string]json.RawMessage `json:"outputs"`
 	Answer  *bundleAnswer              `json:"answer,omitempty"`
+	Slots   map[string]bundleSlot      `json:"slots,omitempty"`
+}
+
+// bundleSlot is a filled slot in the bundle, with the content of its
+// revision as it is stored. The kernel neither reads nor checks the content.
+// A slot bound to a name with no revision holds the name only, with no
+// revision, no digest and no content.
+type bundleSlot struct {
+	FilledSlot
+	Content string `json:"content"`
 }
 
 type bundleAnswer struct {
@@ -298,14 +341,35 @@ type bundleAnswer struct {
 }
 
 // Bundle holds the run's input, the last output of each step that ended as
-// done, and the last answer at a gate. It is the same for every step, so the
-// kernel builds it without knowing the workflow.
+// done, the last answer at a gate, and the content of each filled slot. It
+// is the same for every step, so the kernel builds it without knowing the
+// workflow. The filled slots come from the run start record, so every step
+// reads the revision of the run's start (principle 6). A run with no filled
+// slot gets no field slots.
 func (s *SQLite) Bundle(r Run) ([]byte, error) {
 	entries, err := s.Journal(r.ID)
 	if err != nil {
 		return nil, err
 	}
 	b := bundle{Run: r.ID, Step: r.State, Input: r.Input, Outputs: map[string]json.RawMessage{}}
+	filled, err := FilledSlots(entries)
+	if err != nil {
+		return nil, err
+	}
+	for name, f := range filled {
+		if b.Slots == nil {
+			b.Slots = map[string]bundleSlot{}
+		}
+		if f.Empty() {
+			b.Slots[name] = bundleSlot{FilledSlot: f}
+			continue
+		}
+		content, err := os.ReadFile(s.Artifacts.Path(f.Digest))
+		if err != nil {
+			return nil, fmt.Errorf("run %s: slot %s: %s@%d: %w", r.ID, name, f.Artifact, f.Revision, err)
+		}
+		b.Slots[name] = bundleSlot{FilledSlot: f, Content: string(content)}
+	}
 	for _, e := range entries {
 		switch e.Event {
 		case EventStepEnd:
@@ -392,12 +456,118 @@ func (s *SQLite) Finish(r Run, rec Record, state string, status Status, visits m
 		if rec.Error != "" {
 			attrs["error"] = rec.Error
 		}
-		body := map[string]any{"output": rec.Output, "conversations": rec.Conversations, "artifacts": rec.Artifacts}
+		refs, err := addRevisions(tx, now, r, rec.Artifacts)
+		if err != nil {
+			return err
+		}
+		body := map[string]any{"output": rec.Output, "conversations": rec.Conversations, "artifacts": refs}
 		if err := record(tx, now, r.ID, EventStepEnd, r.State, attrs, body); err != nil {
 			return err
 		}
 		return move(tx, now, r.ID, state, status, string(v), Running, Ready)
 	})
+}
+
+// addRevisions adds one revision for each artifact of a step, in the
+// transaction of the step's end record: of the run's own artifact
+// <run>/<name>, or, for an artifact that names a slot, of the project
+// artifact that the run bound to that slot (assumption A16 of
+// add-project-artifacts). It returns the refs with their revision numbers,
+// for the end record. The kernel checks the slots before (CheckSlotWrites),
+// so a slot that the run did not bind is an error here.
+func addRevisions(tx *sql.Tx, now string, r Run, arts []ArtifactRef) ([]ArtifactRef, error) {
+	refs := make([]ArtifactRef, 0, len(arts))
+	for _, a := range arts {
+		name := r.ID + "/" + a.Name
+		if a.Slot != "" {
+			f, ok := r.Slots[a.Slot]
+			if !ok {
+				return nil, fmt.Errorf("run %s: artifact %s names the slot %s, which the run did not bind", r.ID, a.Name, a.Slot)
+			}
+			name = f.Artifact
+		}
+		var last int
+		if err := tx.QueryRow(`SELECT COALESCE(MAX(number), 0) FROM revisions WHERE artifact = ?`, name).Scan(&last); err != nil {
+			return nil, err
+		}
+		a.Revision = last + 1
+		_, err := tx.Exec(`INSERT INTO revisions (artifact, number, digest, media_type, maker, run, step, why, time)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			name, a.Revision, a.Digest, a.MediaType, MakerRun, r.ID, r.State, a.Why, now)
+		if err != nil {
+			return nil, err
+		}
+		refs = append(refs, a)
+	}
+	return refs, nil
+}
+
+// Revisions returns the revisions of one artifact, oldest first. An artifact
+// with no revision returns none.
+func (s *SQLite) Revisions(artifact string) ([]Revision, error) {
+	rows, err := s.db.Query(`SELECT artifact, number, digest, media_type, maker, run, step, why, time
+		FROM revisions WHERE artifact = ? ORDER BY number`, artifact)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var revs []Revision
+	for rows.Next() {
+		var v Revision
+		err := rows.Scan(&v.Artifact, &v.Number, &v.Digest, &v.MediaType, &v.Maker, &v.Run, &v.Step, &v.Why, &v.Time)
+		if err != nil {
+			return nil, err
+		}
+		revs = append(revs, v)
+	}
+	return revs, rows.Err()
+}
+
+// AddPersonRevision adds the next revision of a project artifact, made by a
+// person, with the digest of content already stored. It returns the
+// revision. A name with no revision gets revision 1.
+func (s *SQLite) AddPersonRevision(artifact, digest, mediaType, why string) (Revision, error) {
+	v := Revision{Artifact: artifact, Digest: digest, MediaType: mediaType, Maker: MakerPerson, Why: why}
+	err := s.tx(func(tx *sql.Tx, now string) error {
+		var last int
+		if err := tx.QueryRow(`SELECT COALESCE(MAX(number), 0) FROM revisions WHERE artifact = ?`, artifact).Scan(&last); err != nil {
+			return err
+		}
+		v.Number, v.Time = last+1, now
+		_, err := tx.Exec(`INSERT INTO revisions (artifact, number, digest, media_type, maker, run, step, why, time)
+			VALUES (?, ?, ?, ?, ?, '', '', ?, ?)`,
+			artifact, v.Number, digest, mediaType, MakerPerson, why, now)
+		return err
+	})
+	if err != nil {
+		return Revision{}, err
+	}
+	return v, nil
+}
+
+// ProjectArtifacts returns the newest revision of each project artifact, by
+// name. A run's own artifact, <run>/<name>, is left out.
+func (s *SQLite) ProjectArtifacts() ([]Revision, error) {
+	rows, err := s.db.Query(`SELECT r.artifact, r.number, r.digest, r.media_type, r.maker, r.run, r.step, r.why, r.time
+		FROM revisions r
+		JOIN (SELECT artifact, MAX(number) AS number FROM revisions
+			WHERE instr(artifact, '/') = 0 GROUP BY artifact) n
+		ON r.artifact = n.artifact AND r.number = n.number
+		ORDER BY r.artifact`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var revs []Revision
+	for rows.Next() {
+		var v Revision
+		err := rows.Scan(&v.Artifact, &v.Number, &v.Digest, &v.MediaType, &v.Maker, &v.Run, &v.Step, &v.Why, &v.Time)
+		if err != nil {
+			return nil, err
+		}
+		revs = append(revs, v)
+	}
+	return revs, rows.Err()
 }
 
 // Answer records a gate's answer from the command line, stores it as a

@@ -1,0 +1,28 @@
+{
+  "run": "r-5a3c1e",
+  "step": "write",
+  "input": {"question": "Which heat pump suits a small house?"},
+  "outputs": {
+    "scope": {
+      "angles": [
+        {"question": "What does a heat pump cost to install?", "why": "The report compares the cost of each option."}
+      ]
+    },
+    "research": {
+      "findings": [
+        {"angle": 1, "claim": "It costs 9000 euro.", "url": "https://example.org/cost", "quote": "It costs 9000 euro."}
+      ],
+      "gaps": [{"angle": 1, "text": "No price for 2026."}],
+      "dropped": []
+    }
+  },
+  "answer": {"step": "plan", "answer": "approve", "comment": ""},
+  "slots": {
+    "recall": {
+      "artifact": "team-lessons",
+      "revision": 2,
+      "digest": "1407c9d468c1c8cca128afa8e07f9fe3d135024daf2a24a5f3462f83ecc7594b",
+      "content": "{\"lessons\": [{\"text\": \"Name the source of each claim.\", \"why\": \"The reviewer could not check two claims of the report on heat pumps.\", \"scope\": \"deep-research\", \"records\": [\"f-3\", \"f-4\"]}, {\"text\": \"Prefer a primary source to a summary of it.\", \"why\": \"A summary of a study gave a number that the study does not hold.\", \"scope\": \"deep-research\", \"records\": [\"f-7\"]}]}\n"
+    }
+  }
+}

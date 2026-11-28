@@ -38,6 +38,12 @@ type Run struct {
 	Status       Status
 	Visits       map[string]int // times each step was entered
 	Launches     int            // launches of the current step: 0, 1 or 2
+	// Slots holds what each filled slot holds, by slot name. It is set when
+	// the run is created, and CreateRun writes it into the run start record.
+	// NextReady reads it back from that record, so that the kernel can check
+	// and add a write through a slot. Any other read of a run leaves it
+	// empty: the bundle and the status read that record (FilledSlots).
+	Slots map[string]FilledSlot
 }
 
 // NewRun returns a run that has entered the first step of its topology.
@@ -66,6 +72,28 @@ type Record struct {
 	Error         string
 }
 
+// MakerRun is the maker of a revision that a step of a run returned.
+// MakerPerson is the maker of a revision that a person saved in an editor.
+// A person has no name, as the author of a feedback record has none.
+const (
+	MakerRun    = "run"
+	MakerPerson = "person"
+)
+
+// Revision is one state of an artifact (ADR 0011). It never changes. A run's
+// own artifact is named <run>/<name>. The numbers of one artifact count from
+// 1 with no gap.
+type Revision struct {
+	Artifact  string
+	Number    int
+	Digest    string
+	MediaType string
+	Maker     string // MakerRun or MakerPerson
+	Run, Step string // the maker, when it is a run
+	Why       string
+	Time      string // RFC 3339
+}
+
 // Entry is one row of the journal.
 type Entry struct {
 	Seq   int64
@@ -81,12 +109,14 @@ type Entry struct {
 // one transaction each, so a change of state and its record land together
 // (principle 4).
 type Store interface {
-	// CreateRun writes the run's row and its start record.
+	// CreateRun writes the run's row and its start record, which holds what
+	// each filled slot holds.
 	CreateRun(Run) error
 	// Requeue runs once at startup. A run found running had an open launch
 	// when the kernel stopped. That launch has failed, and the run is ready
 	// again.
 	Requeue() error
+	// NextReady returns the oldest ready run, with its filled slots.
 	NextReady() (Run, bool, error)
 	// Bundle builds the step's input from the store alone.
 	Bundle(Run) ([]byte, error)
@@ -95,7 +125,9 @@ type Store interface {
 	Begin(run Run, bundle []byte) error
 	// Retry records why a launch failed and makes the run ready again.
 	Retry(run Run, reason string) error
-	// Finish writes the end record and moves the run to its next state.
+	// Finish writes the end record, adds a revision for each artifact of the
+	// step, of the run's own artifact or of the project artifact of the slot
+	// it names, and moves the run to its next state.
 	Finish(run Run, rec Record, state string, status Status, visits map[string]int) error
 	// Answer records a gate's answer and applies Next to it.
 	Answer(runID, answer, comment string, rows ...FeedbackRow) error

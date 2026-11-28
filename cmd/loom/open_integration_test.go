@@ -45,7 +45,7 @@ func TestOpenAPageFunctionOfAModuleReturnsItsResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	write := `{"outcome": "done", "output": {"title": "T"}, "artifacts": [
-		{"name": "report.md", "media_type": "text/markdown", "content": ` + jsonString(reportText) + `}]}`
+		{"name": "report.md", "why": "The stand-in returns it.", "media_type": "text/markdown", "content": ` + jsonString(reportText) + `}]}`
 	files := map[string]string{
 		"workflow.json": pageTopology(commandMethod + ", " + pageMethodFor("stub", "report.md")),
 		"write.json":    write,

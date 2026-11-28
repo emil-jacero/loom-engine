@@ -63,6 +63,11 @@ TOPOLOGY = {
             }
         },
     },
+    # A run reads one revision of a project artifact through this slot,
+    # bound with --slot recall=<project artifact> at loom start (ADR 0011).
+    "slots": {
+        "recall": {"description": "The lessons of earlier runs, as the deep-research workflow reads them. The stub makes no use of the content."},
+    },
 }
 
 
@@ -184,7 +189,18 @@ class Stub:
         if answer.get("answer") == "revise":
             angle["why"] = f"Revised after the comment: {answer.get('comment', '')}"
         plan = {"angles": [angle]}
-        return envelope("scope", plan, [{"name": "plan.md", "media_type": "text/markdown", "content": render_plan(plan)}])
+        return envelope(
+            "scope",
+            plan,
+            [
+                {
+                    "name": "plan.md",
+                    "media_type": "text/markdown",
+                    "content": render_plan(plan),
+                    "why": "The stub workflow writes a canned plan.",
+                }
+            ],
+        )
 
     @function(cache="never")
     async def research(self, bundle: File) -> str:
@@ -206,7 +222,14 @@ class Stub:
         return envelope(
             "write",
             {"title": b["input"]["question"]},
-            [{"name": "report.md", "media_type": "text/markdown", "content": report}],
+            [
+                {
+                    "name": "report.md",
+                    "media_type": "text/markdown",
+                    "content": report,
+                    "why": "The stub workflow writes a canned report.",
+                }
+            ],
         )
 
     @function

@@ -1,6 +1,9 @@
 package kernel
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseEnvelope(t *testing.T) {
 	valid := []string{
@@ -26,6 +29,27 @@ func TestParseEnvelope(t *testing.T) {
 	for name, src := range bad {
 		if _, err := ParseEnvelope([]byte(src)); err == nil {
 			t.Errorf("%s: accepted %s", name, src)
+		}
+	}
+}
+
+// Scenario: An artifact with no why fails the launch. The reason names the
+// artifact and the field why. No command prints the reason of a failed
+// launch, so this is tested here.
+func TestParseEnvelopeRefusesAnArtifactWithNoWhy(t *testing.T) {
+	for name, src := range map[string]string{
+		"no why": `{"outcome": "done", "output": {}, "artifacts": [
+			{"name": "plan.md", "media_type": "text/markdown", "content": "# Plan\n"}]}`,
+		"a why of spaces": `{"outcome": "done", "output": {}, "artifacts": [
+			{"name": "plan.md", "media_type": "text/markdown", "content": "# Plan\n", "why": "   "}]}`,
+	} {
+		_, err := ParseEnvelope([]byte(src))
+		if err == nil {
+			t.Errorf("%s: accepted %s", name, src)
+			continue
+		}
+		if !strings.Contains(err.Error(), "plan.md") || !strings.Contains(err.Error(), "why") {
+			t.Errorf("%s: the reason does not name plan.md and the field why: %v", name, err)
 		}
 	}
 }

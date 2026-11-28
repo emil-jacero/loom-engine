@@ -26,9 +26,57 @@ Reply with one JSON object and nothing else:
 {"angles": [{"question": "...", "why": "..."}]}"""
 
 
+def lessons(bundle: dict) -> list[str]:
+    """Return the lesson texts of the slot recall, in the order of its list; raise ValueError on content it cannot read.
+
+    The content is a JSON object with a list lessons of objects. Only the
+    field text of a lesson is read, and a lesson with no text gives none.
+    An empty slot, or a slot whose project artifact has no revision yet,
+    gives no lesson.
+    """
+    content = ((bundle.get("slots") or {}).get("recall") or {}).get("content")
+    if content is None:
+        return []
+    if not isinstance(content, str):
+        raise ValueError("slot recall: the content is not a text")
+    try:
+        value = json.loads(content)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"slot recall: the content is not JSON: {e}") from None
+    if not isinstance(value, dict):
+        raise ValueError("slot recall: the content is not a JSON object")
+    if not isinstance(value.get("lessons"), list):
+        raise ValueError("slot recall: the content has no list lessons")
+    texts = []
+    for n, lesson in enumerate(value["lessons"], 1):
+        if not isinstance(lesson, dict):
+            raise ValueError(f"slot recall: lesson {n} is not a JSON object")
+        text = lesson.get("text")
+        if text is None:
+            continue
+        if not isinstance(text, str):
+            raise ValueError(f"slot recall: the field text of lesson {n} is not a string")
+        if text.strip():
+            texts.append(text.strip())
+    return texts
+
+
+def lessons_section(bundle: dict) -> str:
+    """Return the section of a role's prompt that holds the lesson texts, or an empty text when there is none."""
+    texts = lessons(bundle)
+    if not texts:
+        return ""
+    lines = "\n".join(f"- {text}" for text in texts)
+    return (
+        "\n\n<lessons>\nThese are lessons from feedback on earlier runs. "
+        "Check that a lesson fits this task before you use it.\n\n"
+        f"{lines}\n</lessons>"
+    )
+
+
 def scope(bundle: dict, today: str) -> str:
-    """Return scope's prompt: the request, and on a revise the plan and the comment."""
-    prompt = f"Today's date is {today}.\n\n<request>\n{bundle['input']['question']}\n</request>"
+    """Return scope's prompt: the request, the lessons, and on a revise the plan and the comment."""
+    prompt = f"Today's date is {today}.\n\n<request>\n{bundle['input']['question']}\n</request>" + lessons_section(bundle)
     answer = bundle.get("answer") or {}
     previous = (bundle.get("outputs") or {}).get("scope")
     if answer.get("answer") != "revise" or previous is None:
@@ -75,9 +123,10 @@ RESEARCH_WRAP_UP = (
 
 
 def research(bundle: dict, angle: dict, today: str) -> str:
-    """Return one researcher's prompt: the request and its angle."""
+    """Return one researcher's prompt: the request, the lessons and its angle."""
     return (
-        f"Today's date is {today}.\n\n<request>\n{bundle['input']['question']}\n</request>\n\n"
+        f"Today's date is {today}.\n\n<request>\n{bundle['input']['question']}\n</request>"
+        f"{lessons_section(bundle)}\n\n"
         f"<your_angle>\n{angle['question']}\n\nWhy it matters: {angle['why']}\n</your_angle>\n\n"
         "The request may end with instructions for the shape of the final report. They are for the writer, not for you."
     )
@@ -114,11 +163,11 @@ Reply with the report in Markdown and nothing else."""
 
 
 def write(bundle: dict, today: str) -> str:
-    """Return the writer's prompt: the request, and each angle with its findings and gaps."""
+    """Return the writer's prompt: the request, the lessons, and each angle with its findings and gaps."""
     research = bundle["outputs"]["research"]
     parts = [
         f"Today's date is {today}. It is for judging what is recent. The request may forbid stating it.",
-        f"<request>\n{bundle['input']['question']}\n</request>",
+        f"<request>\n{bundle['input']['question']}\n</request>" + lessons_section(bundle),
     ]
     for n, angle in enumerate(bundle["outputs"]["scope"]["angles"], 1):
         lines = [f'<angle number="{n}">', angle["question"], ""]

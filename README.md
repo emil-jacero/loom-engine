@@ -31,6 +31,38 @@ A person can leave feedback on a run. Loom stores each record with the run (ADR 
 - `loom feedback fields <run>` lists the scopes, ratings and correctable fields that the workflow declares.
 - `loom answer <run> <answer> --feedback <file>` saves a gate answer and the records of the file together.
 
+## Artifacts and revisions
+
+An artifact has a name that is unique in the project, and a list of revisions (ADR 0011). A revision never changes. It records its content, who made it, when, and why. The list only grows.
+
+- A run's own artifact is named `<run>/<name>`, such as `<run>/plan.md`. Each artifact that a step returns adds the next revision of it, also when the content is the same. Inside its run, the short name still finds the newest delivery.
+- A project artifact is shared across runs. Its name holds lowercase letters, digits and hyphens, starts with a letter or a digit, and has at most 64 characters.
+- Each artifact in the envelope of a step has a field `why`, a text that says why this revision was written. An artifact with no `why`, or with an empty one, makes the envelope invalid, and the launch fails.
+
+A person reads and edits revisions with `loom artifact`:
+
+- `loom artifact show <name>[@<revision>]` prints the content of a revision, the newest by default. It takes a project artifact and a run's own artifact.
+- `loom artifact list <name>` lists the revisions of an artifact, oldest first, each with its number, maker, time, why and digest.
+- `loom artifact list` with no name lists the project artifacts, each with the number of its newest revision.
+- `loom artifact edit <name> -m "<why>"` opens the newest revision that counts of a project artifact in `EDITOR`. A changed file that is not empty becomes the next revision, made by `person`, with the given why. A new name starts with an empty file. The command refuses a run's own artifact: a run writes its own artifacts.
+
+## Slots
+
+A workflow declares its slots in the `slots` block of its topology. Each slot has a description, and a slot that a step writes through is marked with `write`. A run binds a slot to a project artifact when it starts:
+
+```
+./loom artifact edit team-lessons -m "The first lessons."
+./loom start research "<question>" --slot recall=team-lessons
+./loom status <run>                         # names the slot, the revision and its digest
+```
+
+- `--slot <slot>=<name>` binds the newest revision that counts. A revision counts when a person made it, or when the run that wrote it is delivered. `--slot <slot>=<name>@<revision>` binds that revision, whoever made it.
+- The run keeps that revision to its end. Every step receives its content in the field `slots` of the bundle, also when a newer revision is added meanwhile.
+- Loom refuses a slot that the workflow does not declare, a slot named twice, a run's own artifact, and a name or a revision that does not exist. A slot with `write` also takes a name with no revision yet.
+- A step writes the next revision of the bound project artifact when an artifact in its envelope names the slot in its field `slot`.
+
+The stub and the research workflow declare the slot `recall`, without `write`. Its content is a JSON object with a list `lessons`. Each role of the research workflow puts the `text` of each lesson into its prompt. The stub makes no use of the content.
+
 ## Methods and pages
 
 A workflow lists the methods through which a person answers a gate or gives feedback on an artifact (ADR 0009). The method `command` is the command line. A method of the kind `annotate` is a page in the browser, served by a module function. `loom status <run>` prints the methods of the gate at which the run waits. `loom feedback fields <run>` prints the methods of each artifact. A gate or an artifact with no list takes the command line only. Loom refuses a method that the list does not name.

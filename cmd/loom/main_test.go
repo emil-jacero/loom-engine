@@ -47,7 +47,7 @@ func TestTheCommandsDeliverAReport(t *testing.T) {
 		"scope.json":    `{"outcome": "done", "output": {"angles": [{"question": "what?", "why": "because"}]}}`,
 		"research.json": `{"outcome": "done", "output": {"findings": []}}`,
 		"write.json": `{"outcome": "done", "output": {"title": "T"},
-			"artifacts": [{"name": "report.md", "media_type": "text/markdown", "content": "# The canned report\n"}]}`,
+			"artifacts": [{"name": "report.md", "why": "The stand-in returns it.", "media_type": "text/markdown", "content": "# The canned report\n"}]}`,
 	} {
 		if err := os.WriteFile(filepath.Join(module, name), []byte(content), 0o644); err != nil {
 			t.Fatal(err)
