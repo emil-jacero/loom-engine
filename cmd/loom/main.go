@@ -38,9 +38,13 @@ const usage = `usage:
   loom feedback import <run> <file>    store a file of records, all or none
   loom feedback fields <run>           list the fields the workflow declares
 ` + feedbackFlagsUsage + `
+  loom artifact edit <name> -m "<why>"  open the newest revision of a
+                                       project artifact in EDITOR, and save
+                                       a changed file as the next revision
   loom artifact show <name>[@<revision>]  print a revision of an artifact,
                                        the newest by default
-  loom artifact list <name>            list the revisions of an artifact.
+  loom artifact list [<name>]          list the revisions of an artifact,
+                                       or with no name the project artifacts.
                                        A run's own artifact is <run>/<name>
   loom serve [--drain] [--poll 1s] [--timeout 30m]
 
@@ -49,6 +53,7 @@ environment:
   LOOM_MODULES  where the workflow modules are (default modules). A run's
                 digest covers every module in it
   LOOM_DAGGER   the dagger binary (default dagger)
+  EDITOR        the editor that loom artifact edit starts, with arguments
   LOOM_PROXY_ADDR  where serve listens for the engine's model calls
                    (default: the Docker bridge address, any port)
   ANTHROPIC_API_KEY, and the keys a step names, are read from here too

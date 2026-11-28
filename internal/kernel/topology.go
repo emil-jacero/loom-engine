@@ -41,7 +41,8 @@ type Slot struct {
 	Write       bool   `json:"write,omitempty"`
 }
 
-// maxNameLen is the most characters a slot name may have.
+// maxNameLen is the most characters a slot name or the name of a project
+// artifact may have.
 const maxNameLen = 64
 
 // checkName refuses a name that breaks the name rule: lowercase letters,
@@ -60,6 +61,17 @@ func checkName(name string) error {
 		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '-' {
 			return errors.New("holds a character other than a lowercase letter, a digit or a hyphen")
 		}
+	}
+	return nil
+}
+
+// CheckProjectArtifactName refuses the name of a project artifact that
+// breaks the name rule of slot names (assumption A5 of add-project-artifacts).
+// So a project artifact has no slash, and never collides with a run's own
+// artifact <run>/<name>.
+func CheckProjectArtifactName(name string) error {
+	if err := checkName(name); err != nil {
+		return fmt.Errorf("project artifact name %q %w", name, err)
 	}
 	return nil
 }

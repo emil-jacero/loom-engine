@@ -463,6 +463,53 @@ func (s *SQLite) Revisions(artifact string) ([]Revision, error) {
 	return revs, rows.Err()
 }
 
+// AddPersonRevision adds the next revision of a project artifact, made by a
+// person, with the digest of content already stored. It returns the
+// revision. A name with no revision gets revision 1.
+func (s *SQLite) AddPersonRevision(artifact, digest, mediaType, why string) (Revision, error) {
+	v := Revision{Artifact: artifact, Digest: digest, MediaType: mediaType, Maker: MakerPerson, Why: why}
+	err := s.tx(func(tx *sql.Tx, now string) error {
+		var last int
+		if err := tx.QueryRow(`SELECT COALESCE(MAX(number), 0) FROM revisions WHERE artifact = ?`, artifact).Scan(&last); err != nil {
+			return err
+		}
+		v.Number, v.Time = last+1, now
+		_, err := tx.Exec(`INSERT INTO revisions (artifact, number, digest, media_type, maker, run, step, why, time)
+			VALUES (?, ?, ?, ?, ?, '', '', ?, ?)`,
+			artifact, v.Number, digest, mediaType, MakerPerson, why, now)
+		return err
+	})
+	if err != nil {
+		return Revision{}, err
+	}
+	return v, nil
+}
+
+// ProjectArtifacts returns the newest revision of each project artifact, by
+// name. A run's own artifact, <run>/<name>, is left out.
+func (s *SQLite) ProjectArtifacts() ([]Revision, error) {
+	rows, err := s.db.Query(`SELECT r.artifact, r.number, r.digest, r.media_type, r.maker, r.run, r.step, r.why, r.time
+		FROM revisions r
+		JOIN (SELECT artifact, MAX(number) AS number FROM revisions
+			WHERE instr(artifact, '/') = 0 GROUP BY artifact) n
+		ON r.artifact = n.artifact AND r.number = n.number
+		ORDER BY r.artifact`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var revs []Revision
+	for rows.Next() {
+		var v Revision
+		err := rows.Scan(&v.Artifact, &v.Number, &v.Digest, &v.MediaType, &v.Maker, &v.Run, &v.Step, &v.Why, &v.Time)
+		if err != nil {
+			return nil, err
+		}
+		revs = append(revs, v)
+	}
+	return revs, rows.Err()
+}
+
 // Answer records a gate's answer from the command line, stores it as a
 // feedback record of kind answer with the rows that come with it, and
 // applies Next, all in one transaction. A gate whose list of methods does

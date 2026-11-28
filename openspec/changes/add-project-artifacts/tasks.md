@@ -21,9 +21,9 @@
 
 ## 4. A person edits a project artifact in an editor
 
-- [ ] 4.1 Add tests through `run(ctx, args, out)` on a real SQLite file and a real artifact folder, with `EDITOR` set to a script, for every scenario of "A person edits a project artifact in an editor" and of "A person lists the project artifacts". Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
-- [ ] 4.2 Add the command `loom artifact edit` to `cmd/loom`, by assumptions A5, A12 and A13, and add it to the usage text. It reads `EDITOR` and no other variable. Verify: `go test ./cmd/loom` passes.
-- [ ] 4.3 Make `loom artifact list` with no name print the project artifacts (assumption A11). Verify: the tests of 4.1 pass, and `sh scripts/test.sh` passes.
+- [x] 4.1 Add tests through `run(ctx, args, out)` on a real SQLite file and a real artifact folder, with `EDITOR` set to a script, for every scenario of "A person edits a project artifact in an editor" and of "A person lists the project artifacts". Verify: each test runs on its own with `go test ./cmd/loom -run <Name>`.
+- [x] 4.2 Add the command `loom artifact edit` to `cmd/loom`, by assumptions A5, A12 and A13, and add it to the usage text. It reads `EDITOR` and no other variable. Verify: `go test ./cmd/loom` passes.
+- [x] 4.3 Make `loom artifact list` with no name print the project artifacts (assumption A11). Verify: the tests of 4.1 pass, and `sh scripts/test.sh` passes.
 
 ## 5. A run binds a slot and every step receives its content
 

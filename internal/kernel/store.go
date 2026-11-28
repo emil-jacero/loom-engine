@@ -66,9 +66,13 @@ type Record struct {
 	Error         string
 }
 
-// MakerRun is the maker of a revision that a step of a run returned. The
-// other maker is a person.
-const MakerRun = "run"
+// MakerRun is the maker of a revision that a step of a run returned.
+// MakerPerson is the maker of a revision that a person saved in an editor.
+// A person has no name, as the author of a feedback record has none.
+const (
+	MakerRun    = "run"
+	MakerPerson = "person"
+)
 
 // Revision is one state of an artifact (ADR 0011). It never changes. A run's
 // own artifact is named <run>/<name>. The numbers of one artifact count from
@@ -78,7 +82,7 @@ type Revision struct {
 	Number    int
 	Digest    string
 	MediaType string
-	Maker     string // MakerRun, or a person
+	Maker     string // MakerRun or MakerPerson
 	Run, Step string // the maker, when it is a run
 	Why       string
 	Time      string // RFC 3339
