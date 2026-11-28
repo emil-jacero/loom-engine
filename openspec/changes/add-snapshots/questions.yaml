@@ -1,0 +1,591 @@
+idea: "add-snapshots: the kernel half of recall. A workflow declares that it reads a snapshot, the question of its run names the workflow to learn from, `loom start` takes `--prompt`, the kernel freezes one file when the run is created, and a step gets the snapshot as a folder beside the bundle."
+idea_history:
+  - "add-recall: a distillation workflow, in a module of its own, that a person starts on command. It reads the feedback and the run records of one workflow as files that the kernel passes in, and writes the next revision of the recall artifact, a list of lessons, through a bound slot."
+entries:
+  - id: c1
+    phase: explore
+    scope: product
+    kind: choice
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-11-28T19:29:55Z
+    question: "Does a distiller run end with a review by a person before its revision counts?"
+    options:
+      a: "The run writes a draft revision and waits at a gate. A person approves, or asks for changes and gets a new draft. The run is delivered on approve."
+      b: "The run writes its revision and is delivered with no gate."
+    recommended: a
+    reason: "ADR 0011 point 8 says that the delivery of the writing run, after its gate, is the approval of the project owner. The owner's own example at the plan gate of add-project-artifacts was a plan that a workflow revises after each round of comments. docs/research/loom-v1/feedback.md says that the project owner approves recall changes."
+    predicted_outcome: "The topology of the recall workflow holds one gate with the answers approve and revise, and a draft revision is not bound by another run before the delivery (the scenario 'The revision of a run that waits at a gate does not count' of add-project-artifacts)."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T19:29:55Z
+    thoughts: "Told to the owner with the first question, so that a wrong reading shows before the plan gate."
+    leads_to: none
+    observed: null
+  - id: q1
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-11-28T19:29:55Z
+    question: "How does the distiller treat the lessons of the earlier revision?"
+    options:
+      a: "Decisions per lesson, applied by code: keep, change with a reason, drop with a reason, or add. A kept lesson stays byte for byte the same."
+      b: "The model writes the whole list again from the earlier list and the records."
+      c: "The list only grows: the model adds lessons, and only a person changes or removes one."
+    recommended: a
+    reason: "docs/research/feedback-loops/report.md: consolidated memory first helps and then falls (line 117), ACE names brevity bias and context collapse as failure modes of rewriting (line 123) and merges delta entries with code and no model (line 111), and adding every record gives flat or falling results (line 122). ADR 0012 names a model that rewrites its own earlier text as the main risk."
+    predicted_answer: a
+    predicted_outcome: "The check of the distiller's reply refuses a reply that holds no decision for an earlier lesson, and a kept lesson has the same id and the same text in both revisions. Both show in the Python tests of the recall module."
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-28T19:42:17Z
+    thoughts: "A plain letter. Lesson ids are stable across revisions from now on, which the count of outcomes in q2 needs."
+    leads_to: adr
+    observed: null
+  - id: q2
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: q1
+    replaces: null
+    asked: 2026-11-28T19:42:17Z
+    question: "Who says whether a lesson worked, and does this change build that?"
+    options:
+      a: "Code counts, in this change. The distiller links each new feedback record to a lesson or makes a new lesson. Code then counts, for each lesson, in how many reviewed runs that had the lesson a linked record still came. The count is shown to the distiller on its next run and to the person at the review."
+      b: "Nothing counts in this change. A lesson carries its prediction, and the experiment change counts later."
+      c: "The model judges. The distiller reads the later feedback and writes for each lesson whether it worked."
+    recommended: a
+    reason: "docs/research/loom-v1/feedback-architecture.md: the attempts with their outcomes won in every setting of the paper, and the problem names alone gave mixed results (line 183); an outcome is a count and never 'fixed' (line 189); grouping records is a judgement and only code counts (line 193); the experiment reports how often the same feedback comes back with and without recall (line 215), which is the same number. A record can name an earlier one in `repeats` by hand (cmd/loom/feedback.go:234), and the planned run start record names the revision that each slot held."
+    predicted_answer: a
+    predicted_outcome: "A Python test of the recall module reads a sample folder with two reviewed runs that bound a revision and one linked record, and gets 'came back in 1 of 2 reviewed runs' for that lesson."
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-28T19:44:19Z
+    thoughts: "A plain letter. The count is code of the recall module, because only that module knows the lesson format. The kernel stays out of it."
+    leads_to: adr
+    observed: null
+  - id: q3
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: q1
+    replaces: null
+    asked: 2026-11-28T19:44:19Z
+    question: "Does code hold the lesson texts under a size limit, and which one?"
+    options:
+      a: "A word limit on all lesson texts together, 500 words to start with, as one number in the recall module. The check refuses a reply that goes over it, so the distiller has to drop or shorten a lesson before it adds one."
+      b: "A limit on the number of lessons, 20 to start with, checked the same way."
+      c: "No limit in code. The person keeps the list short at the review."
+    recommended: a
+    reason: "docs/research/loom-v1/feedback.md says that recall is visible and capped, that the recall slot has a token budget (line 90), and that the project owner decides that budget (line 112). docs/research/feedback-loops/report.md line 219: a focused input of about 300 tokens beat the full history of about 113,000 tokens on all 18 models. Line 122: adding every record gave flat or falling results. Words are what a prompt pays for, and a count of lessons does not limit their length. The number 500 is my judgement, not researched: all three research prompts together hold about 1,900 words today (modules/research/src/research/prompts.py)."
+    predicted_answer: a
+    predicted_outcome: "A Python test of the recall module gives the check a reply whose lesson texts hold more words than the limit, and the check returns an error that names the limit and the count."
+    answer:
+      choice: c
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-28T19:58:31Z
+    thoughts: "The owner keeps the list short at the review and wants no number to guess. This replaces the sentence of docs/research/loom-v1/feedback.md that recall has a token budget. ADR 0012 already names growth as a reason to review."
+    leads_to: adr
+    observed: null
+  - id: q4
+    phase: explore
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: c2
+    replaces: null
+    asked: 2026-11-28T19:58:31Z
+    question: "How does a person tell the distiller which workflow to learn from?"
+    options:
+      a: "A flag at the start, `--snapshot <workflow>`. The kernel freezes the feedback and the run records of that workflow when the run starts, and the run records what it froze. The question stays free for the person's instruction."
+      b: "The question names the workflow, and the topology of the recall workflow says that the question is the target."
+      c: "No target for the kernel. It passes the records of the whole store, and the distiller reads the target from the person's sentence and filters with its tools."
+    recommended: a
+    reason: "ADR 0008 point 6: when a run that learns from feedback starts, the kernel writes the records that it selects as one artifact, and the run names that digest as its input. ADR 0012 point 3: one recall artifact serves all runs of one workflow. The owner bound a slot with a flag at the start (ADR 0011 point 5), and `loom start` takes a module and a question today (cmd/loom/main.go:103). The whole store grows with every run: 18 runs hold 27 MB of journal, and the prototype measured 3.48 s for 32 MB on each first call. With a target that code knows, the count of outcomes and the check of record ids do not rest on a model's reading of a sentence."
+    predicted_answer: a
+    predicted_outcome: "`loom start` with `--snapshot <workflow>` creates a run whose start record names a digest, a workflow that declares no snapshot refuses the flag, and the stand-in for Dagger of the command tests is handed a folder that holds only records of that workflow."
+    answer:
+      choice: other
+      text: "B, but could we include a flag to add a comment as context?"
+      by: owner
+      rule: null
+      at: 2026-11-28T20:16:07Z
+    thoughts: "The owner reads the argument of the start command as the subject of the run, and wants the instruction as an optional comment. The agent recommended A twice. With the comment flag, B has as many parts as A: one argument and one flag. What stays different is that the kernel reads the question as a workflow name for a workflow that declares a snapshot."
+    leads_to: adr
+    observed: null
+  - id: c3
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: replaced
+    opened_by: q4
+    replaces: null
+    asked: 2026-11-28T20:16:07Z
+    question: "Which form does the comment at the start take?"
+    options:
+      a: "`loom start <module> \"<question>\" --comment \"<text>\"`, for every workflow. The input of the run holds the comment beside the question, so every step finds it in its bundle. A workflow that does not read it loses nothing."
+      b: "A flag that only a workflow with a snapshot takes."
+    recommended: a
+    reason: "`loom answer` already takes `--comment` for the text beside a gate answer (cmd/loom/main.go:242), so the word has one meaning: a person's free text beside a fixed value. The kernel passes the input through and does not read it (principle 7), so a flag for every workflow needs no rule. My judgement, not researched."
+    predicted_outcome: "A run that is started with `--comment` hands its first step a bundle whose input holds the comment, and a run with no flag has the input of today."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T20:16:07Z
+    thoughts: "Told to the owner with the next question."
+    leads_to: none
+    observed: null
+  - id: c4
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q4
+    replaces: null
+    asked: 2026-11-28T20:16:07Z
+    question: "How does a workflow ask for the snapshot, and what does the kernel do with the question?"
+    options:
+      a: "The topology declares a snapshot once, and each step that reads it names the argument of its function, as a step names its secrets today. At the start of such a run the question has to name a workflow that has a run in the store, or the start is refused and no run is created. The kernel then freezes the records of that workflow, and the run start record names the digest."
+    recommended: a
+    reason: "The owner's answer to q4 puts the target in the question. ADR 0008 point 6 says that the kernel writes the selected records as one artifact when the run starts, and that the run names the digest. A step names its secrets by argument in the topology today (modules/research/src/research/__init__.py:58)."
+    predicted_outcome: "`loom start` of a workflow that declares a snapshot, with a question that names no workflow of the store, fails and creates no run. With a known name, `loom status <run>` names the snapshot and its digest."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T20:16:07Z
+    thoughts: "The exact field names are for the plan. They are public contracts, so the plan gate shows them."
+    leads_to: none
+    observed: null
+  - id: q5
+    phase: explore
+    scope: flow
+    kind: question
+    status: settled
+    opened_by: q4
+    replaces: null
+    asked: 2026-11-28T20:16:07Z
+    question: "Is this work one change or two?"
+    options:
+      a: "Two changes. First the snapshot in the kernel: the declaration in the topology, the comment flag, the frozen copy, the folder at each launch, and the stub workflow as its user. Then the recall module: the tools over the folder, the lesson decisions, the count and the review gate."
+      b: "One change with about ten slices."
+    recommended: a
+    reason: "The plan of add-project-artifacts has eight slices (openspec/changes/add-project-artifacts/design.md), and the owner split recall into two changes before (decision 7 there). This work is about ten slices by my count, five in the kernel and five in the modules. The kernel half calls no model, is a public contract that every later learning workflow uses, and can be reviewed alone. The count of ten is my estimate."
+    predicted_answer: a
+    predicted_outcome: "Two change folders. The first holds no model step and no module with a role, and its tests run with the stand-in for Dagger and the stub module."
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-28T20:17:37Z
+    thoughts: "The first change is named add-snapshots by the agent, and add-recall keeps its name for the module. Milestone 2 then has six changes."
+    leads_to: idea
+    observed: null
+  - id: q6
+    phase: explore
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: q4
+    replaces: c3
+    asked: 2026-11-28T20:17:37Z
+    question: "Which name does the flag for a person's text at the start get?"
+    options:
+      a: "`--comment`, the word that `loom answer` uses."
+      b: "`--prompt`."
+    recommended: a
+    reason: "The owner raised the name without a question from the agent, so no prediction was written first. The agent chose `--comment` in c3 for the one meaning of the word."
+    predicted_answer: null
+    predicted_outcome: null
+    answer:
+      choice: b
+      text: "Maybe we should rename it to --prompt"
+      by: owner
+      rule: null
+      at: 2026-11-28T20:17:37Z
+    thoughts: "The flag is `--prompt \"<text>\"` for every workflow, and the input of the run holds the text as `prompt`. The rest of c3 stands. The text is added context for the roles. It does not replace the prompt that the code of a role builds, and the usage text and the spec say so."
+    leads_to: none
+    observed: null
+  - id: q7
+    phase: explore
+    scope: program-design
+    kind: question
+    status: settled
+    opened_by: q5
+    replaces: null
+    asked: 2026-11-28T20:17:37Z
+    question: "Where do the tests of the kernel half go?"
+    options:
+      a: "The `loom` commands through `run(ctx, args, out)` on a real SQLite file and a real artifact folder, with the stand-in for Dagger of the command tests, which keeps the folder it is handed. The declaration in the topology is tested at `ParseTopology`."
+      b: "The functions inside the kernel package that select and freeze the records, as unit tests."
+    recommended: a
+    reason: "The owner agreed this seam for the kernel part of add-project-artifacts (decision 8 of its design.md), and the command tests already answer for Dagger with a stand-in (cmd/loom/main_test.go:33). docs/test-strategy.md: unit tests for decisions, integration tests for boundaries."
+    predicted_answer: a
+    predicted_outcome: "Every scenario of the kernel half that names a `loom` command has a test in cmd/loom that needs no Dagger engine, and the scenarios of the declaration have tests of `ParseTopology`."
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-28T20:19:29Z
+    thoughts: "A plain letter. The parts whose tests go there: the snapshot declaration, the prompt flag, the frozen copy at the start and the folder at a launch."
+    leads_to: none
+    observed: null
+  - id: q8
+    phase: explore
+    scope: program-design
+    kind: question
+    status: settled
+    opened_by: q7
+    replaces: null
+    asked: 2026-11-28T20:19:29Z
+    question: "Where does the test go that a real Dagger call hands the folder to a real module?"
+    options:
+      a: "One case in the integration tests of cmd/loom, on a local Dagger engine: `loom start` of a small real module whose step reads one file of the folder and returns what it read. No model is called."
+      b: "No test on an engine. The prototype stays in the evidence folder of the change as the proof."
+    recommended: a
+    reason: "docs/test-strategy.md: integration tests cover each boundary once, and the kernel calling a real `dagger api call` is such a boundary. The owner agreed one case on a local engine for the workflow part of add-project-artifacts (decision 9 of its design.md). cmd/loom already holds integration tests that start a real module (cmd/loom/open_integration_test.go:60). The prototype proved the call once, on Dagger v1.0.0-beta.28, and proves nothing after an upgrade."
+    predicted_answer: a
+    predicted_outcome: "One integration case in cmd/loom starts a run of a real module with a snapshot on a local engine, and the output of its step names a record of the frozen copy."
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-28T20:22:13Z
+    thoughts: "A plain letter. One part goes there: a step of a real module receives the folder and reads a file in it. The stub module has one topology, named deep-research, so the plan decides which real module the case starts."
+    leads_to: none
+    observed: null
+  - id: c5
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: c2
+    replaces: null
+    asked: 2026-11-28T20:22:13Z
+    question: "What does the folder hold, and what is frozen?"
+    options:
+      a: "One file with the frozen copy: the name of the target workflow, the feedback records of its runs, the list of those runs with their status, their module digest, their slots and the last journal record of each, and the list of revisions with their whys of each project artifact that the reading run bound. Beside it, one journal file for each listed run, up to that last record, and the content of each artifact that a record or a listed revision points at. The kernel stores the one file as an artifact, and the run start record names its digest. The journal files and the artifact files are written again at each launch from the store."
+      b: "Every file of the folder is copied into the artifact store at each start."
+    recommended: a
+    reason: "ADR 0008 point 6: the kernel writes the selected records as one artifact, and the run names the digest. ADR 0012 point 7 lists what the distiller reads. A journal only grows and an artifact never changes (principles 3 and 9), so a journal up to a named record and a file under its digest are frozen without a copy. 18 runs hold 27 MB of journal, so a copy at each start would add that much to the store each time."
+    predicted_outcome: "A feedback record that is added after the start of a run is not in the folder of a later step of that run, and the artifact store grows by one small file for each run with a snapshot."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T20:22:13Z
+    thoughts: "The exact file names are for the plan. The layout is a contract between the kernel and every learning workflow, so the plan gate shows it."
+    leads_to: none
+    observed: null
+  - id: q9
+    phase: explore
+    scope: flow
+    kind: question
+    status: settled
+    opened_by: q4
+    replaces: null
+    asked: 2026-11-28T20:22:24Z
+    question: "Which of these decisions are written down now, before the plan?"
+    options:
+      a: "All three: the term Snapshot in GLOSSARY.md, a new ADR 0013 on the snapshot and the start command, and an edit of ADR 0012 for the lesson decisions, the count by code and the missing size limit."
+      b: "The term and the edit of ADR 0012. The snapshot decisions go only into the design of add-snapshots."
+      c: "Nothing now."
+    recommended: a
+    reason: "AGENTS.md, Decision records: for a change, an ADR is written in explore and never in propose. The start command passes the three tests of the domain-modeling skill: it is a public contract and hard to reverse, a reader will ask why the question of one workflow is a name, and the owner chose it over a flag. The decisions on lessons belong to add-recall, whose plan is written in a later session, and the ledger of this explore moves into the folder of add-snapshots. ADR 0012 says in its status line that this explore can change a detail of it."
+    predicted_answer: a
+    predicted_outcome: "docs/adr/0013-*.md exists, ADR 0012 names the decisions per lesson and the count, GLOSSARY.md holds Snapshot, and all three are uncommitted until the build of add-snapshots."
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-28T20:27:31Z
+    thoughts: "Written at once: the term Snapshot in GLOSSARY.md, docs/adr/0013-a-run-that-learns-from-feedback-names-its-target-in-its-question.md, and points 9 to 11 of ADR 0012. The test seam of the recall module is left for the explore of add-recall, because a seam is agreed in the conversation that plans it."
+    leads_to: adr
+    observed: null
+  - id: c2
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-11-28T19:40:00Z
+    question: "In which form does the kernel hand the frozen copy to a step?"
+    options:
+      a: "A folder of files on the host, passed to the step function as an argument of the type Directory, beside the bundle file."
+      b: "One file that holds everything, passed as an argument of the type File."
+      c: "Inside the bundle."
+    recommended: a
+    reason: "ADR 0012 point 7 says that the distiller reads files that the kernel passes, and that its tools list, filter and search inside those files. A prototype on Dagger v1.0.0-beta.28 showed that `dagger api call` hands a host folder to a Directory argument in the same form as `--bundle`, that 22 files of 32 MB take 3.48 s on the first call and 0.71 s on the second, that an object of a second module with a Directory field reads a file of it and returns a cut, that a changed file is seen on the next call with cache never, and that `with_tools` takes such an object. Evidence: /home/emil/.cache/claude-tmp/proto-snapshot-UpLg/README.md. The bundle is read whole by every step, so 27 MB of journals do not belong in it."
+    predicted_outcome: "The stand-in for Dagger of the command tests is handed a folder argument for a step that asks for the frozen copy, and one integration case reads a file of that folder in a real module."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T19:40:00Z
+    thoughts: "The prototype also showed that Dagger adds built-in tools to with_tools unless they are hidden. The kernel's proxy already filters the tools of every model call (ADR 0007), so the hide list is a detail of the module."
+    leads_to: none
+    observed: null
+  - id: c6
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: c4
+    replaces: null
+    asked: 2026-11-28T20:40:37Z
+    question: "Which fields does the topology get for the snapshot?"
+    options:
+      a: "An optional object `snapshot` at the top level with a `description` that is not empty, and an optional field `snapshot` on an agent step that holds the name of the argument of its function. The name holds lowercase letters, digits and underscores, starts with a letter, has at most 64 characters, is not `bundle` and is not a name in the step's `secrets`. A step field with no block is refused. A block that no step reads is allowed."
+      b: "Only the step field, with no block at the top level."
+    recommended: a
+    reason: "The agent told the owner in explore that a workflow declares the snapshot once and that a step names its argument as it names its secrets (c4). A step names its secrets by argument today (internal/kernel/topology.go:317). The block gives the description a place, as each slot has one in the plan of add-project-artifacts."
+    predicted_outcome: "The tests of `ParseTopology` take a topology with the block and a step field, and refuse an empty description, a step field with no block, a gate with the field and a bad argument name."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T20:40:37Z
+    thoughts: "Assumption A1 of design.md. A public contract, so the plan gate shows it."
+    leads_to: none
+    observed: null
+  - id: c7
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q4
+    replaces: null
+    asked: 2026-11-28T20:40:37Z
+    question: "How does `loom start` match the question with a workflow?"
+    options:
+      a: "It removes the spaces at the ends of the question and compares the rest with the workflow name of each run in the store, which is the `name` of the topology. At least one run has to have it. The check runs before the run is created, and the error names the question."
+      b: "It also takes a module name or a module path as the question."
+    recommended: a
+    reason: "A run stores the `name` of its topology as its workflow (internal/kernel/store.go:47), and `loom status` prints it in the WORKFLOW column (cmd/loom/main.go). A module path differs between machines, and the name of the workflow does not."
+    predicted_outcome: "`loom start` of a workflow with a snapshot fails with no run created for the question `deep-reserch`, and creates a run for ` deep-research ` when a run of `deep-research` exists."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T20:40:37Z
+    thoughts: "Assumption A2. The stub workflow and the deep-research workflow share the name `deep-research` (modules/stub/src/stub/__init__.py:28), so they are one workflow for a snapshot. That matters only in a test store."
+    leads_to: none
+    observed: null
+  - id: c8
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q4
+    replaces: null
+    asked: 2026-11-28T20:40:37Z
+    question: "Can a workflow name itself as the workflow to learn from?"
+    options:
+      a: "Yes. No rule forbids it. The run that is being created is not in its own frozen file."
+      b: "No. The start is refused."
+    recommended: a
+    reason: "A rule that forbids it needs a reason, and none is known. The owner's design note says that the loop that improves runs is improved by the same loop (docs/research/loom-v1/feedback-architecture.md, line 207). My judgement, not researched."
+    predicted_outcome: "A second run of a workflow with a snapshot, started with its own name, is created, and its frozen file lists the first run and not the second."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T20:40:37Z
+    thoughts: "Assumption A3."
+    leads_to: none
+    observed: null
+  - id: c9
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: c5
+    replaces: null
+    asked: 2026-11-28T20:40:37Z
+    question: "What happens to a run of the named workflow that has not ended?"
+    options:
+      a: "It is listed like every other run, with its status. Its journal goes up to its last record at the freeze, and its feedback records are listed."
+      b: "Only ended runs are listed."
+    recommended: a
+    reason: "A person gives feedback at a gate, before the run ends (ADR 0008 point 4), so the records of a waiting run exist and are worth reading. The journal only grows (principle 4), so a journal up to a named record is frozen. ADR 0012 point 7 names the journal of each ended run. A run that has not ended is listed here too, with its status, so that a reader can leave it out."
+    predicted_outcome: "The frozen file lists a run that waits at a gate with the status waiting, and the journal file of that run in the folder ends at the record that the file names, also after the gate is answered."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T20:40:37Z
+    thoughts: "Assumption A4. It widens ADR 0012 point 7 by the runs that have not ended."
+    leads_to: none
+    observed: null
+  - id: c10
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: c5
+    replaces: null
+    asked: 2026-11-28T20:40:37Z
+    question: "Which fields does the frozen file hold?"
+    options:
+      a: "One JSON object with `workflow`, `runs` (each with `id`, `status`, `module_digest`, `input`, `created`, `slots` and `journal_end`), `feedback` (each record in the JSON format of a feedback record, with its `id`, its `time`, its `run` and its `step`) and `revisions` (by the name of each project artifact that the new run bound, each entry with `revision`, `digest`, `maker`, `time` and `why`, whoever made it). The file holds no time of its own."
+    recommended: a
+    reason: "ADR 0013 point 4 lists the content. The JSON format of a feedback record is a public contract already (ADR 0008 point 7, internal/kernel/feedback.go:15). The module digest of a run is its workflow version (docs/research/loom-v1/feedback-architecture.md, line 199). With no time in the file, equal content gives an equal digest, and the artifact store keeps equal content once (internal/kernel/artifacts.go, Put)."
+    predicted_outcome: "A test reads the frozen file at the path that `loom status <run>` prints and finds the four fields, the two listed runs, the three records with their ids and the two revisions with their whys."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T20:40:37Z
+    thoughts: "Assumptions A5 and A6. A public contract between the kernel and every workflow that learns from feedback."
+    leads_to: none
+    observed: null
+  - id: c11
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: c5
+    replaces: null
+    asked: 2026-11-28T20:40:37Z
+    question: "How is the folder laid out, and when is it written?"
+    options:
+      a: "`snapshot.json` is the frozen file. `journals/<run id>.jsonl` holds one JSON object on each line with `seq`, `time`, `event`, `step`, `attrs` and `body`, up to `journal_end`. `artifacts/<digest>` holds the content of each artifact that a listed feedback record or a listed revision points at. The kernel writes the folder for each launch of a step that names the argument, into the temporary folder of the launch, from the run's own record, and the runner passes it as `--<argument> <folder>`."
+      b: "The folder also holds every artifact that a listed journal names."
+    recommended: a
+    reason: "ADR 0013 points 5 and 6. The runner already writes the bundle into a temporary folder for each launch and removes it (internal/kernel/dagger.go:103). A research run stores one file for each source, so every artifact of every run is many times the size of the reports. ADR 0012 point 7 names the text of each artifact that a record points at."
+    predicted_outcome: "The stand-in for Dagger is handed a folder with `snapshot.json`, one journal file for each listed run and one artifact file for each digest that a record or a revision points at, and no file for a source that nothing points at."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T20:40:37Z
+    thoughts: "Assumptions A7 and A8. A report with no feedback record is not in the folder. The design names that as a limit for add-recall to judge."
+    leads_to: none
+    observed: null
+  - id: c12
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: c5
+    replaces: null
+    asked: 2026-11-28T20:40:37Z
+    question: "Where does a run record what it froze?"
+    options:
+      a: "The run start record gets a field `snapshot` in its attributes, with `workflow` and `digest`. `loom status <run>` prints one line with the workflow, the digest and the path of the file. The bundle gets no field, and the schema of the store does not change."
+    recommended: a
+    reason: "ADR 0008 point 6: the run names the digest as its input. The plan of add-project-artifacts puts the slots of a run into the run start record with no new journal event (assumption A18 there). `loom status <run>` prints each artifact with the file that holds it (cmd/loom/main.go, status)."
+    predicted_outcome: "`loom status <run>` of a run with a snapshot prints one snapshot line, and of a run with none prints no such line."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T20:40:37Z
+    thoughts: "Assumption A9."
+    leads_to: none
+    observed: null
+  - id: c13
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q6
+    replaces: null
+    asked: 2026-11-28T20:40:37Z
+    question: "How does the prompt sit in the input and the bundle?"
+    options:
+      a: "`--prompt \"<text>\"` at most once, before or after the question, with a text that is not empty. The input of the run is then `{\"question\": ..., \"prompt\": ...}`, and with no flag it has no field `prompt`. The kernel stores and passes the text unchanged. `loom status` prints nothing new."
+    recommended: a
+    reason: "The owner chose the flag and its name (q4, q6). The input of a run is `{\"question\": ...}` today (cmd/loom/main.go:112), and the bundle holds the input as it is stored (internal/kernel/sqlite.go, Bundle). `loom status` does not print the question today either."
+    predicted_outcome: "The stand-in for Dagger keeps a bundle whose input holds the text under `prompt`, character for character, and a run with no flag keeps a bundle with no such field."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T20:40:37Z
+    thoughts: "Assumption A10."
+    leads_to: none
+    observed: null
+  - id: c14
+    phase: propose
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: q8
+    replaces: null
+    asked: 2026-11-28T20:40:37Z
+    question: "Which real module does the engine case start, and how does a command test see the folder?"
+    options:
+      a: "The stub module gets one function, `read_snapshot(bundle, records)`, that no step of its own topology calls. The engine case starts a toy workflow whose topology comes from a file, and the stand-in for Dagger of the integration tests hands its one step to the real `dagger` on the real stub module, with the kernel's own arguments. The stand-in script of the command tests copies the folder that it is handed, beside the bundle copy that it keeps."
+      b: "A new small module in `modules/` with a topology of its own that declares a snapshot."
+      c: "A `snapshot` block in the topology of the stub workflow."
+    recommended: a
+    reason: "The stub module has one topology, named `deep-research` (modules/stub/src/stub/__init__.py:28), and tests start it with free questions (cmd/loom/workflow_methods_integration_test.go:21), so option c breaks them. The stub module already holds functions that its own topology does not call, `page` and `probe`. The integration test of `loom open` already starts a toy workflow from files and hands one function of the real stub module to the real dagger (cmd/loom/open_integration_test.go:22). A new module adds about 56 tracked files, 48 of them generated."
+    predicted_outcome: "One integration case in cmd/loom delivers a run whose step ran `read_snapshot` of the real stub module on a local engine, and no file is added under `modules/` outside `modules/stub`."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T20:40:37Z
+    thoughts: "Assumptions A11 and A12. The owner agreed `loom start` of a small real module (q8). Here the step is a function of a real module, and the topology comes from a file. The plan gate shows that reading."
+    leads_to: none
+    observed: null
+  - id: c15
+    phase: propose
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: q5
+    replaces: null
+    asked: 2026-11-28T20:40:37Z
+    question: "Which docs does this change correct?"
+    options:
+      a: "`README.md` describes the `snapshot` block, the question of a run with a snapshot, the flag `--prompt` and the layout of the folder. `docs/research/loom-v1/feedback-architecture.md` names six changes, with `add-snapshots` before `add-recall`."
+    recommended: a
+    reason: "AGENTS.md: behaviour lives in the specs, and `docs/program-design.md` and `docs/architecture.md` take no behaviour until their rewrite. The plan of add-project-artifacts corrects the same two files and the roadmap sentence on recall."
+    predicted_outcome: "`grep -n add-snapshots docs/research/loom-v1/feedback-architecture.md` and `grep -n -e --prompt README.md` each print a line."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-28T20:40:37Z
+    thoughts: "Assumption A13."
+    leads_to: none
+    observed: null

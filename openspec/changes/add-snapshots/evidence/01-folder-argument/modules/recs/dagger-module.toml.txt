@@ -1,0 +1,5 @@
+name = "recs"
+
+[entrypoint]
+kind = "dang"
+source = "./sdk/entrypoint"

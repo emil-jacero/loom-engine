@@ -1,6 +1,6 @@
 # Recall is distilled by a workflow, on command, into lessons
 
-Status: decided by the owner, 2026-11-28. Milestone 2 in `docs/roadmap.md`. The first change that builds on it is `add-recall`. That change is not planned yet, and its explore can change a detail of this record.
+Status: decided by the owner, 2026-11-28. Milestone 2 in `docs/roadmap.md`. The first change that builds on it is `add-recall`. The owner added points 9 to 11 on 2026-11-28, in the explore of `add-recall`. That change is not planned yet.
 
 **Context.** Feedback records are stored as people gave them (ADR 0008). Recall brings them into later runs: a person says a thing once, and later runs know it. The roadmap named a small model that condenses the feedback at most daily. Two sources were read again for this decision. The research report (`docs/research/feedback-loops/report.md`) finds that lessons drift when a model rewrites them. It also finds that adding every record is harmful: results fall as flawed records build up, and a short focused input beats a long one. The paper "Self-Improvement Memory Enables Continual Recursive Self-Improvement" (arXiv 2611.18856v1) keeps a memory for the model that improves a system. Its entries are grouped by problem, and each holds its reason, its prediction and its outcome. A first sketch passed raw records to the roles, chosen by rules of the kernel. The owner rejected it as noisy and large. The kernel never calls a model (principle 1), and a project artifact holds what a slot receives (ADR 0011).
 
@@ -12,8 +12,11 @@ Status: decided by the owner, 2026-11-28. Milestone 2 in `docs/roadmap.md`. The 
 4. **A recall artifact is a list of lessons.** A lesson says what was observed, why, in which scope, which feedback records show it, a text for the roles, and what the text is expected to change. A lesson is not always a problem. Praise, a fact about the project and a preference are lessons too.
 5. **The roles read only the texts.** The rest of a lesson is for the next distiller run and for people.
 6. **Code checks each lesson before it counts.** Every record that a lesson names has to exist (principle 8).
-7. **The distiller reads what the kernel passes to it, as files.** These are the feedback records of the target as a frozen copy, the text of each artifact that a record points at, the journal of each ended run with its conversations, and the earlier revisions of the recall artifact with their messages. Its tools list, filter and search inside those files.
+7. **The distiller reads what the kernel passes to it, as files.** These are the feedback records of the target as a frozen copy, the text of each artifact that a record points at, the journal of each ended run with its conversations, and the earlier revisions of the recall artifact with their messages. Its tools list, filter and search inside those files. ADR 0013 says how the kernel passes them: as a snapshot, in a folder.
 8. **The distiller is allowed to read deep, and decides in each run how deep.** No check requires that it reads a conversation.
+9. **The distiller returns one decision for each lesson of the earlier revision, and code builds the next revision.** A decision keeps a lesson, changes it with a reason, or drops it with a reason. A new lesson is added whole. A lesson that is kept stays the same, byte for byte, and keeps its id.
+10. **Code counts the outcome of each lesson.** The distiller links each new feedback record to a lesson, or it makes a new lesson. Code then counts, for each lesson, in how many reviewed runs that had the lesson a linked record still came. An outcome is a count, and never the word "fixed". The model writes no outcome.
+11. **No code limits the size of the lesson texts.** The person keeps the list short at the review.
 
 ## Considered
 
@@ -23,6 +26,10 @@ Status: decided by the owner, 2026-11-28. Milestone 2 in `docs/roadmap.md`. The 
 - **A read interface of the kernel for the distiller's tools.** Rejected: a step reads only what the kernel passes to it, and a workflow reads a snapshot (ADR 0008).
 - **Only the feedback records and the list of runs.** Rejected by the owner: the distiller has to be allowed to find why a role wrote what it wrote.
 - **The word "problem" for one unit.** Rejected: not every lesson is a problem, and a distiller that reads only complaints can break what people liked.
+- **The model writes the whole list again in each run.** Rejected by the owner: every run then rewrites every text, a hand edit can vanish with no reason, and the research found that lessons get worse when a model rewrites them.
+- **A list that only grows,** where only a person changes or removes a lesson. Rejected: a wrong lesson stays, and adding every record gave flat or falling results in the research.
+- **The model judges whether a lesson worked.** Rejected: the number is then the opinion of a model about its own lesson.
+- **A word limit on the lesson texts, checked by code.** This was the agent's recommendation. Rejected by the owner: there is no number to guess, and the review keeps the list short.
 
 ## Consequences
 
@@ -30,7 +37,10 @@ Status: decided by the owner, 2026-11-28. Milestone 2 in `docs/roadmap.md`. The 
 - Each distiller run is a paid model run. A research run records about 1.65 MB, which is about half a million tokens. The distiller reads cuts of a run and never a whole run.
 - The reason in a lesson is a guess of a model. Naming the cause of a failure is the weakest step in the research. A lesson therefore carries a prediction, and later feedback confirms or refutes it.
 - The paper tested its memory with automatic scores and no person. Its use with feedback from people is an inference.
-- A model that rewrites its own earlier text stays the main risk. The guards so far are the link from a lesson to its records, the command that a person gives, and the message on a hand edit, which tells the distiller why a person removed a lesson.
+- A model that rewrites its own earlier text stays the main risk. The guards are the link from a lesson to its records, the command that a person gives, the decision for each lesson, which lets a text change only with a stated reason, and the message on a hand edit, which tells the distiller why a person removed a lesson.
+- The count rests on the model linking a record to the right lesson, and on people reviewing runs. With little feedback the numbers stay small.
+- A distiller run waits at a gate before it is delivered, so that its delivery is the approval that ADR 0011 names. This is the agent's reading, and the plan of `add-recall` shows it.
+- An older design note said that recall has a token budget (`docs/research/loom-v1/feedback.md`). Point 11 replaces that sentence.
 - The format of a lesson is a contract between the recall workflow and each workflow that reads it. The kernel does not know it.
 
 ## Review when
