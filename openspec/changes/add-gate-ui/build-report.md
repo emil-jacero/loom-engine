@@ -124,3 +124,56 @@ Check command: `sh scripts/check.sh`, passed at every code commit and at the doc
 
 - No model run, no `loom` run of the research workflow, and no eval script.
 - The S6 code writer started the real Plannotator page once on the local engine, with a callback that led nowhere. That run downloaded the pinned binary from GitHub. It called no model.
+
+## Fix round
+
+Base: main
+
+The first verify run found six findings. The owner answered each one.
+
+| Finding | Route | Outcome |
+|---|---|---|
+| The commit `97863c8` `docs: describe the methods, loom open and loom review` has no scope (`docs/commits.md`) | Past commit | The owner kept it as it is. Record below. |
+| The Plannotator module hands in `none` when it cannot read Plannotator's result (unasked work) | Owner, then Test first | Kept. A scenario is in the spec, and the tests are guards. |
+| The parser turns an item of an unknown type into a comment on the whole file (unasked work) | Owner, then Test first | Kept. A scenario is in the spec, and the test is a guard. |
+| The review goes on when the marked comments cannot be posted (unasked work) | Owner, then Test first | Kept. A scenario is in the spec, and the test is a guard. |
+| The listener answers 405, 400 and 409 (unasked work) | Owner, then Test first | Kept. Three scenarios are in the spec. The 405 and 400 tests are guards. The 409 test was red: the listener took a second result with 200. The fix is `319f3ad`. |
+| `ParseTopology` refuses three more malformed lists (unasked work) | Owner, then Test first | Kept. Three scenarios are in the spec, and the tests are guards. |
+
+### Commits
+
+- `e291bbf` test(plannotator): cover no result, unknown items and failed posts. This commit holds the spec edits.
+- `53c0e0a` test(kernel): cover the listener refusals and three topology checks
+- `319f3ad` fix(kernel): refuse a second result of a page
+
+### Checks
+
+- Red check: nine guard tests passed and failed their break check on an assertion. `TestOpenSecondResultIsRefused` was red on its assertion: 200, want 409.
+- Test lock against `53c0e0a`: no test file differs.
+- Test command: passed. Check command: passed.
+
+### Bugs
+
+- Fixed: the listener refused a second result only while the first one waited in its channel (`internal/kernel/page.go`). The repro is `TestOpenSecondResultIsRefused`.
+- Left: none.
+
+### Leads
+
+- Duplicated code:
+  - the page sequence of `cmd/loom/open.go` and `cmd/loom/review.go`;
+  - the error "does not allow %s (methods: %s)", built in five places;
+  - `render_plan`, in both `modules/stub` and `modules/research`;
+  - the callback wiring of `Stub.page` and `Plannotator.annotate`.
+- The bool flag of `checkedRow`, and the arithmetic for the record number in `cmd/loom/review.go`.
+- A method kind is a bare string. `handedComments` rebuilds a record from a row.
+- The commits `33af986`, `644db00` and `c532720` span more than one scope.
+
+### Commit skill lines
+
+Project rules: `## Commit rules`, `## Release rules`, `## Text rules` of `AGENTS.md`, with the scopes of `docs/commits.md`.
+
+Check command: `sh scripts/check.sh`, passed at `319f3ad`. Not run before the two tests commits.
+
+### Answers
+
+- Answer: past | 97863c82f7353f0a7ee247832aeb9e0d36ea3437 | keep | docs commit title has no scope | 2026-11-28T09:50Z
