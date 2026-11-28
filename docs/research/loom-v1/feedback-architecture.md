@@ -245,3 +245,12 @@ Neither needs a change to the kernel. Each one declares its scopes, its fields a
 8. **The `from` field** on derived items: confirm it when `add-recall` is explored.
 9. **The number of failed fast attempts** that moves a problem to the slow loop.
 10. **Feedback from models:** which change adds the first model reviewer, and when its records count as an outcome.
+
+## Noted for later
+
+The owner stated these on 2026-11-28, at the end of the explore of recall. None of them is part of `add-project-artifacts` or `add-recall`. The decisions of that explore are in ADR 0011 and ADR 0012.
+
+1. **Feedback from any step** (owner). An agent writes a feedback record at any step of a workflow: an error that it detected, a compliance check that was wrong, a fact that was incorrect. The record says what happened and why, at the moment it happened. That is the raw material of the distiller, as each attempt is in the SIM paper. No step can write a record today: the envelope that a step returns has no place for one.
+2. **Recall, version 2** (owner). Recall gathers from several project artifacts: product design, architecture design, program design, taste, project scope, and any other data that is meant to change the outcome of a workflow. It presents a different part to each role. The spec writer gets one part, the code writer another, and the document writer a third. Version 1 does not block this: a workflow can declare several slots, and ADR 0011 leaves room for a step that names its own slots.
+3. **A slow loop without the Lab** (owner). An optimization workflow, run in Loom, is allowed to change any part of the workflow that it works on. It needs no system that runs many test runs for one change. The full Lab stays in the future. The agent's condition, not yet confirmed by the owner: each such change carries a prediction, the workflow's author approves it at a gate, later feedback is counted against the prediction, and the earlier version stays in reach.
+4. **The hand-over between the loops** (assumed). A lesson with no text for the roles says that context cannot fix what was observed. Such a lesson, or one whose complaint keeps coming back, is the input of the optimization workflow.
