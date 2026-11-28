@@ -19,5 +19,18 @@
       }
     ],
     "datetime": "2026-11-28T18:48:26Z"
+  },
+  "result": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "fix-round",
+      "report",
+      "open-finding"
+    ],
+    "reason": "Verify needed one fix round, for a docs commit with no scope in its title, which the owner answered with Keep it as it is. The build report names one disputed test, corrected by the spec. The leads of the verify report are still open, the two forms of an empty write slot first.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-11-28T20:41:45Z"
   }
 }
