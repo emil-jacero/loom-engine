@@ -1,0 +1,11 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": ["assumption", "contract"],
+    "reason": "The plan rests on choices that no answer of the owner states: E1 to E9 from explore and A1 to A23 from propose. It adds public contracts: the functions of modules/snapshot, the form of the recall artifact, and the topology of the recall workflow.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-11-29T18:08:05Z"
+  }
+}
