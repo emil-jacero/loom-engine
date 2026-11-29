@@ -46,9 +46,9 @@ The build of this change starts only after `add-choice-workflow` is merged. Read
 
 ## 5. The check of the reply
 
-- [ ] 5.1 Add tests in `modules/recall/tests` for every scenario of "The reply holds one decision for each earlier lesson", of "The reply deals with each new comment and each new correction", of "The reply names only records and lessons that exist", of "A new lesson is added whole" and of "A new lesson names an id only to keep it over a revise". Verify: `python3 -m unittest discover -s modules/recall/tests` runs them.
-- [ ] 5.2 Write the check of the reply by assumption A10 of `design.md`, with the rule for an id in a new lesson of assumption A12. It takes the value of the reply, the earlier lessons, the ids of the records of the frozen file, the ids of the new records and the ids that the earlier draft gave. It returns every error, each with the id that it is about. Verify: the tests of 5.1 pass.
-- [ ] 5.3 Run `dagger generate -y`. Verify: a second run changes nothing, and `sh scripts/test.sh` passes.
+- [x] 5.1 Add tests in `modules/recall/tests` for every scenario of "The reply holds one decision for each earlier lesson", of "The reply deals with each new comment and each new correction", of "The reply names only records and lessons that exist", of "A new lesson is added whole" and of "A new lesson names an id only to keep it over a revise". Verify: `python3 -m unittest discover -s modules/recall/tests` runs them.
+- [x] 5.2 Write the check of the reply by assumption A10 of `design.md`, with the rule for an id in a new lesson of assumption A12. It takes the value of the reply, the earlier lessons, the ids of the records of the frozen file, the ids of the new records and the ids that the earlier draft gave. It returns every error, each with the id that it is about. Verify: the tests of 5.1 pass.
+- [x] 5.3 Run `dagger generate -y`. Verify: a second run changes nothing, and `sh scripts/test.sh` passes.
 
 ## 6. The next revision
 
