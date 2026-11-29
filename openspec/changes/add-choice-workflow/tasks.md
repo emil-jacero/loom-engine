@@ -2,10 +2,10 @@
 
 ## 1. The module declares the choice workflow
 
-- [ ] 1.1 Add one integration case in `cmd/loom` that starts the real module on a local Dagger engine and never serves it, for every scenario of "The choice workflow declares one step, its answer and its slot". Verify: `go test -tags integration ./cmd/loom -run <Name>` runs the new tests.
-- [ ] 1.2 Create the module `modules/choice` with the layout of the stub module, and add its scope to `dagger.toml`. Its function `workflow` returns the topology of assumptions A1 and A4 and of E4, E6 and E8: the name `choice`, one agent step `decide`, the items of `answer.json` with the field `choice`, and the slot `recall`. The function `decide` exists, and section 3 completes it. Verify: the tests of 1.1 pass.
-- [ ] 1.3 Run `dagger generate -y`, and keep the generated code with the source. Verify: `git status` shows the generated files of `modules/choice`, and a second run changes nothing.
-- [ ] 1.4 Add the scope `choice` for `modules/choice/` to the table of `docs/commits.md`. Verify: the table holds the row.
+- [x] 1.1 Add one integration case in `cmd/loom` that starts the real module on a local Dagger engine and never serves it, for every scenario of "The choice workflow declares one step, its answer and its slot". Verify: `go test -tags integration ./cmd/loom -run <Name>` runs the new tests.
+- [x] 1.2 Create the module `modules/choice` with the layout of the stub module, and add its scope to `dagger.toml`. Its function `workflow` returns the topology of assumptions A1 and A4 and of E4, E6 and E8: the name `choice`, one agent step `decide`, the items of `answer.json` with the field `choice`, and the slot `recall`. The function `decide` exists, and section 3 completes it. Verify: the tests of 1.1 pass.
+- [x] 1.3 Run `dagger generate -y`, and keep the generated code with the source. Verify: `git status` shows the generated files of `modules/choice`, and a second run changes nothing.
+- [x] 1.4 Add the scope `choice` for `modules/choice/` to the table of `docs/commits.md`. Verify: the table holds the row.
 
 ## 2. The role builds its prompt
 
