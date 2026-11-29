@@ -39,3 +39,33 @@ def read_questions(path):
         if letter not in options:
             raise ValueError(f"{name}: the letter {letter} is not one of its options")
     return entries
+
+
+def order(entry):
+    """Return the order in which a run sees the options of entry, as {run letter: entry letter}."""
+    raise NotImplementedError("not implemented")
+
+
+def question_object(entry):
+    """Return the question of the run for entry: {"question": text, "options": {run letter: text}}."""
+    raise NotImplementedError("not implemented")
+
+
+def start_args(entry, slot=None):
+    """Return the arguments of loom for the start of a run for entry, with --slot recall=<slot> when slot is set."""
+    raise NotImplementedError("not implemented")
+
+
+def translate(seen, letter):
+    """Return the letter of the entry for the letter that a run gave, by the order seen that the run saw."""
+    raise NotImplementedError("not implemented")
+
+
+def select(entries, only):
+    """Return the entries whose id is named in only; raise ValueError that names an id the set does not hold."""
+    raise NotImplementedError("not implemented")
+
+
+def score(results, entries):
+    """Return the score text of a pass for its results."""
+    raise NotImplementedError("not implemented")

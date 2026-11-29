@@ -120,5 +120,147 @@ class AFaultySet(QuestionSetCase):
                 self.assertIn(field, str(caught.exception))
 
 
+
+# An entry with words of the owner, three options and the owner's letter b.
+WORDED = entry(
+    "add-snapshots/q2",
+    options={"a": "Keep one copy.", "b": "Keep every copy.", "c": "Keep no copy."},
+    letter="b",
+    words="Every copy, so that I can go back.",
+)
+
+
+def result(id, letter, seen, status="delivered"):
+    """What a run of a pass yields to the score: letter is the letter the run gave, None for no answer."""
+    return {"id": id, "status": status, "letter": letter, "order": seen}
+
+
+class TheStartOfARun(unittest.TestCase):
+    """A run of the pass gets only the question and its options."""
+
+    def test_the_question_of_a_run_holds_no_answer(self):
+        args = choice.start_args(WORDED)
+        self.assertEqual(args[:2], ["start", "modules/choice"])
+        question = json.loads(args[2])
+        self.assertEqual(set(question), {"question", "options"})
+        self.assertEqual(question["question"], "Which one?")
+        self.assertEqual(sorted(question["options"].values()), ["Keep every copy.", "Keep no copy.", "Keep one copy."])
+        text = " ".join(args)
+        for absent in ("Every copy, so that I can go back.", "add-snapshots/q2", "add-snapshots", "letter", "words", "source", "scope"):
+            with self.subTest(absent=absent):
+                self.assertNotIn(absent, text)
+
+    def test_a_pass_with_a_slot_passes_the_flag(self):
+        args = choice.start_args(WORDED, slot="choice-lessons")
+        self.assertIn("--slot", args)
+        self.assertEqual(args[args.index("--slot") + 1], "recall=choice-lessons")
+
+    def test_a_pass_with_no_slot_passes_no_flag(self):
+        args = choice.start_args(WORDED)
+        self.assertFalse([a for a in args if a.startswith("--slot")])
+
+
+class TheOrderOfTheOptions(unittest.TestCase):
+    """A run sees the options in an order that the id of the question fixes."""
+
+    def test_the_order_of_an_entry_is_the_same_in_every_pass(self):
+        first = choice.question_object(WORDED)
+        second = choice.question_object(dict(WORDED, options=dict(WORDED["options"])))
+        self.assertEqual(list(first["options"].items()), list(second["options"].items()))
+
+    def test_the_order_depends_only_on_the_id(self):
+        other = dict(WORDED, question="Which copy?", letter="c", words=None)
+        self.assertEqual(choice.order(WORDED), choice.order(other))
+
+    def test_every_option_of_the_entry_reaches_the_run(self):
+        question = choice.question_object(WORDED)
+        self.assertEqual(sorted(question["options"]), ["a", "b", "c"])
+        self.assertEqual(sorted(question["options"].values()), sorted(WORDED["options"].values()))
+        seen = choice.order(WORDED)
+        for run_letter, text in question["options"].items():
+            with self.subTest(run_letter=run_letter):
+                self.assertEqual(WORDED["options"][seen[run_letter]], text)
+
+    def test_the_order_does_not_follow_the_entry_everywhere(self):
+        moved = []
+        for e in choice.read_questions(SET):
+            seen = choice.order(e)
+            under = [run_letter for run_letter, entry_letter in seen.items() if entry_letter == e["letter"]]
+            if under != [e["letter"]]:
+                moved.append(e["id"])
+        self.assertTrue(moved, "in every entry the option of the owner stands under its own letter")
+
+    def test_the_letter_of_a_run_is_translated_back(self):
+        seen = {"a": "b", "b": "c", "c": "a"}
+        self.assertEqual(choice.translate(seen, "c"), "a")
+
+    def test_a_translated_letter_counts_as_a_match(self):
+        owner_a = entry("add-gate-ui/q3", options={"a": "x", "b": "y", "c": "z"}, letter="a")
+        text = choice.score([result("add-gate-ui/q3", "c", {"a": "b", "b": "c", "c": "a"})], [owner_a])
+        self.assertIn("1 of 1 letters match", text)
+
+
+class OnlyTheNamedQuestions(unittest.TestCase):
+    """A pass runs only the named questions on request."""
+
+    ENTRIES = [entry("add-gate-ui/q3"), entry("add-gate-ui/q5"), entry("add-snapshots/q1")]
+
+    def test_only_the_named_questions_are_selected(self):
+        chosen = choice.select(self.ENTRIES, ["add-snapshots/q1", "add-gate-ui/q3"])
+        self.assertEqual(sorted(e["id"] for e in chosen), ["add-gate-ui/q3", "add-snapshots/q1"])
+
+    def test_an_unknown_id_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "add-gate-ui/q99"):
+            choice.select(self.ENTRIES, ["add-gate-ui/q3", "add-gate-ui/q99"])
+
+
+class TheScore(unittest.TestCase):
+    """A pass prints how many letters match."""
+
+    SAME = {"a": "a", "b": "b", "c": "c"}
+
+    def test_the_score_counts_the_matching_letters(self):
+        entries = [
+            entry("add-gate-ui/q1", options={"a": "x", "b": "y", "c": "z"}, letter="b"),
+            entry("add-gate-ui/q2", options={"a": "x", "b": "y", "c": "z"}, letter="c"),
+            entry("add-gate-ui/q3", options={"a": "x", "b": "y", "c": "z"}, letter="a"),
+        ]
+        results = [
+            result("add-gate-ui/q1", "b", self.SAME),
+            result("add-gate-ui/q2", "a", self.SAME),
+            result("add-gate-ui/q3", None, self.SAME),
+        ]
+        text = choice.score(results, entries)
+        self.assertIn("1 of 3 letters match", text)
+        self.assertIn("1 run gave no answer", text)
+
+    def test_a_run_that_is_not_delivered_gives_no_answer(self):
+        entries = [
+            entry("add-gate-ui/q1", options={"a": "x", "b": "y", "c": "z"}, letter="b"),
+            entry("add-gate-ui/q2", options={"a": "x", "b": "y", "c": "z"}, letter="c"),
+        ]
+        results = [
+            result("add-gate-ui/q1", "b", self.SAME, status="failed"),
+            result("add-gate-ui/q2", "c", self.SAME),
+        ]
+        text = choice.score(results, entries)
+        self.assertIn("1 of 2 letters match", text)
+        self.assertIn("1 run gave no answer", text)
+
+    def test_the_most_common_letter_is_printed(self):
+        entries = [
+            entry("add-gate-ui/q1", options={"a": "x", "b": "y"}, letter="a"),
+            entry("add-gate-ui/q2", options={"a": "x", "b": "y"}, letter="b"),
+            entry("add-gate-ui/q3", options={"a": "x", "b": "y", "c": "z"}, letter="c"),
+        ]
+        results = [
+            result("add-gate-ui/q1", "a", {"a": "a", "b": "b"}),
+            result("add-gate-ui/q2", "a", {"a": "b", "b": "a"}),
+            result("add-gate-ui/q3", "a", {"a": "a", "b": "c", "c": "b"}),
+        ]
+        text = choice.score(results, entries)
+        self.assertIn("a held the owner's option in 2 of 3 questions", text)
+
+
 if __name__ == "__main__":
     unittest.main()
