@@ -119,3 +119,74 @@ Check command: `sh scripts/check.sh`, passed before every code commit, with the 
 ### Answers
 
 None.
+
+## Fix round
+
+The first verify run of the change gave two findings, on 2026-11-29. `Base: main`. This round answers them. A second verify pass follows it.
+
+### Findings
+
+- F1, unasked work: `loom start` refused a `--prompt` whose text is not valid UTF-8, and no requirement, scenario or task asked for it. It cited check 2 of `openspec/verify.md`, and OpenSpec's comparison gave it as a warning. Route: Owner, then Test first. The owner kept the refusal. The delta spec of `start-prompt` now asks for it, with the scenario "A prompt that is not valid UTF-8 is refused". Assumption A10 of the design gives the reason, and the ledger holds the answer as `q10`, which replaces `c13`. One guard test covers the scenario. The code of the refusal did not change. The README and the Done when line of S2 now name the refusal. Outcome: closed.
+- F2, past commits: the bodies of three code commits restate the diff and give no reason. It cited the point Body of `## Commit rules` in `AGENTS.md`. Route: Past commit, one question for each commit. The owner kept each commit as it is. The flow never amends, and the squash merge drops these bodies. Outcome: closed, with one record line for each commit under Answers.
+
+### Questions put to the owner
+
+- Does the refusal of a `--prompt` that is not valid UTF-8 stay? Answer: keep it, and write it into the spec (2026-11-29T09:14Z).
+- Does the commit `bdb1644 feat(cli): take a prompt at the start of a run` stay as it is? Answer: keep it.
+- Does the commit `3361482 feat(kernel): freeze a snapshot when a run is created` stay as it is? Answer: keep it.
+- Does the commit `cf62042 feat(stub): read a snapshot folder on a real Dagger call` stay as it is? Answer: keep it.
+
+### Commits of the round
+
+- bac5d8b test(cli): cover the refusal of a prompt that is not valid UTF-8. A tests commit with the trailer `Tests-For: verify`. It also carries the edits of the delta spec, of the design and of the ledger.
+- ea4ebf4 docs(cli): name the refusal of a prompt that is not valid UTF-8. It holds the README line and the Done when line of S2.
+
+### Guard test
+
+- `TestPromptThatIsNotValidUTF8IsRefused`: "A prompt that is not valid UTF-8 is refused". It has three cases: a byte that UTF-8 never holds, a first byte with no byte to follow it, and a following byte with no first byte. On its break check, with the UTF-8 case of `promptFlag.check()` switched off, each case failed because the command succeeded. It passed again after the restore.
+
+### Assumptions of the writers
+
+Test writer
+- Which words does the refusal use? The error holds `--prompt` and `UTF-8`. The spec says only that the error names the flag.
+- Does the place of the bad byte matter? No. The cases put it at the end and at the start of the text.
+- How is "creates no run" checked? As in the other refusals of the flag: the store holds no run after the command.
+
+Code writer
+- Does the comment of `promptFlag.check()` need the words `UTF-8`? No. It already names the refusal as a text that the input of the run cannot hold unchanged.
+- Does the README line give the reason for the refusal? No. The line lists the refusals, and A10 holds the reason.
+- Is the README sentence "It does not read it" wrong now? No. It follows the words of the spec.
+
+### Points that the spec leaves open
+
+- The spec fixes no wording of the error beyond the name of the flag.
+- No scenario covers a valid prompt with characters outside ASCII.
+- The spec fixes no order of the errors when a flag breaks two rules.
+
+### Stale text that stays
+
+- The S2 line of "Assumptions of the writers" above ends with "No scenario names this refusal." That was true at the build. A scenario names it since this round.
+
+### Leads
+
+The ten leads of the build stand. The first verify run added these:
+
+- Several refusal branches of the snapshot folder have no test: `internal/kernel/snapshot.go`, lines 341 to 375 and line 291.
+- `GLOSSARY.md` does not hold "frozen file" or "snapshot folder", which the README and the spec use.
+- The name `Snapshot` stands for three things in `internal/kernel`: `Step.Snapshot`, the type `Snapshot` and `Run.Snapshot`.
+- Possible duplicated code: `checkArgumentName` and `checkName` in `internal/kernel/topology.go`, and `FrozenSnapshot` and `FilledSlots`.
+- A `--prompt` of only tabs or line breaks is refused, and the spec says "only spaces".
+- The parameter `snapshotFolder` travels with the bundle through `Runner.Launch` and its callers. That is a possible data clump.
+- `frozenFeedback` reads more of the feedback store's data than of its own. That is possible feature envy.
+- `cmd/loom/feedback.go` writes the literal `"sha256:"` in two places, and the kernel has the constant `digestPrefix`.
+- The tests of the snapshot folder repeat the setup of the module folder.
+
+Project rules: `## Commit rules`, `## Release rules`, `## Text rules` of `AGENTS.md`, with the scopes of `docs/commits.md`.
+
+Check command: `sh scripts/check.sh`, passed before the commit ea4ebf4, with the pinned OpenSpec first on the PATH. It did not run before bac5d8b, which is a tests commit.
+
+### Answers
+
+- Answer: past | bdb1644f58c46149cc6f528898fc72bd3fd0c791 | keep | the body restates the diff and gives no reason | 2026-11-29T09:27Z
+- Answer: past | 3361482522056b8e8f4c5fe612962d69864aa684 | keep | the body restates the diff and gives no reason | 2026-11-29T09:31Z
+- Answer: past | cf62042262db98368420109b5c10d55f3d04e693 | keep | the body restates the diff and gives no reason | 2026-11-29T12:52Z
