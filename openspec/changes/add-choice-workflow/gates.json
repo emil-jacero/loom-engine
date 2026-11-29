@@ -2,10 +2,26 @@
   "plan": {
     "outcome": "reviewed",
     "source": "criteria",
-    "criteria": ["assumption", "contract"],
+    "criteria": [
+      "assumption",
+      "contract"
+    ],
     "reason": "The plan rests on choices that no answer of the owner states: E2 to E9 from explore and A1 to A13 from propose. It adds a workflow module with a question object and an answer file of its own, which a script and the kernel consume.",
     "result": "approve",
     "comments": [],
     "datetime": "2026-11-29T16:05:50Z"
+  },
+  "result": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "fix-round",
+      "report",
+      "open-finding"
+    ],
+    "reason": "Verify needed a fix round for four findings, and the owner answered three of them. The build report names a stop, the question on ADR 0014 before the first slice. The report of the second verify pass still holds leads.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-11-29T18:12:22Z"
   }
 }
