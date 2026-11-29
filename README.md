@@ -18,6 +18,10 @@ The store and the artifacts are in `.loom/` (`LOOM_HOME`). `modules/stub` is the
 
 `modules/research` is the real workflow, started with `./loom start research "<question>"`. Its `scope` step calls a model. `research` and `write` are still canned (MVP step 4).
 
+## The shared package of the roles
+
+`modules/role` holds the code that every role shares (ADR 0015). It is a plain Python package, `loom_role`, and no Dagger module, so `dagger.toml` does not list it. `chat.py` runs one conversation with a model on the Dagger engine. `role.py` checks a reply, sends a failed check back to the model once and builds the envelope of a step. `lessons.py` reads the lesson texts of the slot `recall` and builds the part of a prompt that holds them. `role.py` and `lessons.py` import nothing of the Dagger SDK, so their tests in `modules/role/tests` run with no engine. A module names the package in its own `pyproject.toml`: `loom-role` in its dependencies, and `loom-role = { path = "../role" }` under `[tool.uv.sources]`. No module holds a copy of this code.
+
 ## The choice workflow
 
 `modules/choice` holds the workflow `choice`, the test bed of recall. A run gets one design question with two to four lettered options, as one JSON object: `{"question": "...", "options": {"a": "...", "b": "..."}}`. Its one step, `decide`, offers the model one tool, `answer(choice, reason)`, and the model answers with one call of it. So the answer has a JSON Schema, the schema of the tool. Code checks the answer, and a failed reply goes back to the model once. A first answer that passes costs one model call. The step returns `answer.json` with a letter and a reason. The workflow has no gate and no web search. The workflow declares the letter as the field `choice` that a person corrects, and it reads lessons through the slot `recall`. Its tests are in `modules/choice/tests`.
@@ -182,7 +186,7 @@ The page listens on a random port on every network interface, not only on the lo
 | Level | Command | Needs |
 |---|---|---|
 | Unit | `go test ./...` | Go |
-| Unit, Python | `python3 -m unittest discover -s modules/research/tests`, the same for `modules/tools/tests`, `modules/plannotator/tests` and `modules/choice/tests`, and the `test_*.py` files of `eval`, from that folder, for the eval scripts | Python 3 |
+| Unit, Python | `python3 -m unittest discover -s modules/research/tests`, the same for `modules/tools/tests`, `modules/plannotator/tests`, `modules/choice/tests` and `modules/role/tests`, and the `test_*.py` files of `eval`, from that folder, for the eval scripts | Python 3 |
 | Integration | `go test -tags integration ./...` | A local Dagger engine |
 | End to end | `sh test/restart.sh` and `sh test/stop.sh` | Dagger and Docker |
 

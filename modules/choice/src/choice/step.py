@@ -11,12 +11,13 @@ from __future__ import annotations
 
 import json
 
+from loom_role import role
+
 # The tests import this file on its own, with no package around it.
 if __package__:
-    from . import prompts, role
+    from . import prompts
 else:
     import prompts
-    import role
 
 # The model and effort of the role (design A4 of the change add-choice-workflow).
 MODEL = "claude-sonnet-5-5"

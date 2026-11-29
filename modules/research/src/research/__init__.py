@@ -14,10 +14,11 @@ import json
 from dagger import function, object_type
 from dagger_clients.core import File, Secret
 from dagger_clients.tools import tools
+from loom_role import role
+from loom_role.chat import Chat
 
-from . import checks, prompts, role
+from . import checks, prompts
 from .artifacts import plan_artifacts, report_artifacts, source_artifacts
-from .chat import Chat
 
 # The model and effort of both baselines (eval/questions.md).
 MODEL = "claude-opus-5-5"

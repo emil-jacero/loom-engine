@@ -5,9 +5,8 @@ steps the conversation itself instead of calling `loop()`: `loop()` raises at
 its cap and the conversation is lost, and a step that ends as limit still has
 to hand over what was said.
 
-Copied from modules/research/src/research/chat.py (design E9 of the change
-add-choice-workflow), with one function more: call (design V1). Keep the rest
-the same as its source.
+This file imports the Dagger SDK and the generated core client of the module
+that imports the package, so no plain unit test loads it.
 """
 
 from __future__ import annotations

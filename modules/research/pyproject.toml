@@ -2,7 +2,7 @@
 name = "research"
 version = "0.1.0"
 requires-python = ">=3.14"
-dependencies = ["dagger-io", "dagger-clients-core", "dagger-clients-tools"]
+dependencies = ["dagger-io", "dagger-clients-core", "dagger-clients-tools", "loom-role"]
 
 [build-system]
 requires = ["uv_build>=0.8.4,<0.14.0"]
@@ -15,3 +15,4 @@ members = ["sdk", "clients/core", "clients/tools"]
 dagger-io = { workspace = true }
 dagger-clients-core = { workspace = true }
 dagger-clients-tools = { workspace = true }
+loom-role = { path = "../role" }
