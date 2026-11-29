@@ -23,9 +23,9 @@
 
 ## 4. The question set
 
-- [ ] 4.1 Add tests in `eval/test_choice.py` for every scenario of "The question set holds the lettered answers of the owner", of "An entry holds the question and the answer of the owner, and nothing of the agent" and of "The script refuses a question set that it cannot use". Verify: `python3 -m unittest test_choice` in `eval/` runs them.
-- [ ] 4.2 Convert the ledger entries that assumption A5 names into `eval/choice/questions.json`, by assumption A12: the three archived ledgers and the ledger of this change. Leave out the recommendation, the reason and the predictions. Verify: the file holds 42 entries, 7, 17, 9 and 9 by ledger.
-- [ ] 4.3 Write `eval/choice.py` with the function that reads and checks the set. It imports only the standard library. Verify: the tests of 4.1 pass.
+- [x] 4.1 Add tests in `eval/test_choice.py` for every scenario of "The question set holds the lettered answers of the owner", of "An entry holds the question and the answer of the owner, and nothing of the agent" and of "The script refuses a question set that it cannot use". Verify: `python3 -m unittest test_choice` in `eval/` runs them.
+- [x] 4.2 Convert the ledger entries that assumption A5 names into `eval/choice/questions.json`, by assumption A12: the three archived ledgers and the ledger of this change. Leave out the recommendation, the reason and the predictions. Verify: the file holds 42 entries, 7, 17, 9 and 9 by ledger.
+- [x] 4.3 Write `eval/choice.py` with the function that reads and checks the set. It imports only the standard library. Verify: the tests of 4.1 pass.
 
 ## 5. A pass and its score
 

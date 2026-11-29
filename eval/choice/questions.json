@@ -1,0 +1,653 @@
+[
+  {
+    "id": "add-gate-ui/q1",
+    "source": {
+      "ledger": "add-gate-ui",
+      "entry": "q1"
+    },
+    "scope": "product",
+    "question": "Where does a person use the review page?",
+    "options": {
+      "a": "At a gate, and on an artifact of a run that is delivered, such as the report",
+      "b": "Only at a gate, as the architecture note has it. Report feedback stays on the command line",
+      "c": "Only on an artifact of a run. The page at a gate comes in a later change",
+      "d": "Only at a gate, and the deep-research workflow gets a second gate after the report is written"
+    },
+    "letter": "a",
+    "words": "A. I want the system to be modular. Meaning we can approve the gate in multiple ways. The configuration of what methods are to be allowed should reside in the workflow and is owned by the workflow author. We will use plannotator for now"
+  },
+  {
+    "id": "add-gate-ui/q3",
+    "source": {
+      "ledger": "add-gate-ui",
+      "entry": "q3"
+    },
+    "scope": "architecture",
+    "question": "Can a workflow leave the command line out of a gate's allowed methods?",
+    "options": {
+      "a": "Yes. The command line is a method like any other. A gate with no list allows the command line only, as today",
+      "b": "No. The command line always works. The list names only the extra methods, such as the page"
+    },
+    "letter": "a",
+    "words": "NOTE: doing it like i said will allow us to make the plannotator into a dagger module that we can reuse. A"
+  },
+  {
+    "id": "add-gate-ui/q8",
+    "source": {
+      "ledger": "add-gate-ui",
+      "entry": "q8"
+    },
+    "scope": "architecture",
+    "question": "How does a workflow point at the Plannotator module?",
+    "options": {
+      "a": "The method's entry names the module and its function, and the kernel calls that module directly",
+      "b": "The method's entry names a function of the workflow's own module, and that function calls the Plannotator module as a Dagger dependency"
+    },
+    "letter": "a",
+    "words": "A. Note that we are keeping it simple for now, meaning the \"module\" value is plannotator but in the future this should probably point to a Dagger module OCI artifact or however Dagger themselves prefer it."
+  },
+  {
+    "id": "add-gate-ui/q9",
+    "source": {
+      "ledger": "add-gate-ui",
+      "entry": "q9"
+    },
+    "scope": "flow",
+    "question": "Do I write the decision records for this change now?",
+    "options": {
+      "a": "Two records, 0009 for the methods of a gate and 0010 for Plannotator as the page",
+      "b": "One record for both decisions",
+      "c": "No record now"
+    },
+    "letter": "a",
+    "words": null
+  },
+  {
+    "id": "add-gate-ui/q10",
+    "source": {
+      "ledger": "add-gate-ui",
+      "entry": "q10"
+    },
+    "scope": "program-design",
+    "question": "Where do the tests of the Plannotator parser go?",
+    "options": {
+      "a": "A pure Python function that takes the file's text and Plannotator's result, tested with fixed samples in the module's tests folder",
+      "b": "The module function on a real Dagger engine, called with a canned result file"
+    },
+    "letter": "a",
+    "words": null
+  },
+  {
+    "id": "add-gate-ui/q13",
+    "source": {
+      "ledger": "add-gate-ui",
+      "entry": "q13"
+    },
+    "scope": "architecture",
+    "question": "The page is reachable from the local network while a review is open. What does Loom do about that?",
+    "options": {
+      "a": "Accept it for now. The page gets a random port, and the command shows the result in the terminal and saves it only after the person confirms",
+      "b": "Accept it for now, with a random port and no confirmation",
+      "c": "Guard the page with a key. A small check inside the container refuses every request that does not carry the key from the link"
+    },
+    "letter": "b",
+    "words": "Actually i want to change my answer to the previous question. I want B"
+  },
+  {
+    "id": "add-gate-ui/q14",
+    "source": {
+      "ledger": "add-gate-ui",
+      "entry": "q14"
+    },
+    "scope": "program-design",
+    "question": "Where do the tests of opening a page and taking its result go?",
+    "options": {
+      "a": "The loom commands through run(ctx, args, out) on a real SQLite file with a fake page that posts a canned result, and one integration test on a real Dagger engine with a stand-in page function in modules/stub",
+      "b": "Only the real Dagger engine with the stand-in page function, for every case",
+      "c": "Option a, and a test that drives the real Plannotator page with a headless browser",
+      "d": "Only the loom commands with a fake page. The real Dagger call is checked by hand"
+    },
+    "letter": "a",
+    "words": "Yes. The owner answered a yes or no form of the question: a fake page for the rules, and one test of the engine's own Dagger call with modules/stub."
+  },
+  {
+    "id": "add-project-artifacts/q1",
+    "source": {
+      "ledger": "add-project-artifacts",
+      "entry": "q1"
+    },
+    "scope": "product",
+    "question": "What creates the recall artifact?",
+    "options": {
+      "a": "The kernel, when a run starts. It selects raw records by declared rules, and no model writes",
+      "b": "A separate workflow, in which a model writes the artifact"
+    },
+    "letter": "b",
+    "words": "I think the recall system should be some kind of destilation system. To piggyback on our own work the recall system should be a workflow itself. This workflow gets custom tools that can list runs, automations (runs on schedule or event), recall all the feedback and even filter. Then the rest of the workflow should be designed to analyse the recall data in relation to what set of runs or automation it intends to optimize. This could even include looking at the previous recall artifact for that set of runs. That way the artifact is produced on command and only rewritten on command."
+  },
+  {
+    "id": "add-project-artifacts/q2",
+    "source": {
+      "ledger": "add-project-artifacts",
+      "entry": "q2"
+    },
+    "scope": "product",
+    "question": "What is the set of runs that one recall artifact serves?",
+    "options": {
+      "a": "All runs of one workflow in this store. The command names the workflow",
+      "b": "A named set. A person names the set when a run starts, and the command names the set",
+      "c": "A list of runs that the person gives on each command"
+    },
+    "letter": "a",
+    "words": null
+  },
+  {
+    "id": "add-project-artifacts/q4",
+    "source": {
+      "ledger": "add-project-artifacts",
+      "entry": "q4"
+    },
+    "scope": "architecture",
+    "question": "Where does the content that a slot receives live?",
+    "options": {
+      "a": "In a project artifact. It has a name that is unique in the project, and a list of revisions. Each revision is a file that never changes",
+      "b": "In a binding. A slot of a workflow points at the digest of one file, and nothing has a name of its own"
+    },
+    "letter": "a",
+    "words": "How do we store the artifacts? Can we make the artifacts \"project unique\", where each artifact can have multiple revisions? We don't have the project concept yet so a project for now is just this, what we have here. We don't have multitenancy yet"
+  },
+  {
+    "id": "add-project-artifacts/q6",
+    "source": {
+      "ledger": "add-project-artifacts",
+      "entry": "q6"
+    },
+    "scope": "architecture",
+    "question": "How does a run get a recall artifact?",
+    "options": {
+      "a": "A flag at the start of the run names the project artifact, with a revision or with none for the newest",
+      "b": "A default for each workflow in the project, so that every run gets it with no flag",
+      "c": "Both. The default, and a flag that overrides it"
+    },
+    "letter": "a",
+    "words": "I need the artifact system to handle revisions. So that one artifact can be updated and we can move between the revisions. The RUN has to bind to a recall artifact somehow, with the version or just trail latest. It has to be in the config of the run, or with a flag. So we start the run with a flag that points to a recall artifact?"
+  },
+  {
+    "id": "add-project-artifacts/q9",
+    "source": {
+      "ledger": "add-project-artifacts",
+      "entry": "q9"
+    },
+    "scope": "architecture",
+    "question": "What is a recall artifact made of?",
+    "options": {
+      "a": "A list of items. Each item has its text, a scope, and the ids of the feedback records that it came from",
+      "b": "A list of problems. Each problem says what went wrong, why, which feedback records show it, the fix as a text for the roles, and what the fix is expected to change. The roles read only the fix texts",
+      "c": "Free text that the distiller writes, with no fixed parts"
+    },
+    "letter": "b",
+    "words": "B. But shall we call it a list of feedback items or something else. Are we sure it will ALWAYS be a problem?"
+  },
+  {
+    "id": "add-project-artifacts/q10",
+    "source": {
+      "ledger": "add-project-artifacts",
+      "entry": "q10"
+    },
+    "scope": "product",
+    "question": "What is one unit of a recall artifact called?",
+    "options": {
+      "a": "A lesson",
+      "b": "A feedback item",
+      "c": "An entry"
+    },
+    "letter": "a",
+    "words": null
+  },
+  {
+    "id": "add-project-artifacts/q11",
+    "source": {
+      "ledger": "add-project-artifacts",
+      "entry": "q11"
+    },
+    "scope": "architecture",
+    "question": "What may the distiller read?",
+    "options": {
+      "a": "The feedback records, and the list of runs with the question, the workflow version and the recall revision of each",
+      "b": "As a, and the text of each artifact that a record points at",
+      "c": "As b, and the conversations of the steps of each run"
+    },
+    "letter": "c",
+    "words": "C. And potentially deeper in the future. Basically whatever is required to do the job right"
+  },
+  {
+    "id": "add-project-artifacts/q12",
+    "source": {
+      "ledger": "add-project-artifacts",
+      "entry": "q12"
+    },
+    "scope": "product",
+    "question": "How does a person remove or correct one lesson?",
+    "options": {
+      "a": "The person edits a copy of the newest revision and adds the file as a new revision. No model runs",
+      "b": "The person comments on the artifact of the distiller run, and runs the distiller again",
+      "c": "Both"
+    },
+    "letter": "a",
+    "words": "A. But it should create a new revision. Maybe we should add a \"loom\" command to open an editor, the default editor of choice like vscode or vim. When saved loom will save a new revision. Question: Do we want git commit style comments to revisions? It could be useful to add the WHY the artifact was edited."
+  },
+  {
+    "id": "add-project-artifacts/q14",
+    "source": {
+      "ledger": "add-project-artifacts",
+      "entry": "q14"
+    },
+    "scope": "product",
+    "question": "Does the distiller read the conversations in every run?",
+    "options": {
+      "a": "No. It is allowed to, through its tools, and it decides in each run how deep it reads",
+      "b": "Yes, for every lesson"
+    },
+    "letter": "a",
+    "words": "What i meant is that the destillation workflow should be ALLOWED to go deep but it does not allways have to do that."
+  },
+  {
+    "id": "add-project-artifacts/q13",
+    "source": {
+      "ledger": "add-project-artifacts",
+      "entry": "q13"
+    },
+    "scope": "flow",
+    "question": "Is this one change, two or three?",
+    "options": {
+      "a": "Two. First project artifacts with revisions, the slot flag, and the research workflow that reads recall. Then the distillation workflow with the folder that it reads",
+      "b": "One change",
+      "c": "Three. As a, and the tools that read conversations come in a third change"
+    },
+    "letter": "a",
+    "words": null
+  },
+  {
+    "id": "add-project-artifacts/q15",
+    "source": {
+      "ledger": "add-project-artifacts",
+      "entry": "q15"
+    },
+    "scope": "program-design",
+    "question": "Which editor does the edit command start?",
+    "options": {
+      "a": "The one named in EDITOR, and no other variable. The command waits for it. A changed file becomes a new revision, and an unchanged file adds none",
+      "b": "The one named in VISUAL, else in EDITOR"
+    },
+    "letter": "a",
+    "words": "Lets only allow EDITOR and not VISUAL like vscode then. unecessary complexity."
+  },
+  {
+    "id": "add-project-artifacts/q16",
+    "source": {
+      "ledger": "add-project-artifacts",
+      "entry": "q16"
+    },
+    "scope": "program-design",
+    "question": "Test seam of the kernel part of add-project-artifacts: where do the tests of the artifact commands, the slot flag and the slot list of the topology go?",
+    "options": {
+      "a": "At the two entries that the last two changes used. The commands through run(ctx, args, out) on a real SQLite file and a real artifact folder, with a fake runner that records the bundle. The slot list through ParseTopology with JSON samples",
+      "b": "As a, and one more test on a real Dagger engine with the stub workflow, which shows that a step receives the slot"
+    },
+    "letter": "a",
+    "words": null
+  },
+  {
+    "id": "add-project-artifacts/q17",
+    "source": {
+      "ledger": "add-project-artifacts",
+      "entry": "q17"
+    },
+    "scope": "program-design",
+    "question": "Test seam of the workflow part of add-project-artifacts: where do the tests go for the roles that read lessons, and for the slot that the research and the stub workflow declare?",
+    "options": {
+      "a": "In the module's own Python tests. The prompt code is called as plain functions with one sample bundle file, and a kernel test checks that the kernel writes the same shape",
+      "b": "As a, and one case in the existing tests that load the real modules on a local Dagger engine. It shows that both workflows declare the slot, as the last change tested the declared methods"
+    },
+    "letter": "b",
+    "words": null
+  },
+  {
+    "id": "add-project-artifacts/q18",
+    "source": {
+      "ledger": "add-project-artifacts",
+      "entry": "q18"
+    },
+    "scope": "flow",
+    "question": "Which records of these decisions are written now, in docs/adr/?",
+    "options": {
+      "a": "Two decision records. 0011 says that what a slot receives is a project artifact with revisions. 0012 says that recall is distilled by a workflow, on command, into lessons",
+      "b": "Only 0011 now. 0012 is written when the second change is explored",
+      "c": "As a, and a new GLOSSARY.md with the four new terms, slot, project artifact, revision and lesson"
+    },
+    "letter": "c",
+    "words": "C. The second explore session can always change it"
+  },
+  {
+    "id": "add-project-artifacts/q20",
+    "source": {
+      "ledger": "add-project-artifacts",
+      "entry": "q20"
+    },
+    "scope": "architecture",
+    "question": "Who adds a revision of an artifact?",
+    "options": {
+      "a": "A run. A role writes an artifact through a tool, a run can write the same artifact several times, and each write is a revision. No loom command adds a revision on the side",
+      "b": "A person, with a separate command after the run is delivered (the answer to q7)"
+    },
+    "letter": "a",
+    "words": "I don't understand this. I thought we added recall artifacts when we start a run. Creation of artifacts are done through a Dagger tool exposed to the Role that is tasked with writing said artifact. Multiple artifacts can be produced by the workflow run. A run can edit the same artifact multiple times, this is the reason we have a revision system. For example, a run can produce a plan and each round of comments informs the workflow on how to update the plan and produce a new revision to review. The system is GENERIC and adaptable. We don't need a \"loom\" command to add artifacts on the side yet. YAGNI principles"
+  },
+  {
+    "id": "add-project-artifacts/q21",
+    "source": {
+      "ledger": "add-project-artifacts",
+      "entry": "q21"
+    },
+    "scope": "architecture",
+    "question": "Which revisions carry a message that says why?",
+    "options": {
+      "a": "Every revision, also one that an agent or a workflow makes",
+      "b": "A revision made by hand needs one, and a revision from a run takes one and does not need it (the choice c8)"
+    },
+    "letter": "a",
+    "words": "This is false. All revisions should get a why comment, even when made by an agent/workflow."
+  },
+  {
+    "id": "add-project-artifacts/q22",
+    "source": {
+      "ledger": "add-project-artifacts",
+      "entry": "q22"
+    },
+    "scope": "product",
+    "question": "Does the edit command for a person stay in this change?",
+    "options": {
+      "a": "No. No loom command writes a revision. A person corrects a lesson with feedback, and the workflow writes the next revision. Commands that only show revisions stay",
+      "b": "Yes. loom artifact edit stays as the one way for a person to write a revision, with its why. The add command goes"
+    },
+    "letter": "b",
+    "words": "B. I want to keep the edit command but my comment was meant to clarify the line \"A person adds a revision with a command. loom artifact add takes an artifact of a delivered run, or a file. No run adds a revision by itself.\" We attach a recall artifact when we start a run. And workflows produce multiple artifacts of various kinds."
+  },
+  {
+    "id": "add-snapshots/q1",
+    "source": {
+      "ledger": "add-snapshots",
+      "entry": "q1"
+    },
+    "scope": "product",
+    "question": "How does the distiller treat the lessons of the earlier revision?",
+    "options": {
+      "a": "Decisions per lesson, applied by code: keep, change with a reason, drop with a reason, or add. A kept lesson stays byte for byte the same.",
+      "b": "The model writes the whole list again from the earlier list and the records.",
+      "c": "The list only grows: the model adds lessons, and only a person changes or removes one."
+    },
+    "letter": "a",
+    "words": null
+  },
+  {
+    "id": "add-snapshots/q2",
+    "source": {
+      "ledger": "add-snapshots",
+      "entry": "q2"
+    },
+    "scope": "product",
+    "question": "Who says whether a lesson worked, and does this change build that?",
+    "options": {
+      "a": "Code counts, in this change. The distiller links each new feedback record to a lesson or makes a new lesson. Code then counts, for each lesson, in how many reviewed runs that had the lesson a linked record still came. The count is shown to the distiller on its next run and to the person at the review.",
+      "b": "Nothing counts in this change. A lesson carries its prediction, and the experiment change counts later.",
+      "c": "The model judges. The distiller reads the later feedback and writes for each lesson whether it worked."
+    },
+    "letter": "a",
+    "words": null
+  },
+  {
+    "id": "add-snapshots/q3",
+    "source": {
+      "ledger": "add-snapshots",
+      "entry": "q3"
+    },
+    "scope": "product",
+    "question": "Does code hold the lesson texts under a size limit, and which one?",
+    "options": {
+      "a": "A word limit on all lesson texts together, 500 words to start with, as one number in the recall module. The check refuses a reply that goes over it, so the distiller has to drop or shorten a lesson before it adds one.",
+      "b": "A limit on the number of lessons, 20 to start with, checked the same way.",
+      "c": "No limit in code. The person keeps the list short at the review."
+    },
+    "letter": "c",
+    "words": null
+  },
+  {
+    "id": "add-snapshots/q5",
+    "source": {
+      "ledger": "add-snapshots",
+      "entry": "q5"
+    },
+    "scope": "flow",
+    "question": "Is this work one change or two?",
+    "options": {
+      "a": "Two changes. First the snapshot in the kernel: the declaration in the topology, the comment flag, the frozen copy, the folder at each launch, and the stub workflow as its user. Then the recall module: the tools over the folder, the lesson decisions, the count and the review gate.",
+      "b": "One change with about ten slices."
+    },
+    "letter": "a",
+    "words": null
+  },
+  {
+    "id": "add-snapshots/q6",
+    "source": {
+      "ledger": "add-snapshots",
+      "entry": "q6"
+    },
+    "scope": "architecture",
+    "question": "Which name does the flag for a person's text at the start get?",
+    "options": {
+      "a": "`--comment`, the word that `loom answer` uses.",
+      "b": "`--prompt`."
+    },
+    "letter": "b",
+    "words": "Maybe we should rename it to --prompt"
+  },
+  {
+    "id": "add-snapshots/q7",
+    "source": {
+      "ledger": "add-snapshots",
+      "entry": "q7"
+    },
+    "scope": "program-design",
+    "question": "Where do the tests of the kernel half go?",
+    "options": {
+      "a": "The `loom` commands through `run(ctx, args, out)` on a real SQLite file and a real artifact folder, with the stand-in for Dagger of the command tests, which keeps the folder it is handed. The declaration in the topology is tested at `ParseTopology`.",
+      "b": "The functions inside the kernel package that select and freeze the records, as unit tests."
+    },
+    "letter": "a",
+    "words": null
+  },
+  {
+    "id": "add-snapshots/q8",
+    "source": {
+      "ledger": "add-snapshots",
+      "entry": "q8"
+    },
+    "scope": "program-design",
+    "question": "Where does the test go that a real Dagger call hands the folder to a real module?",
+    "options": {
+      "a": "One case in the integration tests of cmd/loom, on a local Dagger engine: `loom start` of a small real module whose step reads one file of the folder and returns what it read. No model is called.",
+      "b": "No test on an engine. The prototype stays in the evidence folder of the change as the proof."
+    },
+    "letter": "a",
+    "words": null
+  },
+  {
+    "id": "add-snapshots/q9",
+    "source": {
+      "ledger": "add-snapshots",
+      "entry": "q9"
+    },
+    "scope": "flow",
+    "question": "Which of these decisions are written down now, before the plan?",
+    "options": {
+      "a": "All three: the term Snapshot in GLOSSARY.md, a new ADR 0013 on the snapshot and the start command, and an edit of ADR 0012 for the lesson decisions, the count by code and the missing size limit.",
+      "b": "The term and the edit of ADR 0012. The snapshot decisions go only into the design of add-snapshots.",
+      "c": "Nothing now."
+    },
+    "letter": "a",
+    "words": null
+  },
+  {
+    "id": "add-snapshots/q10",
+    "source": {
+      "ledger": "add-snapshots",
+      "entry": "q10"
+    },
+    "scope": "architecture",
+    "question": "Does `loom start` keep refusing a `--prompt` that is not valid UTF-8?",
+    "options": {
+      "a": "Keep the refusal, and write it down: the spec of the prompt gets one scenario, and a fresh test writer adds one test for it. No production code changes.",
+      "b": "Remove the refusal: `loom start` takes such a prompt and stores it with replacement characters, as it does for the question today."
+    },
+    "letter": "a",
+    "words": null
+  },
+  {
+    "id": "add-choice-workflow/q1",
+    "source": {
+      "ledger": "add-choice-workflow",
+      "entry": "q1"
+    },
+    "scope": "product",
+    "question": "Where does the experiment of milestone 2 run?",
+    "options": {
+      "a": "Develop here, prove on deep research. Recall is built and tuned on the new workflow, and its score is a reported number. The blind comparison on deep research stays the finish line of milestone 2.",
+      "b": "Move the experiment here. The finish line becomes a pass mark on letters, set before the first run, and no blind comparison runs on deep research.",
+      "c": "Both count. A pass mark here and the blind comparison on deep research, and milestone 2 is done when both pass."
+    },
+    "letter": "b",
+    "words": "I don't want to use deep research at all for the recall test, it is too expensive and needs more work to be useful. That is WHY I wanted a NEW workflow."
+  },
+  {
+    "id": "add-choice-workflow/q2",
+    "source": {
+      "ledger": "add-choice-workflow",
+      "entry": "q2"
+    },
+    "scope": "product",
+    "question": "How does the test get enough questions?",
+    "options": {
+      "a": "The ledgers plus a batch of new questions. The agent drafts about 60 design questions of Loom with lettered options, and the owner answers each with a letter and one line of why. The set is then about 100 questions.",
+      "b": "The ledgers only, with a looser pass mark. The set is the 42 answers of today, and each explore adds 9 to 19."
+    },
+    "letter": "a",
+    "words": "The new workflow is a place to develop recall AND to test it out. A"
+  },
+  {
+    "id": "add-choice-workflow/q3",
+    "source": {
+      "ledger": "add-choice-workflow",
+      "entry": "q3"
+    },
+    "scope": "product",
+    "question": "Which parts are built in this change, and which wait for recall-experiment?",
+    "options": {
+      "a": "The workflow, the question set and the score. The change ends with a script that runs the set and prints how many letters match. recall-experiment keeps the rules of the experiment: which questions teach, which test, and the pass mark.",
+      "b": "The workflow only. A person starts each run by hand, and the question set, the script and the score come with recall-experiment."
+    },
+    "letter": "a",
+    "words": null
+  },
+  {
+    "id": "add-choice-workflow/q4",
+    "source": {
+      "ledger": "add-choice-workflow",
+      "entry": "q4"
+    },
+    "scope": "product",
+    "question": "How do the owner's answers reach the runs as feedback records?",
+    "options": {
+      "a": "The script writes them. After a run it compares the letters. A match gives an accept record. A miss gives a correction with the owner's letter and the owner's why, through loom feedback import. The author kind is person. A miss on a question with no why gives no record, and the script lists it.",
+      "b": "The owner gives each record by hand. The script prints each result beside the owner's answer, and the owner types loom feedback accept or loom feedback correct for each run."
+    },
+    "letter": "a",
+    "words": null
+  },
+  {
+    "id": "add-choice-workflow/q5",
+    "source": {
+      "ledger": "add-choice-workflow",
+      "entry": "q5"
+    },
+    "scope": "product",
+    "question": "Which model does the role of the new workflow use?",
+    "options": {
+      "a": "Sonnet 5.5, the middle model.",
+      "b": "Haiku 5.5, the smallest model.",
+      "c": "Opus 5.5 at high effort, as deep research uses."
+    },
+    "letter": "a",
+    "words": null
+  },
+  {
+    "id": "add-choice-workflow/q6",
+    "source": {
+      "ledger": "add-choice-workflow",
+      "entry": "q6"
+    },
+    "scope": "program-design",
+    "question": "Test seam of the role: where do the tests of the role go?",
+    "options": {
+      "a": "The functions of the module, with a stand-in for the model: the function that builds the prompt from a bundle, and the path through the check of the reply with a chat that returns canned replies.",
+      "b": "The loom commands with the stand-in script for Dagger: run(ctx, args, out) starts and serves a run of one step."
+    },
+    "letter": "a",
+    "words": null
+  },
+  {
+    "id": "add-choice-workflow/q7",
+    "source": {
+      "ledger": "add-choice-workflow",
+      "entry": "q7"
+    },
+    "scope": "program-design",
+    "question": "Test seam of the module on the engine: is there a case that starts the real module?",
+    "options": {
+      "a": "One case in cmd/loom on a local Dagger engine: loom start of the real module, then loom feedback fields. The run is started and never served, so no model is called.",
+      "b": "No engine case."
+    },
+    "letter": "a",
+    "words": null
+  },
+  {
+    "id": "add-choice-workflow/q8",
+    "source": {
+      "ledger": "add-choice-workflow",
+      "entry": "q8"
+    },
+    "scope": "program-design",
+    "question": "Test seam of the script: where do the tests of the question set, the score and the records go?",
+    "options": {
+      "a": "The functions of the script, plus one shared file of records. Python tests call the functions that read the question set, count the matches and build the records. One test of the loom commands, through run(ctx, args, out) with the stand-in script for Dagger, imports the same file of records.",
+      "b": "The functions of the script only.",
+      "c": "The whole script as a command, against the real loom program with the stand-in script for Dagger."
+    },
+    "letter": "a",
+    "words": null
+  },
+  {
+    "id": "add-choice-workflow/q9",
+    "source": {
+      "ledger": "add-choice-workflow",
+      "entry": "q9"
+    },
+    "scope": "flow",
+    "question": "Is the move of the recall test to the new workflow written as a decision record now?",
+    "options": {
+      "a": "Write ADR 0014 now: the recall test of milestone 2 runs on the choice workflow, and deep research has no part in it. It also holds the size of the question set and the way the records are written. The change edits the roadmap.",
+      "b": "Write no record. The design of the change holds the decisions, and the change edits the roadmap."
+    },
+    "letter": "a",
+    "words": null
+  }
+]
