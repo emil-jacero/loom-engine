@@ -195,7 +195,7 @@ Grouping records into problems is a judgement. A person makes it with `repeats`,
 Milestone 2 stores three fields and no ledger table. The ledger is computed from them later:
 
 1. `repeats` on a record (owner).
-2. `from` on each item in a derived artifact: the feedback records that the item came from (assumed). It is the prediction, because it names the complaint that the item is meant to stop. It comes with `add-recall`.
+2. `records` on each lesson of a recall artifact: the feedback records that the lesson came from. It is the prediction, because it names the complaint that the lesson is meant to stop. A later link of a record to a lesson stands in the list `links` of the artifact, beside the lessons, so the `records` of a lesson stay as they were made. It comes with `add-recall`.
 3. The model and the workflow version of each run (owner). A run already stores its workflow version as `module_digest`. Each conversation that a step records already names its model (principle 5), so nothing new is stored.
 
 ### Feedback from models (open)
@@ -248,7 +248,7 @@ Neither needs a change to the kernel. Each one declares its scopes, its fields a
 5. **The mapping** from a page's decision to the gate's answers, and what happens when the person closes the page with no decision.
 6. **The test seams**, one per change.
 7. **The shared list of slot names** (`prompt-parts.md`).
-8. **The `from` field** on derived items: confirm it when `add-recall` is explored.
+8. **The field that names the records of a derived item:** settled in `add-recall`. A lesson names its records in `records`, and a later link stands in `links`.
 9. **The number of failed fast attempts** that moves a problem to the slow loop.
 10. **Feedback from models:** which change adds the first model reviewer, and when its records count as an outcome.
 

@@ -52,11 +52,11 @@ The build of this change starts only after `add-choice-workflow` is merged. Read
 
 ## 6. The next revision
 
-- [ ] 6.1 Add tests in `modules/recall/tests` for every scenario of "The recall artifact holds lessons, links and records set aside", of "A lesson holds only what it was made with", of "Code builds the next revision from the decisions", of "The links and the records set aside are carried on", of "The records of a dropped lesson are set aside" and of "Code gives each new lesson an id that was never used". The test of "A reading role gets only the texts" reads the revision with the reader of `modules/role`. Verify: `python3 -m unittest discover -s modules/recall/tests` runs them.
-- [ ] 6.2 Write the builder of the next revision by assumptions A6 and A11 of `design.md`. Verify: the tests of 6.1 for the two requirements on the form, for the decisions and for the lists pass.
-- [ ] 6.3 Write the function that gives each new lesson its id by assumption A12: it reads the highest number from every revision of the project artifact that the frozen file lists and from the earlier draft, and keeps an id that the reply names after a revise. Verify: the tests of 6.1 pass.
-- [ ] 6.4 Run `dagger generate -y`. Verify: a second run changes nothing.
-- [ ] 6.5 Correct `docs/research/loom-v1/feedback-architecture.md`: the field of a lesson that names its feedback records is `records`, later links stand in the list `links`, and the open point on the field `from` is settled. Verify: `grep -n "The \`from\` field" docs/research/loom-v1/feedback-architecture.md` prints nothing, and `sh scripts/test.sh` passes.
+- [x] 6.1 Add tests in `modules/recall/tests` for every scenario of "The recall artifact holds lessons, links and records set aside", of "A lesson holds only what it was made with", of "Code builds the next revision from the decisions", of "The links and the records set aside are carried on", of "The records of a dropped lesson are set aside" and of "Code gives each new lesson an id that was never used". The test of "A reading role gets only the texts" reads the revision with the reader of `modules/role`. Verify: `python3 -m unittest discover -s modules/recall/tests` runs them.
+- [x] 6.2 Write the builder of the next revision by assumptions A6 and A11 of `design.md`. Verify: the tests of 6.1 for the two requirements on the form, for the decisions and for the lists pass.
+- [x] 6.3 Write the function that gives each new lesson its id by assumption A12: it reads the highest number from every revision of the project artifact that the frozen file lists and from the earlier draft, and keeps an id that the reply names after a revise. Verify: the tests of 6.1 pass.
+- [x] 6.4 Run `dagger generate -y`. Verify: a second run changes nothing.
+- [x] 6.5 Correct `docs/research/loom-v1/feedback-architecture.md`: the field of a lesson that names its feedback records is `records`, later links stand in the list `links`, and the open point on the field `from` is settled. Verify: `grep -n "The \`from\` field" docs/research/loom-v1/feedback-architecture.md` prints nothing, and `sh scripts/test.sh` passes.
 
 ## 7. The prompt of the distiller
 
