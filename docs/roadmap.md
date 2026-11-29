@@ -21,17 +21,18 @@ The order of work is in `docs/mvp.md`.
 
 ## 2. Feedback
 
-Shows that what people say about a result makes the next run better. It comes straight after the MVP because it is the claim most likely to fail, and it needs only the deep-research workflow on one machine.
+Shows that what people say about a result makes the next run better. It comes straight after the MVP because it is the claim most likely to fail. It runs on one machine.
 
 - The feedback system, from the command line: a person comments on, rates and corrects an artifact, or one part of it (a line, a section, an item). Agreeing takes one command; disagreeing takes a reason.
 - Each workflow declares, per artifact type, which fields can be rated or corrected.
 - The feedback store keeps every record exactly as given.
 - Recall: a distillation workflow reads the feedback and writes lessons. It runs on a person's command, and only then (ADR 0012). The lessons are a project artifact with revisions, and a person can read and edit each revision. A run reads one revision through a slot, bound with a flag at its start (ADR 0011). Hearsay takes over the distilling in milestone 4.
 - The run manifest records which recall set and which slot contents each run used.
+- The choice workflow: a run gets one design question with lettered options and answers with one letter. Its question set holds the letters that the owner gave in the question ledgers of the changes, and it grows to about 100 questions. Recall is developed and tested on it, and deep research has no part in the test (ADR 0014).
 
-**Done when** a comment on one run's report changes the next report, and on 5 to 10 questions, runs with recall beat runs without it in a blind comparison. Its pass mark is set before the first run and is as strict as the MVP's.
+**Done when** a correction of one run's answer changes the next answer, and on the question set of the choice workflow, runs with recall match more of the owner's letters than runs without it. Code counts the score: the letters that match the owner's. The pass mark is set before the first run and is as strict as the MVP's: runs with recall that are no better than runs without it would meet it about 1 time in 100. The change `recall-experiment` sets the pass mark and the other rules of the experiment.
 
-The blind comparison is the first Lab experiment, run by hand. The design is in `docs/research/loom-v1/feedback.md`.
+The experiment is the first Lab experiment, run by hand. The design of the feedback system is in `docs/research/loom-v1/feedback.md`.
 
 ## 3. Second workflow
 

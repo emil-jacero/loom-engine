@@ -210,12 +210,15 @@ The owner's idea (2026-11-27): models give feedback in the same system, and the 
 
 ## How milestone 2 is measured
 
-- **Done when** (roadmap): a comment on one run's report changes the next report, and on 5 to 10 questions, runs with recall beat runs without it in a blind comparison.
-- **The pass mark** is set before the first run (open).
+- **Where it runs** (owner, ADR 0014): the experiment runs on the choice workflow, not on deep research. Deep research is too expensive for it and not useful enough yet. A run answers a design question with one letter, and code scores the letters against the owner's.
+- **Done when** (roadmap): a correction of one run's answer changes the next answer, and on the question set of the choice workflow, runs with recall match more of the owner's letters than runs without it.
+- **The question set** (owner, ADR 0014): the owner's answers from the question ledgers of the changes, and later a batch of new questions that the owner answers, to about 100 in all.
+- **The records** (owner, ADR 0014): a script writes the feedback records of a pass from the owner's answers, with the author kind `person`. Such a record is an earlier answer, not a reaction to the run.
+- **The pass mark** is set before the first run, and it is as strict as the MVP's (open).
 - **Repeats** (owner): the experiment reports how often the same feedback comes back across runs, with recall and without it. It is a reported number, not a pass mark.
 - **What a step can read** (owner): only what the kernel passes to it, which is its bundle and its bound slots. A step of a workflow that learns from feedback also gets the snapshot, as a folder (`add-snapshots`). Dagger gives a function only its arguments. Loom adds no jail.
 
-## The six changes
+## The seven changes
 
 | # | Change | Builds |
 |---|---|---|
@@ -223,10 +226,11 @@ The owner's idea (2026-11-27): models give feedback in the same system, and the 
 | 2 | `add-gate-ui` | the list of methods of a gate and of an artifact, the listener of `loom open` and its token, Plannotator as a module service, its wrapper and parser |
 | 3 | `add-project-artifacts` | revisions with a why for every artifact, project artifacts, the `loom artifact` commands, the slots block of the topology, the flag `--slot` of `loom start` and the binding in the run record (ADR 0011) |
 | 4 | `add-snapshots` | the `snapshot` block of the topology, the question that names the workflow to learn from, the flag `--prompt` of `loom start`, the frozen file and its digest in the run record, and the snapshot folder that a step receives (ADR 0013). No model step. |
-| 5 | `add-recall` | the first derivation workflow, which reads a snapshot as a folder, distils feedback into lessons on a person's command and writes them through the slot `recall` (ADR 0012) |
-| 6 | `recall-experiment` | the pass mark, then the blind runs. No kernel code. |
+| 5 | `add-choice-workflow` | the choice workflow, which answers a design question with one letter, its question set, and a script that scores a pass and writes its feedback records (ADR 0014). No kernel code. |
+| 6 | `add-recall` | the first derivation workflow, which reads a snapshot as a folder, distils feedback into lessons on a person's command and writes them through the slot `recall` (ADR 0012) |
+| 7 | `recall-experiment` | the pass mark, then the passes on the question set of the choice workflow. No kernel code. |
 
-The order is decided by the owner. The owner split the work of recall into the changes 4 and 5 in the explore of `add-recall`: change 4 is the kernel half, and change 5 builds the workflow on it. Change 1 also removes the outdated text about sealed folders from `AGENTS.md`, and the hook script that guarded the sealed folders (owner).
+The order is decided by the owner. The owner split the work of recall into the changes 4 and 6 in the explore of `add-recall`: change 4 is the kernel half, and change 6 builds the workflow on it. The owner moved the test of recall to the choice workflow (ADR 0014), so change 5 comes before `add-recall`, which is built and tuned on it. Change 1 also removes the outdated text about sealed folders from `AGENTS.md`, and the hook script that guarded the sealed folders (owner).
 
 ## How later workflows use it
 

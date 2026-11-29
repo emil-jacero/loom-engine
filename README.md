@@ -18,6 +18,15 @@ The store and the artifacts are in `.loom/` (`LOOM_HOME`). `modules/stub` is the
 
 `modules/research` is the real workflow, started with `./loom start research "<question>"`. Its `scope` step calls a model. `research` and `write` are still canned (MVP step 4).
 
+## The choice workflow
+
+`modules/choice` holds the workflow `choice`, the test bed of recall (ADR 0014). A run gets one design question with two to four lettered options, as one JSON object: `{"question": "...", "options": {"a": "...", "b": "..."}}`. Its one step, `decide`, calls a model once and returns `answer.json` with a letter and a reason. It has no gate, no tool and no web search. The workflow declares the letter as the field `choice` that a person corrects, and it reads lessons through the slot `recall`. Its tests are in `modules/choice/tests`.
+
+`eval/choice/questions.json` is the question set: the letters that the owner gave in the question ledgers of the changes, with the owner's words where a ledger has them. The script `eval/choice.py` has two commands:
+
+- `python3 eval/choice.py run <label>` makes a pass: one run for each question, one after the other, in the store `.loom/choice`. `--slot <name>` binds the slot `recall` of every run, and `--only <id> ...` runs only the named questions. It prints how many letters match the owner's. Each run calls a model, so a pass needs the owner's word.
+- `python3 eval/choice.py records <label>` stores the feedback records of a pass, with one `loom feedback import` for each run. A match gets an accept. A miss gets a correction with the owner's letter and words. It lists each miss on a question with no words of the owner.
+
 ## Feedback
 
 A person can leave feedback on a run. Loom stores each record with the run (ADR 0008).
@@ -173,7 +182,7 @@ The page listens on a random port on every network interface, not only on the lo
 | Level | Command | Needs |
 |---|---|---|
 | Unit | `go test ./...` | Go |
-| Unit, Python | `python3 -m unittest discover -s modules/research/tests`, the same for `modules/tools/tests`, and `python3 -m unittest discover -s eval` for the script that blinds a scored round | Python 3 |
+| Unit, Python | `python3 -m unittest discover -s modules/research/tests`, the same for `modules/tools/tests`, `modules/plannotator/tests` and `modules/choice/tests`, and the `test_*.py` files of `eval`, from that folder, for the eval scripts | Python 3 |
 | Integration | `go test -tags integration ./...` | A local Dagger engine |
 | End to end | `sh test/restart.sh` and `sh test/stop.sh` | Dagger and Docker |
 
