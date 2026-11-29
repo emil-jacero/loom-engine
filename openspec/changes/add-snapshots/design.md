@@ -121,7 +121,7 @@ Done when: `ParseTopology` reads a topology with a `snapshot` block and a step t
 Delivers: every scenario of "A person adds a prompt to a run at its start", and the scenario "The text reaches a step unchanged".
 Seam: the `loom` commands through `run(ctx, args, out)` in `cmd/loom`, on a real SQLite file and a real artifact folder, with the stand-in for Dagger of the command tests, which keeps the bundle it is handed (decided by the owner in this explore, q7).
 Depends on: none
-Done when: a run that is started with `--prompt` hands each of its steps a bundle whose input holds the text unchanged, a run with no flag hands a bundle whose input has no field `prompt`, and an empty prompt and a second prompt each fail with no run created.
+Done when: a run that is started with `--prompt` hands each of its steps a bundle whose input holds the text unchanged, a run with no flag hands a bundle whose input has no field `prompt`, and an empty prompt, a prompt that is not valid UTF-8 and a second prompt each fail with no run created.
 
 ### S3: A run with a snapshot names its workflow and freezes one file
 Delivers: every scenario of "The question of a run with a snapshot names the workflow to learn from", of "The kernel freezes the snapshot when the run is created", of "The frozen file lists each run with its state", of "The frozen file lists the revisions of each bound project artifact" and of "A run records what it froze", and the scenario "A prompt does not name the workflow to learn from".

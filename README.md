@@ -73,7 +73,7 @@ The stub and the research workflow declare the slot `recall`, without `write`. I
 
 - The input of the run is then `{"question": "<question>", "prompt": "<text>"}`. Every step receives the input in its bundle. With no flag, the input has no field `prompt`.
 - Loom stores and passes the text unchanged. It does not read it.
-- Loom refuses an empty text, a text that holds only spaces, and a second `--prompt`. It then creates no run.
+- Loom refuses an empty text, a text that holds only spaces, a text that is not valid UTF-8, and a second `--prompt`. It then creates no run.
 - The flag works for every workflow. The roles of the stub and of the research workflow do not read the text yet.
 
 ## Snapshots
