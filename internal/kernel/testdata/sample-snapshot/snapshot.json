@@ -1,0 +1,445 @@
+{
+  "workflow": "deep-research",
+  "runs": [
+    {
+      "id": "r-3fa910",
+      "status": "delivered",
+      "module_digest": "5f0c6a8e2d1b4f7a9c3e6d8b0a2f4c6e8d0b2a4c6e8f0a1b3c5d7e9f1a3b5c7d",
+      "input": {
+        "question": "Which heat pump suits a small house?"
+      },
+      "created": "2026-11-29T19:16:25.549047588Z",
+      "slots": {},
+      "journal_end": 9
+    },
+    {
+      "id": "r-5b2c47",
+      "status": "delivered",
+      "module_digest": "5f0c6a8e2d1b4f7a9c3e6d8b0a2f4c6e8d0b2a4c6e8f0a1b3c5d7e9f1a3b5c7d",
+      "input": {
+        "question": "Is a heat pump worth it in a cold climate?"
+      },
+      "created": "2026-11-29T19:16:25.566063523Z",
+      "slots": {
+        "recall": {
+          "artifact": "team-lessons",
+          "revision": 1,
+          "digest": "5e8737e08c542990cf698d1e2e5ec230554595001b6c0db8ab90c7730891b0da"
+        }
+      },
+      "journal_end": 23
+    },
+    {
+      "id": "r-7d4e02",
+      "status": "delivered",
+      "module_digest": "5f0c6a8e2d1b4f7a9c3e6d8b0a2f4c6e8d0b2a4c6e8f0a1b3c5d7e9f1a3b5c7d",
+      "input": {
+        "question": "Which heat pump is quiet enough for a terraced house?"
+      },
+      "created": "2026-11-29T19:16:25.577990373Z",
+      "slots": {
+        "recall": {
+          "artifact": "team-lessons",
+          "revision": 2,
+          "digest": "c23bb0848a54cb6b27c19f1b1fde329fd05b9b31c3d00f484bbf36def8a0a12b"
+        }
+      },
+      "journal_end": 35
+    },
+    {
+      "id": "r-8c61f5",
+      "status": "delivered",
+      "module_digest": "5f0c6a8e2d1b4f7a9c3e6d8b0a2f4c6e8d0b2a4c6e8f0a1b3c5d7e9f1a3b5c7d",
+      "input": {
+        "question": "What does a heat pump cost to run in a year?"
+      },
+      "created": "2026-11-29T19:16:25.591681709Z",
+      "slots": {
+        "recall": {
+          "artifact": "style-lessons",
+          "revision": 1,
+          "digest": "c75e4761832b84baf23b34a26b3edeb019c5807c776fc34927e68ab6ca554ab6"
+        }
+      },
+      "journal_end": 44
+    },
+    {
+      "id": "r-9e07a3",
+      "status": "delivered",
+      "module_digest": "5f0c6a8e2d1b4f7a9c3e6d8b0a2f4c6e8d0b2a4c6e8f0a1b3c5d7e9f1a3b5c7d",
+      "input": {
+        "question": "Does a heat pump need a new radiator?"
+      },
+      "created": "2026-11-29T19:16:25.600092409Z",
+      "slots": {
+        "recall": {
+          "artifact": "team-lessons",
+          "revision": 2,
+          "digest": "c23bb0848a54cb6b27c19f1b1fde329fd05b9b31c3d00f484bbf36def8a0a12b"
+        }
+      },
+      "journal_end": 53
+    },
+    {
+      "id": "r-a2f5d0",
+      "status": "waiting",
+      "module_digest": "5f0c6a8e2d1b4f7a9c3e6d8b0a2f4c6e8d0b2a4c6e8f0a1b3c5d7e9f1a3b5c7d",
+      "input": {
+        "question": "How long does a heat pump last?"
+      },
+      "created": "2026-11-29T19:16:25.607712282Z",
+      "slots": {
+        "recall": {
+          "artifact": "team-lessons",
+          "revision": 2,
+          "digest": "c23bb0848a54cb6b27c19f1b1fde329fd05b9b31c3d00f484bbf36def8a0a12b"
+        }
+      },
+      "journal_end": 56
+    }
+  ],
+  "feedback": [
+    {
+      "id": "f-1",
+      "time": "2026-11-29T19:16:25.552302827Z",
+      "run": "r-3fa910",
+      "step": "plan",
+      "target": {
+        "run": "r-3fa910",
+        "step": "plan"
+      },
+      "kind": "answer",
+      "value": "approve",
+      "author": {
+        "kind": "person"
+      }
+    },
+    {
+      "id": "f-2",
+      "time": "2026-11-29T19:16:25.557524001Z",
+      "run": "r-3fa910",
+      "step": "write",
+      "target": {
+        "artifact": "sha256:7d67587909a78c515b4c439ebf5bed644cda5ee9dabc3daa33918e92748dd24f",
+        "selector": {
+          "quote": "It costs 9000 euro."
+        }
+      },
+      "kind": "comment",
+      "scope": "sources",
+      "value": "Which source gives this price?",
+      "author": {
+        "kind": "person"
+      }
+    },
+    {
+      "id": "f-3",
+      "time": "2026-11-29T19:16:25.557524001Z",
+      "run": "r-3fa910",
+      "step": "write",
+      "target": {
+        "artifact": "sha256:7d67587909a78c515b4c439ebf5bed644cda5ee9dabc3daa33918e92748dd24f"
+      },
+      "kind": "rating",
+      "value": {
+        "rating": "overall",
+        "value": 2
+      },
+      "reason": "Two claims of the report name no source.",
+      "author": {
+        "kind": "person"
+      }
+    },
+    {
+      "id": "f-4",
+      "time": "2026-11-29T19:16:25.557524001Z",
+      "run": "r-3fa910",
+      "step": "write",
+      "target": {
+        "artifact": "sha256:7d67587909a78c515b4c439ebf5bed644cda5ee9dabc3daa33918e92748dd24f",
+        "selector": {
+          "quote": "A study from 2019"
+        }
+      },
+      "kind": "correction",
+      "scope": "sources",
+      "value": "A study from 2023",
+      "reason": "The study came out in 2023.",
+      "author": {
+        "kind": "person"
+      }
+    },
+    {
+      "id": "f-5",
+      "time": "2026-11-29T19:16:25.557524001Z",
+      "run": "r-3fa910",
+      "step": "write",
+      "target": {
+        "artifact": "sha256:7d67587909a78c515b4c439ebf5bed644cda5ee9dabc3daa33918e92748dd24f",
+        "selector": {
+          "quote": "| Option | Cost |"
+        }
+      },
+      "kind": "comment",
+      "scope": "style",
+      "value": "The table gives no unit for the cost.",
+      "author": {
+        "kind": "person"
+      }
+    },
+    {
+      "id": "f-6",
+      "time": "2026-11-29T19:16:25.557524001Z",
+      "run": "r-3fa910",
+      "step": "write",
+      "target": {
+        "artifact": "sha256:7d67587909a78c515b4c439ebf5bed644cda5ee9dabc3daa33918e92748dd24f"
+      },
+      "kind": "comment",
+      "scope": "style",
+      "value": "I would like a shorter report.",
+      "author": {
+        "kind": "person"
+      }
+    },
+    {
+      "id": "f-7",
+      "time": "2026-11-29T19:16:25.557524001Z",
+      "run": "r-3fa910",
+      "step": "write",
+      "target": {
+        "artifact": "sha256:7d67587909a78c515b4c439ebf5bed644cda5ee9dabc3daa33918e92748dd24f"
+      },
+      "kind": "comment",
+      "scope": "style",
+      "value": "The table lists the air to water pump twice.",
+      "author": {
+        "kind": "person"
+      }
+    },
+    {
+      "id": "f-9",
+      "time": "2026-11-29T19:16:25.569262376Z",
+      "run": "r-5b2c47",
+      "step": "plan",
+      "target": {
+        "run": "r-5b2c47",
+        "step": "plan"
+      },
+      "kind": "answer",
+      "value": "approve",
+      "author": {
+        "kind": "person"
+      }
+    },
+    {
+      "id": "f-10",
+      "time": "2026-11-29T19:16:25.576051418Z",
+      "run": "r-5b2c47",
+      "step": "write",
+      "target": {
+        "artifact": "sha256:31ef2330be1dcc07fbf483b2df9d2115e75c8bff5d98c3df26a2b0eb210921eb",
+        "selector": {
+          "quote": "2.1 units of heat"
+        }
+      },
+      "kind": "comment",
+      "scope": "sources",
+      "value": "Which test gives this number?",
+      "author": {
+        "kind": "person"
+      }
+    },
+    {
+      "id": "f-11",
+      "time": "2026-11-29T19:16:25.576051418Z",
+      "run": "r-5b2c47",
+      "step": "write",
+      "target": {
+        "artifact": "sha256:31ef2330be1dcc07fbf483b2df9d2115e75c8bff5d98c3df26a2b0eb210921eb"
+      },
+      "kind": "accept",
+      "reason": "Short and clear.",
+      "author": {
+        "kind": "person"
+      }
+    },
+    {
+      "id": "f-12",
+      "time": "2026-11-29T19:16:25.576051418Z",
+      "run": "r-5b2c47",
+      "step": "write",
+      "target": {
+        "artifact": "sha256:31ef2330be1dcc07fbf483b2df9d2115e75c8bff5d98c3df26a2b0eb210921eb",
+        "selector": {
+          "quote": "The pump runs all year."
+        }
+      },
+      "kind": "comment",
+      "scope": "coverage",
+      "value": "This holds only for a house with floor heating.",
+      "author": {
+        "kind": "person"
+      },
+      "failed": "quote \"The pump runs all year.\" is not in the artifact"
+    },
+    {
+      "id": "f-13",
+      "time": "2026-11-29T19:16:25.581042039Z",
+      "run": "r-7d4e02",
+      "step": "plan",
+      "target": {
+        "run": "r-7d4e02",
+        "step": "plan"
+      },
+      "kind": "answer",
+      "value": "revise",
+      "reason": "Add an angle on the noise at night.",
+      "author": {
+        "kind": "person"
+      }
+    },
+    {
+      "id": "f-14",
+      "time": "2026-11-29T19:16:25.58396836Z",
+      "run": "r-7d4e02",
+      "step": "plan",
+      "target": {
+        "run": "r-7d4e02",
+        "step": "plan"
+      },
+      "kind": "answer",
+      "value": "approve",
+      "author": {
+        "kind": "person"
+      }
+    },
+    {
+      "id": "f-15",
+      "time": "2026-11-29T19:16:25.589552055Z",
+      "run": "r-7d4e02",
+      "step": "write",
+      "target": {
+        "artifact": "sha256:dbbba9527ec535b8a728b73c8df297928061a87d05e210ebc3c35733658030a4",
+        "selector": {
+          "quote": "35 dB"
+        }
+      },
+      "kind": "correction",
+      "scope": "sources",
+      "value": "45 dB",
+      "reason": "The data sheet gives 45 dB at full power.",
+      "author": {
+        "kind": "person"
+      }
+    },
+    {
+      "id": "f-16",
+      "time": "2026-11-29T19:16:25.589552055Z",
+      "run": "r-7d4e02",
+      "step": "plan",
+      "target": {
+        "run": "r-7d4e02",
+        "step": "plan"
+      },
+      "kind": "comment",
+      "scope": "coverage",
+      "value": "The plan left out the rules of the town on noise.",
+      "author": {
+        "kind": "person"
+      }
+    },
+    {
+      "id": "f-17",
+      "time": "2026-11-29T19:16:25.589552055Z",
+      "run": "r-7d4e02",
+      "step": "write",
+      "target": {
+        "artifact": "sha256:dbbba9527ec535b8a728b73c8df297928061a87d05e210ebc3c35733658030a4"
+      },
+      "kind": "rating",
+      "value": {
+        "rating": "useful",
+        "value": "down"
+      },
+      "reason": "It does not say which pump is quiet enough.",
+      "author": {
+        "kind": "person"
+      }
+    },
+    {
+      "id": "f-18",
+      "time": "2026-11-29T19:16:25.589552055Z",
+      "run": "r-7d4e02",
+      "step": "write",
+      "target": {
+        "artifact": "sha256:dbbba9527ec535b8a728b73c8df297928061a87d05e210ebc3c35733658030a4"
+      },
+      "kind": "accept",
+      "author": {
+        "kind": "person"
+      }
+    },
+    {
+      "id": "f-19",
+      "time": "2026-11-29T19:16:25.594525324Z",
+      "run": "r-8c61f5",
+      "step": "plan",
+      "target": {
+        "run": "r-8c61f5",
+        "step": "plan"
+      },
+      "kind": "answer",
+      "value": "approve",
+      "author": {
+        "kind": "person"
+      }
+    },
+    {
+      "id": "f-20",
+      "time": "2026-11-29T19:16:25.599372596Z",
+      "run": "r-8c61f5",
+      "step": "write",
+      "target": {
+        "artifact": "sha256:493948e037b98fed215bf7f8acbcb3b043141a862829c3cb48a1962a9ab143a2"
+      },
+      "kind": "accept",
+      "author": {
+        "kind": "person"
+      }
+    },
+    {
+      "id": "f-21",
+      "time": "2026-11-29T19:16:25.603227852Z",
+      "run": "r-9e07a3",
+      "step": "plan",
+      "target": {
+        "run": "r-9e07a3",
+        "step": "plan"
+      },
+      "kind": "answer",
+      "value": "approve",
+      "author": {
+        "kind": "person"
+      }
+    }
+  ],
+  "revisions": {
+    "team-lessons": [
+      {
+        "revision": 1,
+        "digest": "5e8737e08c542990cf698d1e2e5ec230554595001b6c0db8ab90c7730891b0da",
+        "maker": "r-2b6d18/distill",
+        "time": "2026-11-29T19:16:25.563913371Z",
+        "why": "Lessons from the feedback on deep-research: 6 new records; 4 new lessons, 0 changed, 0 dropped, 0 kept."
+      },
+      {
+        "revision": 2,
+        "digest": "c23bb0848a54cb6b27c19f1b1fde329fd05b9b31c3d00f484bbf36def8a0a12b",
+        "maker": "person",
+        "time": "2026-11-29T19:16:25.577311216Z",
+        "why": "Removed the two lessons on tables, and linked f-10 to lesson-1."
+      }
+    ]
+  }
+}
