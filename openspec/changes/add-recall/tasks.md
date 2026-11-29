@@ -60,9 +60,9 @@ The build of this change starts only after `add-choice-workflow` is merged. Read
 
 ## 7. The prompt of the distiller
 
-- [ ] 7.1 Add tests in `modules/recall/tests` for every scenario of "The prompt of the distiller holds the small parts whole", of "The prompt holds the text of a small artifact", of "The distiller reads the prompt of the person" and of "After a revise the prompt holds the earlier draft and the comment". They call the prompt builder with a bundle and the sample snapshot folder. Verify: `python3 -m unittest discover -s modules/recall/tests` runs them.
-- [ ] 7.2 Write the system prompt of the distiller and the prompt builder by assumption A13 of `design.md`. Verify: the tests of 7.1 pass.
-- [ ] 7.3 Run `dagger generate -y`. Verify: a second run changes nothing, and `sh scripts/test.sh` passes.
+- [x] 7.1 Add tests in `modules/recall/tests` for every scenario of "The prompt of the distiller holds the small parts whole", of "The prompt holds the text of a small artifact", of "The distiller reads the prompt of the person" and of "After a revise the prompt holds the earlier draft and the comment". They call the prompt builder with a bundle and the sample snapshot folder. Verify: `python3 -m unittest discover -s modules/recall/tests` runs them.
+- [x] 7.2 Write the system prompt of the distiller and the prompt builder by assumption A13 of `design.md`. Verify: the tests of 7.1 pass.
+- [x] 7.3 Run `dagger generate -y`. Verify: a second run changes nothing, and `sh scripts/test.sh` passes.
 
 ## 8. The review text and the gate that shows it
 
