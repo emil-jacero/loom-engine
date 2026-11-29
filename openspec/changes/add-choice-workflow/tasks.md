@@ -29,9 +29,9 @@
 
 ## 5. A pass and its score
 
-- [ ] 5.1 Add tests in `eval/test_choice.py` for every scenario of "A run of the pass gets only the question and its options", of "A run sees the options in an order that the id of the question fixes", of "A pass runs only the named questions on request" and of "A pass prints how many letters match". Verify: `python3 -m unittest test_choice` in `eval/` runs them.
-- [ ] 5.2 Write the functions that build the question object with the order of its options by the id of the entry (A13) and the arguments of `loom start` for an entry, that translate a letter of a run back, that select the questions of `--only`, and that count and print the score with the most common letter (A8). Verify: the tests of 5.1 pass.
-- [ ] 5.3 Write the command `run` by assumption A7 and by "How a pass runs" of the design: build `loom` into `.loom/choice`, start and serve each run as `eval/loom_arm.py` does, read each status and each `answer.json`, keep the results of the pass, and print the score. Verify: `python3 eval/choice.py --help` names the command and its flags, and no run is started.
+- [x] 5.1 Add tests in `eval/test_choice.py` for every scenario of "A run of the pass gets only the question and its options", of "A run sees the options in an order that the id of the question fixes", of "A pass runs only the named questions on request" and of "A pass prints how many letters match". Verify: `python3 -m unittest test_choice` in `eval/` runs them.
+- [x] 5.2 Write the functions that build the question object with the order of its options by the id of the entry (A13) and the arguments of `loom start` for an entry, that translate a letter of a run back, that select the questions of `--only`, and that count and print the score with the most common letter (A8). Verify: the tests of 5.1 pass.
+- [x] 5.3 Write the command `run` by assumption A7 and by "How a pass runs" of the design: build `loom` into `.loom/choice`, start and serve each run as `eval/loom_arm.py` does, read each status and each `answer.json`, keep the results of the pass, and print the score. Verify: `python3 eval/choice.py --help` names the command and its flags, and no run is started.
 
 ## 6. The feedback records of a pass
 
