@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Run a pass of the choice workflow on the question set of the owner, and score it.
+"""Run a pass of the choice workflow on the question set of the owner, score it, and store its records.
 
     python3 eval/choice.py run <label>                         # every question of the set
     python3 eval/choice.py run <label> --only add-gate-ui/q3   # only the named questions
     python3 eval/choice.py run <label> --slot choice-lessons   # every run with --slot recall=choice-lessons
+    python3 eval/choice.py records <label>                     # store the feedback records of the pass
 
 A pass starts one run of the workflow in modules/choice for each question of
 eval/choice/questions.json, one after the other, because the kernel serves
@@ -17,6 +18,13 @@ builds loom into it and keeps the results of a pass, with the run id, the
 order and the letter of each question, in .loom/choice/passes/<label>.json.
 It prints how many letters match, how many runs gave no answer, and under
 which letter the runs most often saw the option of the owner.
+
+The command records writes the feedback records of a pass from the answers
+of the owner, with the author kind person: an accept on a match, and on a
+miss a correction of the letter, with the owner's words as its reason. It
+stores the records of each run with one loom feedback import, and lists each
+miss on a question with no words of the owner, so that the owner can add
+words to the set. A run with no answer, and a miss with no words, get no record.
 
 Each run is a real model call and costs money: run a pass only with the
 owner's word.
@@ -42,6 +50,11 @@ SLOT = "recall"
 ANSWER = "answer.json"
 DELIVERED = "delivered"
 RUN_LETTERS = "abcd"
+
+# The feedback records of a pass: what a correction names, and who gave the answer.
+ITEM = "choice"
+FIELD = "choice"
+AUTHOR = "person"
 
 # The fields of an entry that hold the recommendation, the reason or a prediction of the agent.
 AGENT_FIELDS = ("recommended", "recommendation", "reason", "predicted_answer", "predicted_outcome", "prediction")
@@ -134,6 +147,11 @@ def owner_under(seen, entry):
     return next(run for run, own in seen.items() if own == entry["letter"])
 
 
+def given_letter(result):
+    """Return the letter of the entry that the run of result gave, or None for no answer."""
+    return translate(result["order"], result["letter"]) if result["status"] == DELIVERED else None
+
+
 def score(results, entries):
     """Return the score text of a pass for its results.
 
@@ -146,7 +164,7 @@ def score(results, entries):
     for r in results:
         e = by_id[r["id"]]
         under[owner_under(r["order"], e)] += 1
-        given = translate(r["order"], r["letter"]) if r["status"] == DELIVERED else None
+        given = given_letter(r)
         if given is None:
             no_answer += 1
         elif given == e["letter"]:
@@ -163,13 +181,38 @@ def score(results, entries):
 
 
 def run_records(result, entry):
-    """Return the feedback records of the run of result, from entry: a list for one loom feedback import."""
-    raise NotImplementedError("not implemented")
+    """Return the feedback records of the run of result, from entry: a list for one loom feedback import.
+
+    A match gives an accept on answer.json. A miss gives a correction of the field choice of the
+    item choice, with the owner's option under the letter that the run saw it under, and the words
+    of the owner as its reason. A miss on an entry with no words, and a run with no answer, give none.
+    """
+    given = given_letter(result)
+    if given is None:
+        return []
+    if given == entry["letter"]:
+        return [{"target": {"artifact": ANSWER}, "kind": "accept", "author": {"kind": AUTHOR}}]
+    if not entry.get("words"):
+        return []
+    return [{
+        "target": {"artifact": ANSWER, "selector": {"item": ITEM, "field": FIELD}},
+        "kind": "correction",
+        "value": owner_under(result["order"], entry),
+        "reason": entry["words"],
+        "author": {"kind": AUTHOR},
+    }]
 
 
 def misses_with_no_words(results, entries):
     """Return the ids of the questions whose run gave another letter than the owner, on an entry with no words."""
-    raise NotImplementedError("not implemented")
+    by_id = {e["id"]: e for e in entries}
+    listed = []
+    for r in results:
+        e = by_id[r["id"]]
+        given = given_letter(r)
+        if given is not None and given != e["letter"] and not e.get("words"):
+            listed.append(r["id"])
+    return listed
 
 
 def loom(home, args, cwd, log=None):
@@ -239,10 +282,15 @@ def run_one(home, entry, slot, log):
     return result
 
 
+def check_label(label):
+    """Exit when label is not a name of letters, digits, dots, dashes and underscores."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", label):
+        sys.exit(f"the label {label!r} is not a name of letters, digits, dots, dashes and underscores")
+
+
 def run_pass(args):
     """Make a pass: run each selected question, keep the results in the file of the pass, print the score."""
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.label):
-        sys.exit(f"the label {args.label!r} is not a name of letters, digits, dots, dashes and underscores")
+    check_label(args.label)
     try:
         entries = read_questions(SET)
         todo = select(entries, args.only)
@@ -271,6 +319,56 @@ def run_pass(args):
     print(score(results, entries), end="")
 
 
+def store_records(args):
+    """Store the feedback records of a pass: one loom feedback import for each run with records.
+
+    The file of a run goes to .loom/choice/passes/<label>.records/<run>.json, and the ids that the
+    import printed go beside it, to <run>.ids. A run with an ids file is stored already and is
+    skipped, so that a second call imports only the runs that got records since. The command
+    then lists each miss on a question with no words of the owner.
+    """
+    check_label(args.label)
+    home = HOME
+    kept = home / "passes" / f"{args.label}.json"
+    if not kept.exists():
+        sys.exit(f"the pass {args.label} has no file {kept}; run the pass first")
+    results = [r for r in json.loads(kept.read_text())["results"] if r["run"]]
+    try:
+        entries = read_questions(SET)
+    except ValueError as err:
+        sys.exit(str(err))
+    held = {e["id"]: e for e in entries}
+    if unknown := sorted({r["id"] for r in results if r["id"] not in held}):
+        sys.exit(f"the question set holds no entry {', '.join(unknown)}")
+    if not (home / "loom").exists():
+        sys.exit(f"no loom binary in {home}; run a pass first")
+
+    folder = home / "passes" / f"{args.label}.records"
+    folder.mkdir(parents=True, exist_ok=True)
+    stored = skipped = 0
+    for r in results:
+        records = run_records(r, held[r["id"]])
+        if not records:
+            continue
+        ids = folder / f"{r['run']}.ids"
+        if ids.exists():
+            skipped += 1
+            continue
+        file = folder / f"{r['run']}.json"
+        file.write_text(json.dumps({"records": records}, indent=2, ensure_ascii=False) + "\n")
+        code, out = loom(home, ["feedback", "import", r["run"], str(file)], cwd=home)
+        if code:
+            sys.exit(f"{r['id']}  FAILED loom feedback import {r['run']}: {out[:300]}")
+        ids.write_text(out + "\n")
+        stored += 1
+        print(f"{r['id']}  {records[0]['kind']}  ({r['run']})", flush=True)
+    print(f"pass {args.label}: records stored for {stored} run(s), {skipped} run(s) stored already")
+    if missed := misses_with_no_words(results, entries):
+        print(f"{len(missed)} miss(es) on a question with no words of the owner; add words to {SET.relative_to(REPO)}:")
+        for name in missed:
+            print(f"  {name}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True, metavar="command")
@@ -279,9 +377,15 @@ def main():
     run.add_argument("label", help="the name of the pass; its results go to .loom/choice/passes/<label>.json")
     run.add_argument("--slot", metavar="NAME", help=f"start every run with --slot {SLOT}=NAME")
     run.add_argument("--only", nargs="+", metavar="ID", help="run only the questions with these ids")
+    records = commands.add_parser("records", help="store the feedback records of a pass, from the answers of the owner",
+                                  description="Store the feedback records of a pass: one loom feedback import for each "
+                                              "run, then list each miss on a question with no words of the owner.")
+    records.add_argument("label", help="the name of the pass; its results are read from .loom/choice/passes/<label>.json")
     args = parser.parse_args()
     if args.command == "run":
         run_pass(args)
+    elif args.command == "records":
+        store_records(args)
 
 
 if __name__ == "__main__":

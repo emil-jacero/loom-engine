@@ -35,12 +35,12 @@
 
 ## 6. The feedback records of a pass
 
-- [ ] 6.1 Add the shared file `cmd/loom/testdata/choice-records.json`, and tests in `eval/test_choice.py` for every scenario of "The feedback records of a pass come from the answers of the owner" and of "A run with no reason to give gets no record". Verify: `python3 -m unittest test_choice` in `eval/` runs them.
-- [ ] 6.2 Write the function that builds the records of a run, and the command `records` that stores them with one `loom feedback import` for each run (A9) and lists each miss with no words. Verify: the tests of 6.1 pass.
-- [ ] 6.3 Edit milestone 2 of `docs/roadmap.md` by ADR 0014: the sentence that the milestone needs only the deep-research workflow goes, and the done-when names the choice workflow, the score that code counts, and a pass mark as strict as the MVP's. Verify: the milestone names no blind comparison of reports.
-- [ ] 6.4 Edit `docs/research/loom-v1/feedback-architecture.md`: seven changes, with `add-choice-workflow` before `add-recall`, and the lines on the experiment by ADR 0014. Verify: the table holds seven rows.
-- [ ] 6.5 Describe the choice workflow and `eval/choice.py` in `README.md`, with the test folder of the module. Verify: the README names both commands of the script.
-- [ ] 6.6 Add `eval/choice.py` to the eval scripts that need the owner's word in `AGENTS.md`, and `modules/choice/tests` to its list of test folders (A11). Verify: both lines name them.
+- [x] 6.1 Add the shared file `cmd/loom/testdata/choice-records.json`, and tests in `eval/test_choice.py` for every scenario of "The feedback records of a pass come from the answers of the owner" and of "A run with no reason to give gets no record". Verify: `python3 -m unittest test_choice` in `eval/` runs them.
+- [x] 6.2 Write the function that builds the records of a run, and the command `records` that stores them with one `loom feedback import` for each run (A9) and lists each miss with no words. Verify: the tests of 6.1 pass.
+- [x] 6.3 Edit milestone 2 of `docs/roadmap.md` by ADR 0014: the sentence that the milestone needs only the deep-research workflow goes, and the done-when names the choice workflow, the score that code counts, and a pass mark as strict as the MVP's. Verify: the milestone names no blind comparison of reports.
+- [x] 6.4 Edit `docs/research/loom-v1/feedback-architecture.md`: seven changes, with `add-choice-workflow` before `add-recall`, and the lines on the experiment by ADR 0014. Verify: the table holds seven rows.
+- [x] 6.5 Describe the choice workflow and `eval/choice.py` in `README.md`, with the test folder of the module. Verify: the README names both commands of the script.
+- [x] 6.6 Add `eval/choice.py` to the eval scripts that need the owner's word in `AGENTS.md`, and `modules/choice/tests` to its list of test folders (A11). Verify: both lines name them.
 
 ## 7. The kernel stores the shared file of records
 
