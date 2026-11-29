@@ -162,6 +162,16 @@ def score(results, entries):
     return "\n".join(lines) + "\n"
 
 
+def run_records(result, entry):
+    """Return the feedback records of the run of result, from entry: a list for one loom feedback import."""
+    raise NotImplementedError("not implemented")
+
+
+def misses_with_no_words(results, entries):
+    """Return the ids of the questions whose run gave another letter than the owner, on an entry with no words."""
+    raise NotImplementedError("not implemented")
+
+
 def loom(home, args, cwd, log=None):
     """Run the loom binary of home on the store in home. Return (exit code, output)."""
     env = dict(os.environ, LOOM_HOME=str(home), LOOM_MODULES=str(REPO / "modules"))

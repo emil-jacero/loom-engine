@@ -262,5 +262,77 @@ class TheScore(unittest.TestCase):
         self.assertIn("a held the owner's option in 2 of 3 questions", text)
 
 
+# The shared file of records: the expected records of a miss (spec choice-scoring, design A6).
+SHARED_RECORDS = pathlib.Path(__file__).resolve().parent.parent / "cmd" / "loom" / "testdata" / "choice-records.json"
+
+# The owner chose c of the entry, and the run saw that option under b. The words are those of the shared file.
+SEEN_UNDER_B = {"a": "a", "b": "c", "c": "b"}
+WORDED_MISS = entry(
+    "add-snapshots/q4",
+    options={"a": "Keep one copy.", "b": "Keep no copy.", "c": "Keep every copy."},
+    letter="c",
+    words="Every copy, so that I can go back.",
+)
+SAME = {"a": "a", "b": "b", "c": "c"}
+UNWORDED = entry("add-gate-ui/q5", options={"a": "x", "b": "y", "c": "z"}, letter="c", words=None)
+
+
+class TheRecordsOfAPass(unittest.TestCase):
+    """The feedback records of a pass come from the answers of the owner."""
+
+    def test_a_match_gives_an_accept(self):
+        owner_a = entry("add-gate-ui/q3", options={"a": "x", "b": "y", "c": "z"}, letter="a", words="A, as I said.")
+        records = choice.run_records(result("add-gate-ui/q3", "a", SAME), owner_a)
+        self.assertEqual(records, [{"target": {"artifact": "answer.json"}, "kind": "accept", "author": {"kind": "person"}}])
+
+    def test_a_match_under_another_letter_gives_an_accept(self):
+        # The run gave b, and it saw the owner's option c under b: a match.
+        records = choice.run_records(result("add-snapshots/q4", "b", SEEN_UNDER_B), WORDED_MISS)
+        self.assertEqual(records, [{"target": {"artifact": "answer.json"}, "kind": "accept", "author": {"kind": "person"}}])
+
+    def test_a_miss_gives_a_correction_with_the_words_of_the_owner(self):
+        records = choice.run_records(result("add-snapshots/q4", "a", SEEN_UNDER_B), WORDED_MISS)
+        with open(SHARED_RECORDS, encoding="utf-8") as f:
+            shared = json.load(f)
+        self.assertEqual(records, shared["records"])
+        # What the spec says the shared file holds: one correction of the field choice of the item choice to b.
+        self.assertEqual(records, [{
+            "target": {"artifact": "answer.json", "selector": {"item": "choice", "field": "choice"}},
+            "kind": "correction",
+            "value": "b",
+            "reason": WORDED_MISS["words"],
+            "author": {"kind": "person"},
+        }])
+
+
+class ARunWithNoReasonToGive(unittest.TestCase):
+    """A run with no reason to give gets no record."""
+
+    def test_a_miss_with_no_words_gives_no_record(self):
+        self.assertEqual(choice.run_records(result("add-gate-ui/q5", "a", SAME), UNWORDED), [])
+
+    def test_a_miss_with_no_words_is_listed(self):
+        self.assertEqual(choice.misses_with_no_words([result("add-gate-ui/q5", "a", SAME)], [UNWORDED]), ["add-gate-ui/q5"])
+
+    def test_only_the_misses_with_no_words_are_listed(self):
+        unworded_match = entry("add-gate-ui/q6", options={"a": "x", "b": "y"}, letter="a", words=None)
+        entries = [UNWORDED, WORDED_MISS, unworded_match]
+        results = [
+            result("add-gate-ui/q5", "a", SAME),
+            result("add-snapshots/q4", "a", SEEN_UNDER_B),
+            result("add-gate-ui/q6", "a", {"a": "a", "b": "b"}),
+        ]
+        self.assertEqual(choice.misses_with_no_words(results, entries), ["add-gate-ui/q5"])
+
+    def test_a_run_with_no_answer_gives_no_record(self):
+        cases = {
+            "no letter": result("add-snapshots/q4", None, SEEN_UNDER_B),
+            "not delivered": result("add-snapshots/q4", "a", SEEN_UNDER_B, status="failed"),
+        }
+        for name, r in cases.items():
+            with self.subTest(name):
+                self.assertEqual(choice.run_records(r, WORDED_MISS), [])
+
+
 if __name__ == "__main__":
     unittest.main()
