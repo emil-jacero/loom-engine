@@ -66,6 +66,7 @@ func mustRefusePrompt(t *testing.T, got string, says *regexp.Regexp) {
 var (
 	saysEmpty = regexp.MustCompile(`empty|only spaces`)
 	saysTwice = regexp.MustCompile(`twice|once`)
+	saysUTF8  = regexp.MustCompile(`UTF-8`)
 )
 
 // Scenario: A prompt is part of the input of the run. The flag stands after
@@ -153,6 +154,24 @@ func TestPromptGivenTwiceIsRefused(t *testing.T) {
 	got := loomFails(t, "start", "stub", skyQuestion, "--prompt", novemberPrompt, "--prompt", "Keep the lesson on primary sources")
 	mustRefusePrompt(t, got, saysTwice)
 	mustCreateNoRun(t)
+}
+
+// Scenario: A prompt that is not valid UTF-8 is refused. Each text is a
+// prompt that is taken, with one byte added that is not valid UTF-8, so only
+// that byte is wrong. Guard: the refusal is from before this test.
+func TestPromptThatIsNotValidUTF8IsRefused(t *testing.T) {
+	for name, text := range map[string]string{
+		"a byte that UTF-8 never holds":          novemberPrompt + "\xff",
+		"a first byte with no byte to follow it": novemberPrompt + "\xc3",
+		"a following byte with no first byte":    "\x80" + novemberPrompt,
+	} {
+		t.Run(name, func(t *testing.T) {
+			promptEnv(t)
+			got := loomFails(t, "start", "stub", skyQuestion, "--prompt", text)
+			mustRefusePrompt(t, got, saysUTF8)
+			mustCreateNoRun(t)
+		})
+	}
 }
 
 // Scenario: The text reaches a step unchanged. The text holds a line break

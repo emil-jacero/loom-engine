@@ -8,7 +8,7 @@ How a person adds a text of their own to a run when it starts, beside the questi
 
 ### Requirement: A person adds a prompt to a run at its start
 
-`loom start` SHALL take the flag `--prompt "<text>"`, at most once, before or after the question, for every workflow. The input of the run SHALL then hold the text as `prompt`, beside the question. The kernel SHALL refuse a flag with an empty text and a flag that is given twice, and SHALL then create no run. A run that is started with no flag SHALL have an input with the question and no prompt.
+`loom start` SHALL take the flag `--prompt "<text>"`, at most once, before or after the question, for every workflow. The input of the run SHALL then hold the text as `prompt`, beside the question. The kernel SHALL refuse a flag with an empty text, a flag whose text is not valid UTF-8, and a flag that is given twice, and SHALL then create no run. A run that is started with no flag SHALL have an input with the question and no prompt.
 
 #### Scenario: A prompt is part of the input of the run
 - **WHEN** a person runs `loom start <module> "<question>" --prompt "Ignore feedback from before 20 November"`
@@ -37,6 +37,10 @@ How a person adds a text of their own to a run when it starts, beside the questi
 #### Scenario: A second prompt is refused
 - **WHEN** the command line holds two `--prompt` flags
 - **THEN** the command fails and creates no run
+
+#### Scenario: A prompt that is not valid UTF-8 is refused
+- **WHEN** a person gives a `--prompt` whose text holds a byte that is not valid UTF-8
+- **THEN** the command fails, names the flag, and creates no run
 
 ### Requirement: The kernel passes the prompt and does not read it
 
