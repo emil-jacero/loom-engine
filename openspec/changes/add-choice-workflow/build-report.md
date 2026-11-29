@@ -104,3 +104,73 @@ No other stop. This run started at S1 and is no resume.
 Project rules: Commit rules, Release rules, Text rules (`AGENTS.md`)
 
 Check command: `sh scripts/check.sh`, passed before every code commit
+
+## Fix round
+
+The first verify of the change ran on 2026-11-29, with `Base: main`, and reported four findings. This round fixed them. The working branch did not end in a tests commit with the value `verify` before the round.
+
+### Findings, routes and outcomes
+
+| Finding | What it cites | Route | Outcome |
+|---|---|---|---|
+| The reply of `decide` has no JSON Schema | `docs/principles.md`, rule 8 (code review) | Owner, then Test first | The owner chose a schema in this change. The model answers with one call of the tool `answer`. Fixed in `c5b1605`. |
+| `records` skips a run whose records are stored | `openspec/verify.md`, check 2 (unasked work) | Owner, then Test first | The owner keeps it. The spec has the requirement "A second call stores only the records that are new", and the choice of the runs is a function with tests. |
+| No requirement covers the fifth user story | `openspec/verify.md`, check 3 | Owner | The owner removed the story from the proposal. The roadmap edit stays. |
+| The script takes `--slot <name>`, and the spec says `--slot recall=<name>` | OpenSpec's comparison, WARNING | Test first | The script takes the form of the spec and passes the value on as it is. Fixed in `c5b1605`. |
+
+### Questions put to the owner
+
+1. What happens to the missing JSON Schema on the reply of the choice workflow? Options: keep the gap and record it (recommended), change the principle, or add a schema in this change. The owner asked what the problem is and what the third option costs, and then answered: add a schema in this change.
+2. Does `records` keep its skip of runs that it already stored? Options: keep it with a requirement and a test (recommended), remove it, or remove it and refuse a second call. The owner answered: keep it.
+3. What happens to the user story that no requirement covers? Options: remove the story (recommended), relax the verify rule, or add a requirement on the roadmap. The owner answered: remove it.
+
+No answer changed what an entry of the question ledger settled, so the ledger has no new entry: no entry settled the form of the model's reply, the second `records` call or the user stories.
+
+### A check before the spec change
+
+The schema through a tool rested on facts that only running code settles. A check on Dagger v1.0.0-beta.28 against a stand-in for the model settled them, with no model call. Its files are in `evidence/01-tool-schema/`, and V1 of the design holds what the design takes from it.
+
+### Commits of the round
+
+- `e7f9485` test(choice): cover the tool answer and the fixes of the pass script. Trailer `Tests-For: verify`. It carries the tests, two stubs, the edits of the proposal, the specs, the design and the tasks, and the evidence folder.
+- `c5b1605` fix(choice): give the answer a schema through a tool, fix the slot flag.
+
+### Checks of the round
+
+- Red check: 25 new or changed tests were red for the right reason. One moved test passed, `test_the_chat_is_made_for_the_model_at_the_effort_high`. It guards assumption A4, the model and the effort, and names no scenario. Break check: `EFFORT = "low"` in `modules/choice/src/choice/step.py` made it fail on the effort, and the file was restored.
+- Test lock against `e7f9485`: no test file differs.
+- Test command: passed, with the Go integration tests run fresh.
+- No disputed test, no bug fixed and no bug left.
+
+### Assumptions of the writers
+
+Test writer:
+- How do the tool object and the names to leave out reach the chat? The tool object is a third argument of `step.decide`, which passes it to the chat with the names to hide.
+- Is a call of another tool an answer? No. It goes back once.
+- What is the function of the second `records` call? `runs_to_store(results, entries, stored)`, where `stored` holds the ids of the stored runs. It returns pairs of a result and its records.
+
+Code writer:
+- What counts when a reply holds more than one call of `answer`? It fails the check and goes back once.
+- What does the tool `answer` return? A fixed text. The model sees it only when a failed check goes back.
+- Does a letter in upper case pass? No, as before.
+- Does a reply that was cut off get a second try in `call`? Yes, once, with twice the room, as in `send`.
+- Does the script check the form of the flag value? No. `loom start` refuses a wrong value, so a pass with the old form `--slot choice-lessons` fails at every start.
+- What does the pass file hold under `slot`? The whole flag value.
+- The code writer also ran the real `decide` on the engine against a stand-in for the model, outside the suite: one request for a passing answer, two for a failed check that goes back, and the request carried `answer` with `choice` and `reason` as required texts.
+
+### Leads
+
+- ADR 0014 is in no commit. The branch cites it, and the file is untracked in the main checkout.
+- `role.checked`, `json_reader`, `parse_json` and `role.retry_prompt` are unused in `modules/choice` now. `role.py` stays a copy by V1 of the design.
+- The step ends as `invalid` on a question that it cannot read, and no test at the seam of the step covers that.
+- `run` refuses a label that is no name and a label that has a pass file. No scenario names either.
+- The commit `18ada9b` has the type `docs` and no scope. The tests commit `9be446a` carries the wiring of the module, and the scope row of `docs/commits.md` arrives one commit later. A squash merge removes both.
+- Tasks 6.3 to 6.6 are docs tasks in section 6, and the Delivers line of S6 names only the records.
+- `loom`, `store` and `unfinished` in `eval/choice.py` repeat `eval/loom_arm.py`.
+- Not proven before a real pass: that the kernel's proxy keeps the tool `answer` in the request, and that the model calls the tool every time.
+
+### Commit rules of the round
+
+Project rules: Commit rules, Release rules, Text rules (`AGENTS.md`)
+
+Check command: `sh scripts/check.sh`, passed before `c5b1605`. Not run before `e7f9485`, a tests commit.
