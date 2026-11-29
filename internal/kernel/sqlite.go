@@ -78,9 +78,11 @@ const runColumns = `id, workflow, module, module_digest, topology, input, state,
 type SQLite struct {
 	db  *sql.DB
 	Now func() time.Time
-	// Artifacts is where Bundle reads the content of a filled slot. OpenSQLite
-	// sets it to the folder artifacts beside the SQLite file, as loom lays
-	// out its local state.
+	// Artifacts is where Bundle reads the content of a filled slot, where
+	// Freeze stores a frozen file, and where WriteSnapshotFolder reads that
+	// file and the artifacts that it points at. OpenSQLite sets it to the
+	// folder artifacts beside the SQLite file, as loom lays out its local
+	// state.
 	Artifacts Artifacts
 	// Stop is a failure point that only a test sets. Answer calls it at each
 	// point of its save, and an error from it stops the save.
@@ -207,8 +209,11 @@ func (s *SQLite) CreateRun(r Run) error {
 		if len(r.Slots) > 0 {
 			body["slots"] = r.Slots
 		}
-		return record(tx, now, r.ID, EventRunStart, r.State,
-			map[string]any{"workflow": r.Workflow, "module": r.Module, "module_digest": r.ModuleDigest}, body)
+		attrs := map[string]any{"workflow": r.Workflow, "module": r.Module, "module_digest": r.ModuleDigest}
+		if r.Snapshot != nil {
+			attrs["snapshot"] = r.Snapshot
+		}
+		return record(tx, now, r.ID, EventRunStart, r.State, attrs, body)
 	})
 }
 
@@ -505,7 +510,15 @@ func addRevisions(tx *sql.Tx, now string, r Run, arts []ArtifactRef) ([]Artifact
 // Revisions returns the revisions of one artifact, oldest first. An artifact
 // with no revision returns none.
 func (s *SQLite) Revisions(artifact string) ([]Revision, error) {
-	rows, err := s.db.Query(`SELECT artifact, number, digest, media_type, maker, run, step, why, time
+	return revisions(s.db, artifact)
+}
+
+// revisions reads the revisions of one artifact, oldest first, from the
+// store or inside a transaction.
+func revisions(q interface {
+	Query(query string, args ...any) (*sql.Rows, error)
+}, artifact string) ([]Revision, error) {
+	rows, err := q.Query(`SELECT artifact, number, digest, media_type, maker, run, step, why, time
 		FROM revisions WHERE artifact = ? ORDER BY number`, artifact)
 	if err != nil {
 		return nil, err

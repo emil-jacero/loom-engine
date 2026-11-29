@@ -522,7 +522,7 @@ entries:
     phase: propose
     scope: architecture
     kind: choice
-    status: settled
+    status: replaced
     opened_by: q6
     replaces: null
     asked: 2026-11-28T20:40:37Z
@@ -587,5 +587,30 @@ entries:
       rule: null
       at: 2026-11-28T20:40:37Z
     thoughts: "Assumption A13."
+    leads_to: none
+    observed: null
+  - id: q10
+    phase: verify
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: null
+    replaces: c13
+    asked: 2026-11-29T09:14:06Z
+    question: "Does `loom start` keep refusing a `--prompt` that is not valid UTF-8?"
+    options:
+      a: "Keep the refusal, and write it down: the spec of the prompt gets one scenario, and a fresh test writer adds one test for it. No production code changes."
+      b: "Remove the refusal: `loom start` takes such a prompt and stores it with replacement characters, as it does for the question today."
+    recommended: a
+    reason: "Option b trades unasked behaviour for a broken requirement: the spec says that the kernel passes the prompt unchanged, and Go's JSON encoder replaces each bad byte. The two requirements of the prompt spec, and cmd/loom/main.go:163."
+    predicted_answer: null
+    predicted_outcome: null
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-29T09:14:06Z
+    thoughts: "c13 rested on a text that is only checked for being empty. The code writer of the build added a third refusal, for a text that is not valid UTF-8, because the input is JSON. Verify found it as behaviour that nothing asked for. The owner keeps it, so the spec and assumption A10 now name it."
     leads_to: none
     observed: null

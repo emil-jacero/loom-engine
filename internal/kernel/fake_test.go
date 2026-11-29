@@ -65,7 +65,7 @@ func (f *fakeRunner) Workflow(context.Context, string) (Topology, string, error)
 	return f.top, "digest", nil
 }
 
-func (f *fakeRunner) Launch(_ context.Context, _ string, s Step, bundle []byte) ([]byte, error) {
+func (f *fakeRunner) Launch(_ context.Context, _ string, s Step, bundle []byte, _ string) ([]byte, error) {
 	f.calls = append(f.calls, call{s.Function, string(bundle)})
 	queue := f.replies[s.Function]
 	if len(queue) == 0 {

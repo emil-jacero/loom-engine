@@ -49,7 +49,7 @@ func launchResearch(t *testing.T, step, bundle string, replies ...standInReply) 
 	if !ok {
 		t.Fatalf("the topology has no step %s", step)
 	}
-	out, err := runner.Launch(ctx, module, s, []byte(bundle))
+	out, err := runner.Launch(ctx, module, s, []byte(bundle), "")
 	if err != nil {
 		t.Fatal(err)
 	}

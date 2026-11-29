@@ -49,7 +49,7 @@ The owner's definition of the fast loop (2026-11-27): it adds new context from e
 |                                                                                     |
 +-------------------------------------------------------------------------------------+
         |                                                        ^
-        | snapshot of selected records, as one artifact          | a new artifact
+        | a snapshot, handed to a step as a folder               | a new artifact
         v                                                        |
 +--------------------------- derivation workflow ---------------------------+
 |   a normal run in a Dagger module: recall builder, example picker,        |
@@ -138,7 +138,7 @@ Plannotator is a new dependency, so principle 10 needs an ADR for it (open). Its
 ## The fast loop, step by step
 
 1. People write feedback records.
-2. A derivation workflow starts. It reads a snapshot of records and produces an artifact: a recall set, a set of examples, a proposed ADR or a calibration table.
+2. A derivation workflow starts. Its question names the workflow to learn from. The kernel freezes a snapshot of the feedback records and the run records of that workflow, and a step of the run reads the snapshot as a folder (`add-snapshots`, ADR 0013). The run produces an artifact: a recall set, a set of examples, a proposed ADR or a calibration table.
 3. The artifact is a project artifact with revisions. A revision of the derivation run counts once that run is delivered. The delivery, after its gate, is the approval of the project owner (`feedback.md`, ADR 0011).
 4. A person starts the next run with the flag `--slot <slot>=<project artifact>`. The kernel binds the slot to one revision at the start of the run, and records the project artifact, the revision and the digest. Every step of the run gets that revision as context (`add-project-artifacts`).
 5. A person can see what a slot holds, and can remove it.
@@ -213,19 +213,20 @@ The owner's idea (2026-11-27): models give feedback in the same system, and the 
 - **Done when** (roadmap): a comment on one run's report changes the next report, and on 5 to 10 questions, runs with recall beat runs without it in a blind comparison.
 - **The pass mark** is set before the first run (open).
 - **Repeats** (owner): the experiment reports how often the same feedback comes back across runs, with recall and without it. It is a reported number, not a pass mark.
-- **What a step can read** (owner): only what the kernel passes to it, which is its bundle and its bound slots. Dagger gives a function only its arguments. Loom adds no jail.
+- **What a step can read** (owner): only what the kernel passes to it, which is its bundle and its bound slots. A step of a workflow that learns from feedback also gets the snapshot, as a folder (`add-snapshots`). Dagger gives a function only its arguments. Loom adds no jail.
 
-## The five changes
+## The six changes
 
 | # | Change | Builds |
 |---|---|---|
 | 1 | `add-feedback-store` | feedback records with `repeats` and an author kind, selectors, the `loom feedback` commands, the declarations in the topology |
 | 2 | `add-gate-ui` | the list of methods of a gate and of an artifact, the listener of `loom open` and its token, Plannotator as a module service, its wrapper and parser |
 | 3 | `add-project-artifacts` | revisions with a why for every artifact, project artifacts, the `loom artifact` commands, the slots block of the topology, the flag `--slot` of `loom start` and the binding in the run record (ADR 0011) |
-| 4 | `add-recall` | the first derivation workflow, which distils feedback into lessons on a person's command and writes them through the slot `recall` (ADR 0012) |
-| 5 | `recall-experiment` | the pass mark, then the blind runs. No kernel code. |
+| 4 | `add-snapshots` | the `snapshot` block of the topology, the question that names the workflow to learn from, the flag `--prompt` of `loom start`, the frozen file and its digest in the run record, and the snapshot folder that a step receives (ADR 0013). No model step. |
+| 5 | `add-recall` | the first derivation workflow, which reads a snapshot as a folder, distils feedback into lessons on a person's command and writes them through the slot `recall` (ADR 0012) |
+| 6 | `recall-experiment` | the pass mark, then the blind runs. No kernel code. |
 
-The order is decided by the owner. Change 1 also removes the outdated text about sealed folders from `AGENTS.md`, and the hook script that guarded the sealed folders (owner).
+The order is decided by the owner. The owner split the work of recall into the changes 4 and 5 in the explore of `add-recall`: change 4 is the kernel half, and change 5 builds the workflow on it. Change 1 also removes the outdated text about sealed folders from `AGENTS.md`, and the hook script that guarded the sealed folders (owner).
 
 ## How later workflows use it
 
@@ -249,7 +250,7 @@ Neither needs a change to the kernel. Each one declares its scopes, its fields a
 
 ## Noted for later
 
-The owner stated these on 2026-11-28, at the end of the explore of recall. None of them is part of `add-project-artifacts` or `add-recall`. The decisions of that explore are in ADR 0011 and ADR 0012.
+The owner stated these on 2026-11-28, at the end of the explore of recall. None of them is part of `add-project-artifacts`, `add-snapshots` or `add-recall`. The decisions of that explore are in ADR 0011, ADR 0012 and ADR 0013.
 
 1. **Feedback from any step** (owner). An agent writes a feedback record at any step of a workflow: an error that it detected, a compliance check that was wrong, a fact that was incorrect. The record says what happened and why, at the moment it happened. That is the raw material of the distiller, as each attempt is in the SIM paper. No step can write a record today: the envelope that a step returns has no place for one.
 2. **Recall, version 2** (owner). Recall gathers from several project artifacts: product design, architecture design, program design, taste, project scope, and any other data that is meant to change the outcome of a workflow. It presents a different part to each role. The spec writer gets one part, the code writer another, and the document writer a third. Version 1 does not block this: a workflow can declare several slots, and ADR 0011 leaves room for a step that names its own slots.

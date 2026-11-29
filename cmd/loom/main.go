@@ -21,19 +21,29 @@ import (
 	"syscall"
 	"text/tabwriter"
 	"time"
+	"unicode/utf8"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
 )
 
 const usage = `usage:
   loom start <module> "<question>" [--slot <slot>=<name>[@<revision>]]...
+                                   [--prompt "<text>"]
                                        start a run and print its id. Each
                                        --slot binds a slot of the workflow
                                        to a revision of a project artifact,
                                        by default the newest that counts:
                                        made by a person, or by a delivered
                                        run. A slot with write also takes a
-                                       name with no revision yet
+                                       name with no revision yet. --prompt
+                                       adds a text of the person to the
+                                       input of the run, beside the
+                                       question, and every step receives it.
+                                       For a workflow that reads a snapshot,
+                                       the question is the name of the
+                                       workflow to learn from, as loom
+                                       status lists it, and a run of that
+                                       workflow has to exist
   loom status [run]                    list the runs, or show one
   loom answer <run> <answer> [--comment "..."] [--feedback <file>]
   loom open <run>                      open the page of a waiting gate, and
@@ -121,7 +131,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	}
 }
 
-const startUsage = `usage: loom start <module> "<question>" [--slot <slot>=<name>[@<revision>]]...`
+const startUsage = `usage: loom start <module> "<question>" [--slot <slot>=<name>[@<revision>]]... [--prompt "<text>"]`
 
 // slotFlags collects the values of --slot, once for each flag.
 type slotFlags []string
@@ -129,20 +139,62 @@ type slotFlags []string
 func (f *slotFlags) String() string     { return strings.Join(*f, " ") }
 func (f *slotFlags) Set(v string) error { *f = append(*f, v); return nil }
 
+// promptFlag holds the text of --prompt and counts the flags, so that a
+// second flag is refused and a flag with an empty text is told from no flag.
+type promptFlag struct {
+	text  string
+	count int
+}
+
+func (f *promptFlag) String() string     { return f.text }
+func (f *promptFlag) Set(v string) error { f.text, f.count = v, f.count+1; return nil }
+
+// check refuses a second --prompt, and a text that is empty, that holds only
+// spaces, or that the input of the run cannot hold unchanged. It never
+// changes the text.
+func (f *promptFlag) check() error {
+	switch {
+	case f.count == 0:
+		return nil
+	case f.count > 1:
+		return errors.New("start: --prompt is given twice; give one --prompt for a run")
+	case f.text == "":
+		return errors.New("start: the text of --prompt is empty; give a text")
+	case strings.TrimSpace(f.text) == "":
+		return errors.New("start: the text of --prompt holds only spaces; give a text")
+	case !utf8.ValidString(f.text):
+		return errors.New("start: the text of --prompt is not valid UTF-8, so the input of the run cannot hold it unchanged")
+	}
+	return nil
+}
+
 // start creates a run. Each --slot, before or after the question, is
-// resolved to one revision of a project artifact before the run is created,
-// and a flag that is refused creates no run.
+// resolved to one revision of a project artifact before the run is created.
+// The text of --prompt, before or after the question, goes into the input of
+// the run unchanged, as prompt beside the question. A flag that is refused
+// creates no run.
+//
+// For a topology with a snapshot block, the question names the workflow to
+// learn from, with the spaces at its ends removed (ADR 0013). The frozen
+// file of that workflow is stored before the run is created, and the run
+// start record names it. A name that no run in the store has creates no run.
+// The prompt is never read as a name.
 func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("start", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var slots slotFlags
 	fs.Var(&slots, "slot", "")
+	var prompt promptFlag
+	fs.Var(&prompt, "prompt", "")
 	pos, err := parseInterspersed(fs, args)
 	if err != nil {
 		return fmt.Errorf("start: %w\n%s", err, startUsage)
 	}
 	if len(pos) != 2 {
 		return errors.New(startUsage)
+	}
+	if err := prompt.check(); err != nil {
+		return err
 	}
 	module, err := modulePath(pos[0])
 	if err != nil {
@@ -156,12 +208,27 @@ func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args
 	if err != nil {
 		return err
 	}
-	input, err := json.Marshal(map[string]string{"question": pos[1]})
+	fields := map[string]string{"question": pos[1]}
+	if prompt.count > 0 {
+		fields["prompt"] = prompt.text
+	}
+	input, err := json.Marshal(fields)
 	if err != nil {
 		return err
 	}
 	r := kernel.NewRun(kernel.NewRunID(), module, digest, topology, input)
 	r.Slots = filled
+	if topology.Snapshot != nil {
+		name := strings.TrimSpace(pos[1])
+		frozen, found, err := store.Freeze(name, filled)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return fmt.Errorf("start: the question %q names no workflow that has a run; the workflow %s reads a snapshot, so its question is the name of the workflow to learn from, as loom status lists it", name, topology.Name)
+		}
+		r.Snapshot = &frozen
+	}
 	if err := store.CreateRun(r); err != nil {
 		return err
 	}
@@ -257,6 +324,15 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 			continue
 		}
 		fmt.Fprintf(out, "slot      %s: %s@%d, digest %s\n", name, f.Artifact, f.Revision, f.Digest)
+	}
+	// One line for the snapshot of a run that learns from a workflow: the
+	// workflow, the digest of the frozen file and the file that holds it.
+	frozen, found, err := kernel.FrozenSnapshot(entries)
+	if err != nil {
+		return err
+	}
+	if found {
+		fmt.Fprintf(out, "snapshot  %s, digest %s: %s\n", frozen.Workflow, frozen.Digest, artifacts.Path(frozen.Digest))
 	}
 	if step, _ := r.Topology.Step(r.State); r.Status == kernel.Waiting {
 		fmt.Fprintf(out, "answers   %s\n", strings.Join(step.Answers, ", "))

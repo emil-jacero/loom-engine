@@ -34,7 +34,7 @@ func TestLaunchPassesTheBundleAsAFile(t *testing.T) {
 	d, module := fakeModule(t, map[string]string{"scope.json": `{"outcome": "done", "output": {}}`})
 	bundle := `{"run": "r-1", "padding": "` + strings.Repeat("x", 200_000) + `"}` // more than one argument can hold
 
-	out, err := d.Launch(context.Background(), module, Step{Function: "scope"}, []byte(bundle))
+	out, err := d.Launch(context.Background(), module, Step{Function: "scope"}, []byte(bundle), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestLaunchPassesTheBundleAsAFile(t *testing.T) {
 func TestLaunchNamesSecretsByTheirEnvironmentVariable(t *testing.T) {
 	d, module := fakeModule(t, map[string]string{"research.json": `{"outcome": "limit"}`})
 	step := Step{Function: "research", Secrets: map[string]string{"search_key": "BRAVE_API_KEY"}}
-	if _, err := d.Launch(context.Background(), module, step, []byte(`{}`)); err != nil {
+	if _, err := d.Launch(context.Background(), module, step, []byte(`{}`), ""); err != nil {
 		t.Fatal(err)
 	}
 	log, err := os.ReadFile(filepath.Join(module, "calls.log"))
@@ -64,7 +64,7 @@ func TestLaunchNamesSecretsByTheirEnvironmentVariable(t *testing.T) {
 
 func TestANonZeroExitIsAFailedLaunch(t *testing.T) {
 	d, module := fakeModule(t, nil)
-	_, err := d.Launch(context.Background(), module, Step{Function: "fail"}, []byte(`{}`))
+	_, err := d.Launch(context.Background(), module, Step{Function: "fail"}, []byte(`{}`), "")
 	if err == nil || !strings.Contains(err.Error(), "boom") {
 		t.Errorf("err is %v, want an error that holds the text on stderr", err)
 	}
@@ -77,7 +77,7 @@ func TestATimeoutEndsTheProcessGroup(t *testing.T) {
 	defer cancel()
 
 	start := time.Now()
-	_, err := d.Launch(ctx, module, Step{Function: "hang"}, []byte(`{}`))
+	_, err := d.Launch(ctx, module, Step{Function: "hang"}, []byte(`{}`), "")
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err is %v, want the deadline", err)
 	}
@@ -203,7 +203,7 @@ func TestALaunchSendsItsModelCallsToTheProxyOnly(t *testing.T) {
 	runner, module := fakeModule(t, map[string]string{"scope.json": `{"outcome": "done", "output": {}}`})
 	runner.Proxy = startProxy(t, "http://127.0.0.1:1")
 
-	if _, err := runner.Launch(context.Background(), module, Step{Function: "scope"}, []byte(`{}`)); err != nil {
+	if _, err := runner.Launch(context.Background(), module, Step{Function: "scope"}, []byte(`{}`), ""); err != nil {
 		t.Fatal(err)
 	}
 	env, err := os.ReadFile(filepath.Join(module, "env-scope.txt"))
@@ -237,7 +237,7 @@ func TestWithoutAProxyALaunchGetsNoModelKey(t *testing.T) {
 	if _, _, err := runner.Workflow(context.Background(), module); err != nil {
 		t.Fatal(err)
 	}
-	runner.Launch(context.Background(), module, Step{Function: "a"}, []byte(`{}`)) //nolint:errcheck // only its environment matters
+	runner.Launch(context.Background(), module, Step{Function: "a"}, []byte(`{}`), "") //nolint:errcheck // only its environment matters
 	for _, name := range []string{"env-workflow.txt", "env-a.txt"} {
 		if env, err := os.ReadFile(filepath.Join(module, name)); err != nil || strings.TrimSpace(string(env)) != "" {
 			t.Fatalf("%s: a call without the proxy got model settings %q (error %v)", name, env, err)

@@ -44,6 +44,13 @@ type Run struct {
 	// and add a write through a slot. Any other read of a run leaves it
 	// empty: the bundle and the status read that record (FilledSlots).
 	Slots map[string]FilledSlot
+	// Snapshot names what the run froze: the workflow that it learns from
+	// and the digest of its frozen file. It is set when a run of a workflow
+	// with a snapshot is created, after the file is stored, and CreateRun
+	// writes it into the run start record. It is nil for a run with no
+	// snapshot. Any read of a run leaves it nil: the status and the
+	// snapshot folder of a launch read that record (FrozenSnapshot).
+	Snapshot *SnapshotRef
 }
 
 // NewRun returns a run that has entered the first step of its topology.
@@ -94,6 +101,15 @@ type Revision struct {
 	Time      string // RFC 3339
 }
 
+// MakerName names the maker of the revision in one word: person, or
+// <run>/<step> for a revision that a step of a run wrote.
+func (v Revision) MakerName() string {
+	if v.Maker == MakerRun {
+		return v.Run + "/" + v.Step
+	}
+	return v.Maker
+}
+
 // Entry is one row of the journal.
 type Entry struct {
 	Seq   int64
@@ -110,7 +126,8 @@ type Entry struct {
 // (principle 4).
 type Store interface {
 	// CreateRun writes the run's row and its start record, which holds what
-	// each filled slot holds.
+	// each filled slot holds, and for a run with a snapshot the workflow
+	// that it learns from and the digest of its frozen file.
 	CreateRun(Run) error
 	// Requeue runs once at startup. A run found running had an open launch
 	// when the kernel stopped. That launch has failed, and the run is ready
@@ -120,6 +137,10 @@ type Store interface {
 	NextReady() (Run, bool, error)
 	// Bundle builds the step's input from the store alone.
 	Bundle(Run) ([]byte, error)
+	// WriteSnapshotFolder writes the snapshot of the run as a folder at
+	// dir, from the frozen file that the run start record names. The kernel
+	// calls it for each launch of a step that names a snapshot argument.
+	WriteSnapshotFolder(run Run, dir string) error
 	// Begin writes the start record, sets the status to running and counts
 	// the launch.
 	Begin(run Run, bundle []byte) error

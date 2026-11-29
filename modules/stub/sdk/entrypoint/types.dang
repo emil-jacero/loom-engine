@@ -21,6 +21,13 @@ type ModuleTypes {
             .withArg("bundle", typeDef.withObject("File"), description: "A file.")
         )
         .withFunction(
+          function("read_snapshot", typeDef.withKind(TypeDefKind.STRING_KIND))
+            .withDescription("Return the workflow and the feedback ids of the snapshot folder.\n\nrecords is the snapshot folder of the run. The function reads the\nfrozen file, snapshot.json, in it. The output holds the name of the\nworkflow to learn from, and the id of each feedback record in the\norder of the file. The kernel hands every step the bundle, and this\nfunction makes no use of it.")
+            .withCachePolicy(FunctionCachePolicy.NEVER)
+            .withArg("bundle", typeDef.withObject("File"), description: "A file.")
+            .withArg("records", typeDef.withObject("Directory"), description: "A directory.")
+        )
+        .withFunction(
           function("research", typeDef.withKind(TypeDefKind.STRING_KIND))
             .withDescription("Return one canned finding for each angle of the plan.")
             .withCachePolicy(FunctionCachePolicy.NEVER)

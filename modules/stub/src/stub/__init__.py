@@ -14,6 +14,12 @@ integration test of `loom open` asks it to send a canned result.
 `probe` is the one function that calls a model. The topology does not name
 it, so a run of the stub calls none. The integration test of the model proxy
 calls it (ADR 0007).
+
+`read_snapshot` reads the snapshot folder that the kernel hands a step
+(ADR 0013). The stub's own topology has no `snapshot` block and no step
+names the function: with a block, every run of the stub would have to name
+a workflow as its question. A toy topology names it, and the integration
+test of the snapshot folder calls it. It calls no model.
 """
 
 from __future__ import annotations
@@ -22,7 +28,7 @@ import asyncio
 import json
 
 from dagger import function, object_type
-from dagger_clients.core import File, Service, core
+from dagger_clients.core import Directory, File, Service, core
 
 TOPOLOGY = {
     "name": "deep-research",
@@ -264,6 +270,23 @@ class Stub:
             .with_exposed_port(8080)
             .as_service(args=["python", "/page/server.py"])
         )
+
+    @function(cache="never")
+    async def read_snapshot(self, bundle: File, records: Directory) -> str:
+        """Return the workflow and the feedback ids of the snapshot folder.
+
+        records is the snapshot folder of the run. The function reads the
+        frozen file, snapshot.json, in it. The output holds the name of the
+        workflow to learn from, and the id of each feedback record in the
+        order of the file. The kernel hands every step the bundle, and this
+        function makes no use of it.
+        """
+        snapshot = json.loads(await records.file("snapshot.json").contents())
+        output = {
+            "workflow": snapshot["workflow"],
+            "feedback": [record["id"] for record in snapshot["feedback"]],
+        }
+        return envelope("read_snapshot", output)
 
     @function(cache="never")
     async def probe(self, bundle: File) -> str:

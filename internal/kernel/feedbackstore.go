@@ -105,13 +105,22 @@ func jsonOrNull(raw json.RawMessage) string {
 	return string(raw)
 }
 
+// feedbackColumns are the columns of a stored feedback record, in the order
+// in which scanFeedback reads them.
+const feedbackColumns = `id, time, run, step, artifact_digest, selector, kind, scope, value, reason, repeats, author, failed`
+
 // Feedback returns the records of a run in the order in which they were stored.
 func (s *SQLite) Feedback(run string) ([]FeedbackRow, error) {
-	rows, err := s.db.Query(`SELECT id, time, run, step, artifact_digest, selector, kind, scope, value, reason, repeats, author, failed
-		FROM feedback WHERE run = ? ORDER BY seq`, run)
+	rows, err := s.db.Query(`SELECT `+feedbackColumns+` FROM feedback WHERE run = ? ORDER BY seq`, run)
 	if err != nil {
 		return nil, err
 	}
+	return scanFeedback(rows)
+}
+
+// scanFeedback reads the rows of a query for feedbackColumns, and closes
+// them.
+func scanFeedback(rows *sql.Rows) ([]FeedbackRow, error) {
 	defer rows.Close()
 	var out []FeedbackRow
 	for rows.Next() {
