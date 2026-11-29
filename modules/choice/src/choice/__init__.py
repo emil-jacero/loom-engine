@@ -4,10 +4,10 @@ The workflow is a test bed for recall. Its one agent step, decide, reads the
 question and the lessons of the slot recall, and stores the letter it picks
 in answer.json. A person corrects that letter as feedback.
 
-`decide` is still a stub: section 3 of the change add-choice-workflow fills
-it in, and until then it raises NotImplementedError. After a change of the
-function list, run `dagger generate -y`: the list that Dagger reads is
-generated.
+Each step function takes the bundle and returns the envelope as a JSON
+string (docs/program-design.md). The step itself is in step.py, so that its
+tests run without Dagger. After a change of the function list, run
+`dagger generate -y`: the list that Dagger reads is generated.
 """
 
 from __future__ import annotations
@@ -17,6 +17,8 @@ import json
 from dagger import function, object_type
 from dagger_clients.core import File
 
+from . import step
+from .chat import Chat
 from .prompts import LETTERS
 
 TOPOLOGY = {
@@ -52,5 +54,5 @@ class Choice:
 
     @function(cache="never")
     async def decide(self, bundle: File) -> str:
-        """Return the envelope of the step decide."""
-        raise NotImplementedError("not implemented")
+        """Pick one option of the question of the run, and store it in answer.json."""
+        return await step.decide(json.loads(await bundle.contents()), Chat)

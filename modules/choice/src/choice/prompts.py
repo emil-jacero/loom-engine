@@ -7,6 +7,14 @@ import json
 # The letters under which a question offers its options, in their order.
 LETTERS = ["a", "b", "c", "d"]
 
+SYSTEM = """\
+You answer one design question of a software project. The question comes with two to four options, each under a letter. Pick the option that the owner of the project would choose.
+
+Reply with one JSON object and nothing else:
+{"choice": "<the letter of the option>", "reason": "<why this option, in one to three sentences>"}
+
+The choice is one of the letters that the question offers. The reason is not empty."""
+
 
 def question(bundle: dict) -> dict:
     """Return the question object of the run as {"question": text, "options": {letter: text}}; raise ValueError on a question it cannot read.

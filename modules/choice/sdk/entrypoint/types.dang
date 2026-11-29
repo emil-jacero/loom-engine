@@ -6,7 +6,7 @@ type ModuleTypes {
       typeDef.withObject("Choice")
         .withFunction(
           function("decide", typeDef.withKind(TypeDefKind.STRING_KIND))
-            .withDescription("Return the envelope of the step decide.")
+            .withDescription("Pick one option of the question of the run, and store it in answer.json.")
             .withCachePolicy(FunctionCachePolicy.NEVER)
             .withArg("bundle", typeDef.withObject("File"), description: "A file.")
         )

@@ -16,10 +16,10 @@
 
 ## 3. The reply is checked and the answer is stored
 
-- [ ] 3.1 Add tests in `modules/choice/tests` for every scenario of "The reply is checked before it counts" and of "A run stores its answer as one item". They use a chat that returns canned replies, as `modules/research/tests/test_role.py` does. Verify: `python3 -m unittest discover -s modules/choice/tests` runs them.
-- [ ] 3.2 Copy `chat.py` and `role.py` from the research module (E9). Write the check of the reply, and the builder of `answer.json` with its why (A1). Verify: the tests of 3.1 pass.
-- [ ] 3.3 Complete the function `decide`: it reads the bundle, builds the prompt, asks the model named in one constant (A4), checks the reply and returns the envelope. Verify: `sh scripts/test.sh` passes, with the engine case of section 1.
-- [ ] 3.4 Run `dagger generate -y`. Verify: a second run changes nothing.
+- [x] 3.1 Add tests in `modules/choice/tests` for every scenario of "The reply is checked before it counts" and of "A run stores its answer as one item". They use a chat that returns canned replies, as `modules/research/tests/test_role.py` does. Verify: `python3 -m unittest discover -s modules/choice/tests` runs them.
+- [x] 3.2 Copy `chat.py` and `role.py` from the research module (E9). Write the check of the reply, and the builder of `answer.json` with its why (A1). Verify: the tests of 3.1 pass.
+- [x] 3.3 Complete the function `decide`: it reads the bundle, builds the prompt, asks the model named in one constant (A4), checks the reply and returns the envelope. Verify: `sh scripts/test.sh` passes, with the engine case of section 1.
+- [x] 3.4 Run `dagger generate -y`. Verify: a second run changes nothing.
 
 ## 4. The question set
 
