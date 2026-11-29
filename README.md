@@ -194,7 +194,7 @@ The page listens on a random port on every network interface, not only on the lo
 | Level | Command | Needs |
 |---|---|---|
 | Unit | `go test ./...` | Go |
-| Unit, Python | `python3 -m unittest discover -s modules/research/tests`, the same for `modules/tools/tests`, `modules/plannotator/tests`, `modules/choice/tests`, `modules/role/tests` and `modules/snapshot/tests`, and the `test_*.py` files of `eval`, from that folder, for the eval scripts | Python 3 |
+| Unit, Python | `python3 -m unittest discover -s modules/research/tests`, the same for `modules/tools/tests`, `modules/plannotator/tests`, `modules/choice/tests`, `modules/role/tests`, `modules/snapshot/tests` and `modules/recall/tests`, and the `test_*.py` files of `eval`, from that folder, for the eval scripts | Python 3 |
 | Integration | `go test -tags integration ./...` | A local Dagger engine |
 | End to end | `sh test/restart.sh` and `sh test/stop.sh` | Dagger and Docker |
 

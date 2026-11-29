@@ -20,6 +20,7 @@ python3 -m unittest discover -s modules/plannotator/tests
 python3 -m unittest discover -s modules/choice/tests
 python3 -m unittest discover -s modules/role/tests
 python3 -m unittest discover -s modules/snapshot/tests
+python3 -m unittest discover -s modules/recall/tests
 # Only the test files at the top of eval/, named one by one. A discover run on
 # eval/ would walk into its record folders, which hold no unit tests.
 eval_tests=$(cd eval && for f in test_*.py; do [ -f "$f" ] && printf '%s ' "${f%.py}"; done; true)

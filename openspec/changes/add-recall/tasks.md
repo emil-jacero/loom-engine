@@ -37,12 +37,12 @@ The build of this change starts only after `add-choice-workflow` is merged. Read
 
 ## 4. The earlier lessons, the new records and the count
 
-- [ ] 4.1 Add tests in `modules/recall/tests` for every scenario of "The distiller reads the earlier lessons from its slot", of "The distiller refuses earlier lessons that it cannot read", of "A new record is a comment or a correction that the earlier lessons do not name", of "Code counts how often a linked record still came" and of "A run had a lesson when the revision that it bound holds the lesson". They use the sample snapshot folder and `cmd/loom/testdata/sample-bundle.json`. Verify: `python3 -m unittest discover -s modules/recall/tests` runs them.
-- [ ] 4.2 Add the line that runs `modules/recall/tests` to `scripts/test.sh`, `modules/recall/tests` to the folders of "One test on its own" in `AGENTS.md`, and the folder to the row of the Python unit tests in `README.md`. Verify: `sh scripts/test.sh` runs the suite.
-- [ ] 4.3 Write the reader of the earlier lessons by assumption A7 of `design.md`, in a plain file of `modules/recall/src/recall/`. Verify: the tests of 4.1 for the two requirements on the earlier lessons pass.
-- [ ] 4.4 Write the function that returns the new records of a frozen file by assumption A8. Verify: the tests of 4.1 for the new records pass.
-- [ ] 4.5 Write the function that counts each lesson by assumption A9. It takes the frozen file, the lessons with their links, the name of the project artifact, and a function that reads one file of the folder by its path. Verify: the tests of 4.1 pass.
-- [ ] 4.6 Run `dagger generate -y`. Verify: a second run changes nothing.
+- [x] 4.1 Add tests in `modules/recall/tests` for every scenario of "The distiller reads the earlier lessons from its slot", of "The distiller refuses earlier lessons that it cannot read", of "A new record is a comment or a correction that the earlier lessons do not name", of "Code counts how often a linked record still came" and of "A run had a lesson when the revision that it bound holds the lesson". They use the sample snapshot folder and `cmd/loom/testdata/sample-bundle.json`. Verify: `python3 -m unittest discover -s modules/recall/tests` runs them.
+- [x] 4.2 Add the line that runs `modules/recall/tests` to `scripts/test.sh`, `modules/recall/tests` to the folders of "One test on its own" in `AGENTS.md`, and the folder to the row of the Python unit tests in `README.md`. Verify: `sh scripts/test.sh` runs the suite.
+- [x] 4.3 Write the reader of the earlier lessons by assumption A7 of `design.md`, in a plain file of `modules/recall/src/recall/`. Verify: the tests of 4.1 for the two requirements on the earlier lessons pass.
+- [x] 4.4 Write the function that returns the new records of a frozen file by assumption A8. Verify: the tests of 4.1 for the new records pass.
+- [x] 4.5 Write the function that counts each lesson by assumption A9. It takes the frozen file, the lessons with their links, the name of the project artifact, and a function that reads one file of the folder by its path. Verify: the tests of 4.1 pass.
+- [x] 4.6 Run `dagger generate -y`. Verify: a second run changes nothing.
 
 ## 5. The check of the reply
 
