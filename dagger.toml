@@ -30,3 +30,8 @@ clients = ["./modules/choice"]
 [sdks.python.scopes."modules/snapshot"]
 is-module = true
 name = "snapshot"
+
+[sdks.python.scopes."modules/recall"]
+is-module = true
+name = "recall"
+clients = ["./modules/snapshot"]

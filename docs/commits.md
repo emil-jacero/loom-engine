@@ -15,6 +15,7 @@ The commit rules of loom-engine are the sections `## Commit rules`, `## Release 
 | `plannotator` | `modules/plannotator/` |
 | `role` | `modules/role/` |
 | `snapshot` | `modules/snapshot/` |
+| `recall` | `modules/recall/` |
 | `eval` | `eval/` |
 | `e2e` | `test/` |
 | `dagger` | `dagger.toml`, `dagger.lock` |
