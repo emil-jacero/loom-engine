@@ -1,15 +1,15 @@
 # The recall test of milestone 2 runs on a small workflow that code scores
 
-Status: decided by the owner, 2026-11-29, in the explore of the choice workflow. Milestone 2 in `docs/roadmap.md`. The first change that builds on it is `add-choice-workflow`. That change is not planned yet.
+Status: decided by the owner, 2026-11-29, in the explore of the choice workflow. Milestone 2 in `docs/roadmap.md`. The first change that builds on it is `add-choice-workflow`. The owner changed point 4 on 2026-11-29, in the explore of `recall-experiment` (ADR 0016), and the count of matches in the Context was corrected then. That change is not planned yet.
 
-**Context.** Milestone 2 has to show that what people say about a result makes the next run better. The roadmap planned a blind comparison of reports of the deep-research workflow, with recall and without it, on 5 to 10 questions. Three research runs in the default store each recorded 125,000 to 240,000 output tokens, and each read 5 to 12 million tokens from the cache, as a rough sum of their usage fields. Their reports are 3,400 to 6,200 words long, so one review takes long. Most feedback on a report fits that report only (ADR 0012). The store holds no feedback record. The owner finds the deep-research workflow too expensive for this test, and not useful enough yet. The explores of three changes left question ledgers. An entry there holds a design question, its lettered options and the letter that the owner picked. The ledgers hold 42 such answers, and the recommendation of the agent matched 26 of them.
+**Context.** Milestone 2 has to show that what people say about a result makes the next run better. The roadmap planned a blind comparison of reports of the deep-research workflow, with recall and without it, on 5 to 10 questions. Three research runs in the default store each recorded 125,000 to 240,000 output tokens, and each read 5 to 12 million tokens from the cache, as a rough sum of their usage fields. Their reports are 3,400 to 6,200 words long, so one review takes long. Most feedback on a report fits that report only (ADR 0012). The store holds no feedback record. The owner finds the deep-research workflow too expensive for this test, and not useful enough yet. The explores of four changes left question ledgers, the explore of the choice workflow among them. An entry there holds a design question, its lettered options and the letter that the owner picked. The ledgers hold 42 such answers, and the recommendation of the agent matched 31 of them.
 
 ## Decided
 
 1. **The recall test of milestone 2 runs on a new workflow, and deep research has no part in it.** Recall is developed on that workflow, and it is tested there.
 2. **The workflow predicts the choice of the owner.** A run gets one design question with its lettered options. It returns a letter and a reason.
 3. **Code scores a run.** It compares the letter of the run with the letter that the owner picked. No person judges a result.
-4. **The question set grows to about 100 questions.** It starts with the 42 answers of the ledgers. The agent drafts about 60 more design questions of Loom, and the owner answers each with a letter and one line of why.
+4. **The question set grows with a batch of new questions.** It starts with the 42 answers of the ledgers. The agent drafts new design questions of Loom, and the owner answers them with a letter. ADR 0016 says how many there are, what they are for and when the owner answers them.
 5. **A script writes the feedback records from the answers of the owner.** A match gives an accept. A miss gives a correction with the letter and the why of the owner. The author kind of such a record is `person`.
 
 ## Considered
@@ -30,7 +30,7 @@ Status: decided by the owner, 2026-11-29, in the explore of the choice workflow.
 - A record that the script writes is an earlier answer of the owner, and not a reaction to the run. A right letter with a wrong reason gets an accept. The store does not tell such a record from a typed one.
 - The agent frames the new questions. An answer there decides nothing in Loom, so less rides on it than on a real decision.
 - How often the model is right with no recall is not known before a first run. That number decides how much room the test has.
-- The pass mark stays as strict as the MVP's. The change `recall-experiment` sets it before the first scored run, with the rule for which questions teach and which test.
+- The pass mark stays as strict as the MVP's. The change `recall-experiment` sets it before the first scored run, with the rule for which questions teach and which test (ADR 0016).
 - Milestone 2 has seven changes. The new workflow is built before `add-recall`.
 
 ## Review when
