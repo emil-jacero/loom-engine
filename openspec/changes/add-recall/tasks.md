@@ -18,14 +18,14 @@ The build of this change starts only after `add-choice-workflow` is merged. Read
 
 ## 2. The three tools over a snapshot folder
 
-- [ ] 2.1 Add the sample snapshot folder `internal/kernel/testdata/sample-snapshot/`, by assumption A4 of `design.md`, in the layout of the spec `snapshots`. Verify: the folder holds `snapshot.json`, one file under `journals` for each listed run, and one file under `artifacts` for each digest that the frozen file points at.
-- [ ] 2.2 Add tests in `modules/snapshot/tests` for every scenario of the spec `snapshot-tools`. They call the plain functions with the files of the sample folder, read from disk, and with texts made in the test. Verify: `python3 -m unittest discover -s modules/snapshot/tests` runs them.
-- [ ] 2.3 Write the three plain functions by assumption A3, in a file of `modules/snapshot/src/snapshot/` that imports nothing of Dagger. Verify: the tests of 2.2 pass.
-- [ ] 2.4 Create the Dagger module `modules/snapshot` with the layout of `modules/tools`: an object with the field `folder` of the type `Directory`, and the functions `files`, `read` and `search`, which read the folder through the Dagger API and call the plain functions. Each function has a description that a model reads as the description of a tool. Add its scope to `dagger.toml`. Section 10 runs the three functions through Dagger. Verify: `dagger.toml` holds the scope `modules/snapshot`.
-- [ ] 2.5 Run `dagger generate -y`. Verify: a second run changes nothing, and `git status --short` shows the generated files of `modules/snapshot`.
-- [ ] 2.6 Add the line that runs `modules/snapshot/tests` to `scripts/test.sh`. Verify: `sh scripts/test.sh` passes.
-- [ ] 2.7 Add the scope `snapshot` for `modules/snapshot/` to the table of `docs/commits.md`, and `modules/snapshot/tests` to the folders of "One test on its own" in `AGENTS.md`. Verify: both lines name the folder.
-- [ ] 2.8 Describe the three tools in the section Snapshots of `README.md`: the module, the three functions with their arguments, and the limits of one call. Add `modules/snapshot/tests` to the row of the Python unit tests. Verify: `grep -n "modules/snapshot" README.md` prints the new lines.
+- [x] 2.1 Add the sample snapshot folder `internal/kernel/testdata/sample-snapshot/`, by assumption A4 of `design.md`, in the layout of the spec `snapshots`. Verify: the folder holds `snapshot.json`, one file under `journals` for each listed run, and one file under `artifacts` for each digest that the frozen file points at.
+- [x] 2.2 Add tests in `modules/snapshot/tests` for every scenario of the spec `snapshot-tools`. They call the plain functions with the files of the sample folder, read from disk, and with texts made in the test. Verify: `python3 -m unittest discover -s modules/snapshot/tests` runs them.
+- [x] 2.3 Write the three plain functions by assumption A3, in a file of `modules/snapshot/src/snapshot/` that imports nothing of Dagger. Verify: the tests of 2.2 pass.
+- [x] 2.4 Create the Dagger module `modules/snapshot` with the layout of `modules/tools`: an object with the field `folder` of the type `Directory`, and the functions `files`, `read` and `search`, which read the folder through the Dagger API and call the plain functions. Each function has a description that a model reads as the description of a tool. Add its scope to `dagger.toml`. Section 10 runs the three functions through Dagger. Verify: `dagger.toml` holds the scope `modules/snapshot`.
+- [x] 2.5 Run `dagger generate -y`. Verify: a second run changes nothing, and `git status --short` shows the generated files of `modules/snapshot`.
+- [x] 2.6 Add the line that runs `modules/snapshot/tests` to `scripts/test.sh`. Verify: `sh scripts/test.sh` passes.
+- [x] 2.7 Add the scope `snapshot` for `modules/snapshot/` to the table of `docs/commits.md`, and `modules/snapshot/tests` to the folders of "One test on its own" in `AGENTS.md`. Verify: both lines name the folder.
+- [x] 2.8 Describe the three tools in the section Snapshots of `README.md`: the module, the three functions with their arguments, and the limits of one call. Add `modules/snapshot/tests` to the row of the Python unit tests. Verify: `grep -n "modules/snapshot" README.md` prints the new lines.
 
 ## 3. A person starts a run of the recall workflow
 

@@ -159,6 +159,14 @@ artifacts/<digest>        the content of one artifact
 
 The stub's own topology has no `snapshot` block. `modules/stub` has the function `read_snapshot`, which takes the bundle and the folder as `records`. It reads `snapshot.json` and returns the name of the workflow and the ids of the feedback records. It calls no model. No step of the stub's own topology names it. An integration test calls it through a toy topology.
 
+`modules/snapshot` holds the tools through which a model reads a snapshot folder (ADR 0012). Its object `Snapshot` holds one field, `folder`, of the type `Directory`. The tools know no workflow and no journal format, so they read any folder the same way. They have three functions:
+
+- `files(start)` lists the files of the folder and of its sub-folders, sorted by path. Each line gives the size of one file in bytes and its path from the top of the folder. The result says how many files the folder holds.
+- `read(path, start)` returns the text of one file from the character `start` on. The first lines name the path, which characters the result holds and how many characters the file has. A path that is no file of the folder, or that leaves the folder, gives a text that says that the folder holds no such file.
+- `search(text, path, start)` finds a plain text, with no pattern language and no regard to case. Each line gives one place: the path, the position in characters and up to 80 characters on each side, on one line. `read` takes the position as its start. `path` names one file, or a folder whose files are searched. An empty text gives a text that says that a search needs a text.
+
+The limits of one call: `files` lists at most 300 files, `read` returns at most 20,000 characters and 40,000 bytes, and `search` gives at most 50 places. A result that stops at a limit names the start of the next call. Each result stays under 48,000 bytes, because Dagger cuts a longer tool result. No function fails on a wrong path or an empty text. The functions are plain Python in `folder.py`, which imports nothing of Dagger, so their tests in `modules/snapshot/tests` run with no engine.
+
 ## Methods and pages
 
 A workflow lists the methods through which a person answers a gate or gives feedback on an artifact (ADR 0009). The method `command` is the command line. A method of the kind `annotate` is a page in the browser, served by a module function. `loom status <run>` prints the methods of the gate at which the run waits. `loom feedback fields <run>` prints the methods of each artifact. A gate or an artifact with no list takes the command line only. Loom refuses a method that the list does not name.
@@ -186,7 +194,7 @@ The page listens on a random port on every network interface, not only on the lo
 | Level | Command | Needs |
 |---|---|---|
 | Unit | `go test ./...` | Go |
-| Unit, Python | `python3 -m unittest discover -s modules/research/tests`, the same for `modules/tools/tests`, `modules/plannotator/tests`, `modules/choice/tests` and `modules/role/tests`, and the `test_*.py` files of `eval`, from that folder, for the eval scripts | Python 3 |
+| Unit, Python | `python3 -m unittest discover -s modules/research/tests`, the same for `modules/tools/tests`, `modules/plannotator/tests`, `modules/choice/tests`, `modules/role/tests` and `modules/snapshot/tests`, and the `test_*.py` files of `eval`, from that folder, for the eval scripts | Python 3 |
 | Integration | `go test -tags integration ./...` | A local Dagger engine |
 | End to end | `sh test/restart.sh` and `sh test/stop.sh` | Dagger and Docker |
 
