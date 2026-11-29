@@ -6,7 +6,8 @@ its cap and the conversation is lost, and a step that ends as limit still has
 to hand over what was said.
 
 Copied from modules/research/src/research/chat.py (design E9 of the change
-add-choice-workflow); keep the two copies the same.
+add-choice-workflow), with one function more: call (design V1). Keep the rest
+the same as its source.
 """
 
 from __future__ import annotations
@@ -49,7 +50,7 @@ class Chat:
         self.model, self.system, self.tool_names = model, system, list(tool_names)
         self.steps_left, self.max_tokens, self.cap = max_steps, max_tokens, max_tokens
         self.wrap_up, self.reserve = wrap_up, reserve
-        self.stopped = ""  # why send gave no reply
+        self.stopped = ""  # why send or call gave no reply
         self.read: tuple[object, list[dict]] | None = None  # the messages as last read, and their llm
         llm = core().llm(model=model).without_default_system_prompt().with_system_prompt(system)
         if tools is not None:
@@ -88,6 +89,42 @@ class Chat:
                     return None
                 self.max_tokens *= 2
         return await self.llm.last_reply()
+
+    async def call(self, prompt: str) -> list[tuple[str, dict]] | None:
+        """Send a prompt, make one model call, and return the tool calls of its reply.
+
+        A tool call is a pair, the name of the tool and its arguments. An
+        empty list is a reply with no tool call. Dagger runs each tool
+        itself, and the result of a tool is not handed back to the model
+        here: that would be a second model call. It goes to the model with
+        the next prompt, if there is one. None means the budget ran out
+        first, as for send, and stopped says why.
+        """
+        before = len(await self.messages())
+        self.llm = self.llm.with_prompt(prompt)
+        while True:
+            if self.steps_left == 0:
+                self.stopped = "the cap on model calls was reached"
+                return None
+            self.steps_left -= 1
+            try:
+                self.llm = await self.llm.step(max_tokens=self.max_tokens).sync()
+                break
+            except QueryError as err:
+                cut = [reason for reason in CUT_OFF if reason in str(err)]
+                if not cut:
+                    raise
+                # As in send: the same call is made again, once, with twice the room.
+                if cut[0] != CUT_OFF[0] or self.max_tokens > self.cap or self.steps_left == 0:
+                    self.stopped = f"a reply was cut off ({cut[0]})"
+                    return None
+                self.max_tokens *= 2
+        return [
+            (block["tool"], block["arguments"])
+            for message in (await self.messages())[before:]
+            for block in message["content"]
+            if block["kind"] == "tool_call"
+        ]
 
     async def messages(self) -> list[dict]:
         """Return every message so far, as the envelope records them."""

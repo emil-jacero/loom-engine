@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Run a pass of the choice workflow on the question set of the owner, score it, and store its records.
 
-    python3 eval/choice.py run <label>                         # every question of the set
-    python3 eval/choice.py run <label> --only add-gate-ui/q3   # only the named questions
-    python3 eval/choice.py run <label> --slot choice-lessons   # every run with --slot recall=choice-lessons
-    python3 eval/choice.py records <label>                     # store the feedback records of the pass
+    python3 eval/choice.py run <label>                                # every question of the set
+    python3 eval/choice.py run <label> --only add-gate-ui/q3          # only the named questions
+    python3 eval/choice.py run <label> --slot recall=choice-lessons   # every run with that flag
+    python3 eval/choice.py records <label>                            # store the feedback records of the pass
 
 A pass starts one run of the workflow in modules/choice for each question of
 eval/choice/questions.json, one after the other, because the kernel serves
@@ -25,6 +25,8 @@ miss a correction of the letter, with the owner's words as its reason. It
 stores the records of each run with one loom feedback import, and lists each
 miss on a question with no words of the owner, so that the owner can add
 words to the set. A run with no answer, and a miss with no words, get no record.
+The records of a run are stored once: a second call stores only the records
+that are new.
 
 Each run is a real model call and costs money: run a pass only with the
 owner's word.
@@ -113,10 +115,14 @@ def question_object(entry):
 
 
 def start_args(entry, slot=None):
-    """Return the arguments of loom for the start of a run for entry, with --slot recall=<slot> when slot is set."""
+    """Return the arguments of loom for the start of a run for entry.
+
+    slot is the value of the flag --slot of the pass, recall=<name>. It goes to loom start as it
+    is (design V3). With no slot, the run starts with no --slot.
+    """
     args = ["start", MODULE, json.dumps(question_object(entry), ensure_ascii=False)]
     if slot:
-        args += ["--slot", f"{SLOT}={slot}"]
+        args += ["--slot", slot]
     return args
 
 
@@ -222,7 +228,14 @@ def runs_to_store(results, entries, stored):
     picked, and a run with no records is not picked either. The pairs keep the order of results
     (design V2).
     """
-    raise NotImplementedError("runs_to_store is a stub")
+    by_id = {e["id"]: e for e in entries}
+    picked = []
+    for r in results:
+        if r["run"] in stored:
+            continue
+        if records := run_records(r, by_id[r["id"]]):
+            picked.append((r, records))
+    return picked
 
 
 def loom(home, args, cwd, log=None):
@@ -318,7 +331,7 @@ def run_pass(args):
     if build.returncode:
         sys.exit(f"go build failed:\n{build.stderr}")
 
-    slot = f", --slot {SLOT}={args.slot}" if args.slot else ", no slot"
+    slot = f", --slot {args.slot}" if args.slot else ", no slot"
     print(f"pass {args.label}: {len(todo)} run(s){slot}, store {home}", flush=True)
     log = home / "passes" / f"{args.label}.serve.log"
     results = []
@@ -333,9 +346,9 @@ def store_records(args):
     """Store the feedback records of a pass: one loom feedback import for each run with records.
 
     The file of a run goes to .loom/choice/passes/<label>.records/<run>.json, and the ids that the
-    import printed go beside it, to <run>.ids. A run with an ids file is stored already and is
-    skipped, so that a second call imports only the runs that got records since. The command
-    then lists each miss on a question with no words of the owner.
+    import printed go beside it, to <run>.ids. The ids file marks its run as stored: a second
+    call leaves such a run out, and imports only the runs that got records since
+    (runs_to_store). The command then lists each miss on a question with no words of the owner.
     """
     check_label(args.label)
     home = HOME
@@ -355,24 +368,17 @@ def store_records(args):
 
     folder = home / "passes" / f"{args.label}.records"
     folder.mkdir(parents=True, exist_ok=True)
-    stored = skipped = 0
-    for r in results:
-        records = run_records(r, held[r["id"]])
-        if not records:
-            continue
-        ids = folder / f"{r['run']}.ids"
-        if ids.exists():
-            skipped += 1
-            continue
+    stored = {r["run"] for r in results if (folder / f"{r['run']}.ids").exists()}
+    picked = runs_to_store(results, entries, stored)
+    for r, records in picked:
         file = folder / f"{r['run']}.json"
         file.write_text(json.dumps({"records": records}, indent=2, ensure_ascii=False) + "\n")
         code, out = loom(home, ["feedback", "import", r["run"], str(file)], cwd=home)
         if code:
             sys.exit(f"{r['id']}  FAILED loom feedback import {r['run']}: {out[:300]}")
-        ids.write_text(out + "\n")
-        stored += 1
+        (folder / f"{r['run']}.ids").write_text(out + "\n")
         print(f"{r['id']}  {records[0]['kind']}  ({r['run']})", flush=True)
-    print(f"pass {args.label}: records stored for {stored} run(s), {skipped} run(s) stored already")
+    print(f"pass {args.label}: records stored for {len(picked)} run(s), {len(stored)} run(s) stored already")
     if missed := misses_with_no_words(results, entries):
         print(f"{len(missed)} miss(es) on a question with no words of the owner; add words to {SET.relative_to(REPO)}:")
         for name in missed:
@@ -385,7 +391,8 @@ def main():
     run = commands.add_parser("run", help="make a pass of the question set and print its score",
                               description="Make a pass: one run for each question, then print the score.")
     run.add_argument("label", help="the name of the pass; its results go to .loom/choice/passes/<label>.json")
-    run.add_argument("--slot", metavar="NAME", help=f"start every run with --slot {SLOT}=NAME")
+    run.add_argument("--slot", metavar=f"{SLOT}=NAME",
+                     help=f"start every run with --slot {SLOT}=NAME; the value goes to loom start as it is")
     run.add_argument("--only", nargs="+", metavar="ID", help="run only the questions with these ids")
     records = commands.add_parser("records", help="store the feedback records of a pass, from the answers of the owner",
                                   description="Store the feedback records of a pass: one loom feedback import for each "

@@ -1,4 +1,4 @@
-"""The prompt of the role decide: the question of the run, its lettered options and the lessons of the slot recall."""
+"""The prompts of the role decide: the system prompt, which asks for one call of the tool answer, and the prompt with the question of the run, its lettered options and the lessons of the slot recall."""
 
 from __future__ import annotations
 
@@ -7,13 +7,15 @@ import json
 # The letters under which a question offers its options, in their order.
 LETTERS = ["a", "b", "c", "d"]
 
-SYSTEM = """\
+# The tool through which the model gives its answer: the function answer of the module (design V1).
+TOOL = "answer"
+
+SYSTEM = f"""\
 You answer one design question of a software project. The question comes with two to four options, each under a letter. Pick the option that the owner of the project would choose.
 
-Reply with one JSON object and nothing else:
-{"choice": "<the letter of the option>", "reason": "<why this option, in one to three sentences>"}
-
-The choice is one of the letters that the question offers. The reason is not empty."""
+Give your answer with one call of the tool {TOOL}, and write no other reply:
+- choice: the letter of the option you pick. It is one of the letters that the question offers.
+- reason: why this option, in one to three sentences. It is not empty."""
 
 
 def question(bundle: dict) -> dict:

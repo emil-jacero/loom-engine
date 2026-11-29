@@ -5,6 +5,12 @@ type ModuleTypes {
     [
       typeDef.withObject("Choice")
         .withFunction(
+          function("answer", typeDef.withKind(TypeDefKind.STRING_KIND))
+            .withDescription("Give your answer to the question. choice is the letter of the option you pick, one of the letters that the question offers. reason says why you pick this option, in one to three sentences.")
+            .withArg("choice", typeDef.withKind(TypeDefKind.STRING_KIND))
+            .withArg("reason", typeDef.withKind(TypeDefKind.STRING_KIND))
+        )
+        .withFunction(
           function("decide", typeDef.withKind(TypeDefKind.STRING_KIND))
             .withDescription("Pick one option of the question of the run, and store it in answer.json.")
             .withCachePolicy(FunctionCachePolicy.NEVER)

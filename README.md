@@ -20,12 +20,12 @@ The store and the artifacts are in `.loom/` (`LOOM_HOME`). `modules/stub` is the
 
 ## The choice workflow
 
-`modules/choice` holds the workflow `choice`, the test bed of recall (ADR 0014). A run gets one design question with two to four lettered options, as one JSON object: `{"question": "...", "options": {"a": "...", "b": "..."}}`. Its one step, `decide`, calls a model once and returns `answer.json` with a letter and a reason. It has no gate, no tool and no web search. The workflow declares the letter as the field `choice` that a person corrects, and it reads lessons through the slot `recall`. Its tests are in `modules/choice/tests`.
+`modules/choice` holds the workflow `choice`, the test bed of recall (ADR 0014). A run gets one design question with two to four lettered options, as one JSON object: `{"question": "...", "options": {"a": "...", "b": "..."}}`. Its one step, `decide`, offers the model one tool, `answer(choice, reason)`, and the model answers with one call of it. So the answer has a JSON Schema, the schema of the tool. Code checks the answer, and a failed reply goes back to the model once. A first answer that passes costs one model call. The step returns `answer.json` with a letter and a reason. The workflow has no gate and no web search. The workflow declares the letter as the field `choice` that a person corrects, and it reads lessons through the slot `recall`. Its tests are in `modules/choice/tests`.
 
 `eval/choice/questions.json` is the question set: the letters that the owner gave in the question ledgers of the changes, with the owner's words where a ledger has them. The script `eval/choice.py` has two commands:
 
-- `python3 eval/choice.py run <label>` makes a pass: one run for each question, one after the other, in the store `.loom/choice`. `--slot <name>` binds the slot `recall` of every run, and `--only <id> ...` runs only the named questions. It prints how many letters match the owner's. Each run calls a model, so a pass needs the owner's word.
-- `python3 eval/choice.py records <label>` stores the feedback records of a pass, with one `loom feedback import` for each run. A match gets an accept. A miss gets a correction with the owner's letter and words. It lists each miss on a question with no words of the owner.
+- `python3 eval/choice.py run <label>` makes a pass: one run for each question, one after the other, in the store `.loom/choice`. `--slot recall=<name>` starts every run with that flag, so every run binds the slot `recall`. `--only <id> ...` runs only the named questions. It prints how many letters match the owner's. Each run calls a model, so a pass needs the owner's word.
+- `python3 eval/choice.py records <label>` stores the feedback records of a pass, with one `loom feedback import` for each run. It stores the records of a run once, so a second call stores only the records that are new. A match gets an accept. A miss gets a correction with the owner's letter and words. It lists each miss on a question with no words of the owner.
 
 ## Feedback
 
@@ -188,4 +188,4 @@ The page listens on a random port on every network interface, not only on the lo
 
 ## Dagger
 
-The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. After a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, because that module's client for itself is one generation behind.
+The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. After a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools` or in `modules/choice`. Each of the two binds its own functions as tools, and a module's client for itself is one generation behind.

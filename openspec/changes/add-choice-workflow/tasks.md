@@ -20,10 +20,10 @@
 - [x] 3.2 Copy `chat.py` and `role.py` from the research module (E9). Write the check of the reply, and the builder of `answer.json` with its why (A1). Verify: the tests of 3.1 pass.
 - [x] 3.3 Complete the function `decide`: it reads the bundle, builds the prompt, asks the model named in one constant (A4), checks the reply and returns the envelope. Verify: `sh scripts/test.sh` passes, with the engine case of section 1.
 - [x] 3.4 Run `dagger generate -y`. Verify: a second run changes nothing.
-- [ ] 3.5 After verify (V1): change the tests in `modules/choice/tests` to a chat that returns canned tool calls, for every scenario of "The model answers through a tool with a schema" and of "The answer is checked before it counts", and for the scenario "The answer is one item with the letter and the reason". Verify: `python3 -m unittest discover -s modules/choice/tests` runs them.
-- [ ] 3.6 After verify (V1): add the function `answer(choice, reason)` to the module, and its client for itself to the scope of the module in `dagger.toml`. Add the function `call` to the chat of the module. The role binds the client without `workflow` and `decide`, asks for one call of `answer`, makes one model call, reads the arguments of the call, and treats a reply with no call as a failed check. Verify: the tests of 3.5 pass.
-- [ ] 3.7 After verify (V1): run `dagger generate -y` until a run changes nothing, and keep `clients/choice/` with the source. Verify: a further run changes nothing, and the engine cases of section 1 pass with `-count=1`.
-- [ ] 3.8 After verify (V1): say in `README.md` that the role answers through the tool `answer`, and name `modules/choice` beside `modules/tools` where `README.md` and `AGENTS.md` say to run `dagger generate -y` twice. Verify: the README names no workflow with "no tool".
+- [x] 3.5 After verify (V1): change the tests in `modules/choice/tests` to a chat that returns canned tool calls, for every scenario of "The model answers through a tool with a schema" and of "The answer is checked before it counts", and for the scenario "The answer is one item with the letter and the reason". Verify: `python3 -m unittest discover -s modules/choice/tests` runs them.
+- [x] 3.6 After verify (V1): add the function `answer(choice, reason)` to the module, and its client for itself to the scope of the module in `dagger.toml`. Add the function `call` to the chat of the module. The role binds the client without `workflow` and `decide`, asks for one call of `answer`, makes one model call, reads the arguments of the call, and treats a reply with no call as a failed check. Verify: the tests of 3.5 pass.
+- [x] 3.7 After verify (V1): run `dagger generate -y` until a run changes nothing, and keep `clients/choice/` with the source. Verify: a further run changes nothing, and the engine cases of section 1 pass with `-count=1`.
+- [x] 3.8 After verify (V1): say in `README.md` that the role answers through the tool `answer`, and name `modules/choice` beside `modules/tools` where `README.md` and `AGENTS.md` say to run `dagger generate -y` twice. Verify: the README names no workflow with "no tool".
 
 ## 4. The question set
 
@@ -36,8 +36,8 @@
 - [x] 5.1 Add tests in `eval/test_choice.py` for every scenario of "A run of the pass gets only the question and its options", of "A run sees the options in an order that the id of the question fixes", of "A pass runs only the named questions on request" and of "A pass prints how many letters match". Verify: `python3 -m unittest test_choice` in `eval/` runs them.
 - [x] 5.2 Write the functions that build the question object with the order of its options by the id of the entry (A13) and the arguments of `loom start` for an entry, that translate a letter of a run back, that select the questions of `--only`, and that count and print the score with the most common letter (A8). Verify: the tests of 5.1 pass.
 - [x] 5.3 Write the command `run` by assumption A7 and by "How a pass runs" of the design: build `loom` into `.loom/choice`, start and serve each run as `eval/loom_arm.py` does, read each status and each `answer.json`, keep the results of the pass, and print the score. Verify: `python3 eval/choice.py --help` names the command and its flags, and no run is started.
-- [ ] 5.4 After verify (V3): correct the test of the scenario "A pass with a slot passes the flag" in `eval/test_choice.py`: the pass has the flag value `recall=choice-lessons`. Verify: `python3 -m unittest test_choice` in `eval/` runs it.
-- [ ] 5.5 After verify (V3): the command `run` takes `--slot recall=<name>` and passes the value to `loom start` as it is. Correct the usage text of the script and the README. Verify: the test of 5.4 passes, and `python3 eval/choice.py run --help` names the form.
+- [x] 5.4 After verify (V3): correct the test of the scenario "A pass with a slot passes the flag" in `eval/test_choice.py`: the pass has the flag value `recall=choice-lessons`. Verify: `python3 -m unittest test_choice` in `eval/` runs it.
+- [x] 5.5 After verify (V3): the command `run` takes `--slot recall=<name>` and passes the value to `loom start` as it is. Correct the usage text of the script and the README. Verify: the test of 5.4 passes, and `python3 eval/choice.py run --help` names the form.
 
 ## 6. The feedback records of a pass
 
@@ -47,8 +47,8 @@
 - [x] 6.4 Edit `docs/research/loom-v1/feedback-architecture.md`: seven changes, with `add-choice-workflow` before `add-recall`, and the lines on the experiment by ADR 0014. Verify: the table holds seven rows.
 - [x] 6.5 Describe the choice workflow and `eval/choice.py` in `README.md`, with the test folder of the module. Verify: the README names both commands of the script.
 - [x] 6.6 Add `eval/choice.py` to the eval scripts that need the owner's word in `AGENTS.md`, and `modules/choice/tests` to its list of test folders (A11). Verify: both lines name them.
-- [ ] 6.7 After verify (V2): add tests in `eval/test_choice.py` for every scenario of "A second call stores only the records that are new". Verify: `python3 -m unittest test_choice` in `eval/` runs them.
-- [ ] 6.8 After verify (V2): move the choice of the runs to store into a function that takes the results, the entries and the ids of the stored runs, and let the command `records` use it. Verify: the tests of 6.7 pass.
+- [x] 6.7 After verify (V2): add tests in `eval/test_choice.py` for every scenario of "A second call stores only the records that are new". Verify: `python3 -m unittest test_choice` in `eval/` runs them.
+- [x] 6.8 After verify (V2): move the choice of the runs to store into a function that takes the results, the entries and the ids of the stored runs, and let the command `records` use it. Verify: the tests of 6.7 pass.
 
 ## 7. The kernel stores the shared file of records
 
