@@ -1,0 +1,117 @@
+{
+ "which": "self",
+ "mode": "retry",
+ "steps": 2,
+ "last_reply": "(no reply)",
+ "seen": [
+  {
+   "before": true,
+   "has_pending": true
+  },
+  {
+   "step": 1,
+   "has_pending": true,
+   "messages": [
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Pick one option: a) red b) blue."
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "tool_call",
+       "tool": "answer",
+       "arguments": "{\"choice\": \"e\", \"reason\": \"No such letter.\"}",
+       "call_id": "toolu_0"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "tool_result",
+       "call_id": "toolu_0",
+       "errored": true,
+       "text": "set call inputs: convert arg \"choice\": invalid enum member \"e\" for ProtoLetter [traceparent:79ad238aa8e340ffa8c13e0088184872-37f94ebded3ed22a]\n\n== FAILURES ==\nSelected span 37f94ebded3ed22a: set call inputs: convert arg \"choice\": invalid enum member \"e\" for ProtoLetter\nNo recorded error origins. Failed spans below are navigation, not proven causes.\nFailed checks/tests (not necessarily causes):\n\n\u2718 proto:Proto.answer(choice: e, reason: \"No such letter.\"): String! 0.0s ERROR\n! set call inputs: convert arg \"choice\": invalid enum member \"e\" for ProtoLetter\n"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "step": 2,
+   "has_pending": true,
+   "messages": [
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Pick one option: a) red b) blue."
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "tool_call",
+       "tool": "answer",
+       "arguments": "{\"choice\": \"e\", \"reason\": \"No such letter.\"}",
+       "call_id": "toolu_0"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "tool_result",
+       "call_id": "toolu_0",
+       "errored": true,
+       "text": "set call inputs: convert arg \"choice\": invalid enum member \"e\" for ProtoLetter [traceparent:79ad238aa8e340ffa8c13e0088184872-37f94ebded3ed22a]\n\n== FAILURES ==\nSelected span 37f94ebded3ed22a: set call inputs: convert arg \"choice\": invalid enum member \"e\" for ProtoLetter\nNo recorded error origins. Failed spans below are navigation, not proven causes.\nFailed checks/tests (not necessarily causes):\n\n\u2718 proto:Proto.answer(choice: e, reason: \"No such letter.\"): String! 0.0s ERROR\n! set call inputs: convert arg \"choice\": invalid enum member \"e\" for ProtoLetter\n"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Your reply did not pass the check. Call answer again."
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "tool_call",
+       "tool": "answer",
+       "arguments": "{\"choice\": \"B\", \"reason\": \"Blue fits.\"}",
+       "call_id": "toolu_1"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "tool_result",
+       "call_id": "toolu_1",
+       "errored": false,
+       "text": "{\"tool_ran\": true, \"choice\": \"b\", \"reason\": \"Blue fits.\"}"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

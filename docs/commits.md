@@ -9,6 +9,7 @@ The commit rules of loom-engine are the sections `## Commit rules`, `## Release 
 | `kernel` | `internal/kernel/` |
 | `cli` | `cmd/loom/` |
 | `research` | `modules/research/` |
+| `choice` | `modules/choice/` |
 | `tools` | `modules/tools/` |
 | `stub` | `modules/stub/` |
 | `plannotator` | `modules/plannotator/` |

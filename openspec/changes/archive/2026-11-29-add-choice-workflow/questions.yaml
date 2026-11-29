@@ -1,0 +1,663 @@
+idea: "A new workflow that is cheaper to run and easier to give feedback on than deep research. It gets one design question with lettered options, and answers with a letter and a reason. Code compares the letter with the one that the owner picked. It is built before add-recall."
+idea_history:
+  - "A new workflow that is cheaper to run and easier to give feedback on, explored before the change add-recall."
+entries:
+  - id: c1
+    phase: explore
+    scope: product
+    kind: choice
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-11-29T12:55:22Z
+    question: "What is the new workflow for?"
+    options:
+      a: "A test bed for the feedback loop: cheap runs on recorded questions, scored by code."
+      b: "A workflow for daily use, which a person starts with a live question."
+    recommended: a
+    reason: "The owner asked for a workflow that is cheaper to run and easier to give feedback on, before add-recall. The agent named the test bed as its reading in two answers, and the owner went on with no objection. No answer of the owner states it, so it is an assumption for the plan gate."
+    predicted_outcome: "The plan holds no command and no page for a person who types a live question. The inputs of the runs come from the question ledgers under openspec/changes/."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-29T12:55:22Z
+    thoughts: "Told to the owner with the first question."
+    leads_to: none
+    observed: null
+  - id: c2
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-11-29T12:55:22Z
+    question: "Where does the new workflow live?"
+    options:
+      a: "A new Dagger module beside modules/research."
+      b: "A second workflow in the research module."
+    recommended: a
+    reason: "The kernel asks a module for one topology, through the module function workflow (internal/kernel/dagger.go:45-51, internal/kernel/runner.go:8). A module therefore holds one workflow, and option b needs a kernel change."
+    predicted_outcome: "dagger.toml gains one scope entry for the new module, and no file under internal/kernel changes."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-29T12:55:22Z
+    thoughts: "Told to the owner with the first question."
+    leads_to: none
+    observed: null
+  - id: q1
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-11-29T12:55:22Z
+    question: "Where does the experiment of milestone 2 run?"
+    options:
+      a: "Develop here, prove on deep research. Recall is built and tuned on the new workflow, and its score is a reported number. The blind comparison on deep research stays the finish line of milestone 2."
+      b: "Move the experiment here. The finish line becomes a pass mark on letters, set before the first run, and no blind comparison runs on deep research."
+      c: "Both count. A pass mark here and the blind comparison on deep research, and milestone 2 is done when both pass."
+    recommended: a
+    reason: "docs/roadmap.md, milestone 2: feedback comes straight after the MVP because it is the claim most likely to fail, and its done-when is a blind comparison of reports. A result on letters alone does not test that claim. The ledgers hold 42 lettered answers of the owner, so a test set is about 17 questions. The rest is my judgement, not researched."
+    predicted_answer: a
+    predicted_outcome: "docs/roadmap.md keeps the done-when of milestone 2 and gains one line on the new workflow. The change holds no pass mark."
+    answer:
+      choice: b
+      text: "I don't want to use deep research at all for the recall test, it is too expensive and needs more work to be useful. That is WHY I wanted a NEW workflow."
+      by: owner
+      rule: null
+      at: 2026-11-29T13:07:09Z
+    thoughts: "The agent read the new workflow as a place to develop recall, with the proof on deep research. The owner means it as the only subject of the recall test. The size of the test set now decides whether a strict pass mark can be met."
+    leads_to: none
+    observed: null
+  - id: q2
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: q1
+    replaces: null
+    asked: 2026-11-29T13:07:09Z
+    question: "How does the test get enough questions?"
+    options:
+      a: "The ledgers plus a batch of new questions. The agent drafts about 60 design questions of Loom with lettered options, and the owner answers each with a letter and one line of why. The set is then about 100 questions."
+      b: "The ledgers only, with a looser pass mark. The set is the 42 answers of today, and each explore adds 9 to 19."
+    recommended: a
+    reason: "The roadmap wants a pass mark that a workflow with no gain meets about 1 time in 100, which was 9 wins of 10 for the MVP (docs/roadmap.md, milestones 1 and 2). In a comparison with and without recall, only the questions where the two results differ count. Of 42 answers about 17 are left to test on. The recommendation of the agent matched 26 of the 42, so about 7 of the 17 are wrong at the start, if the model starts near that rate. Recall then has to fix all 7 and break none (1 in 128). The starting rate of a small model is an assumption until a first run. The rest is my judgement, not researched."
+    predicted_answer: a
+    predicted_outcome: "The plan names an input form for questions and answers that are not in a ledger, and docs/roadmap.md keeps a pass mark as strict as the MVP's for milestone 2."
+    answer:
+      choice: a
+      text: "The new workflow is a place to develop recall AND to test it out. A"
+      by: owner
+      rule: null
+      at: 2026-11-29T14:02:14Z
+    thoughts: "The owner's words confirm the choice c1 and widen it: the workflow serves the development of recall and its test, and no daily use is named. Development needs a score before the experiment, which opens the question of what this change holds."
+    leads_to: none
+    observed: null
+  - id: q3
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: q2
+    replaces: null
+    asked: 2026-11-29T14:02:14Z
+    question: "Which parts are built in this change, and which wait for recall-experiment?"
+    options:
+      a: "The workflow, the question set and the score. The change ends with a script that runs the set and prints how many letters match. recall-experiment keeps the rules of the experiment: which questions teach, which test, and the pass mark."
+      b: "The workflow only. A person starts each run by hand, and the question set, the script and the score come with recall-experiment."
+    recommended: a
+    reason: "The owner said that the workflow is the place to develop recall, and development needs a number to compare against. The first score also settles the assumption of q2, the starting rate of the model. eval/loom_arm.py is the pattern of the repo for a script that starts one run for each question. add-recall is built between this change and recall-experiment (docs/research/loom-v1/feedback-architecture.md, the table of changes)."
+    predicted_answer: a
+    predicted_outcome: "The change has one slice for the question set and one slice for the script that runs and scores it. Each has tests that call no model, and sh scripts/test.sh runs them."
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-29T14:12:26Z
+    thoughts: "The owner took the larger change, because the score serves the development of recall. The owner raised no objection to drafting the new batch after the first score."
+    leads_to: none
+    observed: null
+  - id: c3
+    phase: explore
+    scope: product
+    kind: choice
+    status: settled
+    opened_by: q2
+    replaces: null
+    asked: 2026-11-29T14:12:26Z
+    question: "When is the new batch of about 60 questions drafted and answered?"
+    options:
+      a: "After the first score on the 42 ledger answers, outside this change."
+      b: "In this change, before any run."
+    recommended: a
+    reason: "The first score shows how often the model is right with no recall, which decides how many more questions the test needs. The batch is data and not code, so it needs only the input form that this change builds. My judgement, not researched."
+    predicted_outcome: "The change holds the 42 ledger answers as its question set and no drafted question. Its proposal names the batch as out of scope."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-29T14:12:26Z
+    thoughts: "Told to the owner with the third question. The owner answered that question and did not object."
+    leads_to: none
+    observed: null
+  - id: q4
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: q3
+    replaces: null
+    asked: 2026-11-29T14:12:26Z
+    question: "How do the owner's answers reach the runs as feedback records?"
+    options:
+      a: "The script writes them. After a run it compares the letters. A match gives an accept record. A miss gives a correction with the owner's letter and the owner's why, through loom feedback import. The author kind is person. A miss on a question with no why gives no record, and the script lists it."
+      b: "The owner gives each record by hand. The script prints each result beside the owner's answer, and the owner types loom feedback accept or loom feedback correct for each run."
+    recommended: a
+    reason: "The kernel refuses a correction with no reason (openspec/specs/feedback-records/spec.md, Disagreeing takes a reason), and loom feedback import stores a file of records, all or none (same spec). A stored record holds its author kind and no mark of an import (same spec, A record keeps where it came from). 26 of the 42 ledger answers hold words of the owner, and 16 are a plain letter. One pass over 100 questions is 100 commands by hand. The owner asked for a workflow that is easier to give feedback on."
+    predicted_answer: a
+    predicted_outcome: "The script has a command that writes the records of the runs it is given through loom feedback import. Its tests show an accept on a match, a correction with the owner's why on a miss, and no record for a miss with no why."
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-29T14:17:07Z
+    thoughts: "The owner accepts records that a script writes from the earlier answers, with the author kind person. The limits were named in the question: no reaction to the model's reason, and no mark of the import in the store."
+    leads_to: none
+    observed: null
+  - id: c4
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q1
+    replaces: null
+    asked: 2026-11-29T14:17:07Z
+    question: "Which steps does the new workflow have?"
+    options:
+      a: "One agent step and no gate. The step returns the letter and the reason."
+      b: "Two agent steps: one weighs each option, and one decides."
+      c: "One agent step and a gate before the delivery."
+    recommended: a
+    reason: "A run whose last step ends as done is delivered (internal/kernel/next.go:31), and a topology needs only a name and steps (internal/kernel/topology.go:408-414). A gate makes each of about 100 runs wait for a person, and the feedback comes after the delivery, as records (q4). A second step doubles the model calls and adds a role whose output no score measures. My judgement on the last point, not researched."
+    predicted_outcome: "The topology of the new module holds one step of the kind agent and no step of the kind gate, and a run of the stand-in for Dagger ends as delivered after one launch."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-29T14:17:07Z
+    thoughts: "Told to the owner with the fifth question."
+    leads_to: none
+    observed: null
+  - id: c5
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q3
+    replaces: null
+    asked: 2026-11-29T14:17:07Z
+    question: "In which form does a run get its design question and the options?"
+    options:
+      a: "The question of the run is one JSON object with the question text and the lettered options."
+      b: "The question of the run is plain text in the form of a grill question, and the role finds the letters in it."
+      c: "A new flag of loom start that names a file."
+    recommended: a
+    reason: "The script starts the runs (q3), and no person types a live question (c1, q2). With an object, code knows the offered letters and checks the reply against them (docs/principles.md, rule 8). Plain text makes the role or a pattern find the letters. A new flag changes the kernel, which the change avoids (c2)."
+    predicted_outcome: "The step refuses a question that is not such an object, and the check of the reply refuses a letter that the object does not offer. Both show in tests of the module that call no model."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-29T14:17:07Z
+    thoughts: "Told to the owner with the fifth question."
+    leads_to: none
+    observed: null
+  - id: q5
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: q1
+    replaces: null
+    asked: 2026-11-29T14:17:07Z
+    question: "Which model does the role of the new workflow use?"
+    options:
+      a: "Sonnet 5.5, the middle model."
+      b: "Haiku 5.5, the smallest model."
+      c: "Opus 5.5 at high effort, as deep research uses."
+    recommended: a
+    reason: "The research module names claude-opus-5-5 at high effort (modules/research/src/research/__init__.py:23-24). Its scope step, one model call with one retry, recorded about 2,000 tokens in and 3,900 to 4,900 tokens out in three runs of the default store, as a sum of the usage fields that may count a call twice. At that rate one pass of 200 runs is about 1 million output tokens. The role has to apply lessons to a trade-off, and a model that is too weak for that makes recall look bad for the wrong reason. Prices were not looked up. Whether the owner's model endpoint serves a model other than Opus 5.5 is an assumption until a real call. The pick itself is my judgement, not researched."
+    predicted_answer: a
+    predicted_outcome: "The module holds the model name in one constant, and the conversation record of each run names claude-sonnet-5-5."
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-29T14:22:45Z
+    thoughts: "The owner took the middle model. The owner raised no objection to one step with no gate, or to the question as a JSON object."
+    leads_to: none
+    observed: null
+  - id: q6
+    phase: explore
+    scope: program-design
+    kind: question
+    status: settled
+    opened_by: c4
+    replaces: null
+    asked: 2026-11-29T14:22:45Z
+    question: "Test seam of the role: where do the tests of the role go?"
+    options:
+      a: "The functions of the module, with a stand-in for the model: the function that builds the prompt from a bundle, and the path through the check of the reply with a chat that returns canned replies."
+      b: "The loom commands with the stand-in script for Dagger: run(ctx, args, out) starts and serves a run of one step."
+    recommended: a
+    reason: "The research module tests its roles this way: modules/research/tests/test_role.py calls role.checked with a FakeChat, and test_lessons.py calls the prompt builders with the sample bundle. With the stand-in script for Dagger, the script answers in place of the module, so no line of the module runs. docs/test-strategy.md: unit tests for decisions, and a test never calls a model."
+    predicted_answer: a
+    predicted_outcome: "A folder tests in the new module holds the tests of the role, and scripts/test.sh gains one line that runs them."
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-29T14:26:46Z
+    thoughts: "The owner took the seam that the research module uses. The slices of the prompt, of the reply check and of the stored answer test there."
+    leads_to: none
+    observed: null
+  - id: q7
+    phase: explore
+    scope: program-design
+    kind: question
+    status: settled
+    opened_by: q6
+    replaces: null
+    asked: 2026-11-29T14:26:46Z
+    question: "Test seam of the module on the engine: is there a case that starts the real module?"
+    options:
+      a: "One case in cmd/loom on a local Dagger engine: loom start of the real module, then loom feedback fields. The run is started and never served, so no model is called."
+      b: "No engine case."
+    recommended: a
+    reason: "cmd/loom/feedback_fields_integration_test.go does this for the deep-research module (TestFeedbackFieldsOfADeepResearchRunAreListed): it starts a run of the real module on a local engine and never serves it. Only such a case shows that the kernel accepts the real topology, with its field and its slot, and that the engine loads the module. docs/test-strategy.md: integration tests for boundaries."
+    predicted_answer: a
+    predicted_outcome: "cmd/loom gains one integration test for the new module, and go test -tags integration ./cmd/loom runs it with no model call."
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-29T14:56:51Z
+    thoughts: "The owner took the engine case. The slice of the topology tests there."
+    leads_to: none
+    observed: null
+  - id: q8
+    phase: explore
+    scope: program-design
+    kind: question
+    status: settled
+    opened_by: q3
+    replaces: null
+    asked: 2026-11-29T14:56:51Z
+    question: "Test seam of the script: where do the tests of the question set, the score and the records go?"
+    options:
+      a: "The functions of the script, plus one shared file of records. Python tests call the functions that read the question set, count the matches and build the records. One test of the loom commands, through run(ctx, args, out) with the stand-in script for Dagger, imports the same file of records."
+      b: "The functions of the script only."
+      c: "The whole script as a command, against the real loom program with the stand-in script for Dagger."
+    recommended: a
+    reason: "The eval scripts are tested at their functions (eval/test_factcheck.py, eval/test_blind.py), and no test runs a script against loom. The file of records is the one place where the script and the kernel have to agree: loom feedback import checks every record and stores all or none (openspec/specs/feedback-records/spec.md). A file that both sides test is a pattern of the repo: modules/research/tests/test_lessons.py reads cmd/loom/testdata/sample-bundle.json. docs/test-strategy.md: integration tests for boundaries."
+    predicted_answer: a
+    predicted_outcome: "eval gains one test file for the script, and cmd/loom gains one test that imports the shared file of records through run(). Both read the same file under cmd/loom/testdata."
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-29T15:32:34Z
+    thoughts: "The owner took the functions of the script and the shared file of records. The slices of the question set, of the score and of the records test there, and the import of the shared file tests at the loom commands."
+    leads_to: none
+    observed: null
+  - id: c6
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: c2
+    replaces: null
+    asked: 2026-11-29T15:32:34Z
+    question: "What is the name of the workflow and of its module?"
+    options:
+      a: "The workflow is named choice, and the module is modules/choice."
+      b: "predict-choice"
+      c: "advise"
+    recommended: a
+    reason: "The name is short, and a run that learns from this workflow names it in its question (ADR 0013, point 2). A topology name holds lowercase letters, digits and hyphens (internal/kernel/topology.go:52-62). My judgement, not researched."
+    predicted_outcome: "loom status shows the workflow choice for a run of the module, and dagger.toml names the scope modules/choice."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-29T15:32:34Z
+    thoughts: "Told to the owner with the ninth question."
+    leads_to: none
+    observed: null
+  - id: c7
+    phase: explore
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: q3
+    replaces: null
+    asked: 2026-11-29T15:32:34Z
+    question: "Where does the question set live, and how do the ledger answers get into it?"
+    options:
+      a: "One JSON file under eval/. Each entry holds an id, its source, the question, the lettered options, the owner's letter and the owner's why when one exists. The build converts the 42 ledger answers once, and the script reads only that file."
+      b: "The script reads the ledgers under openspec/changes/ at each pass."
+    recommended: a
+    reason: "The eval scripts import only the standard library, which has no YAML parser, and a new dependency needs a decision record (docs/principles.md, rule 10). The ledgers of archived changes do not change. The set leaves out the recommendation and the predictions of each ledger entry, so a run cannot read them. The order of the options stays as the ledger has it. The recommended option is often the first one, so whether a run sees a shuffled order is a rule of the experiment, for recall-experiment."
+    predicted_outcome: "The file holds 42 entries, none holds a field recommended, and no file under eval/ imports yaml."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-29T15:32:34Z
+    thoughts: "Told to the owner with the ninth question."
+    leads_to: none
+    observed: null
+  - id: c8
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: c4
+    replaces: null
+    asked: 2026-11-29T15:32:34Z
+    question: "How does the role read the lessons?"
+    options:
+      a: "Through a slot named recall. The role puts the text of each lesson into its prompt, as the roles of deep research do."
+    recommended: a
+    reason: "ADR 0012, points 4 and 5: a recall artifact is a list of lessons, and the roles read only the texts. Its last consequence makes the format a contract between the recall workflow and each workflow that reads it."
+    predicted_outcome: "The topology of the module declares the slot recall, and the prompt of the role holds each lesson text and no other field of a lesson."
+    answer:
+      choice: a
+      text: null
+      by: rule
+      rule: "docs/adr/0012-recall-is-distilled-by-a-workflow-on-command-into-lessons.md"
+      at: 2026-11-29T15:32:34Z
+    thoughts: "Told to the owner with the ninth question."
+    leads_to: none
+    observed: null
+  - id: c9
+    phase: explore
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: c2
+    replaces: null
+    asked: 2026-11-29T15:32:34Z
+    question: "Where does the code for the model conversation, the checked reply and the lesson reader come from?"
+    options:
+      a: "The new module holds its own copy of what it needs from modules/research: chat.py, role.py and the lesson reader of prompts.py."
+      b: "A package that both modules import."
+    recommended: a
+    reason: "Each Dagger module is built from its own folder, and no module of the repo imports Python code of another one: research reaches modules/tools as a Dagger client (dagger.toml). Whether a module can import a package outside its folder is not proven, and only a prototype settles it. The recall module of add-recall is the third module that needs this code, and its explore decides on a shared package. My judgement on the order, not researched."
+    predicted_outcome: "modules/choice/src holds its own chat and role files, and no file of modules/research changes."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-29T15:32:34Z
+    thoughts: "Told to the owner with the ninth question."
+    leads_to: none
+    observed: null
+  - id: q9
+    phase: explore
+    scope: flow
+    kind: question
+    status: settled
+    opened_by: q1
+    replaces: null
+    asked: 2026-11-29T15:32:34Z
+    question: "Is the move of the recall test to the new workflow written as a decision record now?"
+    options:
+      a: "Write ADR 0014 now: the recall test of milestone 2 runs on the choice workflow, and deep research has no part in it. It also holds the size of the question set and the way the records are written. The change edits the roadmap."
+      b: "Write no record. The design of the change holds the decisions, and the change edits the roadmap."
+    recommended: a
+    reason: "The roadmap says that milestone 2 needs only the deep-research workflow, and that it is done after a blind comparison of reports (docs/roadmap.md, milestone 2). A later reader finds another test and no reason for it. The decision is a real trade-off, which the owner settled against the agent's recommendation (q1). AGENTS.md: for a change, an ADR is written in explore, never in propose. The design of a change is archived with the change."
+    predicted_answer: a
+    predicted_outcome: "docs/adr/ gains the file 0014, uncommitted, and the first commit of the build carries it. The change has a task that edits milestone 2 in docs/roadmap.md."
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-11-29T15:39:41Z
+    thoughts: "The owner wants the record before the build. The owner raised no objection to the name choice, the JSON file of questions, the slot recall or the copy of the role code."
+    leads_to: adr
+    observed: null
+  - id: p1
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: c4
+    replaces: null
+    asked: 2026-11-29T15:51:19Z
+    question: "Which form does answer.json have, and how does the topology declare the field?"
+    options:
+      a: "One object with a list answers of one item: the id choice, the choice and the reason. The topology declares the items at the path answers with the key id, and the field choice with the values a to d."
+      b: "A flat object with choice and reason."
+    recommended: a
+    reason: "The kernel takes a correction only on an item and a field that the topology declares (openspec/specs/feedback-records/spec.md, A correction names what it corrects). The type Items of internal/kernel/topology.go holds a path, a key and the fields, and the topology of cmd/loom/feedback_test.go declares a field this way. Design assumption A1."
+    predicted_outcome: "loom feedback fields lists the field choice of answer.json with four letters, and the import of a correction of the item choice is accepted."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-29T15:51:19Z
+    thoughts: "Written into design.md as an assumption for the plan gate."
+    leads_to: none
+    observed: null
+  - id: p2
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: c5
+    replaces: null
+    asked: 2026-11-29T15:51:19Z
+    question: "Which fields does the question object hold?"
+    options:
+      a: "question, a text, and options, two to four texts under the letters a to d with no letter left out."
+      b: "A list of options with no letters."
+    recommended: a
+    reason: "Every ledger question that the set takes has two to four options, and code checks the letter of the reply against the keys (docs/principles.md, rule 8). Design assumption A2."
+    predicted_outcome: "The prompt builder refuses one option, a letter that is left out and an option that is not a text, each in a test of the module."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-29T15:51:19Z
+    thoughts: "Written into design.md as an assumption for the plan gate."
+    leads_to: none
+    observed: null
+  - id: p3
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: c4
+    replaces: null
+    asked: 2026-11-29T15:51:19Z
+    question: "Does the role read the prompt of a run?"
+    options:
+      a: "No. The role reads the question and the slot."
+      b: "Yes. The role puts input.prompt into its prompt."
+    recommended: a
+    reason: "No role of the research module reads input.prompt, and the spec start-prompt asks only that the kernel passes the text. The script passes no prompt. Design assumption A3."
+    predicted_outcome: "No test of the module names input.prompt."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-29T15:51:19Z
+    thoughts: "Written into design.md as an assumption for the plan gate."
+    leads_to: none
+    observed: null
+  - id: p4
+    phase: propose
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: q5
+    replaces: null
+    asked: 2026-11-29T15:51:19Z
+    question: "What are the step and the effort of the model?"
+    options:
+      a: "The step and its function are named decide. The model claude-sonnet-5-5 is one constant, at the effort high."
+    recommended: a
+    reason: "The owner picked the model (q5). The research module sets the effort high (modules/research/src/research/__init__.py). Design assumption A4."
+    predicted_outcome: "The topology holds the step decide, and the module names the model in one constant."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-29T15:51:19Z
+    thoughts: "Written into design.md as an assumption for the plan gate."
+    leads_to: none
+    observed: null
+  - id: p5
+    phase: propose
+    scope: product
+    kind: choice
+    status: settled
+    opened_by: c7
+    replaces: null
+    asked: 2026-11-29T15:51:19Z
+    question: "Which ledger entries does the question set take?"
+    options:
+      a: "Each entry of kind question that the owner answered with one of its own letters, with at least two options and the status settled, from every ledger under openspec/changes/, the ledger of this change included. The set keeps the scope of each entry."
+      b: "Every answer of the owner with any choice, as the explore counted."
+    recommended: a
+    reason: "A count of the ledgers by a script in propose: the three archived ledgers hold 43 answers of the owner, 36 of them a letter on a question with two or more options, 33 of those settled. Two answers are other, and six questions offer one option, so neither can be a letter to predict. The nine questions of this explore add nine entries, which gives 42. The explore counted 42 with another rule, and ADR 0014 holds that number. Design assumption A5 and the finding on the numbers."
+    predicted_outcome: "The test of the set pins 42 entries: 7, 17, 9 and 9 by ledger."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-29T15:51:19Z
+    thoughts: "Written into design.md as an assumption for the plan gate."
+    leads_to: none
+    observed: null
+  - id: p6
+    phase: propose
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: q3
+    replaces: null
+    asked: 2026-11-29T15:51:19Z
+    question: "What are the files and the commands of the script?"
+    options:
+      a: "eval/choice.py with the commands run and records, tests in eval/test_choice.py, the set in eval/choice/questions.json, the store .loom/choice, and the shared file cmd/loom/testdata/choice-records.json. One import for each run."
+    recommended: a
+    reason: "eval/loom_arm.py builds loom into a home of its own, runs loom start and loom serve --drain, and reads the store read-only. loom feedback import takes one run. scripts/test.sh runs only the test files at the top of eval/. Design assumptions A6, A7 and A9."
+    predicted_outcome: "eval/ gains choice.py, test_choice.py and the folder choice, and cmd/loom/testdata gains one file."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-29T15:51:19Z
+    thoughts: "Written into design.md as an assumption for the plan gate."
+    leads_to: none
+    observed: null
+  - id: p7
+    phase: propose
+    scope: product
+    kind: choice
+    status: settled
+    opened_by: c7
+    replaces: null
+    asked: 2026-11-29T15:51:19Z
+    question: "Does the score show how often one letter is the answer?"
+    options:
+      a: "Yes. The score names the most common letter of the owner and its count."
+      b: "No. The score prints only the matches."
+    recommended: a
+    reason: "The letter of the owner is a in 32 of the 42 entries, by the count of p5, because the recommended option is often the first. A model that always answers a matches 32 of 42, and a reader of the score has to see that. The order of the options stays a rule of recall-experiment (c7). Design assumption A8."
+    predicted_outcome: "A test of the script shows the line with the most common letter."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-29T15:51:19Z
+    thoughts: "Written into design.md as an assumption for the plan gate."
+    leads_to: none
+    observed: null
+  - id: p8
+    phase: propose
+    scope: flow
+    kind: choice
+    status: settled
+    opened_by: q9
+    replaces: null
+    asked: 2026-11-29T15:51:19Z
+    question: "Which docs does the change edit, and how are the ledgers converted?"
+    options:
+      a: "The roadmap, the feedback architecture note, the README, the scope table of docs/commits.md and two lines of AGENTS.md. The builder converts the ledgers with a YAML parser of its own machine, outside the code of the repo."
+    recommended: a
+    reason: "AGENTS.md names each eval script that needs the owner's word, and each folder of Python tests. docs/commits.md has one scope for each module. The eval scripts import only the standard library (docs/principles.md, rule 10). Design assumptions A11 and A12."
+    predicted_outcome: "AGENTS.md names eval/choice.py among the eval scripts, and no file under eval/ imports yaml."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-29T15:51:19Z
+    thoughts: "Written into design.md as an assumption for the plan gate."
+    leads_to: none
+    observed: null
+  - id: p9
+    phase: propose
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: c7
+    replaces: null
+    asked: 2026-11-29T15:54:33Z
+    question: "In which order does a run see the options of a question?"
+    options:
+      a: "In an order that only the id of the question fixes, the same in every pass. The script translates each letter back, and a record holds the letter as its run saw it."
+      b: "In the order of the ledger, with the rule on the order left to recall-experiment, as c7 said."
+    recommended: a
+    reason: "A recount in propose found that the owner's letter is a in 32 of the 42 entries of the set, because the agent lists its recommendation first. A run that always answers a would match 32 of 42. The owner decided that this change holds the score, to develop recall against it (q3), and a score that the first place explains is no guide. This changes one sentence of c7. The rest of c7 stands."
+    predicted_outcome: "The tests of the script show the same order for an entry in every pass, a match for a translated letter, and a correction with the letter that the run saw."
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-11-29T15:54:33Z
+    thoughts: "The parent session made this choice after the fork reported the count. The plan gate shows it as assumption A13."
+    leads_to: none
+    observed: null

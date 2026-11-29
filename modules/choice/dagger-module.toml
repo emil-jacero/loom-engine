@@ -1,0 +1,5 @@
+name = "choice"
+
+[entrypoint]
+kind = "dang"
+source = "./sdk/entrypoint"

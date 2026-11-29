@@ -1,0 +1,49 @@
+{
+ "which": "self",
+ "mode": "one",
+ "steps": 1,
+ "last_reply": "(no reply)",
+ "seen": [
+  {
+   "before": true,
+   "has_pending": true
+  },
+  {
+   "step": 1,
+   "has_pending": true,
+   "messages": [
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Pick one option: a) red b) blue."
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "tool_call",
+       "tool": "answer",
+       "arguments": "{\"choice\": \"B\", \"reason\": \"Blue fits.\"}",
+       "call_id": "toolu_0"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "tool_result",
+       "call_id": "toolu_0",
+       "errored": false,
+       "text": "{\"tool_ran\": true, \"choice\": \"b\", \"reason\": \"Blue fits.\"}"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

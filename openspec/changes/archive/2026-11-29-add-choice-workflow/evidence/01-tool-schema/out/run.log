@@ -1,0 +1,643 @@
+
+===== none-one: which=none mode=one
+ANTHROPIC_BASE_URL=http://172.17.0.1:34289 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0; the fake server got 1 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['ListSkills', 'ReadSkill', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+probe output:
+{
+ "which": "none",
+ "mode": "one",
+ "steps": 1,
+ "last_reply": "I pick b, because blue fits.",
+ "seen": [
+  {
+   "before": true,
+   "has_pending": true
+  },
+  {
+   "step": 1,
+   "has_pending": false,
+   "messages": [
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Pick one option: a) red b) blue."
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "text",
+       "text": "I pick b, because blue fits."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
+
+===== self-one: which=self mode=one
+ANTHROPIC_BASE_URL=http://172.17.0.1:35515 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0; the fake server got 1 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['answer', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+  tool as sent: {"input_schema": {"properties": {"choice": {"description": "\nThe letter of an option.\n", "enum": ["A", "B", "C", "D"], "type": "string"}, "reason": {"type": "string"}}, "required": ["choice", "reason"], "type": "object", "additionalProperties": false}, "name": "answer", "eager_input_streaming": true, "description": "Give your answer: the letter of the option you pick, and why."}
+probe output:
+{
+ "which": "self",
+ "mode": "one",
+ "steps": 1,
+ "last_reply": "(no reply)",
+ "seen": [
+  {
+   "before": true,
+   "has_pending": true
+  },
+  {
+   "step": 1,
+   "has_pending": true,
+   "messages": [
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Pick one option: a) red b) blue."
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "tool_call",
+       "tool": "answer",
+       "arguments": "{\"choice\": \"B\", \"reason\": \"Blue fits.\"}",
+       "call_id": "toolu_0"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "tool_result",
+       "call_id": "toolu_0",
+       "errored": false,
+       "text": "{\"tool_ran\": true, \"choice\": \"b\", \"reason\": \"Blue fits.\"}"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
+
+===== self-loop: which=self mode=loop
+ANTHROPIC_BASE_URL=http://172.17.0.1:40479 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0; the fake server got 2 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['answer', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+  tool as sent: {"input_schema": {"properties": {"choice": {"description": "\nThe letter of an option.\n", "enum": ["A", "B", "C", "D"], "type": "string"}, "reason": {"type": "string"}}, "required": ["choice", "reason"], "type": "object", "additionalProperties": false}, "name": "answer", "eager_input_streaming": true, "description": "Give your answer: the letter of the option you pick, and why."}
+- request 1: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['answer', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=3
+  tool as sent: {"input_schema": {"properties": {"choice": {"description": "\nThe letter of an option.\n", "enum": ["A", "B", "C", "D"], "type": "string"}, "reason": {"type": "string"}}, "required": ["choice", "reason"], "type": "object", "additionalProperties": false}, "name": "answer", "eager_input_streaming": true, "description": "Give your answer: the letter of the option you pick, and why."}
+probe output:
+{
+ "which": "self",
+ "mode": "loop",
+ "steps": 2,
+ "last_reply": "Done.",
+ "seen": [
+  {
+   "before": true,
+   "has_pending": true
+  },
+  {
+   "step": 1,
+   "has_pending": true,
+   "messages": [
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Pick one option: a) red b) blue."
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "tool_call",
+       "tool": "answer",
+       "arguments": "{\"choice\": \"B\", \"reason\": \"Blue fits.\"}",
+       "call_id": "toolu_0"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "tool_result",
+       "call_id": "toolu_0",
+       "errored": false,
+       "text": "{\"tool_ran\": true, \"choice\": \"b\", \"reason\": \"Blue fits.\"}"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "step": 2,
+   "has_pending": false,
+   "messages": [
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Pick one option: a) red b) blue."
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "tool_call",
+       "tool": "answer",
+       "arguments": "{\"choice\": \"B\", \"reason\": \"Blue fits.\"}",
+       "call_id": "toolu_0"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "tool_result",
+       "call_id": "toolu_0",
+       "errored": false,
+       "text": "{\"tool_ran\": true, \"choice\": \"b\", \"reason\": \"Blue fits.\"}"
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Done."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
+
+===== selftext-one: which=selftext mode=one
+ANTHROPIC_BASE_URL=http://172.17.0.1:41695 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0; the fake server got 1 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['answerText', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+  tool as sent: {"input_schema": {"properties": {"choice": {"type": "string"}, "reason": {"type": "string"}}, "required": ["choice", "reason"], "type": "object", "additionalProperties": false}, "name": "answerText", "eager_input_streaming": true, "description": "Give your answer: the letter of the option you pick, as a text, and why."}
+probe output:
+{
+ "which": "selftext",
+ "mode": "one",
+ "steps": 1,
+ "last_reply": "(no reply)",
+ "seen": [
+  {
+   "before": true,
+   "has_pending": true
+  },
+  {
+   "step": 1,
+   "has_pending": true,
+   "messages": [
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Pick one option: a) red b) blue."
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "tool_call",
+       "tool": "answerText",
+       "arguments": "{\"choice\": \"b\", \"reason\": \"Blue fits.\"}",
+       "call_id": "toolu_0"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "tool_result",
+       "call_id": "toolu_0",
+       "errored": false,
+       "text": "{\"tool_ran\": true, \"choice\": \"b\", \"reason\": \"Blue fits.\"}"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
+
+===== desk-one: which=desk mode=one
+ANTHROPIC_BASE_URL=http://172.17.0.1:44269 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0; the fake server got 1 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['answer', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+  tool as sent: {"input_schema": {"properties": {"choice": {"description": "\nThe letter of an option.\n", "enum": ["A", "B", "C", "D"], "type": "string"}, "reason": {"type": "string"}}, "required": ["choice", "reason"], "type": "object", "additionalProperties": false}, "name": "answer", "eager_input_streaming": true, "description": "Give your answer: the letter of the option you pick, and why."}
+probe output:
+{
+ "which": "desk",
+ "mode": "one",
+ "steps": 1,
+ "last_reply": "(no reply)",
+ "seen": [
+  {
+   "before": true,
+   "has_pending": true
+  },
+  {
+   "step": 1,
+   "has_pending": true,
+   "messages": [
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Pick one option: a) red b) blue."
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "tool_call",
+       "tool": "answer",
+       "arguments": "{\"choice\": \"b\", \"reason\": \"Blue fits.\"}",
+       "call_id": "toolu_0"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "tool_result",
+       "call_id": "toolu_0",
+       "errored": true,
+       "text": "set call inputs: convert arg \"choice\": invalid enum member \"b\" for DeskLetter [traceparent:f0a864484bdb5f0e4495d29b0fc46783-fe83e5c45139e4a0]\n\n== FAILURES ==\nSelected span fe83e5c45139e4a0: set call inputs: convert arg \"choice\": invalid enum member \"b\" for DeskLetter\nNo recorded error origins. Failed spans below are navigation, not proven causes.\nFailed checks/tests (not necessarily causes):\n\n\u2718 desk:Desk.answer(choice: b, reason: \"Blue fits.\"): String! 0.0s ERROR\n! set call inputs: convert arg \"choice\": invalid enum member \"b\" for DeskLetter\n"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
+
+===== self-lower-value: which=self mode=one
+ANTHROPIC_BASE_URL=http://172.17.0.1:44891 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0; the fake server got 1 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['answer', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+  tool as sent: {"input_schema": {"properties": {"choice": {"description": "\nThe letter of an option.\n", "enum": ["A", "B", "C", "D"], "type": "string"}, "reason": {"type": "string"}}, "required": ["choice", "reason"], "type": "object", "additionalProperties": false}, "name": "answer", "eager_input_streaming": true, "description": "Give your answer: the letter of the option you pick, and why."}
+probe output:
+{
+ "which": "self",
+ "mode": "one",
+ "steps": 1,
+ "last_reply": "(no reply)",
+ "seen": [
+  {
+   "before": true,
+   "has_pending": true
+  },
+  {
+   "step": 1,
+   "has_pending": true,
+   "messages": [
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Pick one option: a) red b) blue."
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "tool_call",
+       "tool": "answer",
+       "arguments": "{\"choice\": \"b\", \"reason\": \"Blue fits.\"}",
+       "call_id": "toolu_0"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "tool_result",
+       "call_id": "toolu_0",
+       "errored": true,
+       "text": "set call inputs: convert arg \"choice\": invalid enum member \"b\" for ProtoLetter [traceparent:376dd5caa33b094aeaa1275caa4063c1-decb8ec18abafe04]\n\n== FAILURES ==\nSelected span decb8ec18abafe04: set call inputs: convert arg \"choice\": invalid enum member \"b\" for ProtoLetter\nNo recorded error origins. Failed spans below are navigation, not proven causes.\nFailed checks/tests (not necessarily causes):\n\n\u2718 proto:Proto.answer(choice: b, reason: \"Blue fits.\"): String! 0.0s ERROR\n! set call inputs: convert arg \"choice\": invalid enum member \"b\" for ProtoLetter\n"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
+
+===== self-retry: which=self mode=retry
+ANTHROPIC_BASE_URL=http://172.17.0.1:41721 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0; the fake server got 2 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['answer', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+  tool as sent: {"input_schema": {"properties": {"choice": {"description": "\nThe letter of an option.\n", "enum": ["A", "B", "C", "D"], "type": "string"}, "reason": {"type": "string"}}, "required": ["choice", "reason"], "type": "object", "additionalProperties": false}, "name": "answer", "eager_input_streaming": true, "description": "Give your answer: the letter of the option you pick, and why."}
+- request 1: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['answer', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=3
+  tool as sent: {"input_schema": {"properties": {"choice": {"description": "\nThe letter of an option.\n", "enum": ["A", "B", "C", "D"], "type": "string"}, "reason": {"type": "string"}}, "required": ["choice", "reason"], "type": "object", "additionalProperties": false}, "name": "answer", "eager_input_streaming": true, "description": "Give your answer: the letter of the option you pick, and why."}
+probe output:
+{
+ "which": "self",
+ "mode": "retry",
+ "steps": 2,
+ "last_reply": "(no reply)",
+ "seen": [
+  {
+   "before": true,
+   "has_pending": true
+  },
+  {
+   "step": 1,
+   "has_pending": true,
+   "messages": [
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Pick one option: a) red b) blue."
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "tool_call",
+       "tool": "answer",
+       "arguments": "{\"choice\": \"e\", \"reason\": \"No such letter.\"}",
+       "call_id": "toolu_0"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "tool_result",
+       "call_id": "toolu_0",
+       "errored": true,
+       "text": "set call inputs: convert arg \"choice\": invalid enum member \"e\" for ProtoLetter [traceparent:79ad238aa8e340ffa8c13e0088184872-37f94ebded3ed22a]\n\n== FAILURES ==\nSelected span 37f94ebded3ed22a: set call inputs: convert arg \"choice\": invalid enum member \"e\" for ProtoLetter\nNo recorded error origins. Failed spans below are navigation, not proven causes.\nFailed checks/tests (not necessarily causes):\n\n\u2718 proto:Proto.answer(choice: e, reason: \"No such letter.\"): String! 0.0s ERROR\n! set call inputs: convert arg \"choice\": invalid enum member \"e\" for ProtoLetter\n"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "step": 2,
+   "has_pending": true,
+   "messages": [
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Pick one option: a) red b) blue."
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "tool_call",
+       "tool": "answer",
+       "arguments": "{\"choice\": \"e\", \"reason\": \"No such letter.\"}",
+       "call_id": "toolu_0"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "tool_result",
+       "call_id": "toolu_0",
+       "errored": true,
+       "text": "set call inputs: convert arg \"choice\": invalid enum member \"e\" for ProtoLetter [traceparent:79ad238aa8e340ffa8c13e0088184872-37f94ebded3ed22a]\n\n== FAILURES ==\nSelected span 37f94ebded3ed22a: set call inputs: convert arg \"choice\": invalid enum member \"e\" for ProtoLetter\nNo recorded error origins. Failed spans below are navigation, not proven causes.\nFailed checks/tests (not necessarily causes):\n\n\u2718 proto:Proto.answer(choice: e, reason: \"No such letter.\"): String! 0.0s ERROR\n! set call inputs: convert arg \"choice\": invalid enum member \"e\" for ProtoLetter\n"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Your reply did not pass the check. Call answer again."
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "tool_call",
+       "tool": "answer",
+       "arguments": "{\"choice\": \"B\", \"reason\": \"Blue fits.\"}",
+       "call_id": "toolu_1"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "tool_result",
+       "call_id": "toolu_1",
+       "errored": false,
+       "text": "{\"tool_ran\": true, \"choice\": \"b\", \"reason\": \"Blue fits.\"}"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
+
+===== self-text-reply: which=self mode=loop
+ANTHROPIC_BASE_URL=http://172.17.0.1:46129 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0; the fake server got 1 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['answer', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+  tool as sent: {"input_schema": {"properties": {"choice": {"description": "\nThe letter of an option.\n", "enum": ["A", "B", "C", "D"], "type": "string"}, "reason": {"type": "string"}}, "required": ["choice", "reason"], "type": "object", "additionalProperties": false}, "name": "answer", "eager_input_streaming": true, "description": "Give your answer: the letter of the option you pick, and why."}
+probe output:
+{
+ "which": "self",
+ "mode": "loop",
+ "steps": 1,
+ "last_reply": "I pick b, because blue fits.",
+ "seen": [
+  {
+   "before": true,
+   "has_pending": true
+  },
+  {
+   "step": 1,
+   "has_pending": false,
+   "messages": [
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Pick one option: a) red b) blue."
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "text",
+       "text": "I pick b, because blue fits."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
+
+===== self-bad-enum: which=self mode=loop
+ANTHROPIC_BASE_URL=http://172.17.0.1:35985 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0; the fake server got 2 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['answer', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+  tool as sent: {"input_schema": {"properties": {"choice": {"description": "\nThe letter of an option.\n", "enum": ["A", "B", "C", "D"], "type": "string"}, "reason": {"type": "string"}}, "required": ["choice", "reason"], "type": "object", "additionalProperties": false}, "name": "answer", "eager_input_streaming": true, "description": "Give your answer: the letter of the option you pick, and why."}
+- request 1: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['answer', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=3
+  tool as sent: {"input_schema": {"properties": {"choice": {"description": "\nThe letter of an option.\n", "enum": ["A", "B", "C", "D"], "type": "string"}, "reason": {"type": "string"}}, "required": ["choice", "reason"], "type": "object", "additionalProperties": false}, "name": "answer", "eager_input_streaming": true, "description": "Give your answer: the letter of the option you pick, and why."}
+probe output:
+{
+ "which": "self",
+ "mode": "loop",
+ "steps": 2,
+ "last_reply": "Done.",
+ "seen": [
+  {
+   "before": true,
+   "has_pending": true
+  },
+  {
+   "step": 1,
+   "has_pending": true,
+   "messages": [
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Pick one option: a) red b) blue."
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "tool_call",
+       "tool": "answer",
+       "arguments": "{\"choice\": \"e\", \"reason\": \"No such letter.\"}",
+       "call_id": "toolu_0"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "tool_result",
+       "call_id": "toolu_0",
+       "errored": true,
+       "text": "set call inputs: convert arg \"choice\": invalid enum member \"e\" for ProtoLetter [traceparent:1a6fec933b8ec824bf79eed76392af79-598a843340fc3e0d]\n\n== FAILURES ==\nSelected span 598a843340fc3e0d: set call inputs: convert arg \"choice\": invalid enum member \"e\" for ProtoLetter\nNo recorded error origins. Failed spans below are navigation, not proven causes.\nFailed checks/tests (not necessarily causes):\n\n\u2718 proto:Proto.answer(choice: e, reason: \"No such letter.\"): String! 0.0s ERROR\n! set call inputs: convert arg \"choice\": invalid enum member \"e\" for ProtoLetter\n"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "step": 2,
+   "has_pending": false,
+   "messages": [
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Pick one option: a) red b) blue."
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "tool_call",
+       "tool": "answer",
+       "arguments": "{\"choice\": \"e\", \"reason\": \"No such letter.\"}",
+       "call_id": "toolu_0"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "tool_result",
+       "call_id": "toolu_0",
+       "errored": true,
+       "text": "set call inputs: convert arg \"choice\": invalid enum member \"e\" for ProtoLetter [traceparent:1a6fec933b8ec824bf79eed76392af79-598a843340fc3e0d]\n\n== FAILURES ==\nSelected span 598a843340fc3e0d: set call inputs: convert arg \"choice\": invalid enum member \"e\" for ProtoLetter\nNo recorded error origins. Failed spans below are navigation, not proven causes.\nFailed checks/tests (not necessarily causes):\n\n\u2718 proto:Proto.answer(choice: e, reason: \"No such letter.\"): String! 0.0s ERROR\n! set call inputs: convert arg \"choice\": invalid enum member \"e\" for ProtoLetter\n"
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Done."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
