@@ -1,0 +1,49 @@
+{
+ "which": "self",
+ "mode": "one",
+ "steps": 1,
+ "last_reply": "(no reply)",
+ "seen": [
+  {
+   "before": true,
+   "has_pending": true
+  },
+  {
+   "step": 1,
+   "has_pending": true,
+   "messages": [
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Pick one option: a) red b) blue."
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "tool_call",
+       "tool": "answer",
+       "arguments": "{\"choice\": \"b\", \"reason\": \"Blue fits.\"}",
+       "call_id": "toolu_0"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "tool_result",
+       "call_id": "toolu_0",
+       "errored": true,
+       "text": "set call inputs: convert arg \"choice\": invalid enum member \"b\" for ProtoLetter [traceparent:376dd5caa33b094aeaa1275caa4063c1-decb8ec18abafe04]\n\n== FAILURES ==\nSelected span decb8ec18abafe04: set call inputs: convert arg \"choice\": invalid enum member \"b\" for ProtoLetter\nNo recorded error origins. Failed spans below are navigation, not proven causes.\nFailed checks/tests (not necessarily causes):\n\n\u2718 proto:Proto.answer(choice: b, reason: \"Blue fits.\"): String! 0.0s ERROR\n! set call inputs: convert arg \"choice\": invalid enum member \"b\" for ProtoLetter\n"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

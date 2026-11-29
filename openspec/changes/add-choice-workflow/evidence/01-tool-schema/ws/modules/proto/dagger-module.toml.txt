@@ -1,0 +1,5 @@
+name = "proto"
+
+[entrypoint]
+kind = "dang"
+source = "./sdk/entrypoint"

@@ -130,6 +130,18 @@ A run that gave another letter than the owner, on a question with no words of th
 - **WHEN** a run of the pass gave no answer
 - **THEN** the run gets no record
 
+### Requirement: A second call stores only the records that are new
+
+The script SHALL store the records of a run of a pass once. A later `records` call on the same pass SHALL store nothing for a run whose records it stored before, and it SHALL store the records of each other run that has records now.
+
+#### Scenario: A run that is stored is left out
+- **WHEN** the script picks the runs to store for a pass, and the records of one of its runs were stored by an earlier call
+- **THEN** that run is not picked, and the other runs with records are
+
+#### Scenario: A miss that got words since is stored
+- **WHEN** a run was a miss on an entry with no words of the owner, the owner added words to the entry, and the script picks the runs to store again
+- **THEN** that run is picked, with a correction that holds those words as its reason
+
 ### Requirement: The kernel stores the records that the script writes
 
 `loom feedback import` SHALL store the shared file of records, `cmd/loom/testdata/choice-records.json`, on a run whose topology declares the field `choice` as the choice workflow does, and whose step returned `answer.json`.

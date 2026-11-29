@@ -46,7 +46,7 @@ def answer_artifacts(output: dict) -> list[dict]:
     return [{"name": "answer.json", "media_type": "application/json", "content": json.dumps(content), "why": why}]
 
 
-async def decide(bundle: dict, new_chat) -> str:
+async def decide(bundle: dict, new_chat, tools=None) -> str:
     """Return the envelope of the step decide as JSON.
 
     new_chat(model, system, *, effort, max_steps, max_tokens) returns the

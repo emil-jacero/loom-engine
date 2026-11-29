@@ -1,9 +1,10 @@
 """Run with: python3 -m unittest discover -s modules/choice/tests
 
-The step decide asks the model for a choice and a reason, checks the reply,
-sends a failed reply back once, and returns the envelope with answer.json
-(spec choice-workflow of the change add-choice-workflow). The chat is a
-stand-in that gives canned replies, as in modules/research/tests/test_role.py.
+The step decide offers the model the tool answer, takes the arguments of the
+model's call of that tool as the answer, checks the answer, sends a failed
+reply back once, and returns the envelope with answer.json (spec
+choice-workflow of the change add-choice-workflow). The chat is a stand-in
+whose model gives canned tool calls (design V1 of the change).
 """
 
 import copy
@@ -41,33 +42,87 @@ def bundle_with(options):
     return bundle
 
 
-def reply(choice, reason=REASON):
-    return json.dumps({"choice": choice, "reason": reason})
+class Module:
+    """A stand-in for the module's client for itself: the object whose functions the model may call (design V1)."""
+
+    functions = ("workflow", "decide", "answer")
+
+
+MODULE = Module()
+
+# What the model says in a reply with no tool call. It holds no JSON object.
+PLAIN_TEXT = "I pick the first option, because it is the simplest one."
+
+# A reply of the model with no tool call.
+NO_CALL = []
+
+
+def answer(choice, reason=REASON):
+    """A reply of the model with one call of the tool answer."""
+    return [("answer", {"choice": choice, "reason": reason})]
 
 
 class FakeChat:
-    """Gives its replies in order, and None once they are used up.
+    """A stand-in for chat.Chat, with a model that gives canned replies.
 
-    It keeps the model and the settings it was made with, and records each
-    prompt and each reply as the messages of its conversation.
+    A reply is the tool calls of one model call, as pairs (name, arguments).
+    An empty list is a reply of text with no tool call. Once the replies are
+    used up, the budget ran out: the chat gives None, and stopped says why.
+
+    asked holds the text that went to the model with each model call, so its
+    length is the number of model calls. offered holds the functions of the
+    tool object that the model may call. messages holds the conversation as
+    Dagger keeps it: Dagger runs a tool itself, so a tool result follows each
+    tool call (evidence/01-tool-schema of the change).
     """
 
-    def __init__(self, replies, model, system, settings):
-        self.replies, self.model, self.system, self.settings = list(replies), model, system, settings
-        self.prompts, self.messages = [], []
-        self.stopped = "the cap on model calls was reached"
+    def __init__(self, replies, model, system, *, effort, max_steps, max_tokens, tools=None, hide=(), tool_names=(), wrap_up="", reserve=0):
+        self.replies, self.model, self.system, self.effort = [list(r) for r in replies], model, system, effort
+        self.offered = [name for name in getattr(tools, "functions", ()) if name not in hide]
+        self.tool_names = list(tool_names)
+        self.asked, self.messages = [], []
+        self.stopped = ""
+
+    def _ask(self, text):
+        """Make one model call with text. Return the tool calls of its reply, or None when the budget ran out."""
+        self.asked.append(text)
+        if not self.replies:
+            self.stopped = "the cap on model calls was reached"
+            return None
+        calls = self.replies.pop(0)
+        if not calls:
+            self.messages.append({"role": "assistant", "content": [{"kind": "text", "text": PLAIN_TEXT}]})
+            return []
+        first = sum(len(m["content"]) for m in self.messages)
+        ids = [f"toolu_{first + n}" for n in range(len(calls))]
+        self.messages.append({
+            "role": "assistant",
+            "content": [{"kind": "tool_call", "tool": name, "arguments": dict(arguments), "call_id": i} for i, (name, arguments) in zip(ids, calls)],
+        })
+        self.messages.append({"role": "user", "content": [{"kind": "tool_result", "call_id": i, "errored": False, "text": ""} for i in ids]})
+        return [(name, dict(arguments)) for name, arguments in calls]
+
+    def _prompt(self, prompt):
+        self.messages.append({"role": "user", "content": [{"kind": "text", "text": prompt}]})
+
+    async def call(self, prompt):
+        """As chat.Chat.call (design V1): one model call, and the tool calls of its reply."""
+        self._prompt(prompt)
+        return self._ask(prompt)
 
     async def send(self, prompt):
-        self.prompts.append(prompt)
-        self.messages.append({"role": "user", "content": [{"kind": "text", "text": prompt}]})
-        if not self.replies:
-            return None
-        text = self.replies.pop(0)
-        self.messages.append({"role": "assistant", "content": [{"kind": "text", "text": text}]})
-        return text
+        """As chat.Chat.send: the model is called until a reply holds no tool call, and the text of that reply comes back.
+
+        An answer through the tool costs a second model call here, which only hands the tool result back.
+        """
+        self._prompt(prompt)
+        calls = self._ask(prompt)
+        while calls:
+            calls = self._ask("")  # only the tool results go to the model
+        return None if calls is None else PLAIN_TEXT
 
     async def conversation(self, name=""):
-        record = {"model": self.model, "system": self.system, "tools": [], "messages": list(self.messages), "usage": {}}
+        record = {"model": self.model, "system": self.system, "tools": list(self.tool_names), "messages": list(self.messages), "usage": {}}
         return {"name": name, **record} if name else record
 
 
@@ -78,7 +133,7 @@ class Chats:
         self.replies, self.made = replies, []
 
     def __call__(self, model, system, **settings):
-        chat = FakeChat(self.replies, model, system, settings)
+        chat = FakeChat(self.replies, model, system, **settings)
         self.made.append(chat)
         return chat
 
@@ -89,9 +144,15 @@ class Chats:
 
 
 async def run(options, *replies):
+    """Run the step decide on a question with these options, with a model that gives these replies."""
     chats = Chats(*replies)
-    envelope = json.loads(await step.decide(bundle_with(options), chats))
+    envelope = json.loads(await step.decide(bundle_with(options), chats, MODULE))
     return envelope, chats
+
+
+def output(envelope):
+    """Return the output of the envelope, or an empty object for a step that gave none."""
+    return envelope["output"] or {}
 
 
 def names_letter(message, letter):
@@ -105,31 +166,52 @@ def answer_json(envelope):
     return found[0]
 
 
-class TheReplyIsCheckedBeforeItCounts(unittest.IsolatedAsyncioTestCase):
-    # Scenario: A reply with an offered letter passes.
-    # Done when: the role ends as done with an offered letter.
-    async def test_a_reply_with_an_offered_letter_ends_the_step_as_done(self):
-        envelope, chats = await run(THREE, reply("b"))
-        self.assertEqual(envelope["outcome"], "done")
-        self.assertEqual(envelope["error"], "")
-        self.assertEqual(len(chats.chat.prompts), 1)
+class StepCase(unittest.IsolatedAsyncioTestCase):
+    def second_request(self, chats):
+        """Return the text of the second model call, of a step that asked the model twice."""
+        asked = chats.chat.asked
+        self.assertEqual(len(asked), 2, f"the model was asked {len(asked)} times, not twice")
+        return asked[1]
+
+
+class TheModelAnswersThroughATool(StepCase):
+    # Scenario: The role offers the tool answer.
+    # Done when: the role offers the tool answer.
+    async def test_the_conversation_offers_the_module_without_workflow_and_decide(self):
+        _, chats = await run(THREE, answer("b"))
+        self.assertEqual(chats.chat.offered, ["answer"])
+
+    async def test_the_record_of_the_conversation_names_the_tool_answer(self):
+        envelope, _ = await run(THREE, answer("b"))
+        self.assertEqual([c["tools"] for c in envelope["conversations"]], [["answer"]])
+
+    # Scenario: One model call is enough.
+    # Done when: the role ends as done after one model call with an offered letter.
+    async def test_one_model_call_is_enough(self):
+        envelope, chats = await run(THREE, answer("b"))
+        self.assertEqual((len(chats.chat.asked), envelope["outcome"]), (1, "done"))
+
+
+class TheAnswerIsCheckedBeforeItCounts(StepCase):
+    # Scenario: An answer with an offered letter passes.
+    async def test_an_answer_with_an_offered_letter_ends_the_step_as_done(self):
+        envelope, _ = await run(THREE, answer("b"))
+        self.assertEqual((envelope["outcome"], envelope["error"]), ("done", ""))
 
     async def test_the_output_holds_the_choice_and_the_reason(self):
-        envelope, _ = await run(THREE, reply("b"))
-        self.assertEqual(envelope["output"]["choice"], "b")
-        self.assertEqual(envelope["output"]["reason"], REASON)
+        envelope, _ = await run(THREE, answer("b"))
+        self.assertEqual((output(envelope).get("choice"), output(envelope).get("reason")), ("b", REASON))
 
     # Scenario: A letter that was not offered goes back once.
     # Done when: the role asks the model twice after a letter that was not offered.
     async def test_a_letter_that_was_not_offered_goes_back_once(self):
-        envelope, chats = await run(TWO, reply("e"), reply("b"))
-        self.assertEqual(len(chats.chat.prompts), 2)
-        self.assertEqual(envelope["outcome"], "done")
-        self.assertEqual(envelope["output"]["choice"], "b")
+        envelope, chats = await run(TWO, answer("e"), answer("b"))
+        self.assertEqual(len(chats.chat.asked), 2)
+        self.assertEqual((envelope["outcome"], output(envelope).get("choice")), ("done", "b"))
 
     async def test_the_second_request_names_the_offered_letters(self):
-        _, chats = await run(TWO, reply("e"), reply("b"))
-        second = chats.chat.prompts[1]
+        _, chats = await run(TWO, answer("e"), answer("b"))
+        second = self.second_request(chats)
         # The letter a is also an English word, so only b shows that the
         # offered letters are named; c and d are not offered.
         self.assertTrue(names_letter(second, "b"), f"the second request names no letter b:\n{second}")
@@ -139,56 +221,78 @@ class TheReplyIsCheckedBeforeItCounts(unittest.IsolatedAsyncioTestCase):
 
     # A letter of the four that the question does not offer fails too.
     async def test_a_letter_outside_the_options_of_the_question_goes_back(self):
-        envelope, chats = await run(TWO, reply("c"), reply("a"))
-        self.assertEqual(len(chats.chat.prompts), 2)
-        self.assertEqual((envelope["outcome"], envelope["output"]["choice"]), ("done", "a"))
+        envelope, chats = await run(TWO, answer("c"), answer("a"))
+        self.assertEqual(len(chats.chat.asked), 2)
+        self.assertEqual((envelope["outcome"], output(envelope).get("choice")), ("done", "a"))
 
-    # Scenario: A reply with no reason is refused.
-    async def test_a_reply_with_an_empty_reason_goes_back_with_the_reason_named(self):
-        envelope, chats = await run(THREE, reply("a", ""), reply("a"))
-        self.assertEqual(len(chats.chat.prompts), 2)
-        self.assertIn("reason", chats.chat.prompts[1])
-        self.assertEqual((envelope["outcome"], envelope["output"]["reason"]), ("done", REASON))
+    # Scenario: An answer with no reason is refused.
+    async def test_an_answer_with_an_empty_reason_goes_back_with_the_reason_named(self):
+        envelope, chats = await run(THREE, answer("a", ""), answer("a"))
+        self.assertIn("reason", self.second_request(chats))
+        self.assertEqual((envelope["outcome"], output(envelope).get("reason")), ("done", REASON))
 
     async def test_a_reason_of_only_spaces_is_refused(self):
-        envelope, _ = await run(THREE, reply("a", "   "), reply("a", "  "))
+        envelope, _ = await run(THREE, answer("a", "   "), answer("a", "  "))
         self.assertEqual(envelope["outcome"], "invalid")
         self.assertIn("reason", envelope["error"])
+
+    # Scenario: A reply with no call of the tool goes back once.
+    # Done when: the role asks the model twice after a reply with no call of the tool.
+    async def test_a_reply_with_no_call_of_the_tool_goes_back_once(self):
+        envelope, chats = await run(TWO, NO_CALL, answer("b"))
+        self.assertEqual(len(chats.chat.asked), 2)
+        self.assertEqual((envelope["outcome"], output(envelope).get("choice")), ("done", "b"))
+
+    async def test_the_second_request_names_the_tool_answer(self):
+        _, chats = await run(TWO, NO_CALL, answer("b"))
+        self.assertRegex(self.second_request(chats), r"\banswer\b")
+
+    # An answer is a call of the tool answer: a call of another tool is none.
+    async def test_a_call_of_another_tool_is_no_answer(self):
+        other = [("listSkills", {"choice": "a", "reason": REASON})]
+        envelope, chats = await run(TWO, other, answer("b"))
+        self.assertEqual(len(chats.chat.asked), 2)
+        self.assertEqual((envelope["outcome"], output(envelope).get("choice")), ("done", "b"))
 
     # Scenario: Two failed replies end the step as invalid.
     # Done when: the role ends as invalid after two failed replies.
     async def test_two_failed_replies_end_the_step_as_invalid(self):
-        envelope, chats = await run(TWO, reply("e"), reply("a", ""), reply("a"))
+        envelope, chats = await run(TWO, answer("e"), answer("a", ""), answer("a"))
         self.assertEqual(envelope["outcome"], "invalid")
-        self.assertEqual(len(chats.chat.prompts), 2)  # the third reply is never asked for
+        self.assertEqual(len(chats.chat.asked), 2)  # the third reply is never asked for
 
     async def test_the_error_of_an_invalid_step_says_what_failed(self):
-        envelope, _ = await run(THREE, reply("a", ""), reply("b", ""))
+        envelope, _ = await run(THREE, answer("a", ""), answer("b", ""))
         self.assertEqual(envelope["outcome"], "invalid")
         self.assertIn("reason", envelope["error"])
 
+    async def test_two_replies_with_no_call_of_the_tool_end_the_step_as_invalid(self):
+        envelope, _ = await run(THREE, NO_CALL, NO_CALL)
+        self.assertEqual(envelope["outcome"], "invalid")
+        self.assertRegex(envelope["error"], r"\banswer\b")
+
     async def test_an_invalid_step_returns_no_artifact(self):
-        envelope, _ = await run(THREE, "no JSON here", reply("e"))
+        envelope, _ = await run(THREE, NO_CALL, answer("e"))
         self.assertEqual(envelope["outcome"], "invalid")
         self.assertEqual(envelope["artifacts"], [])
 
 
-class ARunStoresItsAnswerAsOneItem(unittest.IsolatedAsyncioTestCase):
+class ARunStoresItsAnswerAsOneItem(StepCase):
     # Scenario: The answer is one item with the letter and the reason.
     # Done when: the envelope holds answer.json with one item.
     async def test_answer_json_holds_one_item_with_the_letter_and_the_reason(self):
-        envelope, _ = await run(THREE, reply("b"))
+        envelope, _ = await run(THREE, answer("b"))
         content = json.loads(answer_json(envelope)["content"])
         self.assertEqual(content, {"answers": [{"id": "choice", "choice": "b", "reason": REASON}]})
 
     async def test_answer_json_is_the_only_artifact(self):
-        envelope, _ = await run(THREE, reply("b"))
+        envelope, _ = await run(THREE, answer("b"))
         self.assertEqual([a["name"] for a in envelope["artifacts"]], ["answer.json"])
 
     # Scenario: The artifact has a why.
     # Done when: the envelope holds answer.json with a why.
     async def test_answer_json_has_a_why(self):
-        envelope, _ = await run(THREE, reply("b"))
+        envelope, _ = await run(THREE, answer("b"))
         why = answer_json(envelope).get("why")
         self.assertIsInstance(why, str)
         self.assertTrue(why.strip(), "the why of answer.json is empty")
@@ -196,17 +300,20 @@ class ARunStoresItsAnswerAsOneItem(unittest.IsolatedAsyncioTestCase):
     # Scenario: The envelope holds the conversation.
     # Done when: the envelope holds the conversation.
     async def test_the_envelope_holds_one_conversation_with_the_model_and_its_messages(self):
-        envelope, chats = await run(THREE, reply("b"))
+        envelope, chats = await run(THREE, answer("b"))
+        # The scenario is a step that ends after one reply of the model.
+        self.assertEqual(len(chats.chat.asked), 1, "the step did not end after one reply of the model")
         self.assertEqual(len(envelope["conversations"]), 1)
         conversation = envelope["conversations"][0]
         self.assertEqual(conversation["model"], MODEL)
         self.assertEqual(conversation["messages"], chats.chat.messages)
-        self.assertEqual([m["role"] for m in conversation["messages"]], ["user", "assistant"])
+        # The prompt, the model's call of the tool, and the result of the tool, which Dagger adds.
+        self.assertEqual([m["role"] for m in conversation["messages"]], ["user", "assistant", "user"])
 
     # Design A4: the role asks Sonnet 5.5 at the effort high.
     async def test_the_chat_is_made_for_the_model_at_the_effort_high(self):
-        _, chats = await run(THREE, reply("b"))
-        self.assertEqual((chats.chat.model, chats.chat.settings.get("effort")), (MODEL, EFFORT))
+        _, chats = await run(THREE, answer("b"))
+        self.assertEqual((chats.chat.model, chats.chat.effort), (MODEL, EFFORT))
 
 
 if __name__ == "__main__":

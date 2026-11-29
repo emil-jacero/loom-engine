@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What the workflow `choice` takes and returns, what it declares for feedback and for lessons, and how its role builds its prompt and checks the reply of the model.
+What the workflow `choice` takes and returns, what it declares for feedback and for lessons, and how its role builds its prompt, offers the model a tool for its answer and checks that answer.
 
 ## ADDED Requirements
 
@@ -74,21 +74,37 @@ When the content of the slot `recall` is not a JSON object with a list `lessons`
 - **WHEN** the slot `recall` holds a text that is not JSON
 - **THEN** building the prompt fails, and the error names the slot `recall`
 
-### Requirement: The reply is checked before it counts
+### Requirement: The model answers through a tool with a schema
 
-The role SHALL ask the model for one JSON object with a `choice` and a `reason`. A reply counts only when its `choice` is one of the letters that the question offers, and its `reason` is a text that is not empty. A reply that fails the check SHALL go back to the model once, with what is wrong. A second failure SHALL end the step with the outcome `invalid` and an error that says what failed.
+The role SHALL offer the model one tool, `answer`, and SHALL ask the model to answer with one call of it. The schema of the tool SHALL name two arguments, `choice` and `reason`, both texts and both required. The role SHALL offer the model no other function of the module. A run whose first answer passes the check SHALL cost one model call.
 
-#### Scenario: A reply with an offered letter passes
-- **WHEN** the question offers `a`, `b` and `c`, and the model replies with the choice `b` and a reason
+#### Scenario: The role offers the tool answer
+- **WHEN** the role makes its conversation with the model
+- **THEN** the conversation offers the functions of the module as tools, without `workflow` and `decide`, and its record names the tool `answer`
+
+#### Scenario: One model call is enough
+- **WHEN** the first reply of the model calls `answer` with an offered letter and a reason
+- **THEN** the model is asked once, and the step ends with the outcome `done`
+
+### Requirement: The answer is checked before it counts
+
+An answer is the arguments of the model's call of the tool `answer`. An answer counts only when its `choice` is one of the letters that the question offers, and its `reason` is a text that is not empty. A reply with no call of the tool fails the check. A reply that fails the check SHALL go back to the model once, with what is wrong. A second failure SHALL end the step with the outcome `invalid` and an error that says what failed.
+
+#### Scenario: An answer with an offered letter passes
+- **WHEN** the question offers `a`, `b` and `c`, and the model calls `answer` with the choice `b` and a reason
 - **THEN** the step ends with the outcome `done`, and its output holds the choice `b` and the reason
 
 #### Scenario: A letter that was not offered goes back once
-- **WHEN** the question offers `a` and `b`, the first reply holds the choice `e`, and the second reply holds the choice `b` and a reason
+- **WHEN** the question offers `a` and `b`, the first answer holds the choice `e`, and the second answer holds the choice `b` and a reason
 - **THEN** the model is asked twice, the second request names the offered letters, and the step ends with the outcome `done` and the choice `b`
 
-#### Scenario: A reply with no reason is refused
-- **WHEN** a reply holds the choice `a` and an empty reason
-- **THEN** the reply fails the check, and the error names the reason
+#### Scenario: An answer with no reason is refused
+- **WHEN** an answer holds the choice `a` and an empty reason
+- **THEN** the answer fails the check, and the error names the reason
+
+#### Scenario: A reply with no call of the tool goes back once
+- **WHEN** the first reply of the model is a text with no call of `answer`, and the second reply calls `answer` with an offered letter and a reason
+- **THEN** the model is asked twice, the second request names the tool `answer`, and the step ends with the outcome `done`
 
 #### Scenario: Two failed replies end the step as invalid
 - **WHEN** both replies of the model fail the check
@@ -99,7 +115,7 @@ The role SHALL ask the model for one JSON object with a `choice` and a `reason`.
 A step that ends with the outcome `done` SHALL return one artifact, `answer.json`, with a why. The artifact SHALL be a JSON object with a list `answers` that holds one item: the id `choice`, the `choice` and the `reason`. The envelope of the step SHALL hold the conversation with the model.
 
 #### Scenario: The answer is one item with the letter and the reason
-- **WHEN** a reply with the choice `b` and a reason passes the check
+- **WHEN** an answer with the choice `b` and a reason passes the check
 - **THEN** the envelope holds the artifact `answer.json`, whose list `answers` has one item with the id `choice`, the choice `b` and the reason
 
 #### Scenario: The artifact has a why

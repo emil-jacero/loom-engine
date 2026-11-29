@@ -151,8 +151,9 @@ class TheStartOfARun(unittest.TestCase):
                 self.assertNotIn(absent, text)
 
     def test_a_pass_with_a_slot_passes_the_flag(self):
-        args = choice.start_args(WORDED, slot="choice-lessons")
-        self.assertIn("--slot", args)
+        # The pass has --slot recall=choice-lessons, and the value of the flag goes to loom start as it is.
+        args = choice.start_args(WORDED, slot="recall=choice-lessons")
+        self.assertEqual(args.count("--slot"), 1)
         self.assertEqual(args[args.index("--slot") + 1], "recall=choice-lessons")
 
     def test_a_pass_with_no_slot_passes_no_flag(self):
@@ -332,6 +333,72 @@ class ARunWithNoReasonToGive(unittest.TestCase):
         for name, r in cases.items():
             with self.subTest(name):
                 self.assertEqual(choice.run_records(r, WORDED_MISS), [])
+
+
+def stored_result(run, id, letter, seen, status="delivered"):
+    """A result as the file of a pass keeps it: what the run yields to the score, with the id of the run."""
+    return dict(result(id, letter, seen, status), run=run)
+
+
+class ASecondCallStoresOnlyTheNewRecords(unittest.TestCase):
+    """A second call stores only the records that are new."""
+
+    MATCHED = entry("add-gate-ui/q3", options={"a": "x", "b": "y", "c": "z"}, letter="a", words=None)
+    MATCHED_TOO = entry("add-gate-ui/q6", options={"a": "x", "b": "y"}, letter="b", words=None)
+    WORDS_SINCE = "The third, so that the store stays small."
+
+    def picked(self, results, entries, stored):
+        """Return the id of each run that the script picks, with the records of that run."""
+        return [(r["run"], records) for r, records in choice.runs_to_store(results, entries, stored)]
+
+    def test_a_run_that_is_stored_is_left_out(self):
+        # Three runs with records: a match, a miss with words of the owner, and a match.
+        entries = [self.MATCHED, WORDED_MISS, self.MATCHED_TOO]
+        results = [
+            stored_result("run-1", "add-gate-ui/q3", "a", SAME),
+            stored_result("run-2", "add-snapshots/q4", "a", SEEN_UNDER_B),
+            stored_result("run-3", "add-gate-ui/q6", "b", {"a": "a", "b": "b"}),
+        ]
+        picked = self.picked(results, entries, {"run-1"})
+        self.assertEqual([run for run, _ in picked], ["run-2", "run-3"])
+
+    def test_a_first_call_picks_every_run_with_records(self):
+        entries = [self.MATCHED, WORDED_MISS]
+        results = [
+            stored_result("run-1", "add-gate-ui/q3", "a", SAME),
+            stored_result("run-2", "add-snapshots/q4", "a", SEEN_UNDER_B),
+        ]
+        picked = self.picked(results, entries, set())
+        self.assertEqual([run for run, _ in picked], ["run-1", "run-2"])
+
+    def test_a_run_with_no_records_is_not_picked(self):
+        # A miss on an entry with no words, and a run with no answer: neither has a record to store.
+        entries = [self.MATCHED, UNWORDED, WORDED_MISS]
+        results = [
+            stored_result("run-1", "add-gate-ui/q3", "a", SAME),
+            stored_result("run-2", "add-gate-ui/q5", "a", SAME),
+            stored_result("run-3", "add-snapshots/q4", None, SEEN_UNDER_B),
+        ]
+        picked = self.picked(results, entries, set())
+        self.assertEqual([run for run, _ in picked], ["run-1"])
+
+    def test_a_miss_that_got_words_since_is_stored(self):
+        # The earlier call stored the match run-1. The miss run-2 had no record then, because its
+        # entry held no words. The owner added words, and the script picks the runs again.
+        results = [
+            stored_result("run-1", "add-gate-ui/q3", "a", SAME),
+            stored_result("run-2", "add-gate-ui/q5", "a", SAME),
+        ]
+        entries = [self.MATCHED, dict(UNWORDED, words=self.WORDS_SINCE)]
+        picked = self.picked(results, entries, {"run-1"})
+        # The owner chose c, and the run saw that option under c.
+        self.assertEqual(picked, [("run-2", [{
+            "target": {"artifact": "answer.json", "selector": {"item": "choice", "field": "choice"}},
+            "kind": "correction",
+            "value": "c",
+            "reason": "The third, so that the store stays small.",
+            "author": {"kind": "person"},
+        }])])
 
 
 if __name__ == "__main__":

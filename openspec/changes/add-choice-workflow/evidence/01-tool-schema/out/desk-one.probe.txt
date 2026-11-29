@@ -1,0 +1,49 @@
+{
+ "which": "desk",
+ "mode": "one",
+ "steps": 1,
+ "last_reply": "(no reply)",
+ "seen": [
+  {
+   "before": true,
+   "has_pending": true
+  },
+  {
+   "step": 1,
+   "has_pending": true,
+   "messages": [
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Pick one option: a) red b) blue."
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "tool_call",
+       "tool": "answer",
+       "arguments": "{\"choice\": \"b\", \"reason\": \"Blue fits.\"}",
+       "call_id": "toolu_0"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "tool_result",
+       "call_id": "toolu_0",
+       "errored": true,
+       "text": "set call inputs: convert arg \"choice\": invalid enum member \"b\" for DeskLetter [traceparent:f0a864484bdb5f0e4495d29b0fc46783-fe83e5c45139e4a0]\n\n== FAILURES ==\nSelected span fe83e5c45139e4a0: set call inputs: convert arg \"choice\": invalid enum member \"b\" for DeskLetter\nNo recorded error origins. Failed spans below are navigation, not proven causes.\nFailed checks/tests (not necessarily causes):\n\n\u2718 desk:Desk.answer(choice: b, reason: \"Blue fits.\"): String! 0.0s ERROR\n! set call inputs: convert arg \"choice\": invalid enum member \"b\" for DeskLetter\n"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

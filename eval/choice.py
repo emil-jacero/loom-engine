@@ -215,6 +215,16 @@ def misses_with_no_words(results, entries):
     return listed
 
 
+def runs_to_store(results, entries, stored):
+    """Return the runs of a pass whose records a records call stores now, as pairs (result, records).
+
+    stored holds the ids of the runs whose records an earlier call stored. Such a run is not
+    picked, and a run with no records is not picked either. The pairs keep the order of results
+    (design V2).
+    """
+    raise NotImplementedError("runs_to_store is a stub")
+
+
 def loom(home, args, cwd, log=None):
     """Run the loom binary of home on the store in home. Return (exit code, output)."""
     env = dict(os.environ, LOOM_HOME=str(home), LOOM_MODULES=str(REPO / "modules"))

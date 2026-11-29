@@ -1,0 +1,36 @@
+{
+ "which": "self",
+ "mode": "loop",
+ "steps": 1,
+ "last_reply": "I pick b, because blue fits.",
+ "seen": [
+  {
+   "before": true,
+   "has_pending": true
+  },
+  {
+   "step": 1,
+   "has_pending": false,
+   "messages": [
+    {
+     "role": "user",
+     "content": [
+      {
+       "kind": "text",
+       "text": "Pick one option: a) red b) blue."
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "kind": "text",
+       "text": "I pick b, because blue fits."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

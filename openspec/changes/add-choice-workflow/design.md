@@ -42,6 +42,21 @@ See proposal.md for the reason. ADR 0014 holds the decision to test recall on a 
 - The three test seams of the Slices section (q6, q7, q8).
 - ADR 0014 is written in explore, and this change edits the roadmap (q9).
 
+### Decided by the owner at verify
+
+The first verify of the change put three findings to the owner, on 2026-11-29.
+
+- **V1. The answer of the model has a schema, through a tool.** Rule 8 of `docs/principles.md` asks for a JSON Schema on structured output. The role as built asked for a JSON object in the prompt and read it out of the reply text, as the research module does. The owner chose a schema in this change. Dagger's type `LLM` has no option for a reply schema, so the schema comes with a tool: the model answers with one call of `answer(choice, reason)`. A check on Dagger v1.0.0-beta.28 against a stand-in for the model settled what that needs. Its files are in `evidence/01-tool-schema/`. What it showed, and what the design takes from it:
+  - Dagger sends the tool with an `input_schema` that names `choice` and `reason` as required texts. Both arguments are plain strings. A Dagger enum would show the letters in upper case, `A` to `D`, for every question, so it cannot name the letters that one question offers, and the schema would be stricter than the check. The check in code stays.
+  - The tool is a function of the module's own object, `answer`. The role binds the module's client for itself, without `workflow` and `decide`. The scope of the module in `dagger.toml` names that client, and `dagger generate -y` writes `clients/choice/`. `answer` becomes a public function of the module.
+  - One model call gives the answer. Dagger runs the tool itself, and the role reads the arguments from the tool call in the conversation. The role does not hand the tool result back to the model: that would be a second call for each run.
+  - Nothing forces the model to call the tool. A reply with no call of `answer` fails the check, and goes back once.
+  - A failed check that goes back costs one more model call. The tool result and the retry text go to the model together.
+  - The chat of the module gets one more function for this, `call(prompt)`. It sends the prompt, makes one model call, and returns the tool calls of that reply as a list of pairs, the name and the arguments. An empty list is a reply with no tool call. `None` means that the budget ran out, and `stopped` says why, as for `send`. The copy of `chat.py` therefore differs from the research module's by this function. `role.py` stays a copy. This changes one sentence of E9.
+  - Not proven: that the kernel's proxy keeps `answer` in the request (read from `isBuiltinTool` in `internal/kernel/proxy.go`, not run), and that Sonnet 5.5 calls the tool every time. The first real pass shows both.
+- **V2. A second `records` call stores only the records that are new.** The builder added this past the task text: a run whose records are stored gets a file that marks it, and a later call skips it. The owner keeps it, with a requirement and a test. The function that picks the runs to store takes the results of the pass, the entries and the ids of the runs that are stored, so that a test reaches it with no `loom` binary.
+- **V3. The flag of the script is `--slot recall=<name>`.** The spec says so, and the script as built took `--slot <name>`. This is a fix and no decision: the script passes the value of its flag to `loom start` as it is.
+
 ### Choices of the agent in explore
 
 Each was told to the owner with a question, and the owner raised no objection. Only E1 is covered by words of the owner.
@@ -54,7 +69,7 @@ Each was told to the owner with a question, and the owner raised no objection. O
 - **E6 (c6).** The workflow is named `choice`, and the module is `modules/choice`.
 - **E7 (c7).** The question set is one JSON file under `eval/`. The build converts the ledger answers once, and the script reads only that file. The order of the options stays as the ledger has it.
 - **E8 (c8).** The role reads the lesson texts through the slot `recall`. ADR 0012, points 4 and 5, settles the format.
-- **E9 (c9).** The module holds its own copy of `chat.py`, `role.py` and the lesson reader of the research module. The explore of `add-recall` decides on a shared package.
+- **E9 (c9).** The module holds its own copy of `chat.py`, `role.py` and the lesson reader of the research module. The explore of `add-recall` decides on a shared package. After V1, the copy of `chat.py` has one function more than its source.
 
 ### Assumptions from propose
 
@@ -100,7 +115,7 @@ The runs go one after the other, because the kernel serves one run at a time.
 - **2.** The step ends as `done` or as `invalid`.
 - **5.** The envelope holds the conversation with the model.
 - **6.** The role reads only its bundle.
-- **8.** Code checks the reply, sends a failed reply back once, and ends the step as `invalid` after a second failure. The copy of `role.py` does this as the research module does.
+- **8.** The answer of the model has a JSON Schema, the schema of the tool `answer` (V1). Code checks the answer after it, sends a failed reply back once, and ends the step as `invalid` after a second failure. The schema allows every text, so it is never stricter than the check.
 - **9.** `answer.json` is stored once, under its digest.
 - **10.** No new dependency. The module has the dependencies of the stub module, and the script imports only the standard library.
 
@@ -112,6 +127,7 @@ The runs go one after the other, because the kernel serves one run at a time.
 - **No test runs the script as a command.** The owner agreed to this gap with q8. → The shared file covers the one place where the script and the kernel have to agree.
 - **The test of S7 declares the field in a topology of its own.** It can drift from the module. → The engine case of S1 lists the field of the real module.
 - **The copied code can drift from the research module.** → `add-recall` adds the third user and decides on a shared package (E9).
+- **No test sees the schema in a request to the model.** The tests of the role use a chat that returns canned tool calls. → The check in `evidence/01-tool-schema/` shows the request against a stand-in, and the first real pass shows it against the model.
 - **A record that the script writes is an earlier answer, not a reaction to the run.** ADR 0014 names this limit.
 
 ## Slices
@@ -129,10 +145,10 @@ Depends on: S1
 Done when: the prompt builder returns a prompt with the question, each option under its letter and each lesson text for a bundle, and it fails with a named error on each question and each slot content that it cannot read.
 
 ### S3: The reply is checked and the answer is stored
-Delivers: every scenario of "The reply is checked before it counts" and of "A run stores its answer as one item".
-Seam: the functions of the module, called from `modules/choice/tests` with a chat that returns canned replies (decided by the owner in explore, q6).
+Delivers: every scenario of "The model answers through a tool with a schema", of "The answer is checked before it counts" and of "A run stores its answer as one item".
+Seam: the functions of the module, called from `modules/choice/tests` with a chat that returns canned tool calls (decided by the owner in explore, q6).
 Depends on: S2
-Done when: with canned replies, the role ends as `done` with an offered letter, asks the model twice after a letter that was not offered, ends as `invalid` after two failed replies, and its envelope holds `answer.json` with one item, a why and the conversation.
+Done when: with canned tool calls, the role offers the tool `answer`, ends as `done` after one model call with an offered letter, asks the model twice after a letter that was not offered and after a reply with no call of the tool, ends as `invalid` after two failed replies, and its envelope holds `answer.json` with one item, a why and the conversation.
 
 ### S4: The question set
 Delivers: every scenario of "The question set holds the lettered answers of the owner", of "An entry holds the question and the answer of the owner, and nothing of the agent" and of "The script refuses a question set that it cannot use".
@@ -147,10 +163,10 @@ Depends on: S4
 Done when: the script builds the arguments of `loom start` for an entry with a slot and with none, gives an entry the same order of options each time and translates a letter back, refuses an unknown id, and prints the matches, the runs with no answer and the most common letter for a list of results.
 
 ### S6: The feedback records of a pass
-Delivers: every scenario of "The feedback records of a pass come from the answers of the owner" and of "A run with no reason to give gets no record".
+Delivers: every scenario of "The feedback records of a pass come from the answers of the owner", of "A run with no reason to give gets no record" and of "A second call stores only the records that are new".
 Seam: the functions of the script, called from `eval/test_choice.py`, with the shared file `cmd/loom/testdata/choice-records.json` as the expected records of a miss (decided by the owner in explore, q8).
 Depends on: S5
-Done when: the script builds an accept for a match, the content of the shared file for a miss with words of the owner, and no record with a listed id for a miss with no words and for a run with no answer.
+Done when: the script builds an accept for a match, the content of the shared file for a miss with words of the owner, and no record with a listed id for a miss with no words and for a run with no answer, and it picks no run whose records are stored.
 
 ### S7: The kernel stores the shared file of records
 Delivers: Tests only: the scenario of "The kernel stores the records that the script writes".
