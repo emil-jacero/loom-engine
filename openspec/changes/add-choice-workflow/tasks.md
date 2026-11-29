@@ -44,4 +44,4 @@
 
 ## 7. The kernel stores the shared file of records
 
-- [ ] 7.1 Add one test in `cmd/loom`, through `run(ctx, args, out)` with the stand-in script for Dagger, for the scenario of "The kernel stores the records that the script writes". Its topology declares the field as assumption A1 says. Verify: `go test ./cmd/loom -run <Name>` passes, and `sh scripts/test.sh` passes.
+- [x] 7.1 Add one test in `cmd/loom`, through `run(ctx, args, out)` with the stand-in script for Dagger, for the scenario of "The kernel stores the records that the script writes". Its topology declares the field as assumption A1 says. Verify: `go test ./cmd/loom -run <Name>` passes, and `sh scripts/test.sh` passes.
