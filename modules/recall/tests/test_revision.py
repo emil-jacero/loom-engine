@@ -1,0 +1,421 @@
+"""Run with: python3 -m unittest discover -s modules/recall/tests
+
+The next revision of the recall artifact and the id of each new lesson
+(spec lesson-distilling of the change add-recall, assumptions A6, A11 and
+A12 of its design). No test needs Dagger.
+
+The earlier lessons are read with earlier.earlier_lessons from a revision of
+the sample snapshot folder internal/kernel/testdata/sample-snapshot, or
+from a copy of one that a test changes in memory. Its project artifact
+team-lessons has two revisions: revision 1 holds lesson-1 to lesson-4,
+links nothing and sets f-6 aside; revision 2 holds lesson-1 and lesson-2,
+the link of f-10 to lesson-1, and f-6 set aside. Code wrote both revisions,
+in the form of A6: an indent of two spaces and a line break at the end.
+
+Each reply here passes reply.check against its earlier lessons and the
+records of the sample frozen file. The builder does not read the frozen
+file, so a reply deals only with the records that its test needs, and the
+check runs with no new record.
+"""
+
+import copy
+import json
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "src" / "recall"))
+sys.path.insert(0, str(Path(__file__).parents[2] / "role" / "src"))  # the shared package loom_role
+
+import earlier  # noqa: E402
+import revision  # noqa: E402
+from loom_role import lessons as role_lessons  # noqa: E402
+
+ROOT = Path(__file__).parents[3]
+FOLDER = ROOT / "internal" / "kernel" / "testdata" / "sample-snapshot"
+BUNDLE = json.loads((ROOT / "cmd" / "loom" / "testdata" / "sample-bundle.json").read_text())
+FROZEN = json.loads((FOLDER / "snapshot.json").read_text())
+
+ARTIFACT = "team-lessons"
+REVISION_1 = "5e8737e08c542990cf698d1e2e5ec230554595001b6c0db8ab90c7730891b0da"
+REVISION_2 = "c23bb0848a54cb6b27c19f1b1fde329fd05b9b31c3d00f484bbf36def8a0a12b"
+REVISION_1_TEXT = (FOLDER / "artifacts" / REVISION_1).read_text()
+REVISION_2_TEXT = (FOLDER / "artifacts" / REVISION_2).read_text()
+
+LESSON_1_TEXT = "Name the source of each claim, with a link to the page that holds it."
+LESSON_2_TEXT = "Take the year and the numbers of a study from the study itself, not from a summary of it."
+F6_REASON = "It asks for a shorter report once, and no other record asks for it."
+FIELDS = ["id", "observed", "why", "scope", "records", "text", "expects"]  # the fields of a lesson, in the order of A6
+
+
+def bundle_with(content):
+    """Return the sample bundle whose slot recall binds team-lessons with this content."""
+    bundle = copy.deepcopy(BUNDLE)
+    bundle["slots"]["recall"] = {"artifact": ARTIFACT, "revision": 2, "digest": REVISION_2, "content": content}
+    return bundle
+
+
+def read(text):
+    """Return the earlier lessons of a bound revision with this text."""
+    return earlier.earlier_lessons(bundle_with(text))
+
+
+def read_value(value):
+    """Return the earlier lessons of a bound revision that is this JSON value."""
+    return read(json.dumps(value, indent=2) + "\n")
+
+
+NO_EARLIER = {"lessons": [], "links": [], "set_aside": []}
+
+
+def read_file(path):
+    """Read one file of the sample folder by its path."""
+    return (FOLDER / path).read_text()
+
+
+def new_lesson(records, text="Cite the primary source of every claim.", **fields):
+    """Return a whole new lesson of a reply, with no id unless fields gives one."""
+    value = {
+        "observed": f"The reports show the problem of {records[0]}.",
+        "why": "The researcher stops at the first summary.",
+        "scope": "The researcher of deep-research.",
+        "records": records,
+        "text": text,
+        "expects": "Fewer corrections about sources.",
+    }
+    value.update(fields)
+    return value
+
+
+def keep(*ids):
+    return [{"lesson": lesson_id, "decision": "keep"} for lesson_id in ids]
+
+
+def reply_of(decisions=(), new_lessons=(), links=(), set_aside=()):
+    return {
+        "decisions": list(decisions),
+        "new_lessons": list(new_lessons),
+        "links": list(links),
+        "set_aside": list(set_aside),
+    }
+
+
+def build(lessons, reply, ids=()):
+    """Return the next revision as its JSON text and as a JSON value."""
+    text = revision.next_revision(lessons, reply, list(ids))
+    return text, json.loads(text)
+
+
+def lesson_of(value, lesson_id):
+    return next(lesson for lesson in value["lessons"] if lesson["id"] == lesson_id)
+
+
+def lesson_block(text, lesson_id):
+    """Return the JSON text of one lesson in the text of a revision that code wrote, with no comma after it.
+
+    In the form of A6 a lesson of the list lessons starts with the line "    {"
+    and ends with the line "    }" or "    },".
+    """
+    lines = text.split("\n")
+    start = lines.index(f'      "id": "{lesson_id}",') - 1
+    end = next(n for n in range(start + 1, len(lines)) if lines[n] in ("    }", "    },"))
+    return "\n".join(lines[start:end] + ["    }"])
+
+
+def records_set_aside(value):
+    return [entry["record"] for entry in value["set_aside"]]
+
+
+class TheRecallArtifactHoldsLessonsLinksAndRecordsSetAside(unittest.TestCase):
+    """Requirement: The recall artifact holds lessons, links and records set aside."""
+
+    def test_a_revision_that_code_builds_holds_the_three_lists(self):
+        # The reply needs an earlier lesson to link a record to. The
+        # earlier lessons are one lesson that a person wrote, which the reply
+        # keeps, so lessons holds that lesson and the one new lesson.
+        lessons = read_value({"lessons": [{"id": "lesson-1", "text": LESSON_1_TEXT}]})
+        reply = reply_of(
+            keep("lesson-1"),
+            [new_lesson(["f-4"])],
+            [{"record": "f-10", "lesson": "lesson-1"}],
+            [{"record": "f-6", "reason": F6_REASON}],
+        )
+        _, value = build(lessons, reply, ["lesson-2"])
+        self.assertIsInstance(value, dict)
+        self.assertEqual(list(value), ["lessons", "links", "set_aside"])
+        self.assertEqual([lesson["id"] for lesson in value["lessons"]], ["lesson-1", "lesson-2"])
+        self.assertEqual(value["links"], [{"record": "f-10", "lesson": "lesson-1"}])
+        self.assertEqual(value["set_aside"], [{"record": "f-6", "reason": F6_REASON}])
+
+    def test_a_revision_is_written_in_the_form_of_a6(self):
+        # The reply gives the fields of the new lesson in another order, and
+        # one field that the contract does not name.
+        reply = reply_of(
+            new_lessons=[
+                {
+                    "text": "Take the year of a study from the study itself.",
+                    "records": ["f-4"],
+                    "expects": "No correction of the year of a study.",
+                    "scope": "The step research of deep-research.",
+                    "why": "The researcher read a summary.",
+                    "confidence": "high",
+                    "observed": "The report gave the wrong year for a study.",
+                }
+            ],
+            set_aside=[{"record": "f-6", "reason": F6_REASON}],
+        )
+        text, _ = build(NO_EARLIER, reply, ["lesson-1"])
+        self.assertEqual(
+            text,
+            "{\n"
+            '  "lessons": [\n'
+            "    {\n"
+            '      "id": "lesson-1",\n'
+            '      "observed": "The report gave the wrong year for a study.",\n'
+            '      "why": "The researcher read a summary.",\n'
+            '      "scope": "The step research of deep-research.",\n'
+            '      "records": [\n'
+            '        "f-4"\n'
+            "      ],\n"
+            '      "text": "Take the year of a study from the study itself.",\n'
+            '      "expects": "No correction of the year of a study."\n'
+            "    }\n"
+            "  ],\n"
+            '  "links": [],\n'
+            '  "set_aside": [\n'
+            "    {\n"
+            '      "record": "f-6",\n'
+            f'      "reason": "{F6_REASON}"\n'
+            "    }\n"
+            "  ]\n"
+            "}\n",
+        )
+
+    def test_a_revision_with_every_lesson_kept_and_nothing_new_has_the_bytes_of_the_bound_revision(self):
+        text, _ = build(read(REVISION_2_TEXT), reply_of(keep("lesson-1", "lesson-2")))
+        self.assertEqual(text, REVISION_2_TEXT)
+
+    def test_a_reading_role_gets_only_the_texts(self):
+        # Revision 2 holds two lessons, one link and one record set aside.
+        # The reply keeps both lessons, so the next revision holds the same.
+        text, value = build(read(REVISION_2_TEXT), reply_of(keep("lesson-1", "lesson-2")))
+        self.assertEqual((len(value["lessons"]), len(value["links"]), len(value["set_aside"])), (2, 1, 1))
+        self.assertEqual(role_lessons.lessons(bundle_with(text)), [LESSON_1_TEXT, LESSON_2_TEXT])
+
+
+class ALessonHoldsOnlyWhatItWasMadeWith(unittest.TestCase):
+    """Requirement: A lesson holds only what it was made with."""
+
+    def test_a_new_lesson_holds_its_seven_fields(self):
+        # The new lesson of the reply holds a field that the contract does not name.
+        reply = reply_of(new_lessons=[new_lesson(["f-4"], confidence="high")])
+        _, value = build(NO_EARLIER, reply, ["lesson-1"])
+        self.assertEqual(sorted(value["lessons"][0]), sorted(FIELDS))
+        self.assertEqual(
+            value["lessons"][0],
+            {"id": "lesson-1", **new_lesson(["f-4"])},
+        )
+
+    def test_a_later_link_stands_beside_the_lessons(self):
+        reply = reply_of(keep("lesson-1", "lesson-2"), links=[{"record": "f-12", "lesson": "lesson-1"}])
+        _, value = build(read(REVISION_2_TEXT), reply)
+        self.assertIn({"record": "f-12", "lesson": "lesson-1"}, value["links"])
+        self.assertEqual(lesson_of(value, "lesson-1")["records"], ["f-2", "f-3"])
+        self.assertEqual(sorted(lesson_of(value, "lesson-1")), sorted(FIELDS))
+
+
+class CodeBuildsTheNextRevisionFromTheDecisions(unittest.TestCase):
+    """Requirement: Code builds the next revision from the decisions."""
+
+    def test_a_kept_lesson_is_the_same_in_both_revisions(self):
+        reply = reply_of(keep("lesson-1", "lesson-2"), links=[{"record": "f-12", "lesson": "lesson-1"}])
+        text, _ = build(read(REVISION_2_TEXT), reply)
+        self.assertEqual(lesson_block(text, "lesson-1"), lesson_block(REVISION_2_TEXT, "lesson-1"))
+
+    def test_a_kept_lesson_keeps_a_field_that_the_distiller_does_not_know(self):
+        value = json.loads(REVISION_2_TEXT)
+        first = value["lessons"][0]
+        # A person adds the field note between scope and records.
+        value["lessons"][0] = {}
+        for key, field in first.items():
+            if key == "records":
+                value["lessons"][0]["note"] = "Added by hand after the run of 20 November."
+            value["lessons"][0][key] = field
+        _, built = build(read_value(value), reply_of(keep("lesson-1", "lesson-2")))
+        lesson = lesson_of(built, "lesson-1")
+        self.assertEqual(list(lesson), ["id", "observed", "why", "scope", "note", "records", "text", "expects"])
+        self.assertEqual(lesson, value["lessons"][0])
+
+    def test_a_changed_lesson_keeps_its_id_and_its_records(self):
+        change = {
+            "lesson": "lesson-2",
+            "decision": "change",
+            "reason": "The text named only the year.",
+            "text": "Take every figure of a study from the study itself.",
+            "records": ["f-12"],  # a change gives no records, so this field is dropped
+        }
+        _, value = build(read(REVISION_2_TEXT), reply_of(keep("lesson-1") + [change]))
+        before = json.loads(REVISION_2_TEXT)["lessons"][1]
+        self.assertEqual([lesson["id"] for lesson in value["lessons"]], ["lesson-1", "lesson-2"])
+        changed = value["lessons"][1]
+        self.assertEqual(list(changed), list(before))
+        self.assertEqual(changed, {**before, "text": "Take every figure of a study from the study itself."})
+        self.assertEqual(changed["records"], ["f-4"])
+
+    def test_a_dropped_lesson_leaves_the_list(self):
+        drop = {"lesson": "lesson-3", "decision": "drop", "reason": "No run had the lesson."}
+        reply = reply_of(keep("lesson-1", "lesson-2") + [drop] + keep("lesson-4"))
+        _, value = build(read(REVISION_1_TEXT), reply)
+        self.assertEqual([lesson["id"] for lesson in value["lessons"]], ["lesson-1", "lesson-2", "lesson-4"])
+
+    def test_the_new_lessons_follow_the_earlier_lessons(self):
+        first = new_lesson(["f-12"], text="Give the unit of each figure.")
+        second = new_lesson(["f-15"], text="Name the test that gives a number.")
+        reply = reply_of(keep("lesson-1", "lesson-2"), [first, second])
+        _, value = build(read(REVISION_2_TEXT), reply, ["lesson-5", "lesson-6"])
+        self.assertEqual(
+            [(lesson["id"], lesson["text"]) for lesson in value["lessons"]],
+            [
+                ("lesson-1", LESSON_1_TEXT),
+                ("lesson-2", LESSON_2_TEXT),
+                ("lesson-5", "Give the unit of each figure."),
+                ("lesson-6", "Name the test that gives a number."),
+            ],
+        )
+
+
+class TheLinksAndTheRecordsSetAsideAreCarriedOn(unittest.TestCase):
+    """Requirement: The links and the records set aside are carried on."""
+
+    def test_a_new_link_stands_after_the_earlier_links(self):
+        reply = reply_of(keep("lesson-1", "lesson-2"), links=[{"record": "f-12", "lesson": "lesson-2"}])
+        _, value = build(read(REVISION_2_TEXT), reply)
+        self.assertEqual(
+            value["links"],
+            [{"record": "f-10", "lesson": "lesson-1"}, {"record": "f-12", "lesson": "lesson-2"}],
+        )
+
+    def test_a_new_entry_stands_after_the_earlier_records_set_aside(self):
+        reply = reply_of(keep("lesson-1", "lesson-2"), set_aside=[{"record": "f-14", "reason": "It fits one result only."}])
+        _, value = build(read(REVISION_2_TEXT), reply)
+        self.assertEqual(
+            value["set_aside"],
+            [{"record": "f-6", "reason": F6_REASON}, {"record": "f-14", "reason": "It fits one result only."}],
+        )
+
+    def test_a_record_that_a_new_lesson_names_leaves_the_list(self):
+        reply = reply_of(keep("lesson-1", "lesson-2"), [new_lesson(["f-6", "f-12"], text="Keep a report short.")])
+        _, value = build(read(REVISION_2_TEXT), reply, ["lesson-5"])
+        self.assertNotIn("f-6", records_set_aside(value))
+        self.assertEqual(lesson_of(value, "lesson-5")["records"], ["f-6", "f-12"])
+
+    def test_a_record_that_a_new_link_names_leaves_the_list(self):
+        reply = reply_of(keep("lesson-1", "lesson-2"), links=[{"record": "f-6", "lesson": "lesson-2"}])
+        _, value = build(read(REVISION_2_TEXT), reply)
+        self.assertNotIn("f-6", records_set_aside(value))
+        self.assertIn({"record": "f-6", "lesson": "lesson-2"}, value["links"])
+
+    def test_a_link_to_a_lesson_that_is_gone_is_left_out(self):
+        value = json.loads(REVISION_2_TEXT)
+        value["lessons"] = value["lessons"][:1]  # a person removed lesson-2
+        value["links"] = [{"record": "f-10", "lesson": "lesson-1"}, {"record": "f-12", "lesson": "lesson-2"}]
+        _, built = build(read_value(value), reply_of(keep("lesson-1")))
+        self.assertEqual(built["links"], [{"record": "f-10", "lesson": "lesson-1"}])
+
+
+def with_lesson_3():
+    """Return earlier lessons with lesson-1, which names f-2 and f-3, and lesson-3, which names f-1, and a link of f-6 to lesson-3."""
+    value = json.loads(REVISION_1_TEXT)
+    lesson_3 = value["lessons"][2]
+    lesson_3["records"] = ["f-1"]
+    value["lessons"] = [value["lessons"][0], lesson_3]
+    value["links"] = [{"record": "f-6", "lesson": "lesson-3"}]
+    value["set_aside"] = []
+    return value
+
+
+DROP_REASON = "The unit is a matter of one report only."
+
+
+def drop_3():
+    return {"lesson": "lesson-3", "decision": "drop", "reason": DROP_REASON}
+
+
+class TheRecordsOfADroppedLessonAreSetAside(unittest.TestCase):
+    """Requirement: The records of a dropped lesson are set aside."""
+
+    def test_the_records_of_a_dropped_lesson_are_set_aside(self):
+        _, value = build(read_value(with_lesson_3()), reply_of(keep("lesson-1") + [drop_3()]))
+        self.assertEqual(
+            sorted(value["set_aside"], key=lambda entry: entry["record"]),
+            [
+                {"record": "f-1", "reason": DROP_REASON, "lesson": "lesson-3"},
+                {"record": "f-6", "reason": DROP_REASON, "lesson": "lesson-3"},
+            ],
+        )
+        self.assertEqual([link for link in value["links"] if link["lesson"] == "lesson-3"], [])
+
+    def test_a_record_that_another_lesson_still_names_is_not_set_aside(self):
+        value = with_lesson_3()
+        value["lessons"][0]["records"] = ["f-1", "f-2", "f-3"]  # lesson-1 names f-1 too
+        _, built = build(read_value(value), reply_of(keep("lesson-1") + [drop_3()]))
+        self.assertNotIn("f-1", records_set_aside(built))
+        self.assertIn("f-6", records_set_aside(built))
+
+    def test_a_record_that_a_new_link_still_names_is_not_set_aside(self):
+        reply = reply_of(keep("lesson-1") + [drop_3()], links=[{"record": "f-1", "lesson": "lesson-1"}])
+        _, value = build(read_value(with_lesson_3()), reply)
+        self.assertNotIn("f-1", records_set_aside(value))
+        self.assertIn("f-6", records_set_aside(value))
+        self.assertIn({"record": "f-1", "lesson": "lesson-1"}, value["links"])
+
+
+def frozen_with_no_revision():
+    """Return a copy of the sample frozen file that lists no revision of team-lessons: a new name."""
+    frozen = copy.deepcopy(FROZEN)
+    frozen["revisions"].pop(ARTIFACT, None)
+    return frozen
+
+
+class CodeGivesEachNewLessonAnIdThatWasNeverUsed(unittest.TestCase):
+    """Requirement: Code gives each new lesson an id that was never used."""
+
+    def test_the_first_lesson_of_a_new_name_is_lesson_1(self):
+        first = new_lesson(["f-12"], text="Give the unit of each figure.")
+        second = new_lesson(["f-15"], text="Name the test that gives a number.")
+        reply = reply_of(new_lessons=[first, second])
+        ids = revision.new_ids(reply["new_lessons"], frozen_with_no_revision(), ARTIFACT, read_file)
+        self.assertEqual(ids, ["lesson-1", "lesson-2"])
+        _, value = build(NO_EARLIER, reply, ids)
+        self.assertEqual(
+            [(lesson["id"], lesson["text"]) for lesson in value["lessons"]],
+            [("lesson-1", "Give the unit of each figure."), ("lesson-2", "Name the test that gives a number.")],
+        )
+
+    def test_the_number_goes_on_after_a_lesson_that_was_dropped_earlier(self):
+        # The frozen file lists revision 1 (lesson-1 to lesson-4) and the bound revision 2 (lesson-1 and lesson-2).
+        reply = reply_of(keep("lesson-1", "lesson-2"), [new_lesson(["f-12"])])
+        ids = revision.new_ids(reply["new_lessons"], FROZEN, ARTIFACT, read_file)
+        self.assertEqual(ids, ["lesson-5"])
+        _, value = build(read(REVISION_2_TEXT), reply, ids)
+        self.assertEqual([lesson["id"] for lesson in value["lessons"]], ["lesson-1", "lesson-2", "lesson-5"])
+
+    def test_after_a_revise_the_number_goes_on_after_the_earlier_draft(self):
+        reply = reply_of(keep("lesson-1", "lesson-2"), [new_lesson(["f-12"])])
+        ids = revision.new_ids(reply["new_lessons"], FROZEN, ARTIFACT, read_file, used=6)
+        self.assertEqual(ids, ["lesson-7"])
+
+    def test_a_new_lesson_keeps_its_id_over_a_revise(self):
+        # The earlier draft gave lesson-5 to its one new lesson, so it used numbers up to 5.
+        kept = new_lesson(["f-12"], text="Give the unit of each figure.", id="lesson-5")
+        added = new_lesson(["f-15"], text="Name the test that gives a number.")
+        reply = reply_of(keep("lesson-1", "lesson-2"), [kept, added])
+        ids = revision.new_ids(reply["new_lessons"], FROZEN, ARTIFACT, read_file, used=5)
+        self.assertEqual(ids, ["lesson-5", "lesson-6"])
+        _, value = build(read(REVISION_2_TEXT), reply, ids)
+        self.assertEqual(lesson_of(value, "lesson-5")["text"], "Give the unit of each figure.")
+        self.assertEqual(lesson_of(value, "lesson-6")["text"], "Name the test that gives a number.")
+
+
+if __name__ == "__main__":
+    unittest.main()
