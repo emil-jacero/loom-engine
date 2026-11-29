@@ -9,10 +9,10 @@
 
 ## 2. The role builds its prompt
 
-- [ ] 2.1 Add tests in `modules/choice/tests` for every scenario of "A run takes one question with lettered options", of "The role refuses a question that it cannot read", of "The role reads the texts of the lessons" and of "The role refuses lessons that it cannot read". They call the prompt builder with a bundle, and they use `cmd/loom/testdata/sample-bundle.json` for the slot. Verify: `python3 -m unittest discover -s modules/choice/tests` runs them.
-- [ ] 2.2 Add the line that runs `modules/choice/tests` to `scripts/test.sh`, beside the lines of the other modules. Verify: `sh scripts/test.sh` runs the suite.
-- [ ] 2.3 Write the reader of the question object (assumption A2) and the prompt builder of the role, with the lesson reader copied from `modules/research/src/research/prompts.py` (E9). The role does not read `input.prompt` (A3). Verify: the tests of 2.1 pass.
-- [ ] 2.4 Run `dagger generate -y`. Verify: a second run changes nothing.
+- [x] 2.1 Add tests in `modules/choice/tests` for every scenario of "A run takes one question with lettered options", of "The role refuses a question that it cannot read", of "The role reads the texts of the lessons" and of "The role refuses lessons that it cannot read". They call the prompt builder with a bundle, and they use `cmd/loom/testdata/sample-bundle.json` for the slot. Verify: `python3 -m unittest discover -s modules/choice/tests` runs them.
+- [x] 2.2 Add the line that runs `modules/choice/tests` to `scripts/test.sh`, beside the lines of the other modules. Verify: `sh scripts/test.sh` runs the suite.
+- [x] 2.3 Write the reader of the question object (assumption A2) and the prompt builder of the role, with the lesson reader copied from `modules/research/src/research/prompts.py` (E9). The role does not read `input.prompt` (A3). Verify: the tests of 2.1 pass.
+- [x] 2.4 Run `dagger generate -y`. Verify: a second run changes nothing.
 
 ## 3. The reply is checked and the answer is stored
 

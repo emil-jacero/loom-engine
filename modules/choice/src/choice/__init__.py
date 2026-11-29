@@ -17,8 +17,7 @@ import json
 from dagger import function, object_type
 from dagger_clients.core import File
 
-# The letters under which a question offers its options.
-LETTERS = ["a", "b", "c", "d"]
+from .prompts import LETTERS
 
 TOPOLOGY = {
     "name": "choice",
