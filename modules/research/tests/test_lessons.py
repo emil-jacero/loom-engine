@@ -12,6 +12,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src" / "research"))
+sys.path.insert(0, str(Path(__file__).parents[2] / "role" / "src"))  # the shared package loom_role (design A2 of add-recall)
 
 import prompts  # noqa: E402
 
@@ -115,41 +116,8 @@ class RolesReadTheLessonTexts(unittest.TestCase):
                 self.assertEqual(prompt, none[role])
 
 
-class ReadingTheLessons(unittest.TestCase):
-    # Scenario: The prompt of each role holds the lesson texts (the reader at the seam).
-    def test_the_texts_of_the_sample_bundle_are_read_in_the_order_of_the_list(self):
-        self.assertEqual(prompts.lessons(SAMPLE), [FIRST, SECOND])
-
-    # Scenario: A lesson with no text is left out (the reader at the seam).
-    def test_a_lesson_with_no_text_gives_no_text(self):
-        self.assertEqual(prompts.lessons(with_lessons([{"text": FIRST}, {"why": "No text here."}])), [FIRST])
-
-
 class ContentThatCannotBeRead(unittest.TestCase):
-    def refused(self, content):
-        with self.assertRaises(ValueError) as caught:
-            prompts.lessons(with_content(content))
-        return str(caught.exception)
-
-    # Scenario: Content that is not JSON is refused.
-    def test_content_that_is_not_json_is_refused(self):
-        self.assertIn("recall", self.refused("Name the source of each claim."))
-
-    # Scenario: Content with no list of lessons is refused.
-    def test_content_with_no_list_of_lessons_is_refused(self):
-        message = self.refused(json.dumps({"items": [{"text": FIRST}]}))
-        self.assertIn("recall", message)
-        self.assertIn("lessons", message)
-
-    # Scenario: A lesson that is not an object is refused.
-    def test_a_lesson_that_is_not_an_object_is_refused(self):
-        self.assertIn("recall", self.refused(json.dumps({"lessons": [FIRST]})))
-
-    # Scenario: A text that is not a string is refused.
-    def test_a_text_that_is_not_a_string_is_refused(self):
-        message = self.refused(json.dumps({"lessons": [{"text": 3}]}))
-        self.assertIn("recall", message)
-        self.assertIn("text", message)
+    # The cases that call the reader itself are in modules/role/tests/test_lessons.py.
 
     # Scenario: Content that is not JSON is refused ("building the prompt of a role fails").
     # Requirement: a role SHALL NOT go on with no lessons.
