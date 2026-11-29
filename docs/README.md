@@ -9,6 +9,7 @@
 - `program-design.md`: the file tree, the types and signatures, the envelope, one loop tick, and one line per test. Approved 2026-11-22.
 - `adr/`: one record per decision that had a real alternative. 0001 to 0006 are the MVP's, and 0007 came out of the scaffold. All seven are decided.
 - `data.md`: which data goes in which store, and how fresh it must be. Proposed.
+- `snapshots.md`: what a snapshot is, why Loom has it and how it works, from the start of a run to the launch of a step. Reference for ADR 0013.
 - `research/loom-v1/`: design reasoning behind v1 (report, prompt parts, feedback, runners).
 - `research/eval-questions/durable-kernel-options/`: the evidence for ADR 5, "No workflow engine". The judge's verdict is in `judge.md`.
 - `research/agent-workflow-platforms/`: the comparison with the competition behind "Risks" in `design.md`.

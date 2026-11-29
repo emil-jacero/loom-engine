@@ -80,6 +80,8 @@ The stub and the research workflow declare the slot `recall`, without `write`. I
 
 A workflow that learns from feedback never reads the feedback table (ADR 0008). It reads a snapshot (ADR 0013). A snapshot is a frozen copy of the feedback and the run records of one workflow. Loom makes it when the run starts, and the run records what was frozen.
 
+`docs/snapshots.md` says why Loom has snapshots and how they work, stage by stage. This section holds the commands and the fields.
+
 A workflow declares in its topology that it reads a snapshot:
 
 ```
