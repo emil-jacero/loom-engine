@@ -7,5 +7,14 @@
     "result": "approve",
     "comments": [],
     "datetime": "2026-11-28T20:59:57Z"
+  },
+  "result": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": ["fix-round", "report", "open-finding"],
+    "reason": "Verify needed one fix round: the owner kept the refusal of a prompt that is not valid UTF-8, and kept three past commits whose bodies restate the diff. The build report names three bugs left as leads. Leads are still in the reports, and the session judged one commit of the fix round no breach against the reviewer's rating.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-11-29T14:01:58Z"
   }
 }
