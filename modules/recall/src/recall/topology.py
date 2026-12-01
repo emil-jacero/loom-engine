@@ -12,7 +12,28 @@ TOPOLOGY = {
         "description": "The feedback records, the runs and the journals of the workflow that the question names.",
     },
     "steps": [
-        {"id": "distill", "kind": "agent", "function": "distill", "snapshot": "folder"},
+        # A run writes at most three drafts: the first, and one after each
+        # of two answers revise.
+        {"id": "distill", "kind": "agent", "function": "distill", "snapshot": "folder", "max_visits": 3},
+        {
+            "id": "review",
+            "kind": "gate",
+            "answers": ["approve", "revise"],
+            "continue_on": "approve",
+            "jumps": [{"on": "revise", "to": "distill"}],
+            # A person answers the draft on the command line, or on a page
+            # that shows review.md (modules/plannotator).
+            "methods": [
+                {"kind": "command"},
+                {
+                    "kind": "annotate",
+                    "module": "plannotator",
+                    "function": "annotate",
+                    "inputs": ["review.md"],
+                    "results": {"approve": "approve", "feedback": "revise"},
+                },
+            ],
+        },
     ],
     # A run reads the bound revision through this slot, bound with
     # --slot recall=<project artifact> at loom start, and writes the next

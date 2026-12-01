@@ -66,10 +66,10 @@ The build of this change starts only after `add-choice-workflow` is merged. Read
 
 ## 8. The review text and the gate that shows it
 
-- [ ] 8.1 Add tests in `modules/recall/tests` for every scenario of "The review text shows each decision", of "The review text shows the count of each earlier lesson", of "The review text lists what was linked and what was set aside", of "A person reviews the draft at a gate" and of "A run writes at most three drafts". The tests of the gate read the topology from its plain file. Verify: `python3 -m unittest discover -s modules/recall/tests` runs them.
-- [ ] 8.2 Write the builder of the review text by assumption A18 of `design.md`. It takes the earlier lessons, the checked reply with the ids, the next revision, the counts and the records of the frozen file. Verify: the tests of 8.1 for the review text pass.
-- [ ] 8.3 Add the gate `review` and the limit of three visits of `distill` to the topology, by assumption A5. Verify: the tests of 8.1 pass, and the integration case of section 3 passes.
-- [ ] 8.4 Run `dagger generate -y`. Verify: a second run changes nothing, and `sh scripts/test.sh` passes.
+- [x] 8.1 Add tests in `modules/recall/tests` for every scenario of "The review text shows each decision", of "The review text shows the count of each earlier lesson", of "The review text lists what was linked and what was set aside", of "A person reviews the draft at a gate" and of "A run writes at most three drafts". The tests of the gate read the topology from its plain file. Verify: `python3 -m unittest discover -s modules/recall/tests` runs them.
+- [x] 8.2 Write the builder of the review text by assumption A18 of `design.md`. It takes the earlier lessons, the checked reply with the ids, the next revision, the counts and the records of the frozen file. Verify: the tests of 8.1 for the review text pass.
+- [x] 8.3 Add the gate `review` and the limit of three visits of `distill` to the topology, by assumption A5. Verify: the tests of 8.1 pass, and the integration case of section 3 passes.
+- [x] 8.4 Run `dagger generate -y`. Verify: a second run changes nothing, and `sh scripts/test.sh` passes.
 
 ## 9. The step distill
 
