@@ -132,3 +132,75 @@ S10
 Project rules: Commit rules, Release rules, Text rules (`AGENTS.md`)
 
 Check command: `sh scripts/check.sh`, passed at every code commit
+
+## Fix round
+
+The fix round of the first verify run, on 2026-12-01. Base: main.
+
+### Findings
+
+| Finding | Source | Route | Outcome |
+|---|---|---|---|
+| The reply of the distiller has no JSON Schema | Code review, `docs/principles.md` rule 8 | Owner, then Test first | Fixed. The owner chose a schema through six flat reply tools (design V1). |
+| A top-level field of the recall artifact that code does not know is dropped | OpenSpec comparison, design A6 | Owner, then Test first | Fixed. The owner kept A6 (design V2). The spec has a scenario for it. |
+| The scenario "A revision that code builds holds the three lists" cannot hold as written | OpenSpec comparison | Owner | Closed. The owner chose the corrected THEN line (design V3). No code and no test changed. |
+| `f24fe7c` has the type `refactor` and changes the reader of the lesson texts | Code review, `AGENTS.md` Release rules | Past commit | Answered: keep. |
+| `f6e7a37` uses the scope `role` before its row is in `docs/commits.md` | Code review, `docs/commits.md` | Past commit | Answered: keep. |
+| `77a4958` uses the scope `snapshot` before its row is in `docs/commits.md` | Code review, `docs/commits.md` | Past commit | Answered: keep. |
+
+### Questions to the owner
+
+1. Does the reply of the distiller get a JSON Schema? Answer: a schema through a tool. The agent recommended to keep the reply and record the exception.
+2. Does a field that code does not know survive at the top of the lessons file? Answer: it stays, as the plan says.
+3. How is the scenario on the three lists corrected? Answer: the THEN line is corrected.
+4. Does `f24fe7c` keep its type `refactor`? Answer: keep it as it is.
+5. Does `f6e7a37` stay as it is? Answer: keep it as it is.
+6. Does `77a4958` stay as it is? Answer: keep it as it is.
+7. In which form does the reply get its schema? Answer: six flat tools, one for each kind of entry. The first form that the agent offered, one tool with four nested lists, cannot be built on Dagger v1.0.0-beta.28. The prototype in `evidence/02-reply-tool-schema/` showed it.
+
+The ledger has one new entry, `v1`, which replaces `p10`.
+
+### Commits
+
+- `eccb9aa` test(recall): cover the reply tools and an unknown top-level field. Trailer `Tests-For: verify`. It carries the spec edits, the design edits, the ledger entry and the prototype.
+- `8abd3f5` fix(recall): read the reply from six tools and keep unknown fields.
+
+### Checks
+
+- Red check: 46 new or changed tests were red on an assertion or on the stub `reply.read_calls`. Every other suite passed. The guard tests are the cases that end the step before a model call, the case of two failed replies, the case of a budget that runs out, and the case of the model and the effort.
+- Test lock against `eccb9aa`: no test file differs.
+- `sh scripts/test.sh` passed. The integration tier also passed with `-count=1`.
+- A last `dagger generate -y` changed nothing.
+
+### Assumptions of the writers
+
+- Where are the calls collected? In `reply.read_calls`, which takes pairs of a tool name and its arguments, and returns the four lists and the errors.
+- How does the step find one reply? It is the calls of reply tools, not errored, in the messages that were added since the request.
+- How does the chat bind a second tool object? Through one new argument of the shared chat, `more_tools`.
+- What type has an optional argument? A text with the default `""`. An optional argument that a call gives as an empty text is part of the entry, and the check refuses it.
+- What ends a step whose budget runs out after the calls and before the closing text? The outcome `limit`.
+- How do unknown top-level fields travel? In the value of the earlier lessons, after the three lists.
+- Which words name a reply with no call? "the reply holds no call of a reply tool".
+
+### Leads
+
+- No real model has run with the nine tools. How it spreads its calls over its turns is not known.
+- `reply.check` still holds the guard for a reply that is no JSON object. The step no longer reaches it.
+- The code writer added `modules/recall` to the rule on a second `dagger generate -y` in `AGENTS.md` and in `README.md`.
+- `set_aside` can hold one record twice, or a record that a kept lesson still names. The check lets such a reply pass.
+- `earlier.py` repeats the first checks of `loom_role/lessons.py`, with the same messages.
+- The code commits of S4 to S9 have the type `feat`, and the step was not reachable before S10.
+- Duplicated code and names, from the code review of the first pass: the read of the frozen file in `step.py` and `prompts.py`, the field tuples in `reply.py` and `revision.py`, the path guard in `recall/__init__.py` and `snapshot/folder.py`, the split by keep, change and drop in three files.
+- The clash between the scope rule of `docs/commits.md` and a tests commit of the flow is open. It needs one line in that rule, outside this change.
+
+### Commit lines
+
+Project rules: Commit rules, Release rules, Text rules (`AGENTS.md`)
+
+Check command: `sh scripts/check.sh`, passed at the fix commit
+
+### Answers
+
+- Answer: past | f24fe7c17148542ddd4392fb62fdf6498c42cb5f | keep | the type refactor on a commit that changes the reader of the lesson texts | 2026-12-01T19:04Z
+- Answer: past | f6e7a375ac70750b5d27d7afaf119cc67355d80c | keep | the scope role is used before its row is in the scope table | 2026-12-01T19:13Z
+- Answer: past | 77a4958abb7b2fe2ed62bee7fd503800d2909716 | keep | the scope snapshot is used before its row is in the scope table | 2026-12-01T19:17Z
