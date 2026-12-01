@@ -170,6 +170,27 @@ def revision_1_bundle():
     return first_bundle(REVISION_1_TEXT, 1, REVISION_1)
 
 
+def new_name_bundle():
+    """Return the bundle of a first launch whose slot recall names team-lessons with no revision.
+
+    The slot is as the kernel writes it for a new name: a revision of 0, no
+    digest and no content (FilledSlot in internal/kernel/slots.go, bundleSlot
+    in internal/kernel/sqlite.go).
+    """
+    bundle = first_bundle()
+    bundle["slots"]["recall"] = {"artifact": ARTIFACT, "revision": 0, "digest": "", "content": ""}
+    return bundle
+
+
+# A reply for a new name that deals with each comment and each correction of
+# the sample folder: with no earlier lesson they are all new. It makes one
+# new lesson of f-12 and f-16 and sets the other seven aside.
+FIRST_DRAFT = {
+    "new_lessons": [new_lesson(["f-12", "f-16"])],
+    "set_aside": [{"record": r, "reason": ASIDE} for r in ("f-2", "f-4", "f-5", "f-6", "f-7", "f-10", "f-15")],
+}
+
+
 # The output of an earlier launch of distill against revision 2, by
 # assumption A16: it kept both lessons and gave its new lesson lesson-5.
 EARLIER_OUTPUT = {
@@ -644,6 +665,22 @@ class TheStepReturnsTheLessonsAndAReviewText(StepCase):
         conversation = envelope["conversations"][0]
         self.assertEqual(conversation["model"], MODEL)
         self.assertEqual(conversation["messages"], chats.chat.log)
+
+
+class TheReviewTextOfAFirstDraftForANewName(StepCase):
+    """Requirement: The review text shows each decision (spec lesson-distilling).
+
+    test_review.py gives the builder of the review text no revision. Here
+    the step runs with the slot as the kernel writes it for a new name.
+    """
+
+    # Scenario: A draft for a new name says that there is no earlier revision.
+    async def test_a_draft_for_a_new_name_says_that_there_is_no_earlier_revision(self):
+        envelope, _ = await run(new_name_bundle(), FIRST_DRAFT)
+        self.assertEqual(envelope["outcome"], "done", envelope["error"])
+        text = artifact(envelope, "review.md")["content"]
+        self.assertIn(ARTIFACT, text)
+        self.assertRegex(text, re.compile(r"no earlier revision", re.IGNORECASE))
 
 
 class TheOutputHoldsTheDraft(StepCase):
