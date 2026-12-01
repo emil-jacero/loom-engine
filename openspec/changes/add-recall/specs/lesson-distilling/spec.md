@@ -8,11 +8,15 @@ The rules of the distiller: the form of the recall artifact, which feedback reco
 
 ### Requirement: The recall artifact holds lessons, links and records set aside
 
-The recall artifact SHALL be one JSON object with three lists. `lessons` holds the lessons. `links` holds each later link of a feedback record to a lesson, as `record` and `lesson`. `set_aside` holds each record that was set aside, as `record` and `reason`. An entry of `set_aside` that came from a dropped lesson SHALL also name that lesson, as `lesson`.
+The recall artifact SHALL be one JSON object with three lists. `lessons` holds the lessons. `links` holds each later link of a feedback record to a lesson, as `record` and `lesson`. `set_aside` holds each record that was set aside, as `record` and `reason`. An entry of `set_aside` that came from a dropped lesson SHALL also name that lesson, as `lesson`. A field of the object that code does not know SHALL stay in the next revision, with its value, after the three lists.
 
 #### Scenario: A revision that code builds holds the three lists
 - **WHEN** code builds a revision from a reply with one new lesson, one link and one record set aside
-- **THEN** the revision is a JSON object with the lists `lessons`, `links` and `set_aside`, with one entry each
+- **THEN** the revision is a JSON object with the lists `lessons`, `links` and `set_aside`; `lessons` holds the earlier lesson and the new lesson, and `links` and `set_aside` hold one entry each
+
+#### Scenario: A field of the object that code does not know stays
+- **WHEN** a person added the field `note` beside the three lists of the bound revision, and code builds the next revision
+- **THEN** the next revision holds the three lists, then `note` with the same value
 
 #### Scenario: A reading role gets only the texts
 - **WHEN** the reader of the lesson texts reads a revision that code built, with two lessons, one link and one record set aside
@@ -146,21 +150,29 @@ A run of the frozen file SHALL count as a run that had a lesson when one of its 
 - **WHEN** a run bound a revision whose content is not JSON
 - **THEN** the run had no lesson, and the count of every lesson is still computed
 
+### Requirement: The reply is the calls of the reply tools
+
+The reply of the model SHALL be the calls of the reply tools that the model makes after a request of the step. Code SHALL collect them, in their order, into four lists: `decisions` (the calls of `keep`, `change` and `drop`), `new_lessons` (`newLesson`), `links` (`link`) and `set_aside` (`setAside`). A kind of call that the reply does not hold SHALL give an empty list. Code SHALL refuse a reply with no call of a reply tool.
+
+#### Scenario: The calls are collected into the four lists
+- **WHEN** the reply holds a call of `keep`, a call of `change`, a call of `newLesson`, a call of `link` and a call of `setAside`, in that order
+- **THEN** `decisions` holds the keep and then the change, each with the arguments of its call, and `new_lessons`, `links` and `set_aside` hold one entry each, with the arguments of its call
+
+#### Scenario: A kind of call that the reply does not hold gives an empty list
+- **WHEN** there is no earlier lesson, and the reply holds calls of `newLesson` and of `setAside` and no other call
+- **THEN** the reply passes the check when those calls deal with every new record
+
+#### Scenario: A reply with no call of a reply tool is refused
+- **WHEN** the model ends its reply with a text and with no call of a reply tool
+- **THEN** the reply fails the check, and the error says that the reply holds no call of a reply tool
+
 ### Requirement: The reply holds one decision for each earlier lesson
 
-The reply of the model SHALL be one JSON object with the lists `decisions`, `new_lessons`, `links` and `set_aside`. A list that the reply leaves out SHALL count as empty. `decisions` SHALL hold exactly one decision for each earlier lesson: `keep`, `change` with a reason and at least one changed field, or `drop` with a reason. Code SHALL refuse a reply that breaks this, with an error that names the lesson.
+The checked reply holds the lists `decisions`, `new_lessons`, `links` and `set_aside`. `decisions` SHALL hold exactly one decision for each earlier lesson: `keep`, `change` with a reason and at least one changed field, or `drop` with a reason. Code SHALL refuse a reply that breaks this, with an error that names the lesson.
 
 #### Scenario: A reply with one decision for each lesson passes
 - **WHEN** the earlier lessons are `lesson-1`, `lesson-2` and `lesson-3`, and the reply keeps the first, changes the text of the second with a reason and drops the third with a reason
 - **THEN** the reply passes the check
-
-#### Scenario: A list that the reply leaves out counts as empty
-- **WHEN** there is no earlier lesson, and the reply holds the lists `new_lessons` and `set_aside` and no other list
-- **THEN** the reply passes the check when those two lists deal with every new record
-
-#### Scenario: A reply that is no JSON object is refused
-- **WHEN** the reply is a JSON list
-- **THEN** the reply fails the check, and the error says that the reply is not a JSON object with the four lists
 
 #### Scenario: A lesson with no decision is refused
 - **WHEN** the reply holds no decision for `lesson-2`

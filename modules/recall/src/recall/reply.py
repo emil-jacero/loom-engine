@@ -57,6 +57,27 @@ def check(
     return errors
 
 
+def read_calls(
+    calls: list[tuple[str, dict]],
+    earlier: dict,
+    frozen: Collection[str],
+    new: Collection[str],
+    draft: Collection[str],
+) -> tuple[dict, list[str]]:
+    """Return the reply that the calls of the reply tools give, and every error of it.
+
+    calls is the calls of the reply tools of one reply, in their order, each
+    as the name that Dagger shows the model and the arguments of the call.
+    The reply is the dict with the lists decisions, new_lessons, links and
+    set_aside (design V1 of the change add-recall). The other arguments are
+    the ones of check.
+
+    A compile-only stub of the fix round after verify: the code is not
+    written yet.
+    """
+    raise NotImplementedError("reply.read_calls is not written yet")
+
+
 def _check_decisions(decisions: list, lesson_ids: list[str], errors: list[str]) -> set[str]:
     """Check that decisions holds one valid decision for each earlier lesson; return the ids of the lessons it drops."""
     known = set(lesson_ids)

@@ -934,3 +934,30 @@ entries:
     thoughts: "Written into design.md as an assumption for the plan gate."
     leads_to: none
     observed: null
+  - id: v1
+    phase: verify
+    scope: program-design
+    kind: question
+    status: settled
+    opened_by: null
+    replaces: p10
+    asked: 2026-12-01T18:56:00Z
+    question: "Does the reply of the distiller get a JSON Schema, and in which form?"
+    options:
+      a: "Keep the reply as one JSON object in the reply text, and record the exception to rule 8 of docs/principles.md in the design."
+      b: "Give the reply a schema through a tool. After the prototype, the form is six flat reply tools, one for each kind of entry: keep, change, drop, newLesson, link and setAside. Code collects the calls into the four lists."
+      c: "One tool on an MCP server that carries the full nested schema."
+      d: "One tool with four text arguments that hold JSON."
+    recommended: a
+    reason: "The check in code already refuses everything that a schema would refuse, and the research roles have no schema either. The agent recommended a for the first question. For the second question, on the form, it recommended the six flat tools: the only form that gives each entry a real schema with what Dagger v1.0.0-beta.28 offers."
+    predicted_answer: null
+    predicted_outcome: null
+    answer:
+      choice: b
+      text: "The owner answered B to the question on the schema, and then A, the six flat tools, to the question on the form."
+      by: owner
+      rule: null
+      at: 2026-12-01T19:19:00Z
+    thoughts: "Entry p10 rested on the reply as one JSON object in the reply text, read by role.json_reader. The code review of the first verify run cited rule 8 of docs/principles.md, which asks for a JSON Schema on structured output, and the owner chose a schema, as in the change add-choice-workflow. The first form that the agent offered, one tool with four nested lists, cannot be built: the prototype in evidence/02-reply-tool-schema showed that no type of the Python SDK gives a tool argument that is a list of objects. The checked object of p10, with its four lists, stays as the value that code collects from the calls. Design V1."
+    leads_to: none
+    observed: null

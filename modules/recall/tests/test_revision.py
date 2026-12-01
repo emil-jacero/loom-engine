@@ -46,6 +46,7 @@ LESSON_1_TEXT = "Name the source of each claim, with a link to the page that hol
 LESSON_2_TEXT = "Take the year and the numbers of a study from the study itself, not from a summary of it."
 F6_REASON = "It asks for a shorter report once, and no other record asks for it."
 FIELDS = ["id", "observed", "why", "scope", "records", "text", "expects"]  # the fields of a lesson, in the order of A6
+NOTE = "The platform team reads these lessons each Friday."  # a field that a person added beside the three lists
 
 
 def bundle_with(content):
@@ -146,6 +147,32 @@ class TheRecallArtifactHoldsLessonsLinksAndRecordsSetAside(unittest.TestCase):
         self.assertEqual([lesson["id"] for lesson in value["lessons"]], ["lesson-1", "lesson-2"])
         self.assertEqual(value["links"], [{"record": "f-10", "lesson": "lesson-1"}])
         self.assertEqual(value["set_aside"], [{"record": "f-6", "reason": F6_REASON}])
+
+    # Scenario: A field of the object that code does not know stays (design
+    # V2). The earlier lessons are read from the bound revision, and the
+    # next revision is built from them, as the step does it.
+    def test_a_field_that_a_person_added_beside_the_lists_stays_after_them(self):
+        value = json.loads(REVISION_2_TEXT)
+        value["note"] = NOTE
+        _, built = build(read_value(value), reply_of(keep("lesson-1", "lesson-2")))
+        self.assertEqual(list(built), ["lessons", "links", "set_aside", "note"])
+        self.assertEqual(built["note"], NOTE)
+
+    def test_a_field_that_is_no_text_stays_with_the_same_value(self):
+        note = {"owner": "the platform team", "read on": ["2026-11-20", "2026-11-27"], "runs": 3}
+        value = json.loads(REVISION_2_TEXT)
+        value["note"] = note
+        reply = reply_of(keep("lesson-1", "lesson-2"), [new_lesson(["f-12"])])
+        _, built = build(read_value(value), reply, ["lesson-5"])
+        self.assertEqual(list(built), ["lessons", "links", "set_aside", "note"])
+        self.assertEqual(built["note"], note)
+
+    def test_a_field_that_stood_before_the_lists_stands_after_them(self):
+        # A person started the artifact by hand, with a note and lessons only.
+        value = {"note": NOTE, "lessons": [{"id": "lesson-1", "text": LESSON_1_TEXT}]}
+        _, built = build(read_value(value), reply_of(keep("lesson-1")))
+        self.assertEqual(list(built), ["lessons", "links", "set_aside", "note"])
+        self.assertEqual(built["note"], NOTE)
 
     def test_a_revision_is_written_in_the_form_of_a6(self):
         # The reply gives the fields of the new lesson in another order, and

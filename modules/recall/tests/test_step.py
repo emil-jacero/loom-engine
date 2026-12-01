@@ -4,10 +4,12 @@ The step distill (spec recall-workflow of the change add-recall, assumptions
 A14 to A17 of its design). No test needs Dagger, and no test calls a model.
 
 The step step.distill takes the bundle, a function that reads one file of
-the snapshot folder by its path, a function that makes the chat, and the
-object whose functions the model may call. The chat is a stand-in whose
-model gives canned replies, as in modules/choice/tests/test_step.py. The
-folder is internal/kernel/testdata/sample-snapshot. It learns from
+the snapshot folder by its path, a function that makes the chat, the object
+of the snapshot tools, and the object of the reply tools. The model gives
+its reply as calls of the six reply tools (design V1 of the change). The
+chat is a stand-in whose model follows a script of turns, as Dagger keeps a
+conversation with tool calls (evidence/02-reply-tool-schema of the change).
+The folder is internal/kernel/testdata/sample-snapshot. It learns from
 deep-research. Its project artifact team-lessons has two revisions:
 revision 1 holds lesson-1 to lesson-4, revision 2 holds lesson-1 and
 lesson-2, the link of f-10 to lesson-1, and f-6 set aside. Against revision
@@ -43,24 +45,46 @@ REVISION_2 = "c23bb0848a54cb6b27c19f1b1fde329fd05b9b31c3d00f484bbf36def8a0a12b"
 REVISION_1_TEXT = (FOLDER / "artifacts" / REVISION_1).read_text()
 REVISION_2_TEXT = (FOLDER / "artifacts" / REVISION_2).read_text()
 
-# The spec: the model of the distiller, its effort and its three tools.
+# The spec: the model of the distiller, its effort and its nine tools, by
+# the names that Dagger shows the model.
 MODEL = "claude-opus-5-5"
 EFFORT = "high"
-TOOLS = ["files", "read", "search"]
+SNAPSHOT_TOOLS = ["files", "read", "search"]
+REPLY_TOOLS = ["keep", "change", "drop", "newLesson", "link", "setAside"]
+TOOLS = sorted(SNAPSHOT_TOOLS + REPLY_TOOLS)
 SLOT_FLAG = "--slot recall=<project artifact>"
 COMMENT = "Merge the two lessons on the store"
 
-# What the model says when its budget ran out.
+# What the chat says when its budget ran out.
 STOPPED = "the cap on model calls was reached"
+# What the model says after its calls of the reply tools. It holds no JSON object.
+CLOSING = "I gave my decisions with the reply tools."
+# What the model says in a reply with no call of a reply tool.
+PLAIN_TEXT = "I read the folder, and I see nothing to learn from it."
+# The error of the spec for a reply with no call of a reply tool.
+NO_CALL = "no call of a reply tool"
+# What Dagger answers to a call of drop with no reason (evidence/02-reply-tool-schema).
+MISSING_REASON = 'missing required argument: "reason"'
 
 
 class SnapshotTools:
-    """A stand-in for the object of modules/snapshot over the folder: the functions that the model may call."""
+    """A stand-in for the object of modules/snapshot over the folder: its functions, by the names that Dagger shows the model."""
 
     functions = ("files", "read", "search")
 
 
+class RecallModule:
+    """A stand-in for the recall module's client for itself: its functions, by the names that Dagger shows the model.
+
+    The six reply tools are functions of the module, beside workflow and
+    distill, which are not for the model.
+    """
+
+    functions = ("workflow", "distill", "keep", "change", "drop", "newLesson", "link", "setAside")
+
+
 TOOL_OBJECT = SnapshotTools()
+REPLY_OBJECT = RecallModule()
 
 
 def new_lesson(records, text="Say for which house a claim holds.", **extra):
@@ -77,6 +101,9 @@ def new_lesson(records, text="Say for which house a claim holds.", **extra):
 
 ASIDE = "It fits one report only."
 
+# A reply is written here as the object of assumption A10, with the four
+# lists. The model gives it as calls of the reply tools (calls_of).
+#
 # A reply against revision 2 that deals with each new record: it keeps both
 # lessons, makes one new lesson of f-12 and f-16, links f-15 to lesson-2 and
 # sets f-5 and f-7 aside.
@@ -89,6 +116,43 @@ GOOD = {
 
 # The same reply with the new correction f-15 left out.
 NO_F15 = {**GOOD, "links": []}
+
+
+def with_ids(reply, *ids):
+    """Return the reply as the output of the step holds it: each new lesson with the id that code gave it."""
+    lessons = [{"id": lesson_id, **item} for lesson_id, item in zip(ids, reply["new_lessons"], strict=True)]
+    return {**reply, "new_lessons": lessons}
+
+
+def calls_of(reply):
+    """Return the tool calls that give a reply: one call of a reply tool for each entry of its lists.
+
+    A call is a pair, the name of the tool and its arguments. A decision is
+    a call of keep, change or drop, whose arguments are the other fields of
+    the decision.
+    """
+    calls = [(entry["decision"], {key: value for key, value in entry.items() if key != "decision"}) for entry in reply.get("decisions", [])]
+    calls += [("newLesson", dict(item)) for item in reply.get("new_lessons", [])]
+    calls += [("link", dict(link)) for link in reply.get("links", [])]
+    calls += [("setAside", dict(entry)) for entry in reply.get("set_aside", [])]
+    return calls
+
+
+def refused(name, arguments, error=MISSING_REASON):
+    """A tool call that Dagger refused: its tool result is marked as errored, and holds the error."""
+    return (name, arguments, error)
+
+
+def turns_of(reply):
+    """Return the turns of the model for one request of the step.
+
+    A reply that is an object of A10 is given in one model call, as its
+    calls of the reply tools, and the model then ends with a text. A reply
+    that is a list is the turns themselves.
+    """
+    if isinstance(reply, dict):
+        return [calls_of(reply), CLOSING]
+    return list(reply)
 
 
 def first_bundle(content=REVISION_2_TEXT, revision=2, digest=REVISION_2, workflow=WORKFLOW):
@@ -136,44 +200,80 @@ def reader(changed=None):
     return read_file
 
 
-class FakeChat:
-    """A stand-in for chat.Chat, with a model that gives canned replies.
+def message(role, content):
+    return {"role": role, "content": content, "usage": {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}}
 
-    A reply is a JSON value, which the model gives as its text. Once the
-    replies are used up, the budget ran out: send gives None, and stopped
-    says why. asked holds the text of each request, so its length is the
-    number of times the model was asked.
+
+class FakeChat:
+    """A stand-in for loom_role.chat.Chat, with a model that follows a script of turns.
+
+    A turn is what the model gives in one model call: a text, which ends its
+    reply to a request, or a list of tool calls. A tool call is a pair, the
+    name of the tool and its arguments, or the triple that refused returns.
+    Dagger runs each tool itself, so one user message with a tool result for
+    each call follows the calls, and the model is called again. Once the
+    turns are used up, the budget ran out: send gives None, and stopped says
+    why.
+
+    The step gets from the chat what Chat offers: send, messages,
+    conversation and stopped. more_tools is the one addition to Chat: each
+    entry is a further object whose functions the model may call, with the
+    names of its functions that are not for the model.
+
+    asked holds the text of each request of the step, so its length is the
+    number of times the model was asked. offered holds the functions that
+    the model may call. log holds the messages, as Chat.messages gives them.
     """
 
-    def __init__(self, replies, model, system, *, effort, max_steps, max_tokens, tools=None, hide=(), tool_names=(), wrap_up="", reserve=0):
-        self.replies, self.model, self.system, self.effort = list(replies), model, system, effort
-        self.tools, self.hide, self.tool_names = tools, tuple(hide), list(tool_names)
-        self.asked, self.messages = [], []
+    def __init__(self, turns, model, system, *, effort, max_steps, max_tokens, tools=None, hide=(), more_tools=(), tool_names=(), wrap_up="", reserve=0):
+        self.turns, self.model, self.system, self.effort = list(turns), model, system, effort
+        self.offered = [name for name in getattr(tools, "functions", ()) if name not in hide]
+        for more, hidden in more_tools:
+            self.offered += [name for name in more.functions if name not in hidden]
+        self.tool_names = list(tool_names)
+        self.asked, self.log = [], []
         self.stopped = ""
 
     async def send(self, prompt):
+        """As Chat.send: the model is called until a reply holds no tool call, and the text of that reply comes back."""
         self.asked.append(prompt)
-        self.messages.append({"role": "user", "content": [{"kind": "text", "text": prompt}]})
-        if not self.replies:
-            self.stopped = STOPPED
-            return None
-        text = json.dumps(self.replies.pop(0))
-        self.messages.append({"role": "assistant", "content": [{"kind": "text", "text": text}]})
-        return text
+        self.log.append(message("user", [{"kind": "text", "text": prompt}]))
+        while True:
+            if not self.turns:
+                self.stopped = STOPPED
+                return None
+            turn = self.turns.pop(0)
+            if isinstance(turn, str):
+                self.log.append(message("assistant", [{"kind": "text", "text": turn}]))
+                return turn
+            first = sum(len(m["content"]) for m in self.log)
+            calls, results = [], []
+            for n, (name, arguments, *error) in enumerate(turn):
+                call_id = f"toolu_{first + n}"
+                calls.append({"kind": "tool_call", "tool": name, "arguments": copy.deepcopy(arguments), "call_id": call_id})
+                results.append({"kind": "tool_result", "call_id": call_id, "errored": bool(error), "text": error[0] if error else ""})
+            self.log.append(message("assistant", calls))
+            self.log.append(message("user", results))
+
+    async def messages(self):
+        """As Chat.messages: every message so far, as the envelope records them."""
+        return copy.deepcopy(self.log)
 
     async def conversation(self, name=""):
-        record = {"model": self.model, "system": self.system, "tools": list(self.tool_names), "messages": list(self.messages), "usage": {}}
+        usage = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}
+        record = {"model": self.model, "system": self.system, "tools": list(self.tool_names), "messages": copy.deepcopy(self.log), "usage": usage}
         return {"name": name, **record} if name else record
 
 
 class Chats:
-    """The function that makes the chat: it hands out one FakeChat with the canned replies, and keeps it."""
+    """The function that makes the chat: it hands out one FakeChat with the turns of the canned replies, and keeps it."""
 
     def __init__(self, *replies):
-        self.replies, self.made = replies, []
+        self.turns = [turn for reply in replies for turn in turns_of(reply)]
+        self.made = []
 
     def __call__(self, model, system, **settings):
-        chat = FakeChat(self.replies, model, system, **settings)
+        chat = FakeChat(self.turns, model, system, **settings)
         self.made.append(chat)
         return chat
 
@@ -188,10 +288,15 @@ class Chats:
 
 
 async def run(bundle, *replies, changed=None):
-    """Run the step distill on the bundle, with a model that gives these replies."""
+    """Run the step distill on the bundle, with a model that gives these replies, one for each request of the step."""
     chats = Chats(*replies)
-    envelope = json.loads(await step.distill(bundle, reader(changed), chats, TOOL_OBJECT))
+    envelope = json.loads(await step.distill(bundle, reader(changed), chats, TOOL_OBJECT, REPLY_OBJECT))
     return envelope, chats
+
+
+def reply_of(envelope):
+    """Return the checked reply in the output of the step."""
+    return (envelope["output"] or {}).get("reply") or {}
 
 
 def artifact(envelope, name):
@@ -224,22 +329,134 @@ class StepCase(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(chats.asked(), 0, "the step asked the model")
 
 
-class TheModelGetsTheSnapshotTools(StepCase):
+class TheModelGetsTheSnapshotToolsAndTheReplyTools(StepCase):
     """Requirement: The model of the distiller gets the snapshot tools and no tool of Dagger."""
 
-    # Scenario: The conversation is made for the model, the effort and the three tools.
+    # Scenario: The conversation is made for the model, the effort and the nine tools.
     async def test_the_chat_is_made_for_opus_at_the_effort_high(self):
         _, chats = await run(first_bundle(), GOOD)
         self.assertEqual((chats.chat.model, chats.chat.effort), (MODEL, EFFORT))
 
-    async def test_the_chat_gets_the_snapshot_tools_with_none_hidden(self):
+    async def test_the_model_may_call_the_snapshot_tools_and_the_reply_tools_and_no_other(self):
         _, chats = await run(first_bundle(), GOOD)
-        self.assertIs(chats.chat.tools, TOOL_OBJECT)
-        self.assertEqual(chats.chat.hide, ())
+        self.assertEqual(sorted(chats.chat.offered), TOOLS)
 
-    async def test_the_record_of_the_conversation_names_files_read_and_search(self):
+    async def test_the_record_of_the_conversation_names_the_nine_tools(self):
         envelope, _ = await run(first_bundle(), GOOD)
         self.assertEqual([sorted(c["tools"]) for c in envelope["conversations"]], [TOOLS])
+
+
+class TheStepReadsTheReplyFromTheCalls(StepCase):
+    """Requirement: The step reads the reply from the calls of the reply tools."""
+
+    ASIDE_ALL = [("setAside", {"record": record, "reason": ASIDE}) for record in ("f-5", "f-7", "f-12", "f-15", "f-16")]
+    CHANGE = "The year of a study comes from the study and from its data sheet."
+    NEW_TEXT = "Take the year and the numbers of a study from the study or its data sheet."
+
+    # Scenario: A change gives only the fields that it changes.
+    async def test_a_change_gives_only_the_fields_that_it_changes(self):
+        calls = [
+            ("keep", {"lesson": "lesson-1"}),
+            ("change", {"lesson": "lesson-2", "reason": self.CHANGE, "text": self.NEW_TEXT}),
+            *self.ASIDE_ALL,
+        ]
+        envelope, _ = await run(first_bundle(), [calls, CLOSING])
+        self.assertEqual(
+            reply_of(envelope).get("decisions"),
+            [
+                {"lesson": "lesson-1", "decision": "keep"},
+                {"lesson": "lesson-2", "decision": "change", "reason": self.CHANGE, "text": self.NEW_TEXT},
+            ],
+        )
+
+    async def test_a_lesson_keeps_each_field_that_its_change_does_not_give(self):
+        calls = [
+            ("keep", {"lesson": "lesson-1"}),
+            ("change", {"lesson": "lesson-2", "reason": self.CHANGE, "text": self.NEW_TEXT}),
+            *self.ASIDE_ALL,
+        ]
+        envelope, _ = await run(first_bundle(), [calls, CLOSING])
+        self.assertEqual(lesson(lessons_of(envelope), "lesson-2"), {**earlier_lesson(REVISION_2_TEXT, "lesson-2"), "text": self.NEW_TEXT})
+
+    # Scenario: A new lesson gives its records as a list. f-14 is a gate
+    # answer of the sample folder: a new lesson names any record of the
+    # frozen file.
+    async def test_a_new_lesson_gives_its_records_as_a_list_and_no_id(self):
+        texts = {
+            "observed": "A comment said that a claim holds only for some houses, and the plan was approved without it.",
+            "why": "The writer gave a claim without the house that it holds for.",
+            "scope": "The step write of deep-research, for each claim on a house.",
+            "text": "Say for which house a claim holds.",
+            "expects": "No comment that a claim holds only for some houses.",
+        }
+        calls = [
+            ("keep", {"lesson": "lesson-1"}),
+            ("keep", {"lesson": "lesson-2"}),
+            ("newLesson", {**texts, "records": ["f-12", "f-14"]}),
+            *[("setAside", {"record": record, "reason": ASIDE}) for record in ("f-5", "f-7", "f-15", "f-16")],
+        ]
+        envelope, _ = await run(first_bundle(), [calls, CLOSING])
+        # The call gave no id, so code gives the next free one: lesson-5.
+        self.assertEqual(reply_of(envelope).get("new_lessons"), [{"id": "lesson-5", **texts, "records": ["f-12", "f-14"]}])
+
+    # Scenario: A call that Dagger refused is not part of the reply. The
+    # model calls drop with no reason, reads the error of Dagger in the tool
+    # result, and calls drop again in its next model call.
+    async def test_a_call_that_dagger_refused_is_not_part_of_the_reply(self):
+        reason = "No run since revision 1 had a table."
+        first = [
+            ("keep", {"lesson": "lesson-1"}),
+            ("keep", {"lesson": "lesson-2"}),
+            refused("drop", {"lesson": "lesson-3"}),
+            ("keep", {"lesson": "lesson-4"}),
+            *[("setAside", {"record": record, "reason": ASIDE}) for record in ("f-10", "f-12", "f-15", "f-16")],
+        ]
+        second = [("drop", {"lesson": "lesson-3", "reason": reason})]
+        envelope, chats = await run(revision_1_bundle(), [first, second, CLOSING])
+        self.assertEqual(envelope["outcome"], "done", envelope["error"])
+        self.assertEqual(len(chats.chat.asked), 1, "the reply did not pass the check at once")
+        decisions = [entry for entry in reply_of(envelope).get("decisions") or [] if entry["lesson"] == "lesson-3"]
+        self.assertEqual(decisions, [{"lesson": "lesson-3", "decision": "drop", "reason": reason}])
+
+    async def test_a_refused_call_in_the_same_model_call_is_not_part_of_the_reply(self):
+        reason = "No run since revision 1 had a table."
+        calls = [
+            ("keep", {"lesson": "lesson-1"}),
+            ("keep", {"lesson": "lesson-2"}),
+            refused("drop", {"lesson": "lesson-3"}),
+            ("drop", {"lesson": "lesson-3", "reason": reason}),
+            ("keep", {"lesson": "lesson-4"}),
+            *[("setAside", {"record": record, "reason": ASIDE}) for record in ("f-10", "f-12", "f-15", "f-16")],
+        ]
+        envelope, _ = await run(revision_1_bundle(), [calls, CLOSING])
+        self.assertEqual(envelope["outcome"], "done", envelope["error"])
+        decisions = [entry for entry in reply_of(envelope).get("decisions") or [] if entry["lesson"] == "lesson-3"]
+        self.assertEqual(decisions, [{"lesson": "lesson-3", "decision": "drop", "reason": reason}])
+
+    # The requirement: the step reads the arguments from the calls of the
+    # conversation. The model reads the folder with the snapshot tools
+    # first, and those calls are no part of the reply.
+    async def test_a_call_of_a_snapshot_tool_is_not_part_of_the_reply(self):
+        turns = [
+            [("files", {})],
+            [("read", {"path": "snapshot.json"}), ("search", {"text": "f-15"})],
+            calls_of(GOOD),
+            CLOSING,
+        ]
+        envelope, chats = await run(first_bundle(), turns)
+        self.assertEqual(envelope["outcome"], "done", envelope["error"])
+        self.assertEqual(len(chats.chat.asked), 1, "the reply did not pass the check at once")
+        self.assertEqual(reply_of(envelope), with_ids(GOOD, "lesson-5"))
+
+    # The model may spread its calls of the reply tools over several model
+    # calls of one request: together they are one reply, in their order.
+    async def test_the_calls_of_several_model_calls_after_one_request_are_one_reply(self):
+        calls = calls_of(GOOD)  # two keeps, one new lesson, one link and two records set aside
+        turns = [calls[:1], [("read", {"path": "snapshot.json"})], calls[1:3], calls[3:4], calls[4:], CLOSING]
+        envelope, chats = await run(first_bundle(), turns)
+        self.assertEqual(envelope["outcome"], "done", envelope["error"])
+        self.assertEqual(len(chats.chat.asked), 1, "the reply did not pass the check at once")
+        self.assertEqual(reply_of(envelope), with_ids(GOOD, "lesson-5"))
 
 
 class NoSlotEndsTheStep(StepCase):
@@ -325,6 +542,35 @@ class TheReplyIsChecked(StepCase):
         self.assertEqual(len(chats.chat.asked), 2)
         self.assertRegex(chats.chat.asked[1], r"(?<![\w-])f-15(?![\w-])")
 
+    # Scenario: Only the calls after the second request count. The first
+    # reply leaves f-15 out. A reply that held the calls of both requests
+    # would hold two decisions for each lesson.
+    async def test_only_the_calls_after_the_second_request_count(self):
+        first = {
+            "decisions": GOOD["decisions"],
+            "new_lessons": [new_lesson(["f-12", "f-16"], text="Name the house of each claim.")],
+            "set_aside": [{"record": record, "reason": "It is the view of one reader."} for record in ("f-5", "f-7")],
+        }
+        envelope, chats = await run(first_bundle(), first, GOOD)
+        self.assertEqual(len(chats.chat.asked), 2)
+        self.assertEqual(envelope["outcome"], "done", envelope["error"])
+        self.assertEqual(reply_of(envelope), with_ids(GOOD, "lesson-5"))
+
+    # Scenario: A reply with no call of a reply tool is refused (spec
+    # lesson-distilling). The model reads the folder and ends with a text.
+    async def test_a_reply_with_a_text_and_no_call_of_a_reply_tool_goes_back_once(self):
+        envelope, chats = await run(first_bundle(), [[("files", {})], PLAIN_TEXT], GOOD)
+        self.assertEqual(len(chats.chat.asked), 2)
+        self.assertIn(NO_CALL, chats.chat.asked[1])
+        self.assertEqual(envelope["outcome"], "done", envelope["error"])
+
+    async def test_two_replies_with_no_call_of_a_reply_tool_end_as_invalid(self):
+        envelope, chats = await run(first_bundle(), [PLAIN_TEXT], [PLAIN_TEXT], GOOD)
+        self.assertEqual(envelope["outcome"], "invalid")
+        self.assertEqual(len(chats.chat.asked), 2)
+        self.assertIn(NO_CALL, envelope["error"])
+        self.assertEqual(envelope["artifacts"], [])
+
     # Scenario: Two failed replies end the step as invalid.
     async def test_two_failed_replies_end_as_invalid_with_no_artifact(self):
         envelope, chats = await run(first_bundle(), NO_F15, NO_F15, GOOD)
@@ -343,7 +589,7 @@ class TheReplyIsChecked(StepCase):
         self.assertEqual(envelope["outcome"], "limit")
         self.assertEqual(envelope["artifacts"], [])
         self.assertEqual(len(envelope["conversations"]), 1)
-        self.assertEqual(envelope["conversations"][0]["messages"], chats.chat.messages)
+        self.assertEqual(envelope["conversations"][0]["messages"], chats.chat.log)
 
 
 class TheStepReturnsTheLessonsAndAReviewText(StepCase):
@@ -397,7 +643,7 @@ class TheStepReturnsTheLessonsAndAReviewText(StepCase):
         self.assertEqual(len(envelope["conversations"]), 1)
         conversation = envelope["conversations"][0]
         self.assertEqual(conversation["model"], MODEL)
-        self.assertEqual(conversation["messages"], chats.chat.messages)
+        self.assertEqual(conversation["messages"], chats.chat.log)
 
 
 class TheOutputHoldsTheDraft(StepCase):

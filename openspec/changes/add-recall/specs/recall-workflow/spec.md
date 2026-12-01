@@ -44,11 +44,35 @@ The topology SHALL let a run enter the step `distill` at most three times: once 
 
 ### Requirement: The model of the distiller gets the snapshot tools and no tool of Dagger
 
-The step `distill` SHALL ask the model `claude-opus-5-5` at the effort `high`. The model SHALL get the functions `files`, `read` and `search` of the snapshot tools, over the snapshot folder of the run, and no other tool. The topology SHALL name no tool of Dagger for the step.
+The step `distill` SHALL ask the model `claude-opus-5-5` at the effort `high`. The model SHALL get the functions `files`, `read` and `search` of the snapshot tools, over the snapshot folder of the run, the six reply tools of the recall module, and no other tool. The topology SHALL name no tool of Dagger for the step.
 
-#### Scenario: The conversation is made for the model, the effort and the three tools
+#### Scenario: The conversation is made for the model, the effort and the nine tools
 - **WHEN** the step asks its model
-- **THEN** the conversation is made for the model `claude-opus-5-5` at the effort `high`, with the snapshot tools, and its record names the tools `files`, `read` and `search`
+- **THEN** the conversation is made for the model `claude-opus-5-5` at the effort `high`, with the snapshot tools and the reply tools, and its record names the tools `files`, `read`, `search`, `keep`, `change`, `drop`, `newLesson`, `link` and `setAside`
+
+### Requirement: The reply of the distiller has a schema through the reply tools
+
+The module `modules/recall` SHALL offer the model six reply tools: `keep(lesson)`, `change(lesson, reason, observed, why, scope, text, expects)`, `drop(lesson, reason)`, `newLesson(observed, why, scope, records, text, expects, id)`, `link(record, lesson)` and `setAside(record, reason)`. `records` SHALL be a list of texts, and every other argument a text. Only `id` and the five texts of `change` after its reason SHALL be optional.
+
+#### Scenario: The request holds the schema of each reply tool
+- **WHEN** the step `distill` of the real module is launched on a local Dagger engine, with the stand-in for the model API
+- **THEN** the request lists `change` with a schema that requires `lesson` and `reason` and no other argument, and `newLesson` with a schema in which `records` is a list of texts and `id` is not required
+
+### Requirement: The step reads the reply from the calls of the reply tools
+
+A call of a reply tool SHALL change nothing: the step reads the arguments from the calls of the conversation. An optional argument that a call does not give SHALL NOT be part of the entry. A call that Dagger refused, such as a call with a missing required argument, SHALL NOT be part of the reply.
+
+#### Scenario: A change gives only the fields that it changes
+- **WHEN** the reply holds a call of `change` with the arguments `lesson`, `reason` and `text`
+- **THEN** the decision holds the lesson, the reason and the new `text`, and none of `observed`, `why`, `scope` and `expects`
+
+#### Scenario: A new lesson gives its records as a list
+- **WHEN** the reply holds a call of `newLesson` with the five texts and the `records` `f-12` and `f-14`
+- **THEN** the new lesson holds the five texts and the list of the two records, and no `id`
+
+#### Scenario: A call that Dagger refused is not part of the reply
+- **WHEN** the reply holds a call of `drop` for `lesson-3` that Dagger refused, and then a call of `drop` for `lesson-3` with a reason
+- **THEN** the reply holds one decision for `lesson-3`, and it passes the check
 
 ### Requirement: The step ends before a model call when the run bound no slot
 
@@ -85,6 +109,10 @@ A reply that fails the check of the distiller SHALL go back to the model once, w
 #### Scenario: A failed reply goes back once
 - **WHEN** the first reply leaves one new correction out, and the second reply deals with every new record
 - **THEN** the model is asked twice, the second request names the id of that correction, and the step ends with the outcome `done`
+
+#### Scenario: Only the calls after the second request count
+- **WHEN** the first reply holds calls that fail the check, and the second reply holds calls that pass it
+- **THEN** the checked reply holds the calls of the second reply, and no call of the first reply
 
 #### Scenario: Two failed replies end the step as invalid
 - **WHEN** both replies of the model fail the check
@@ -152,16 +180,16 @@ After the answer `revise`, the step SHALL build the next draft from the revision
 
 ### Requirement: The step distill runs on a local Dagger engine
 
-`loom` SHALL launch the step `distill` of the real module through Dagger, with the bundle and with the snapshot folder that the kernel wrote. The model SHALL be offered the three snapshot tools and no other tool, and each tool SHALL read that folder.
+`loom` SHALL launch the step `distill` of the real module through Dagger, with the bundle and with the snapshot folder that the kernel wrote. The model SHALL be offered the three snapshot tools, the six reply tools and no other tool, and each snapshot tool SHALL read that folder.
 
-#### Scenario: The model is offered the three tools and no other
+#### Scenario: The model is offered the snapshot tools, the reply tools and no other
 - **WHEN** the step `distill` of the real module is launched on a local Dagger engine, with the stand-in for the model API and a snapshot folder that the kernel wrote
-- **THEN** each request to the model API names the model `claude-opus-5-5`, and lists the tools `files`, `read` and `search` and no other tool
+- **THEN** each request to the model API names the model `claude-opus-5-5`, and lists the tools `files`, `read`, `search`, `keep`, `change`, `drop`, `newLesson`, `link` and `setAside` and no other tool, each reply tool with a schema that names its arguments
 
 #### Scenario: Each tool reads the folder that the kernel wrote
 - **WHEN** the stand-in calls `files`, then `read` with the path `snapshot.json`, then `search` with the id of a feedback record of the frozen file
 - **THEN** the next requests hold a tool result that lists `snapshot.json`, a tool result with text of the frozen file, and a tool result that names a place in `snapshot.json`
 
 #### Scenario: The step returns the draft
-- **WHEN** the stand-in then replies with decisions that deal with each new record of the frozen file
+- **WHEN** the stand-in then replies with calls of the reply tools that deal with each new record of the frozen file
 - **THEN** the step ends with the outcome `done`, and its envelope holds `lessons.json` with the slot `recall`, `review.md`, a why for each, and the conversation

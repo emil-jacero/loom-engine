@@ -48,12 +48,15 @@ SLOT = "recall"
 SLOT_FLAG = "--slot recall=<project artifact>"
 
 
-async def distill(bundle: dict, read_file: Callable[[str], str], new_chat, tools=None) -> str:
+async def distill(bundle: dict, read_file: Callable[[str], str], new_chat, tools=None, reply_tools=None) -> str:
     """Return the envelope of the step distill as JSON.
 
     read_file reads one file of the snapshot folder by its path. new_chat
     makes the chat with the model, as chat.Chat does, and tools is the
     object whose functions the model may call: the snapshot tools.
+    reply_tools is the object that holds the six reply tools: the module's
+    client for itself (design V1). The step does not use it yet: the
+    argument is a compile-only stub of the fix round after verify.
     """
     slot = (bundle.get("slots") or {}).get(SLOT)
     if not isinstance(slot, dict) or not isinstance(slot.get("artifact"), str) or not slot["artifact"]:

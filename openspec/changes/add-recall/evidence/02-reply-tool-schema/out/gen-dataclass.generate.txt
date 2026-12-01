@@ -1,0 +1,151 @@
+--- generate 1: exit 1
+== TRACE ==  ✘ FAILED
+dagger generate -y  1.2s
+! dag://?generator=python-sdk/generate: generate SDK scope "modules/odd": inspect SDK-module result: evaluate changeset directories: compute paths: evaluate changeset directories: exit code: 1
+! Command: python -m dagger.mod entrypoint --name odd --client-version v1.0.0-beta.27 --output /dagger/entrypoint
+! Stderr:
+! Unhandled exception
+! Traceback (most recent call last):
+!   File "/usr/local/lib/python3.14/site-packages/dagger/mod/__main__.py", line 66, in main
+!     args.run(args)
+!     ~~~~~~~~^^^^^^
+!   File "/usr/local/lib/python3.14/site-packages/dagger/mod/__main__.py", line 84, in _entrypoint
+!     mod.describe(),
+!     ~~~~~~~~~~~~^^
+!   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_module.py", line 207, in describe
+!     objects.append(_describe_object(obj_name, obj_type))
+!                    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+!   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_module.py", line 1152, in _describe_object
+!     described = _describe_function(func_name, func, obj_type)
+!   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_module.py", line 1190, in _describe_function
+!     args = tuple(
+!            ^^^^^
+!   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_module.py", line 1193, in <genexpr>
+!     type=describe_type(
+!          ~~~~~~~~~~~~~^
+!         param.resolved_type,
+!         ^^^^^^^^^^^^^^^^^^^^
+!         f"parameter type for '{param.name}' in {what} and {obj_type}",
+!         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+!     ),
+!     ^
+!   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_describe.py", line 176, in describe_type
+!     return TypeRef("LIST_KIND", optional=optional, elem=describe_type(el))
+!                                                         ~~~~~~~~~~~~~^^^^
+!   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_describe.py", line 196, in describe_type
+!     raise TypeError(error_msg)
+! TypeError: unsupported type: <class 'odd.Entry'>
+
+== GENERATORS ==  ✘ 1 failed
+✘ dag://?generator=python-sdk/generate 0.4s ERROR
+  ┃ Unhandled exception
+  ┃ Traceback (most recent call last):
+  ┃   File "/usr/local/lib/python3.14/site-packages/dagger/mod/__main__.py", line 66, in main
+  ┃     args.run(args)
+  ┃     ~~~~~~~~^^^^^^
+  ┃   File "/usr/local/lib/python3.14/site-packages/dagger/mod/__main__.py", line 84, in _entrypoint
+  ┃     mod.describe(),
+  ┃     ~~~~~~~~~~~~^^
+  ┃   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_module.py", line 207, in describe
+  ┃     objects.append(_describe_object(obj_name, obj_type))
+  ┃                    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  ┃   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_module.py", line 1152, in _describe_object
+  ┃     described = _describe_function(func_name, func, obj_type)
+  ┃   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_module.py", line 1190, in _describe_function
+  ┃     args = tuple(
+  ┃            ^^^^^
+  ┃   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_module.py", line 1193, in <genexpr>
+  ┃     type=describe_type(
+  ┃          ~~~~~~~~~~~~~^
+  ┃         param.resolved_type,
+  ┃         ^^^^^^^^^^^^^^^^^^^^
+  ┃         f"parameter type for '{param.name}' in {what} and {obj_type}",
+  ┃         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  ┃     ),
+  ┃     ^
+  ┃   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_describe.py", line 176, in describe_type
+  ┃     return TypeRef("LIST_KIND", optional=optional, elem=describe_type(el))
+  ┃                                                         ~~~~~~~~~~~~~^^^^
+  ┃   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_describe.py", line 196, in describe_type
+  ┃     raise TypeError(error_msg)
+  ┃ TypeError: unsupported type: <class 'odd.Entry'>
+  ! generate SDK scope "modules/odd": inspect SDK-module result: evaluate changeset directories: compute paths: evaluate changeset directories: exit code: 1
+
+--- generate 2: exit 1
+== TRACE ==  ✘ FAILED
+dagger generate -y  1.0s
+! dag://?generator=python-sdk/generate: generate SDK scope "modules/odd": inspect SDK-module result: evaluate changeset directories: compute paths: evaluate changeset directories: exit code: 1
+! Command: python -m dagger.mod entrypoint --name odd --client-version v1.0.0-beta.27 --output /dagger/entrypoint
+! Stderr:
+! Unhandled exception
+! Traceback (most recent call last):
+!   File "/usr/local/lib/python3.14/site-packages/dagger/mod/__main__.py", line 66, in main
+!     args.run(args)
+!     ~~~~~~~~^^^^^^
+!   File "/usr/local/lib/python3.14/site-packages/dagger/mod/__main__.py", line 84, in _entrypoint
+!     mod.describe(),
+!     ~~~~~~~~~~~~^^
+!   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_module.py", line 207, in describe
+!     objects.append(_describe_object(obj_name, obj_type))
+!                    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+!   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_module.py", line 1152, in _describe_object
+!     described = _describe_function(func_name, func, obj_type)
+!   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_module.py", line 1190, in _describe_function
+!     args = tuple(
+!            ^^^^^
+!   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_module.py", line 1193, in <genexpr>
+!     type=describe_type(
+!          ~~~~~~~~~~~~~^
+!         param.resolved_type,
+!         ^^^^^^^^^^^^^^^^^^^^
+!         f"parameter type for '{param.name}' in {what} and {obj_type}",
+!         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+!     ),
+!     ^
+!   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_describe.py", line 176, in describe_type
+!     return TypeRef("LIST_KIND", optional=optional, elem=describe_type(el))
+!                                                         ~~~~~~~~~~~~~^^^^
+!   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_describe.py", line 196, in describe_type
+!     raise TypeError(error_msg)
+! TypeError: unsupported type: <class 'odd.Entry'>
+
+== GENERATORS ==  ✘ 1 failed
+✘ dag://?generator=python-sdk/generate 0.4s ERROR
+  ┃ Unhandled exception
+  ┃ Traceback (most recent call last):
+  ┃   File "/usr/local/lib/python3.14/site-packages/dagger/mod/__main__.py", line 66, in main
+  ┃     args.run(args)
+  ┃     ~~~~~~~~^^^^^^
+  ┃   File "/usr/local/lib/python3.14/site-packages/dagger/mod/__main__.py", line 84, in _entrypoint
+  ┃     mod.describe(),
+  ┃     ~~~~~~~~~~~~^^
+  ┃   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_module.py", line 207, in describe
+  ┃     objects.append(_describe_object(obj_name, obj_type))
+  ┃                    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  ┃   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_module.py", line 1152, in _describe_object
+  ┃     described = _describe_function(func_name, func, obj_type)
+  ┃   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_module.py", line 1190, in _describe_function
+  ┃     args = tuple(
+  ┃            ^^^^^
+  ┃   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_module.py", line 1193, in <genexpr>
+  ┃     type=describe_type(
+  ┃          ~~~~~~~~~~~~~^
+  ┃         param.resolved_type,
+  ┃         ^^^^^^^^^^^^^^^^^^^^
+  ┃         f"parameter type for '{param.name}' in {what} and {obj_type}",
+  ┃         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  ┃     ),
+  ┃     ^
+  ┃   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_describe.py", line 176, in describe_type
+  ┃     return TypeRef("LIST_KIND", optional=optional, elem=describe_type(el))
+  ┃                                                         ~~~~~~~~~~~~~^^^^
+  ┃   File "/usr/local/lib/python3.14/site-packages/dagger/mod/_describe.py", line 196, in describe_type
+  ┃     raise TypeError(error_msg)
+  ┃ TypeError: unsupported type: <class 'odd.Entry'>
+  ! generate SDK scope "modules/odd": inspect SDK-module result: evaluate changeset directories: compute paths: evaluate changeset directories: exit code: 1
+
+--- dagger api call ping: exit 0
+the module loads
+--- types.dang, the argument entries
+.withDescription("Take the entries.")
+.withArg("entries", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)))

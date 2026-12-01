@@ -11,6 +11,11 @@ changes the text of lesson-2 with a reason, drops lesson-3 with a reason and
 sets f-12 aside with a reason. Each test that breaks a rule changes one part
 of a copy of it, so that the rule it breaks is the only one.
 
+The model gives its reply as calls of the six reply tools (design V1 of
+the change). reply.read_calls takes the calls of one reply, each as the name
+that Dagger shows the model and the arguments of the call, and returns the
+reply with its four lists and the errors of the check.
+
 An error names an id when the id stands in its text as a whole word: f-1
 does not name f-12.
 """
@@ -91,6 +96,14 @@ def check(value, earlier=EARLIER, frozen=FROZEN, new=NEW, draft=()):
     return reply.check(value, earlier, frozen, new, list(draft))
 
 
+def read_calls(calls, earlier=EARLIER, frozen=FROZEN, new=NEW, draft=()):
+    """Return the reply that these calls of the reply tools give, and the errors of its check."""
+    return reply.read_calls(list(calls), earlier, frozen, new, list(draft))
+
+
+ASIDE = "It fits one result only."
+
+
 class Base(unittest.TestCase):
     def assert_refused(self, errors, *words):
         """Assert that one error names every word."""
@@ -106,6 +119,111 @@ class Base(unittest.TestCase):
             self.assertTrue(names(error, word), f"the error does not name {word}: {error}")
 
 
+class TheReplyIsTheCallsOfTheReplyTools(Base):
+    """Requirement: The reply is the calls of the reply tools."""
+
+    TWO_EARLIER = {"lessons": EARLIER["lessons"][:2], "links": [], "set_aside": []}  # lesson-1 and lesson-2
+
+    # Scenario: The calls are collected into the four lists.
+    def test_the_calls_are_collected_into_the_four_lists(self):
+        calls = [
+            ("keep", {"lesson": "lesson-1"}),
+            ("change", {"lesson": "lesson-2", "reason": "The text was too long.", "text": "A shorter text."}),
+            ("newLesson", new_lesson(["f-12"])),
+            ("link", {"record": "f-10", "lesson": "lesson-1"}),
+            ("setAside", {"record": "f-13", "reason": ASIDE}),
+        ]
+        value, _ = read_calls(calls, earlier=self.TWO_EARLIER, frozen=FROZEN + ["f-13"], new=["f-12", "f-13"])
+        self.assertEqual(
+            value,
+            {
+                "decisions": [
+                    {"lesson": "lesson-1", "decision": "keep"},
+                    {"lesson": "lesson-2", "decision": "change", "reason": "The text was too long.", "text": "A shorter text."},
+                ],
+                "new_lessons": [new_lesson(["f-12"])],
+                "links": [{"record": "f-10", "lesson": "lesson-1"}],
+                "set_aside": [{"record": "f-13", "reason": ASIDE}],
+            },
+        )
+
+    def test_the_collected_calls_pass_the_check(self):
+        calls = [
+            ("keep", {"lesson": "lesson-1"}),
+            ("change", {"lesson": "lesson-2", "reason": "The text was too long.", "text": "A shorter text."}),
+            ("newLesson", new_lesson(["f-12"])),
+            ("link", {"record": "f-10", "lesson": "lesson-1"}),
+            ("setAside", {"record": "f-13", "reason": ASIDE}),
+        ]
+        _, errors = read_calls(calls, earlier=self.TWO_EARLIER, frozen=FROZEN + ["f-13"], new=["f-12", "f-13"])
+        self.assertEqual(errors, [])
+
+    def test_each_list_holds_its_calls_in_the_order_of_the_reply(self):
+        # The model gives the kinds of call in any order, and one kind more than once.
+        second = new_lesson(["f-10"], text="Give the year of every study.")
+        calls = [
+            ("setAside", {"record": "f-13", "reason": ASIDE}),
+            ("keep", {"lesson": "lesson-1"}),
+            ("newLesson", new_lesson(["f-12"])),
+            ("drop", {"lesson": "lesson-3", "reason": "No run had the lesson."}),
+            ("link", {"record": "f-1", "lesson": "lesson-1"}),
+            ("newLesson", second),
+            ("change", {"lesson": "lesson-2", "reason": "The text was too long.", "text": "A shorter text."}),
+        ]
+        value, _ = read_calls(calls, frozen=FROZEN + ["f-13"], new=["f-12", "f-13"])
+        self.assertEqual(
+            value["decisions"],
+            [
+                {"lesson": "lesson-1", "decision": "keep"},
+                {"lesson": "lesson-3", "decision": "drop", "reason": "No run had the lesson."},
+                {"lesson": "lesson-2", "decision": "change", "reason": "The text was too long.", "text": "A shorter text."},
+            ],
+        )
+        self.assertEqual(value["new_lessons"], [new_lesson(["f-12"]), second])
+
+    # Scenario: A new lesson gives its records as a list (spec
+    # recall-workflow): the entry is the arguments of the call, so a call
+    # with no id gives a new lesson with no id.
+    def test_a_new_lesson_of_a_call_with_no_id_holds_no_id(self):
+        calls = [("newLesson", new_lesson(["f-12", "f-10"]))]
+        value, _ = read_calls(calls, earlier=NO_EARLIER)
+        self.assertEqual(value["new_lessons"], [new_lesson(["f-12", "f-10"])])
+        self.assertNotIn("id", value["new_lessons"][0])
+
+    def test_a_new_lesson_of_a_call_with_an_id_holds_the_id(self):
+        calls = [("newLesson", new_lesson(["f-12"], id="lesson-5"))]
+        value, errors = read_calls(calls, earlier=NO_EARLIER, draft=["lesson-5"])
+        self.assertEqual(value["new_lessons"], [new_lesson(["f-12"], id="lesson-5")])
+        self.assertEqual(errors, [])
+
+    # Scenario: A kind of call that the reply does not hold gives an empty list.
+    def test_a_kind_of_call_that_the_reply_does_not_hold_gives_an_empty_list(self):
+        calls = [("newLesson", new_lesson(["f-12"])), ("setAside", {"record": "f-13", "reason": ASIDE})]
+        value, errors = read_calls(calls, earlier=NO_EARLIER, frozen=["f-12", "f-13"], new=["f-12", "f-13"])
+        self.assertEqual(errors, [])
+        self.assertEqual((value["decisions"], value["links"]), ([], []))
+
+    def test_calls_of_two_kinds_that_leave_a_new_record_out_are_refused(self):
+        calls = [("newLesson", new_lesson(["f-12"])), ("setAside", {"record": "f-13", "reason": ASIDE})]
+        _, errors = read_calls(calls, earlier=NO_EARLIER, frozen=["f-12", "f-13", "f-15"], new=["f-12", "f-13", "f-15"])
+        self.assert_only_about(errors, "f-15")
+
+    # Scenario: A reply with no call of a reply tool is refused.
+    def test_a_reply_with_no_call_of_a_reply_tool_is_refused(self):
+        _, errors = read_calls([])
+        self.assertTrue(errors, "the reply passes the check")
+        self.assertTrue(
+            any("no call of a reply tool" in e for e in errors),
+            f"no error says that the reply holds no call of a reply tool: {errors}",
+        )
+
+    def test_a_rule_that_the_calls_break_is_refused_with_the_lesson_named(self):
+        # The check of the whole reply stays in code: Dagger checks each call alone.
+        calls = [("keep", {"lesson": "lesson-1"}), ("keep", {"lesson": "lesson-3"}), ("setAside", {"record": "f-12", "reason": ASIDE})]
+        _, errors = read_calls(calls)
+        self.assert_only_about(errors, "lesson-2")
+
+
 class TheReplyHoldsOneDecisionForEachEarlierLesson(Base):
     def test_a_reply_with_one_decision_for_each_lesson_passes(self):
         self.assertEqual(check(valid()), [])
@@ -117,14 +235,6 @@ class TheReplyHoldsOneDecisionForEachEarlierLesson(Base):
         }
         errors = check(value, earlier=NO_EARLIER, frozen=["f-12", "f-13"], new=["f-12", "f-13"])
         self.assertEqual(errors, [])
-
-    def test_a_reply_that_is_no_json_object_is_refused(self):
-        errors = check([VALID])
-        self.assertTrue(errors, "the reply passes the check")
-        self.assertTrue(
-            any("not a JSON object" in e and all(name in e for name in ("decisions", "new_lessons", "links", "set_aside")) for e in errors),
-            f"no error says that the reply is not a JSON object with the four lists: {errors}",
-        )
 
     def test_a_lesson_with_no_decision_is_refused(self):
         value = valid()

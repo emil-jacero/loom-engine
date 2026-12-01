@@ -1,0 +1,21 @@
+--- generate 1: exit 0
+== TRACE ==  ✔ PASSED
+dagger generate -y  1.1s
+
+== GENERATORS ==  ✔ 1 passed
+✔ dag://?generator=python-sdk/generate 0.4s OK
+
+--- generate 2: exit 0
+== TRACE ==  ✔ PASSED
+dagger generate -y  1.1s
+
+== GENERATORS ==  ✔ 1 passed
+✔ dag://?generator=python-sdk/generate 0.5s OK
+
+20:10:43 INF no changes to apply
+
+--- dagger api call ping: exit 1
+Error: query module objects: failed to get schema: failed to load schema: failed to get schema for module "odd": failed to create function "take": find mod type for function "take" arg "entries" type: "[Entry!]!"
+--- types.dang, the argument entries
+.withDescription("Take the entries.")
+.withArg("entries", typeDef.withListOf(typeDef.withScalar("Entry", description: "One decision about an earlier lesson, as JSON.")))
