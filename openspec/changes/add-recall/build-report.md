@@ -1,0 +1,134 @@
+# Build report: add-recall
+
+Base: main
+
+The build ran in the git worktree `loom-wt/add-recall`, on the branch `add-recall`. The build started from `main` at `2da0e61`. During the build, `main` moved to `a995e57`. Those commits touch only ADR 0014, ADR 0016 and the change folder `recall-experiment`. No file of this branch is among them.
+
+## Slices and commits
+
+| Slice | Tests commit | Code commit |
+|---|---|---|
+| S1 The shared package of the roles | `f6e7a37` test(role): cover the shared package of the roles | `f24fe7c` refactor(role): move the code that every role shares into one package |
+| S2 The three tools over a snapshot folder | `77a4958` test(snapshot): cover the three tools over a snapshot folder | `5cacd62` feat(snapshot): add the tools files, read and search over a folder |
+| S3 A person starts a run of the recall workflow | `521765d` test(cli): cover the start of a run of the recall workflow | `83345f4` feat(recall): add the recall workflow with a stub step distill |
+| S4 The earlier lessons, the new records and the count | `f540687` test(recall): cover the earlier lessons, the new records and the count | `9694949` feat(recall): read the earlier lessons, find new records and count |
+| S5 The check of the reply | `c855dfb` test(recall): cover the check of the reply of the distiller | `45e0b24` feat(recall): check the reply of the distiller |
+| S6 The next revision | `2539340` test(recall): cover the next revision of the lessons and new ids | `5541e4e` feat(recall): build the next revision of the lessons |
+| S7 The prompt of the distiller | `a28bd5f` test(recall): cover the prompt of the distiller | `44cc476` feat(recall): add the prompt of the distiller |
+| S8 The review text and the gate that shows it | `d8959aa` test(recall): cover the review text and the gate review | `c992908` feat(recall): add the review text and the gate review |
+| S9 The step distill | `6e69e22` test(recall): cover the step distill | `1e71717` feat(recall): add the step distill |
+| S10 The step distill on a local Dagger engine | `3d177b4` test(kernel): cover the step distill on a local Dagger engine | `edb8aa1` feat(recall): run the step distill with the snapshot tools |
+
+Every tests commit carries the trailer `Tests-For: S<n>`, and each trailer check passed.
+
+## Checks
+
+- Before the first slice, `sh scripts/test.sh` and `sh scripts/check.sh` passed on `main`.
+- Every red check, test lock, full test command and check command passed on its first run. No check failed.
+- The Go test cache does not see changes of Python modules. So the integration tier also ran once with `-count=1` at S1 and S10, and the writers did the same at S2, S3 and S8. Each run passed.
+- Each shell call put the pinned OpenSpec first on the PATH, as `scripts/openspec-env.sh` says to do when `CLAUDE_ENV_FILE` is not set. This is the repo's own setup, not a changed form of a command. The worktree got its own install with `npm ci --prefix tools/openspec`.
+
+## Stops
+
+- The owner asked during S1, after the red check and before its tests commit, to move the work into a worktree. The S1 tests were stashed under a named entry, `loom-engine` went back to `main`, the worktree was added, and the entry was popped there. The red check ran again in the worktree with the same result.
+- The owner asked "are we done?" after the S8 tests commit, and said "go on". The build went on at the S8 code writer.
+
+## Bugs fixed
+
+- S1: the reader of the lesson texts called `json.loads("")` on an unfilled slot. The kernel writes such a slot as `{"content": ""}`. Repro: `test_lessons.ReadingTheLessons.test_a_slot_with_no_revision_and_no_content_gives_no_text`. Seam: `loom_role.lessons.lessons`. Confirmed: the old guard was only `content is None`. Empty content now counts as no text.
+
+No fix slice, no disputed test and no bug left.
+
+## Guard tests
+
+- S1, "A module that imports the package asks its model what it asked before":
+  - `modules/research/tests/test_prompts.PromptsAreTheSameAsBefore` (five cases);
+  - `modules/research/tests/test_lessons.RolesReadTheLessonTexts`, and the case that building a prompt fails on content that is not JSON;
+  - `modules/choice/tests/test_prompts`: the question text, the options under their letters and both lesson texts;
+  - `modules/choice/tests/test_step.TheAnswerIsCheckedBeforeItCounts.test_a_letter_that_was_not_offered_goes_back_once`.
+  
+  These test files changed only by one import-path line. The engine part of that scenario stays with the unedited `internal/kernel/research_integration_test.go`.
+
+## Leads
+
+- S6, spec text: the scenario "A revision that code builds holds the three lists" asks for one entry in each list. That cannot hold as written. A link needs an earlier lesson that stays, so `lessons` holds two entries. The test reads it as one entry from the reply in each list.
+- S4: `cmd/loom/testdata/sample-bundle.json` holds lessons with no `id`, which A7 refuses, and it does not fit the sample snapshot folder. The recall tests build a bundle that fits in memory. The file stays as it is, because eight other test files read it.
+- S6 and S4: `revision.new_ids` raises on a revision file it cannot read, and `earlier.count` skips such a file. The step of S9 checks the files before the model call, so a run ends as `invalid` and not after a paid call.
+- S10, task 10.2: its sentence on `modules/snapshot` asks for a correction only when the case shows a function to be wrong. The case passed with `modules/snapshot` unchanged, so nothing was corrected.
+- S3: the integration case ties to the status wording "no revision yet".
+
+## Assumptions of the writers
+
+Each line gives the question, then the answer.
+
+S1
+- How do the tests reach the package? `modules/role/src` goes on `sys.path`, then `from loom_role import ...`.
+- What is an unfilled slot? The kernel's `{"content": ""}`. Empty, `None` or a missing content means no text. Content of only spaces is refused.
+- How is "no Dagger SDK" tested? In a subprocess with an import blocker for `dagger`.
+- What does the shared `chat.py` hold? Research's file plus the `call` method of choice's copy.
+
+S2
+- How do the plain functions take the folder? As mappings: path to size, and path to text.
+- What form does a result have? The test file fixes the text forms of each result.
+- Are starts 0-based? Yes.
+- Which paths are refused? A path with `..` or an absolute path.
+- How big can one result be? The lines are capped at 44,000 bytes. `read` cuts 20,000 characters within 40,000 bytes.
+- How does `search` match? It finds no overlapping places, and it ignores case.
+- Which clients does the module have? The core client only.
+- How was the sample folder made? With the kernel's own code. It learns from `deep-research` and holds revisions 1 and 2 of `team-lessons`.
+
+S3
+- How do the tests name the module and the workflow? The module is `recall` under `LOOM_MODULES`, and the workflow to learn from is `choice`.
+- How is the stub step set up? `distill` has `cache="never"`, and its stub error was "the step distill is not built yet".
+- Did `dagger generate` need two stages? No, one was enough.
+
+S4
+- In what order are the two numbers of a count? The count is `Count(linked, reviewed)`, because the spec and A9 give the two numbers in opposite orders.
+- How are refusals raised? As a `ValueError` that names the slot `recall` and the lesson or the field.
+- What must a lesson hold? `records` must be a list of texts, and an empty id is refused.
+- Which slots of a run count? Any slot of the run that names the artifact.
+- What does the reader return? Only the three lists.
+
+S5
+- What does the check return? A list of errors, each naming its id as a whole word.
+- How is a new lesson with no id named? By its place, as `new lesson <n>`.
+- How are empty values read? An empty reason counts as a missing one, and a change may not set an empty text.
+- What does a change ignore? `records` and unknown fields.
+
+S6
+- What do the functions return? `new_ids` returns the ids, and `next_revision` returns the text in the form of A6.
+- Which fields can a change set? Only the five text fields.
+- Where do the records of a dropped lesson go? They stand after the entries of the reply, with no duplicate entry.
+- Are top-level fields of the artifact kept? Unknown top-level fields are not kept.
+
+S7
+- What does the prompt builder take? `distill(bundle, read_file)`.
+- How does the prompt mark its parts? With the tags `<new_records>`, `<revisions>`, `<words_of_the_person>`, `<earlier_draft>` and `<reviewer_comment>`.
+- How is a count written? As "L of R".
+- What does the earlier output hold? `outputs.distill = {workflow, artifact, reply, highest}`.
+- What sets a revise? An answer `revise` together with an earlier reply.
+- How is a long artifact named? By its file and its size in characters.
+- What if an artifact cannot be read? The prompt names the file, and the build of the prompt does not stop.
+
+S8
+- What does the review builder take? `review_text(workflow, artifact, revision, earlier, reply, next_revision, counts, frozen)`.
+- How is the review text laid out? The Markdown form fixed in `test_review.py`.
+- Which records does "set aside" list? The entries that are new in the draft, the records moved by a drop included.
+- What if a lesson has no count? The text says the count is "not known".
+- Does the gate need a client? No. The gate runs `plannotator`/`annotate`, and the kernel launches it, so no client is added.
+
+S9
+- How does the step get its tools? It takes a fourth argument, `tools`, and passes it to the chat with the tool names `files`, `read` and `search`.
+- Which model does it ask? It asks `claude-opus-5-5` at the effort `high`, with at most 40 steps, 32,000 tokens, and a wrap-up prompt that keeps 4 steps in reserve.
+- When does it end before a model call? A slot with no artifact counts as no slot. A revision file that cannot be read ends the step as `invalid` before the model call.
+- Where does the helper `highest` live? It is pulled out of `new_ids` into `revision.py`, and the S6 tests still pass.
+
+S10
+- How does the step read the folder? The folder is exported once into the module container through the Dagger API, and `read_file` reads that copy.
+- Can `read_file` leave the folder? No. It refuses a path that leaves the folder.
+
+## Commit lines
+
+Project rules: Commit rules, Release rules, Text rules (`AGENTS.md`)
+
+Check command: `sh scripts/check.sh`, passed at every code commit
