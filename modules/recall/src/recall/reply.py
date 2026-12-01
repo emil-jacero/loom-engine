@@ -1,8 +1,11 @@
-"""The check of the reply of the distiller.
+"""The reply of the distiller: how code collects it from the calls of the reply tools, and its check.
 
-The reply is one JSON object with the lists decisions, new_lessons, links
-and set_aside (assumption A10 of the change add-recall). A new lesson names
-an id only to keep the id that the earlier draft of the same run gave (A12).
+The model gives its reply as calls of the six reply tools of the recall
+module, so each entry has a JSON Schema (design V1 of the change
+add-recall). Code collects the calls of one reply into one dict with the
+lists decisions, new_lessons, links and set_aside (assumption A10), and
+checks that dict whole: Dagger checks each call alone. A new lesson names an
+id only to keep the id that the earlier draft of the same run gave (A12).
 
 This file imports nothing of Dagger, so its tests run without an engine.
 """
@@ -13,6 +16,9 @@ from collections.abc import Collection
 
 LISTS = ("decisions", "new_lessons", "links", "set_aside")  # the four lists of a reply
 DECISIONS = ("keep", "change", "drop")
+# The reply tools, by the names that Dagger shows the model, each with the list that its calls go into.
+# A call of keep, change or drop is a decision, and the name of the tool is the decision.
+TOOLS = {"keep": "decisions", "change": "decisions", "drop": "decisions", "newLesson": "new_lessons", "link": "links", "setAside": "set_aside"}
 FIELDS = ("observed", "why", "scope", "text", "expects")  # the texts of a lesson, which a change can give anew
 
 
@@ -69,13 +75,25 @@ def read_calls(
     calls is the calls of the reply tools of one reply, in their order, each
     as the name that Dagger shows the model and the arguments of the call.
     The reply is the dict with the lists decisions, new_lessons, links and
-    set_aside (design V1 of the change add-recall). The other arguments are
-    the ones of check.
-
-    A compile-only stub of the fix round after verify: the code is not
-    written yet.
+    set_aside, each with the entries of its calls in their order. An entry
+    holds the arguments that its call gave and no other field, so a change
+    holds only the texts that it changes, and a new lesson holds an id only
+    when its call names one. A kind of call that the reply does not hold
+    gives an empty list. A reply with no call of a reply tool is refused.
+    The other arguments are the ones of check.
     """
-    raise NotImplementedError("reply.read_calls is not written yet")
+    value: dict[str, list] = {name: [] for name in LISTS}
+    for tool, arguments in calls:
+        if tool not in TOOLS:
+            continue  # a call of another tool is no part of the reply
+        entry = dict(arguments) if isinstance(arguments, dict) else {}
+        if tool in DECISIONS:
+            entry = {**entry, "decision": tool}
+        value[TOOLS[tool]].append(entry)
+    if not any(value.values()):
+        names = list(TOOLS)
+        return value, [f"the reply holds no call of a reply tool: give the reply as calls of {', '.join(names[:-1])} and {names[-1]}"]
+    return value, check(value, earlier, frozen, new, draft)
 
 
 def _check_decisions(decisions: list, lesson_ids: list[str], errors: list[str]) -> set[str]:

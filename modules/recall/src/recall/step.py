@@ -4,10 +4,11 @@ The step reads the frozen file and the earlier lessons, and ends before a
 model call when the run bound no slot, when it cannot read the earlier
 lessons, or when no comment and no correction is new (assumption A14 of the
 change add-recall). Otherwise it asks the model through role.checked, which
-sends a failed check back once (A15). It builds the next revision and the
-review text, and returns lessons.json through the slot recall, review.md,
-the output with the draft (A16) and the conversation. Code writes both whys
-(A17).
+sends a failed check back once (A15). The model gives its reply as calls of
+the six reply tools, and the step reads them from the conversation (design
+V1). It builds the next revision and the review text, and returns
+lessons.json through the slot recall, review.md, the output with the draft
+(A16) and the conversation. Code writes both whys (A17).
 
 This file imports nothing of Dagger, so its tests run without an engine. It
 imports the plain files of the same folder as top-level modules, as the
@@ -39,24 +40,27 @@ MAX_STEPS = 40
 MAX_TOKENS = 32000
 RESERVE = 4  # the calls left when the model is told to reply now
 WRAP_UP = (
-    "Your budget is nearly used up. Do not call a tool again. "
-    "Reply now with the JSON object, from what you have read so far."
+    "Your budget is nearly used up. Do not call files, read or search again. "
+    "Make the calls of the reply tools that your reply still lacks now, from what you have read so far, and then end your turn."
 )
 # The functions of the snapshot tools, which the model may call.
 TOOLS = ("files", "read", "search")
+# The functions of the recall module that are not for the model, by the names that Dagger gives them.
+# Its other functions are the six reply tools (reply.TOOLS).
+NOT_TOOLS = ("workflow", "distill")
 SLOT = "recall"
 SLOT_FLAG = "--slot recall=<project artifact>"
 
 
-async def distill(bundle: dict, read_file: Callable[[str], str], new_chat, tools=None, reply_tools=None) -> str:
+async def distill(bundle: dict, read_file: Callable[[str], str], new_chat, tools, reply_tools) -> str:
     """Return the envelope of the step distill as JSON.
 
     read_file reads one file of the snapshot folder by its path. new_chat
-    makes the chat with the model, as chat.Chat does, and tools is the
-    object whose functions the model may call: the snapshot tools.
+    makes the chat with the model, as chat.Chat does. tools is the object of
+    the snapshot tools, and the model may call each of its functions.
     reply_tools is the object that holds the six reply tools: the module's
-    client for itself (design V1). The step does not use it yet: the
-    argument is a compile-only stub of the fix round after verify.
+    client for itself. The model may call each of its functions but workflow
+    and distill.
     """
     slot = (bundle.get("slots") or {}).get(SLOT)
     if not isinstance(slot, dict) or not isinstance(slot.get("artifact"), str) or not slot["artifact"]:
@@ -89,9 +93,6 @@ async def distill(bundle: dict, read_file: Callable[[str], str], new_chat, tools
     frozen_ids = [record.get("id") for record in frozen.get("feedback") or [] if isinstance(record, dict)]
     draft_ids = [lesson["id"] for lesson in draft["reply"].get("new_lessons") or [] if isinstance(lesson, dict) and "id" in lesson]
 
-    def check(value: object) -> list[str]:
-        return reply.check(value, earlier, frozen_ids, new, draft_ids)
-
     chat = new_chat(
         MODEL,
         prompts.SYSTEM,
@@ -100,11 +101,26 @@ async def distill(bundle: dict, read_file: Callable[[str], str], new_chat, tools
         max_tokens=MAX_TOKENS,
         tools=tools,
         hide=(),
-        tool_names=TOOLS,
+        more_tools=((reply_tools, NOT_TOOLS),),
+        tool_names=TOOLS + tuple(reply.TOOLS),
         wrap_up=WRAP_UP,
         reserve=RESERVE,
     )
-    outcome, value, error = await role.checked(chat, prompt, role.json_reader(check))
+    seen = 0  # the number of messages that the earlier requests of the step added
+
+    async def read_reply(_text: str) -> tuple[dict, list[str]]:
+        """Return the reply of the newest request, and every error of it.
+
+        The reply is the calls of the reply tools in the messages that the
+        request added, so a call of an earlier request does not count. The
+        text that ends the reply of the model is not read.
+        """
+        nonlocal seen
+        messages = await chat.messages()
+        calls, seen = _reply_calls(messages[seen:]), len(messages)
+        return reply.read_calls(calls, earlier, frozen_ids, new, draft_ids)
+
+    outcome, value, error = await role.checked(chat, prompt, read_reply)
     conversations = [await chat.conversation()]
     if outcome != "done":
         return role.envelope(outcome, conversations=conversations, error=error)
@@ -146,6 +162,22 @@ async def distill(bundle: dict, read_file: Callable[[str], str], new_chat, tools
         "highest": max([highest] + [revision.number(lesson_id) for lesson_id in ids]),
     }
     return role.envelope("done", output, artifacts=artifacts, conversations=conversations)
+
+
+def _reply_calls(messages: list[dict]) -> list[tuple[str, dict]]:
+    """Return the calls of the reply tools in these messages, in their order, each as the name of the tool and its arguments.
+
+    A call that Dagger refused, such as one with a missing required
+    argument, is left out: its tool result is marked as errored. A call of a
+    snapshot tool is no part of the reply.
+    """
+    blocks = [block for message in messages for block in message["content"]]
+    refused = {block["call_id"] for block in blocks if block["kind"] == "tool_result" and block["errored"]}
+    return [
+        (block["tool"], block["arguments"])
+        for block in blocks
+        if block["kind"] == "tool_call" and block["tool"] in reply.TOOLS and block["call_id"] not in refused
+    ]
 
 
 def _frozen(read_file: Callable[[str], str]) -> dict:

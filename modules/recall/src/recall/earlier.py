@@ -19,6 +19,7 @@ from typing import NamedTuple
 
 NEW_KINDS = {"comment", "correction"}  # the kinds of a record that can be new
 REVIEW_KINDS = {"comment", "correction", "accept", "rating"}  # the kinds that make a run reviewed
+LISTS = ("lessons", "links", "set_aside")  # the fields of the recall artifact that code knows, in the order of A6
 
 
 class Count(NamedTuple):
@@ -34,7 +35,9 @@ def earlier_lessons(bundle: dict) -> dict:
     A slot with no content, or with an empty text, names a project artifact
     with no revision yet, and gives three empty lists. A missing list links
     or set_aside is an empty list, so a person can start the artifact by hand
-    with lessons only.
+    with lessons only. A field of the revision that code does not know
+    follows the three lists, with its value, so that the next revision keeps
+    it (assumption A6).
     """
     content = ((bundle.get("slots") or {}).get("recall") or {}).get("content")
     if content is None or content == "":
@@ -105,7 +108,7 @@ def count(frozen: dict, earlier: dict, artifact: str, read_file: Callable[[str],
 
 
 def _read(content: str) -> dict:
-    """Return the three lists of one revision of the recall artifact; raise ValueError on content it cannot read."""
+    """Return one revision of the recall artifact: its three lists, then each field that code does not know; raise ValueError on content it cannot read."""
     try:
         value = json.loads(content)
     except json.JSONDecodeError as e:
@@ -135,7 +138,8 @@ def _read(content: str) -> dict:
     for n, entry in enumerate(set_aside, 1):
         if "lesson" in entry and not isinstance(entry["lesson"], str):
             raise ValueError(f"slot recall: the field lesson of entry {n} of set_aside is not a text")
-    return {"lessons": lessons, "links": links, "set_aside": set_aside}
+    unknown = {name: field for name, field in value.items() if name not in LISTS}
+    return {"lessons": lessons, "links": links, "set_aside": set_aside, **unknown}
 
 
 def _entries(value: dict, name: str, fields: tuple[str, ...]) -> list[dict]:

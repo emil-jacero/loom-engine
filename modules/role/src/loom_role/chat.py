@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Sequence
 
 from dagger import QueryError
 from dagger_clients.core import LLMContentBlock, LLMMessage, core
@@ -32,6 +33,7 @@ class Chat:
         max_tokens: int,
         tools=None,
         hide: tuple[str, ...] = (),
+        more_tools: Sequence[tuple[object, Sequence[str]]] = (),
         tool_names: tuple[str, ...] = (),
         wrap_up: str = "",
         reserve: int = 0,
@@ -42,9 +44,12 @@ class Chat:
         the conversation keeps that room.
 
         tools is an object whose functions the model may call, except the
-        ones in hide. tool_names is what the record says the model had. When
-        only reserve calls are left and the model is still using tools, it
-        gets the wrap_up prompt once, so that it replies while it still can.
+        ones in hide. more_tools holds each further such object, as a pair
+        of the object and the names of its functions that are not for the
+        model. The model gets the functions of every object together.
+        tool_names is what the record says the model had. When only reserve
+        calls are left and the model is still using tools, it gets the
+        wrap_up prompt once, so that it replies while it still can.
         """
         self.model, self.system, self.tool_names = model, system, list(tool_names)
         self.steps_left, self.max_tokens, self.cap = max_steps, max_tokens, max_tokens
@@ -54,6 +59,8 @@ class Chat:
         llm = core().llm(model=model).without_default_system_prompt().with_system_prompt(system)
         if tools is not None:
             llm = llm.with_tools(tools, except_=list(hide))
+        for more, hidden in more_tools:
+            llm = llm.with_tools(more, except_=list(hidden))
         self.llm = llm.with_reasoning_effort(effort)
 
     async def send(self, prompt: str) -> str | None:

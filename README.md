@@ -177,8 +177,9 @@ The limits of one call: `files` lists at most 300 files, `read` returns at most 
 
 - The question names the workflow to learn from, as for any workflow that reads a snapshot. The module names no workflow of its own choice.
 - `--slot recall=<project artifact>` binds the earlier lessons. A name with no revision yet starts with no lesson. `--prompt` is optional: its words go into the prompt of the distiller.
-- The step `distill` reads the snapshot folder and the earlier lessons. Its model, Opus 5.5 at the effort `high`, reads the folder with the three tools of `modules/snapshot` and no other tool. It has at most 40 model calls.
-- Code checks the reply whole. A failed reply goes back to the model once. A second failure ends the step as `invalid`.
+- The step `distill` reads the snapshot folder and the earlier lessons. Its model, Opus 5.5 at the effort `high`, reads the folder with the three tools of `modules/snapshot`. It has at most 40 model calls.
+- The model gives its reply with six reply tools, which are functions of the recall module: `keep`, `change`, `drop`, `newLesson`, `link` and `setAside`. One call gives one entry of the reply, so each entry has a JSON Schema. A call changes nothing. The step reads the calls from the conversation. The model gets these nine tools and no other.
+- Code checks the reply whole. A failed reply goes back to the model once. Then only the calls after the second request count. A second failure ends the step as `invalid`.
 - The step returns `lessons.json` through the slot `recall`, as the next revision of the project artifact, and `review.md`, the review text. Code writes the why of each.
 - The run then waits at the gate `review`. A person answers `approve` or `revise`, on the command line or on the Plannotator page that shows `review.md`. `approve` delivers the run, and its revision counts for later runs. `revise` runs `distill` again with the comment, from the same earlier lessons. A run writes at most three drafts.
 
@@ -227,4 +228,4 @@ The page listens on a random port on every network interface, not only on the lo
 
 ## Dagger
 
-The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. After a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools` or in `modules/choice`. Each of the two binds its own functions as tools, and a module's client for itself is one generation behind.
+The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. After a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, in `modules/choice` or in `modules/recall`. Each of the three binds its own functions as tools, and a module's client for itself is one generation behind.

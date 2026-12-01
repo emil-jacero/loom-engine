@@ -86,7 +86,9 @@ def next_revision(earlier: dict, reply: dict, ids: list[str]) -> str:
     follow, with the seven fields of A6 and nothing else. The earlier links
     and entries of set_aside come first, then those of the reply. A link to
     a lesson that the next revision does not hold is left out, and a record
-    that a new lesson or a new link names leaves set_aside.
+    that a new lesson or a new link names leaves set_aside. A field of the
+    earlier revision that code does not know stands after the three lists,
+    with its value.
     """
     decisions = {entry["lesson"]: entry for entry in reply.get("decisions") or []}
     new_lessons = reply.get("new_lessons") or []
@@ -129,6 +131,7 @@ def next_revision(earlier: dict, reply: dict, ids: list[str]) -> str:
                 aside.add(record)
 
     value = {"lessons": lessons, "links": links, "set_aside": set_aside}
+    value.update((name, field) for name, field in earlier.items() if name not in value)
     return json.dumps(value, indent=2, ensure_ascii=False) + "\n"
 
 

@@ -34,4 +34,4 @@ name = "snapshot"
 [sdks.python.scopes."modules/recall"]
 is-module = true
 name = "recall"
-clients = ["./modules/snapshot"]
+clients = ["./modules/snapshot", "./modules/recall"]
