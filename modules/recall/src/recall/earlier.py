@@ -71,10 +71,11 @@ def count(frozen: dict, earlier: dict, artifact: str, read_file: Callable[[str],
     accept or a rating of it. A run had a lesson when one of its slots names
     the project artifact that the distiller run bound, and the revision that
     it bound holds the id of the lesson. Code reads that revision from the
-    file artifacts/<digest> of the folder through read_file. A revision that
-    cannot be read holds no lesson. A record is linked to a lesson by an
-    entry of links or by the records of the lesson, and two linked records in
-    one run count once.
+    file artifacts/<digest> of the folder through read_file. A slot that
+    holds no revision has an empty digest, and gives the run no lesson. A
+    revision that cannot be read holds no lesson. A record is linked to a
+    lesson by an entry of links or by the records of the lesson, and two
+    linked records in one run count once.
     """
     feedback = frozen.get("feedback") or []
     reviewed = {record.get("run") for record in feedback if record.get("kind") in REVIEW_KINDS}
@@ -94,8 +95,9 @@ def count(frozen: dict, earlier: dict, artifact: str, read_file: Callable[[str],
             continue
         ids: set[str] = set()
         for slot in (run.get("slots") or {}).values():
-            if isinstance(slot, dict) and slot.get("artifact") == artifact and isinstance(slot.get("digest"), str):
-                ids |= held(slot["digest"])
+            digest = slot.get("digest") if isinstance(slot, dict) and slot.get("artifact") == artifact else None
+            if isinstance(digest, str) and digest:
+                ids |= held(digest)
         for lesson_id in ids:
             had.setdefault(lesson_id, set()).add(run["id"])
 

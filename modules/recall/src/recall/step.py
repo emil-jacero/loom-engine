@@ -136,8 +136,7 @@ async def distill(bundle: dict, read_file: Callable[[str], str], new_chat, tools
     # The count of each earlier lesson, the dropped ones included, taken with the links of the draft.
     linked = {"lessons": earlier["lessons"], "links": earlier["links"] + checked["links"], "set_aside": earlier["set_aside"]}
     counts = lessons_read.count(frozen, linked, artifact, read_file)
-    revision_number = slot.get("revision") if isinstance(slot.get("revision"), int) else None
-    review_md = review.review_text(workflow, artifact, revision_number, earlier, checked, next_text, counts, frozen)
+    review_md = review.review_text(workflow, artifact, _bound_revision(slot), earlier, checked, next_text, counts, frozen)
 
     revised = _revised(bundle)
     artifacts = [
@@ -162,6 +161,17 @@ async def distill(bundle: dict, read_file: Callable[[str], str], new_chat, tools
         "highest": max([highest] + [revision.number(lesson_id) for lesson_id in ids]),
     }
     return role.envelope("done", output, artifacts=artifacts, conversations=conversations)
+
+
+def _bound_revision(slot: dict) -> int | None:
+    """Return the number of the revision that the slot holds, or None for a slot that holds no revision.
+
+    Revisions count from 1. The kernel writes the slot of a name with no
+    revision yet with a revision of 0, no digest and no content, so a
+    revision of 0 is no revision.
+    """
+    number = slot.get("revision")
+    return number if type(number) is int and number >= 1 else None
 
 
 def _reply_calls(messages: list[dict]) -> list[tuple[str, dict]]:
