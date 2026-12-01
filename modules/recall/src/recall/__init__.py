@@ -5,9 +5,9 @@ recall=<project artifact>`. The question names the workflow to learn from,
 and the kernel hands the step its snapshot folder. The step distill reads
 the earlier lessons through the slot recall and writes the next revision.
 
-The step is not built yet: distill returns the outcome invalid and calls no
-model. The topology stands in topology.py, so that its tests run without
-Dagger. After a change of the function list, run `dagger generate -y`: the
+The step itself stands in the plain file step.py. The Dagger function distill
+does not call it yet: it returns the outcome invalid and calls no model. The
+topology stands in topology.py, so that its tests run without Dagger. After a change of the function list, run `dagger generate -y`: the
 list that Dagger reads is generated.
 """
 

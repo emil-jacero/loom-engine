@@ -40,13 +40,9 @@ def new_ids(
     the reply keeps. A revision file that cannot be read raises OSError, so
     that no number is given twice.
     """
-    highest = used
-    for entry in (frozen.get("revisions") or {}).get(artifact) or []:
-        digest = entry.get("digest") if isinstance(entry, dict) else None
-        if isinstance(digest, str) and digest:
-            highest = max(highest, _highest(read_file(f"artifacts/{digest}")))
+    highest_number = highest(frozen, artifact, read_file, used)
     for lesson in new_lessons:
-        highest = max(highest, _number(lesson.get("id")))
+        highest_number = max(highest_number, number(lesson.get("id")))
 
     ids = []
     for lesson in new_lessons:
@@ -54,9 +50,25 @@ def new_ids(
         if isinstance(lesson_id, str) and lesson_id:
             ids.append(lesson_id)
         else:
-            highest += 1
-            ids.append(f"lesson-{highest}")
+            highest_number += 1
+            ids.append(f"lesson-{highest_number}")
     return ids
+
+
+def highest(frozen: dict, artifact: str, read_file: Callable[[str], str], used: int = 0) -> int:
+    """Return the highest number of an id lesson-<n> in use, 0 when none is.
+
+    It looks in every revision of the artifact that the frozen file lists,
+    and takes used, the highest number that the earlier draft of the same
+    run used, as a floor. A revision file that cannot be read raises
+    OSError, so that no number is given twice.
+    """
+    top = used
+    for entry in (frozen.get("revisions") or {}).get(artifact) or []:
+        digest = entry.get("digest") if isinstance(entry, dict) else None
+        if isinstance(digest, str) and digest:
+            top = max(top, _highest(read_file(f"artifacts/{digest}")))
+    return top
 
 
 def next_revision(earlier: dict, reply: dict, ids: list[str]) -> str:
@@ -133,10 +145,10 @@ def _highest(text: str) -> int:
     lessons = value.get("lessons") if isinstance(value, dict) else None
     if not isinstance(lessons, list):
         return max((int(n) for n in ID_IN_TEXT.findall(text)), default=0)
-    return max((_number(lesson.get("id")) for lesson in lessons if isinstance(lesson, dict)), default=0)
+    return max((number(lesson.get("id")) for lesson in lessons if isinstance(lesson, dict)), default=0)
 
 
-def _number(lesson_id: object) -> int:
+def number(lesson_id: object) -> int:
     """Return n of an id lesson-<n>, or 0 for an id in another form or no id."""
     if isinstance(lesson_id, str):
         match = ID.fullmatch(lesson_id)

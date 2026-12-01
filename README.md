@@ -167,6 +167,33 @@ The stub's own topology has no `snapshot` block. `modules/stub` has the function
 
 The limits of one call: `files` lists at most 300 files, `read` returns at most 20,000 characters and 40,000 bytes, and `search` gives at most 50 places. A result that stops at a limit names the start of the next call. Each result stays under 48,000 bytes, because Dagger cuts a longer tool result. No function fails on a wrong path or an empty text. The functions are plain Python in `folder.py`, which imports nothing of Dagger, so their tests in `modules/snapshot/tests` run with no engine.
 
+## The recall workflow
+
+`modules/recall` holds the workflow `recall` (ADR 0012). A run distills the feedback on the runs of one workflow into lessons, which the roles of that workflow read through their slot `recall`. A person starts a run on command:
+
+```
+./loom start modules/recall <workflow> --slot recall=<project artifact> --prompt "<text>"
+```
+
+- The question names the workflow to learn from, as for any workflow that reads a snapshot. The module names no workflow of its own choice.
+- `--slot recall=<project artifact>` binds the earlier lessons. A name with no revision yet starts with no lesson. `--prompt` is optional: its words go into the prompt of the distiller.
+- The step `distill` reads the snapshot folder and the earlier lessons. Its model, Opus 5.5 at the effort `high`, reads the folder with the three tools of `modules/snapshot` and no other tool. It has at most 40 model calls.
+- Code checks the reply whole. A failed reply goes back to the model once. A second failure ends the step as `invalid`.
+- The step returns `lessons.json` through the slot `recall`, as the next revision of the project artifact, and `review.md`, the review text. Code writes the why of each.
+- The run then waits at the gate `review`. A person answers `approve` or `revise`, on the command line or on the Plannotator page that shows `review.md`. `approve` delivers the run, and its revision counts for later runs. `revise` runs `distill` again with the comment, from the same earlier lessons. A run writes at most three drafts.
+
+The recall artifact is one JSON object with three lists:
+
+- `lessons`: each lesson has an `id` of the form `lesson-<n>`, `observed`, `why`, `scope`, `records`, `text` and `expects`. A role of the workflow reads only the `text`. Code gives each new lesson an id that no revision used.
+- `links`: each entry links a `record` to a `lesson`.
+- `set_aside`: each entry names a `record` and the `reason` why it fits no lesson.
+
+A new record is a comment or a correction of the frozen file that no lesson, no link and no entry of `set_aside` names. The reply gives one of three decisions for each earlier lesson: `keep`, `change` with a reason, or `drop` with a reason. It puts each new record in one of three ways: in a new lesson, in a link to an earlier lesson, or in `set_aside` with a reason. The records of a dropped lesson are set aside with the reason of the drop.
+
+The count of a lesson is two numbers: of the reviewed runs that had the lesson, in how many a linked record still came. Code computes it from the frozen file each time, and no file stores it. The prompt and the review text show it.
+
+A run ends as `invalid` before any model call when it bound no slot, when the earlier lessons are not a recall artifact that the step can read, or when no comment and no correction is new. Such a run is abandoned. `loom status <run>` shows the error.
+
 ## Methods and pages
 
 A workflow lists the methods through which a person answers a gate or gives feedback on an artifact (ADR 0009). The method `command` is the command line. A method of the kind `annotate` is a page in the browser, served by a module function. `loom status <run>` prints the methods of the gate at which the run waits. `loom feedback fields <run>` prints the methods of each artifact. A gate or an artifact with no list takes the command line only. Loom refuses a method that the list does not name.
