@@ -204,3 +204,57 @@ Check command: `sh scripts/check.sh`, passed at the fix commit
 - Answer: past | f24fe7c17148542ddd4392fb62fdf6498c42cb5f | keep | the type refactor on a commit that changes the reader of the lesson texts | 2026-12-01T19:04Z
 - Answer: past | f6e7a375ac70750b5d27d7afaf119cc67355d80c | keep | the scope role is used before its row is in the scope table | 2026-12-01T19:13Z
 - Answer: past | 77a4958abb7b2fe2ed62bee7fd503800d2909716 | keep | the scope snapshot is used before its row is in the scope table | 2026-12-01T19:17Z
+
+## Fix round
+
+The fix round of the second verify run, on 2026-12-01. Base: main.
+
+### Findings
+
+| Finding | Source | Route | Outcome |
+|---|---|---|---|
+| The review text of a first draft for a new name says "revision 0" | OpenSpec comparison, the scenario "A draft for a new name says that there is no earlier revision" | Test first | Fixed. A revision below 1 counts as no revision. |
+| `eccb9aa` has the type `test` and also holds spec, design and prototype files | Code review, `AGENTS.md` Release rules | Past commit | Answered: keep. |
+
+### Questions to the owner
+
+1. Does `eccb9aa` stay as it is? Answer: keep it as it is. The agent recommended this. The flow puts the spec edits of a fix round into its first commit, and the release rules give every tests commit the type `test`.
+
+### Commits
+
+- `93ea87b` test(recall): cover the review text of a first draft for a new name. Trailer `Tests-For: verify`.
+- `c8f6aaa` fix(recall): say that a new name has no earlier revision.
+
+### Checks
+
+- Red check: the one new test was red on its assertion. The review text held "The draft starts from revision 0". No guard test.
+- Test lock against `93ea87b`: no test file differs.
+- `sh scripts/test.sh` passed.
+- A `dagger generate -y` of the code writer changed nothing.
+
+### Assumptions of the writers
+
+- Where does the test go? In `modules/recall/tests/test_step.py`, at the seam of S9. The test of the review builder with `None` stays as it is.
+- Which words say that there is no earlier revision? The words "no earlier revision", as the test of the review builder reads them.
+- Where does the revision 0 become no revision? In the step, which reads the bundle of the kernel. The review builder still takes `None`.
+- What counts as a revision that a slot holds? A whole number of 1 or more.
+- Is the count part of the finding? Yes. `earlier.count` read `artifacts/` for a run slot with an empty digest, and gave the right result only because that read fails. It now skips such a slot. It has no test of its own.
+
+### Leads
+
+- The helpers `new_name_bundle()` in `modules/recall/tests/test_earlier.py` and `modules/recall/tests/test_prompts.py` say "as the kernel writes it", and hold no `revision` and no `digest`. Only `modules/role/tests/test_lessons.py` has the form of the kernel.
+- The two release rules on a tests commit of a fix round contradict each other when the round edits a spec. It needs one line in the release rules, outside this change.
+- The code commits of S4 to S9 have the type `feat`, and the step was not reachable before S10. The code review calls it a judgement call.
+- The path guard `reader()` in `modules/recall/src/recall/__init__.py` has no test.
+- `step.py` reads every revision before the model call and again after it. The second read can fail after a paid call.
+- Duplicated code and names, from the code review: the read of the frozen file, the field tuples, the path guard, the split by keep, change and drop, and the names `TOOLS` and `LISTS` with two meanings each.
+
+### Commit lines
+
+Project rules: Commit rules, Release rules, Text rules (`AGENTS.md`)
+
+Check command: `sh scripts/check.sh`, passed at the fix commit
+
+### Answers
+
+- Answer: past | eccb9aa3ec64cf1c1b63e535d3a451886bd64616 | keep | the type test on a tests commit that also holds spec, design and prototype files | 2026-12-01T19:59Z
