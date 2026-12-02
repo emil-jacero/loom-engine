@@ -890,5 +890,168 @@ class TheCountRefusesAPassThatItCannotUse(unittest.TestCase):
         self.assertRegex(str(caught.exception), r"\b25 cases\b")
 
 
+def verdict_passes(without, recall, cases):
+    """The files of the two passes of verdict plain-0 recall-0, over the set test-1.
+
+    Each argument gives, for each case in order, the severity of its run, None for no answer.
+    """
+    def kept(severities, slot, label):
+        return kept_pass("test-1", slot, [run_result(c["id"], s, run=f"{label}-{c['id']}")
+                                          for c, s in zip(cases, severities)], label=label)
+    return kept(without, None, "plain-0"), kept(recall, RECALL, "recall-0")
+
+
+def differing(wins, losses, same=0):
+    """The cases and the two passes of verdict for wins, losses and same cases that both passes match.
+
+    Red Hat rates every case moderate. On a win only the pass with recall gives moderate, on a
+    loss only the pass with no recall, and on a same case both do.
+    """
+    cases = numbered_cases(wins + losses + same, teaching=False)
+    without = ["low"] * wins + ["moderate"] * losses + ["moderate"] * same
+    recall = ["moderate"] * wins + ["low"] * losses + ["moderate"] * same
+    return (*verdict_passes(without, recall, cases), cases)
+
+
+MET = r"\bmark is met\b"
+NOT_MET = r"\bmark is not met\b"
+
+
+class TheWinsAndTheLossesOfRecall(unittest.TestCase):
+    """Code counts the wins and the losses of recall."""
+
+    def test_wins_and_losses_are_counted_over_the_differing_cases(self):
+        # Both match the first case, neither the second, only recall the third and the fourth,
+        # and only the pass with no recall the fifth.
+        cases = numbered_cases(5, teaching=False)
+        without = ["moderate", "low", "low", "critical", "moderate"]
+        recall = ["moderate", "important", "moderate", "moderate", "low"]
+        text = cve.verdict_count(*verdict_passes(without, recall, cases), cases)
+        self.assertRegex(text, r"\b2 wins\b")
+        self.assertRegex(text, r"\b1 loss\b")
+        self.assertRegex(text, r"\b2 of 5 (?:matches )?with no recall\b")
+        self.assertRegex(text, r"\b3 of 5 (?:matches )?with recall\b")
+
+    def test_a_run_with_no_answer_is_no_match(self):
+        # Recall gives no severity on the first case and is not delivered on the second; the pass
+        # with no recall matches both. Both passes match the third.
+        cases = numbered_cases(3, teaching=False)
+        without, recall = verdict_passes(["moderate"] * 3, [None, "moderate", "moderate"], cases)
+        recall["results"][1]["status"] = "failed"
+        text = cve.verdict_count(without, recall, cases)
+        self.assertRegex(text, r"\b0 wins\b")
+        self.assertRegex(text, r"\b2 losses\b")
+        self.assertRegex(text, r"\b3 of 3 (?:matches )?with no recall\b")
+        self.assertRegex(text, r"\b1 of 3 (?:matches )?with recall\b")
+
+    def test_a_run_with_no_answer_in_the_pass_with_no_recall_is_a_win(self):
+        cases = numbered_cases(2, teaching=False)
+        text = cve.verdict_count(*verdict_passes([None, "moderate"], ["moderate", "moderate"], cases), cases)
+        self.assertRegex(text, r"\b1 win\b")
+        self.assertRegex(text, r"\b0 losses\b")
+
+
+class ThePassMark(unittest.TestCase):
+    """The pass mark is the chance of nine wins of ten."""
+
+    def test_nine_wins_of_ten_meet_the_mark(self):
+        text = cve.verdict_count(*differing(9, 1, same=5))
+        self.assertRegex(text, r"\b9 wins are needed\b")
+        self.assertRegex(text, MET)
+        self.assertNotRegex(text, NOT_MET)
+
+    def test_eight_wins_of_ten_miss_the_mark(self):
+        text = cve.verdict_count(*differing(8, 2, same=5))
+        self.assertRegex(text, r"\b9 wins are needed\b")
+        self.assertRegex(text, NOT_MET)
+        self.assertNotRegex(text, MET)
+
+    def test_seven_wins_of_seven_meet_the_mark(self):
+        text = cve.verdict_count(*differing(7, 0, same=3))
+        self.assertRegex(text, MET)
+        self.assertNotRegex(text, NOT_MET)
+
+    def test_fewer_than_seven_differing_cases_miss_the_mark(self):
+        text = cve.verdict_count(*differing(6, 0, same=4))
+        self.assertRegex(text, NOT_MET)
+        self.assertNotRegex(text, MET)
+        self.assertRegex(text, r"fewer than 7 cases differ")
+
+    def test_the_count_holds_for_many_differing_cases(self):
+        self.assertEqual(cve.wins_needed(100), 62)
+        met = cve.verdict_count(*differing(62, 38))
+        self.assertRegex(met, r"\b62 wins are needed\b")
+        self.assertRegex(met, MET)
+        missed = cve.verdict_count(*differing(61, 39))
+        self.assertRegex(missed, r"\b62 wins are needed\b")
+        self.assertRegex(missed, NOT_MET)
+
+    def test_the_wins_needed_follow_the_table_of_adr_0016(self):
+        # Point 4 of ADR 0016: 7 of 7, 9 of 10, 12 of 14, 13 of 16, 16 of 20, 19 of 25, 22 of 30.
+        table = {7: 7, 10: 9, 14: 12, 16: 13, 20: 16, 25: 19, 30: 22}
+        for count, needed in table.items():
+            with self.subTest(differing=count):
+                self.assertEqual(cve.wins_needed(count), needed)
+
+    def test_no_number_of_wins_is_enough_below_seven_differing_cases(self):
+        for count in range(7):
+            with self.subTest(differing=count):
+                self.assertIsNone(cve.wins_needed(count))
+
+
+class NoVerdictFromPassesThatTheTestDoesNotAllow(unittest.TestCase):
+    """No verdict comes from passes that the test does not allow."""
+
+    def test_a_teaching_pass_is_refused(self):
+        for place in range(2):
+            with self.subTest(place=place):
+                without, recall, cases = differing(9, 1)
+                passes = [without, recall]
+                passes[place] = dict(passes[place], set="teach", label="teach-9")
+                with self.assertRaises(ValueError) as caught:
+                    cve.verdict_count(*passes, cases)
+                self.assertRegex(str(caught.exception), r"\bteach-9\b")
+                self.assertRegex(str(caught.exception), r"\bteach\b(?!-)")
+
+    def test_two_passes_with_no_recall_are_refused(self):
+        without, recall, cases = differing(9, 1)
+        with self.assertRaises(ValueError) as caught:
+            cve.verdict_count(without, dict(recall, slot=None), cases)
+        self.assertRegex(str(caught.exception), r"\brecall-0\b")
+        self.assertIn("no slot", str(caught.exception))
+
+    def test_a_first_pass_with_a_slot_is_refused(self):
+        without, recall, cases = differing(9, 1)
+        with self.assertRaises(ValueError) as caught:
+            cve.verdict_count(dict(without, slot=RECALL), recall, cases)
+        self.assertRegex(str(caught.exception), r"\bplain-0\b")
+        self.assertIn(RECALL, str(caught.exception))
+
+    def test_passes_over_two_test_sets_are_refused(self):
+        without, recall, cases = differing(9, 1)
+        with self.assertRaises(ValueError) as caught:
+            cve.verdict_count(without, dict(recall, set="test-2"), cases)
+        self.assertRegex(str(caught.exception), r"\btest-1\b")
+        self.assertRegex(str(caught.exception), r"\btest-2\b")
+
+    def test_a_pass_that_is_not_complete_is_refused(self):
+        without, recall, cases = differing(0, 0, same=500)
+        recall = dict(recall, results=recall["results"][:480])
+        with self.assertRaises(ValueError) as caught:
+            cve.verdict_count(without, recall, cases)
+        self.assertRegex(str(caught.exception), r"\brecall-0\b")
+        self.assertRegex(str(caught.exception), r"\b20 cases\b")
+
+    def test_a_case_whose_start_failed_has_no_result(self):
+        # A result with no run id is a case whose loom start failed (design A7).
+        without, recall, cases = differing(9, 1)
+        for r in without["results"][:3]:
+            r["run"] = None
+        with self.assertRaises(ValueError) as caught:
+            cve.verdict_count(without, recall, cases)
+        self.assertRegex(str(caught.exception), r"\bplain-0\b")
+        self.assertRegex(str(caught.exception), r"\b3 cases\b")
+
+
 if __name__ == "__main__":
     unittest.main()

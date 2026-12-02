@@ -468,6 +468,16 @@ def corrected_count(first, without, recall, cases):
     return "\n".join(lines) + "\n"
 
 
+def wins_needed(differing):
+    """Return the wins of recall that meet the pass mark over differing cases, or None when no number does."""
+    raise NotImplementedError("wins_needed is a stub of slice S10")
+
+
+def verdict_count(without, recall, cases):
+    """Return the text that the command verdict prints for two passes over one test set."""
+    raise NotImplementedError("verdict_count is a stub of slice S10")
+
+
 def loom(home, args, cwd, log=None):
     """Run the loom binary of home on the store in home. Return (exit code, output)."""
     env = dict(os.environ, LOOM_HOME=str(home), LOOM_MODULES=str(REPO / "modules"))
