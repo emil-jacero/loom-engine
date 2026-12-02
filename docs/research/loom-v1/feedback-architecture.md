@@ -210,11 +210,13 @@ The owner's idea (2026-11-27): models give feedback in the same system, and the 
 
 ## How milestone 2 is measured
 
-- **Where it runs** (owner): the experiment runs on the choice workflow, not on deep research. Deep research is too expensive for it and not useful enough yet. A run answers a design question with one letter, and code scores the letters against the owner's.
-- **Done when** (roadmap): a correction of one run's answer changes the next answer, and on the question set of the choice workflow, runs with recall match more of the owner's letters than runs without it.
-- **The question set** (owner): the owner's answers from the question ledgers of the changes, and later a batch of new questions that the owner answers, to about 100 in all.
-- **The records** (owner): a script writes the feedback records of a pass from the owner's answers, with the author kind `person`. Such a record is an earlier answer, not a reaction to the run.
-- **The pass mark** is set before the first run, and it is as strict as the MVP's (open).
+- **Where it runs** (owner): the experiment runs on the CVE workflow, `cve-severity`, not on deep research and no longer on the choice workflow (ADR 0017). Deep research is too expensive for it and not useful enough yet. A run rates one CVE as low, moderate, important or critical, and code scores the severity against the one that Red Hat gave.
+- **Done when** (roadmap): a correction of one run's answer changes the next answer, and on the test cases of the CVE workflow, runs with recall give the Red Hat severity more often than runs without it.
+- **The cases** (owner): code picked them from the Red Hat security data, and no person picked one. 100 teaching cases became public in the first half of 2026, and each holds the statement of Red Hat. 500 test cases became public from July to October 2026. A component has at most two cases in a file, and no component of a teaching case is a test case. The cases are frozen in `eval/cve/`.
+- **The records** (ADR 0017): a script writes the feedback records of a teaching pass from the Red Hat records, with the author kind `person`. A match gets an accept, and a miss gets a correction with the Red Hat severity and the statement as its reason. Such a record is an earlier judgement, not a reaction to the run. No run on a test case gets a record.
+- **The first half** (ADR 0017): after the lessons are approved, the teaching cases run twice more, with no recall and with recall. The half holds when the pass with recall gives the Red Hat severity on more of the cases that got a correction.
+- **The pass mark** (owner) is set before the first run, and it is as strict as the MVP's. Each test case runs once in each of two test passes, one with no recall and one with the approved lessons. A case differs when exactly one pass gives the Red Hat severity. Recall meets the mark when two equal passes would reach its wins on the differing cases at most 11 times in 1,024, the chance of 9 wins of 10. With fewer than 7 differing cases the mark is not met.
+- **Looks** (ADR 0017): each scoring of a batch of test cases is a look with a number, and the record of a result names its look.
 - **Repeats** (owner): the experiment reports how often the same feedback comes back across runs, with recall and without it. It is a reported number, not a pass mark.
 - **What a step can read** (owner): only what the kernel passes to it, which is its bundle and its bound slots. A step of a workflow that learns from feedback also gets the snapshot, as a folder (`add-snapshots`). Dagger gives a function only its arguments. Loom adds no jail.
 
@@ -228,9 +230,9 @@ The owner's idea (2026-11-27): models give feedback in the same system, and the 
 | 4 | `add-snapshots` | the `snapshot` block of the topology, the question that names the workflow to learn from, the flag `--prompt` of `loom start`, the frozen file and its digest in the run record, and the snapshot folder that a step receives (ADR 0013). No model step. |
 | 5 | `add-choice-workflow` | the choice workflow, which answers a design question with one letter, its question set, and a script that scores a pass and writes its feedback records. No kernel code. |
 | 6 | `add-recall` | the first derivation workflow, which reads a snapshot as a folder, distils feedback into lessons on a person's command and writes them through the slot `recall` (ADR 0012) |
-| 7 | `recall-experiment` | the pass mark, then the passes on the question set of the choice workflow. No kernel code. |
+| 7 | `cve-recall-test` | the CVE workflow, its frozen cases from the Red Hat security data, a script that runs a pass, writes the records of a teaching pass and counts both halves of the done-when, and the pass mark (ADR 0017). No kernel code. |
 
-The order is decided by the owner. The owner split the work of recall into the changes 4 and 6 in the explore of `add-recall`: change 4 is the kernel half, and change 6 builds the workflow on it. The owner moved the test of recall to the choice workflow, so change 5 comes before `add-recall`, which is built and tuned on it. Change 1 also removes the outdated text about sealed folders from `AGENTS.md`, and the hook script that guarded the sealed folders (owner).
+The order is decided by the owner. The owner split the work of recall into the changes 4 and 6 in the explore of `add-recall`: change 4 is the kernel half, and change 6 builds the workflow on it. The owner moved the test of recall to the choice workflow, so change 5 comes before `add-recall`, which is built and tuned on it. The owner later moved the test to CVEs (ADR 0017): change 7 tests recall on the CVE workflow, and the choice workflow is no longer its test bed. Change 1 also removes the outdated text about sealed folders from `AGENTS.md`, and the hook script that guarded the sealed folders (owner).
 
 ## How later workflows use it
 
