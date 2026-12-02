@@ -42,15 +42,15 @@ MVP step 4 judged Loom's reports blind (`eval/judging.md`). The owner said on 20
 
 ## Model runs cost money
 
-Never start a real model run, a `loom` run or a run of the research workflow without the owner's word. Never run the eval scripts (`eval/loom_arm.py`, `eval/baseline.py`, `eval/blind.py`, `eval/factcheck.py`, `eval/choice.py`) without it either. A feedback loop, a prototype check or a red check uses `modules/stub`, or the stand-in key of the integration tests.
+Never start a real model run, a `loom` run or a run of the research workflow without the owner's word. Never run the eval scripts (`eval/loom_arm.py`, `eval/baseline.py`, `eval/blind.py`, `eval/factcheck.py`, `eval/choice.py`, `eval/cve.py`) without it either. The command `freeze` of `eval/cve.py` calls no model, but it downloads the Red Hat security data and writes the frozen case files, so it needs the owner's word too. A feedback loop, a prototype check or a red check uses `modules/stub`, or the stand-in key of the integration tests.
 
 ## Tests and checks
 
 - **Test command:** `sh scripts/test.sh`, named after `Tests:` in `openspec/config.yaml`. It runs the Go unit tests, the Python unit tests and the Go integration tests. It needs a running Dagger engine and takes about 25 seconds. The integration tests give the model a stand-in key, so they call no model. The end-to-end scripts in `test/` are not part of it.
 - **Check command:** `sh scripts/check.sh`, named after `Checks before a commit:` in `openspec/config.yaml`. It runs the OpenSpec pin check, the OpenSpec config check, the generated-skills check and `go vet ./...`, and stops at the first failure. It runs no test. The `idea-to-code:commit` skill runs it before every commit that is not a tests commit, and a failure stops that commit. The code commit runs the test command as well.
 - **Test files:** the patterns after `Test files:` in `openspec/config.yaml`. The test lock of the build and of verify uses them. A compile-only stub is not a test file.
-- **Generated Dagger code:** after a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, in `modules/choice` or in `modules/recall`, because a module's client for itself is one generation behind (`README.md`). The generated code goes into the same commit as the source change.
-- **One test on its own.** The test command takes no arguments and stops at the first failing tier, so it cannot show each new test's result. For the red check, run each new test on its own: `go test ./<pkg> -run <Name>`, `go test -tags integration ./<pkg> -run <Name>`, or `python3 -m unittest <module>.<Class>.<test>` from the suite's folder (`modules/research/tests`, `modules/tools/tests`, `modules/choice/tests`, `modules/role/tests`, `modules/snapshot/tests`, `modules/recall/tests` or `eval`). Add `-v` to a Go run to see a test that passes.
+- **Generated Dagger code:** after a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, in `modules/choice`, in `modules/cve` or in `modules/recall`, because a module's client for itself is one generation behind (`README.md`). The generated code goes into the same commit as the source change.
+- **One test on its own.** The test command takes no arguments and stops at the first failing tier, so it cannot show each new test's result. For the red check, run each new test on its own: `go test ./<pkg> -run <Name>`, `go test -tags integration ./<pkg> -run <Name>`, or `python3 -m unittest <module>.<Class>.<test>` from the suite's folder (`modules/research/tests`, `modules/tools/tests`, `modules/choice/tests`, `modules/cve/tests`, `modules/role/tests`, `modules/snapshot/tests`, `modules/recall/tests` or `eval`). Add `-v` to a Go run to see a test that passes.
 - Test levels follow `docs/test-strategy.md`: unit tests for decisions, integration tests for boundaries. No test calls a model or the web.
 
 ## Standards and records
@@ -141,6 +141,7 @@ These rules sit outside the rules sections, because they name files that a clone
 - Cross-repo decisions: a decision that binds Loom and another repo is not written into this repo. Name it to the owner as an open next step. Never open an entry in an enhancements repo or an issue in a `.github` repo.
 - An ADR is named `NNNN-<slug>.md`, with the next free four-digit number. It follows the form of the newest ADR in `docs/adr/` (agent default).
 - For a change, an ADR is written in explore, never in propose.
+- The rules of a milestone's test are one decision record with numbered points, in the form of the newest record. Its status line names which points are the owner's. The specs of the change that builds the test check the code against the record, so the record needs no part of its own for that (owner, 2026-12-02).
 
 ## Written standards
 

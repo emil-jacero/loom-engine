@@ -1,0 +1,5 @@
+name = "cve"
+
+[entrypoint]
+kind = "dang"
+source = "./sdk/entrypoint"

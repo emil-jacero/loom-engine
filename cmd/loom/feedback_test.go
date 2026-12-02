@@ -466,3 +466,50 @@ func TestFeedbackImportOfTheSharedChoiceRecordsIsStored(t *testing.T) {
 	}
 	t.Fatalf("the list does not show the correction %s:\n%s", id, list)
 }
+
+// cveTopology declares the field severity on the items of rating.json, as the
+// CVE workflow does (modules/cve/src/cve/__init__.py, design A4 of the change
+// cve-recall-test).
+const cveTopology = `{
+  "name": "cve-severity",
+  "steps": [{"id": "rate", "kind": "agent", "function": "rate"}],
+  "feedback": {"artifacts": {"rating.json": {"items": {"path": "ratings", "key": "id",
+    "fields": {"severity": ["low", "moderate", "important", "critical"]}}}}}
+}`
+
+const cveRatingText = `{"ratings": [{"id": "rating", "severity": "moderate", "reason": "The flaw needs a crafted document."}]}`
+
+// Scenario: The shared file of records is imported. The file is the one that
+// the CVE eval script writes and its tests share, so the kernel and the
+// script agree on its form.
+func TestFeedbackImportOfTheSharedCVERecordsIsStored(t *testing.T) {
+	module := feedbackEnv(t)
+	rate := `{"outcome": "done", "output": {"title": "T"}, "artifacts": [
+		{"name": "rating.json", "why": "The stand-in returns it.", "media_type": "application/json", "content": ` + jsonString(cveRatingText) + `}]}`
+	for name, content := range map[string]string{"workflow.json": cveTopology, "rate.json": rate} {
+		if err := os.WriteFile(filepath.Join(module, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runID := strings.TrimSpace(loom(t, "start", "stub", "how severe is this CVE?"))
+	loom(t, "serve", "--drain")
+	if got := loom(t, "status", runID); !strings.Contains(got, "delivered") {
+		t.Fatalf("the run is not delivered:\n%s", got)
+	}
+
+	id := recordID(t, loom(t, "feedback", "import", runID, "testdata/cve-records.json"))
+
+	list := loom(t, "feedback", "list", runID)
+	field := regexp.MustCompile(`"field":\s*"severity"`)
+	for _, l := range strings.Split(list, "\n") {
+		if strings.Contains(l, id) {
+			mustContain(t, "the correction line", l, "correction", "rating.json", `value="important"`,
+				`reason="A remote attacker who sends a crafted document can run code as the user of the parser."`)
+			if !field.MatchString(l) {
+				t.Errorf("the correction line does not name the field severity:\n%s", l)
+			}
+			return
+		}
+	}
+	t.Fatalf("the list does not show the correction %s:\n%s", id, list)
+}

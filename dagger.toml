@@ -35,3 +35,8 @@ name = "snapshot"
 is-module = true
 name = "recall"
 clients = ["./modules/snapshot", "./modules/recall"]
+
+[sdks.python.scopes."modules/cve"]
+is-module = true
+name = "cve"
+clients = ["./modules/cve"]
