@@ -17,13 +17,40 @@ CVE with no statement. The test pick skips every component of a teaching case.
 The pick gets the download of a record as an argument, so that no test
 touches the web.
 
-The two case files are eval/cve/teach.json and eval/cve/test-1.json. Once
-written, they are never written again.
+    python3 eval/cve.py freeze    # download the data and write the two case files once
+
+The command freeze writes the two case files, eval/cve/teach.json and
+eval/cve/test-1.json. It downloads the list of CVEs of both windows and the
+record of each candidate, one request at a time, picks the teaching cases
+first and the test cases next, and writes both files only when both picks are
+full. It stops before any download when one of the files exists: once
+written, they are never written again. It calls no model.
 """
 
+import argparse
+import datetime
 import hashlib
+import itertools
 import json
 import pathlib
+import sys
+import time
+import urllib.error
+import urllib.request
+
+# The Red Hat security data: a page of the list of CVEs, and the record of one CVE.
+LIST = ("https://access.redhat.com/hydra/rest/securitydata/cve.json"
+        "?after={after}&before={before}&per_page={per_page}&page={page}")
+RECORD = "https://access.redhat.com/hydra/rest/securitydata/cve/{id}.json"
+PER_PAGE = 1000
+AGENT = "loom-eval-cve/1.0 (python urllib)"
+PAUSE = 0.2
+TRIES = 4
+
+# The folder of the case files, beside this script.
+CASES = pathlib.Path(__file__).resolve().parent / "cve"
+TEACH_SIZE = 100
+TEST_SIZE = 500
 
 LEVELS = ("low", "moderate", "important", "critical")
 
@@ -178,6 +205,115 @@ def check_unfrozen(folder):
         raise ValueError(f"{', '.join(str(folder / name) for name in found)}: a frozen case file is never written again")
 
 
+def list_rows(get, window):
+    """Return the rows of the Red Hat list of CVEs for window, page by page, with get(url) as the download.
+
+    The list is asked for the CVEs from the day before the window to the day after it, so that the
+    first and the last day are in it whether the list counts its bounds or not. The pick still
+    filters each row by its own public date, so a list that ignores the dates gives the same pick.
+    """
+    first, last = window
+    after = (datetime.date.fromisoformat(first) - datetime.timedelta(days=1)).isoformat()
+    before = (datetime.date.fromisoformat(last) + datetime.timedelta(days=1)).isoformat()
+    rows = []
+    for page in itertools.count(1):
+        found = get(LIST.format(after=after, before=before, per_page=PER_PAGE, page=page))
+        if found is None:
+            break
+        if not isinstance(found, list):
+            raise ValueError(f"page {page} of the list of {first} to {last} is not a JSON list")
+        rows.extend(found)
+        if len(found) < PER_PAGE:
+            break
+    return rows
+
+
 def freeze(folder, get):
-    """Write teach.json and test-1.json in folder, with get(url) as the download of a page."""
-    raise NotImplementedError
+    """Write teach.json and test-1.json in folder, with get(url) as the download of a page.
+
+    get returns the JSON value of the page, or None when the page does not exist. The freeze
+    stops before it downloads anything when a case file exists in folder. It picks the teaching
+    cases first and the test cases next, and it writes both files only when both picks are full.
+    It calls no model. It returns the two picks.
+    """
+    folder = pathlib.Path(folder)
+    check_unfrozen(folder)
+
+    def fetch(id):
+        return get(RECORD.format(id=id))
+
+    teach = pick_teach(list_rows(get, TEACH_WINDOW), fetch, TEACH_SIZE)
+    if len(teach) < TEACH_SIZE:
+        raise ValueError(f"the teaching pick holds {len(teach)} cases, not {TEACH_SIZE}: no file is written")
+    test = pick_test(list_rows(get, TEST_WINDOW), fetch, teach, TEST_SIZE)
+    if len(test) < TEST_SIZE:
+        raise ValueError(f"the test pick holds {len(test)} cases, not {TEST_SIZE}: no file is written")
+    folder.mkdir(parents=True, exist_ok=True)
+    texts = {TEACH_FILE: teach, TEST_FILE: test}
+    check_unfrozen(folder)
+    for name, cases in texts.items():
+        # Mode "x" never writes over a file that came in the meantime.
+        with open(folder / name, "x", encoding="utf-8") as f:
+            json.dump(cases, f, indent=1, ensure_ascii=False)
+            f.write("\n")
+    return teach, test
+
+
+class Web:
+    """The download of a page of the Red Hat security data, one request at a time.
+
+    It waits PAUSE seconds before each request, and it tries a request again after a network
+    error, a 429 or a 5xx answer, up to TRIES times. A 404 answer gives None. It counts the
+    requests and the pages that did not exist.
+    """
+
+    def __init__(self):
+        self.requests = 0
+        self.missing = []
+
+    def __call__(self, url):
+        for attempt in range(1, TRIES + 1):
+            time.sleep(PAUSE)
+            self.requests += 1
+            request = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": "application/json"})
+            try:
+                with urllib.request.urlopen(request, timeout=60) as answer:
+                    return json.load(answer)
+            except urllib.error.HTTPError as e:
+                if e.code == 404:
+                    self.missing.append(url)
+                    return None
+                if e.code != 429 and e.code < 500 or attempt == TRIES:
+                    raise
+            except (urllib.error.URLError, TimeoutError, ConnectionError):
+                if attempt == TRIES:
+                    raise
+            time.sleep(2 ** attempt)
+        raise AssertionError("unreachable")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    commands = parser.add_subparsers(dest="command", required=True, metavar="command")
+    commands.add_parser("freeze", help="download the Red Hat security data and write the two case files once",
+                        description=f"Download the list of CVEs of both windows and the record of each candidate "
+                                    f"from the Red Hat security data, pick {TEACH_SIZE} teaching cases and "
+                                    f"{TEST_SIZE} test cases, and write eval/cve/{TEACH_FILE} and "
+                                    f"eval/cve/{TEST_FILE}. It stops before any download when one of them exists, "
+                                    f"and it writes neither when a pick is not full. It calls no model.")
+    args = parser.parse_args()
+    if args.command == "freeze":
+        web = Web()
+        start = time.monotonic()
+        try:
+            teach, test = freeze(CASES, web)
+        except ValueError as e:
+            sys.exit(f"cve.py freeze: {e}")
+        print(f"wrote {len(teach)} teaching cases and {len(test)} test cases in {CASES}")
+        print(f"{web.requests} requests in {time.monotonic() - start:.0f} s; {len(web.missing)} pages did not exist")
+        for url in web.missing:
+            print(f"  missing: {url}")
+
+
+if __name__ == "__main__":
+    main()
