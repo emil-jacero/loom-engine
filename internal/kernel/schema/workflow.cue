@@ -1,0 +1,140 @@
+package schema
+
+import "struct"
+
+// #Workflow is the schema for a loom.workflow/v1 manifest (workflow.json).
+#Workflow: {
+	schema:    "loom.workflow/v1"
+	name:      string & !=""
+	entry:     string & !=""
+	steps:     #Steps
+	slots?:    {[string & !=""]: #Slot}
+	snapshot?: #Snapshot
+	feedback?: #Feedback
+}
+
+// #Terminal is the closed set of terminal transition targets.
+#Terminal: "deliver" | "abandon"
+
+// #Target is a step id or terminal target named in a transition map.
+#Target: string & !=""
+
+// #Steps is a non-empty map of step ids to step declarations.
+// Reserved terminal names cannot be used as step ids.
+#Steps: struct.MinFields(1) & {
+	[!="" & !="deliver" & !="abandon"]: #Step
+}
+
+// #Step is one state of a workflow: an agent step or a gate.
+#Step: #AgentStep | #GateStep
+
+// #AgentStep is an LLM-backed workflow step backed by a Dagger module
+// exposing the fixed entry function "run".
+#AgentStep: {
+	kind:           "agent"
+	module:         string & !=""
+	max_visits?:    int & >0
+	config?:        {...}
+	secrets?:       {[string & !=""]: string & !=""}
+	builtin_tools?: [...string]
+	snapshot?:      string & !=""
+	on?:            #AgentTransitions
+}
+
+// #AgentTransitions maps Loom's closed step outcomes to targets.
+#AgentTransitions: {
+	done?:     #Target
+	ask?:      #Target
+	escalate?: #Target
+	limit?:    #Target
+	invalid?:  #Target
+}
+
+// #GateStep pauses the run until a person or caller supplies a declared answer.
+#GateStep: {
+	kind:        "gate"
+	answers:     [string & !="", ...(string & !="")]
+	max_visits?: int & >0
+	methods?:    [#GateMethod, ...#GateMethod]
+	on?: {
+		for a in answers {
+			(a)?: #Target
+		}
+		if max_visits != _|_ {
+			limit?: #Target
+		}
+	}
+}
+
+// #GateMethod is one way a person can answer a gate.
+#GateMethod: #CommandMethod | #GateAnnotateMethod
+
+// #ArtifactMethod is one way a person can give feedback on an artifact.
+#ArtifactMethod: #CommandMethod | #ArtifactAnnotateMethod
+
+// #CommandMethod answers a gate or gives feedback through the command line.
+#CommandMethod: {
+	kind: "command"
+}
+
+// #GateAnnotateMethod serves a review page for a gate.
+// Its function defaults to "annotate" when omitted.
+#GateAnnotateMethod: {
+	kind:     "annotate"
+	module:   string & !=""
+	function: *"annotate" | (string & !="")
+	inputs:   [string & !=""]
+	results: {
+		approve:  string & !=""
+		feedback: string & !=""
+	}
+}
+
+// #ArtifactAnnotateMethod serves a review page for an artifact.
+// Its function defaults to "annotate" when omitted.
+#ArtifactAnnotateMethod: {
+	kind:     "annotate"
+	module:   string & !=""
+	function: *"annotate" | (string & !="")
+}
+
+// #Slot declares a named place bound to a project artifact when a run starts.
+#Slot: {
+	description: string & !=""
+	write?:      bool
+}
+
+// #Snapshot declares that the workflow reads a frozen snapshot of feedback
+// and run records.
+#Snapshot: {
+	description: string & !=""
+}
+
+// #Feedback declares what a person can rate and correct on a run.
+#Feedback: {
+	scopes?:    {[string & !=""]: string & !=""}
+	artifacts?: {[string & !=""]: #FeedbackArtifact}
+}
+
+// #FeedbackArtifact declares ratings, correctable items, and methods for one artifact.
+#FeedbackArtifact: {
+	ratings?: {[string & !=""]: #Rating}
+	items?:   #FeedbackItems
+	methods?: [#ArtifactMethod, ...#ArtifactMethod]
+}
+
+// #Rating is either "thumbs" or a bounded integer scale with a pass mark.
+#Rating: "thumbs" | #ScaleRating
+
+// #ScaleRating is a two-element [low, high] scale with a pass mark.
+#ScaleRating: {
+	scale: [int, int]
+	pass:  int
+}
+
+// #FeedbackItems declares correctable items inside a JSON artifact.
+#FeedbackItems: {
+	path:    string & !=""
+	key:     string & !=""
+	fields?: {[string & !=""]: [string, ...string]}
+}

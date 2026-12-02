@@ -18,22 +18,38 @@ const (
 	KindGate  = "gate"
 )
 
+// SchemaV1 is the schema identifier of a loom.workflow/v1 manifest.
+const SchemaV1 = "loom.workflow/v1"
+
+// Reserved terminal transition targets in a loom.workflow/v1 manifest.
+const (
+	TerminalDeliver = "deliver"
+	TerminalAbandon = "abandon"
+)
+
 // Topology is every path a run can take. It is copied onto the run at start.
 type Topology struct {
-	Name  string `json:"name"`
-	Steps []Step `json:"steps"`
+	Schema string `json:"schema,omitempty"`
+	Name   string `json:"name"`
+	Entry  string `json:"entry,omitempty"`
+	Steps  []Step `json:"steps"`
 
 	// Feedback declares what a person can rate and correct. It is optional.
-	// ParseTopology checks it.
+	// ParseTopology and ParseManifest check it.
 	Feedback Feedback `json:"feedback,omitzero"`
 
 	// Slots declares the slots of the workflow, by slot name. It is optional.
-	// ParseTopology checks it.
+	// ParseTopology and ParseManifest check it.
 	Slots Slots `json:"slots,omitempty"`
 
 	// Snapshot declares that the workflow reads a snapshot. It is optional,
-	// and nil means that the workflow reads none. ParseTopology checks it.
+	// and nil means that the workflow reads none. ParseTopology and
+	// ParseManifest check it.
 	Snapshot *Snapshot `json:"snapshot,omitempty"`
+}
+
+func (t Topology) isManifest() bool {
+	return t.Schema == SchemaV1
 }
 
 // Snapshot is the optional block of a topology that declares that the
@@ -450,12 +466,15 @@ func (s Step) check() error {
 type Step struct {
 	ID         string            `json:"id"`
 	Kind       string            `json:"kind"`
-	Function   string            `json:"function,omitempty"`    // agent: the module function
+	Module     string            `json:"module,omitempty"`      // agent (manifest): Dagger module ref
+	Function   string            `json:"function,omitempty"`    // agent (legacy): the module function
 	MaxVisits  int               `json:"max_visits,omitempty"`  // 0 means no limit
+	Config     json.RawMessage   `json:"config,omitempty"`      // agent (manifest): opaque JSON object passed in bundle.config
 	Secrets    map[string]string `json:"secrets,omitempty"`     // agent: argument name -> environment variable
 	Answers    []string          `json:"answers,omitempty"`     // gate
-	ContinueOn string            `json:"continue_on,omitempty"` // gate: the answer that goes on
-	Jumps      []Jump            `json:"jumps,omitempty"`
+	ContinueOn string            `json:"continue_on,omitempty"` // gate (legacy): the answer that goes on
+	Jumps      []Jump            `json:"jumps,omitempty"`       // legacy
+	On         map[string]string `json:"on,omitempty"`          // manifest: outcome or answer -> step id, deliver, or abandon
 
 	// Methods lists how a person answers the gate. It is optional. A gate
 	// with no list takes the command line only.
@@ -469,7 +488,7 @@ type Step struct {
 
 	// Snapshot names the argument of the step's function that takes the
 	// snapshot folder. It is optional, and a step with no name reads no
-	// snapshot. ParseTopology checks it.
+	// snapshot. ParseTopology and ParseManifest check it.
 	Snapshot string `json:"snapshot,omitempty"` // agent
 }
 
