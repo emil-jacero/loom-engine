@@ -31,7 +31,13 @@ func TestMain(m *testing.M) {
 
 // fakeScriptEnv names the file of the stand-in for dagger that answers a
 // workflow module from files (internal/kernel/testdata/fake-dagger.sh).
-const fakeScriptEnv = "LOOM_TEST_FAKE_DAGGER_SH"
+// remotePageRefEnv and remotePageDirEnv let a unit test map a remote Git
+// annotate reference to a local temp folder holding page.json with no network.
+const (
+	fakeScriptEnv    = "LOOM_TEST_FAKE_DAGGER_SH"
+	remotePageRefEnv = "LOOM_TEST_REMOTE_PAGE_REF"
+	remotePageDirEnv = "LOOM_TEST_REMOTE_PAGE_DIR"
+)
 
 // fakeDagger answers one call of the kernel by the folder of its module:
 //   - a folder with page.json is a fake page (fakePage);
@@ -57,10 +63,15 @@ func fakeDagger(args []string) int {
 		fmt.Fprintln(os.Stderr, "fake dagger: no -m MODULE FUNCTION in", args)
 		return 2
 	}
-	if _, err := os.Stat(filepath.Join(module, "page.json")); err == nil {
-		return fakePage(module, function, rest)
+	if remoteRef := os.Getenv(remotePageRefEnv); remoteRef != "" && module == remoteRef {
+		return fakePage(os.Getenv(remotePageDirEnv), function, args, rest)
 	}
-	if _, err := os.Stat(filepath.Join(module, "workflow.json")); err == nil {
+	if _, err := os.Stat(filepath.Join(module, "page.json")); err == nil {
+		return fakePage(module, function, args, rest)
+	}
+	_, hasWorkflow := os.Stat(filepath.Join(module, "workflow.json"))
+	_, hasRun := os.Stat(filepath.Join(module, "run.json"))
+	if hasWorkflow == nil || hasRun == nil {
 		if real, err := os.ReadFile(filepath.Join(module, function+".module")); err == nil {
 			logCall(module, function, rest)
 			handed := slices.Clone(args)
@@ -107,6 +118,7 @@ func logCall(module, function string, args []string) {
 type pageCall struct {
 	Function        string   `json:"function"`
 	Args            []string `json:"args"`
+	DaggerArgs      []string `json:"dagger_args,omitempty"`
 	Artifact        string   `json:"artifact"`
 	ArtifactContent string   `json:"artifact_content"`
 	Name            string   `json:"name"`
@@ -151,8 +163,8 @@ type postRecord struct {
 // page's token unless the post names another. Then it stays up, as a page
 // does, until the kernel ends it. It ends itself after a minute, so a page
 // that the kernel never stops does not outlive the test run.
-func fakePage(module, function string, args []string) int {
-	call := pageCall{Function: function, Args: args}
+func fakePage(module, function string, allArgs, args []string) int {
+	call := pageCall{Function: function, Args: args, DaggerArgs: allArgs}
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		if a == "up" {
