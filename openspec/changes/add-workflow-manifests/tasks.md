@@ -14,9 +14,9 @@
 
 ## 3. Per-step Dagger launch (`run` and `--allow-llm`), `loom check`, and manifest CLI loading
 
-- [ ] 3.1 Write unit tests in `internal/kernel/dagger_manifest_test.go` and `cmd/loom/check_test.go` using `internal/kernel/testdata/fake-dagger.sh` covering all scenarios of `Each agent step runs the fixed entry function on its own Dagger module` and `loom check validates a workflow folder without starting a run`, plus manifest folder loading in `loom start`, `loom open`, and `loom review` alongside legacy `workflow()` fallback.
-- [ ] 3.2 Update `Dagger.Launch` in `internal/kernel/dagger.go` to invoke `run` on `step.Module` for manifest steps and pass `--allow-llm <ref>` only for remote Git `agent` modules (never local modules or `annotate` pages), while keeping legacy `step.Function` on `run.Module` intact; verify `go test ./internal/kernel` passes.
-- [ ] 3.3 Implement `loom check <workflow>`, `LOOM_WORKFLOWS` (default `workflows`) folder lookup, manifest loading in `cmd/loom/main.go` (`start`) with legacy `workflow()` fallback, and resolved module path handling in `cmd/loom/open.go` and `cmd/loom/review.go`; verify `go test ./...` passes all unit tests.
+- [x] 3.1 Write unit tests in `internal/kernel/dagger_manifest_test.go` and `cmd/loom/check_test.go` using `internal/kernel/testdata/fake-dagger.sh` covering all scenarios of `Each agent step runs the fixed entry function on its own Dagger module` and `loom check validates a workflow folder without starting a run`, plus manifest folder loading in `loom start`, `loom open`, and `loom review` alongside legacy `workflow()` fallback.
+- [x] 3.2 Update `Dagger.Launch` in `internal/kernel/dagger.go` to invoke `run` on `step.Module` for manifest steps and pass `--allow-llm <ref>` only for remote Git `agent` modules (never local modules or `annotate` pages), while keeping legacy `step.Function` on `run.Module` intact; verify `go test ./internal/kernel` passes.
+- [x] 3.3 Implement `loom check <workflow>`, `LOOM_WORKFLOWS` (default `workflows`) folder lookup, manifest loading in `cmd/loom/main.go` (`start`) with legacy `workflow()` fallback, and resolved module path handling in `cmd/loom/open.go` and `cmd/loom/review.go`; verify `go test ./...` passes all unit tests.
 
 ## 4. Migrated `workflows/stub/`, `scripts/check.sh`, and Milestone 3 docs
 

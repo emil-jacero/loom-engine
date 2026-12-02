@@ -1,6 +1,6 @@
-// Command loom starts runs, shows them, answers their gates on the command
-// line or on a page, reads the revisions of artifacts, and runs the kernel
-// loop.
+// Command loom checks workflow folders, starts runs, shows them, answers their
+// gates on the command line or on a page, reads the revisions of artifacts,
+// and runs the kernel loop.
 package main
 
 import (
@@ -27,21 +27,26 @@ import (
 )
 
 const usage = `usage:
-  loom start <module> "<question>" [--slot <slot>=<name>[@<revision>]]...
-                                   [--prompt "<text>"]
-                                       start a run and print its id. Each
-                                       --slot binds a slot of the workflow
-                                       to a revision of a project artifact,
-                                       by default the newest that counts:
-                                       made by a person, or by a delivered
-                                       run. A slot with write also takes a
-                                       name with no revision yet. --prompt
-                                       adds a text of the person to the
-                                       input of the run, beside the
-                                       question, and every step receives it.
-                                       For a workflow that reads a snapshot,
-                                       the question is the name of the
-                                       workflow to learn from, as loom
+  loom check <workflow>                validate a workflow folder without
+                                       starting a run or touching LOOM_HOME
+  loom start <workflow> "<question>" [--slot <slot>=<name>[@<revision>]]...
+                                     [--prompt "<text>"]
+                                       start a run and print its id. A
+                                       workflow is a folder holding
+                                       workflow.json (by path or under
+                                       LOOM_WORKFLOWS), or a legacy module
+                                       under LOOM_MODULES. Each --slot binds
+                                       a slot of the workflow to a revision of
+                                       a project artifact, by default the
+                                       newest that counts: made by a person,
+                                       or by a delivered run. A slot with
+                                       write also takes a name with no
+                                       revision yet. --prompt adds a text of
+                                       the person to the input of the run,
+                                       beside the question, and every step
+                                       receives it. For a workflow that reads
+                                       a snapshot, the question is the name of
+                                       the workflow to learn from, as loom
                                        status lists it, and a run of that
                                        workflow has to exist
   loom status [run]                    list the runs, or show one
@@ -70,11 +75,12 @@ const usage = `usage:
   loom serve [--drain] [--poll 1s] [--timeout 30m]
 
 environment:
-  LOOM_HOME     where loom.db and artifacts/ are (default .loom)
-  LOOM_MODULES  where the workflow modules are (default modules). A run's
-                digest covers every module in it
-  LOOM_DAGGER   the dagger binary (default dagger)
-  EDITOR        the editor that loom artifact edit starts, with arguments
+  LOOM_HOME       where loom.db and artifacts/ are (default .loom)
+  LOOM_WORKFLOWS  where workflow folders are (default workflows)
+  LOOM_MODULES    where legacy workflow modules are (default modules). A legacy
+                  run's digest covers every module in it
+  LOOM_DAGGER     the dagger binary (default dagger)
+  EDITOR          the editor that loom artifact edit starts, with arguments
   LOOM_PROXY_ADDR  where serve listens for the engine's model calls
                    (default: the Docker bridge address, any port)
   ANTHROPIC_API_KEY, and the keys a step names, are read from here too
@@ -94,6 +100,14 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	if len(args) == 0 {
 		return errors.New("no command\n" + usage)
 	}
+	cmd, rest := args[0], args[1:]
+	switch cmd {
+	case "check":
+		return checkWorkflow(rest, out)
+	case "help", "-h", "--help":
+		fmt.Fprint(out, usage)
+		return nil
+	}
 	home := env("LOOM_HOME", ".loom")
 	if err := os.MkdirAll(home, 0o755); err != nil {
 		return err
@@ -106,7 +120,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	artifacts := kernel.Artifacts{Dir: filepath.Join(home, "artifacts")}
 	runner := kernel.Dagger{Bin: env("LOOM_DAGGER", "dagger"), Modules: env("LOOM_MODULES", "modules")}
 
-	switch cmd, rest := args[0], args[1:]; cmd {
+	switch cmd {
 	case "start":
 		return start(ctx, store, runner, rest, out)
 	case "status":
@@ -123,15 +137,30 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return feedback(store, rest, out)
 	case "artifact":
 		return artifact(store, artifacts, rest, out)
-	case "help", "-h", "--help":
-		fmt.Fprint(out, usage)
-		return nil
 	default:
 		return fmt.Errorf("unknown command %q\n%s", cmd, usage)
 	}
 }
 
-const startUsage = `usage: loom start <module> "<question>" [--slot <slot>=<name>[@<revision>]]... [--prompt "<text>"]`
+// checkWorkflow validates a workflow folder (CUE schema, graph rules, and
+// module references) without touching LOOM_HOME or invoking Dagger.
+func checkWorkflow(args []string, out io.Writer) error {
+	if len(args) != 1 {
+		return errors.New("usage: loom check <workflow>")
+	}
+	dir, err := workflowDir(args[0])
+	if err != nil {
+		return err
+	}
+	wf, err := kernel.LoadWorkflow(dir)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "%s: valid\n", wf.Topology.Name)
+	return nil
+}
+
+const startUsage = `usage: loom start <workflow> "<question>" [--slot <slot>=<name>[@<revision>]]... [--prompt "<text>"]`
 
 // slotFlags collects the values of --slot, once for each flag.
 type slotFlags []string
@@ -196,13 +225,32 @@ func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args
 	if err := prompt.check(); err != nil {
 		return err
 	}
-	module, err := modulePath(pos[0])
+	var module, digest string
+	var topology kernel.Topology
+	var pinned map[string]kernel.PinnedModule
+
+	wfDir, isManifest, err := findManifestWorkflowDir(pos[0])
 	if err != nil {
 		return err
 	}
-	topology, digest, err := runner.Workflow(ctx, module)
-	if err != nil {
-		return err
+	if isManifest {
+		wf, err := kernel.LoadWorkflow(wfDir)
+		if err != nil {
+			return err
+		}
+		module = wf.Dir
+		digest = wf.Digest
+		topology = wf.Topology
+		pinned = wf.Modules
+	} else {
+		module, err = modulePath(pos[0])
+		if err != nil {
+			return err
+		}
+		topology, digest, err = runner.Workflow(ctx, module)
+		if err != nil {
+			return err
+		}
 	}
 	filled, err := fillSlots(store, topology, slots)
 	if err != nil {
@@ -218,6 +266,7 @@ func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args
 	}
 	r := kernel.NewRun(kernel.NewRunID(), module, digest, topology, input)
 	r.Slots = filled
+	r.Modules = pinned
 	if topology.Snapshot != nil {
 		name := strings.TrimSpace(pos[1])
 		frozen, found, err := store.Freeze(name, filled)
@@ -270,6 +319,69 @@ func fillSlots(store *kernel.SQLite, t kernel.Topology, values []string) (map[st
 		filled[slot] = f
 	}
 	return filled, nil
+}
+
+// workflowDir resolves arg as a workflow folder by path or by short name under
+// LOOM_WORKFLOWS (default "workflows").
+func workflowDir(arg string) (string, error) {
+	workflowsRoot := env("LOOM_WORKFLOWS", "workflows")
+	if arg == "" {
+		return "", fmt.Errorf("no workflow %q, as a path or in %s", arg, workflowsRoot)
+	}
+	candidates := []string{arg, filepath.Join(workflowsRoot, arg)}
+	for _, dir := range candidates {
+		if info, err := os.Stat(filepath.Join(dir, "workflow.json")); err == nil && !info.IsDir() {
+			return filepath.Abs(dir)
+		}
+	}
+	for _, dir := range candidates {
+		if info, err := os.Stat(dir); err == nil && info.IsDir() {
+			return filepath.Abs(dir)
+		}
+	}
+	return "", fmt.Errorf("no workflow %q, as a path or in %s", arg, workflowsRoot)
+}
+
+// findManifestWorkflowDir resolves arg as a workflow manifest folder: either a
+// direct folder holding a non-legacy workflow.json, or a folder under
+// LOOM_WORKFLOWS (default "workflows") holding workflow.json. When neither is
+// found it returns ("", false, nil) so start can fall back to a legacy module.
+func findManifestWorkflowDir(arg string) (string, bool, error) {
+	if arg == "" {
+		return "", false, nil
+	}
+	directManifest := filepath.Join(arg, "workflow.json")
+	if info, err := os.Stat(directManifest); err == nil && !info.IsDir() {
+		raw, err := os.ReadFile(directManifest)
+		if err != nil {
+			return "", false, err
+		}
+		if !isLegacyTopologyJSON(raw) {
+			abs, err := filepath.Abs(arg)
+			return abs, true, err
+		}
+	}
+	underRoot := filepath.Join(env("LOOM_WORKFLOWS", "workflows"), arg)
+	if info, err := os.Stat(filepath.Join(underRoot, "workflow.json")); err == nil && !info.IsDir() {
+		abs, err := filepath.Abs(underRoot)
+		return abs, true, err
+	}
+	return "", false, nil
+}
+
+// isLegacyTopologyJSON reports whether workflow.json holds a legacy array
+// topology (no "schema" field and "steps" as a JSON array) rather than a
+// loom.workflow/v1 manifest.
+func isLegacyTopologyJSON(data []byte) bool {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return false
+	}
+	if _, hasSchema := raw["schema"]; hasSchema {
+		return false
+	}
+	steps := bytes.TrimSpace(raw["steps"])
+	return len(steps) > 0 && steps[0] == '['
 }
 
 // modulePath finds a module by path, or by name in LOOM_MODULES.

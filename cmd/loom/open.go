@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
@@ -35,12 +37,12 @@ func open(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, args 
 		return fmt.Errorf("run %s: gate %s has no page, because it does not list %s (methods: %s)",
 			r.ID, step.ID, kernel.MethodName(kernel.MethodAnnotate), strings.Join(kernel.MethodKinds(step.Methods), ", "))
 	}
-	// ParseTopology lets a page at a gate name exactly one input.
+	// ParseTopology and ParseManifest let a page at a gate name exactly one input.
 	shown, err := fr.find(method.Inputs[0])
 	if err != nil {
 		return fmt.Errorf("the page of gate %s: %w", step.ID, err)
 	}
-	module, err := modulePath(method.Module)
+	module, err := pageModuleRef(method.Module)
 	if err != nil {
 		return fmt.Errorf("the page of gate %s: %w", step.ID, err)
 	}
@@ -89,6 +91,24 @@ func open(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, args 
 	return nil
 }
 
+// pageModuleRef resolves the module reference of an annotate method. A remote
+// Git reference is returned verbatim. An absolute local path (resolved when a
+// manifest workflow started) is verified on disk without consulting
+// LOOM_MODULES. A legacy short name or relative path falls back to modulePath.
+func pageModuleRef(ref string) (string, error) {
+	if kernel.IsRemoteModuleRef(ref) {
+		return ref, nil
+	}
+	if filepath.IsAbs(ref) {
+		info, err := os.Stat(ref)
+		if err != nil || !info.IsDir() {
+			return "", fmt.Errorf("no module %q", ref)
+		}
+		return ref, nil
+	}
+	return modulePath(ref)
+}
+
 // firstPage returns the first method of the kind annotate in a list.
 func firstPage(methods []kernel.Method) (kernel.Method, bool) {
 	for _, m := range methods {
@@ -100,9 +120,9 @@ func firstPage(methods []kernel.Method) (kernel.Method, bool) {
 }
 
 // startPage starts the page of a method on the artifact shown, from the
-// module's folder, and prints the page's address. The page is handed the
-// marked comments of the run on the artifact's name that no record repairs
-// (assumption A21). The caller closes the page.
+// module's folder or remote reference, and prints the page's address. The page
+// is handed the marked comments of the run on the artifact's name that no
+// record repairs (assumption A21). The caller closes the page.
 func startPage(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, fr feedbackRun, method kernel.Method,
 	module string, shown deliveredArtifact, out io.Writer) (*kernel.Page, error) {
 	comments, err := fr.handedComments(store, shown.ref.Name)
