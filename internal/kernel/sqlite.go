@@ -1,6 +1,7 @@
 package kernel
 
 import (
+	"bytes"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -209,6 +210,9 @@ func (s *SQLite) CreateRun(r Run) error {
 		if len(r.Slots) > 0 {
 			body["slots"] = r.Slots
 		}
+		if len(r.Modules) > 0 {
+			body["modules"] = r.Modules
+		}
 		attrs := map[string]any{"workflow": r.Workflow, "module": r.Module, "module_digest": r.ModuleDigest}
 		if r.Snapshot != nil {
 			attrs["snapshot"] = r.Snapshot
@@ -328,6 +332,7 @@ type bundle struct {
 	Outputs map[string]json.RawMessage `json:"outputs"`
 	Answer  *bundleAnswer              `json:"answer,omitempty"`
 	Slots   map[string]bundleSlot      `json:"slots,omitempty"`
+	Config  json.RawMessage            `json:"config,omitempty"`
 }
 
 // bundleSlot is a filled slot in the bundle, with the content of its
@@ -346,17 +351,24 @@ type bundleAnswer struct {
 }
 
 // Bundle holds the run's input, the last output of each step that ended as
-// done, the last answer at a gate, and the content of each filled slot. It
-// is the same for every step, so the kernel builds it without knowing the
-// workflow. The filled slots come from the run start record, so every step
-// reads the revision of the run's start (principle 6). A run with no filled
-// slot gets no field slots.
+// done, the last answer at a gate, the content of each filled slot, and the
+// current step's opaque config object when the manifest declares one. The
+// kernel builds it without knowing the workflow or inspecting config keys
+// (principle 7). The filled slots come from the run start record, so every
+// step reads the revision of the run's start (principle 6). A run with no
+// filled slot gets no field slots, and a step with no config gets no field
+// config.
 func (s *SQLite) Bundle(r Run) ([]byte, error) {
 	entries, err := s.Journal(r.ID)
 	if err != nil {
 		return nil, err
 	}
 	b := bundle{Run: r.ID, Step: r.State, Input: r.Input, Outputs: map[string]json.RawMessage{}}
+	if step, ok := r.Topology.Step(r.State); ok {
+		if cfg := bytes.TrimSpace(step.Config); len(cfg) > 0 && !bytes.Equal(cfg, []byte("null")) {
+			b.Config = step.Config
+		}
+	}
 	filled, err := FilledSlots(entries)
 	if err != nil {
 		return nil, err

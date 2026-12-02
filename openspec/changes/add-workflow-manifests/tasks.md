@@ -8,9 +8,9 @@
 
 ## 2. Module reference resolution, pinning, and `bundle.config`
 
-- [ ] 2.1 Write unit tests in `internal/kernel/load_workflow_test.go` and `internal/kernel/bundle_config_test.go` covering all scenarios of `Module references are resolved, checked, and pinned before a run starts` and the `bundle.config` presence and omission scenarios of `An agent step carries optional opaque configuration`.
-- [ ] 2.2 Implement `LoadWorkflow` and module reference helpers (`IsRemoteModuleRef`, local relative resolution requiring `dagger-module.toml`, pinned Git `@ref` validation, OCI and unpinned URL refusal, combined `module_digest` over `workflow.json`, local modules, remote refs, and referenced `modules/role`, and per-step pinned module metadata), and verify `go test ./internal/kernel -run TestLoadWorkflow` passes.
-- [ ] 2.3 Record per-step resolved references and digests in `loom.run.start` via `SQLite.CreateRun` and include step `Config` verbatim as `bundle.config` (omitted when absent) in `SQLite.Bundle`; verify `go test ./internal/kernel` passes all unit tests.
+- [x] 2.1 Write unit tests in `internal/kernel/load_workflow_test.go` and `internal/kernel/bundle_config_test.go` covering all scenarios of `Module references are resolved, checked, and pinned before a run starts` and the `bundle.config` presence and omission scenarios of `An agent step carries optional opaque configuration`.
+- [x] 2.2 Implement `LoadWorkflow` and module reference helpers (`IsRemoteModuleRef`, local relative resolution requiring `dagger-module.toml`, pinned Git `@ref` validation, OCI and unpinned URL refusal, combined `module_digest` over `workflow.json`, local modules, remote refs, and referenced `modules/role`, and per-step pinned module metadata), and verify `go test ./internal/kernel -run TestLoadWorkflow` passes.
+- [x] 2.3 Record per-step resolved references and digests in `loom.run.start` via `SQLite.CreateRun` and include step `Config` verbatim as `bundle.config` (omitted when absent) in `SQLite.Bundle`; verify `go test ./internal/kernel` passes all unit tests.
 
 ## 3. Per-step Dagger launch (`run` and `--allow-llm`), `loom check`, and manifest CLI loading
 
