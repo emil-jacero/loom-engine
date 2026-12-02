@@ -683,7 +683,7 @@ version = "0.1.0"
 dependencies = ["loom-role"]
 
 [tool.uv.sources]
-loom-role = { path = "../../../modules/role" }
+loom-role = { path = "../../../../modules/role" }
 `)
 	writeFile(t, filepath.Join(roleDir, "src", "loom_role", "role.py"), "ROLE = 'v1'\n")
 	writeFile(t, filepath.Join(unrelatedDir, "src", "main.py"), "OTHER = 'v1'\n")
