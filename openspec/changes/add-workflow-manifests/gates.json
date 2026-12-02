@@ -1,0 +1,11 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": ["assumption", "contract"],
+    "reason": "The plan includes four program-design assumptions (c1 to c4) and adds public contracts (loom.workflow/v1 manifest schema, loom check, LOOM_WORKFLOWS, bundle.config, fixed run step dispatch, and manifest annotate default function).",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-02T20:24:25Z"
+  }
+}
