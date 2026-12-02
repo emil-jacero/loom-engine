@@ -7,6 +7,7 @@ stand-in for the download of a record.
 import hashlib
 import json
 import pathlib
+import re
 import tempfile
 import unittest
 
@@ -311,6 +312,89 @@ class TheFreeze(unittest.TestCase):
         folder = self.folder()
         self.assertIsNone(cve.check_unfrozen(folder))
         self.assertEqual(list(folder.iterdir()), [])
+
+    def test_the_freeze_stops_before_it_downloads_anything(self):
+        folder = self.folder()
+        teach = folder / "teach.json"
+        teach.write_text("[]")
+        calls = []
+
+        def get(url):
+            calls.append(url)
+            raise AssertionError(f"the freeze downloaded {url}")
+
+        with self.assertRaisesRegex(ValueError, "teach.json"):
+            cve.freeze(folder, get)
+        self.assertEqual(calls, [])
+        self.assertEqual(teach.read_text(), "[]")
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["teach.json"])
+
+
+# The committed case files and their attribution, beside this file.
+CASES = pathlib.Path(__file__).resolve().parent / "cve"
+FOUR = {"low", "moderate", "important", "critical"}
+
+
+class TheFrozenFiles(unittest.TestCase):
+    def path(self, name):
+        path = CASES / name
+        self.assertTrue(path.is_file(), f"{path} is missing: S5 has not committed it")
+        return path
+
+    def read_teach(self):
+        return cve.read_cases(self.path("teach.json"), teaching=True)
+
+    def read_test(self):
+        return cve.read_cases(self.path("test-1.json"), teaching=False)
+
+    def test_a_teaching_case_holds_the_statement(self):
+        cases = self.read_teach()
+        self.assertTrue(cases, "the teaching file holds no case")
+        for c in cases:
+            for field in ("id", "title", "text", "severity", "public", "component", "statement"):
+                self.assertIsInstance(c.get(field), str, f"{c.get('id')} holds no {field}")
+            self.assertTrue(c["statement"].strip(), f"{c['id']} holds an empty statement")
+
+    def test_a_test_case_holds_no_statement(self):
+        cases = self.read_test()
+        self.assertTrue(cases, "the test file holds no case")
+        self.assertEqual([c["id"] for c in cases if "statement" in c], [])
+
+    def test_the_teaching_file_holds_100_cases_of_january_to_june(self):
+        cases = self.read_teach()
+        self.assertEqual(len(cases), 100)
+        for c in cases:
+            self.assertTrue("2026-01-01" <= c["public"] <= "2026-06-30", f"{c['id']} became public on {c['public']}")
+            self.assertIn(c["severity"], FOUR, c["id"])
+
+    def test_the_test_file_holds_500_cases_of_july_to_october(self):
+        cases = self.read_test()
+        self.assertEqual(len(cases), 500)
+        for c in cases:
+            self.assertTrue("2026-07-01" <= c["public"] <= "2026-10-31", f"{c['id']} became public on {c['public']}")
+            self.assertIn(c["severity"], FOUR, c["id"])
+
+    def test_no_component_has_a_third_case_in_a_file(self):
+        for cases in (self.read_teach(), self.read_test()):
+            count = {}
+            for c in cases:
+                count[c["component"]] = count.get(c["component"], 0) + 1
+            self.assertEqual({k: n for k, n in count.items() if n > 2}, {})
+
+    def test_no_component_is_in_both_files(self):
+        teach = {c["component"] for c in self.read_teach()}
+        test = {c["component"] for c in self.read_test()}
+        self.assertEqual(teach & test, set())
+
+    def test_the_attribution_is_in_the_repo(self):
+        text = self.path("README.md").read_text(encoding="utf-8")
+        self.assertIn("Red Hat", text)
+        self.assertIn("CC BY 4.0", text)
+        self.assertIn("https://access.redhat.com/security/data", text)
+        # The download came after the last day of the test window, so its date is the only
+        # date of the file that is later than 2026-10-31.
+        dates = re.findall(r"\b\d{4}-\d{2}-\d{2}\b", text)
+        self.assertTrue([d for d in dates if d > "2026-10-31"], f"no date of the download in {dates}")
 
 
 if __name__ == "__main__":

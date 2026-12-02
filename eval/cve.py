@@ -176,3 +176,8 @@ def check_unfrozen(folder):
     found = [name for name in (TEACH_FILE, TEST_FILE) if (folder / name).exists()]
     if found:
         raise ValueError(f"{', '.join(str(folder / name) for name in found)}: a frozen case file is never written again")
+
+
+def freeze(folder, get):
+    """Write teach.json and test-1.json in folder, with get(url) as the download of a page."""
+    raise NotImplementedError
