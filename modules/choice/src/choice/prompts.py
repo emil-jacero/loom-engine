@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+from loom_role.lessons import lessons_section
+
 # The letters under which a question offers its options, in their order.
 LETTERS = ["a", "b", "c", "d"]
 
@@ -57,60 +59,6 @@ def question(bundle: dict) -> dict:
         if not isinstance(option, str) or not option.strip():
             raise ValueError(f"the option {letter} is not a text that is not empty")
     return {"question": text.strip(), "options": {letter: options[letter].strip() for letter in letters}}
-
-
-def lessons(bundle: dict) -> list[str]:
-    """Return the lesson texts of the slot recall, in the order of its list; raise ValueError on content it cannot read.
-
-    Copied from modules/research/src/research/prompts.py (design E9 of the
-    change add-choice-workflow); keep the two copies the same.
-
-    The content is a JSON object with a list lessons of objects. Only the
-    field text of a lesson is read, and a lesson with no text gives none.
-    An empty slot, or a slot whose project artifact has no revision yet,
-    gives no lesson.
-    """
-    content = ((bundle.get("slots") or {}).get("recall") or {}).get("content")
-    if content is None:
-        return []
-    if not isinstance(content, str):
-        raise ValueError("slot recall: the content is not a text")
-    try:
-        value = json.loads(content)
-    except json.JSONDecodeError as e:
-        raise ValueError(f"slot recall: the content is not JSON: {e}") from None
-    if not isinstance(value, dict):
-        raise ValueError("slot recall: the content is not a JSON object")
-    if not isinstance(value.get("lessons"), list):
-        raise ValueError("slot recall: the content has no list lessons")
-    texts = []
-    for n, lesson in enumerate(value["lessons"], 1):
-        if not isinstance(lesson, dict):
-            raise ValueError(f"slot recall: lesson {n} is not a JSON object")
-        text = lesson.get("text")
-        if text is None:
-            continue
-        if not isinstance(text, str):
-            raise ValueError(f"slot recall: the field text of lesson {n} is not a string")
-        if text.strip():
-            texts.append(text.strip())
-    return texts
-
-
-def lessons_section(bundle: dict) -> str:
-    """Return the section of a role's prompt that holds the lesson texts, or an empty text when there is none.
-
-    Copied from modules/research/src/research/prompts.py (design E9).
-    """
-    texts = lessons(bundle)
-    if not texts:
-        return ""
-    lines = "\n".join(f"- {text}" for text in texts)
-    return (
-        "\n\n<lessons>\nThese are lessons from feedback on earlier runs. "
-        "Check that a lesson fits this task before you use it.\n\n"
-        f"{lines}\n</lessons>"
-    )
 
 
 def decide(bundle: dict) -> str:

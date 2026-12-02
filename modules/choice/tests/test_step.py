@@ -15,6 +15,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src" / "choice"))
+sys.path.insert(0, str(Path(__file__).parents[2] / "role" / "src"))  # the shared package loom_role (design A2 of add-recall)
 
 import step  # noqa: E402
 

@@ -18,6 +18,10 @@ The store and the artifacts are in `.loom/` (`LOOM_HOME`). `modules/stub` is the
 
 `modules/research` is the real workflow, started with `./loom start research "<question>"`. Its `scope` step calls a model. `research` and `write` are still canned (MVP step 4).
 
+## The shared package of the roles
+
+`modules/role` holds the code that every role shares (ADR 0015). It is a plain Python package, `loom_role`, and no Dagger module, so `dagger.toml` does not list it. `chat.py` runs one conversation with a model on the Dagger engine. `role.py` checks a reply, sends a failed check back to the model once and builds the envelope of a step. `lessons.py` reads the lesson texts of the slot `recall` and builds the part of a prompt that holds them. `role.py` and `lessons.py` import nothing of the Dagger SDK, so their tests in `modules/role/tests` run with no engine. A module names the package in its own `pyproject.toml`: `loom-role` in its dependencies, and `loom-role = { path = "../role" }` under `[tool.uv.sources]`. No module holds a copy of this code.
+
 ## The choice workflow
 
 `modules/choice` holds the workflow `choice`, the test bed of recall. A run gets one design question with two to four lettered options, as one JSON object: `{"question": "...", "options": {"a": "...", "b": "..."}}`. Its one step, `decide`, offers the model one tool, `answer(choice, reason)`, and the model answers with one call of it. So the answer has a JSON Schema, the schema of the tool. Code checks the answer, and a failed reply goes back to the model once. A first answer that passes costs one model call. The step returns `answer.json` with a letter and a reason. The workflow has no gate and no web search. The workflow declares the letter as the field `choice` that a person corrects, and it reads lessons through the slot `recall`. Its tests are in `modules/choice/tests`.
@@ -155,6 +159,42 @@ artifacts/<digest>        the content of one artifact
 
 The stub's own topology has no `snapshot` block. `modules/stub` has the function `read_snapshot`, which takes the bundle and the folder as `records`. It reads `snapshot.json` and returns the name of the workflow and the ids of the feedback records. It calls no model. No step of the stub's own topology names it. An integration test calls it through a toy topology.
 
+`modules/snapshot` holds the tools through which a model reads a snapshot folder (ADR 0012). Its object `Snapshot` holds one field, `folder`, of the type `Directory`. The tools know no workflow and no journal format, so they read any folder the same way. They have three functions:
+
+- `files(start)` lists the files of the folder and of its sub-folders, sorted by path. Each line gives the size of one file in bytes and its path from the top of the folder. The result says how many files the folder holds.
+- `read(path, start)` returns the text of one file from the character `start` on. The first lines name the path, which characters the result holds and how many characters the file has. A path that is no file of the folder, or that leaves the folder, gives a text that says that the folder holds no such file.
+- `search(text, path, start)` finds a plain text, with no pattern language and no regard to case. Each line gives one place: the path, the position in characters and up to 80 characters on each side, on one line. `read` takes the position as its start. `path` names one file, or a folder whose files are searched. An empty text gives a text that says that a search needs a text.
+
+The limits of one call: `files` lists at most 300 files, `read` returns at most 20,000 characters and 40,000 bytes, and `search` gives at most 50 places. A result that stops at a limit names the start of the next call. Each result stays under 48,000 bytes, because Dagger cuts a longer tool result. No function fails on a wrong path or an empty text. The functions are plain Python in `folder.py`, which imports nothing of Dagger, so their tests in `modules/snapshot/tests` run with no engine.
+
+## The recall workflow
+
+`modules/recall` holds the workflow `recall` (ADR 0012). A run distills the feedback on the runs of one workflow into lessons, which the roles of that workflow read through their slot `recall`. A person starts a run on command:
+
+```
+./loom start modules/recall <workflow> --slot recall=<project artifact> --prompt "<text>"
+```
+
+- The question names the workflow to learn from, as for any workflow that reads a snapshot. The module names no workflow of its own choice.
+- `--slot recall=<project artifact>` binds the earlier lessons. A name with no revision yet starts with no lesson. `--prompt` is optional: its words go into the prompt of the distiller.
+- The step `distill` reads the snapshot folder and the earlier lessons. Its model, Opus 5.5 at the effort `high`, reads the folder with the three tools of `modules/snapshot`. It has at most 40 model calls.
+- The model gives its reply with six reply tools, which are functions of the recall module: `keep`, `change`, `drop`, `newLesson`, `link` and `setAside`. One call gives one entry of the reply, so each entry has a JSON Schema. A call changes nothing. The step reads the calls from the conversation. The model gets these nine tools and no other.
+- Code checks the reply whole. A failed reply goes back to the model once. Then only the calls after the second request count. A second failure ends the step as `invalid`.
+- The step returns `lessons.json` through the slot `recall`, as the next revision of the project artifact, and `review.md`, the review text. Code writes the why of each.
+- The run then waits at the gate `review`. A person answers `approve` or `revise`, on the command line or on the Plannotator page that shows `review.md`. `approve` delivers the run, and its revision counts for later runs. `revise` runs `distill` again with the comment, from the same earlier lessons. A run writes at most three drafts.
+
+The recall artifact is one JSON object with three lists:
+
+- `lessons`: each lesson has an `id` of the form `lesson-<n>`, `observed`, `why`, `scope`, `records`, `text` and `expects`. A role of the workflow reads only the `text`. Code gives each new lesson an id that no revision used.
+- `links`: each entry links a `record` to a `lesson`.
+- `set_aside`: each entry names a `record` and the `reason` why it fits no lesson.
+
+A new record is a comment or a correction of the frozen file that no lesson, no link and no entry of `set_aside` names. The reply gives one of three decisions for each earlier lesson: `keep`, `change` with a reason, or `drop` with a reason. It puts each new record in one of three ways: in a new lesson, in a link to an earlier lesson, or in `set_aside` with a reason. The records of a dropped lesson are set aside with the reason of the drop.
+
+The count of a lesson is two numbers: of the reviewed runs that had the lesson, in how many a linked record still came. Code computes it from the frozen file each time, and no file stores it. The prompt and the review text show it.
+
+A run ends as `invalid` before any model call when it bound no slot, when the earlier lessons are not a recall artifact that the step can read, or when no comment and no correction is new. Such a run is abandoned. `loom status <run>` shows the error.
+
 ## Methods and pages
 
 A workflow lists the methods through which a person answers a gate or gives feedback on an artifact (ADR 0009). The method `command` is the command line. A method of the kind `annotate` is a page in the browser, served by a module function. `loom status <run>` prints the methods of the gate at which the run waits. `loom feedback fields <run>` prints the methods of each artifact. A gate or an artifact with no list takes the command line only. Loom refuses a method that the list does not name.
@@ -182,10 +222,10 @@ The page listens on a random port on every network interface, not only on the lo
 | Level | Command | Needs |
 |---|---|---|
 | Unit | `go test ./...` | Go |
-| Unit, Python | `python3 -m unittest discover -s modules/research/tests`, the same for `modules/tools/tests`, `modules/plannotator/tests` and `modules/choice/tests`, and the `test_*.py` files of `eval`, from that folder, for the eval scripts | Python 3 |
+| Unit, Python | `python3 -m unittest discover -s modules/research/tests`, the same for `modules/tools/tests`, `modules/plannotator/tests`, `modules/choice/tests`, `modules/role/tests`, `modules/snapshot/tests` and `modules/recall/tests`, and the `test_*.py` files of `eval`, from that folder, for the eval scripts | Python 3 |
 | Integration | `go test -tags integration ./...` | A local Dagger engine |
 | End to end | `sh test/restart.sh` and `sh test/stop.sh` | Dagger and Docker |
 
 ## Dagger
 
-The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. After a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools` or in `modules/choice`. Each of the two binds its own functions as tools, and a module's client for itself is one generation behind.
+The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. After a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, in `modules/choice` or in `modules/recall`. Each of the three binds its own functions as tools, and a module's client for itself is one generation behind.

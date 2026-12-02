@@ -23,8 +23,11 @@ loom-engine/
 │   └── testdata/           # a stand-in for the dagger CLI, for tests without an engine
 ├── modules/
 │   ├── research/           # workflow module: scope, research, write, workflow
-│   │   ├── src/research/   # __init__.py (the steps), prompts.py, checks.py, role.py, chat.py
-│   │   └── tests/          # checks.py and role.py, without Dagger
+│   │   ├── src/research/   # __init__.py (the steps), prompts.py, checks.py
+│   │   └── tests/          # checks.py and prompts.py, without Dagger
+│   ├── role/               # modules/role: the shared package loom_role, no Dagger module (ADR 0015)
+│   │   ├── src/loom_role/  # chat.py, role.py, lessons.py
+│   │   └── tests/          # role.py and lessons.py, without Dagger
 │   ├── tools/              # search, fetch
 │   └── stub/               # the same topology, canned envelopes
 ├── test/restart.sh         # end-to-end restart test

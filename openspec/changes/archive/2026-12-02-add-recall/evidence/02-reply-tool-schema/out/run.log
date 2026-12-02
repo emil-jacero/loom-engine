@@ -1,0 +1,396 @@
+
+===== lists: bind='tags,grid' shelf_at='' mode=one mcp=False
+ANTHROPIC_BASE_URL=http://172.17.0.1:46341 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0 after 3 s; the fake server got 1 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['grid', 'tags', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+  tool as sent: {"input_schema": {"properties": {"rows": {"items": {"items": {"type": "string"}, "type": "array"}, "type": "array"}, "counts": {"items": {"type": "integer"}, "type": "array"}, "flags": {"items": {"type": "boolean"}, "type": "array"}, "letters": {"items": {"enum": ["A", "B"], "type": "string"}, "type": "array"}}, "required": ["rows", "counts", "flags", "letters"], "type": "object", "additionalProperties": false}, "name": "grid", "eager_input_streaming": true, "description": "Lists of lists, of numbers, of booleans and of enum members."}
+  tool as sent: {"input_schema": {"properties": {"records": {"items": {"type": "string"}, "type": "array"}}, "required": ["records"], "type": "object", "additionalProperties": false}, "name": "tags", "eager_input_streaming": true, "description": "Name the records."}
+  the fake model replied: [{"type": "tool_use", "id": "toolu_0_0", "name": "tags", "input": {"records": ["f-12", "f-14"]}}, {"type": "tool_use", "id": "toolu_0_1", "name": "grid", "input": {"rows": [["a", "b"], ["c"]], "counts": [1, 2], "flags": [true, false], "letters": ["A", "B"]}}]
+probe: steps=1 last_reply='(no reply)'
+- after step 1: has_pending=True messages=4
+    user      {"kind": "text", "text": "PROTOTYPE prompt."}
+    assistant {"kind": "tool_call", "tool": "tags", "arguments": "{\"records\": [\"f-12\", \"f-14\"]}", "call_id": "toolu_0_0"}
+    assistant {"kind": "tool_call", "tool": "grid", "arguments": "{\"rows\": [[\"a\", \"b\"], [\"c\"]], \"counts\": [1, 2], \"flags\": [true, false], \"letters\": [\"A\", \"B\"]}", "call_id": "toolu_0_1"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_0", "errored": false, "text": "{\"tool_ran\": true, \"records\": [\"f-12\", \"f-14\"]}"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_1", "errored": false, "text": "{\"tool_ran\": true, \"rows\": [[\"a\", \"b\"], [\"c\"]], \"counts\": [1, 2], \"flags\": [true, false], \"letters\": [\"a\", \"b\"]}"}
+the tool calls as the role reads them, in order:
+    tags "{\"records\": [\"f-12\", \"f-14\"]}"
+    grid "{\"rows\": [[\"a\", \"b\"], [\"c\"]], \"counts\": [1, 2], \"flags\": [true, false], \"letters\": [\"A\", \"B\"]}"
+
+===== object-nested: bind='byObject,oneObject,makeEntry' shelf_at='' mode=one mcp=False
+ANTHROPIC_BASE_URL=http://172.17.0.1:36115 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0 after 1 s; the fake server got 1 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['makeEntry', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+  tool as sent: {"input_schema": {"properties": {"lesson": {"type": "string"}, "decision": {"type": "string"}, "reason": {"default": "", "type": "string"}}, "required": ["lesson", "decision"], "type": "object", "additionalProperties": false}, "name": "makeEntry", "eager_input_streaming": true, "description": "Make one entry."}
+  the fake model replied: [{"type": "tool_use", "id": "toolu_0_0", "name": "byObject", "input": {"entries": [{"lesson": "lesson-1", "decision": "keep"}]}}, {"type": "tool_use", "id": "toolu_0_1", "name": "oneObject", "input": {"entry": {"lesson": "lesson-1", "decision": "keep"}}}]
+probe: steps=1 last_reply='(no reply)'
+- after step 1: has_pending=True messages=4
+    user      {"kind": "text", "text": "PROTOTYPE prompt."}
+    assistant {"kind": "tool_call", "tool": "byObject", "arguments": "{\"entries\": [{\"lesson\": \"lesson-1\", \"decision\": \"keep\"}]}", "call_id": "toolu_0_0"}
+    assistant {"kind": "tool_call", "tool": "oneObject", "arguments": "{\"entry\": {\"lesson\": \"lesson-1\", \"decision\": \"keep\"}}", "call_id": "toolu_0_1"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_0", "errored": true, "text": "tool \"byObject\" is not available"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_1", "errored": true, "text": "tool \"oneObject\" is not available"}
+the tool calls as the role reads them, in order:
+    byObject "{\"entries\": [{\"lesson\": \"lesson-1\", \"decision\": \"keep\"}]}"
+    oneObject "{\"entry\": {\"lesson\": \"lesson-1\", \"decision\": \"keep\"}}"
+
+===== object-by-id: bind='byObject,oneObject,makeEntry' shelf_at='' mode=loop mcp=False
+ANTHROPIC_BASE_URL=http://172.17.0.1:43535 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0 after 2 s; the fake server got 3 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['makeEntry', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+  tool as sent: {"input_schema": {"properties": {"lesson": {"type": "string"}, "decision": {"type": "string"}, "reason": {"default": "", "type": "string"}}, "required": ["lesson", "decision"], "type": "object", "additionalProperties": false}, "name": "makeEntry", "eager_input_streaming": true, "description": "Make one entry."}
+  the fake model replied: [{"type": "tool_use", "id": "toolu_0_0", "name": "makeEntry", "input": {"lesson": "lesson-1", "decision": "keep"}}]
+- request 1: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['makeEntry', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=3
+  the fake model replied: [{"type": "tool_use", "id": "toolu_1_0", "name": "byObject", "input": {"entries": ["{\n  \"data\": {\n    \"decision\": \"keep\",\n    \"lesson\": \"lesson-1\",\n    \"reason\": \"\"\n  },\n  \"type\": \"ProtoEntry\"\n}\n"]}}, {"type": "tool_use", "id": "toolu_1_1", "name": "oneObject", "input": {"entry": "{\n  \"data\": {\n    \"decision\": \"keep\",\n    \"lesson\": \"lesson-1\",\n    \"reason\": \"\"\n  },\n  \"type\": \"ProtoEntry\"\n}\n"}}]
+- request 2: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['makeEntry', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=5
+  the fake model replied: [{"type": "text", "text": "Done."}]
+probe: steps=3 last_reply='Done.'
+- after step 1: has_pending=True messages=3
+- after step 2: has_pending=True messages=6
+- after step 3: has_pending=False messages=7
+    user      {"kind": "text", "text": "PROTOTYPE prompt."}
+    assistant {"kind": "tool_call", "tool": "makeEntry", "arguments": "{\"lesson\": \"lesson-1\", \"decision\": \"keep\"}", "call_id": "toolu_0_0"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_0", "errored": false, "text": "{\n  \"data\": {\n    \"decision\": \"keep\",\n    \"lesson\": \"lesson-1\",\n    \"reason\": \"\"\n  },\n  \"type\": \"ProtoEntry\"\n}\n"}
+    assistant {"kind": "tool_call", "tool": "byObject", "arguments": "{\"entries\": [\"{\\n  \\\"data\\\": {\\n    \\\"decision\\\": \\\"keep\\\",\\n    \\\"lesson\\\": \\\"lesson-1\\\",\\n    \\\"reason\\\": \\\"\\\"\\n  },\\n  \\\"type\\\": \\\"ProtoEntry\\\"\\n}\\n\"]}", "call_id": "toolu_1_0"}
+    assistant {"kind": "tool_call", "tool": "oneObject", "arguments": "{\"entry\": \"{\\n  \\\"data\\\": {\\n    \\\"decision\\\": \\\"keep\\\",\\n    \\\"lesson\\\": \\\"lesson-1\\\",\\n    \\\"reason\\\": \\\"\\\"\\n  },\\n  \\\"type\\\": \\\"ProtoEntry\\\"\\n}\\n\"}", "call_id": "toolu_1_1"}
+    user      {"kind": "tool_result", "call_id": "toolu_1_0", "errored": true, "text": "tool \"byObject\" is not available"}
+    user      {"kind": "tool_result", "call_id": "toolu_1_1", "errored": true, "text": "tool \"oneObject\" is not available"}
+    assistant {"kind": "text", "text": "Done."}
+the tool calls as the role reads them, in order:
+    makeEntry "{\"lesson\": \"lesson-1\", \"decision\": \"keep\"}"
+    byObject "{\"entries\": [\"{\\n  \\\"data\\\": {\\n    \\\"decision\\\": \\\"keep\\\",\\n    \\\"lesson\\\": \\\"lesson-1\\\",\\n    \\\"reason\\\": \\\"\\\"\\n  },\\n  \\\"type\\\": \\\"ProtoEntry\\\"\\n}\\n\"]}"
+    oneObject "{\"entry\": \"{\\n  \\\"data\\\": {\\n    \\\"decision\\\": \\\"keep\\\",\\n    \\\"lesson\\\": \\\"lesson-1\\\",\\n    \\\"reason\\\": \\\"\\\"\\n  },\\n  \\\"type\\\": \\\"ProtoEntry\\\"\\n}\\n\"}"
+
+===== json: bind='byJson,byJsonList' shelf_at='' mode=one mcp=False
+ANTHROPIC_BASE_URL=http://172.17.0.1:40505 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0 after 2 s; the fake server got 1 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['byJson', 'byJsonList', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+  tool as sent: {"input_schema": {"properties": {"entries": {"description": "\nAn arbitrary JSON-encoded value.\n", "type": "string"}}, "required": ["entries"], "type": "object", "additionalProperties": false}, "name": "byJson", "eager_input_streaming": true, "description": "Give the decisions as one JSON value."}
+  tool as sent: {"input_schema": {"properties": {"entries": {"items": {"type": "string"}, "type": "array"}}, "required": ["entries"], "type": "object", "additionalProperties": false}, "name": "byJsonList", "eager_input_streaming": true, "description": "Give the decisions as a list of JSON values."}
+  the fake model replied: [{"type": "tool_use", "id": "toolu_0_0", "name": "byJson", "input": {"entries": "[{\"lesson\": \"lesson-1\", \"decision\": \"keep\"}]"}}, {"type": "tool_use", "id": "toolu_0_1", "name": "byJson", "input": {"entries": [{"lesson": "lesson-1", "decision": "keep"}]}}, {"type": "tool_use", "id": "toolu_0_2", "name": "byJson", "input": {"entries": {"lesson": "lesson-1", "decision": "keep"}}}, {"type": "tool_use", "id": "toolu_0_3", "name": "byJsonList", "input": {"entries": ["{\"lesson\": \"lesson-1\", \"decision\": \"keep\"}"]}}, {"type": "tool_use", "id": "toolu_0_4", "name": "byJsonList", "input": {"entries": [{"lesson": "lesson-1", "decision": "keep"}]}}]
+probe: steps=1 last_reply='(no reply)'
+- after step 1: has_pending=True messages=7
+    user      {"kind": "text", "text": "PROTOTYPE prompt."}
+    assistant {"kind": "tool_call", "tool": "byJson", "arguments": "{\"entries\": \"[{\\\"lesson\\\": \\\"lesson-1\\\", \\\"decision\\\": \\\"keep\\\"}]\"}", "call_id": "toolu_0_0"}
+    assistant {"kind": "tool_call", "tool": "byJson", "arguments": "{\"entries\": [{\"lesson\": \"lesson-1\", \"decision\": \"keep\"}]}", "call_id": "toolu_0_1"}
+    assistant {"kind": "tool_call", "tool": "byJson", "arguments": "{\"entries\": {\"lesson\": \"lesson-1\", \"decision\": \"keep\"}}", "call_id": "toolu_0_2"}
+    assistant {"kind": "tool_call", "tool": "byJsonList", "arguments": "{\"entries\": [\"{\\\"lesson\\\": \\\"lesson-1\\\", \\\"decision\\\": \\\"keep\\\"}\"]}", "call_id": "toolu_0_3"}
+    assistant {"kind": "tool_call", "tool": "byJsonList", "arguments": "{\"entries\": [{\"lesson\": \"lesson-1\", \"decision\": \"keep\"}]}", "call_id": "toolu_0_4"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_0", "errored": false, "text": "{\"tool_ran\": true, \"python_type\": \"JSON\", \"entries\": \"[{\\\"lesson\\\": \\\"lesson-1\\\", \\\"decision\\\": \\\"keep\\\"}]\"}"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_1", "errored": true, "text": "arg \"entries\": decode []interface {}: cannot create String from []interface {}"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_2", "errored": true, "text": "arg \"entries\": decode map[string]interface {}: cannot create String from map[string]interface {}"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_3", "errored": false, "text": "{\"tool_ran\": true, \"python_types\": [\"JSON\"], \"entries\": [\"{\\\"lesson\\\": \\\"lesson-1\\\", \\\"decision\\\": \\\"keep\\\"}\"]}"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_4", "errored": true, "text": "arg \"entries\": decode []interface {}: cannot create String from map[string]interface {}"}
+the tool calls as the role reads them, in order:
+    byJson "{\"entries\": \"[{\\\"lesson\\\": \\\"lesson-1\\\", \\\"decision\\\": \\\"keep\\\"}]\"}"
+    byJson "{\"entries\": [{\"lesson\": \"lesson-1\", \"decision\": \"keep\"}]}"
+    byJson "{\"entries\": {\"lesson\": \"lesson-1\", \"decision\": \"keep\"}}"
+    byJsonList "{\"entries\": [\"{\\\"lesson\\\": \\\"lesson-1\\\", \\\"decision\\\": \\\"keep\\\"}\"]}"
+    byJsonList "{\"entries\": [{\"lesson\": \"lesson-1\", \"decision\": \"keep\"}]}"
+
+===== mcp-nested: bind='' shelf_at='before' mode=one mcp=True
+ANTHROPIC_BASE_URL=http://172.17.0.1:33647 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0 after 1 s; the fake server got 1 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['files', 'read', 'search', 'reply', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+  tool as sent: {"input_schema": {"properties": {"start": {"default": 0, "type": "integer"}}, "type": "object", "additionalProperties": false}, "name": "files", "eager_input_streaming": true, "description": "List the files of the folder."}
+  tool as sent: {"input_schema": {"properties": {"path": {"type": "string"}, "start": {"default": 0, "type": "integer"}}, "required": ["path"], "type": "object", "additionalProperties": false}, "name": "read", "eager_input_streaming": true, "description": "Read one file of the folder."}
+  tool as sent: {"input_schema": {"properties": {"text": {"type": "string"}, "path": {"default": "", "type": "string"}, "start": {"default": 0, "type": "integer"}}, "required": ["text"], "type": "object", "additionalProperties": false}, "name": "search", "eager_input_streaming": true, "description": "Find where a text stands in the files of the folder."}
+  tool as sent: {"input_schema": {"properties": {"decisions": {"items": {"additionalProperties": false, "properties": {"decision": {"enum": ["keep", "change", "drop"], "type": "string"}, "expects": {"type": "string"}, "lesson": {"type": "string"}, "observed": {"type": "string"}, "reason": {"type": "string"}, "scope": {"type": "string"}, "text": {"type": "string"}, "why": {"type": "string"}}, "required": ["lesson", "decision"], "type": "object"}, "type": "array"}, "links": {"items": {"additionalProperties": false, "properties": {"lesson": {"type": "string"}, "record": {"type": "string"}}, "required": ["record", "lesson"], "type": "object"}, "type": "array"}, "new_lessons": {"items": {"additionalProperties": false, "properties": {"expects": {"type": "string"}, "id": {"type": "string"}, "observed": {"type": "string"}, "records": {"items": {"type": "string"}, "minItems": 1, "type": "array"}, "scope": {"type": "string"}, "text": {"type": "string"}, "why": {"type": "string"}}, "required": ["observed", "why", "scope", "records", "text", "expects"], "type": "object"}, "type": "array"}, "set_aside": {"items": {"additionalProperties": false, "properties": {"reason": {"type": "string"}, "record": {"type": "string"}}, "required": ["record", "reason"], "type": "object"}, "type": "array"}}, "required": ["decisions", "new_lessons", "links", "set_aside"], "type": "object", "additionalProperties": false}, "name": "reply", "eager_input_streaming": true, "description": "Give your whole reply: the four lists."}
+  the fake model replied: [{"type": "tool_use", "id": "toolu_0_0", "name": "reply", "input": {"decisions": [{"lesson": "lesson-1", "decision": "keep"}, {"lesson": "lesson-2", "decision": "change", "reason": "The team moved to pnpm.", "text": "Use pnpm, never npm."}], "new_lessons": [{"observed": "The build broke twice.", "why": "The lock file was stale.", "scope": "every repo", "records": ["f-12", "f-14"], "text": "Refresh the lock file first.", "expects": "No stale lock file."}], "links": [{"record": "f-13", "lesson": "lesson-1"}], "set_aside": [{"record": "f-16", "reason": "It says nothing new."}]}}]
+probe: steps=1 last_reply='(no reply)'
+- after step 1: has_pending=True messages=3
+    user      {"kind": "text", "text": "PROTOTYPE prompt."}
+    assistant {"kind": "tool_call", "tool": "reply", "arguments": "{\"decisions\": [{\"lesson\": \"lesson-1\", \"decision\": \"keep\"}, {\"lesson\": \"lesson-2\", \"decision\": \"change\", \"reason\": \"The team moved to pnpm.\", \"text\": \"Use pnpm, never npm.\"}], \"new_lessons\": [{\"observed\": \"The build broke twice.\", \"why\": \"The lock file was stale.\", \"scope\": \"every repo\", \"records\": [\"f-12\", \"f-14\"], \"text\": \"Refresh the lock file first.\", \"expects\": \"No stale lock file.\"}], \"links\": [{\"record\": \"f-13\", \"lesson\": \"lesson-1\"}], \"set_aside\": [{\"record\": \"f-16\", \"reason\": \"It says nothing new.\"}]}", "call_id": "toolu_0_0"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_0", "errored": false, "text": "", "content": [{"kind": "text", "text": "{\"tool_ran\": true, \"arguments\": {\"decisions\": [{\"decision\": \"keep\", \"lesson\": \"lesson-1\"}, {\"decision\": \"change\", \"lesson\": \"lesson-2\", \"reason\": \"The team moved to pnpm.\", \"text\": \"Use pnpm, never npm.\"}], \"links\": [{\"lesson\": \"lesson-1\", \"record\": \"f-13\"}], \"new_lessons\": [{\"expects\": \"No stale lock file.\", \"observed\": \"The build broke twice.\", \"records\": [\"f-12\", \"f-14\"], \"scope\": \"every repo\", \"text\": \"Refresh the lock file first.\", \"why\": \"The lock file was stale.\"}], \"set_aside\": [{\"reason\": \"It says nothing new.\", \"record\": \"f-16\"}]}}"}]}
+the tool calls as the role reads them, in order:
+    reply "{\"decisions\": [{\"lesson\": \"lesson-1\", \"decision\": \"keep\"}, {\"lesson\": \"lesson-2\", \"decision\": \"change\", \"reason\": \"The team moved to pnpm.\", \"text\": \"Use pnpm, never npm.\"}], \"new_lessons\": [{\"observed\": \"The build broke twice.\", \"why\": \"The lock file was stale.\", \"scope\": \"every repo\", \"records\": [\"f-12\", \"f-14\"], \"text\": \"Refresh the lock file first.\", \"expects\": \"No stale lock file.\"}], \"links\": [{\"record\": \"f-13\", \"lesson\": \"lesson-1\"}], \"set_aside\": [{\"record\": \"f-16\", \"reason\": \"It says nothing new.\"}]}"
+
+===== mcp-outside-schema: bind='' shelf_at='before' mode=one mcp=True
+ANTHROPIC_BASE_URL=http://172.17.0.1:45703 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0 after 1 s; the fake server got 1 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['files', 'read', 'search', 'reply', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+  tool as sent: {"input_schema": {"properties": {"start": {"default": 0, "type": "integer"}}, "type": "object", "additionalProperties": false}, "name": "files", "eager_input_streaming": true, "description": "List the files of the folder."}
+  tool as sent: {"input_schema": {"properties": {"path": {"type": "string"}, "start": {"default": 0, "type": "integer"}}, "required": ["path"], "type": "object", "additionalProperties": false}, "name": "read", "eager_input_streaming": true, "description": "Read one file of the folder."}
+  tool as sent: {"input_schema": {"properties": {"text": {"type": "string"}, "path": {"default": "", "type": "string"}, "start": {"default": 0, "type": "integer"}}, "required": ["text"], "type": "object", "additionalProperties": false}, "name": "search", "eager_input_streaming": true, "description": "Find where a text stands in the files of the folder."}
+  tool as sent: {"input_schema": {"properties": {"decisions": {"items": {"additionalProperties": false, "properties": {"decision": {"enum": ["keep", "change", "drop"], "type": "string"}, "expects": {"type": "string"}, "lesson": {"type": "string"}, "observed": {"type": "string"}, "reason": {"type": "string"}, "scope": {"type": "string"}, "text": {"type": "string"}, "why": {"type": "string"}}, "required": ["lesson", "decision"], "type": "object"}, "type": "array"}, "links": {"items": {"additionalProperties": false, "properties": {"lesson": {"type": "string"}, "record": {"type": "string"}}, "required": ["record", "lesson"], "type": "object"}, "type": "array"}, "new_lessons": {"items": {"additionalProperties": false, "properties": {"expects": {"type": "string"}, "id": {"type": "string"}, "observed": {"type": "string"}, "records": {"items": {"type": "string"}, "minItems": 1, "type": "array"}, "scope": {"type": "string"}, "text": {"type": "string"}, "why": {"type": "string"}}, "required": ["observed", "why", "scope", "records", "text", "expects"], "type": "object"}, "type": "array"}, "set_aside": {"items": {"additionalProperties": false, "properties": {"reason": {"type": "string"}, "record": {"type": "string"}}, "required": ["record", "reason"], "type": "object"}, "type": "array"}}, "required": ["decisions", "new_lessons", "links", "set_aside"], "type": "object", "additionalProperties": false}, "name": "reply", "eager_input_streaming": true, "description": "Give your whole reply: the four lists."}
+  the fake model replied: [{"type": "tool_use", "id": "toolu_0_0", "name": "reply", "input": {"decisions": [{"lesson": "lesson-1", "decision": "maybe", "extra": 1}], "new_lessons": "none"}}]
+probe: steps=1 last_reply='(no reply)'
+- after step 1: has_pending=True messages=3
+    user      {"kind": "text", "text": "PROTOTYPE prompt."}
+    assistant {"kind": "tool_call", "tool": "reply", "arguments": "{\"decisions\": [{\"lesson\": \"lesson-1\", \"decision\": \"maybe\", \"extra\": 1}], \"new_lessons\": \"none\"}", "call_id": "toolu_0_0"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_0", "errored": false, "text": "", "content": [{"kind": "text", "text": "{\"tool_ran\": true, \"arguments\": {\"decisions\": [{\"decision\": \"maybe\", \"extra\": 1, \"lesson\": \"lesson-1\"}], \"new_lessons\": \"none\"}}"}]}
+the tool calls as the role reads them, in order:
+    reply "{\"decisions\": [{\"lesson\": \"lesson-1\", \"decision\": \"maybe\", \"extra\": 1}], \"new_lessons\": \"none\"}"
+
+===== optional: bind='opt' shelf_at='' mode=one mcp=False
+ANTHROPIC_BASE_URL=http://172.17.0.1:34913 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0 after 2 s; the fake server got 1 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['opt', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+  tool as sent: {"input_schema": {"properties": {"lesson": {"type": "string"}, "reason": {"default": "", "type": "string"}, "text": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null}, "count": {"default": 3, "type": "integer"}, "flag": {"default": false, "type": "boolean"}, "records": {"anyOf": [{"items": {"type": "string"}, "type": "array"}, {"type": "null"}], "default": null}, "letter": {"anyOf": [{"enum": ["A", "B"], "type": "string"}, {"type": "null"}], "default": null}}, "required": ["lesson"], "type": "object", "additionalProperties": false}, "name": "opt", "eager_input_streaming": true, "description": "One required argument and six optional ones."}
+  the fake model replied: [{"type": "tool_use", "id": "toolu_0_0", "name": "opt", "input": {"lesson": "lesson-1"}}, {"type": "tool_use", "id": "toolu_0_1", "name": "opt", "input": {"lesson": "lesson-1", "reason": "r", "text": "t", "count": 7, "flag": true, "records": ["f-1"], "letter": "B"}}, {"type": "tool_use", "id": "toolu_0_2", "name": "opt", "input": {"lesson": "lesson-1", "text": null, "records": null, "letter": null}}, {"type": "tool_use", "id": "toolu_0_3", "name": "opt", "input": {"reason": "no lesson"}}]
+probe: steps=1 last_reply='(no reply)'
+- after step 1: has_pending=True messages=6
+    user      {"kind": "text", "text": "PROTOTYPE prompt."}
+    assistant {"kind": "tool_call", "tool": "opt", "arguments": "{\"lesson\": \"lesson-1\"}", "call_id": "toolu_0_0"}
+    assistant {"kind": "tool_call", "tool": "opt", "arguments": "{\"lesson\": \"lesson-1\", \"reason\": \"r\", \"text\": \"t\", \"count\": 7, \"flag\": true, \"records\": [\"f-1\"], \"letter\": \"B\"}", "call_id": "toolu_0_1"}
+    assistant {"kind": "tool_call", "tool": "opt", "arguments": "{\"lesson\": \"lesson-1\", \"text\": null, \"records\": null, \"letter\": null}", "call_id": "toolu_0_2"}
+    assistant {"kind": "tool_call", "tool": "opt", "arguments": "{\"reason\": \"no lesson\"}", "call_id": "toolu_0_3"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_0", "errored": false, "text": "{\"tool_ran\": true, \"lesson\": \"lesson-1\", \"reason\": \"\", \"text\": null, \"count\": 3, \"flag\": false, \"records\": null, \"letter\": null}"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_1", "errored": false, "text": "{\"tool_ran\": true, \"lesson\": \"lesson-1\", \"reason\": \"r\", \"text\": \"t\", \"count\": 7, \"flag\": true, \"records\": [\"f-1\"], \"letter\": \"b\"}"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_2", "errored": false, "text": "{\"tool_ran\": true, \"lesson\": \"lesson-1\", \"reason\": \"\", \"text\": null, \"count\": 3, \"flag\": false, \"records\": null, \"letter\": null}"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_3", "errored": true, "text": "missing required argument: \"lesson\""}
+the tool calls as the role reads them, in order:
+    opt "{\"lesson\": \"lesson-1\"}"
+    opt "{\"lesson\": \"lesson-1\", \"reason\": \"r\", \"text\": \"t\", \"count\": 7, \"flag\": true, \"records\": [\"f-1\"], \"letter\": \"B\"}"
+    opt "{\"lesson\": \"lesson-1\", \"text\": null, \"records\": null, \"letter\": null}"
+    opt "{\"reason\": \"no lesson\"}"
+
+===== shelf-only: bind='' shelf_at='only' mode=one mcp=False
+ANTHROPIC_BASE_URL=http://172.17.0.1:41309 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0 after 1 s; the fake server got 1 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['files', 'read', 'search', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+  tool as sent: {"input_schema": {"properties": {"start": {"default": 0, "type": "integer"}}, "type": "object", "additionalProperties": false}, "name": "files", "eager_input_streaming": true, "description": "List the files of the folder."}
+  tool as sent: {"input_schema": {"properties": {"path": {"type": "string"}, "start": {"default": 0, "type": "integer"}}, "required": ["path"], "type": "object", "additionalProperties": false}, "name": "read", "eager_input_streaming": true, "description": "Read one file of the folder."}
+  tool as sent: {"input_schema": {"properties": {"text": {"type": "string"}, "path": {"default": "", "type": "string"}, "start": {"default": 0, "type": "integer"}}, "required": ["text"], "type": "object", "additionalProperties": false}, "name": "search", "eager_input_streaming": true, "description": "Find where a text stands in the files of the folder."}
+  the fake model replied: [{"type": "tool_use", "id": "toolu_0_0", "name": "read", "input": {"path": "a.txt"}}]
+probe: steps=1 last_reply='(no reply)'
+- after step 1: has_pending=True messages=3
+    user      {"kind": "text", "text": "PROTOTYPE prompt."}
+    assistant {"kind": "tool_call", "tool": "read", "arguments": "{\"path\": \"a.txt\"}", "call_id": "toolu_0_0"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_0", "errored": false, "text": "the text of a.txt"}
+the tool calls as the role reads them, in order:
+    read "{\"path\": \"a.txt\"}"
+
+===== two-shelf-first: bind='keep,change,drop,newLesson,link,setAside' shelf_at='before' mode=loop mcp=False
+ANTHROPIC_BASE_URL=http://172.17.0.1:36061 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0 after 2 s; the fake server got 3 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['files', 'read', 'search', 'change', 'drop', 'keep', 'link', 'newLesson', 'setAside', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+  tool as sent: {"input_schema": {"properties": {"start": {"default": 0, "type": "integer"}}, "type": "object", "additionalProperties": false}, "name": "files", "eager_input_streaming": true, "description": "List the files of the folder."}
+  tool as sent: {"input_schema": {"properties": {"path": {"type": "string"}, "start": {"default": 0, "type": "integer"}}, "required": ["path"], "type": "object", "additionalProperties": false}, "name": "read", "eager_input_streaming": true, "description": "Read one file of the folder."}
+  tool as sent: {"input_schema": {"properties": {"text": {"type": "string"}, "path": {"default": "", "type": "string"}, "start": {"default": 0, "type": "integer"}}, "required": ["text"], "type": "object", "additionalProperties": false}, "name": "search", "eager_input_streaming": true, "description": "Find where a text stands in the files of the folder."}
+  tool as sent: {"input_schema": {"properties": {"lesson": {"type": "string"}, "reason": {"type": "string"}, "observed": {"default": "", "type": "string"}, "why": {"default": "", "type": "string"}, "scope": {"default": "", "type": "string"}, "text": {"default": "", "type": "string"}, "expects": {"default": "", "type": "string"}}, "required": ["lesson", "reason"], "type": "object", "additionalProperties": false}, "name": "change", "eager_input_streaming": true, "description": "Change an earlier lesson. Give only the fields that change."}
+  tool as sent: {"input_schema": {"properties": {"lesson": {"type": "string"}, "reason": {"type": "string"}}, "required": ["lesson", "reason"], "type": "object", "additionalProperties": false}, "name": "drop", "eager_input_streaming": true, "description": "Drop an earlier lesson."}
+  tool as sent: {"input_schema": {"properties": {"lesson": {"type": "string"}}, "required": ["lesson"], "type": "object", "additionalProperties": false}, "name": "keep", "eager_input_streaming": true, "description": "Keep an earlier lesson as it is."}
+  tool as sent: {"input_schema": {"properties": {"record": {"type": "string"}, "lesson": {"type": "string"}}, "required": ["record", "lesson"], "type": "object", "additionalProperties": false}, "name": "link", "eager_input_streaming": true, "description": "Link a record to an earlier lesson that is kept."}
+  tool as sent: {"input_schema": {"properties": {"observed": {"type": "string"}, "why": {"type": "string"}, "scope": {"type": "string"}, "records": {"items": {"type": "string"}, "type": "array"}, "text": {"type": "string"}, "expects": {"type": "string"}, "id": {"default": "", "type": "string"}}, "required": ["observed", "why", "scope", "records", "text", "expects"], "type": "object", "additionalProperties": false}, "name": "newLesson", "eager_input_streaming": true, "description": "Write a new lesson from the records it names."}
+  tool as sent: {"input_schema": {"properties": {"record": {"type": "string"}, "reason": {"type": "string"}}, "required": ["record", "reason"], "type": "object", "additionalProperties": false}, "name": "setAside", "eager_input_streaming": true, "description": "Set a record aside."}
+  the fake model replied: [{"type": "tool_use", "id": "toolu_0_0", "name": "read", "input": {"path": "a.txt"}}]
+- request 1: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['files', 'read', 'search', 'change', 'drop', 'keep', 'link', 'newLesson', 'setAside', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=3
+  the fake model replied: [{"type": "tool_use", "id": "toolu_1_0", "name": "keep", "input": {"lesson": "lesson-1"}}]
+- request 2: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['files', 'read', 'search', 'change', 'drop', 'keep', 'link', 'newLesson', 'setAside', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=5
+  the fake model replied: [{"type": "text", "text": "Done."}]
+probe: steps=3 last_reply='Done.'
+- after step 1: has_pending=True messages=3
+- after step 2: has_pending=True messages=5
+- after step 3: has_pending=False messages=6
+    user      {"kind": "text", "text": "PROTOTYPE prompt."}
+    assistant {"kind": "tool_call", "tool": "read", "arguments": "{\"path\": \"a.txt\"}", "call_id": "toolu_0_0"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_0", "errored": false, "text": "the text of a.txt"}
+    assistant {"kind": "tool_call", "tool": "keep", "arguments": "{\"lesson\": \"lesson-1\"}", "call_id": "toolu_1_0"}
+    user      {"kind": "tool_result", "call_id": "toolu_1_0", "errored": false, "text": "{\"tool_ran\": true, \"keep\": \"lesson-1\"}"}
+    assistant {"kind": "text", "text": "Done."}
+the tool calls as the role reads them, in order:
+    read "{\"path\": \"a.txt\"}"
+    keep "{\"lesson\": \"lesson-1\"}"
+
+===== two-own-first: bind='keep,change,drop,newLesson,link,setAside' shelf_at='after' mode=loop mcp=False
+ANTHROPIC_BASE_URL=http://172.17.0.1:32997 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0 after 1 s; the fake server got 3 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['change', 'drop', 'keep', 'link', 'newLesson', 'setAside', 'files', 'read', 'search', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+  tool as sent: {"input_schema": {"properties": {"lesson": {"type": "string"}, "reason": {"type": "string"}, "observed": {"default": "", "type": "string"}, "why": {"default": "", "type": "string"}, "scope": {"default": "", "type": "string"}, "text": {"default": "", "type": "string"}, "expects": {"default": "", "type": "string"}}, "required": ["lesson", "reason"], "type": "object", "additionalProperties": false}, "name": "change", "eager_input_streaming": true, "description": "Change an earlier lesson. Give only the fields that change."}
+  tool as sent: {"input_schema": {"properties": {"lesson": {"type": "string"}, "reason": {"type": "string"}}, "required": ["lesson", "reason"], "type": "object", "additionalProperties": false}, "name": "drop", "eager_input_streaming": true, "description": "Drop an earlier lesson."}
+  tool as sent: {"input_schema": {"properties": {"lesson": {"type": "string"}}, "required": ["lesson"], "type": "object", "additionalProperties": false}, "name": "keep", "eager_input_streaming": true, "description": "Keep an earlier lesson as it is."}
+  tool as sent: {"input_schema": {"properties": {"record": {"type": "string"}, "lesson": {"type": "string"}}, "required": ["record", "lesson"], "type": "object", "additionalProperties": false}, "name": "link", "eager_input_streaming": true, "description": "Link a record to an earlier lesson that is kept."}
+  tool as sent: {"input_schema": {"properties": {"observed": {"type": "string"}, "why": {"type": "string"}, "scope": {"type": "string"}, "records": {"items": {"type": "string"}, "type": "array"}, "text": {"type": "string"}, "expects": {"type": "string"}, "id": {"default": "", "type": "string"}}, "required": ["observed", "why", "scope", "records", "text", "expects"], "type": "object", "additionalProperties": false}, "name": "newLesson", "eager_input_streaming": true, "description": "Write a new lesson from the records it names."}
+  tool as sent: {"input_schema": {"properties": {"record": {"type": "string"}, "reason": {"type": "string"}}, "required": ["record", "reason"], "type": "object", "additionalProperties": false}, "name": "setAside", "eager_input_streaming": true, "description": "Set a record aside."}
+  tool as sent: {"input_schema": {"properties": {"start": {"default": 0, "type": "integer"}}, "type": "object", "additionalProperties": false}, "name": "files", "eager_input_streaming": true, "description": "List the files of the folder."}
+  tool as sent: {"input_schema": {"properties": {"path": {"type": "string"}, "start": {"default": 0, "type": "integer"}}, "required": ["path"], "type": "object", "additionalProperties": false}, "name": "read", "eager_input_streaming": true, "description": "Read one file of the folder."}
+  tool as sent: {"input_schema": {"properties": {"text": {"type": "string"}, "path": {"default": "", "type": "string"}, "start": {"default": 0, "type": "integer"}}, "required": ["text"], "type": "object", "additionalProperties": false}, "name": "search", "eager_input_streaming": true, "description": "Find where a text stands in the files of the folder."}
+  the fake model replied: [{"type": "tool_use", "id": "toolu_0_0", "name": "read", "input": {"path": "a.txt"}}]
+- request 1: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['change', 'drop', 'keep', 'link', 'newLesson', 'setAside', 'files', 'read', 'search', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=3
+  the fake model replied: [{"type": "tool_use", "id": "toolu_1_0", "name": "keep", "input": {"lesson": "lesson-1"}}]
+- request 2: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['change', 'drop', 'keep', 'link', 'newLesson', 'setAside', 'files', 'read', 'search', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=5
+  the fake model replied: [{"type": "text", "text": "Done."}]
+probe: steps=3 last_reply='Done.'
+- after step 1: has_pending=True messages=3
+- after step 2: has_pending=True messages=5
+- after step 3: has_pending=False messages=6
+    user      {"kind": "text", "text": "PROTOTYPE prompt."}
+    assistant {"kind": "tool_call", "tool": "read", "arguments": "{\"path\": \"a.txt\"}", "call_id": "toolu_0_0"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_0", "errored": false, "text": "the text of a.txt"}
+    assistant {"kind": "tool_call", "tool": "keep", "arguments": "{\"lesson\": \"lesson-1\"}", "call_id": "toolu_1_0"}
+    user      {"kind": "tool_result", "call_id": "toolu_1_0", "errored": false, "text": "{\"tool_ran\": true, \"keep\": \"lesson-1\"}"}
+    assistant {"kind": "text", "text": "Done."}
+the tool calls as the role reads them, in order:
+    read "{\"path\": \"a.txt\"}"
+    keep "{\"lesson\": \"lesson-1\"}"
+
+===== flat-one-call: bind='keep,change,drop,newLesson,link,setAside' shelf_at='before' mode=one mcp=False
+ANTHROPIC_BASE_URL=http://172.17.0.1:41287 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0 after 2 s; the fake server got 1 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['files', 'read', 'search', 'change', 'drop', 'keep', 'link', 'newLesson', 'setAside', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+  tool as sent: {"input_schema": {"properties": {"start": {"default": 0, "type": "integer"}}, "type": "object", "additionalProperties": false}, "name": "files", "eager_input_streaming": true, "description": "List the files of the folder."}
+  tool as sent: {"input_schema": {"properties": {"path": {"type": "string"}, "start": {"default": 0, "type": "integer"}}, "required": ["path"], "type": "object", "additionalProperties": false}, "name": "read", "eager_input_streaming": true, "description": "Read one file of the folder."}
+  tool as sent: {"input_schema": {"properties": {"text": {"type": "string"}, "path": {"default": "", "type": "string"}, "start": {"default": 0, "type": "integer"}}, "required": ["text"], "type": "object", "additionalProperties": false}, "name": "search", "eager_input_streaming": true, "description": "Find where a text stands in the files of the folder."}
+  tool as sent: {"input_schema": {"properties": {"lesson": {"type": "string"}, "reason": {"type": "string"}, "observed": {"default": "", "type": "string"}, "why": {"default": "", "type": "string"}, "scope": {"default": "", "type": "string"}, "text": {"default": "", "type": "string"}, "expects": {"default": "", "type": "string"}}, "required": ["lesson", "reason"], "type": "object", "additionalProperties": false}, "name": "change", "eager_input_streaming": true, "description": "Change an earlier lesson. Give only the fields that change."}
+  tool as sent: {"input_schema": {"properties": {"lesson": {"type": "string"}, "reason": {"type": "string"}}, "required": ["lesson", "reason"], "type": "object", "additionalProperties": false}, "name": "drop", "eager_input_streaming": true, "description": "Drop an earlier lesson."}
+  tool as sent: {"input_schema": {"properties": {"lesson": {"type": "string"}}, "required": ["lesson"], "type": "object", "additionalProperties": false}, "name": "keep", "eager_input_streaming": true, "description": "Keep an earlier lesson as it is."}
+  tool as sent: {"input_schema": {"properties": {"record": {"type": "string"}, "lesson": {"type": "string"}}, "required": ["record", "lesson"], "type": "object", "additionalProperties": false}, "name": "link", "eager_input_streaming": true, "description": "Link a record to an earlier lesson that is kept."}
+  tool as sent: {"input_schema": {"properties": {"observed": {"type": "string"}, "why": {"type": "string"}, "scope": {"type": "string"}, "records": {"items": {"type": "string"}, "type": "array"}, "text": {"type": "string"}, "expects": {"type": "string"}, "id": {"default": "", "type": "string"}}, "required": ["observed", "why", "scope", "records", "text", "expects"], "type": "object", "additionalProperties": false}, "name": "newLesson", "eager_input_streaming": true, "description": "Write a new lesson from the records it names."}
+  tool as sent: {"input_schema": {"properties": {"record": {"type": "string"}, "reason": {"type": "string"}}, "required": ["record", "reason"], "type": "object", "additionalProperties": false}, "name": "setAside", "eager_input_streaming": true, "description": "Set a record aside."}
+  the fake model replied: [{"type": "tool_use", "id": "toolu_0_0", "name": "keep", "input": {"lesson": "lesson-1"}}, {"type": "tool_use", "id": "toolu_0_1", "name": "change", "input": {"lesson": "lesson-2", "reason": "The team moved to pnpm.", "text": "Use pnpm, never npm."}}, {"type": "tool_use", "id": "toolu_0_2", "name": "drop", "input": {"lesson": "lesson-3", "reason": "The tool is gone."}}, {"type": "tool_use", "id": "toolu_0_3", "name": "newLesson", "input": {"observed": "The build broke twice.", "why": "The lock file was stale.", "scope": "every repo", "records": ["f-12", "f-14"], "text": "Refresh the lock file first.", "expects": "No stale lock file."}}, {"type": "tool_use", "id": "toolu_0_4", "name": "newLesson", "input": {"observed": "A second thing.", "why": "A second cause.", "scope": "one repo", "records": ["f-15"], "text": "A second lesson.", "expects": "A second check.", "id": "lesson-9"}}, {"type": "tool_use", "id": "toolu_0_5", "name": "link", "input": {"record": "f-13", "lesson": "lesson-1"}}, {"type": "tool_use", "id": "toolu_0_6", "name": "keep", "input": {"lesson": "lesson-4"}}, {"type": "tool_use", "id": "toolu_0_7", "name": "setAside", "input": {"record": "f-16", "reason": "It says nothing new."}}]
+probe: steps=1 last_reply='(no reply)'
+- after step 1: has_pending=True messages=10
+    user      {"kind": "text", "text": "PROTOTYPE prompt."}
+    assistant {"kind": "tool_call", "tool": "keep", "arguments": "{\"lesson\": \"lesson-1\"}", "call_id": "toolu_0_0"}
+    assistant {"kind": "tool_call", "tool": "change", "arguments": "{\"lesson\": \"lesson-2\", \"reason\": \"The team moved to pnpm.\", \"text\": \"Use pnpm, never npm.\"}", "call_id": "toolu_0_1"}
+    assistant {"kind": "tool_call", "tool": "drop", "arguments": "{\"lesson\": \"lesson-3\", \"reason\": \"The tool is gone.\"}", "call_id": "toolu_0_2"}
+    assistant {"kind": "tool_call", "tool": "newLesson", "arguments": "{\"observed\": \"The build broke twice.\", \"why\": \"The lock file was stale.\", \"scope\": \"every repo\", \"records\": [\"f-12\", \"f-14\"], \"text\": \"Refresh the lock file first.\", \"expects\": \"No stale lock file.\"}", "call_id": "toolu_0_3"}
+    assistant {"kind": "tool_call", "tool": "newLesson", "arguments": "{\"observed\": \"A second thing.\", \"why\": \"A second cause.\", \"scope\": \"one repo\", \"records\": [\"f-15\"], \"text\": \"A second lesson.\", \"expects\": \"A second check.\", \"id\": \"lesson-9\"}", "call_id": "toolu_0_4"}
+    assistant {"kind": "tool_call", "tool": "link", "arguments": "{\"record\": \"f-13\", \"lesson\": \"lesson-1\"}", "call_id": "toolu_0_5"}
+    assistant {"kind": "tool_call", "tool": "keep", "arguments": "{\"lesson\": \"lesson-4\"}", "call_id": "toolu_0_6"}
+    assistant {"kind": "tool_call", "tool": "setAside", "arguments": "{\"record\": \"f-16\", \"reason\": \"It says nothing new.\"}", "call_id": "toolu_0_7"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_0", "errored": false, "text": "{\"tool_ran\": true, \"keep\": \"lesson-1\"}"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_1", "errored": false, "text": "{\"tool_ran\": true, \"change\": \"lesson-2\", \"reason\": \"The team moved to pnpm.\", \"observed\": \"\", \"why\": \"\", \"scope\": \"\", \"text\": \"Use pnpm, never npm.\", \"expects\": \"\"}"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_2", "errored": false, "text": "{\"tool_ran\": true, \"drop\": \"lesson-3\", \"reason\": \"The tool is gone.\"}"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_3", "errored": false, "text": "{\"tool_ran\": true, \"new_lesson\": \"\", \"observed\": \"The build broke twice.\", \"why\": \"The lock file was stale.\", \"scope\": \"every repo\", \"records\": [\"f-12\", \"f-14\"], \"text\": \"Refresh the lock file first.\", \"expects\": \"No stale lock file.\"}"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_4", "errored": false, "text": "{\"tool_ran\": true, \"new_lesson\": \"lesson-9\", \"observed\": \"A second thing.\", \"why\": \"A second cause.\", \"scope\": \"one repo\", \"records\": [\"f-15\"], \"text\": \"A second lesson.\", \"expects\": \"A second check.\"}"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_5", "errored": false, "text": "{\"tool_ran\": true, \"link\": \"f-13\", \"lesson\": \"lesson-1\"}"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_6", "errored": false, "text": "{\"tool_ran\": true, \"keep\": \"lesson-4\"}"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_7", "errored": false, "text": "{\"tool_ran\": true, \"set_aside\": \"f-16\", \"reason\": \"It says nothing new.\"}"}
+the tool calls as the role reads them, in order:
+    keep "{\"lesson\": \"lesson-1\"}"
+    change "{\"lesson\": \"lesson-2\", \"reason\": \"The team moved to pnpm.\", \"text\": \"Use pnpm, never npm.\"}"
+    drop "{\"lesson\": \"lesson-3\", \"reason\": \"The tool is gone.\"}"
+    newLesson "{\"observed\": \"The build broke twice.\", \"why\": \"The lock file was stale.\", \"scope\": \"every repo\", \"records\": [\"f-12\", \"f-14\"], \"text\": \"Refresh the lock file first.\", \"expects\": \"No stale lock file.\"}"
+    newLesson "{\"observed\": \"A second thing.\", \"why\": \"A second cause.\", \"scope\": \"one repo\", \"records\": [\"f-15\"], \"text\": \"A second lesson.\", \"expects\": \"A second check.\", \"id\": \"lesson-9\"}"
+    link "{\"record\": \"f-13\", \"lesson\": \"lesson-1\"}"
+    keep "{\"lesson\": \"lesson-4\"}"
+    setAside "{\"record\": \"f-16\", \"reason\": \"It says nothing new.\"}"
+
+===== flat-loop: bind='keep,change,drop,newLesson,link,setAside' shelf_at='before' mode=loop mcp=False
+ANTHROPIC_BASE_URL=http://172.17.0.1:40989 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0 after 2 s; the fake server got 3 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['files', 'read', 'search', 'change', 'drop', 'keep', 'link', 'newLesson', 'setAside', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+  tool as sent: {"input_schema": {"properties": {"start": {"default": 0, "type": "integer"}}, "type": "object", "additionalProperties": false}, "name": "files", "eager_input_streaming": true, "description": "List the files of the folder."}
+  tool as sent: {"input_schema": {"properties": {"path": {"type": "string"}, "start": {"default": 0, "type": "integer"}}, "required": ["path"], "type": "object", "additionalProperties": false}, "name": "read", "eager_input_streaming": true, "description": "Read one file of the folder."}
+  tool as sent: {"input_schema": {"properties": {"text": {"type": "string"}, "path": {"default": "", "type": "string"}, "start": {"default": 0, "type": "integer"}}, "required": ["text"], "type": "object", "additionalProperties": false}, "name": "search", "eager_input_streaming": true, "description": "Find where a text stands in the files of the folder."}
+  tool as sent: {"input_schema": {"properties": {"lesson": {"type": "string"}, "reason": {"type": "string"}, "observed": {"default": "", "type": "string"}, "why": {"default": "", "type": "string"}, "scope": {"default": "", "type": "string"}, "text": {"default": "", "type": "string"}, "expects": {"default": "", "type": "string"}}, "required": ["lesson", "reason"], "type": "object", "additionalProperties": false}, "name": "change", "eager_input_streaming": true, "description": "Change an earlier lesson. Give only the fields that change."}
+  tool as sent: {"input_schema": {"properties": {"lesson": {"type": "string"}, "reason": {"type": "string"}}, "required": ["lesson", "reason"], "type": "object", "additionalProperties": false}, "name": "drop", "eager_input_streaming": true, "description": "Drop an earlier lesson."}
+  tool as sent: {"input_schema": {"properties": {"lesson": {"type": "string"}}, "required": ["lesson"], "type": "object", "additionalProperties": false}, "name": "keep", "eager_input_streaming": true, "description": "Keep an earlier lesson as it is."}
+  tool as sent: {"input_schema": {"properties": {"record": {"type": "string"}, "lesson": {"type": "string"}}, "required": ["record", "lesson"], "type": "object", "additionalProperties": false}, "name": "link", "eager_input_streaming": true, "description": "Link a record to an earlier lesson that is kept."}
+  tool as sent: {"input_schema": {"properties": {"observed": {"type": "string"}, "why": {"type": "string"}, "scope": {"type": "string"}, "records": {"items": {"type": "string"}, "type": "array"}, "text": {"type": "string"}, "expects": {"type": "string"}, "id": {"default": "", "type": "string"}}, "required": ["observed", "why", "scope", "records", "text", "expects"], "type": "object", "additionalProperties": false}, "name": "newLesson", "eager_input_streaming": true, "description": "Write a new lesson from the records it names."}
+  tool as sent: {"input_schema": {"properties": {"record": {"type": "string"}, "reason": {"type": "string"}}, "required": ["record", "reason"], "type": "object", "additionalProperties": false}, "name": "setAside", "eager_input_streaming": true, "description": "Set a record aside."}
+  the fake model replied: [{"type": "tool_use", "id": "toolu_0_0", "name": "files", "input": {}}, {"type": "tool_use", "id": "toolu_0_1", "name": "read", "input": {"path": "a.txt"}}]
+- request 1: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['files', 'read', 'search', 'change', 'drop', 'keep', 'link', 'newLesson', 'setAside', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=3
+  the fake model replied: [{"type": "tool_use", "id": "toolu_1_0", "name": "keep", "input": {"lesson": "lesson-1"}}, {"type": "tool_use", "id": "toolu_1_1", "name": "change", "input": {"lesson": "lesson-2", "reason": "The team moved to pnpm.", "text": "Use pnpm, never npm."}}, {"type": "tool_use", "id": "toolu_1_2", "name": "drop", "input": {"lesson": "lesson-3", "reason": "The tool is gone."}}, {"type": "tool_use", "id": "toolu_1_3", "name": "newLesson", "input": {"observed": "The build broke twice.", "why": "The lock file was stale.", "scope": "every repo", "records": ["f-12", "f-14"], "text": "Refresh the lock file first.", "expects": "No stale lock file."}}, {"type": "tool_use", "id": "toolu_1_4", "name": "newLesson", "input": {"observed": "A second thing.", "why": "A second cause.", "scope": "one repo", "records": ["f-15"], "text": "A second lesson.", "expects": "A second check.", "id": "lesson-9"}}, {"type": "tool_use", "id": "toolu_1_5", "name": "link", "input": {"record": "f-13", "lesson": "lesson-1"}}, {"type": "tool_use", "id": "toolu_1_6", "name": "keep", "input": {"lesson": "lesson-4"}}, {"type": "tool_use", "id": "toolu_1_7", "name": "setAside", "input": {"record": "f-16", "reason": "It says nothing new."}}]
+- request 2: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['files', 'read', 'search', 'change', 'drop', 'keep', 'link', 'newLesson', 'setAside', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=5
+  the fake model replied: [{"type": "text", "text": "Done."}]
+probe: steps=3 last_reply='Done.'
+- after step 1: has_pending=True messages=4
+- after step 2: has_pending=True messages=13
+- after step 3: has_pending=False messages=14
+    user      {"kind": "text", "text": "PROTOTYPE prompt."}
+    assistant {"kind": "tool_call", "tool": "files", "arguments": "{}", "call_id": "toolu_0_0"}
+    assistant {"kind": "tool_call", "tool": "read", "arguments": "{\"path\": \"a.txt\"}", "call_id": "toolu_0_1"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_0", "errored": false, "text": "a.txt"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_1", "errored": false, "text": "the text of a.txt"}
+    assistant {"kind": "tool_call", "tool": "keep", "arguments": "{\"lesson\": \"lesson-1\"}", "call_id": "toolu_1_0"}
+    assistant {"kind": "tool_call", "tool": "change", "arguments": "{\"lesson\": \"lesson-2\", \"reason\": \"The team moved to pnpm.\", \"text\": \"Use pnpm, never npm.\"}", "call_id": "toolu_1_1"}
+    assistant {"kind": "tool_call", "tool": "drop", "arguments": "{\"lesson\": \"lesson-3\", \"reason\": \"The tool is gone.\"}", "call_id": "toolu_1_2"}
+    assistant {"kind": "tool_call", "tool": "newLesson", "arguments": "{\"observed\": \"The build broke twice.\", \"why\": \"The lock file was stale.\", \"scope\": \"every repo\", \"records\": [\"f-12\", \"f-14\"], \"text\": \"Refresh the lock file first.\", \"expects\": \"No stale lock file.\"}", "call_id": "toolu_1_3"}
+    assistant {"kind": "tool_call", "tool": "newLesson", "arguments": "{\"observed\": \"A second thing.\", \"why\": \"A second cause.\", \"scope\": \"one repo\", \"records\": [\"f-15\"], \"text\": \"A second lesson.\", \"expects\": \"A second check.\", \"id\": \"lesson-9\"}", "call_id": "toolu_1_4"}
+    assistant {"kind": "tool_call", "tool": "link", "arguments": "{\"record\": \"f-13\", \"lesson\": \"lesson-1\"}", "call_id": "toolu_1_5"}
+    assistant {"kind": "tool_call", "tool": "keep", "arguments": "{\"lesson\": \"lesson-4\"}", "call_id": "toolu_1_6"}
+    assistant {"kind": "tool_call", "tool": "setAside", "arguments": "{\"record\": \"f-16\", \"reason\": \"It says nothing new.\"}", "call_id": "toolu_1_7"}
+    user      {"kind": "tool_result", "call_id": "toolu_1_0", "errored": false, "text": "{\"tool_ran\": true, \"keep\": \"lesson-1\"}"}
+    user      {"kind": "tool_result", "call_id": "toolu_1_1", "errored": false, "text": "{\"tool_ran\": true, \"change\": \"lesson-2\", \"reason\": \"The team moved to pnpm.\", \"observed\": \"\", \"why\": \"\", \"scope\": \"\", \"text\": \"Use pnpm, never npm.\", \"expects\": \"\"}"}
+    user      {"kind": "tool_result", "call_id": "toolu_1_2", "errored": false, "text": "{\"tool_ran\": true, \"drop\": \"lesson-3\", \"reason\": \"The tool is gone.\"}"}
+    user      {"kind": "tool_result", "call_id": "toolu_1_3", "errored": false, "text": "{\"tool_ran\": true, \"new_lesson\": \"\", \"observed\": \"The build broke twice.\", \"why\": \"The lock file was stale.\", \"scope\": \"every repo\", \"records\": [\"f-12\", \"f-14\"], \"text\": \"Refresh the lock file first.\", \"expects\": \"No stale lock file.\"}"}
+    user      {"kind": "tool_result", "call_id": "toolu_1_4", "errored": false, "text": "{\"tool_ran\": true, \"new_lesson\": \"lesson-9\", \"observed\": \"A second thing.\", \"why\": \"A second cause.\", \"scope\": \"one repo\", \"records\": [\"f-15\"], \"text\": \"A second lesson.\", \"expects\": \"A second check.\"}"}
+    user      {"kind": "tool_result", "call_id": "toolu_1_5", "errored": false, "text": "{\"tool_ran\": true, \"link\": \"f-13\", \"lesson\": \"lesson-1\"}"}
+    user      {"kind": "tool_result", "call_id": "toolu_1_6", "errored": false, "text": "{\"tool_ran\": true, \"keep\": \"lesson-4\"}"}
+    user      {"kind": "tool_result", "call_id": "toolu_1_7", "errored": false, "text": "{\"tool_ran\": true, \"set_aside\": \"f-16\", \"reason\": \"It says nothing new.\"}"}
+    assistant {"kind": "text", "text": "Done."}
+the tool calls as the role reads them, in order:
+    files "{}"
+    read "{\"path\": \"a.txt\"}"
+    keep "{\"lesson\": \"lesson-1\"}"
+    change "{\"lesson\": \"lesson-2\", \"reason\": \"The team moved to pnpm.\", \"text\": \"Use pnpm, never npm.\"}"
+    drop "{\"lesson\": \"lesson-3\", \"reason\": \"The tool is gone.\"}"
+    newLesson "{\"observed\": \"The build broke twice.\", \"why\": \"The lock file was stale.\", \"scope\": \"every repo\", \"records\": [\"f-12\", \"f-14\"], \"text\": \"Refresh the lock file first.\", \"expects\": \"No stale lock file.\"}"
+    newLesson "{\"observed\": \"A second thing.\", \"why\": \"A second cause.\", \"scope\": \"one repo\", \"records\": [\"f-15\"], \"text\": \"A second lesson.\", \"expects\": \"A second check.\", \"id\": \"lesson-9\"}"
+    link "{\"record\": \"f-13\", \"lesson\": \"lesson-1\"}"
+    keep "{\"lesson\": \"lesson-4\"}"
+    setAside "{\"record\": \"f-16\", \"reason\": \"It says nothing new.\"}"
+
+===== flat-mixed: bind='keep,change,drop,newLesson,link,setAside' shelf_at='before' mode=one mcp=False
+ANTHROPIC_BASE_URL=http://172.17.0.1:35313 (the fake server), ANTHROPIC_API_KEY=a-key-for-the-stand-in
+dagger exit 0 after 1 s; the fake server got 1 request(s)
+- request 0: path=/v1/messages key=stand-in model=claude-sonnet-5-5 stream=True tool_choice=null tools=['files', 'read', 'search', 'change', 'drop', 'keep', 'link', 'newLesson', 'setAside', 'ListSkills', 'ReadSkill', 'FindArtifacts', 'DangCheck', 'DangEval', 'LoadTrace', 'ReadLogs', 'ReadTrace', 'FindSpans', 'InspectCall', 'FindCalls', 'ListServices', 'Timeout'] messages=1
+  tool as sent: {"input_schema": {"properties": {"start": {"default": 0, "type": "integer"}}, "type": "object", "additionalProperties": false}, "name": "files", "eager_input_streaming": true, "description": "List the files of the folder."}
+  tool as sent: {"input_schema": {"properties": {"path": {"type": "string"}, "start": {"default": 0, "type": "integer"}}, "required": ["path"], "type": "object", "additionalProperties": false}, "name": "read", "eager_input_streaming": true, "description": "Read one file of the folder."}
+  tool as sent: {"input_schema": {"properties": {"text": {"type": "string"}, "path": {"default": "", "type": "string"}, "start": {"default": 0, "type": "integer"}}, "required": ["text"], "type": "object", "additionalProperties": false}, "name": "search", "eager_input_streaming": true, "description": "Find where a text stands in the files of the folder."}
+  tool as sent: {"input_schema": {"properties": {"lesson": {"type": "string"}, "reason": {"type": "string"}, "observed": {"default": "", "type": "string"}, "why": {"default": "", "type": "string"}, "scope": {"default": "", "type": "string"}, "text": {"default": "", "type": "string"}, "expects": {"default": "", "type": "string"}}, "required": ["lesson", "reason"], "type": "object", "additionalProperties": false}, "name": "change", "eager_input_streaming": true, "description": "Change an earlier lesson. Give only the fields that change."}
+  tool as sent: {"input_schema": {"properties": {"lesson": {"type": "string"}, "reason": {"type": "string"}}, "required": ["lesson", "reason"], "type": "object", "additionalProperties": false}, "name": "drop", "eager_input_streaming": true, "description": "Drop an earlier lesson."}
+  tool as sent: {"input_schema": {"properties": {"lesson": {"type": "string"}}, "required": ["lesson"], "type": "object", "additionalProperties": false}, "name": "keep", "eager_input_streaming": true, "description": "Keep an earlier lesson as it is."}
+  tool as sent: {"input_schema": {"properties": {"record": {"type": "string"}, "lesson": {"type": "string"}}, "required": ["record", "lesson"], "type": "object", "additionalProperties": false}, "name": "link", "eager_input_streaming": true, "description": "Link a record to an earlier lesson that is kept."}
+  tool as sent: {"input_schema": {"properties": {"observed": {"type": "string"}, "why": {"type": "string"}, "scope": {"type": "string"}, "records": {"items": {"type": "string"}, "type": "array"}, "text": {"type": "string"}, "expects": {"type": "string"}, "id": {"default": "", "type": "string"}}, "required": ["observed", "why", "scope", "records", "text", "expects"], "type": "object", "additionalProperties": false}, "name": "newLesson", "eager_input_streaming": true, "description": "Write a new lesson from the records it names."}
+  tool as sent: {"input_schema": {"properties": {"record": {"type": "string"}, "reason": {"type": "string"}}, "required": ["record", "reason"], "type": "object", "additionalProperties": false}, "name": "setAside", "eager_input_streaming": true, "description": "Set a record aside."}
+  the fake model replied: [{"type": "text", "text": "I read one more file and then decide."}, {"type": "tool_use", "id": "toolu_0_1", "name": "read", "input": {"path": "a.txt"}}, {"type": "tool_use", "id": "toolu_0_2", "name": "keep", "input": {"lesson": "lesson-1"}}, {"type": "tool_use", "id": "toolu_0_3", "name": "drop", "input": {"lesson": "lesson-3"}}, {"type": "tool_use", "id": "toolu_0_4", "name": "nope", "input": {"lesson": "lesson-4"}}, {"type": "tool_use", "id": "toolu_0_5", "name": "probe", "input": {}}, {"type": "tool_use", "id": "toolu_0_6", "name": "keep", "input": {"lesson": "lesson-5", "extra": "not in the schema"}}, {"type": "tool_use", "id": "toolu_0_7", "name": "setAside", "input": {"record": "f-16", "reason": "It says nothing new."}}]
+probe: steps=1 last_reply='I read one more file and then decide.'
+- after step 1: has_pending=True messages=9
+    user      {"kind": "text", "text": "PROTOTYPE prompt."}
+    assistant {"kind": "text", "text": "I read one more file and then decide."}
+    assistant {"kind": "tool_call", "tool": "read", "arguments": "{\"path\": \"a.txt\"}", "call_id": "toolu_0_1"}
+    assistant {"kind": "tool_call", "tool": "keep", "arguments": "{\"lesson\": \"lesson-1\"}", "call_id": "toolu_0_2"}
+    assistant {"kind": "tool_call", "tool": "drop", "arguments": "{\"lesson\": \"lesson-3\"}", "call_id": "toolu_0_3"}
+    assistant {"kind": "tool_call", "tool": "nope", "arguments": "{\"lesson\": \"lesson-4\"}", "call_id": "toolu_0_4"}
+    assistant {"kind": "tool_call", "tool": "probe", "arguments": "{}", "call_id": "toolu_0_5"}
+    assistant {"kind": "tool_call", "tool": "keep", "arguments": "{\"lesson\": \"lesson-5\", \"extra\": \"not in the schema\"}", "call_id": "toolu_0_6"}
+    assistant {"kind": "tool_call", "tool": "setAside", "arguments": "{\"record\": \"f-16\", \"reason\": \"It says nothing new.\"}", "call_id": "toolu_0_7"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_1", "errored": false, "text": "the text of a.txt"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_2", "errored": false, "text": "{\"tool_ran\": true, \"keep\": \"lesson-1\"}"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_3", "errored": true, "text": "missing required argument: \"reason\""}
+    user      {"kind": "tool_result", "call_id": "toolu_0_4", "errored": true, "text": "tool \"nope\" is not available"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_5", "errored": true, "text": "tool \"probe\" is not available"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_6", "errored": true, "text": "unknown arguments: extra"}
+    user      {"kind": "tool_result", "call_id": "toolu_0_7", "errored": false, "text": "{\"tool_ran\": true, \"set_aside\": \"f-16\", \"reason\": \"It says nothing new.\"}"}
+the tool calls as the role reads them, in order:
+    read "{\"path\": \"a.txt\"}"
+    keep "{\"lesson\": \"lesson-1\"}"
+    drop "{\"lesson\": \"lesson-3\"}"
+    nope "{\"lesson\": \"lesson-4\"}"
+    probe "{}"
+    keep "{\"lesson\": \"lesson-5\", \"extra\": \"not in the schema\"}"
+    setAside "{\"record\": \"f-16\", \"reason\": \"It says nothing new.\"}"
+
+===== gen-dataclass: dagger generate -y in ws-odd, twice, with odd-cases/dataclass.py as the module
+- generate 1: exit 1
+    TypeError: unsupported type: <class 'odd.Entry'>
+- generate 2: exit 1
+    TypeError: unsupported type: <class 'odd.Entry'>
+  types.dang, the argument entries: ['.withDescription("Take the entries.")', '.withArg("entries", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)))']
+- dagger api call ping: exit 0: the module loads
+
+===== gen-dict: dagger generate -y in ws-odd, twice, with odd-cases/dict.py as the module
+- generate 1: exit 1
+    TypeError: unsupported type: dict[str, str]
+- generate 2: exit 1
+    TypeError: unsupported type: dict[str, str]
+  types.dang, the argument entries: ['.withDescription("Take the entries.")', '.withArg("entries", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)))']
+- dagger api call ping: exit 0: the module loads
+
+===== gen-scalar: dagger generate -y in ws-odd, twice, with odd-cases/scalar.py as the module
+- generate 1: exit 0
+- generate 2: exit 0
+  types.dang, the argument entries: ['.withDescription("Take the entries.")', '.withArg("entries", typeDef.withListOf(typeDef.withScalar("Entry", description: "One decision about an earlier lesson, as JSON.")))']
+- dagger api call ping: exit 1: Error: query module objects: failed to get schema: failed to load schema: failed to get schema for module "odd": failed to create function "take": find mod type for function "take" arg "entries" type: "[Entry!]!"
+
+===== gen-typeddict: dagger generate -y in ws-odd, twice, with odd-cases/typeddict.py as the module
+- generate 1: exit 1
+    TypeError: unsupported type: <class 'odd.Entry'>
+- generate 2: exit 1
+    TypeError: unsupported type: <class 'odd.Entry'>
+  types.dang, the argument entries: ['.withDescription("Take the entries.")', '.withArg("entries", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)))']
+- dagger api call ping: exit 0: the module loads

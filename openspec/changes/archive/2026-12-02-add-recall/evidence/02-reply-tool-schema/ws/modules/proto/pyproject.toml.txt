@@ -1,0 +1,18 @@
+[project]
+name = "proto"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = ["dagger-io", "dagger-clients-core", "dagger-clients-proto", "dagger-clients-shelf"]
+
+[build-system]
+requires = ["uv_build>=0.8.4,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.workspace]
+members = ["sdk", "clients/core", "clients/proto", "clients/shelf"]
+
+[tool.uv.sources]
+dagger-io = { workspace = true }
+dagger-clients-core = { workspace = true }
+dagger-clients-proto = { workspace = true }
+dagger-clients-shelf = { workspace = true }

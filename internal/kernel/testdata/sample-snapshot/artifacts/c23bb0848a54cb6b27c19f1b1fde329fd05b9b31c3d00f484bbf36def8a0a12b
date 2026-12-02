@@ -1,0 +1,39 @@
+{
+  "lessons": [
+    {
+      "id": "lesson-1",
+      "observed": "The report gave a price of 9000 euro and a low rating, and named no source for either claim.",
+      "why": "The writer stated figures from the findings without the address of the page that holds them.",
+      "scope": "The step write of deep-research, for each figure and each claim.",
+      "records": [
+        "f-2",
+        "f-3"
+      ],
+      "text": "Name the source of each claim, with a link to the page that holds it.",
+      "expects": "A reviewer finds the source of each figure without a search of their own."
+    },
+    {
+      "id": "lesson-2",
+      "observed": "The report gave the wrong year for a study.",
+      "why": "The researcher took the year from a summary of the study, and not from the study.",
+      "scope": "The step research of deep-research, for the year and the numbers of a study.",
+      "records": [
+        "f-4"
+      ],
+      "text": "Take the year and the numbers of a study from the study itself, not from a summary of it.",
+      "expects": "No correction of the year of a study."
+    }
+  ],
+  "links": [
+    {
+      "record": "f-10",
+      "lesson": "lesson-1"
+    }
+  ],
+  "set_aside": [
+    {
+      "record": "f-6",
+      "reason": "It asks for a shorter report once, and no other record asks for it."
+    }
+  ]
+}

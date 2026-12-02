@@ -23,9 +23,9 @@ import json
 from dagger import function, object_type
 from dagger_clients.choice import choice as this_module
 from dagger_clients.core import File
+from loom_role.chat import Chat
 
 from . import step
-from .chat import Chat
 from .prompts import LETTERS
 
 TOPOLOGY = {

@@ -1,0 +1,703 @@
+[
+ {
+  "path": "/v1/messages",
+  "x-api-key": "a-key-for-the-stand-in",
+  "body": {
+   "max_tokens": 1000,
+   "messages": [
+    {
+     "content": [
+      {
+       "text": "PROTOTYPE prompt.",
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "type": "text"
+      }
+     ],
+     "role": "user"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "output_config": {
+    "effort": "high"
+   },
+   "system": [
+    {
+     "text": "PROTOTYPE system prompt.",
+     "cache_control": {
+      "type": "ephemeral"
+     },
+     "type": "text"
+    }
+   ],
+   "thinking": {
+    "display": "summarized",
+    "type": "adaptive"
+   },
+   "tools": [
+    {
+     "input_schema": {
+      "properties": {
+       "start": {
+        "default": 0,
+        "type": "integer"
+       }
+      },
+      "type": "object",
+      "additionalProperties": false
+     },
+     "name": "files",
+     "eager_input_streaming": true,
+     "description": "List the files of the folder."
+    },
+    {
+     "input_schema": {
+      "properties": {
+       "path": {
+        "type": "string"
+       },
+       "start": {
+        "default": 0,
+        "type": "integer"
+       }
+      },
+      "required": [
+       "path"
+      ],
+      "type": "object",
+      "additionalProperties": false
+     },
+     "name": "read",
+     "eager_input_streaming": true,
+     "description": "Read one file of the folder."
+    },
+    {
+     "input_schema": {
+      "properties": {
+       "text": {
+        "type": "string"
+       },
+       "path": {
+        "default": "",
+        "type": "string"
+       },
+       "start": {
+        "default": 0,
+        "type": "integer"
+       }
+      },
+      "required": [
+       "text"
+      ],
+      "type": "object",
+      "additionalProperties": false
+     },
+     "name": "search",
+     "eager_input_streaming": true,
+     "description": "Find where a text stands in the files of the folder."
+    },
+    {
+     "input_schema": {
+      "properties": {
+       "decisions": {
+        "items": {
+         "additionalProperties": false,
+         "properties": {
+          "decision": {
+           "enum": [
+            "keep",
+            "change",
+            "drop"
+           ],
+           "type": "string"
+          },
+          "expects": {
+           "type": "string"
+          },
+          "lesson": {
+           "type": "string"
+          },
+          "observed": {
+           "type": "string"
+          },
+          "reason": {
+           "type": "string"
+          },
+          "scope": {
+           "type": "string"
+          },
+          "text": {
+           "type": "string"
+          },
+          "why": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "lesson",
+          "decision"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       },
+       "links": {
+        "items": {
+         "additionalProperties": false,
+         "properties": {
+          "lesson": {
+           "type": "string"
+          },
+          "record": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "record",
+          "lesson"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       },
+       "new_lessons": {
+        "items": {
+         "additionalProperties": false,
+         "properties": {
+          "expects": {
+           "type": "string"
+          },
+          "id": {
+           "type": "string"
+          },
+          "observed": {
+           "type": "string"
+          },
+          "records": {
+           "items": {
+            "type": "string"
+           },
+           "minItems": 1,
+           "type": "array"
+          },
+          "scope": {
+           "type": "string"
+          },
+          "text": {
+           "type": "string"
+          },
+          "why": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "observed",
+          "why",
+          "scope",
+          "records",
+          "text",
+          "expects"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       },
+       "set_aside": {
+        "items": {
+         "additionalProperties": false,
+         "properties": {
+          "reason": {
+           "type": "string"
+          },
+          "record": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "record",
+          "reason"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "decisions",
+       "new_lessons",
+       "links",
+       "set_aside"
+      ],
+      "type": "object",
+      "additionalProperties": false
+     },
+     "name": "reply",
+     "eager_input_streaming": true,
+     "description": "Give your whole reply: the four lists."
+    },
+    {
+     "input_schema": {
+      "properties": {},
+      "required": [],
+      "type": "object",
+      "additionalProperties": false
+     },
+     "name": "ListSkills",
+     "eager_input_streaming": true,
+     "description": "List available skills: task-specific guidance you can load with ReadSkill. Each entry is a name and a short description excerpt; use ReadSkill for full guidance and detailed triggers."
+    },
+    {
+     "input_schema": {
+      "properties": {
+       "file": {
+        "description": "Optional file within the skill, relative to its directory. Defaults to SKILL.md.",
+        "type": "string"
+       },
+       "name": {
+        "description": "The skill name, as shown by ListSkills.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "name"
+      ],
+      "type": "object",
+      "additionalProperties": false
+     },
+     "name": "ReadSkill",
+     "eager_input_streaming": true,
+     "description": "Read a skill's guidance. With just a name, returns its SKILL.md (start there); pass file to load a reference file the SKILL.md points to, e.g. ReadSkill(\"dang-language\", \"reference/objects.md\")."
+    },
+    {
+     "input_schema": {
+      "properties": {
+       "address": {
+        "description": "A DAG address or path to select, with or without the dag:// scheme. The path may be a glob (go/**, {a,b}/*); a ?<dimension>=<key> query selects keys; dag+<type>:// keeps only that type.",
+        "type": "string"
+       },
+       "dimension": {
+        "description": "keys view: the dimension (collection) whose keys to list, e.g. \"member\". Implies view: keys.",
+        "type": "string"
+       },
+       "keys": {
+        "additionalProperties": {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "description": "Select collection keys: {\"<dimension>\": [\"<key>\", ...]}. Same as ?<dimension>=<key> in an address, without URL encoding.",
+        "type": "object"
+       },
+       "type": {
+        "description": "Keep artifacts of this type, as a GraphQL name (GitRef) or CLI name (git-ref). A module that failed to load is kept too: it could hide artifacts of any type.",
+        "type": "string"
+       },
+       "view": {
+        "description": "paths: schema paths with <key> placeholders, and a few keys of each collection. items: every fully keyed address, enumerating collection keys. keys: the keys of `dimension`.",
+        "enum": [
+         "paths",
+         "keys",
+         "items"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object",
+      "additionalProperties": false
+     },
+     "name": "FindArtifacts",
+     "eager_input_streaming": true,
+     "description": "List the artifacts you can name by DAG address -- the values tool arguments accept as addresses (e.g. a GitRef or Directory argument) -- like `dagger list`. The scope is the workspace's modules plus the modules of your bound tool objects, which are read from their current state and shadow a workspace module of the same name (unless they are a fresh construction of it). Listing never evaluates an artifact's value; it only reads collections' keys.\nAddress grammar: dag[+<type>]://<module>/<field>/...[?<dimension>=<key>&...], e.g. dag+git-ref://staff/members/head?member=chief. The path follows fields from the module; each collection on the path needs a key for its dimension; +<type> asserts the artifact's type (CLI case).\nWith no arguments: an overview of types, collections and load errors. Filters combine with AND. Views: paths lists each schema path once, with a <key> placeholder per dimension it still needs, then the keys a placeholder can take, up to 10 (the default); items lists every fully keyed address, ready to pass to a tool (the default once a collection key is selected); keys lists one dimension's keys."
+    },
+    {
+     "input_schema": {
+      "properties": {
+       "at": {
+        "description": "Scope: a module installed in the workspace (by name), a Dang module's directory, a .dang file of one, or path:line:col in one. Default: the workspace scope.",
+        "type": "string"
+       },
+       "search": {
+        "description": "Words to find in names and docs, e.g. \"sort\" or \"escape html\".",
+        "type": "string"
+       },
+       "source": {
+        "description": "Dang to check as one more file of the scope; its last expression is described.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object",
+      "additionalProperties": false
+     },
+     "name": "DangCheck",
+     "eager_input_streaming": true,
+     "description": "Type-check Dang without running anything. Scope: the core API and installed modules (as `Dagger`), or with `at` a module of the workspace, one of its .dang files, or a path:line:col in one (seeing the locals there). Every scope binds `chat` (this conversation, an LLM); your tool objects `shelf`.\nWithout `source`: the module's or file's errors, warnings and deprecations, as path:line:col.\nWith `source`: its errors, else what it is. A member reference (`xs.reduce`, `JSON.encode`, `Container.withExec`) gives the member's signature, docs and example; a type name, the type and its members; any other expression, its type, and an object's members. Probe before writing a helper (`List` lists every list method), and check after each edit, before running a @check.\n`search` ranks builtins, API fields and the module's declarations by name and docs."
+    },
+    {
+     "input_schema": {
+      "properties": {
+       "at": {
+        "description": "A module installed in the workspace (by name), a Dang module's directory, or a .dang file of one. Default: the workspace scope.",
+        "type": "string"
+       },
+       "source": {
+        "description": "Dang statements to run; the last expression is the result.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "source"
+      ],
+      "type": "object",
+      "additionalProperties": false
+     },
+     "name": "DangEval",
+     "eager_input_streaming": true,
+     "description": "Run Dang: printed output, then the result as `TYPE = value` and, for an object, its members. Scope as for DangCheck, without positions: `at` a module runs the snippet as one more file of it, after its top level. A type error runs nothing.\nEngine calls go through the scope's API (with `at`, the module's dependencies and own API), with no access to the host, and are counted. Assignment is the write: if the snippet succeeds, a reassigned tool object (`shelf = shelf.someMethod(\u2026)`) its state; a reassigned `chat` (an LLM, such as one a tool method returns given `llm: chat`) the conversation; assign it alone, as its workspace and tools come with it; nothing else is. A module installed through `ws` or `chat` is callable in the next call. Objects stay lazy (shown as their query) until you select a scalar such as `.stdout` or `.sync`. Each call is standalone; wrap long runs in Timeout."
+    },
+    {
+     "input_schema": {
+      "properties": {
+       "trace": {
+        "description": "Trace ID (32 hex characters), a pasted dagger cloud traces view <id> command, or a Dagger Cloud trace URL.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "trace"
+      ],
+      "type": "object",
+      "additionalProperties": false
+     },
+     "name": "LoadTrace",
+     "eager_input_streaming": true,
+     "description": "Load a historical trace from Dagger Cloud into this session for inspection. Use this when asked to investigate a trace ID, Cloud trace URL, or `dagger cloud traces view <id>`; do not run the interactive CLI.\nUses the connecting client's Cloud authentication. No recipes are executed or agents restored. Returns root span IDs for ReadTrace and ReadLogs; FindSpans, FindCalls and InspectCall also see loaded traces. Repeated loads reuse the snapshot; failed loads import nothing."
+    },
+    {
+     "input_schema": {
+      "properties": {
+       "context": {
+        "default": 0,
+        "description": "Lines before and after each grep match. Overlapping windows merge; limit includes context.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "integer"
+       },
+       "fromLine": {
+        "description": "One-based line address to read forward from (before grep); mutually exclusive with offset. Use with limit for a range. Stable for a fixed historical span/scope; live logs may grow.",
+        "minimum": 1,
+        "type": "integer"
+       },
+       "grep": {
+        "description": "Regex over log text; context includes neighboring lines. Addresses and producer span/stream/time are retained.",
+        "type": "string"
+       },
+       "limit": {
+        "default": 100,
+        "description": "Maximum output lines including context (capped at 500 and a byte budget). Reads the tail by default; fromLine reads forward. Returned calls page earlier/next.",
+        "minimum": 1,
+        "type": "integer"
+       },
+       "offset": {
+        "description": "Number of lines to skip from the end. If not specified, starts from the end.",
+        "minimum": 0,
+        "type": "integer"
+       },
+       "scope": {
+        "default": "causal",
+        "description": "own: only this producer; descendants: raw parent-child subtree; causal: also cause-linked work (legacy broad scope, not proof of error causality). Internal log filtering still applies.",
+        "enum": [
+         "own",
+         "descendants",
+         "causal"
+        ],
+        "type": "string"
+       },
+       "span": {
+        "description": "Span ID to query logs beneath, recursively",
+        "type": "string"
+       }
+      },
+      "required": [
+       "span"
+      ],
+      "type": "object",
+      "additionalProperties": false
+     },
+     "name": "ReadLogs",
+     "eager_input_streaming": true,
+     "description": "Read the logs beneath a span: exec output, service logs, prints. Can filter with grep pattern or read the last N lines.\nSpan IDs come from tool results, ListServices, or [traceparent:traceID-spanID] markers in errors (pasting the whole marker works)."
+    },
+    {
+     "input_schema": {
+      "properties": {
+       "agent": {
+        "description": "transcript view only: the agent's handle, or its name when unique (see the agents view).",
+        "type": "string"
+       },
+       "clip": {
+        "default": 4000,
+        "description": "transcript view only: bytes kept of each tool call's arguments and each tool result (0 = all). Prose is never clipped.",
+        "minimum": 0,
+        "type": "integer"
+       },
+       "grep": {
+        "description": "transcript view only: regexp over message text, tool names and arguments.",
+        "type": "string"
+       },
+       "limit": {
+        "description": "timings view: maximum number of rows (default 200, 0 = unlimited). transcript view: messages per page (1-100, default 20; a page also ends at about 40KiB).",
+        "minimum": 0,
+        "type": "integer"
+       },
+       "minDuration": {
+        "description": "timings view only: hide spans shorter than this Go duration, e.g. \"10ms\" or \"1s\". Spans with unknown timing are kept.",
+        "type": "string"
+       },
+       "offset": {
+        "default": 0,
+        "description": "transcript view only: matching messages to skip from the oldest (filters apply first).",
+        "minimum": 0,
+        "type": "integer"
+       },
+       "role": {
+        "description": "transcript view only: keep only prompts (user), replies (assistant), tool results (tool), system prompts, or gaps where the checkpoint could not be decoded. Empty keeps all but system prompts.",
+        "enum": [
+         "",
+         "user",
+         "assistant",
+         "tool",
+         "system",
+         "gap"
+        ],
+        "type": "string"
+       },
+       "span": {
+        "description": "Span ID (hex) to read, scoped to that span's subtree. Required except for the agents view, and for transcript when agent is given.",
+        "type": "string"
+       },
+       "tool": {
+        "description": "transcript view only: keep only the calls to this tool and their results.",
+        "type": "string"
+       },
+       "view": {
+        "default": "report",
+        "description": "Which view to render.",
+        "enum": [
+         "report",
+         "inspect",
+         "timings",
+         "agents",
+         "transcript"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object",
+      "additionalProperties": false
+     },
+     "name": "ReadTrace",
+     "eager_input_streaming": true,
+     "description": "Read the trace of this session or a trace imported with LoadTrace at a span, in one of five views.\n- report (default): a bounded trace report with recorded error origins first, failed check/test links separately, and diagnostic output. Failed scopes collapse successful work; follow the supplied span IDs to expand a branch rather than searching again. A long agent conversation beneath the span is summarized (opening prompt, final reply) with a pointer to the transcript view.\n- inspect: one span in depth -- status, error and its origins, timing, the flags that shape how the UI treats it (internal, passthrough, roll-up, ...), the parent chain up to the root, and its direct children. Use it to navigate up and down from a span, or to answer why a span is hidden or its logs didn't show.\n- timings: the span's raw-parent subtree as a chronological wall-time table (span, parent, start offset, duration, name), internal spans included; cause links are not traversed. Durations are each span's own wall interval, may overlap, and are not total execution or CPU self time. Imported spans with unrecorded completion have unknown duration.\n- agents: the agents (LLM agents, staff workers) as a tree, each with its handle, name, state and loop span ID. span is optional: without it, every agent in the session and loaded traces; with it, those at or beneath it.\n- transcript: one agent's conversation as readable messages -- prompts, replies and thinking verbatim, tool calls with their arguments, tool results with the tool that produced them -- decoded from its recorded checkpoint, in pages. Pass agent (a handle or unique name from the agents view), or a span: the agent whose loop span it is, the agent beneath it (e.g. a staff_spawn tool call), or the agent enclosing it. Filter with role, tool or grep; the page header says where the next page starts.\nPass a span ID from a report's footer or use FindSpans first to find a check, test, service, or other step by name, then pass its span ID here. To read what an agent did, start from the agents view instead of searching spans.\nUse ReadLogs when you want the raw log lines beneath a span."
+    },
+    {
+     "input_schema": {
+      "properties": {
+       "includeSelf": {
+        "default": false,
+        "description": "Also list your own spans: the tool calls and messages of the agent making this call.",
+        "type": "boolean"
+       },
+       "limit": {
+        "default": 100,
+        "description": "Maximum matches to return; the newest are kept (also bounded by a byte budget).",
+        "minimum": 1,
+        "type": "integer"
+       },
+       "match": {
+        "default": "name",
+        "description": "name: match the span itself. path: also match its ancestors, e.g. every span beneath a test or agent.",
+        "enum": [
+         "name",
+         "path"
+        ],
+        "type": "string"
+       },
+       "offset": {
+        "default": 0,
+        "description": "Matching spans to skip from newest after query/status filtering. Use the returned next-page call; ordering is fixed for historical traces, live results may grow.",
+        "minimum": 0,
+        "type": "integer"
+       },
+       "query": {
+        "default": "",
+        "description": "Substring of the span's name, service hostname, or full test identity (with match \"path\": of any level of its ancestor path). Empty matches every span.",
+        "type": "string"
+       },
+       "span": {
+        "description": "Restrict the search to this span's subtree (hex span ID). Empty searches the whole session.",
+        "type": "string"
+       },
+       "status": {
+        "default": "",
+        "description": "Filter by displayed span status; failed includes ERROR and FAIL. Does not establish causality or classify a span as a test.",
+        "enum": [
+         "",
+         "ERROR",
+         "FAIL",
+         "failed",
+         "run",
+         "idle",
+         "ok"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object",
+      "additionalProperties": false
+     },
+     "name": "FindSpans",
+     "eager_input_streaming": true,
+     "description": "Find spans in this session and traces imported with LoadTrace by name: one line per match -- span ID, status (ERROR: the span errored; FAIL: a failure rides on one of its links; run; idle: an agent's loop span while the agent is parked between turns; ok), name -- oldest start time first (ties: trace ID, then span ID; unknown starts first), with running services tagged by hostname.\nThis is how you get a span ID for something you didn't get a handle to: a step you saw in a report, a service, a check or test, a nested call, an agent (\"agent: <name>\"). Then ReadTrace (report, inspect, timings, transcript) or ReadLogs it. To find an agent, ReadTrace(view: \"agents\") lists them all with their spans.\nBy default the query is a substring test on the span's own name, service hostname, or full test identity; match \"path\" also tests its whole ancestor path, matching everything beneath a named parent. Rows carry breadcrumbs whose long middles are elided as \u2026(N)\u2026. Your own spans (your tool calls and messages) are left out unless includeSelf. Empty query matches all. Only the newest limit matches are returned; offset skips that many newest matches after filtering, and the result gives an exact next-page call. Status filtering is navigation, never proof of error causality."
+    },
+    {
+     "input_schema": {
+      "properties": {
+       "depth": {
+        "default": 0,
+        "description": "tree view only: recurse at most this many levels into ID arguments (0 = unlimited).",
+        "minimum": 0,
+        "type": "integer"
+       },
+       "diff": {
+        "description": "Digest of another call to structurally diff this one against (ignores `view`).",
+        "type": "string"
+       },
+       "digest": {
+        "description": "Call digest to inspect, e.g. \"xxh3:9d2f...\".",
+        "type": "string"
+       },
+       "find": {
+        "description": "find view only: regexp matched against each call's Type.field name (e.g. \"withExec\" or \"Container\\\\.from\").",
+        "type": "string"
+       },
+       "span": {
+        "description": "Alternatively, the span ID (hex) of the call to inspect.",
+        "type": "string"
+       },
+       "view": {
+        "default": "chain",
+        "description": "Which view to render.",
+        "enum": [
+         "chain",
+         "tree",
+         "stats",
+         "find"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object",
+      "additionalProperties": false
+     },
+     "name": "InspectCall",
+     "eager_input_streaming": true,
+     "description": "Inspect the recipe (dagql call ID) behind a call in this session or a trace imported with LoadTrace: the whole chain of API calls that produced a value, rebuilt from telemetry.\nPass the call digest (xxh3:...) named by an engine error, a FindCalls line, or ReadTrace's inspect view -- or the span ID of the call. Views:\n- chain (default): every selector on the receiver chain, as the TUI renders it.\n- tree: the chain with ID-valued arguments expanded inline (each withDirectory/withTools/... argument hangs a whole other chain), numbered, with digests.\n- stats: distinct calls, chain depth, module provenance, and per-call expansion counts -- how many times a loader that walks the recipe without deduplicating would re-execute each call. The view for \"why did this run that call N times?\".\n- find: every call in the recipe whose Type.field name matches `find` (a regexp), with its path, arguments and referrers.\n`diff` structurally compares this recipe against another digest's instead: size, where the chains diverge, calls only on either side. Use it for \"why did this miss the cache / how do these two differ\".\nA frame the client never received is reported with the frame that referenced it."
+    },
+    {
+     "input_schema": {
+      "properties": {
+       "includeSelf": {
+        "default": false,
+        "description": "Also match the calls recording your own conversation: the prompts, responses and tool results of the agent making this call.",
+        "type": "boolean"
+       },
+       "limit": {
+        "default": 200,
+        "description": "Maximum matches to return.",
+        "minimum": 1,
+        "type": "integer"
+       },
+       "query": {
+        "description": "Regexp matched against each full call line before display truncation.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "query"
+      ],
+      "type": "object",
+      "additionalProperties": false
+     },
+     "name": "FindCalls",
+     "eager_input_streaming": true,
+     "description": "Content-search every dagql call in this session and traces imported with LoadTrace: one line per match -- \"<digest>  field(args) -> Type  recv=<receiver digest>\" -- sorted by digest.\nThis is how you find which call references a path, image, module or value, and how you walk a chain: grep for the digest another line names as its receiver or argument, then InspectCall it.\n`query` searches the full rendered line before truncation. Displayed strings are capped at 200 characters, with excerpts around deep matches and explicit omitted-character counts; opaque provider signatures are left out. Lines are capped at 4 KiB and responses at 32 KiB; narrow the query if matches are omitted. Your own conversation's calls (withPrompt, withResponse, ...) are left out unless includeSelf."
+    },
+    {
+     "input_schema": {
+      "properties": {},
+      "required": [],
+      "type": "object",
+      "additionalProperties": false
+     },
+     "name": "ListServices",
+     "eager_input_streaming": true,
+     "description": "List the services in this session: hostname, exposed ports, state (running or exited), and span IDs.\nRead a service's logs with ReadLogs(span: <spanID>) \u2014 useful for tailing a server or engine that runs as a service.\nServices that exited \u2014 crashes included \u2014 stay listed with state \"exited\" and any exit code/error, so their logs remain reachable via ReadLogs.\ninstallSpanIDs are the API calls that produced the service (e.g. Container.asService); they work with ReadLogs too."
+    },
+    {
+     "input_schema": {
+      "properties": {
+       "tool": {
+        "description": "Name of the currently exposed tool to invoke.",
+        "type": "string"
+       },
+       "duration": {
+        "description": "Maximum duration for the nested tool as a Go duration string, for example \"30s\" or \"2m\".",
+        "type": "string"
+       },
+       "arguments": {
+        "additionalProperties": true,
+        "description": "Arguments to pass to the nested tool.",
+        "type": "object"
+       }
+      },
+      "required": [
+       "tool",
+       "duration",
+       "arguments"
+      ],
+      "type": "object",
+      "additionalProperties": false
+     },
+     "name": "Timeout",
+     "eager_input_streaming": true,
+     "description": "Run one currently exposed tool with a timeout."
+    }
+   ],
+   "stream": true
+  },
+  "reply": [
+   {
+    "type": "tool_use",
+    "id": "toolu_0_0",
+    "name": "reply",
+    "input": {
+     "decisions": [
+      {
+       "lesson": "lesson-1",
+       "decision": "maybe",
+       "extra": 1
+      }
+     ],
+     "new_lessons": "none"
+    }
+   }
+  ]
+ }
+]

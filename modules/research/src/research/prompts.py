@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+from loom_role.lessons import lessons_section
+
 SCOPE_SYSTEM = """\
 You plan the research for a report. A person sent the request below. You do no research yourself. A reviewer reads your plan. Then researchers carry it out in parallel, one researcher per angle, each with web search and page fetch. A writer answers the request from their findings alone, so what no angle asks for will be missing from the report.
 
@@ -24,54 +26,6 @@ The request may end with instructions for the shape of the final report. They ar
 
 Reply with one JSON object and nothing else:
 {"angles": [{"question": "...", "why": "..."}]}"""
-
-
-def lessons(bundle: dict) -> list[str]:
-    """Return the lesson texts of the slot recall, in the order of its list; raise ValueError on content it cannot read.
-
-    The content is a JSON object with a list lessons of objects. Only the
-    field text of a lesson is read, and a lesson with no text gives none.
-    An empty slot, or a slot whose project artifact has no revision yet,
-    gives no lesson.
-    """
-    content = ((bundle.get("slots") or {}).get("recall") or {}).get("content")
-    if content is None:
-        return []
-    if not isinstance(content, str):
-        raise ValueError("slot recall: the content is not a text")
-    try:
-        value = json.loads(content)
-    except json.JSONDecodeError as e:
-        raise ValueError(f"slot recall: the content is not JSON: {e}") from None
-    if not isinstance(value, dict):
-        raise ValueError("slot recall: the content is not a JSON object")
-    if not isinstance(value.get("lessons"), list):
-        raise ValueError("slot recall: the content has no list lessons")
-    texts = []
-    for n, lesson in enumerate(value["lessons"], 1):
-        if not isinstance(lesson, dict):
-            raise ValueError(f"slot recall: lesson {n} is not a JSON object")
-        text = lesson.get("text")
-        if text is None:
-            continue
-        if not isinstance(text, str):
-            raise ValueError(f"slot recall: the field text of lesson {n} is not a string")
-        if text.strip():
-            texts.append(text.strip())
-    return texts
-
-
-def lessons_section(bundle: dict) -> str:
-    """Return the section of a role's prompt that holds the lesson texts, or an empty text when there is none."""
-    texts = lessons(bundle)
-    if not texts:
-        return ""
-    lines = "\n".join(f"- {text}" for text in texts)
-    return (
-        "\n\n<lessons>\nThese are lessons from feedback on earlier runs. "
-        "Check that a lesson fits this task before you use it.\n\n"
-        f"{lines}\n</lessons>"
-    )
 
 
 def scope(bundle: dict, today: str) -> str:
