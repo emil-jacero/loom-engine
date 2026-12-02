@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pick the cases of the CVE recall test, run a pass over a set of cases, and store the records of a teaching pass.
+"""Pick the cases of the CVE recall test, run a pass over a set of cases, store the records of a teaching pass, and count the corrected teaching cases.
 
 The cases come from the Red Hat security data (CC BY 4.0,
 https://access.redhat.com/security/data). A case file is one JSON list of
@@ -22,6 +22,7 @@ touches the web.
     python3 eval/cve.py run <label> --set teach --only <id>      # only the named cases
     python3 eval/cve.py run <label> --set test-1 --slot recall=<name>   # every run with that flag
     python3 eval/cve.py records <label>                          # store the feedback records of a teaching pass
+    python3 eval/cve.py corrected <first> <without> <with>       # count the corrected teaching cases
 
 The command freeze writes the two case files, eval/cve/teach.json and
 eval/cve/test-1.json. It downloads the list of CVEs of both windows and the
@@ -51,6 +52,16 @@ stores the records of each run with one loom feedback import. It refuses a
 pass over a test set before it writes any file: no run on a test case gets a
 record. The records of a run are stored once: a second call stores only the
 records that are new.
+
+The command corrected takes the labels of three passes over the set teach:
+the first pass, a later pass with no recall and a later pass with recall. A
+corrected case is a case whose run in the first pass gave another severity
+than Red Hat; a run with no answer is none. It prints the number of corrected
+cases, how many of them each later pass matches, and whether the first half
+of the done-when holds: it holds when the pass with recall matches more of
+them. It refuses a pass over another set, a slot on the first or the second
+pass, no slot on the third, and a pass with no result for a case of the set.
+It calls no model.
 
 Each run is a real model call and costs money: run a pass only with the
 owner's word.
@@ -411,8 +422,50 @@ def corrected_count(first, without, recall, cases):
     first, without and recall are the files of the first pass, of the later pass with no recall
     and of the later pass with recall. cases are the cases of the set teach. Raise ValueError,
     with no count, on a pass that the count cannot use (spec recall-test, design A8).
+
+    A corrected case is a case whose run in the first pass gave another severity than Red Hat. A
+    run with no answer is no corrected case, and in a later pass it is no match. The first half
+    of the done-when holds when the pass with recall matches more corrected cases than the pass
+    with no recall.
     """
-    raise NotImplementedError("S9: corrected_count")
+    for kept, place in ((first, "first"), (without, "second"), (recall, "third")):
+        label, name, slot = kept.get("label"), kept.get("set"), kept.get("slot") or None
+        if name != "teach":
+            raise ValueError(f"the {place} pass {label} runs the set {name}, not teach: "
+                             f"the count takes only passes over the set teach")
+        if place != "third" and slot:
+            raise ValueError(f"the {place} pass {label} runs with the slot {slot}: "
+                             f"the {place} pass must run with no slot")
+        if place == "third" and not slot:
+            raise ValueError(f"the third pass {label} runs with no slot: it must run with the slot of recall")
+        # A result with no run id is a case whose loom start failed: the pass is not done with it.
+        ran = {r["id"] for r in kept.get("results") or [] if r.get("run")}
+        if missing := [c for c in cases if c["id"] not in ran]:
+            raise ValueError(f"the {place} pass {label} holds no result for {plural(len(missing), 'case')} "
+                             f"of the set teach; go on with it first")
+    results = [{r["id"]: r for r in kept["results"]} for kept in (first, without, recall)]
+    corrected = []
+    for c in cases:
+        given = given_severity(results[0][c["id"]])
+        if given is not None and given != c["severity"]:
+            corrected.append(c)
+    without_matches, recall_matches = (
+        sum(1 for c in corrected if given_severity(by_id[c["id"]]) == c["severity"])
+        for by_id in results[1:])
+    count = len(corrected)
+    if recall_matches > without_matches:
+        half = "the first half of the done-when holds: recall gives the Red Hat severity on more corrected cases"
+    else:
+        half = ("the first half of the done-when does not hold: recall gives the Red Hat severity "
+                "on no more corrected cases than no recall")
+    lines = [
+        f"{plural(count, 'corrected case')}: the first pass {first.get('label')} gave another severity than Red Hat",
+        f"{without_matches} of {count} with no recall ({without.get('label')}) give the Red Hat severity",
+        f"{recall_matches} of {count} with recall ({recall.get('label')}, slot {recall.get('slot')}) "
+        f"give the Red Hat severity",
+        half,
+    ]
+    return "\n".join(lines) + "\n"
 
 
 def loom(home, args, cwd, log=None):
@@ -561,6 +614,21 @@ def store_records(args):
     print(f"pass {args.label}: records stored for {len(picked)} run(s), {len(stored)} run(s) stored already")
 
 
+def count_corrected(args):
+    """Print the count on the corrected teaching cases of three passes. It calls no model and starts no run."""
+    passes = []
+    for label in (args.first, args.without, args.recall):
+        check_label(label)
+        kept = HOME / "passes" / f"{label}.json"
+        if not kept.exists():
+            sys.exit(f"the pass {label} has no file {kept}; run the pass first")
+        passes.append(json.loads(kept.read_text()))
+    try:
+        print(corrected_count(*passes, set_cases("teach")), end="")
+    except ValueError as err:
+        sys.exit(str(err))
+
+
 def list_rows(get, window):
     """Return the rows of the Red Hat list of CVEs for window, page by page, with get(url) as the download.
 
@@ -671,11 +739,23 @@ def main():
                                               "feedback import for each run with records. A pass over a test set "
                                               "is refused. It calls no model.")
     records.add_argument("label", help="the name of the pass; its results are read from .loom/cve/passes/<label>.json")
+    corrected = commands.add_parser("corrected", help="count the corrected teaching cases that two later passes match",
+                                    description="Count the cases of the set teach whose run in the first pass gave "
+                                                "another severity than Red Hat, and how many of them the pass with "
+                                                "no recall and the pass with recall match. Print whether the first "
+                                                "half of the done-when holds. All three passes must be complete "
+                                                "passes over the set teach; only the third has a slot. It reads the "
+                                                "files of the passes in .loom/cve/passes/. It calls no model.")
+    corrected.add_argument("first", help="the label of the first teaching pass, made with no slot")
+    corrected.add_argument("without", help="the label of the later teaching pass with no recall, made with no slot")
+    corrected.add_argument("recall", help="the label of the later teaching pass with recall, made with a slot")
     args = parser.parse_args()
     if args.command == "run":
         run_pass(args)
     elif args.command == "records":
         store_records(args)
+    elif args.command == "corrected":
+        count_corrected(args)
     elif args.command == "freeze":
         web = Web()
         start = time.monotonic()
