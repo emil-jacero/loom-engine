@@ -141,6 +141,7 @@ These rules sit outside the rules sections, because they name files that a clone
 - Cross-repo decisions: a decision that binds Loom and another repo is not written into this repo. Name it to the owner as an open next step. Never open an entry in an enhancements repo or an issue in a `.github` repo.
 - An ADR is named `NNNN-<slug>.md`, with the next free four-digit number. It follows the form of the newest ADR in `docs/adr/` (agent default).
 - For a change, an ADR is written in explore, never in propose.
+- The rules of a milestone's test are one decision record with numbered points, in the form of the newest record. Its status line names which points are the owner's. The specs of the change that builds the test check the code against the record, so the record needs no part of its own for that (owner, 2026-12-02).
 
 ## Written standards
 
