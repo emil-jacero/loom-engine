@@ -745,5 +745,150 @@ class ASecondCallStoresOnlyTheNewRecords(unittest.TestCase):
         self.assertEqual(self.picked(kept, [MODERATE, IMPORTANT], {"run-1", "run-2"}), [])
 
 
+# The 100 teaching cases of the count. Red Hat rates each of them moderate.
+TEACH_100 = numbered_cases(100)
+RECALL = "recall=cve-lessons"
+
+
+def teaching_passes(first, without, recall, cases=TEACH_100):
+    """The files of the three passes of corrected teach-0 teach-1 teach-2.
+
+    Each argument gives, for each case in order, the severity of its run, None for no answer.
+    """
+    def kept(severities, slot, label):
+        return kept_pass("teach", slot, [run_result(c["id"], s, run=f"{label}-{c['id']}")
+                                         for c, s in zip(cases, severities)], label=label)
+    return (kept(first, None, "teach-0"), kept(without, None, "teach-1"), kept(recall, RECALL, "teach-2"))
+
+
+def later(matches, corrected=40, total=100):
+    """The severities of a later pass: the first matches of the corrected cases give the Red Hat
+    severity, the other corrected cases miss, and every case that was no corrected case matches."""
+    return ["moderate"] * matches + ["low"] * (corrected - matches) + ["moderate"] * (total - corrected)
+
+
+# The first pass of the scenarios: it missed on the first 40 cases and matched the other 60.
+MISSED_40 = ["low"] * 40 + ["moderate"] * 60
+
+
+class TheCountOnTheTeachingCases(unittest.TestCase):
+    """The count on the teaching cases shows whether a correction changed the next answer."""
+
+    def test_the_count_names_the_corrected_cases_and_both_matches(self):
+        text = cve.corrected_count(*teaching_passes(MISSED_40, later(6), later(19)), TEACH_100)
+        self.assertRegex(text, r"\b40 corrected cases\b")
+        self.assertRegex(text, r"\b6 of 40 with no recall\b")
+        self.assertRegex(text, r"\b19 of 40 with recall\b")
+
+    def test_a_case_that_matched_in_the_first_pass_is_no_corrected_case(self):
+        # Every one of the 60 cases that the first pass matched matches in both later passes too.
+        # None of them counts: the matches are counted over the 40 corrected cases only.
+        text = cve.corrected_count(*teaching_passes(MISSED_40, later(0), later(40)), TEACH_100)
+        self.assertRegex(text, r"\b0 of 40 with no recall\b")
+        self.assertRegex(text, r"\b40 of 40 with recall\b")
+
+    def test_a_run_with_no_answer_is_no_corrected_case(self):
+        # The first pass missed on the first 40 cases. It gave no answer on the next 10: five
+        # gave no severity, and five were not delivered. Both later passes match all 100 cases.
+        cases = TEACH_100
+        first = kept_pass("teach", None, [
+            run_result(c["id"], "low" if n < 40 else None if n < 45 else "moderate",
+                       status="failed" if 45 <= n < 50 else "delivered", run=f"teach-0-{n}")
+            for n, c in enumerate(cases)], label="teach-0")
+        _, without, recall = teaching_passes(MISSED_40, ["moderate"] * 100, ["moderate"] * 100)
+        text = cve.corrected_count(first, without, recall, cases)
+        self.assertRegex(text, r"\b40 corrected cases\b")
+        self.assertRegex(text, r"\b40 of 40 with no recall\b")
+        self.assertRegex(text, r"\b40 of 40 with recall\b")
+
+    def test_a_run_with_no_answer_in_a_later_pass_is_no_match(self):
+        # The pass with recall gives no answer on 3 of the corrected cases that it would match.
+        first, without, recall = teaching_passes(MISSED_40, later(6), later(19))
+        for r in recall["results"][:3]:
+            r["severity"] = None
+        text = cve.corrected_count(first, without, recall, TEACH_100)
+        self.assertRegex(text, r"\b16 of 40 with recall\b")
+
+
+HOLDS = r"first half of the done-when holds"
+DOES_NOT_HOLD = r"first half of the done-when does not hold"
+
+
+class TheFirstHalfOfTheDoneWhen(unittest.TestCase):
+    """The first half of the done-when holds when recall matches more corrected cases."""
+
+    def test_more_matches_with_recall_hold(self):
+        text = cve.corrected_count(*teaching_passes(MISSED_40, later(6), later(19)), TEACH_100)
+        self.assertRegex(text, HOLDS)
+        self.assertNotRegex(text, DOES_NOT_HOLD)
+
+    def test_equal_counts_do_not_hold(self):
+        text = cve.corrected_count(*teaching_passes(MISSED_40, later(8), later(8)), TEACH_100)
+        self.assertRegex(text, DOES_NOT_HOLD)
+        self.assertNotRegex(text, HOLDS)
+
+    def test_fewer_matches_with_recall_do_not_hold(self):
+        text = cve.corrected_count(*teaching_passes(MISSED_40, later(19), later(6)), TEACH_100)
+        self.assertRegex(text, DOES_NOT_HOLD)
+        self.assertNotRegex(text, HOLDS)
+
+
+class TheCountRefusesAPassThatItCannotUse(unittest.TestCase):
+    """The count on the teaching cases refuses a pass that it cannot use."""
+
+    def passes(self):
+        return list(teaching_passes(MISSED_40, later(6), later(19)))
+
+    def test_a_test_pass_is_refused(self):
+        for place in range(3):
+            with self.subTest(place=place):
+                passes = self.passes()
+                passes[place] = dict(passes[place], set="test-1", label="test-0")
+                with self.assertRaises(ValueError) as caught:
+                    cve.corrected_count(*passes, TEACH_100)
+                self.assertRegex(str(caught.exception), r"\btest-0\b")
+                self.assertRegex(str(caught.exception), r"\btest-1\b")
+
+    def test_a_pass_with_recall_in_the_place_of_the_pass_with_none_is_refused(self):
+        passes = self.passes()
+        passes[1] = dict(passes[1], slot=RECALL)
+        with self.assertRaises(ValueError) as caught:
+            cve.corrected_count(*passes, TEACH_100)
+        self.assertRegex(str(caught.exception), r"\bteach-1\b")
+        self.assertIn(RECALL, str(caught.exception))
+
+    def test_a_first_pass_with_a_slot_is_refused(self):
+        passes = self.passes()
+        passes[0] = dict(passes[0], slot=RECALL)
+        with self.assertRaises(ValueError) as caught:
+            cve.corrected_count(*passes, TEACH_100)
+        self.assertRegex(str(caught.exception), r"\bteach-0\b")
+        self.assertIn(RECALL, str(caught.exception))
+
+    def test_a_third_pass_with_no_slot_is_refused(self):
+        passes = self.passes()
+        passes[2] = dict(passes[2], slot=None)
+        with self.assertRaises(ValueError) as caught:
+            cve.corrected_count(*passes, TEACH_100)
+        self.assertRegex(str(caught.exception), r"\bteach-2\b")
+        self.assertIn("no slot", str(caught.exception))
+
+    def test_a_pass_that_is_not_complete_is_refused(self):
+        passes = self.passes()
+        passes[2] = dict(passes[2], results=passes[2]["results"][:60])
+        with self.assertRaises(ValueError) as caught:
+            cve.corrected_count(*passes, TEACH_100)
+        self.assertRegex(str(caught.exception), r"\bteach-2\b")
+        self.assertRegex(str(caught.exception), r"\b40 cases\b")
+
+    def test_a_first_pass_that_is_not_complete_is_refused(self):
+        passes = self.passes()
+        passes[0] = dict(passes[0], results=passes[0]["results"][25:])
+        with self.assertRaises(ValueError) as caught:
+            cve.corrected_count(*passes, TEACH_100)
+        self.assertRegex(str(caught.exception), r"\bteach-0\b")
+        self.assertRegex(str(caught.exception), r"\b25 cases\b")
+
+
 if __name__ == "__main__":
     unittest.main()

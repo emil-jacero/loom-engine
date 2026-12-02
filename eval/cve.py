@@ -405,6 +405,16 @@ def runs_to_store(kept, cases, stored):
     return picked
 
 
+def corrected_count(first, without, recall, cases):
+    """Return the text that the command corrected prints for three passes over the set teach.
+
+    first, without and recall are the files of the first pass, of the later pass with no recall
+    and of the later pass with recall. cases are the cases of the set teach. Raise ValueError,
+    with no count, on a pass that the count cannot use (spec recall-test, design A8).
+    """
+    raise NotImplementedError("S9: corrected_count")
+
+
 def loom(home, args, cwd, log=None):
     """Run the loom binary of home on the store in home. Return (exit code, output)."""
     env = dict(os.environ, LOOM_HOME=str(home), LOOM_MODULES=str(REPO / "modules"))
