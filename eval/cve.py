@@ -341,6 +341,20 @@ def score(results, cases):
     return "\n".join(lines) + "\n"
 
 
+def run_records(result, case):
+    """Return the feedback records of the run of result on the teaching case: a list for one loom feedback import."""
+    raise NotImplementedError("run_records")
+
+
+def runs_to_store(kept, cases, stored):
+    """Return the runs of the pass kept whose records a records call stores now, as pairs (result, records).
+
+    stored holds the ids of the runs whose records an earlier call stored. Raise ValueError that
+    names the set when kept is a pass over a test set.
+    """
+    raise NotImplementedError("runs_to_store")
+
+
 def loom(home, args, cwd, log=None):
     """Run the loom binary of home on the store in home. Return (exit code, output)."""
     env = dict(os.environ, LOOM_HOME=str(home), LOOM_MODULES=str(REPO / "modules"))

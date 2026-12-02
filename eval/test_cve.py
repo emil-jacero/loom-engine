@@ -594,5 +594,156 @@ class TheScore(unittest.TestCase):
         self.assertRegex(text, r"\b1 run rated higher than Red Hat")
 
 
+# The shared file of records: the expected records of a miss (spec cve-scoring). Slice S8 imports it in a kernel test.
+SHARED_RECORDS = pathlib.Path(__file__).resolve().parent.parent / "cmd" / "loom" / "testdata" / "cve-records.json"
+
+# A teaching case that Red Hat rates important. Its statement is the reason of the shared file.
+IMPORTANT = teaching_case(
+    "CVE-2026-2805", "libxml2",
+    title="libxml2: heap overflow in the parser",
+    text="A heap overflow was found in the parser of libxml2.",
+    severity="important",
+    statement="A remote attacker who sends a crafted document can run code as the user of the parser.",
+)
+MODERATE = teaching_case("CVE-2026-2806", "zlib", severity="moderate",
+                         statement="The flaw needs a local user, and it only stops the process.")
+
+# The accept of a match, as the spec states it: on rating.json, author kind person, no value and no reason.
+ACCEPT = {"target": {"artifact": "rating.json"}, "kind": "accept", "author": {"kind": "person"}}
+
+
+class TheRecordsOfATeachingPass(unittest.TestCase):
+    """The feedback records of a teaching pass come from the Red Hat records."""
+
+    def test_a_match_gives_an_accept(self):
+        records = cve.run_records(run_result("CVE-2026-2806", "moderate"), MODERATE)
+        self.assertEqual(records, [ACCEPT])
+
+    def test_the_accept_holds_no_value_and_no_reason(self):
+        records = cve.run_records(run_result("CVE-2026-2806", "moderate"), MODERATE)
+        self.assertEqual(len(records), 1)
+        self.assertNotIn("value", records[0])
+        self.assertNotIn("reason", records[0])
+
+    def test_a_miss_gives_the_records_of_the_shared_file(self):
+        records = cve.run_records(run_result("CVE-2026-2805", "moderate"), IMPORTANT)
+        with open(SHARED_RECORDS, encoding="utf-8") as f:
+            shared = json.load(f)
+        self.assertEqual(records, shared["records"])
+
+    def test_a_miss_gives_a_correction_of_the_severity_with_the_statement(self):
+        # What the spec says the shared file holds: one correction of the field severity of the
+        # item rating to important, with the statement as its reason and the author kind person.
+        records = cve.run_records(run_result("CVE-2026-2805", "moderate"), IMPORTANT)
+        self.assertEqual(records, [{
+            "target": {"artifact": "rating.json", "selector": {"item": "rating", "field": "severity"}},
+            "kind": "correction",
+            "value": "important",
+            "reason": "A remote attacker who sends a crafted document can run code as the user of the parser.",
+            "author": {"kind": "person"},
+        }])
+
+    def test_a_miss_that_rated_higher_gives_the_red_hat_severity(self):
+        records = cve.run_records(run_result("CVE-2026-2806", "critical"), MODERATE)
+        self.assertEqual(records, [{
+            "target": {"artifact": "rating.json", "selector": {"item": "rating", "field": "severity"}},
+            "kind": "correction",
+            "value": "moderate",
+            "reason": "The flaw needs a local user, and it only stops the process.",
+            "author": {"kind": "person"},
+        }])
+
+
+class ARunWithNoAnswer(unittest.TestCase):
+    """A run with no answer gets no record."""
+
+    def test_a_run_with_no_answer_gives_no_record(self):
+        cases = {
+            "no severity": run_result("CVE-2026-2805", None),
+            "not delivered": run_result("CVE-2026-2805", "moderate", status="failed"),
+            "a severity outside the four": run_result("CVE-2026-2805", "severe"),
+        }
+        for name, r in cases.items():
+            with self.subTest(name):
+                self.assertEqual(cve.run_records(r, IMPORTANT), [])
+
+    def test_no_import_is_planned_for_a_run_with_no_answer(self):
+        cases = [MODERATE, IMPORTANT]
+        kept = kept_pass("teach", None, [run_result("CVE-2026-2806", "moderate", run="run-1"),
+                                         run_result("CVE-2026-2805", None, run="run-2")])
+        picked = cve.runs_to_store(kept, cases, set())
+        self.assertEqual([(r["run"], records) for r, records in picked], [("run-1", [ACCEPT])])
+
+
+class NoRecordForATestCase(unittest.TestCase):
+    """No run on a test case gets a feedback record."""
+
+    def test_the_records_of_a_test_pass_are_refused(self):
+        tests = [case("CVE-2026-3001", "zlib", severity="important"), case("CVE-2026-3002", "xz", severity="low")]
+        kept = kept_pass("test-1", None, [run_result("CVE-2026-3001", "moderate", run="run-1"),
+                                          run_result("CVE-2026-3002", "low", run="run-2")], label="test-0")
+        with self.assertRaisesRegex(ValueError, r"\btest-1\b"):
+            cve.runs_to_store(kept, tests, set())
+
+    def test_a_test_pass_with_a_slot_is_refused_too(self):
+        tests = [case("CVE-2026-3001", "zlib", severity="important")]
+        kept = kept_pass("test-1", "recall=cve-lessons", [run_result("CVE-2026-3001", "important", run="run-1")],
+                         label="test-1")
+        with self.assertRaisesRegex(ValueError, r"\btest-1\b"):
+            cve.runs_to_store(kept, tests, set())
+
+    def test_a_teaching_pass_is_not_refused(self):
+        kept = kept_pass("teach", None, [run_result("CVE-2026-2806", "moderate", run="run-1")])
+        picked = cve.runs_to_store(kept, [MODERATE], set())
+        self.assertEqual([r["run"] for r, _ in picked], ["run-1"])
+
+
+class ASecondCallStoresOnlyTheNewRecords(unittest.TestCase):
+    """A second call stores only the records that are new."""
+
+    def picked(self, kept, cases, stored):
+        """Return the id of each run that the script picks."""
+        return [r["run"] for r, _ in cve.runs_to_store(kept, cases, stored)]
+
+    def test_a_first_call_picks_every_run_with_records(self):
+        kept = kept_pass("teach", None, [run_result("CVE-2026-2806", "moderate", run="run-1"),
+                                         run_result("CVE-2026-2805", "moderate", run="run-2")])
+        self.assertEqual(self.picked(kept, [MODERATE, IMPORTANT], set()), ["run-1", "run-2"])
+
+    def test_a_run_that_is_stored_is_left_out(self):
+        other = teaching_case("CVE-2026-2807", "tar", severity="low")
+        kept = kept_pass("teach", None, [run_result("CVE-2026-2806", "moderate", run="run-1"),
+                                         run_result("CVE-2026-2805", "moderate", run="run-2"),
+                                         run_result("CVE-2026-2807", "low", run="run-3")])
+        self.assertEqual(self.picked(kept, [MODERATE, IMPORTANT, other], {"run-1"}), ["run-2", "run-3"])
+
+    def test_the_picked_runs_carry_their_records(self):
+        kept = kept_pass("teach", None, [run_result("CVE-2026-2806", "moderate", run="run-1"),
+                                         run_result("CVE-2026-2805", "moderate", run="run-2")])
+        picked = cve.runs_to_store(kept, [MODERATE, IMPORTANT], {"run-1"})
+        with open(SHARED_RECORDS, encoding="utf-8") as f:
+            shared = json.load(f)
+        self.assertEqual([(r["run"], records) for r, records in picked], [("run-2", shared["records"])])
+
+    def test_a_pass_that_went_on_since_is_stored(self):
+        # An earlier call stored the first 40 runs. The pass got 60 more results since; every
+        # fifth of them gave no answer, so 48 of the 60 have records.
+        cases = numbered_cases(100)
+        results = []
+        for n, c in enumerate(cases):
+            severity = None if n >= 40 and n % 5 == 0 else "moderate"
+            results.append(run_result(c["id"], severity, run=f"run-{n}"))
+        kept = kept_pass("teach", None, results)
+        stored = {f"run-{n}" for n in range(40)}
+        expected = [f"run-{n}" for n in range(40, 100) if n % 5 != 0]
+        self.assertEqual(len(expected), 48)
+        self.assertEqual(self.picked(kept, cases, stored), expected)
+
+    def test_a_pass_whose_runs_are_all_stored_picks_nothing(self):
+        kept = kept_pass("teach", None, [run_result("CVE-2026-2806", "moderate", run="run-1"),
+                                         run_result("CVE-2026-2805", "moderate", run="run-2")])
+        self.assertEqual(self.picked(kept, [MODERATE, IMPORTANT], {"run-1", "run-2"}), [])
+
+
 if __name__ == "__main__":
     unittest.main()
