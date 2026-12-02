@@ -4,12 +4,14 @@ No test touches the web: the pick gets canned rows of the Red Hat list and a
 stand-in for the download of a record.
 """
 
+import argparse
 import hashlib
 import json
 import pathlib
 import re
 import tempfile
 import unittest
+from unittest import mock
 
 import cve
 
@@ -230,13 +232,27 @@ def teaching_case(id="CVE-2026-1001", component="libfoo", **extra):
 
 
 class TheReader(unittest.TestCase):
-    def read(self, cases, teaching=False):
-        """Write cases as a case file in a folder of its own and read it."""
+    def write(self, cases, teaching=False):
+        """Write cases as a case file in a folder of its own and return its path."""
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         path = pathlib.Path(folder.name) / ("teach.json" if teaching else "test-1.json")
         path.write_text(json.dumps(cases))
-        return cve.read_cases(path, teaching=teaching)
+        return path
+
+    def read(self, cases, teaching=False):
+        """Write cases as a case file in a folder of its own and read it."""
+        return cve.read_cases(self.write(cases, teaching), teaching=teaching)
+
+    def refusal(self, cases, teaching=False):
+        """Read cases as a case file, which must fail. Return the error with the path of the file taken out.
+
+        The folder of the file has a random name, so a check of a word of the error leaves it out.
+        """
+        path = self.write(cases, teaching)
+        with self.assertRaises(ValueError) as caught:
+            cve.read_cases(path, teaching=teaching)
+        return str(caught.exception).replace(str(path), "")
 
     def test_a_file_that_it_can_use_is_read(self):
         cases = [case("CVE-2026-1001", "zlib"), case("CVE-2026-1002", "zlib"), case("CVE-2026-1003", "xz")]
@@ -284,6 +300,64 @@ class TheReader(unittest.TestCase):
         cases = [case("CVE-2026-1001", "zlib"), case("CVE-2026-1002", "xz", text="")]
         with self.assertRaisesRegex(ValueError, "CVE-2026-1002"):
             self.read(cases)
+
+    def test_a_file_that_is_no_list_is_refused(self):
+        # Each file holds one JSON object and no list. The empty object holds nothing that a
+        # check of a case can refuse, so only the check of the form of the file refuses it.
+        objects = {
+            "an empty object": {},
+            "one case": case("CVE-2026-1234", "zlib"),
+            "a list inside an object": {"cases": [case("CVE-2026-1234", "zlib")]},
+        }
+        for name, value in objects.items():
+            with self.subTest(name):
+                path = self.write(value)
+                with self.assertRaises(ValueError) as caught:
+                    cve.read_cases(path, teaching=False)
+                self.assertIn(str(path), str(caught.exception))
+
+    def test_a_case_with_no_id_is_refused(self):
+        bare = case("CVE-2026-1003", "tar")
+        del bare["id"]
+        cases = [case("CVE-2026-1001", "zlib"), case("CVE-2026-1002", "xz"), bare]
+        self.assertRegex(self.refusal(cases), r"\bcase 3\b")
+
+    def test_a_case_with_no_public_date_is_refused(self):
+        bare = case("CVE-2026-1234", "xz")
+        del bare["public"]
+        error = self.refusal([case("CVE-2026-1001", "zlib"), bare])
+        self.assertIn("CVE-2026-1234", error)
+        self.assertRegex(error, r"\bpublic\b")
+
+    def test_a_case_with_another_missing_field_is_refused(self):
+        for field in ("title", "text", "severity", "component"):
+            with self.subTest(field):
+                bare = case("CVE-2026-1234", "xz")
+                del bare[field]
+                error = self.refusal([case("CVE-2026-1001", "zlib"), bare])
+                self.assertIn("CVE-2026-1234", error)
+                self.assertRegex(error, rf"\b{field}\b")
+
+    def test_a_field_that_is_no_text_is_refused(self):
+        for field in ("title", "text", "severity", "public", "component"):
+            with self.subTest(field):
+                number = case("CVE-2026-1234", "xz")
+                number[field] = 20260820
+                error = self.refusal([case("CVE-2026-1001", "zlib"), number])
+                self.assertIn("CVE-2026-1234", error)
+                self.assertRegex(error, rf"\b{field}\b")
+
+    def test_an_empty_component_is_refused(self):
+        empty = case("CVE-2026-1234", "xz")
+        empty["component"] = ""
+        error = self.refusal([case("CVE-2026-1001", "zlib"), empty])
+        self.assertIn("CVE-2026-1234", error)
+        self.assertRegex(error, r"\bcomponent\b")
+
+    def test_a_test_case_with_a_statement_is_refused(self):
+        cases = [case("CVE-2026-1001", "zlib"),
+                 case("CVE-2026-1234", "xz", statement="Red Hat rates this as moderate.")]
+        self.assertIn("CVE-2026-1234", self.refusal(cases))
 
 
 class TheFreeze(unittest.TestCase):
@@ -696,6 +770,58 @@ class NoRecordForATestCase(unittest.TestCase):
         kept = kept_pass("teach", None, [run_result("CVE-2026-2806", "moderate", run="run-1")])
         picked = cve.runs_to_store(kept, [MODERATE], set())
         self.assertEqual([r["run"] for r, _ in picked], ["run-1"])
+
+
+class NoRecordForAResultOutsideTheSet(unittest.TestCase):
+    """No record is written for a result outside the set."""
+
+    def setUp(self):
+        """Make a store of its own for the command records, with a pass over the set teach in it.
+
+        The file of the pass holds a result for a case of the set, which gives an accept, and a
+        result for CVE-2026-99999. The store holds a file in the place of the loom binary, so the
+        result outside the set is all that stops the command. The command reads the store of
+        cve.HOME, so the test points it at the new folder. A stand-in takes the place of cve.loom
+        and keeps each call: no test starts loom.
+        """
+        teach = cve.set_cases("teach")
+        # Precondition of the test data: the set teach does not hold CVE-2026-99999.
+        self.assertNotIn("CVE-2026-99999", ids(teach))
+        kept = kept_pass("teach", None, [run_result(teach[0]["id"], teach[0]["severity"], run="run-1"),
+                                         run_result("CVE-2026-99999", "moderate", run="run-2")])
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.home = pathlib.Path(folder.name)
+        (self.home / "passes").mkdir()
+        (self.home / "passes" / "teach-0.json").write_text(json.dumps(kept))
+        (self.home / "loom").write_text("")
+        self.calls = []
+
+        def loom(home, args, cwd, log=None):
+            self.calls.append(args)
+            return 0, "feedback-1"
+
+        for name, value in (("HOME", self.home), ("loom", loom)):
+            patch = mock.patch.object(cve, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def files(self):
+        """Every file and folder of the store, with the text of each file."""
+        return {str(p.relative_to(self.home)): p.read_text() if p.is_file() else None
+                for p in sorted(self.home.rglob("*"))}
+
+    def test_a_result_outside_the_set_is_refused(self):
+        with self.assertRaises(SystemExit) as stopped:
+            cve.store_records(argparse.Namespace(label="teach-0"))
+        self.assertIn("CVE-2026-99999", str(stopped.exception.code))
+
+    def test_a_result_outside_the_set_stores_no_record(self):
+        before = self.files()
+        with self.assertRaises(SystemExit):
+            cve.store_records(argparse.Namespace(label="teach-0"))
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.files(), before)
 
 
 class ASecondCallStoresOnlyTheNewRecords(unittest.TestCase):
