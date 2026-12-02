@@ -20,7 +20,7 @@
 
 ## 4. Migrated `workflows/stub/`, `scripts/check.sh`, and Milestone 3 docs
 
-- [ ] 4.1 Write Go integration tests (`-tags integration`) in `cmd/loom/stub_manifest_integration_test.go` covering all scenarios of `The stub workflow runs as a manifest folder across three step modules`.
-- [ ] 4.2 Create `workflows/stub/workflow.json` and the three standalone Dagger step modules `workflows/stub/modules/scope`, `workflows/stub/modules/research`, and `workflows/stub/modules/write` (each exposing `run` and returning canned envelopes matching `modules/stub`, with `scope` echoing any `bundle.config` in test output), add their scopes to `dagger.toml`, and run `dagger generate -y` to generate their SDK and client files.
-- [ ] 4.3 Wire `loom check` over every workflow folder under `workflows/` into `scripts/check.sh`, and update `docs/roadmap.md`, `docs/design.md`, `GLOSSARY.md` (adding `Agent`), `AGENTS.md`, `README.md`, and `docs/commits.md` for Milestone 3 and the new workflow manifest contract.
-- [ ] 4.4 Run `sh scripts/check.sh` and `sh scripts/test.sh` and verify every check, unit test, and integration test (both `workflows/stub/` and existing legacy workflows) passes.
+- [x] 4.1 Write Go integration tests (`-tags integration`) in `cmd/loom/stub_manifest_integration_test.go` covering all scenarios of `The stub workflow runs as a manifest folder across three step modules`.
+- [x] 4.2 Create `workflows/stub/workflow.json` and the three standalone Dagger step modules `workflows/stub/modules/scope`, `workflows/stub/modules/research`, and `workflows/stub/modules/write` (each exposing `run` and returning canned envelopes matching `modules/stub`, with `scope` echoing any `bundle.config` in test output), add their scopes to `dagger.toml`, and run `dagger generate -y` to generate their SDK and client files.
+- [x] 4.3 Wire `loom check` over every workflow folder under `workflows/` into `scripts/check.sh`, and update `docs/roadmap.md`, `docs/design.md`, `GLOSSARY.md` (adding `Agent`), `AGENTS.md`, `README.md`, and `docs/commits.md` for Milestone 3 and the new workflow manifest contract.
+- [x] 4.4 Run `sh scripts/check.sh` and `sh scripts/test.sh` and verify every check, unit test, and integration test (both `workflows/stub/` and existing legacy workflows) passes.

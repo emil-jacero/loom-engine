@@ -1,12 +1,13 @@
 # loom-engine
 
-The Loom kernel and its workflow modules. Start with `docs/README.md`.
+The Loom kernel, its workflow folders, and its Dagger modules. Start with `docs/README.md`.
 
 ## Build and run
 
 ```
 go build -o loom ./cmd/loom
-./loom start stub "Why is the sky blue?"   # prints the run's id
+./loom check stub                           # validates workflows/stub/workflow.json
+./loom start stub "Why is the sky blue?"    # prints the run's id
 ./loom serve --drain                        # runs until nothing is ready
 ./loom status <run>                         # shows the plan and the gate's answers
 ./loom answer <run> approve
@@ -14,9 +15,19 @@ go build -o loom ./cmd/loom
 ./loom status <run>                         # shows where the report is
 ```
 
-The store and the artifacts are in `.loom/` (`LOOM_HOME`). `modules/stub` is the workflow with canned steps. It calls no model.
+The store and the artifacts are in `.loom/` (`LOOM_HOME`). `workflows/stub/` is the workflow manifest with canned steps split across three standalone Dagger modules (`scope`, `research`, `write`). It calls no model. Legacy `modules/stub` remains until the remaining workflows move to manifests.
 
 `modules/research` is the real workflow, started with `./loom start research "<question>"`. Its `scope` step calls a model. `research` and `write` are still canned (MVP step 4).
+
+## Workflow manifests
+
+A workflow is a folder containing `workflow.json` and optional local step modules (ADR 0018, ADR 0019). `loom check <workflow>` and `loom start <workflow>` resolve `<workflow>` as a folder path or as a short name under `LOOM_WORKFLOWS` (default `workflows`).
+
+- `workflow.json` declares `"schema": "loom.workflow/v1"`, `"name"`, `"entry"`, and a `"steps"` map. Each step maps outcomes or gate answers in `"on"` to another step id, `"deliver"`, or `"abandon"`.
+- The kernel validates every manifest in-process against the embedded CUE schema (`internal/kernel/schema/workflow.cue`), then checks the graph (`entry` exists, all targets exist, all steps are reachable from `entry`, and every cycle has a step with `max_visits > 0`).
+- Each `agent` step names `"module"` (a local path relative to the workflow folder containing `dagger-module.toml`, or a pinned remote Git reference with `@ref`) and runs the fixed entry function `run`. An optional `"config"` JSON object on a step passes unchanged into `bundle.config`.
+- `loom check <workflow>` runs schema, graph, and module reference checks with no store write and no Dagger call. `sh scripts/check.sh` runs it over every folder under `workflows/`.
+- `loom start` pins every referenced module upfront, stores the combined digest in `module_digest`, and records per-step resolved refs and digests in `loom.run.start`. `loom serve` passes `--allow-llm` only for remote Git `agent` modules, never for local modules or `annotate` pages.
 
 ## The shared package of the roles
 
@@ -242,4 +253,4 @@ The page listens on a random port on every network interface, not only on the lo
 
 ## Dagger
 
-The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. After a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, in `modules/choice`, in `modules/cve` or in `modules/recall`. Each of the four binds its own functions as tools, and a module's client for itself is one generation behind.
+The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. Both shared modules under `modules/` and workflow step modules under `workflows/<name>/modules/<step>/` are scopes in `dagger.toml`. After a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, in `modules/choice`, in `modules/cve` or in `modules/recall`. Each of the four binds its own functions as tools, and a module's client for itself is one generation behind.

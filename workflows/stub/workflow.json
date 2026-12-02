@@ -1,0 +1,73 @@
+{
+  "schema": "loom.workflow/v1",
+  "name": "deep-research",
+  "entry": "scope",
+  "steps": {
+    "scope": {
+      "kind": "agent",
+      "module": "./modules/scope",
+      "max_visits": 3,
+      "on": {
+        "done": "plan"
+      }
+    },
+    "plan": {
+      "kind": "gate",
+      "answers": ["approve", "revise"],
+      "methods": [
+        {"kind": "command"},
+        {
+          "kind": "annotate",
+          "module": "../../modules/plannotator",
+          "inputs": ["plan.md"],
+          "results": {
+            "approve": "approve",
+            "feedback": "revise"
+          }
+        }
+      ],
+      "on": {
+        "approve": "research",
+        "revise": "scope"
+      }
+    },
+    "research": {
+      "kind": "agent",
+      "module": "./modules/research",
+      "on": {
+        "done": "write"
+      }
+    },
+    "write": {
+      "kind": "agent",
+      "module": "./modules/write",
+      "on": {
+        "done": "deliver"
+      }
+    }
+  },
+  "feedback": {
+    "scopes": {
+      "sources": "Which sources the report uses, and how it cites them.",
+      "style": "How the report is written and laid out.",
+      "coverage": "Which parts of the question the report answers, and which it misses."
+    },
+    "artifacts": {
+      "report.md": {
+        "ratings": {
+          "overall": {"scale": [1, 5], "pass": 4},
+          "useful": "thumbs"
+        },
+        "methods": [
+          {"kind": "command"},
+          {"kind": "annotate", "module": "../../modules/plannotator"}
+        ]
+      }
+    }
+  },
+  "slots": {
+    "recall": {
+      "description": "The lessons of earlier runs, as the deep-research workflow reads them. The stub makes no use of the content."
+    }
+  }
+}

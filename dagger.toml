@@ -40,3 +40,15 @@ clients = ["./modules/snapshot", "./modules/recall"]
 is-module = true
 name = "cve"
 clients = ["./modules/cve"]
+
+[sdks.python.scopes."workflows/stub/modules/scope"]
+is-module = true
+name = "stub-scope"
+
+[sdks.python.scopes."workflows/stub/modules/research"]
+is-module = true
+name = "stub-research"
+
+[sdks.python.scopes."workflows/stub/modules/write"]
+is-module = true
+name = "stub-write"

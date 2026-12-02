@@ -1,6 +1,6 @@
 # loom-engine
 
-The Loom kernel, a Go program, and its workflow modules, which are Dagger modules in Python. Start with `README.md` and `docs/README.md`.
+The Loom kernel, a Go program, its workflow folders under `workflows/`, and its Dagger modules in Python. Start with `README.md` and `docs/README.md`.
 
 ## How work is done here
 
@@ -31,7 +31,7 @@ Start every Claude Code session for Loom work in `loom-engine`, not at the works
 - Loom has no check scripts: `openspec/config.yaml` names no `Slice check:` and no `Test check:`. The build and verify run the gate, the red check and the test lock by hand, as the `CHECKS.md` of `idea-to-code:slice-build` says (agent default).
 - Verify takes the plugin's rule for findings: each CRITICAL and WARNING issue of OpenSpec's comparison is a finding, and a suggestion that cites no written rule is a lead (agent default, 2026-11-25). Loom's old rule, that every issue and every check marked not verified is a finding, is dropped: OpenSpec marks design adherence not verified for every small change with no design.
 - Loom has no text hook. The `## Text rules` section below, loaded at session start through `CLAUDE.md`, carries the text rules.
-- A prototype check is a Go `main` package, a Python script or a shell script. Loom has no CUE and no UI. A Go check in a change's `evidence/` folder carries its own `go.mod`, so that `go build ./...`, `go vet ./...` and `go test ./...` never load it.
+- A prototype check is a Go `main` package, a Python script or a shell script. Loom has no UI. A Go check in a change's `evidence/` folder carries its own `go.mod`, so that `go build ./...`, `go vet ./...` and `go test ./...` never load it.
 
 ## The blind evaluation
 
@@ -42,12 +42,12 @@ MVP step 4 judged Loom's reports blind (`eval/judging.md`). The owner said on 20
 
 ## Model runs cost money
 
-Never start a real model run, a `loom` run or a run of the research workflow without the owner's word. Never run the eval scripts (`eval/loom_arm.py`, `eval/baseline.py`, `eval/blind.py`, `eval/factcheck.py`, `eval/choice.py`, `eval/cve.py`) without it either. The command `freeze` of `eval/cve.py` calls no model, but it downloads the Red Hat security data and writes the frozen case files, so it needs the owner's word too. A feedback loop, a prototype check or a red check uses `modules/stub`, or the stand-in key of the integration tests.
+Never start a real model run, a `loom` run or a run of the research workflow without the owner's word. Never run the eval scripts (`eval/loom_arm.py`, `eval/baseline.py`, `eval/blind.py`, `eval/factcheck.py`, `eval/choice.py`, `eval/cve.py`) without it either. The command `freeze` of `eval/cve.py` calls no model, but it downloads the Red Hat security data and writes the frozen case files, so it needs the owner's word too. A feedback loop, a prototype check or a red check uses `workflows/stub` (or legacy `modules/stub`), or the stand-in key of the integration tests.
 
 ## Tests and checks
 
 - **Test command:** `sh scripts/test.sh`, named after `Tests:` in `openspec/config.yaml`. It runs the Go unit tests, the Python unit tests and the Go integration tests. It needs a running Dagger engine and takes about 25 seconds. The integration tests give the model a stand-in key, so they call no model. The end-to-end scripts in `test/` are not part of it.
-- **Check command:** `sh scripts/check.sh`, named after `Checks before a commit:` in `openspec/config.yaml`. It runs the OpenSpec pin check, the OpenSpec config check, the generated-skills check and `go vet ./...`, and stops at the first failure. It runs no test. The `idea-to-code:commit` skill runs it before every commit that is not a tests commit, and a failure stops that commit. The code commit runs the test command as well.
+- **Check command:** `sh scripts/check.sh`, named after `Checks before a commit:` in `openspec/config.yaml`. It runs the OpenSpec pin check, the OpenSpec config check, the generated-skills check, `go vet ./...` and `loom check` over every workflow folder under `workflows/`, and stops at the first failure. It runs no test. The `idea-to-code:commit` skill runs it before every commit that is not a tests commit, and a failure stops that commit. The code commit runs the test command as well.
 - **Test files:** the patterns after `Test files:` in `openspec/config.yaml`. The test lock of the build and of verify uses them. A compile-only stub is not a test file.
 - **Generated Dagger code:** after a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, in `modules/choice`, in `modules/cve` or in `modules/recall`, because a module's client for itself is one generation behind (`README.md`). The generated code goes into the same commit as the source change.
 - **One test on its own.** The test command takes no arguments and stops at the first failing tier, so it cannot show each new test's result. For the red check, run each new test on its own: `go test ./<pkg> -run <Name>`, `go test -tags integration ./<pkg> -run <Name>`, or `python3 -m unittest <module>.<Class>.<test>` from the suite's folder (`modules/research/tests`, `modules/tools/tests`, `modules/choice/tests`, `modules/cve/tests`, `modules/role/tests`, `modules/snapshot/tests`, `modules/recall/tests` or `eval`). Add `-v` to a Go run to see a test that passes.
@@ -121,10 +121,10 @@ These rules sit outside the rules sections, because they name files that a clone
 - A change is breaking when it breaks a public contract of Loom: an interface that another repo or a user consumes, a config key and a file format included. These are Loom's contracts today. The list gives examples and is not the whole set:
   - the `loom` commands, their arguments and their output;
   - the envelope that a step returns;
-  - the topology format;
+  - the workflow manifest format (`loom.workflow/v1`) and legacy topology format;
   - the schema of the store;
   - a module function that another module or the kernel calls;
-  - the environment variables that `loom` reads: `LOOM_HOME`, `LOOM_PROXY_ADDR`, `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL` and `BRAVE_API_KEY`;
+  - the environment variables that `loom` reads: `LOOM_HOME`, `LOOM_WORKFLOWS`, `LOOM_PROXY_ADDR`, `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL` and `BRAVE_API_KEY`;
   - the layout of the kernel's local state folder, the store and the artifacts in it.
 
 ## Text rules
