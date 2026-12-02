@@ -397,5 +397,202 @@ class TheFrozenFiles(unittest.TestCase):
         self.assertTrue([d for d in dates if d > "2026-10-31"], f"no date of the download in {dates}")
 
 
+# A teaching case as the frozen file holds it, with fields that a run never sees.
+TEACHING = teaching_case(
+    "CVE-2026-2791", "libxml2",
+    title="libxml2: use after free in the parser",
+    text="A use after free flaw was found in the parser of libxml2.",
+    severity="important",
+    public="2026-03-10",
+    statement="The flaw needs a crafted document, and an attacker gains no code execution.",
+)
+
+
+def run_result(id, severity, status="delivered", run=None):
+    """A result as the file of a pass keeps it: severity is the severity the run gave, None for no answer."""
+    return {"id": id, "run": run or f"run-{id}", "status": status, "severity": severity}
+
+
+def kept_pass(name, slot, results, label="teach-0"):
+    """The file of a pass: its label, its set, its slot and one result for each case that ran (design A5)."""
+    return {"label": label, "set": name, "slot": slot, "results": results}
+
+
+def numbered_cases(count, teaching=True):
+    """count cases of distinct components, in the order of their numbers."""
+    make = teaching_case if teaching else case
+    return [make(f"CVE-2026-{1000 + n}", f"comp{n}") for n in range(count)]
+
+
+class TheStartOfARun(unittest.TestCase):
+    """A run of the pass gets only the id, the title and the text."""
+
+    def test_the_question_of_a_run_holds_no_answer(self):
+        self.assertEqual(cve.question_object(TEACHING), {
+            "id": "CVE-2026-2791",
+            "title": "libxml2: use after free in the parser",
+            "text": "A use after free flaw was found in the parser of libxml2.",
+        })
+
+    def test_the_start_of_a_run_carries_the_question_and_nothing_else_of_the_case(self):
+        args = cve.start_args(TEACHING)
+        self.assertEqual(args[:2], ["start", "modules/cve"])
+        question = json.loads(args[2])
+        self.assertEqual(set(question), {"id", "title", "text"})
+        text = " ".join(args)
+        for absent in ("important", TEACHING["statement"], "2026-03-10", "severity", "statement", "public", "component"):
+            with self.subTest(absent=absent):
+                self.assertNotIn(absent, text)
+
+    def test_a_pass_with_a_slot_passes_the_flag(self):
+        args = cve.start_args(TEACHING, slot="recall=cve-lessons")
+        self.assertEqual(args.count("--slot"), 1)
+        self.assertEqual(args[args.index("--slot") + 1], "recall=cve-lessons")
+
+    def test_a_pass_with_no_slot_passes_no_flag(self):
+        args = cve.start_args(TEACHING)
+        self.assertEqual(args[:2], ["start", "modules/cve"])
+        self.assertFalse([a for a in args if a.startswith("--slot")])
+
+
+class APassRunsOneSet(unittest.TestCase):
+    """A pass runs one set of cases."""
+
+    def test_the_test_set_is_the_test_file(self):
+        with open(CASES / "test-1.json", encoding="utf-8") as f:
+            in_file = [c["id"] for c in json.load(f)]
+        self.assertEqual(ids(cve.set_cases("test-1")), in_file)
+
+    def test_the_teaching_set_is_the_teaching_file(self):
+        with open(CASES / "teach.json", encoding="utf-8") as f:
+            in_file = [c["id"] for c in json.load(f)]
+        self.assertEqual(ids(cve.set_cases("teach")), in_file)
+
+    def test_a_pass_over_the_test_set_plans_one_run_for_each_case(self):
+        with open(CASES / "test-1.json", encoding="utf-8") as f:
+            in_file = [c["id"] for c in json.load(f)]
+        planned = cve.plan(cve.set_cases("test-1"), "test-1", None)
+        self.assertEqual(len(planned), 500)
+        self.assertEqual(ids(planned), in_file)
+
+    def test_an_unknown_set_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "test-9"):
+            cve.set_cases("test-9")
+
+
+class OnlyTheNamedCases(unittest.TestCase):
+    """A pass runs only the named cases on request."""
+
+    SET = numbered_cases(5)
+
+    def test_only_the_named_cases_are_planned(self):
+        chosen = cve.select(self.SET, ["CVE-2026-1003", "CVE-2026-1001"])
+        self.assertEqual(ids(chosen), ["CVE-2026-1001", "CVE-2026-1003"])
+
+    def test_with_no_only_every_case_is_planned(self):
+        self.assertEqual(ids(cve.select(self.SET, None)), ids(self.SET))
+
+    def test_an_unknown_id_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "CVE-2026-9999"):
+            cve.select(self.SET, ["CVE-2026-1001", "CVE-2026-9999"])
+
+
+class APassGoesOn(unittest.TestCase):
+    """A pass that stopped goes on under its label."""
+
+    TEACH = numbered_cases(100)
+
+    def test_only_the_cases_with_no_result_are_planned(self):
+        kept = kept_pass("teach", None, [run_result(c["id"], "moderate") for c in self.TEACH[:40]])
+        planned = cve.plan(self.TEACH, "teach", None, kept)
+        self.assertEqual(ids(planned), ids(self.TEACH[40:]))
+
+    def test_a_pass_that_is_complete_plans_nothing(self):
+        kept = kept_pass("teach", None, [run_result(c["id"], "moderate") for c in self.TEACH])
+        self.assertEqual(cve.plan(self.TEACH, "teach", None, kept), [])
+
+    def test_a_pass_that_is_complete_prints_its_score(self):
+        cases = [teaching_case("CVE-2026-1001", "zlib", severity="moderate"),
+                 teaching_case("CVE-2026-1002", "xz", severity="low")]
+        kept = kept_pass("teach", None, [run_result("CVE-2026-1001", "moderate"), run_result("CVE-2026-1002", "low")])
+        self.assertEqual(cve.plan(cases, "teach", None, kept), [])
+        self.assertIn("2 of 2 severities match", cve.score(kept["results"], cases))
+
+    def test_the_first_run_of_one_case_goes_on_with_the_others(self):
+        # Step 1 and 2 of the experiment: run teach-0 --only <id>, then run teach-0 with no --only.
+        kept = kept_pass("teach", None, [run_result("CVE-2026-1007", "low")])
+        planned = cve.plan(self.TEACH, "teach", None, kept)
+        self.assertEqual(len(planned), 99)
+        self.assertNotIn("CVE-2026-1007", ids(planned))
+
+    def test_a_run_that_ended_with_no_answer_is_not_run_again(self):
+        # Design A7: a run that ended is final.
+        kept = kept_pass("teach", None, [run_result("CVE-2026-1000", None, status="failed"),
+                                         run_result("CVE-2026-1001", None)])
+        planned = cve.plan(self.TEACH[:3], "teach", None, kept)
+        self.assertEqual(ids(planned), ["CVE-2026-1002"])
+
+    def test_a_case_whose_start_failed_is_planned_again(self):
+        # Design A7: a case whose loom start failed has no run.
+        failed = dict(run_result("CVE-2026-1000", None, status="not started"), run=None)
+        kept = kept_pass("teach", None, [failed, run_result("CVE-2026-1001", "low")])
+        planned = cve.plan(self.TEACH[:3], "teach", None, kept)
+        self.assertEqual(ids(planned), ["CVE-2026-1000", "CVE-2026-1002"])
+
+    def test_another_slot_is_refused(self):
+        kept = kept_pass("teach", None, [run_result(c["id"], "moderate") for c in self.TEACH[:40]])
+        with self.assertRaises(ValueError) as caught:
+            cve.plan(self.TEACH, "teach", "recall=cve-lessons", kept)
+        self.assertIn("slot", str(caught.exception))
+
+    def test_another_slot_is_refused_with_the_slot_of_the_file(self):
+        kept = kept_pass("teach", "recall=cve-lessons", [run_result(c["id"], "moderate") for c in self.TEACH[:40]])
+        with self.assertRaisesRegex(ValueError, "recall=cve-lessons"):
+            cve.plan(self.TEACH, "teach", None, kept)
+
+    def test_another_set_is_refused(self):
+        tests = numbered_cases(10, teaching=False)
+        kept = kept_pass("teach", None, [run_result(c["id"], "moderate") for c in self.TEACH[:40]])
+        with self.assertRaises(ValueError) as caught:
+            cve.plan(tests, "test-1", None, kept)
+        self.assertRegex(str(caught.exception), r"\bteach\b")
+
+
+class TheScore(unittest.TestCase):
+    """A pass prints how many severities match."""
+
+    def test_the_score_counts_the_matching_severities(self):
+        cases = [teaching_case("CVE-2026-1001", "zlib", severity="moderate"),
+                 teaching_case("CVE-2026-1002", "xz", severity="important"),
+                 teaching_case("CVE-2026-1003", "tar", severity="low")]
+        results = [run_result("CVE-2026-1001", "moderate"),
+                   run_result("CVE-2026-1002", "moderate"),
+                   run_result("CVE-2026-1003", None)]
+        text = cve.score(results, cases)
+        self.assertIn("1 of 3 severities match", text)
+        self.assertIn("1 run gave no answer", text)
+
+    def test_a_run_that_is_not_delivered_gives_no_answer(self):
+        cases = [teaching_case("CVE-2026-1001", "zlib", severity="moderate"),
+                 teaching_case("CVE-2026-1002", "xz", severity="low")]
+        results = [run_result("CVE-2026-1001", "moderate", status="failed"),
+                   run_result("CVE-2026-1002", "low")]
+        text = cve.score(results, cases)
+        self.assertIn("1 of 2 severities match", text)
+        self.assertIn("1 run gave no answer", text)
+
+    def test_the_direction_of_the_misses_is_printed(self):
+        cases = [teaching_case("CVE-2026-1001", "zlib", severity="important"),
+                 teaching_case("CVE-2026-1002", "xz", severity="important"),
+                 teaching_case("CVE-2026-1003", "tar", severity="low")]
+        results = [run_result("CVE-2026-1001", "moderate"),
+                   run_result("CVE-2026-1002", "low"),
+                   run_result("CVE-2026-1003", "moderate")]
+        text = cve.score(results, cases)
+        self.assertIn("0 of 3 severities match", text)
+        self.assertRegex(text, r"\b2 runs rated lower than Red Hat")
+        self.assertRegex(text, r"\b1 run rated higher than Red Hat")
+
+
 if __name__ == "__main__":
     unittest.main()

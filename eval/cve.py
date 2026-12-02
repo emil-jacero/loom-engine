@@ -205,6 +205,36 @@ def check_unfrozen(folder):
         raise ValueError(f"{', '.join(str(folder / name) for name in found)}: a frozen case file is never written again")
 
 
+def set_cases(name, folder=CASES):
+    """Return the cases of the set name, teach or test-1, read from folder; raise ValueError on an unknown name."""
+    raise NotImplementedError("set_cases: slice S6")
+
+
+def question_object(case):
+    """Return the question of the run for case: {"id": ..., "title": ..., "text": ...}."""
+    raise NotImplementedError("question_object: slice S6")
+
+
+def start_args(case, slot=None):
+    """Return the arguments of loom for the start of a run for case, with --slot slot when slot is given."""
+    raise NotImplementedError("start_args: slice S6")
+
+
+def select(cases, only):
+    """Return the cases whose id is named in only, in the order of the set; raise ValueError on an unknown id."""
+    raise NotImplementedError("select: slice S6")
+
+
+def plan(cases, name, slot, kept=None):
+    """Return the cases of a pass over the set name that need a run, from the file kept of an earlier call."""
+    raise NotImplementedError("plan: slice S6")
+
+
+def score(results, cases):
+    """Return the score text of a pass for its results."""
+    raise NotImplementedError("score: slice S6")
+
+
 def list_rows(get, window):
     """Return the rows of the Red Hat list of CVEs for window, page by page, with get(url) as the download.
 
