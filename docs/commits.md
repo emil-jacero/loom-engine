@@ -16,6 +16,7 @@ The commit rules of loom-engine are the sections `## Commit rules`, `## Release 
 | `role` | `modules/role/` |
 | `snapshot` | `modules/snapshot/` |
 | `recall` | `modules/recall/` |
+| `cve` | `modules/cve/` |
 | `eval` | `eval/` |
 | `e2e` | `test/` |
 | `dagger` | `dagger.toml`, `dagger.lock` |
