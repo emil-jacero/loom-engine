@@ -51,6 +51,10 @@ type Run struct {
 	// snapshot. Any read of a run leaves it nil: the status and the
 	// snapshot folder of a launch read that record (FrozenSnapshot).
 	Snapshot *SnapshotRef
+	// Modules holds the resolved reference and digest of each module pinned
+	// when a manifest workflow run starts. It is set when the run is created,
+	// and CreateRun writes it into the run start record when non-empty.
+	Modules map[string]PinnedModule
 }
 
 // NewRun returns a run that has entered the first step of its topology.
