@@ -1,0 +1,201 @@
+idea: "Milestone 3 Change 2 (migrate-workflows-to-manifests): migrate deep-research, recall, choice, and cve onto workflows/<name>/ folders with per-step Dagger modules exposing run, relocate stub test helpers, update eval scripts and tests, and remove legacy workflow() loading and old modules/{research,recall,choice,cve,stub}"
+idea_history:
+  - "Milestone 3 Change 2 (migrate-workflows-to-manifests): migrate existing workflows onto workflows/<name>/ folders with per-step Dagger modules exposing run, update eval scripts and integration tests, relocate stub test helpers, and remove legacy workflow() loading and old modules/{research,recall,choice,stub}"
+entries:
+  - id: q1
+    phase: propose
+    scope: product
+    kind: question
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-12-02T20:45:28Z
+    question: "How should migrate-workflows-to-manifests handle the cve workflow, which currently lives on branch cve-recall-test and is not yet on main?"
+    options:
+      a: "Scope migrate-workflows-to-manifests to the workflows on main (deep-research, recall, choice, and removing modules/stub plus legacy workflow() loading). Migrate cve once cve-recall-test merges (or rebase cve-recall-test onto workflows/cve/ after Change 1 and Change 2 land)."
+      b: "Wait to propose migrate-workflows-to-manifests until cve-recall-test merges to main, so cve is included in this change with a MODIFIED delta on openspec/specs/cve-workflow/spec.md."
+    recommended: a
+    reason: "On main and docs/add-workflow-manifests-plan, neither modules/cve nor openspec/specs/cve-workflow/spec.md exists yet, so openspec validate --strict cannot validate a MODIFIED delta for cve-workflow today. Scoping Change 2 to the workflows on main lets us propose, validate, and plan-gate Change 2 now without blocking Milestone 3 on Milestone 2's CVE branch. Sources: openspec/specs/, modules/, and git branch cve-recall-test."
+    predicted_answer: a
+    predicted_outcome: "migrate-workflows-to-manifests covers deep-research, recall, choice, stub test helpers, and legacy workflow() removal, passing openspec validate --strict today"
+    answer:
+      choice: other
+      text: "It is merged now"
+      by: owner
+      rule: null
+      at: 2026-12-02T21:03:52Z
+    thoughts: "PR #19 (cve-recall-test) is now merged on main (2e9decb), so modules/cve and openspec/specs/cve-workflow/spec.md exist on main and migrate-workflows-to-manifests migrates all four remaining workflows (deep-research, recall, choice, and cve) together."
+    leads_to: idea
+    observed: null
+  - id: q2
+    phase: propose
+    scope: program-design
+    kind: question
+    status: settled
+    opened_by: q1
+    replaces: null
+    asked: 2026-12-02T21:03:52Z
+    question: "Where do the unit tests of the migrated Python step modules (choice, cve, recall, deep-research) and eval scripts go for migrate-workflows-to-manifests?"
+    options:
+      a: "Plain Python unittest suites inside each migrated step module (workflows/choice/modules/decide/tests, workflows/cve/modules/rate/tests, workflows/recall/modules/distill/tests, workflows/deep-research/modules/{scope,research,write}/tests) plus eval/test_*.py, wired into scripts/test.sh with no Dagger engine."
+      b: "Only Go integration tests (-tags integration) running each migrated workflow on the local Dagger engine, dropping the per-module Python unittest suites."
+    recommended: a
+    reason: "Keeping plain Python unittest suites inside each step module preserves fast, Dagger-free coverage of prompts, lesson reading, quote/figure checks, distiller reply checks, NOT_TOOLS=('run',), and eval scripts, matching docs/test-strategy.md and scripts/test.sh. Sources: docs/test-strategy.md, scripts/test.sh, and modules/{research,recall,choice,cve}/tests/."
+    predicted_answer: a
+    predicted_outcome: "Slices S1 to S3 of migrate-workflows-to-manifests lock their Python unit tests inside each migrated step module's tests/ folder and eval/test_*.py, wired into scripts/test.sh"
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-12-02T21:15:18Z
+    thoughts: "The owner agreed on per-step Python unittest suites plus eval/test_*.py as the unit-test seam."
+    leads_to: none
+    observed: null
+  - id: q3
+    phase: propose
+    scope: program-design
+    kind: question
+    status: settled
+    opened_by: q1
+    replaces: null
+    asked: 2026-12-02T21:15:18Z
+    question: "Where do the tests of migrated workflow integration, relocated stub test helpers, and legacy workflow() removal go for migrate-workflows-to-manifests?"
+    options:
+      a: "Go integration tests (-tags integration) in cmd/loom and internal/kernel against real workflows/{choice,cve,recall,deep-research,stub} and standalone test helper Dagger modules (page, read-snapshot, probe) on the local Dagger engine, plus Go unit tests in internal/kernel and cmd/loom asserting that legacy workflow() loading and legacy array topologies are refused."
+      b: "Unit tests with FakeRunner only, keeping real local Dagger verification only in manual end-to-end scripts."
+    recommended: a
+    reason: "Running real local Dagger integration tests on every migrated workflow (with stand-in model keys, no paid model calls) proves each split module builds, loads via dagger api call -m <step> run, and preserves existing behaviour, while unit tests verify the breaking removal of legacy workflow() loading. Sources: docs/test-strategy.md, cmd/loom/*_integration_test.go, and internal/kernel/*_integration_test.go."
+    predicted_answer: a
+    predicted_outcome: "Slices S1 to S4 lock integration tests at cmd/loom and internal/kernel (-tags integration) on the real local Dagger engine, plus unit tests in S4 verifying legacy workflow() removal"
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-12-02T21:23:24Z
+    thoughts: "The owner agreed on real local Dagger integration tests for all migrated workflows and test helpers plus Go unit tests for legacy removal."
+    leads_to: none
+    observed: null
+  - id: c1
+    phase: propose
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: q2
+    replaces: null
+    asked: 2026-12-02T21:23:24Z
+    question: "How is the small page_key URL helper shared between deep-research's research and write step modules?"
+    options:
+      a: "Keep the 10-line pure-Python page_key helper locally inside both workflows/deep-research/modules/research and workflows/deep-research/modules/write so each step module stays standalone with no sibling cross-import."
+      b: "Move page_key into modules/role so research and write import it from loom_role."
+    recommended: a
+    reason: "page_key is specific to deep-research URL matching, not generic across all Loom roles; keeping it local avoids coupling research and write or polluting loom_role with deep-research logic. Sources: modules/research/src/research/checks.py and ADR 0015."
+    predicted_outcome: "research and write modules build and test independently with no cross-module import"
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-12-02T21:23:24Z
+    thoughts: "Keeps every step module self-contained and loom_role strictly domain-free."
+    leads_to: none
+    observed: null
+  - id: c2
+    phase: propose
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: q3
+    replaces: null
+    asked: 2026-12-02T21:23:24Z
+    question: "Where do the three relocated test-only helpers from modules/stub (page, read_snapshot, probe) live after modules/stub is deleted?"
+    options:
+      a: "Standalone Dagger modules under test/modules/{stub-page,read-snapshot,probe} (with stub-page exposing annotate, and read-snapshot and probe exposing run)."
+      b: "Under root modules/ beside production capability modules."
+    recommended: a
+    reason: "Keeping test-only helper modules under test/modules/ keeps root modules/ strictly to shared runtime capabilities (tools, snapshot, plannotator, role) per ADR 0019. Sources: modules/stub/src/stub/__init__.py and ADR 0019."
+    predicted_outcome: "Root modules/ holds only tools, snapshot, plannotator, and role after S4"
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-12-02T21:23:24Z
+    thoughts: "Clean separation of test-only fixtures from runtime modules."
+    leads_to: none
+    observed: null
+  - id: c3
+    phase: propose
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: q2
+    replaces: null
+    asked: 2026-12-02T21:23:24Z
+    question: "How does openspec/config.yaml cover migrated workflow Python unit tests under the test lock?"
+    options:
+      a: "Add workflows/*/modules/*/tests/test_*.py to Test files in openspec/config.yaml and discover those folders in scripts/test.sh."
+      b: "Keep Test files unchanged."
+    recommended: a
+    reason: "Without the pattern in Test files, the slice-build and verify test lock would miss tests under workflows/*/modules/*/tests/. Sources: openspec/config.yaml and scripts/test.sh."
+    predicted_outcome: "Test lock covers all migrated Python unit test files under workflows/*/modules/*/tests/"
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-12-02T21:23:24Z
+    thoughts: "Ensures test lock integrity for every migrated step module."
+    leads_to: none
+    observed: null
+  - id: c4
+    phase: propose
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: q2
+    replaces: null
+    asked: 2026-12-02T21:23:24Z
+    question: "How do migrated Python step modules reference shared modules/role and Dagger clients in pyproject.toml and dagger.toml?"
+    options:
+      a: "Reference loom-role = { path = \"../../../../modules/role\" } in [tool.uv.sources] and bind Dagger clients only where needed in dagger.toml (tools only for deep-research/modules/research; snapshot plus self-client for recall/modules/distill; self-clients for choice/modules/decide and cve/modules/rate)."
+      b: "Copy loom_role into each workflow folder."
+    recommended: a
+    reason: "Follows ADR 0015 (one shared loom_role package, no copies) and isolates Dagger tool clients to the exact step module that uses them. Sources: docs/adr/0015-the-code-that-every-role-shares-is-one-python-package-beside-the-modules.md and modules/research/sdk/entrypoint/main.dang."
+    predicted_outcome: "dagger generate -y mounts ../../../../modules/role cleanly and only research binds modules/tools"
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-12-02T21:23:24Z
+    thoughts: "Preserves ADR 0015 single shared role package."
+    leads_to: none
+    observed: null
+  - id: q4
+    phase: propose
+    scope: flow
+    kind: question
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-12-02T21:23:24Z
+    question: "Plan gate for migrate-workflows-to-manifests: how do you want to proceed with the plan?"
+    options:
+      a: "Approve: record the plan gate as approve in gates.json and finish propose ready for /idea-to-code:build migrate-workflows-to-manifests (after add-workflow-manifests merges)."
+      b: "Approve with changes: give comments and a word to go on; I will update the change folder, re-validate with openspec validate --strict, record approve-with-changes, and finish propose."
+      c: "Change and show again: give comments; I will update the change folder, re-validate, and show the plan gate again."
+    recommended: a
+    reason: "All four remaining workflows on main (choice, cve, recall, deep-research), relocated stub test helpers, legacy removal, spec deltas, and both test seams are covered and validated under openspec validate --strict. Sources: openspec/changes/migrate-workflows-to-manifests/ and openspec validate --strict."
+    predicted_answer: a
+    predicted_outcome: "gates.json records plan outcome reviewed with result approve, leaving migrate-workflows-to-manifests ready to build once add-workflow-manifests lands"
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-12-02T21:24:23Z
+    thoughts: "The owner approved the plan gate for migrate-workflows-to-manifests."
+    leads_to: none
+    observed: null

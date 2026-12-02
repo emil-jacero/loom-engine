@@ -1,0 +1,11 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": ["assumption", "contract"],
+    "reason": "The plan includes four program-design assumptions (c1 to c4) and makes a breaking public-contract change removing legacy workflow() loading, legacy array topologies, and monolithic modules/{research,recall,choice,cve,stub}, with deltas on choice-workflow, cve-workflow, recall-workflow, snapshots, and review-pages.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-02T21:24:23Z"
+  }
+}
