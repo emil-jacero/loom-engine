@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pick the cases of the CVE recall test, run a pass over a set of cases, store the records of a teaching pass, and count the corrected teaching cases.
+"""Pick the cases of the CVE recall test, run a pass over a set of cases, store the records of a teaching pass, count the corrected teaching cases, and count the verdict of two test passes.
 
 The cases come from the Red Hat security data (CC BY 4.0,
 https://access.redhat.com/security/data). A case file is one JSON list of
@@ -23,6 +23,7 @@ touches the web.
     python3 eval/cve.py run <label> --set test-1 --slot recall=<name>   # every run with that flag
     python3 eval/cve.py records <label>                          # store the feedback records of a teaching pass
     python3 eval/cve.py corrected <first> <without> <with>       # count the corrected teaching cases
+    python3 eval/cve.py verdict <without> <with>                 # count the wins of recall and the pass mark
 
 The command freeze writes the two case files, eval/cve/teach.json and
 eval/cve/test-1.json. It downloads the list of CVEs of both windows and the
@@ -63,6 +64,18 @@ them. It refuses a pass over another set, a slot on the first or the second
 pass, no slot on the third, and a pass with no result for a case of the set.
 It calls no model.
 
+The command verdict takes the labels of two passes over one test set: the
+first with no slot, the second with the slot of recall. A case differs when
+exactly one pass gives the Red Hat severity; a run with no answer is no match.
+Recall wins a differing case when the pass with recall is the one that
+matches, and loses it otherwise. The command prints the matches of each pass,
+the wins and the losses, the wins that are needed, and whether the pass mark
+is met: two equal passes reach the wins that are needed at most 11 times in
+1,024, the chance of 9 wins of 10. With fewer than 7 differing cases the mark
+is not met. It refuses a teaching pass, two passes over different sets, a
+slot on the first pass, no slot on the second, and a pass with no result for
+a case of the set. It calls no model.
+
 Each run is a real model call and costs money: run a pass only with the
 owner's word.
 """
@@ -72,6 +85,7 @@ import datetime
 import hashlib
 import itertools
 import json
+import math
 import os
 import pathlib
 import re
@@ -468,14 +482,107 @@ def corrected_count(first, without, recall, cases):
     return "\n".join(lines) + "\n"
 
 
+# The pass mark: the chance that two equal passes reach the wins, at most MARK_CHANCE of MARK_OF.
+# It is the chance of 9 wins or more of 10 (point 4 of ADR 0016, design E7).
+MARK_CHANCE = 11
+MARK_OF = 1024
+
+
 def wins_needed(differing):
-    """Return the wins of recall that meet the pass mark over differing cases, or None when no number does."""
-    raise NotImplementedError("wins_needed is a stub of slice S10")
+    """Return the wins of recall that meet the pass mark over differing cases, or None when no number does.
+
+    Two equal passes win each differing case with the chance of one half. The wins that are needed
+    are the fewest wins k for which those passes reach k or more wins at most 11 times in 1,024.
+    The count is exact, in whole numbers: no number of wins is enough below 7 differing cases.
+    """
+    total = 2 ** differing
+    tail = 0
+    needed = None
+    # Walk down from all wins and keep the last count whose tail is still within the mark.
+    for k in range(differing, -1, -1):
+        tail += math.comb(differing, k)
+        if tail * MARK_OF > MARK_CHANCE * total:
+            break
+        needed = k
+    return needed
+
+
+def check_verdict_passes(without, recall):
+    """Raise ValueError when the two passes are not a pair that the verdict takes (spec recall-test, design A8).
+
+    The verdict takes two passes over one test set: the first with no slot, the second with a slot.
+    The error names the pass and what is wrong with it.
+    """
+    for kept, place in ((without, "first"), (recall, "second")):
+        name = kept.get("set")
+        if name in SETS and SETS[name][1]:
+            raise ValueError(f"the {place} pass {kept.get('label')} runs the set {name}, a teaching set: "
+                             f"the verdict takes only passes over a test set")
+    if without.get("set") != recall.get("set"):
+        raise ValueError(f"the first pass {without.get('label')} runs the set {without.get('set')}, and the "
+                         f"second pass {recall.get('label')} runs the set {recall.get('set')}: "
+                         f"the verdict takes two passes over one test set")
+    if slot := without.get("slot") or None:
+        raise ValueError(f"the first pass {without.get('label')} runs with the slot {slot}: "
+                         f"the first pass must run with no slot")
+    if not recall.get("slot"):
+        raise ValueError(f"the second pass {recall.get('label')} runs with no slot: "
+                         f"it must run with the slot of recall")
 
 
 def verdict_count(without, recall, cases):
-    """Return the text that the command verdict prints for two passes over one test set."""
-    raise NotImplementedError("verdict_count is a stub of slice S10")
+    """Return the text that the command verdict prints for two passes over one test set.
+
+    without and recall are the files of the test pass with no recall and of the test pass with
+    recall. cases are the cases of the set that both passes name. Raise ValueError, with no
+    verdict, on a pair of passes that the test does not allow (spec recall-test, design A8).
+
+    A case differs when exactly one pass gives the Red Hat severity. Recall wins a differing case
+    when the pass with recall is the one that matches, and loses it otherwise. A run with no
+    answer is no match. The mark is met when the wins reach wins_needed of the differing cases.
+    """
+    check_verdict_passes(without, recall)
+    name = without.get("set")
+    for kept, place in ((without, "first"), (recall, "second")):
+        # A result with no run id is a case whose loom start failed: the pass is not done with it.
+        ran = {r["id"] for r in kept.get("results") or [] if r.get("run")}
+        if missing := [c for c in cases if c["id"] not in ran]:
+            raise ValueError(f"the {place} pass {kept.get('label')} holds no result for "
+                             f"{plural(len(missing), 'case')} of the set {name}; go on with it first")
+    results = [{r["id"]: r for r in kept["results"]} for kept in (without, recall)]
+    wins = losses = without_matches = recall_matches = 0
+    for c in cases:
+        plain, learned = (given_severity(by_id[c["id"]]) == c["severity"] for by_id in results)
+        without_matches += plain
+        recall_matches += learned
+        if learned and not plain:
+            wins += 1
+        elif plain and not learned:
+            losses += 1
+    differing = wins + losses
+    needed = wins_needed(differing)
+    count = len(cases)
+    lines = [
+        f"{without_matches} of {count} matches with no recall ({without.get('label')})",
+        f"{recall_matches} of {count} matches with recall ({recall.get('label')}, slot {recall.get('slot')})",
+        f"{plural(differing, 'case')} differ: {plural(wins, 'win')} and {losses} "
+        f"{'loss' if losses == 1 else 'losses'} of recall",
+    ]
+    if needed is None:
+        lines.append(f"the pass mark is not met: fewer than {wins_needed_floor()} cases differ, "
+                     f"and no number of wins is enough")
+    else:
+        lines.append(f"{needed} wins are needed of {differing} differing cases")
+        if wins >= needed:
+            lines.append(f"the pass mark is met: recall wins {wins} of {differing}")
+        else:
+            lines.append(f"the pass mark is not met: recall wins {wins} of {differing}")
+    return "\n".join(lines) + "\n"
+
+
+def wins_needed_floor():
+    """Return the fewest differing cases for which some number of wins meets the pass mark."""
+    return next(n for n in itertools.count() if wins_needed(n) is not None)
 
 
 def loom(home, args, cwd, log=None):
@@ -639,6 +746,23 @@ def count_corrected(args):
         sys.exit(str(err))
 
 
+def count_verdict(args):
+    """Print the verdict of two test passes. It calls no model and starts no run."""
+    passes = []
+    for label in (args.without, args.recall):
+        check_label(label)
+        kept = HOME / "passes" / f"{label}.json"
+        if not kept.exists():
+            sys.exit(f"the pass {label} has no file {kept}; run the pass first")
+        passes.append(json.loads(kept.read_text()))
+    try:
+        # The pair is checked before the cases are read, so that the set to read is one set.
+        check_verdict_passes(*passes)
+        print(verdict_count(*passes, set_cases(passes[0]["set"])), end="")
+    except ValueError as err:
+        sys.exit(str(err))
+
+
 def list_rows(get, window):
     """Return the rows of the Red Hat list of CVEs for window, page by page, with get(url) as the download.
 
@@ -759,6 +883,15 @@ def main():
     corrected.add_argument("first", help="the label of the first teaching pass, made with no slot")
     corrected.add_argument("without", help="the label of the later teaching pass with no recall, made with no slot")
     corrected.add_argument("recall", help="the label of the later teaching pass with recall, made with a slot")
+    verdict = commands.add_parser("verdict", help="count the wins of recall over two test passes and the pass mark",
+                                  description="Count the cases of one test set where exactly one of two passes "
+                                              "gives the Red Hat severity, the wins and the losses of recall on "
+                                              "them, the wins that are needed, and whether the pass mark is met. "
+                                              "Both passes must be complete passes over one test set; only the "
+                                              "second has a slot. It reads the files of the passes in "
+                                              ".loom/cve/passes/. It calls no model.")
+    verdict.add_argument("without", help="the label of the test pass with no recall, made with no slot")
+    verdict.add_argument("recall", help="the label of the test pass with recall, made with a slot")
     args = parser.parse_args()
     if args.command == "run":
         run_pass(args)
@@ -766,6 +899,8 @@ def main():
         store_records(args)
     elif args.command == "corrected":
         count_corrected(args)
+    elif args.command == "verdict":
+        count_verdict(args)
     elif args.command == "freeze":
         web = Web()
         start = time.monotonic()
