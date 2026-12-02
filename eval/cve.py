@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pick the cases of the CVE recall test, and check a case file.
+"""Pick the cases of the CVE recall test, check a case file, and run a pass over a set of cases.
 
 The cases come from the Red Hat security data (CC BY 4.0,
 https://access.redhat.com/security/data). A case file is one JSON list of
@@ -17,7 +17,10 @@ CVE with no statement. The test pick skips every component of a teaching case.
 The pick gets the download of a record as an argument, so that no test
 touches the web.
 
-    python3 eval/cve.py freeze    # download the data and write the two case files once
+    python3 eval/cve.py freeze                                   # download the data and write the two case files once
+    python3 eval/cve.py run <label> --set teach                  # every case of the set
+    python3 eval/cve.py run <label> --set teach --only <id>      # only the named cases
+    python3 eval/cve.py run <label> --set test-1 --slot recall=<name>   # every run with that flag
 
 The command freeze writes the two case files, eval/cve/teach.json and
 eval/cve/test-1.json. It downloads the list of CVEs of both windows and the
@@ -25,6 +28,22 @@ record of each candidate, one request at a time, picks the teaching cases
 first and the test cases next, and writes both files only when both picks are
 full. It stops before any download when one of the files exists: once
 written, they are never written again. It calls no model.
+
+The command run makes a pass over one set: teach is the teaching file, and
+test-1 is the test file. It starts one run of the workflow in modules/cve for
+each case, one after the other, because the kernel serves one run at a time.
+The question of a run holds only the id, the title and the text of the case.
+The store of the runs is .loom/cve, and it is never committed. The script
+builds loom into it and keeps the result of each run, with its run id, its
+status and the severity it gave, in .loom/cve/passes/<label>.json as soon as
+the run ends. A run with the label of a pass that exists goes on: it runs
+only the cases with no run, and it refuses another set or another slot. A run
+that ended is final, also with no answer. The command prints how many
+severities match, how many runs gave no answer, and how many runs rated
+lower and higher than Red Hat.
+
+Each run is a real model call and costs money: run a pass only with the
+owner's word.
 """
 
 import argparse
@@ -32,7 +51,11 @@ import datetime
 import hashlib
 import itertools
 import json
+import os
 import pathlib
+import re
+import sqlite3
+import subprocess
 import sys
 import time
 import urllib.error
@@ -48,7 +71,9 @@ PAUSE = 0.2
 TRIES = 4
 
 # The folder of the case files, beside this script.
-CASES = pathlib.Path(__file__).resolve().parent / "cve"
+EVAL = pathlib.Path(__file__).resolve().parent
+REPO = EVAL.parent
+CASES = EVAL / "cve"
 TEACH_SIZE = 100
 TEST_SIZE = 500
 
@@ -60,6 +85,16 @@ TEST_WINDOW = ("2026-07-01", "2026-10-31")
 
 TEACH_FILE = "teach.json"
 TEST_FILE = "test-1.json"
+
+# The sets of a pass: the case file of each, and whether its cases are teaching cases.
+SETS = {"teach": (TEACH_FILE, True), "test-1": (TEST_FILE, False)}
+
+# A pass: the store of its runs, the module of the workflow, and the artifact of the answer.
+HOME = REPO / ".loom" / "cve"
+MODULE = "modules/cve"
+SLOT = "recall"
+RATING = "rating.json"
+DELIVERED = "delivered"
 
 # At most this many cases of one component in a case file.
 PER_COMPONENT = 2
@@ -207,32 +242,208 @@ def check_unfrozen(folder):
 
 def set_cases(name, folder=CASES):
     """Return the cases of the set name, teach or test-1, read from folder; raise ValueError on an unknown name."""
-    raise NotImplementedError("set_cases: slice S6")
+    if name not in SETS:
+        raise ValueError(f"the set {name!r} is not one of {', '.join(SETS)}")
+    file, teaching = SETS[name]
+    return read_cases(pathlib.Path(folder) / file, teaching)
 
 
 def question_object(case):
-    """Return the question of the run for case: {"id": ..., "title": ..., "text": ...}."""
-    raise NotImplementedError("question_object: slice S6")
+    """Return the question of the run for case: {"id": ..., "title": ..., "text": ...} and nothing else (design A4)."""
+    return {"id": case["id"], "title": case["title"], "text": case["text"]}
 
 
 def start_args(case, slot=None):
-    """Return the arguments of loom for the start of a run for case, with --slot slot when slot is given."""
-    raise NotImplementedError("start_args: slice S6")
+    """Return the arguments of loom for the start of a run for case, with --slot slot when slot is given.
+
+    slot is the value of the flag --slot of the pass, recall=<name>. It goes to loom start as it
+    is. With no slot, the run starts with no --slot.
+    """
+    args = ["start", MODULE, json.dumps(question_object(case), ensure_ascii=False)]
+    if slot:
+        args += ["--slot", slot]
+    return args
 
 
 def select(cases, only):
-    """Return the cases whose id is named in only, in the order of the set; raise ValueError on an unknown id."""
-    raise NotImplementedError("select: slice S6")
+    """Return the cases whose id is named in only, in the order of the set; raise ValueError on an unknown id.
+
+    With no only, every case. The error names each id that the set does not hold.
+    """
+    if not only:
+        return list(cases)
+    held = {c["id"] for c in cases}
+    if unknown := [id for id in only if id not in held]:
+        raise ValueError(f"the set holds no case {', '.join(unknown)}")
+    named = set(only)
+    return [c for c in cases if c["id"] in named]
 
 
 def plan(cases, name, slot, kept=None):
-    """Return the cases of a pass over the set name that need a run, from the file kept of an earlier call."""
-    raise NotImplementedError("plan: slice S6")
+    """Return the cases of a pass over the set name that need a run, from the file kept of an earlier call.
+
+    kept is the file of the pass, or None for a new pass. A pass that goes on plans only the cases
+    with no run in kept (design E9): a run that ended is final, whatever its answer, and a case
+    whose loom start failed has no run, so it is planned again (design A7). Raise ValueError
+    when the set or the slot differs from the ones of kept; the error names the ones of kept.
+    """
+    if kept is None:
+        return list(cases)
+    if kept.get("set") != name:
+        raise ValueError(f"the pass {kept.get('label')} runs the set {kept.get('set')}, not {name}")
+    if (kept.get("slot") or None) != (slot or None):
+        had = f"the slot {kept['slot']}" if kept.get("slot") else "no slot"
+        given = f"the slot {slot}" if slot else "no slot"
+        raise ValueError(f"the pass {kept.get('label')} runs with {had}, not with {given}")
+    ran = {r["id"] for r in kept.get("results") or [] if r.get("run")}
+    return [c for c in cases if c["id"] not in ran]
+
+
+def given_severity(result):
+    """Return the severity that the run of result gave, or None for no answer."""
+    if result.get("status") != DELIVERED:
+        return None
+    severity = result.get("severity")
+    return severity if severity in LEVELS else None
+
+
+def plural(count, word):
+    """Return count and word, with an s when count is not 1."""
+    return f"{count} {word}{'' if count == 1 else 's'}"
 
 
 def score(results, cases):
-    """Return the score text of a pass for its results."""
-    raise NotImplementedError("score: slice S6")
+    """Return the score text of a pass for its results.
+
+    A run that is not delivered, or that gave no severity, gives no answer and is no match. A miss
+    is lower or higher than Red Hat on the order low, moderate, important, critical.
+    """
+    by_id = {c["id"]: c for c in cases}
+    matches = no_answer = lower = higher = 0
+    for r in results:
+        given = given_severity(r)
+        if given is None:
+            no_answer += 1
+            continue
+        own = by_id[r["id"]]["severity"]
+        if given == own:
+            matches += 1
+        elif LEVELS.index(given) < LEVELS.index(own):
+            lower += 1
+        else:
+            higher += 1
+    lines = [
+        f"{matches} of {len(results)} severities match",
+        f"{plural(no_answer, 'run')} gave no answer",
+        f"{plural(lower, 'run')} rated lower than Red Hat",
+        f"{plural(higher, 'run')} rated higher than Red Hat",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def loom(home, args, cwd, log=None):
+    """Run the loom binary of home on the store in home. Return (exit code, output)."""
+    env = dict(os.environ, LOOM_HOME=str(home), LOOM_MODULES=str(REPO / "modules"))
+    out = open(log, "a") if log else subprocess.PIPE
+    try:
+        proc = subprocess.run([str(home / "loom"), *args], cwd=cwd, env=env, stdout=out, stderr=subprocess.STDOUT, text=True)
+    finally:
+        if log:
+            out.close()
+    return proc.returncode, (proc.stdout or "").strip()
+
+
+def store(home):
+    """Open the store of home read-only."""
+    return sqlite3.connect(f"file:{home / 'loom.db'}?mode=ro", uri=True)
+
+
+def unfinished(home):
+    """Return the ids of the runs in the store of home that are not finished."""
+    if not (home / "loom.db").exists():
+        return []
+    return [r[0] for r in store(home).execute("select id from runs where status in ('ready', 'running')")]
+
+
+def status(home, run):
+    """Return the status of run in the store of home."""
+    row = store(home).execute("select status from runs where id = ?", (run,)).fetchone()
+    return row[0] if row else "unknown"
+
+
+def rating_severity(home, run):
+    """Return the severity that run gave in its last rating.json, or None when it cannot be read."""
+    rows = store(home).execute(
+        "select body from journal where run_id = ? and event = 'loom.step.end' order by seq", (run,)
+    )
+    digest = None
+    for (body,) in rows:
+        for artifact in json.loads(body).get("artifacts") or []:
+            if artifact.get("name") == RATING and not artifact.get("slot"):
+                digest = artifact.get("digest")
+    if not digest:
+        return None
+    try:
+        severity = json.loads((home / "artifacts" / digest).read_text())["ratings"][0]["severity"]
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return None
+    return severity if severity in LEVELS else None
+
+
+def run_one(home, case, slot, log):
+    """Start and serve the run of case. Return its result: id, run, status and severity."""
+    result = {"id": case["id"], "run": None, "status": "not started", "severity": None}
+    code, out = loom(home, start_args(case, slot), cwd=REPO)
+    if code:
+        print(f"{case['id']}  FAILED loom start: {out[:300]}", flush=True)
+        return result
+    result["run"] = out.splitlines()[-1].strip()
+    loom(home, ["serve", "--drain"], cwd=home, log=log)
+    result["status"] = status(home, result["run"])
+    if result["status"] == DELIVERED:
+        result["severity"] = rating_severity(home, result["run"])
+    print(f"{case['id']}  {result['status']}  {result['severity'] or 'no answer'}  ({result['run']})", flush=True)
+    return result
+
+
+def check_label(label):
+    """Exit when label is not a name of letters, digits, dots, dashes and underscores."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", label):
+        sys.exit(f"the label {label!r} is not a name of letters, digits, dots, dashes and underscores")
+
+
+def run_pass(args):
+    """Make a pass, or go on with one: run each planned case, keep each result at once, print the score."""
+    check_label(args.label)
+    home = HOME
+    kept = home / "passes" / f"{args.label}.json"
+    record = json.loads(kept.read_text()) if kept.exists() else None
+    try:
+        cases = set_cases(args.set)
+        todo = plan(select(cases, args.only), args.set, args.slot, record)
+    except ValueError as err:
+        sys.exit(str(err))
+    results = list(record["results"]) if record else []
+    if todo:
+        if left := unfinished(home):
+            sys.exit(f"the store {home} has unfinished runs ({', '.join(left)})")
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        build = subprocess.run(["go", "build", "-o", str(home / "loom"), "./cmd/loom"], cwd=REPO,
+                               capture_output=True, text=True)
+        if build.returncode:
+            sys.exit(f"go build failed:\n{build.stderr}")
+
+    slot = f", --slot {args.slot}" if args.slot else ", no slot"
+    went_on = f", {len(results)} result(s) kept" if record else ""
+    print(f"pass {args.label}: set {args.set}, {len(todo)} run(s){slot}{went_on}, store {home}", flush=True)
+    log = home / "passes" / f"{args.label}.serve.log"
+    for c in todo:
+        result = run_one(home, c, args.slot, log)
+        # A case whose start failed and that runs again keeps one result: the newest.
+        results = [r for r in results if r["id"] != c["id"]] + [result]
+        record = {"label": args.label, "set": args.set, "slot": args.slot, "results": results}
+        kept.write_text(json.dumps(record, indent=2) + "\n")
+    print(score(results, cases), end="")
 
 
 def list_rows(get, window):
@@ -331,8 +542,19 @@ def main():
                                     f"{TEST_SIZE} test cases, and write eval/cve/{TEACH_FILE} and "
                                     f"eval/cve/{TEST_FILE}. It stops before any download when one of them exists, "
                                     f"and it writes neither when a pick is not full. It calls no model.")
+    run = commands.add_parser("run", help="make a pass over a set of cases, or go on with one, and print its score",
+                              description="Make a pass: one run for each case of the set that has no run in the "
+                                          "file of the pass, then print the score. Each run is a real model call.")
+    run.add_argument("label", help="the name of the pass; its results go to .loom/cve/passes/<label>.json")
+    run.add_argument("--set", required=True, choices=list(SETS),
+                     help=f"the set of cases: teach is eval/cve/{TEACH_FILE}, test-1 is eval/cve/{TEST_FILE}")
+    run.add_argument("--slot", metavar=f"{SLOT}=NAME",
+                     help=f"start every run with --slot {SLOT}=NAME; the value goes to loom start as it is")
+    run.add_argument("--only", nargs="+", metavar="ID", help="run only the cases with these CVE ids")
     args = parser.parse_args()
-    if args.command == "freeze":
+    if args.command == "run":
+        run_pass(args)
+    elif args.command == "freeze":
         web = Web()
         start = time.monotonic()
         try:
