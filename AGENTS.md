@@ -42,7 +42,7 @@ MVP step 4 judged Loom's reports blind (`eval/judging.md`). The owner said on 20
 
 ## Model runs cost money
 
-Never start a real model run, a `loom` run or a run of the research workflow without the owner's word. Never run the eval scripts (`eval/loom_arm.py`, `eval/baseline.py`, `eval/blind.py`, `eval/factcheck.py`, `eval/choice.py`) without it either. A feedback loop, a prototype check or a red check uses `modules/stub`, or the stand-in key of the integration tests.
+Never start a real model run, a `loom` run or a run of the research workflow without the owner's word. Never run the eval scripts (`eval/loom_arm.py`, `eval/baseline.py`, `eval/blind.py`, `eval/factcheck.py`, `eval/choice.py`, `eval/cve.py`) without it either. The command `freeze` of `eval/cve.py` calls no model, but it downloads the Red Hat security data and writes the frozen case files, so it needs the owner's word too. A feedback loop, a prototype check or a red check uses `modules/stub`, or the stand-in key of the integration tests.
 
 ## Tests and checks
 

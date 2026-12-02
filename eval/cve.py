@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pick the cases of the CVE recall test, check a case file, and run a pass over a set of cases.
+"""Pick the cases of the CVE recall test, run a pass over a set of cases, and store the records of a teaching pass.
 
 The cases come from the Red Hat security data (CC BY 4.0,
 https://access.redhat.com/security/data). A case file is one JSON list of
@@ -21,6 +21,7 @@ touches the web.
     python3 eval/cve.py run <label> --set teach                  # every case of the set
     python3 eval/cve.py run <label> --set teach --only <id>      # only the named cases
     python3 eval/cve.py run <label> --set test-1 --slot recall=<name>   # every run with that flag
+    python3 eval/cve.py records <label>                          # store the feedback records of a teaching pass
 
 The command freeze writes the two case files, eval/cve/teach.json and
 eval/cve/test-1.json. It downloads the list of CVEs of both windows and the
@@ -41,6 +42,15 @@ only the cases with no run, and it refuses another set or another slot. A run
 that ended is final, also with no answer. The command prints how many
 severities match, how many runs gave no answer, and how many runs rated
 lower and higher than Red Hat.
+
+The command records writes the feedback records of a pass over the set teach
+from the Red Hat records, with the author kind person: an accept on a match,
+and on a miss a correction of the severity to the one of Red Hat, with the
+statement of the case as its reason. A run with no answer gets no record. It
+stores the records of each run with one loom feedback import. It refuses a
+pass over a test set before it writes any file: no run on a test case gets a
+record. The records of a run are stored once: a second call stores only the
+records that are new.
 
 Each run is a real model call and costs money: run a pass only with the
 owner's word.
@@ -95,6 +105,11 @@ MODULE = "modules/cve"
 SLOT = "recall"
 RATING = "rating.json"
 DELIVERED = "delivered"
+
+# The feedback records of a teaching pass: what a correction names, and who gave the answer.
+ITEM = "rating"
+FIELD = "severity"
+AUTHOR = "person"
 
 # At most this many cases of one component in a case file.
 PER_COMPONENT = 2
@@ -342,17 +357,52 @@ def score(results, cases):
 
 
 def run_records(result, case):
-    """Return the feedback records of the run of result on the teaching case: a list for one loom feedback import."""
-    raise NotImplementedError("run_records")
+    """Return the feedback records of the run of result on the teaching case: a list for one loom feedback import.
+
+    A match gives an accept on rating.json, with no value and no reason. A miss gives a correction
+    of the field severity of the item rating, with the Red Hat severity as its value and the
+    statement of the case as its reason. A run with no answer gives none. The author kind is person.
+    """
+    given = given_severity(result)
+    if given is None:
+        return []
+    if given == case["severity"]:
+        return [{"target": {"artifact": RATING}, "kind": "accept", "author": {"kind": AUTHOR}}]
+    return [{
+        "target": {"artifact": RATING, "selector": {"item": ITEM, "field": FIELD}},
+        "kind": "correction",
+        "value": case["severity"],
+        "reason": case[STATEMENT],
+        "author": {"kind": AUTHOR},
+    }]
+
+
+def check_teaching(kept):
+    """Raise ValueError that names the set when kept is not a pass over a teaching set (ADR 0017)."""
+    name = kept.get("set")
+    if name not in SETS:
+        raise ValueError(f"the pass {kept.get('label')} runs the set {name!r}, which is not one of {', '.join(SETS)}")
+    if not SETS[name][1]:
+        raise ValueError(f"the pass {kept.get('label')} runs the test set {name}: "
+                         f"no run on a test case gets a feedback record")
 
 
 def runs_to_store(kept, cases, stored):
     """Return the runs of the pass kept whose records a records call stores now, as pairs (result, records).
 
-    stored holds the ids of the runs whose records an earlier call stored. Raise ValueError that
-    names the set when kept is a pass over a test set.
+    stored holds the ids of the runs whose records an earlier call stored. Such a run is not
+    picked, and neither is a run with no run id or with no records. The pairs keep the order of
+    the results. Raise ValueError that names the set when kept is a pass over a test set.
     """
-    raise NotImplementedError("runs_to_store")
+    check_teaching(kept)
+    by_id = {c["id"]: c for c in cases}
+    picked = []
+    for r in kept.get("results") or []:
+        if not r.get("run") or r["run"] in stored:
+            continue
+        if records := run_records(r, by_id[r["id"]]):
+            picked.append((r, records))
+    return picked
 
 
 def loom(home, args, cwd, log=None):
@@ -460,6 +510,47 @@ def run_pass(args):
     print(score(results, cases), end="")
 
 
+def store_records(args):
+    """Store the feedback records of a teaching pass: one loom feedback import for each run with records.
+
+    It refuses a pass over a test set before it writes any file or calls loom. The file of a run
+    goes to .loom/cve/passes/<label>.records/<run>.json, and the ids that the import printed go
+    beside it, to <run>.ids. The ids file marks its run as stored: a second call leaves such a
+    run out, and imports only the runs that got records since (runs_to_store).
+    """
+    check_label(args.label)
+    home = HOME
+    kept = home / "passes" / f"{args.label}.json"
+    if not kept.exists():
+        sys.exit(f"the pass {args.label} has no file {kept}; run the pass first")
+    record = json.loads(kept.read_text())
+    try:
+        check_teaching(record)
+        cases = set_cases(record["set"])
+    except ValueError as err:
+        sys.exit(str(err))
+    held = {c["id"] for c in cases}
+    if unknown := sorted({r["id"] for r in record.get("results") or [] if r["id"] not in held}):
+        sys.exit(f"the set {record['set']} holds no case {', '.join(unknown)}")
+    if not (home / "loom").exists():
+        sys.exit(f"no loom binary in {home}; run a pass first")
+
+    folder = home / "passes" / f"{args.label}.records"
+    folder.mkdir(parents=True, exist_ok=True)
+    runs = [r["run"] for r in record.get("results") or [] if r.get("run")]
+    stored = {run for run in runs if (folder / f"{run}.ids").exists()}
+    picked = runs_to_store(record, cases, stored)
+    for r, records in picked:
+        file = folder / f"{r['run']}.json"
+        file.write_text(json.dumps({"records": records}, indent=2, ensure_ascii=False) + "\n")
+        code, out = loom(home, ["feedback", "import", r["run"], str(file)], cwd=home)
+        if code:
+            sys.exit(f"{r['id']}  FAILED loom feedback import {r['run']}: {out[:300]}")
+        (folder / f"{r['run']}.ids").write_text(out + "\n")
+        print(f"{r['id']}  {records[0]['kind']}  ({r['run']})", flush=True)
+    print(f"pass {args.label}: records stored for {len(picked)} run(s), {len(stored)} run(s) stored already")
+
+
 def list_rows(get, window):
     """Return the rows of the Red Hat list of CVEs for window, page by page, with get(url) as the download.
 
@@ -565,9 +656,16 @@ def main():
     run.add_argument("--slot", metavar=f"{SLOT}=NAME",
                      help=f"start every run with --slot {SLOT}=NAME; the value goes to loom start as it is")
     run.add_argument("--only", nargs="+", metavar="ID", help="run only the cases with these CVE ids")
+    records = commands.add_parser("records", help="store the feedback records of a teaching pass, from the Red Hat records",
+                                  description="Store the feedback records of a pass over the set teach: one loom "
+                                              "feedback import for each run with records. A pass over a test set "
+                                              "is refused. It calls no model.")
+    records.add_argument("label", help="the name of the pass; its results are read from .loom/cve/passes/<label>.json")
     args = parser.parse_args()
     if args.command == "run":
         run_pass(args)
+    elif args.command == "records":
+        store_records(args)
     elif args.command == "freeze":
         web = Web()
         start = time.monotonic()
