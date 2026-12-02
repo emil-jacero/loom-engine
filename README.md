@@ -31,6 +31,10 @@ The store and the artifacts are in `.loom/` (`LOOM_HOME`). `modules/stub` is the
 - `python3 eval/choice.py run <label>` makes a pass: one run for each question, one after the other, in the store `.loom/choice`. `--slot recall=<name>` starts every run with that flag, so every run binds the slot `recall`. `--only <id> ...` runs only the named questions. It prints how many letters match the owner's. Each run calls a model, so a pass needs the owner's word.
 - `python3 eval/choice.py records <label>` stores the feedback records of a pass, with one `loom feedback import` for each run. It stores the records of a run once, so a second call stores only the records that are new. A match gets an accept. A miss gets a correction with the owner's letter and words. It lists each miss on a question with no words of the owner.
 
+## The CVE workflow
+
+`modules/cve` holds the workflow `cve-severity` (ADR 0017). A run gets one CVE as one JSON object: `{"id": "...", "title": "...", "text": "..."}`. The role reads no other field of the object. Its one step, `rate`, gives the CVE a severity on the four-point scale of Red Hat: `low`, `moderate`, `important` or `critical`. The step offers the model one tool, `answer(severity, reason)`, and the model answers with one call of it. Code checks the answer. It takes a severity in any letter case and stores it in lowercase. A failed reply goes back to the model once, and a second failure ends the step as `invalid`. A first answer that passes costs one model call. The model is `claude-sonnet-5-5` at the effort `high`. The step returns `rating.json` with one item, the severity and a reason. The workflow has no gate and no web search. The workflow declares the severity as the field `severity` that a person corrects, and it reads lessons through the slot `recall`. Its tests are in `modules/cve/tests`.
+
 ## Feedback
 
 A person can leave feedback on a run. Loom stores each record with the run (ADR 0008).
@@ -222,10 +226,10 @@ The page listens on a random port on every network interface, not only on the lo
 | Level | Command | Needs |
 |---|---|---|
 | Unit | `go test ./...` | Go |
-| Unit, Python | `python3 -m unittest discover -s modules/research/tests`, the same for `modules/tools/tests`, `modules/plannotator/tests`, `modules/choice/tests`, `modules/role/tests`, `modules/snapshot/tests` and `modules/recall/tests`, and the `test_*.py` files of `eval`, from that folder, for the eval scripts | Python 3 |
+| Unit, Python | `python3 -m unittest discover -s modules/research/tests`, the same for `modules/tools/tests`, `modules/plannotator/tests`, `modules/choice/tests`, `modules/cve/tests`, `modules/role/tests`, `modules/snapshot/tests` and `modules/recall/tests`, and the `test_*.py` files of `eval`, from that folder, for the eval scripts | Python 3 |
 | Integration | `go test -tags integration ./...` | A local Dagger engine |
 | End to end | `sh test/restart.sh` and `sh test/stop.sh` | Dagger and Docker |
 
 ## Dagger
 
-The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. After a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, in `modules/choice` or in `modules/recall`. Each of the three binds its own functions as tools, and a module's client for itself is one generation behind.
+The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. After a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, in `modules/choice`, in `modules/cve` or in `modules/recall`. Each of the four binds its own functions as tools, and a module's client for itself is one generation behind.
