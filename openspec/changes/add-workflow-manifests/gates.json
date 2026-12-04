@@ -7,5 +7,14 @@
     "result": "approve",
     "comments": [],
     "datetime": "2026-12-02T20:24:25Z"
+  },
+  "result": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": ["fix-round", "report", "open-finding"],
+    "reason": "Verify ran one fix round (6cd7d9f, befe8e9, a20399f), build-report.md records one disputed test, three S2 round-2 bug fixes, and two pre-S1 stops, and the pass 2 verify report lists leads.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-04T13:39:02Z"
   }
 }
