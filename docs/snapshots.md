@@ -1,6 +1,6 @@
 # Snapshots
 
-Status: reference, 2026-11-29. It describes what the change `add-snapshots` built. The decisions are in ADR 0008 and ADR 0013. The exact behaviour is in `openspec/specs/snapshots/spec.md`. The command examples and the full list of fields are in "Snapshots" in `README.md`.
+Status: reference, 2026-11-29. It describes what the change `add-snapshots` built. ADR 0008 holds the decision that a workflow reads a snapshot and never the feedback table. The other decisions are on this page, in "What was decided, and what was rejected". The exact behaviour is in `openspec/specs/snapshots/spec.md`. The command examples and the full list of fields are in "Snapshots" in `README.md`.
 
 This page says what a snapshot is, why Loom has it and how it works, from the start of a run to the launch of a step.
 
@@ -30,7 +30,7 @@ Loom could let a workflow read the feedback store directly. It does not, for fiv
 4. **The kernel knows no workflow.** The kernel selects by one name, the name of the workflow to learn from, and passes files (principle 7). It reads no journal body and no artifact content. What a lesson is, and what a role does with a record, lives in the modules.
 5. **The records are too large for the bundle.** Every step reads the bundle whole. The journal of one research run is about 1.65 MB, and 18 runs hold 27 MB. A folder lets a role open one file at a time with its tools.
 
-ADR 0013 lists the forms that were rejected, such as one large file, a copy of every file at each start, and a read interface of the kernel.
+"What was decided, and what was rejected" below lists the forms that were rejected, such as one large file, a copy of every file at each start, and a read interface of the kernel.
 
 ## How it works
 
@@ -122,11 +122,35 @@ artifacts/<digest>        the content of one artifact
 - A folder that Loom cannot build is a kernel error. It stops `loom serve`, as a bundle that cannot be built does.
 - The workflow `recall` of `modules/recall` declares a snapshot. It is the first workflow in this repo that learns from one (ADR 0012). The function `read_snapshot` of `modules/stub` reads a snapshot in an integration test and calls no model.
 
+## What was decided, and what was rejected
+
+The owner decided the form of a snapshot on 2026-11-28, in the explore of `add-recall`. The stages above describe that form. The declaration in the topology, the frozen file, the folder and the copy of only one file were choices of the agent in that explore, and the owner approved them at the plan gate of `add-snapshots` on the same day. A prototype on Dagger v1.0.0-beta.28 showed three things first. A Dagger call hands a folder of the host to a module function. A folder of 32 MB takes 3.5 s on the first call. A tools object of a second module reads a file of that folder.
+
+These points were ADR 0013 until 2026-12-04. That record held several decisions, and an ADR holds one architectural decision, so they moved to this page.
+
+These forms were rejected:
+
+- **A flag `--snapshot <workflow>`, with the question free for an instruction.** This was the agent's recommendation. Rejected by the owner: the workflow to learn from is the subject of the run, so it is the argument of the command, and the instruction is an optional text.
+- **The whole store, with no target for the kernel,** and a distiller that filters with its tools. Not taken: the folder grows with every run of every workflow, and the target is then a model's reading of a sentence.
+- **Everything in the bundle.** Rejected: every step reads the bundle whole, and the journals are tens of megabytes.
+- **One file that holds everything.** Not taken: a folder needs no archive format, and a tool reads one file at a time.
+- **A copy of every file into the artifact store at each start.** Rejected: that is 27 MB for 18 runs, again at each start, for data that never changes.
+- **A read interface of the kernel for the tools.** Rejected: a step reads only what the kernel passes to it, and a workflow reads a snapshot (ADR 0008).
+- **`--comment` as the name of the flag,** the word that `loom answer` uses. Rejected by the owner, who chose `--prompt`.
+
+What follows from the decisions, beside the limits above:
+
+- `loom start` and the topology format changed, and the layout of the folder is new. All three are public contracts. The layout binds the kernel and every workflow that learns from feedback.
+- For a workflow that declares a snapshot, the question has a fixed meaning. A later change of that meaning breaks the command.
+- A person steers such a run before it starts with `--prompt`, and after its first draft at its gate.
+- A later workflow that learns from feedback, such as an ADR writer, uses the same declaration and the same folder.
+
+Review these decisions when a run has to learn from more than one workflow, an automation starts a run that learns from feedback, the folder of one workflow grows past what a launch passes in a few seconds, or a second machine holds a part of the store.
+
 ## Where to read more
 
 - `README.md`, "Snapshots" and "The prompt of a run": the commands, every field of the frozen file and every rule of the folder.
 - `openspec/specs/snapshots/spec.md` and `openspec/specs/start-prompt/spec.md`: the requirements and their scenarios.
 - `docs/adr/0008-feedback-is-one-append-only-store-of-records.md`: why a workflow never reads the feedback table.
-- `docs/adr/0013-a-run-that-learns-from-feedback-names-its-target-in-its-question.md`: the decisions and the forms that were rejected.
 - `GLOSSARY.md`: the words Snapshot, Revision, Project artifact, Slot and Lesson.
 - `internal/kernel/snapshot.go`: the code that freezes the file and writes the folder.
