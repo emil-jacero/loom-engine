@@ -81,6 +81,27 @@ With recall (`test-1`):
 
 The lessons of revision 2 name many teaching cases. No component of a teaching case is among the test cases, so a named case fits no test case. The first half of the done-when shows that a correction reaches the next run. It does not show that the role learned a rule.
 
+## The 28 right answers that recall broke
+
+Two passes with no lessons, `teach-0` and `teach-1`, differ on 1 severity of 100. So chance explains about 2 of the 28. The role names the precedent that it matched in its reason, as lesson 3 asks. The reasons of the 28 runs give the causes.
+
+| Broken answers | Red Hat | Role with recall | Cause |
+|---|---|---|---|
+| 16 | important | moderate | Lessons 3 and 4 of revision 2 |
+| 9 | low | moderate | Lesson 2 |
+| 2 | moderate | important | A named important precedent |
+| 1 | moderate | low | No clear cause |
+
+- **The 16.** The role reads the lessons as one rule: `important` needs a flaw with no authentication in a core daemon or in a parser that is in wide use. Nine reasons call the component an application-level library, and they cite the moderate precedents image-size, jsPDF and Vert.x. Five reasons say that the attacker is authenticated or needs a foothold, and they cite Keystone and KubeVirt. Two give other reasons. The rule comes from the last paragraph of lesson 3 and from the list of lesson 4. The second round wrote both, to undo the 11 answers that revision 1 broke. `teach-3` did not show the error, because the lessons name the important library cases of the teaching set.
+- **The 9.** Lesson 2 says that `low` is rare. The role gave `low` on 125 test cases with no recall and on 40 with recall. 60 of the moved answers became right and 9 became wrong. One of the 9 is the ImageMagick memory leak that lesson 2 names as moderate, in another product, which Red Hat rates `low`. The severity of Red Hat depends on the product, and the role does not see the product.
+- **The 2.** Both reasons match the precedent of one request with no authentication that ends a server process.
+
+The lessons changed 128 of the 500 answers: 78 became right, 28 became wrong and 22 stayed wrong.
+
+Each distiller run corrected for the newest corrections. Revision 1 moved moderate answers to `important`. Revision 2 moves important answers to `moderate`, on cases that it does not name. The distiller does not see how often Red Hat gives each severity.
+
+This section rests on single test cases. A person who writes or approves lessons for a later look on `test-1.json` keeps these cases out of the lessons.
+
 ## What differs from the steps of the README
 
 - **The second round is not a step of the README.** Step 4 names one distiller run. The second round touched no test case, and it ended before the first test pass.
