@@ -105,3 +105,51 @@ Worktree: `/tmp/loom-engine-add-workflow-manifests` on branch `add-workflow-mani
 ### Answers
 
 - Answer: base | 2e9decbb4cc55b2a0243aff7b2c7402e336e4ce8 | keep | TestOpenSecondResultIsRefused, the fake page sent 1 results, want 2 | 2026-12-02T21:51Z
+
+## Fix round
+
+Base: main
+
+Project rules: ## Commit rules, ## Release rules, ## Text rules
+Check command: sh scripts/check.sh, passed
+
+### Commits
+
+- `6cd7d9f` `test(kernel): cover manifest builtin_tools checks and defaults` (`Tests-For: verify`; `Check command: not run, tests commit`)
+- `befe8e9` `fix(kernel): settle and validate manifest builtin_tools`
+
+### Findings, routes, and outcomes
+
+1. **Missing runner default `BuiltinTools` on manifest start** (ADR 0007 Decided 3, `cmd/loom/main.go:236-245`): routed **Test first** -> fixed. Added `TestStartManifestSettlesBuiltinTools` in `cmd/loom/check_test.go` (`6cd7d9f`), extracted `(d Dagger) SettleBuiltinTools(t *Topology) error` in `internal/kernel/dagger.go`, and called it in `cmd/loom/main.go` `start()` (`befe8e9`).
+2. **Unvalidated `builtin_tools` entries in manifests** (ADR 0007 Decided 4, `internal/kernel/schema/workflow.cue:39`, `internal/kernel/manifest.go:110-134`): routed **Test first** -> fixed. Added `TestParseManifestValidatesBuiltinTools` in `internal/kernel/manifest_test.go` (`6cd7d9f`), constrained `builtin_tools` to `[...(string & =~"^\\p{Lu}")]` in `workflow.cue`, and called `s.checkBuiltinTools()` in `checkManifestTopology` (`befe8e9`).
+3. **En dashes in `design.md`** (`AGENTS.md` `## Standards and records`, `openspec/changes/add-workflow-manifests/design.md:36`): routed **Fix** -> fixed. Replaced the three en dashes with `to` (`befe8e9`).
+4. **Unasked behaviour change on `loom help` / `-h` / `--help`** (`openspec/verify.md` Check 2, `cmd/loom/main.go:104-110`): routed **Fix** -> fixed. Restored `case "help", "-h", "--help"` to the second `switch cmd` before `default:` (`befe8e9`).
+
+### Offending commits, past commits, and owner questions
+
+- Offending commits (test lock): none.
+- Past commits: none.
+- Questions put to the owner: none.
+
+### Checks and transient failures
+
+- Manual red check on `TestParseManifestValidatesBuiltinTools` and `TestStartManifestSettlesBuiltinTools`: failed on missing ADR 0007 assertions before `6cd7d9f`.
+- Manual test-lock check against `6cd7d9f`: passed with zero diffs.
+- `sh scripts/test.sh` (first run outside sandbox): Go unit tests (including `TestATimeoutEndsTheProcessGroup`), all 9 Python suites (588 tests), and `internal/kernel` integration tests passed; `cmd/loom` integration tests hit transient fake-page shutdown races in `TestOpenSecondResultIsRefused` (reproduced 6/10 on `main`, answered base failure) and `TestOpenBodyThatIsNotJSONIsRefused` (passed 50/50 on `main` and 50/50 on the branch).
+- `sh scripts/test.sh` (second run outside sandbox): exited 0, all tests passed (`cmd/loom` integration ran in 22.683s).
+- `sh scripts/check.sh` before `befe8e9`: exited 0, all 5 parts passed.
+
+### Leads
+
+- Pre-existing timing races in `cmd/loom/fakepage_test.go` / `cmd/loom/open_test.go` (`TestOpenSecondResultIsRefused`, `TestOpenBodyThatIsNotJSONIsRefused`) and transient ephemeral port bind in `TestReviewDeliveredRunStaysDelivered`.
+- Possible duplicated `envelope()` helper across `workflows/stub/modules/{scope,research,write}/src/stub_*/__init__.py`.
+- Possible duplicated checks between `checkManifestTopology` (`internal/kernel/manifest.go`) and `ParseTopology` (`internal/kernel/topology.go`).
+- Possible duplicated quote/escape scan in `stripTOMLComment` and `splitTOMLInline` (`internal/kernel/load_workflow.go`).
+- Unused `#Terminal` definition in `internal/kernel/schema/workflow.cue:17`.
+- Stale `../../../modules/role` note in `design.md:65` (needs `../../../../modules/role` in Change 2).
+- Stale "not planned yet" status text, `Good:`/`Bad:`/`Confirmation:` consequence prefixes, and long sentences in ADR 0018, ADR 0019, and `README.md:27`.
+- Three em dashes in Go test comments (`cmd/loom/check_test.go:766`, `internal/kernel/bundle_config_test.go:155`, `internal/kernel/dagger_manifest_test.go:272`).
+
+### Answers
+
+None.
