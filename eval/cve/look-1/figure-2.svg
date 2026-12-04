@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 380" width="760" height="380" role="img" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+<title>Matches on the test cases, by Red Hat severity</title>
+<desc>One row per Red Hat severity. The open dot is the share of matches with no lessons, and the filled dot is the share with the lessons.</desc>
+<style>
+.surface{fill:#ffffff}
+.ink{fill:#191919}
+.ink2{fill:#666666}
+.onfill{fill:#ffffff}
+.grid{stroke:#e7e7e7}
+.axis{stroke:#c2c2c2}
+.mark{stroke:#191919}
+.gap{stroke:#ffffff}
+.lo2{fill:#0f4a96}
+.lo1{fill:#257de0}
+.hi{fill:#ec4647}
+.with{fill:#6a4ce2;stroke:#ffffff}
+.without{fill:#ffffff;stroke:#6a4ce2}
+.link{stroke:#6a4ce2}
+.won{fill:#00b894}
+.lost{fill:#f47230}
+.same{fill:#c2c2c2}
+.node{fill:#666666}
+@media (prefers-color-scheme: dark){
+.surface{fill:#191919}
+.ink{fill:#efefef}
+.ink2{fill:#9c9c9c}
+.grid{stroke:#303030}
+.axis{stroke:#474747}
+.mark{stroke:#efefef}
+.gap{stroke:#191919}
+.lo2{fill:#9dc8f7}
+.lo1{fill:#338ced}
+.hi{fill:#eb6263}
+.with{fill:#9887ef;stroke:#191919}
+.without{fill:#191919;stroke:#9887ef}
+.link{stroke:#9887ef}
+.won{fill:#00a888}
+.lost{fill:#e76624}
+.same{fill:#474747}
+.node{fill:#9c9c9c}
+}
+</style>
+<rect class="surface" width="760" height="380" rx="6"/>
+<text x="16.0" y="27.0" class="ink" font-size="14" text-anchor="start" font-weight="600">Matches on the test cases, by Red Hat severity</text>
+<text x="16.0" y="54.0" class="ink2" font-size="11.5" text-anchor="start">Red Hat severity</text>
+<circle class="without" cx="205.0" cy="50" r="4.5" stroke-width="2.5"/>
+<text x="216.0" y="54.0" class="ink2" font-size="11.5" text-anchor="start">no lessons (test-0)</text>
+<circle class="with" cx="361.0" cy="50" r="5.5" stroke-width="0"/>
+<text x="372.0" y="54.0" class="ink2" font-size="11.5" text-anchor="start">with lessons (test-1)</text>
+<text x="582.0" y="54.0" class="ink2" font-size="11.5" text-anchor="start">no lessons → with lessons</text>
+<line class="axis" x1="200.0" y1="66.0" x2="200.0" y2="330.0" stroke-width="1"/>
+<text x="200.0" y="346.0" class="ink2" font-size="11.5" text-anchor="middle">0%</text>
+<line class="grid" x1="272.0" y1="66.0" x2="272.0" y2="330.0" stroke-width="1"/>
+<text x="272.0" y="346.0" class="ink2" font-size="11.5" text-anchor="middle">20%</text>
+<line class="grid" x1="344.0" y1="66.0" x2="344.0" y2="330.0" stroke-width="1"/>
+<text x="344.0" y="346.0" class="ink2" font-size="11.5" text-anchor="middle">40%</text>
+<line class="grid" x1="416.0" y1="66.0" x2="416.0" y2="330.0" stroke-width="1"/>
+<text x="416.0" y="346.0" class="ink2" font-size="11.5" text-anchor="middle">60%</text>
+<line class="grid" x1="488.0" y1="66.0" x2="488.0" y2="330.0" stroke-width="1"/>
+<text x="488.0" y="346.0" class="ink2" font-size="11.5" text-anchor="middle">80%</text>
+<line class="grid" x1="560.0" y1="66.0" x2="560.0" y2="330.0" stroke-width="1"/>
+<text x="560.0" y="346.0" class="ink2" font-size="11.5" text-anchor="middle">100%</text>
+<text x="380.0" y="365.0" class="ink2" font-size="11.5" text-anchor="middle">share of the cases on which the agent gave the Red Hat severity</text>
+<line class="grid" x1="16.0" y1="240.0" x2="744.0" y2="240.0" stroke-width="1"/>
+<text x="16.0" y="85.0" class="ink" font-size="12.5" text-anchor="start" font-weight="600">low</text>
+<text x="16.0" y="100.0" class="ink2" font-size="11" text-anchor="start">40 cases</text>
+<line class="link" x1="407.0" y1="87.0" x2="326.0" y2="87.0" stroke-width="2" stroke-opacity="0.45"/>
+<circle class="without" cx="407.0" cy="87.0" r="5" stroke-width="2.5"/>
+<circle class="with" cx="326.0" cy="87.0" r="7" stroke-width="2"/>
+<text x="582.0" y="85.0" class="ink" font-size="12.5" text-anchor="start">57.5% → 35.0%</text>
+<text x="582.0" y="100.0" class="ink2" font-size="11" text-anchor="start">23 → 14 of 40 cases</text>
+<text x="16.0" y="127.0" class="ink" font-size="12.5" text-anchor="start" font-weight="600">moderate</text>
+<text x="16.0" y="142.0" class="ink2" font-size="11" text-anchor="start">220 cases</text>
+<line class="link" x1="417.6" y1="129.0" x2="517.5" y2="129.0" stroke-width="2" stroke-opacity="0.45"/>
+<circle class="without" cx="417.6" cy="129.0" r="5" stroke-width="2.5"/>
+<circle class="with" cx="517.5" cy="129.0" r="7" stroke-width="2"/>
+<text x="582.0" y="127.0" class="ink" font-size="12.5" text-anchor="start">60.5% → 88.2%</text>
+<text x="582.0" y="142.0" class="ink2" font-size="11" text-anchor="start">133 → 194 of 220 cases</text>
+<text x="16.0" y="169.0" class="ink" font-size="12.5" text-anchor="start" font-weight="600">important</text>
+<text x="16.0" y="184.0" class="ink2" font-size="11" text-anchor="start">227 cases</text>
+<line class="link" x1="290.4" y1="171.0" x2="287.2" y2="171.0" stroke-width="2" stroke-opacity="0.45"/>
+<circle class="without" cx="290.4" cy="171.0" r="5" stroke-width="2.5"/>
+<circle class="with" cx="287.2" cy="171.0" r="7" stroke-width="2"/>
+<text x="582.0" y="169.0" class="ink" font-size="12.5" text-anchor="start">25.1% → 24.2%</text>
+<text x="582.0" y="184.0" class="ink2" font-size="11" text-anchor="start">57 → 55 of 227 cases</text>
+<text x="16.0" y="211.0" class="ink" font-size="12.5" text-anchor="start" font-weight="600">critical</text>
+<text x="16.0" y="226.0" class="ink2" font-size="11" text-anchor="start">13 cases</text>
+<line class="link" x1="200.0" y1="213.0" x2="200.0" y2="213.0" stroke-width="2" stroke-opacity="0.45"/>
+<circle class="without" cx="200.0" cy="213.0" r="5" stroke-width="2.5"/>
+<circle class="with" cx="200.0" cy="213.0" r="7" stroke-width="2"/>
+<text x="582.0" y="211.0" class="ink" font-size="12.5" text-anchor="start">0.0% → 0.0%</text>
+<text x="582.0" y="226.0" class="ink2" font-size="11" text-anchor="start">0 → 0 of 13 cases</text>
+<text x="16.0" y="265.0" class="ink" font-size="12.5" text-anchor="start" font-weight="600">all cases</text>
+<text x="16.0" y="280.0" class="ink2" font-size="11" text-anchor="start">500 cases</text>
+<line class="link" x1="353.4" y1="267.0" x2="389.4" y2="267.0" stroke-width="2" stroke-opacity="0.45"/>
+<circle class="without" cx="353.4" cy="267.0" r="5" stroke-width="2.5"/>
+<circle class="with" cx="389.4" cy="267.0" r="7" stroke-width="2"/>
+<text x="582.0" y="265.0" class="ink" font-size="12.5" text-anchor="start">42.6% → 52.6%</text>
+<text x="582.0" y="280.0" class="ink2" font-size="11" text-anchor="start">213 → 263 of 500 cases</text>
+<text x="16.0" y="307.0" class="ink" font-size="12.5" text-anchor="start" font-weight="600">mean of the four</text>
+<text x="16.0" y="322.0" class="ink2" font-size="11" text-anchor="start">severities above</text>
+<line class="link" x1="328.8" y1="309.0" x2="332.7" y2="309.0" stroke-width="2" stroke-opacity="0.45"/>
+<circle class="without" cx="328.8" cy="309.0" r="5" stroke-width="2.5"/>
+<circle class="with" cx="332.7" cy="309.0" r="7" stroke-width="2"/>
+<text x="582.0" y="307.0" class="ink" font-size="12.5" text-anchor="start">35.8% → 36.9%</text>
+<text x="582.0" y="322.0" class="ink2" font-size="11" text-anchor="start">each severity counts the same</text>
+</svg>

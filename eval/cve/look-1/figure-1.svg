@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 382" width="760" height="382" role="img" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+<title>Wrong answers of each pass, by direction</title>
+<desc>One bar per pass. The bar runs left from the centre line by the share of answers that are lower than the Red Hat severity, and right by the share that are higher.</desc>
+<style>
+.surface{fill:#ffffff}
+.ink{fill:#191919}
+.ink2{fill:#666666}
+.onfill{fill:#ffffff}
+.grid{stroke:#e7e7e7}
+.axis{stroke:#c2c2c2}
+.mark{stroke:#191919}
+.gap{stroke:#ffffff}
+.lo2{fill:#0f4a96}
+.lo1{fill:#257de0}
+.hi{fill:#ec4647}
+.with{fill:#6a4ce2;stroke:#ffffff}
+.without{fill:#ffffff;stroke:#6a4ce2}
+.link{stroke:#6a4ce2}
+.won{fill:#00b894}
+.lost{fill:#f47230}
+.same{fill:#c2c2c2}
+.node{fill:#666666}
+@media (prefers-color-scheme: dark){
+.surface{fill:#191919}
+.ink{fill:#efefef}
+.ink2{fill:#9c9c9c}
+.grid{stroke:#303030}
+.axis{stroke:#474747}
+.mark{stroke:#efefef}
+.gap{stroke:#191919}
+.lo2{fill:#9dc8f7}
+.lo1{fill:#338ced}
+.hi{fill:#eb6263}
+.with{fill:#9887ef;stroke:#191919}
+.without{fill:#191919;stroke:#9887ef}
+.link{stroke:#9887ef}
+.won{fill:#00a888}
+.lost{fill:#e76624}
+.same{fill:#474747}
+.node{fill:#9c9c9c}
+}
+</style>
+<rect class="surface" width="760" height="382" rx="6"/>
+<text x="16.0" y="27.0" class="ink" font-size="14" text-anchor="start" font-weight="600">Wrong answers of each pass, by direction</text>
+<rect class="lo2" x="215.0" y="45.0" width="10" height="10" rx="2"/>
+<text x="231.0" y="54.0" class="ink2" font-size="11.5" text-anchor="start">2 steps lower than Red Hat</text>
+<rect class="lo1" x="414.5" y="45.0" width="10" height="10" rx="2"/>
+<text x="430.5" y="54.0" class="ink2" font-size="11.5" text-anchor="start">1 step lower</text>
+<rect class="hi" x="527.0" y="45.0" width="10" height="10" rx="2"/>
+<text x="543.0" y="54.0" class="ink2" font-size="11.5" text-anchor="start">higher</text>
+<line class="grid" x1="215.0" y1="94.0" x2="215.0" y2="230.0" stroke-width="1"/>
+<line class="grid" x1="215.0" y1="264.0" x2="215.0" y2="332.0" stroke-width="1"/>
+<text x="215.0" y="348.0" class="ink2" font-size="11.5" text-anchor="middle">60%</text>
+<line class="grid" x1="312.5" y1="94.0" x2="312.5" y2="230.0" stroke-width="1"/>
+<line class="grid" x1="312.5" y1="264.0" x2="312.5" y2="332.0" stroke-width="1"/>
+<text x="312.5" y="348.0" class="ink2" font-size="11.5" text-anchor="middle">40%</text>
+<line class="grid" x1="410.0" y1="94.0" x2="410.0" y2="230.0" stroke-width="1"/>
+<line class="grid" x1="410.0" y1="264.0" x2="410.0" y2="332.0" stroke-width="1"/>
+<text x="410.0" y="348.0" class="ink2" font-size="11.5" text-anchor="middle">20%</text>
+<line class="grid" x1="605.0" y1="94.0" x2="605.0" y2="230.0" stroke-width="1"/>
+<line class="grid" x1="605.0" y1="264.0" x2="605.0" y2="332.0" stroke-width="1"/>
+<text x="605.0" y="348.0" class="ink2" font-size="11.5" text-anchor="middle">20%</text>
+<text x="507.5" y="348.0" class="ink2" font-size="11.5" text-anchor="middle">0</text>
+<text x="361.2" y="367.0" class="ink2" font-size="11.5" text-anchor="middle">← share of the cases with a lower answer</text>
+<text x="556.2" y="367.0" class="ink2" font-size="11.5" text-anchor="middle">higher →</text>
+<text x="16.0" y="86.0" class="ink2" font-size="11.5" text-anchor="start" font-weight="600">Teaching cases (100 cases): the lessons were written from these</text>
+<text x="16.0" y="115.0" class="ink" font-size="12.5" text-anchor="start" font-weight="600">teach-0</text>
+<text x="84.0" y="115.0" class="ink2" font-size="12" text-anchor="start">reads no lessons</text>
+<path class="lo1" d="M337.88,102.00 H506.50 V120.00 H337.88 Z"/>
+<path class="lo2" d="M311.62,102.00 H335.88 V120.00 H311.62 A4.00,4.00 0 0 1 307.62,116.00 V106.00 A4.00,4.00 0 0 1 311.62,102.00 Z"/>
+<path class="hi" d="M508.50,102.00 H542.50 A4.00,4.00 0 0 1 546.50,106.00 V116.00 A4.00,4.00 0 0 1 542.50,120.00 H508.50 Z"/>
+<text x="301.6" y="115.0" class="ink" font-size="12" text-anchor="end">41%</text>
+<text x="552.5" y="115.0" class="ink" font-size="12" text-anchor="start">8%</text>
+<text x="626.0" y="115.0" class="ink" font-size="12" text-anchor="start">51 of 100 match</text>
+<text x="16.0" y="149.0" class="ink" font-size="12.5" text-anchor="start" font-weight="600">teach-1</text>
+<text x="84.0" y="149.0" class="ink2" font-size="12" text-anchor="start">reads no lessons</text>
+<path class="lo1" d="M333.00,136.00 H506.50 V154.00 H333.00 Z"/>
+<path class="lo2" d="M306.75,136.00 H331.00 V154.00 H306.75 A4.00,4.00 0 0 1 302.75,150.00 V140.00 A4.00,4.00 0 0 1 306.75,136.00 Z"/>
+<path class="hi" d="M508.50,136.00 H542.50 A4.00,4.00 0 0 1 546.50,140.00 V150.00 A4.00,4.00 0 0 1 542.50,154.00 H508.50 Z"/>
+<text x="296.8" y="149.0" class="ink" font-size="12" text-anchor="end">42%</text>
+<text x="552.5" y="149.0" class="ink" font-size="12" text-anchor="start">8%</text>
+<text x="626.0" y="149.0" class="ink" font-size="12" text-anchor="start">50 of 100 match</text>
+<text x="16.0" y="183.0" class="ink" font-size="12.5" text-anchor="start" font-weight="600">teach-2</text>
+<text x="84.0" y="183.0" class="ink2" font-size="12" text-anchor="start">reads lessons, revision 1</text>
+<path class="lo1" d="M492.00,170.00 H506.50 V188.00 H492.00 A4.00,4.00 0 0 1 488.00,184.00 V174.00 A4.00,4.00 0 0 1 492.00,170.00 Z"/>
+<path class="hi" d="M508.50,170.00 H557.12 A4.00,4.00 0 0 1 561.12,174.00 V184.00 A4.00,4.00 0 0 1 557.12,188.00 H508.50 Z"/>
+<text x="482.0" y="183.0" class="ink" font-size="12" text-anchor="end">4%</text>
+<text x="567.1" y="183.0" class="ink" font-size="12" text-anchor="start">11%</text>
+<text x="626.0" y="183.0" class="ink" font-size="12" text-anchor="start">85 of 100 match</text>
+<text x="16.0" y="217.0" class="ink" font-size="12.5" text-anchor="start" font-weight="600">teach-3</text>
+<text x="84.0" y="217.0" class="ink2" font-size="12" text-anchor="start">reads lessons, revision 2</text>
+<path class="lo1" d="M501.75,204.00 H506.50 V222.00 H501.75 A4.00,4.00 0 0 1 497.75,218.00 V208.00 A4.00,4.00 0 0 1 501.75,204.00 Z"/>
+<path class="hi" d="M508.50,204.00 H510.44 A1.94,1.94 0 0 1 512.38,205.94 V220.06 A1.94,1.94 0 0 1 510.44,222.00 H508.50 Z"/>
+<text x="491.8" y="217.0" class="ink" font-size="12" text-anchor="end">2%</text>
+<text x="518.4" y="217.0" class="ink" font-size="12" text-anchor="start">1%</text>
+<text x="626.0" y="211.0" class="ink" font-size="12" text-anchor="start">95 of 100 match</text>
+<text x="626.0" y="225.0" class="ink2" font-size="11" text-anchor="start">2 gave no answer</text>
+<text x="16.0" y="256.0" class="ink2" font-size="11.5" text-anchor="start" font-weight="600">Test cases (500 cases): no lesson was written from these</text>
+<text x="16.0" y="285.0" class="ink" font-size="12.5" text-anchor="start" font-weight="600">test-0</text>
+<text x="84.0" y="285.0" class="ink2" font-size="12" text-anchor="start">reads no lessons</text>
+<path class="lo1" d="M282.30,272.00 H506.50 V290.00 H282.30 Z"/>
+<path class="lo2" d="M256.05,272.00 H280.30 V290.00 H256.05 A4.00,4.00 0 0 1 252.05,286.00 V276.00 A4.00,4.00 0 0 1 256.05,272.00 Z"/>
+<path class="hi" d="M508.50,272.00 H527.88 A4.00,4.00 0 0 1 531.88,276.00 V286.00 A4.00,4.00 0 0 1 527.88,290.00 H508.50 Z"/>
+<text x="246.1" y="285.0" class="ink" font-size="12" text-anchor="end">52%</text>
+<text x="537.9" y="285.0" class="ink" font-size="12" text-anchor="start">5%</text>
+<text x="626.0" y="285.0" class="ink" font-size="12" text-anchor="start">213 of 500 match</text>
+<text x="16.0" y="319.0" class="ink" font-size="12.5" text-anchor="start" font-weight="600">test-1</text>
+<text x="84.0" y="319.0" class="ink2" font-size="12" text-anchor="start">reads lessons, revision 2</text>
+<path class="lo1" d="M320.32,306.00 H506.50 V324.00 H320.32 Z"/>
+<path class="lo2" d="M310.65,306.00 H318.32 V324.00 H310.65 A4.00,4.00 0 0 1 306.65,320.00 V310.00 A4.00,4.00 0 0 1 310.65,306.00 Z"/>
+<path class="hi" d="M508.50,306.00 H533.73 A4.00,4.00 0 0 1 537.73,310.00 V320.00 A4.00,4.00 0 0 1 533.73,324.00 H508.50 Z"/>
+<text x="300.6" y="319.0" class="ink" font-size="12" text-anchor="end">41%</text>
+<text x="543.7" y="319.0" class="ink" font-size="12" text-anchor="start">6%</text>
+<text x="626.0" y="319.0" class="ink" font-size="12" text-anchor="start">263 of 500 match</text>
+<line class="axis" x1="507.5" y1="92.0" x2="507.5" y2="232.0" stroke-width="1"/>
+<line class="axis" x1="507.5" y1="262.0" x2="507.5" y2="334.0" stroke-width="1"/>
+</svg>
