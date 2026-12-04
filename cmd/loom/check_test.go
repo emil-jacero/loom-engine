@@ -808,3 +808,141 @@ func TestStartFallsBackToLegacyModuleWhenNoWorkflowFolderExists(t *testing.T) {
 		t.Errorf("legacy module calls = %v, want %v", funcs, wantFuncs)
 	}
 }
+
+// ADR 0007 (Decided 3 and 4): Starting a manifest workflow applies the Dagger
+// runner's default BuiltinTools to agent steps that omit builtin_tools, keeps
+// explicit empty and non-empty lists unchanged, leaves gate steps without
+// builtin_tools, stores the settled lists on the run so later default changes
+// do not alter it, and refuses invalid non-uppercase default entries without
+// creating a run.
+func TestStartManifestSettlesBuiltinTools(t *testing.T) {
+	wfDir := filepath.Join(t.TempDir(), "tools-wf")
+	writeStepModule(t, filepath.Join(wfDir, "modules", "step"), "step", "")
+	writeTestFile(t, filepath.Join(wfDir, "workflow.json"), `{
+		"schema": "loom.workflow/v1",
+		"name": "tools-wf",
+		"entry": "default",
+		"steps": {
+			"default": {
+				"kind": "agent",
+				"module": "./modules/step",
+				"on": {"done": "none"}
+			},
+			"none": {
+				"kind": "agent",
+				"module": "./modules/step",
+				"builtin_tools": [],
+				"on": {"done": "own"}
+			},
+			"own": {
+				"kind": "agent",
+				"module": "./modules/step",
+				"builtin_tools": ["FindSpans"],
+				"on": {"done": "gate"}
+			},
+			"gate": {
+				"kind": "gate",
+				"answers": ["ok"],
+				"on": {"ok": "deliver"}
+			}
+		}
+	}`)
+
+	t.Setenv("LOOM_WORKFLOWS", t.TempDir())
+	t.Setenv("LOOM_MODULES", t.TempDir())
+	noDagger := filepath.Join(t.TempDir(), "dagger-must-not-run")
+
+	t.Run("applies_default_and_preserves_explicit_lists", func(t *testing.T) {
+		store, err := kernel.OpenSQLite(filepath.Join(t.TempDir(), "loom.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer store.Close()
+
+		runner := kernel.Dagger{Bin: noDagger, BuiltinTools: []string{"ReadLogs"}}
+		var out bytes.Buffer
+		if err := start(context.Background(), store, runner, []string{wfDir, "why?"}, &out); err != nil {
+			t.Fatalf("start manifest workflow failed: %v", err)
+		}
+		id1 := strings.TrimSpace(out.String())
+
+		// Changing the runner's default affects new runs, not the stored run.
+		runner.BuiltinTools[0] = "ReadTrace"
+		out.Reset()
+		if err := start(context.Background(), store, runner, []string{wfDir, "why again?"}, &out); err != nil {
+			t.Fatalf("second start manifest workflow failed: %v", err)
+		}
+		id2 := strings.TrimSpace(out.String())
+
+		run1, ok, err := store.Get(id1)
+		if err != nil || !ok {
+			t.Fatalf("store.Get(%q): found=%v err=%v", id1, ok, err)
+		}
+		want1 := map[string][]string{"default": {"ReadLogs"}, "none": {}, "own": {"FindSpans"}, "gate": nil}
+		for _, id := range []string{"default", "none", "own", "gate"} {
+			s, found := run1.Topology.Step(id)
+			if !found {
+				t.Fatalf("run %s missing step %q", id1, id)
+			}
+			if !slices.Equal(s.BuiltinTools, want1[id]) {
+				t.Errorf("run1 step %s has builtin_tools %v, want %v", id, s.BuiltinTools, want1[id])
+			}
+		}
+
+		run2, ok, err := store.Get(id2)
+		if err != nil || !ok {
+			t.Fatalf("store.Get(%q): found=%v err=%v", id2, ok, err)
+		}
+		want2 := map[string][]string{"default": {"ReadTrace"}, "none": {}, "own": {"FindSpans"}, "gate": nil}
+		for _, id := range []string{"default", "none", "own", "gate"} {
+			s, found := run2.Topology.Step(id)
+			if !found {
+				t.Fatalf("run %s missing step %q", id2, id)
+			}
+			if !slices.Equal(s.BuiltinTools, want2[id]) {
+				t.Errorf("run2 step %s has builtin_tools %v, want %v", id, s.BuiltinTools, want2[id])
+			}
+		}
+	})
+
+	t.Run("refuses_invalid_default_builtin_tools", func(t *testing.T) {
+		cases := []struct {
+			name    string
+			tools   []string
+			wantBad string
+		}{
+			{name: "lowercase", tools: []string{"readLogs"}, wantBad: "readLogs"},
+			{name: "empty", tools: []string{""}, wantBad: ""},
+			{name: "mixed", tools: []string{"ReadLogs", "readTrace"}, wantBad: "readTrace"},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				store, err := kernel.OpenSQLite(filepath.Join(t.TempDir(), "loom.db"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer store.Close()
+
+				runner := kernel.Dagger{Bin: noDagger, BuiltinTools: tc.tools}
+				var out bytes.Buffer
+				err = start(context.Background(), store, runner, []string{wfDir, "why?"}, &out)
+				if err == nil {
+					t.Fatalf("start accepted invalid default builtin_tools %q (run %q), want error", tc.tools, strings.TrimSpace(out.String()))
+				}
+				if !strings.Contains(strings.ToLower(err.Error()), "builtin_tools") {
+					t.Errorf("error %q does not mention builtin_tools", err)
+				}
+				if tc.wantBad != "" && !strings.Contains(err.Error(), tc.wantBad) {
+					t.Errorf("error %q does not name invalid tool %q", err, tc.wantBad)
+				}
+				runs, err := store.List()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(runs) != 0 {
+					t.Errorf("failed start created %d run(s), want 0", len(runs))
+				}
+			})
+		}
+	})
+}

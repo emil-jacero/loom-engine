@@ -895,3 +895,89 @@ func TestNextLegacyTopologyAdvancesAsBefore(t *testing.T) {
 		t.Fatalf("after write: got %s at %s, want delivered at write", status, state)
 	}
 }
+
+// ADR 0007 (Decided 4): Dagger's own tools start with an upper-case letter.
+// ParseManifest distinguishes omitted builtin_tools (nil), explicit empty []
+// (non-nil empty slice), and valid upper-case tool names, and refuses any
+// entry that does not start with an upper-case letter.
+func TestParseManifestValidatesBuiltinTools(t *testing.T) {
+	validSrc := `{
+		"schema": "loom.workflow/v1",
+		"name": "tools",
+		"entry": "omitted",
+		"steps": {
+			"omitted": {
+				"kind": "agent",
+				"module": "./modules/step",
+				"on": {"done": "empty"}
+			},
+			"empty": {
+				"kind": "agent",
+				"module": "./modules/step",
+				"builtin_tools": [],
+				"on": {"done": "explicit"}
+			},
+			"explicit": {
+				"kind": "agent",
+				"module": "./modules/step",
+				"builtin_tools": ["ReadLogs", "FindSpans"],
+				"on": {"done": "deliver"}
+			}
+		}
+	}`
+	top := parseManifestOrFatal(t, validSrc)
+	omitted, ok := top.Step("omitted")
+	if !ok || omitted.BuiltinTools != nil {
+		t.Errorf("omitted builtin_tools = %#v (found=%v), want nil", omitted.BuiltinTools, ok)
+	}
+	empty, ok := top.Step("empty")
+	if !ok || empty.BuiltinTools == nil || len(empty.BuiltinTools) != 0 {
+		t.Errorf("explicit empty builtin_tools = %#v (found=%v), want non-nil empty slice", empty.BuiltinTools, ok)
+	}
+	explicit, ok := top.Step("explicit")
+	if !ok || !slices.Equal(explicit.BuiltinTools, []string{"ReadLogs", "FindSpans"}) {
+		t.Errorf("explicit builtin_tools = %v (found=%v), want [ReadLogs FindSpans]", explicit.BuiltinTools, ok)
+	}
+
+	invalidCases := []struct {
+		name    string
+		tools   string
+		wantBad string
+	}{
+		{name: "empty_string", tools: `[""]`, wantBad: ""},
+		{name: "lowercase_camel", tools: `["readLogs"]`, wantBad: "readLogs"},
+		{name: "lowercase_word", tools: `["search"]`, wantBad: "search"},
+		{name: "mixed_valid_and_invalid", tools: `["ReadLogs", "readTrace"]`, wantBad: "readTrace"},
+		{name: "digit_prefix", tools: `["1tool"]`, wantBad: "1tool"},
+	}
+	for _, tc := range invalidCases {
+		t.Run(tc.name, func(t *testing.T) {
+			src := `{
+				"schema": "loom.workflow/v1",
+				"name": "toy",
+				"entry": "scope",
+				"steps": {
+					"scope": {
+						"kind": "agent",
+						"module": "./modules/scope",
+						"builtin_tools": ` + tc.tools + `,
+						"on": {"done": "deliver"}
+					}
+				}
+			}`
+			got, err := ParseManifest([]byte(src))
+			if err == nil {
+				t.Fatalf("ParseManifest accepted invalid builtin_tools %s, want error", tc.tools)
+			}
+			if !strings.Contains(strings.ToLower(err.Error()), "builtin_tools") {
+				t.Errorf("error %q does not mention builtin_tools", err)
+			}
+			if tc.wantBad != "" && !strings.Contains(err.Error(), tc.wantBad) {
+				t.Errorf("error %q does not name invalid tool %q", err, tc.wantBad)
+			}
+			if got.Name != "" || len(got.Steps) != 0 {
+				t.Errorf("returned a non-zero topology with error: %+v", got)
+			}
+		})
+	}
+}
