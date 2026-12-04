@@ -127,7 +127,7 @@ func (d Dagger) digestDir(module string) string {
 // module without --allow-llm.
 // A step that names a snapshot argument also gets the snapshot folder that
 // the kernel wrote, as --<argument> <folder>, with each underscore of the
-// argument written as a hyphen (ADR 0013 point 5). The kernel owns that
+// argument written as a hyphen (docs/snapshots.md, stage 5). The kernel owns that
 // folder: Launch reads its path and changes nothing in it.
 func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte, snapshotFolder string) ([]byte, error) {
 	dir, err := os.MkdirTemp("", "loom-launch-*")

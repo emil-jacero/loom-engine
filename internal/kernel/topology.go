@@ -53,7 +53,7 @@ func (t Topology) isManifest() bool {
 }
 
 // Snapshot is the optional block of a topology that declares that the
-// workflow reads a snapshot (ADR 0013). A step that reads the snapshot names
+// workflow reads a snapshot (docs/snapshots.md). A step that reads the snapshot names
 // the argument of its function that takes the folder, in Step.Snapshot.
 type Snapshot struct {
 	// Description says what the snapshot holds. It is not empty.

@@ -203,7 +203,7 @@ func (f *promptFlag) check() error {
 // creates no run.
 //
 // For a topology with a snapshot block, the question names the workflow to
-// learn from, with the spaces at its ends removed (ADR 0013). The frozen
+// learn from, with the spaces at its ends removed (docs/snapshots.md). The frozen
 // file of that workflow is stored before the run is created, and the run
 // start record names it. A name that no run in the store has creates no run.
 // The prompt is never read as a name.

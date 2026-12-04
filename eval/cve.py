@@ -403,7 +403,7 @@ def run_records(result, case):
 
 
 def check_teaching(kept):
-    """Raise ValueError that names the set when kept is not a pass over a teaching set (ADR 0017)."""
+    """Raise ValueError that names the set when kept is not a pass over a teaching set (docs/milestones/2-feedback/recall-test.md)."""
     name = kept.get("set")
     if name not in SETS:
         raise ValueError(f"the pass {kept.get('label')} runs the set {name!r}, which is not one of {', '.join(SETS)}")
@@ -483,7 +483,7 @@ def corrected_count(first, without, recall, cases):
 
 
 # The pass mark: the chance that two equal passes reach the wins, at most MARK_CHANCE of MARK_OF.
-# It is the chance of 9 wins or more of 10 (point 4 of ADR 0016, design E7).
+# It is the chance of 9 wins or more of 10 (point 10 of docs/milestones/2-feedback/recall-test.md, design E7).
 MARK_CHANCE = 11
 MARK_OF = 1024
 

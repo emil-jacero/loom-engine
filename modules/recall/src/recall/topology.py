@@ -7,7 +7,7 @@ test reads it with no engine.
 TOPOLOGY = {
     "name": "recall",
     # The kernel freezes a snapshot of the workflow that the question names,
-    # and hands its folder to each step that names it (ADR 0013).
+    # and hands its folder to each step that names it (docs/snapshots.md).
     "snapshot": {
         "description": "The feedback records, the runs and the journals of the workflow that the question names.",
     },
@@ -37,7 +37,7 @@ TOPOLOGY = {
     ],
     # A run reads the bound revision through this slot, bound with
     # --slot recall=<project artifact> at loom start, and writes the next
-    # revision (ADR 0011).
+    # revision (the spec workflow-slots).
     "slots": {
         "recall": {
             "description": "The lessons of one workflow: a JSON object with the lists lessons, links and set_aside. The run reads the bound revision as the earlier lessons, and writes the next revision.",
