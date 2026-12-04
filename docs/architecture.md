@@ -21,7 +21,7 @@ person ──▶ loom CLI ──▶ store (SQLite) ◀──▶ kernel loop ─�
 | Workflow module | Python. `scope`, `research` and `write` each run one role on Dagger's agent loop and return an envelope. `workflow()` returns the topology. |
 | Tools module | Python. `search` and `fetch`, which a role's model calls as tools. |
 | Model provider | Anthropic's API. A role's model calls leave from the Dagger engine. |
-| Web search | The Brave Search API. `search` calls it, and a small model summarises the results (ADR 0002). `fetch` gets a page with a plain HTTP request. |
+| Web search | The Brave Search API. `search` calls it, and a small model summarises the results (`docs/milestones/1-mvp/decisions.md`). `fetch` gets a page with a plain HTTP request. |
 
 ## One run, end to end
 
@@ -33,7 +33,7 @@ person ──▶ loom CLI ──▶ store (SQLite) ◀──▶ kernel loop ─�
 6. **Research.** The kernel launches `research` with the approved plan, read from the journal. The model calls `search` and `fetch`. The envelope holds the findings and every raw source: each search response and each fetched page. The kernel stores each one under its digest, and the end record points to them.
 7. **Write.** The kernel launches `write` with the findings. Its envelope holds the report, which is stored the same way. `write` is the last step, so the run becomes `delivered`, and `loom status <run>` shows where the report is.
 
-A launch that returns no valid envelope is launched once more (ADR 0003). A step that ends as `limit` or `invalid` ends the run as `abandoned`.
+A launch that returns no valid envelope is launched once more (principle 2). A step that ends as `limit` or `invalid` ends the run as `abandoned`.
 
 ## Where the keys live
 

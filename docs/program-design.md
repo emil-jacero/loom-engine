@@ -183,7 +183,7 @@ loom serve
 ├─ store.Requeue()                       # once, at startup
 └─ Tick()                                # repeated
    ├─ run := store.NextReady()
-   ├─ if run.Launches == 2: store.Finish(run, invalid, …); return     # ADR 0003
+   ├─ if run.Launches == 2: store.Finish(run, invalid, …); return     # principle 2
    ├─ bundle := store.Bundle(run)
    ├─ store.Begin(run, bundle)
    ├─ out, err := runner.Launch(ctx, module, step, bundle)            # with a time limit
@@ -241,7 +241,7 @@ The number in brackets is the principle a test checks.
 ## Open points
 
 1. **Closed in the scaffold:** `dagger api call` takes the bundle as a file argument. A `File` argument accepts a path on the host (checked on beta.28).
-2. **Closed in the scaffold:** a tool function can make its own model call through the engine (ADR 0002). `search` in a tools module, called as a tool from a role's loop, called `core().llm(model="claude-haiku-5-5")` and got a reply. The tools module held only the search key. This was checked on beta.28 against a local stand-in for the Anthropic API, which records each request that Dagger sends. No model key was at hand, so the real API has not seen these requests (point 8).
+2. **Closed in the scaffold:** a tool function can make its own model call through the engine (`docs/milestones/1-mvp/decisions.md`). `search` in a tools module, called as a tool from a role's loop, called `core().llm(model="claude-haiku-5-5")` and got a reply. The tools module held only the search key. This was checked on beta.28 against a local stand-in for the Anthropic API, which records each request that Dagger sends. No model key was at hand, so the real API has not seen these requests (point 8).
 3. **Closed in the scaffold,** with the same stand-in:
    - **The `Tools` object.** `dagger module client add ../tools`, run in the role's module, generates a client. `tools(search_key)` gives the object and `with_tools()` takes it. Each function becomes a tool, and its docstring is the tool's description.
    - **The `submit` tool.** It is an object type in the role's module with a `submit` function. To pass it to `with_tools()` the module needs a client for itself (`dagger module client add .`). An argument is a string, a number, a boolean or a list of these. A nested value is not possible, so the angles of a plan are parallel lists or one JSON string. The role reads the submitted values from the tool call in `messages()`.

@@ -6,6 +6,8 @@ Each milestone builds on the one before it. v1 is all six milestones.
 
 ## 1. MVP: one workflow that survives a wait
 
+The records of this milestone are in `docs/milestones/1-mvp/`.
+
 Shows that the kernel works and that a structured workflow beats free-form prompting.
 
 - The kernel runs locally on SQLite, for one project, against a local Dagger engine.
@@ -21,20 +23,24 @@ The order of work is in `docs/mvp.md`.
 
 ## 2. Feedback
 
+The records of this milestone are in `docs/milestones/2-feedback/`.
+
 Shows that what people say about a result makes the next run better. It comes straight after the MVP because it is the claim most likely to fail. It runs on one machine.
 
 - The feedback system, from the command line: a person comments on, rates and corrects an artifact, or one part of it (a line, a section, an item). Agreeing takes one command; disagreeing takes a reason.
 - Each workflow declares, per artifact type, which fields can be rated or corrected.
 - The feedback store keeps every record exactly as given.
-- Recall: a distillation workflow reads the feedback and writes lessons. It runs on a person's command, and only then (ADR 0012). The lessons are a project artifact with revisions, and a person can read and edit each revision. A run reads one revision through a slot, bound with a flag at its start (ADR 0011). Hearsay takes over the distilling in milestone 5.
+- Recall: a distillation workflow reads the feedback and writes lessons. It runs on a person's command, and only then (ADR 0012). The lessons are a project artifact with revisions, and a person can read and edit each revision. A run reads one revision through a slot, bound with a flag at its start (the spec `workflow-slots`). Hearsay takes over the distilling in milestone 5.
 - The run manifest records which recall set and which slot contents each run used.
-- The CVE workflow, `cve-severity` (ADR 0017): a run gets one CVE with its id, its title and its text, and rates it as low, moderate, important or critical. Its cases come from the Red Hat security data, and code picked them. 100 teaching cases became public in the first half of 2026, and 500 test cases from July to October 2026. Recall is tested on it, and deep research has no part in the test.
+- The CVE workflow, `cve-severity` (`docs/milestones/2-feedback/recall-test.md`): a run gets one CVE with its id, its title and its text, and rates it as low, moderate, important or critical. Its cases come from the Red Hat security data, and code picked them. 100 teaching cases became public in the first half of 2026, and 500 test cases from July to October 2026. Recall is tested on it, and deep research has no part in the test.
 
 **Done when** a correction of one run's answer changes the next answer, and on the test cases of the CVE workflow, runs with recall give the Red Hat severity more often than runs without it. Code counts both halves against the severities of the Red Hat security data. The first half holds when, on the teaching cases that got a correction, the runs with recall give the Red Hat severity more often. The pass mark is set before the first run and is as strict as the MVP's: runs with recall that are no better than runs without it would meet it about 1 time in 100. The change `cve-recall-test` sets the pass mark and the other rules of the experiment.
 
 The experiment is the first Lab experiment, run by hand. The design of the feedback system is in `docs/research/loom-v1/feedback.md`.
 
 ## 3. Modular workflow manifests
+
+The records of this milestone are in `docs/milestones/3-workflow-manifests/`.
 
 Splits workflows out of monolithic Python modules into declarative workflow folders and standalone per-step Dagger modules (ADR 0018, ADR 0019).
 
