@@ -116,7 +116,7 @@ func TestBundleIsTheSameFromANewKernel(t *testing.T) {
 	}
 }
 
-// ADR 0003: one failed launch is launched again from the same inputs.
+// Principle 2: one failed launch is launched again from the same inputs.
 func TestAFailedLaunchIsLaunchedAgain(t *testing.T) {
 	replies := researchReplies()
 	replies["scope"] = []reply{crash, replies["scope"][0]}
@@ -138,7 +138,7 @@ func TestAFailedLaunchIsLaunchedAgain(t *testing.T) {
 	}
 }
 
-// ADR 0003: a second failed launch ends the step as invalid.
+// Principle 2: a second failed launch ends the step as invalid.
 func TestTwoFailedLaunchesEndTheStepAsInvalid(t *testing.T) {
 	for name, failure := range map[string]reply{
 		"a crash":  crash,
@@ -165,7 +165,7 @@ func TestTwoFailedLaunchesEndTheStepAsInvalid(t *testing.T) {
 	}
 }
 
-// ADR 0003: an envelope that says invalid is the step's own answer.
+// Principle 2: an envelope that says invalid is the step's own answer.
 func TestAnInvalidEnvelopeIsNotLaunchedAgain(t *testing.T) {
 	replies := researchReplies()
 	replies["scope"] = []reply{{out: `{"outcome": "invalid", "error": "the plan failed its check twice"}`}}
@@ -262,7 +262,7 @@ func TestTheEndRecordHoldsTheConversationAndTheArtifact(t *testing.T) {
 	}
 }
 
-// ADR 0003, rule 4: a kernel that finds a run running treats the open launch
+// Rule 4 of the launch rules (docs/milestones/1-mvp/decisions.md): a kernel that finds a run running treats the open launch
 // as failed.
 func TestARestartCountsTheOpenLaunchAsFailed(t *testing.T) {
 	h := newHarness(t, topology(t, research), researchReplies())

@@ -18,7 +18,7 @@ const (
 )
 
 // MaxLaunches is how often one step is launched before the kernel ends it as
-// invalid (ADR 0003).
+// invalid (principle 2).
 const MaxLaunches = 2
 
 // ErrNotReady means a run changed under the kernel: it was not ready when a

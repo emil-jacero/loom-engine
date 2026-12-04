@@ -7,9 +7,10 @@
 - `architecture.md`: the components of milestone 1, one run traced end to end, and where the keys live. Approved 2026-11-21.
 - `test-strategy.md`: what is tested at which level, when it runs, and what the MVP leaves out. Approved 2026-11-22.
 - `program-design.md`: the file tree, the types and signatures, the envelope, one loop tick, and one line per test. Approved 2026-11-22.
-- `adr/`: one record per decision that had a real alternative. 0001 to 0006 are the MVP's, and 0007 came out of the scaffold. All seven are decided.
+- `adr/`: one record for each architectural decision. The numbers have gaps: the records that were no architectural decisions moved to `milestones/` and to `snapshots.md` on 2026-12-04, and a number is never used again.
+- `milestones/`: one folder for each milestone of the roadmap that has files. Each holds a `README.md` with links, the decisions of the milestone that are no ADRs (`decisions.md`), and the rules of its test.
 - `data.md`: which data goes in which store, and how fresh it must be. Proposed.
-- `snapshots.md`: what a snapshot is, why Loom has it and how it works, from the start of a run to the launch of a step. Reference for ADR 0013.
+- `snapshots.md`: what a snapshot is, why Loom has it and how it works, from the start of a run to the launch of a step. It also holds the decisions on the form of a snapshot, and the forms that were rejected.
 - `research/loom-v1/`: design reasoning behind v1 (report, prompt parts, feedback, runners).
 - `research/eval-questions/durable-kernel-options/`: the evidence for ADR 5, "No workflow engine". The judge's verdict is in `judge.md`.
 - `research/agent-workflow-platforms/`: the comparison with the competition behind "Risks" in `design.md`.

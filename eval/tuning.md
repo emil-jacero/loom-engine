@@ -17,5 +17,5 @@ The three types are the ones the scored set leans on: questions 1 to 6 compare a
 - **The same prompt as a scored run.** The question, an empty line, then the text of `template.md`. `loom_arm.py --tuning T2` runs a tuning question through the kernel. `baseline.py --tuning T2` answers it with the first baseline, saved as `T2-baseline.md`, for comparing the two.
 - **Reports are saved in `eval/tuning/`,** one file per run, named by question and module digest, with the run's cost and time next to it. The plans and findings files of 2026-11-22 carry a digest of `modules/research` only. A later digest covers every module. They may be read freely.
 - **A change is judged on all three questions.** A prompt that helps one question and harms another is not kept.
-- **Search settings are tuned here too:** the Brave endpoint and the number of results (ADR 0002).
+- **Search settings are tuned here too:** the Brave endpoint and the number of results (`docs/milestones/1-mvp/decisions.md`).
 - **Nothing here is scored.** The list in `judging.md` of what makes a report better is the guide: no wrong fact that matters, every part of the question answered, claims traced to their sources, and a report the owner could act on.

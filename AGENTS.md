@@ -57,6 +57,7 @@ Never start a real model run, a `loom` run or a run of the research workflow wit
 
 - **Behaviour lives in OpenSpec specs** (owner, 2026-11-23). `docs/program-design.md` and `docs/architecture.md` keep structure only, in their rewrite after the MVP. Until then, a change built through the flow writes its behaviour only in its delta spec, never in those two docs. It lists no test in the "Test expectations" of `docs/program-design.md` either: the scenarios of its delta spec stand for its tests. This overrides that line of `docs/test-strategy.md`.
 - A research note that serves no change goes in `docs/research/<name>/`, beside the notes there (agent default).
+- **A milestone of `docs/roadmap.md` has a folder,** `docs/milestones/<number>-<name>/`, from the day it has a first file. The folder holds the rules of the milestone's test, its `decisions.md`, and a `README.md` that links to the plan, the changes, the research and the results of the milestone. Research that serves several milestones stays in `docs/research/`. The eval scripts and their data stay in `eval/`. The evidence of a change stays in its change folder (owner, 2026-12-04).
 - **Docs** are plain English with short sentences and no em or en dashes. The product name is plain "Loom". Docs never cite the docs or ADRs of Loom v0: write the lesson out in full.
 
 ## OpenSpec
@@ -139,9 +140,10 @@ These rules sit outside the rules sections, because they name files that a clone
 
 - ADR folder: `docs/adr/`.
 - Cross-repo decisions: a decision that binds Loom and another repo is not written into this repo. Name it to the owner as an open next step. Never open an entry in an enhancements repo or an issue in a `.github` repo.
-- An ADR is named `NNNN-<slug>.md`, with the next free four-digit number. It follows the form of the newest ADR in `docs/adr/` (agent default).
+- An ADR is named `NNNN-<slug>.md`, with the number after the highest one in `docs/adr/`. It follows the form of the newest ADR in `docs/adr/` (agent default). A number is never used again. The numbers 0002, 0003, 0004, 0013, 0014, 0016 and 0017 are gone: those records were no architectural decisions, and they moved to `docs/milestones/` and `docs/snapshots.md` on 2026-12-04, or were deleted.
+- A decision that is no architectural decision is no ADR. A change writes it into its `design.md`, and its behaviour into a spec. The `decisions.md` of a milestone folder holds such a decision that was an ADR until 2026-12-04, and one that no change holds (owner, 2026-12-04).
 - For a change, an ADR is written in explore, never in propose.
-- The rules of a milestone's test are one decision record with numbered points, in the form of the newest record. Its status line names which points are the owner's. The specs of the change that builds the test check the code against the record, so the record needs no part of its own for that (owner, 2026-12-02).
+- The rules of a milestone's test are one document with numbered points, in the folder of that milestone. It is no ADR, and `docs/adr/` never holds it. Its status line names which points are the owner's. The specs of the change that builds the test check the code against the document, so the document needs no part of its own for that (owner, 2026-12-02, and its place 2026-12-04).
 
 ## Written standards
 

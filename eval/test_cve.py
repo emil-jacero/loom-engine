@@ -1113,7 +1113,7 @@ class ThePassMark(unittest.TestCase):
         self.assertRegex(missed, NOT_MET)
 
     def test_the_wins_needed_follow_the_table_of_adr_0016(self):
-        # Point 4 of ADR 0016: 7 of 7, 9 of 10, 12 of 14, 13 of 16, 16 of 20, 19 of 25, 22 of 30.
+        # Point 10 of docs/milestones/2-feedback/recall-test.md: 7 of 7, 9 of 10, 12 of 14, 13 of 16, 16 of 20, 19 of 25, 22 of 30.
         table = {7: 7, 10: 9, 14: 12, 16: 13, 20: 16, 25: 19, 30: 22}
         for count, needed in table.items():
             with self.subTest(differing=count):

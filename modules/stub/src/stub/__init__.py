@@ -16,7 +16,7 @@ it, so a run of the stub calls none. The integration test of the model proxy
 calls it (ADR 0007).
 
 `read_snapshot` reads the snapshot folder that the kernel hands a step
-(ADR 0013). The stub's own topology has no `snapshot` block and no step
+(docs/snapshots.md). The stub's own topology has no `snapshot` block and no step
 names the function: with a block, every run of the stub would have to name
 a workflow as its question. A toy topology names it, and the integration
 test of the snapshot folder calls it. It calls no model.
@@ -70,7 +70,7 @@ TOPOLOGY = {
         },
     },
     # A run reads one revision of a project artifact through this slot,
-    # bound with --slot recall=<project artifact> at loom start (ADR 0011).
+    # bound with --slot recall=<project artifact> at loom start (the spec workflow-slots).
     "slots": {
         "recall": {"description": "The lessons of earlier runs, as the deep-research workflow reads them. The stub makes no use of the content."},
     },

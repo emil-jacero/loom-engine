@@ -33,7 +33,7 @@ type Artifact struct {
 }
 
 // ParseEnvelope checks what a launch printed. An error means the launch
-// failed (ADR 0003). It is not an outcome. An artifact with a why that is
+// failed (principle 2). It is not an outcome. An artifact with a why that is
 // empty or only spaces makes the envelope invalid.
 func ParseEnvelope(data []byte) (Envelope, error) {
 	var e Envelope

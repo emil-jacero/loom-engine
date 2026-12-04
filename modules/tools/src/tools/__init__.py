@@ -29,7 +29,7 @@ from dagger_clients.tools import tools
 from . import web
 
 BRAVE = "https://api.search.brave.com/res/v1/web/search"
-SEARCH_MODEL = "claude-haiku-5-5"  # the model of the baselines' search (ADR 0002)
+SEARCH_MODEL = "claude-haiku-5-5"  # the model of the baselines' search (docs/milestones/1-mvp/decisions.md)
 RESULTS = 10  # per search. Tuned in MVP step 4.
 PAGE = 20_000  # characters of a page that one fetch returns
 PAGE_BYTES = 40_000  # and bytes. Dagger cuts a tool result at 48 KiB

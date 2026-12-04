@@ -45,7 +45,7 @@ TOPOLOGY = {
         },
     },
     # A run reads one revision of a project artifact through this slot,
-    # bound with --slot recall=<project artifact> at loom start (ADR 0011).
+    # bound with --slot recall=<project artifact> at loom start (the spec workflow-slots).
     "slots": {
         "recall": {"description": "The lessons of earlier runs: a JSON object with a list lessons. The role puts the text of each lesson into its prompt."},
     },

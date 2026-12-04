@@ -16,7 +16,7 @@ import (
 
 // SnapshotRef names what a run froze when it was created: the workflow that
 // it learns from, and the digest of its frozen file in the artifact folder
-// (ADR 0013). The run start record holds it in its attributes.
+// (docs/snapshots.md). The run start record holds it in its attributes.
 type SnapshotRef struct {
 	Workflow string `json:"workflow"`
 	Digest   string `json:"digest"`
@@ -25,7 +25,7 @@ type SnapshotRef struct {
 // FrozenFile is the one file of a snapshot that the kernel stores: the runs
 // of one workflow, the feedback records of those runs, and the revisions of
 // each project artifact that the new run bound to a slot (ADR 0008 point 6,
-// ADR 0013 point 4). It holds no time of its own and names no run that reads
+// docs/snapshots.md, stage 3). It holds no time of its own and names no run that reads
 // it, so two runs that freeze the same content name the same digest.
 type FrozenFile struct {
 	Workflow string `json:"workflow"`
@@ -257,7 +257,7 @@ func FrozenSnapshot(entries []Entry) (SnapshotRef, bool, error) {
 	return SnapshotRef{}, false, nil
 }
 
-// The names of what a snapshot folder holds (ADR 0013 point 5).
+// The names of what a snapshot folder holds (docs/snapshots.md, stage 5).
 const (
 	snapshotFile       = "snapshot.json" // the frozen file
 	snapshotJournals   = "journals"      // <run id>.jsonl for each listed run

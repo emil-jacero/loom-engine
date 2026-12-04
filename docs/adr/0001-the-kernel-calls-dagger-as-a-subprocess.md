@@ -17,7 +17,7 @@ Status: decided by the owner, 2026-11-22. MVP step 2 in `docs/mvp.md`.
 - **The Go SDK, loading the Python module at runtime.** It works. Rejected for the MVP, for three reasons:
   - It is a dependency that principle 10 would have to justify, and the MVP gains nothing from it.
   - A module's functions have no Go types unless code is generated, so the kernel would send the call as a query string. That is no safer than a command line.
-  - A call that hangs would sit inside the kernel. A subprocess is ended with its process group, and a failed launch (ADR 0003) is an exit code or a time limit.
+  - A call that hangs would sit inside the kernel. A subprocess is ended with its process group, and a failed launch (principle 2) is an exit code or a time limit.
 
 ## Consequences
 

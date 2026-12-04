@@ -143,7 +143,7 @@ The workflow engine. A durable kernel decides **when** work happens, and Dagger 
 - **Playback:** every model response, and the workspace digest after every tool call, goes into the journal. A run can be inspected at any point, its workspace rewound to any tool call, and a run forked at any step and resumed with changed inputs. Programs declare side effects, and external tool calls are recorded, so a replay never acts on the outside world.
 - **Insight:** the journal is written in OTLP shape and exported to any OpenTelemetry backend, next to Dagger's own spans for every call and model step. A run manifest makes runs comparable across projects.
 - **Context-aware prompts:** the context for each turn is rebuilt from the record every time. Projects fill named slots (architecture, charter) that roles declare, and each part records where it came from. A `recall` slot carries what the project's feedback has taught.
-- **Tools:** written as Dagger modules or external (MCP). Each role has a fixed set of tools and a fixed list of who it may ask. **To look at:** reusing Claude Code's tools. Study how they work and what their interfaces are (names, parameters, results) before Loom writes more tools of its own. `search` already returns the result shape of Claude Code's WebSearch (ADR 0002).
+- **Tools:** written as Dagger modules or external (MCP). Each role has a fixed set of tools and a fixed list of who it may ask. **To look at:** reusing Claude Code's tools. Study how they work and what their interfaces are (names, parameters, results) before Loom writes more tools of its own. `search` already returns the result shape of Claude Code's WebSearch (`docs/milestones/1-mvp/decisions.md`).
 
 ### Hearsay and artifacts
 

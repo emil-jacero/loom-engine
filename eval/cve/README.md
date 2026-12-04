@@ -21,7 +21,7 @@ Code picked the cases, and no person chose one.
 
 ## The rules of the experiment
 
-The experiment tests whether recall makes the next run better (ADR 0017). Each step that runs a model needs the word of the owner. The steps go in this order:
+The experiment tests whether recall makes the next run better (`docs/milestones/2-feedback/recall-test.md`). Each step that runs a model needs the word of the owner. The steps go in this order:
 
 1. One run tries the wiring: `python3 eval/cve.py run teach-0 --set teach --only <one id>`.
 2. The teaching pass with no recall: `python3 eval/cve.py run teach-0 --set teach` goes on with the other 99 cases. It gives the first rate through the role, and the time of a run.

@@ -1,4 +1,4 @@
-"""The snapshot tools: files, read and search over one folder (ADR 0012, point 7).
+"""The snapshot tools: files, read and search over one folder (the spec snapshot-tools).
 
 A model calls the three functions to read a snapshot folder. They know no
 workflow, no journal format and no layout of a snapshot, so they read any

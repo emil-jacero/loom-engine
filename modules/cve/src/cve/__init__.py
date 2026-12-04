@@ -1,6 +1,7 @@
 """The CVE workflow module: one CVE, one severity on the scale of Red Hat.
 
-The workflow is the test bed of recall (ADR 0017). Its one agent step, rate,
+The workflow is the test bed of recall
+(docs/milestones/2-feedback/recall-test.md). Its one agent step, rate,
 reads one CVE, its id, its title and its text, and the lessons of the slot
 recall, and stores the severity that it gives in rating.json. A person
 corrects that severity as feedback.
@@ -46,7 +47,7 @@ TOPOLOGY = {
         },
     },
     # A run reads one revision of a project artifact through this slot,
-    # bound with --slot recall=<project artifact> at loom start (ADR 0011).
+    # bound with --slot recall=<project artifact> at loom start (the spec workflow-slots).
     "slots": {
         "recall": {"description": "The lessons of earlier runs: a JSON object with a list lessons. The role puts the text of each lesson into its prompt."},
     },
