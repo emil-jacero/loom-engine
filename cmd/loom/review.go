@@ -37,7 +37,7 @@ func review(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, arg
 		return fmt.Errorf("artifact %s has no page, because it does not list %s (methods: %s)",
 			shown.ref.Name, kernel.MethodName(kernel.MethodAnnotate), strings.Join(kernel.MethodKinds(methods), ", "))
 	}
-	module, err := modulePath(method.Module)
+	module, err := pageModuleRef(method.Module)
 	if err != nil {
 		return fmt.Errorf("the page of artifact %s: %w", shown.ref.Name, err)
 	}

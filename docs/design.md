@@ -27,7 +27,7 @@ For the team:
 
 For the work:
 
-1. **A workflow fixes the steps.** Its steps, its checks and its budgets are set before a run starts, so every path is known. It is published as a versioned module, so the next run of the same task starts from the same structure and not from a blank prompt.
+1. **A workflow fixes the steps.** Its steps, its checks and its budgets are set before a run starts, so every path is known. It is published as a versioned workflow folder with a JSON manifest and step modules, so the next run of the same task starts from the same structure and not from a blank prompt.
 2. **Feedback reaches the next run.** A verdict, a correction or a comment is stored with the part of the result it is about, and with who gave it. The next runs in the project recall it, whoever starts them. Every run is recorded in a form that can be compared and replayed. After v1, the Lab scores a change to a workflow against the stored feedback.
 3. **Each role gets the model its step needs.** An agent turn runs as a role, such as a builder or a critic, and Loom picks the model per role, not per session. A frontier model plans and judges where the work needs it; narrow open-source models do the routine steps at a fraction of the cost, and can run inside the cluster so the data stays there too. Because every run is recorded, a team can compare a cheaper model with a frontier one on the same work before it switches.
 4. **Checks keep up with production.** The cheapest check goes first: a program, then a classifier, then a person. Gates sit early, at the plan and at each vertical slice. Budgets cap every loop, and an approved gate seals what it approved. The rules are in "Forward pressure and back pressure".
@@ -45,17 +45,17 @@ Anna and Ben are members of one project. Anna holds the project role architect. 
 7. The run ends in a signed pull request. It holds what Anna and Ben approved, because an approved gate seals its artifacts.
 8. A week later, a colleague starts a run for another feature. Its builder role has Ben's correction in its context, through recall.
 
-Nobody watched a session, and nobody reviewed 2,000 lines at the end. Milestone 4 shows a run like this one (`docs/roadmap.md`).
+Nobody watched a session, and nobody reviewed 2,000 lines at the end. Milestone 5 shows a run like this one (`docs/roadmap.md`).
 
 ### What starts a run
 
-**Automations** and **Agents** are the core ways of working with Loom. An automation runs a workflow on a schedule or on an event. An agent is long-lived: it processes data as it arrives and keeps it in order, it coordinates sub-agents, or it does both. It outlives any one session, because it takes one short turn each time data arrives or a sub-agent finishes, and the kernel holds its state between turns. A person can also start a workflow by hand from the Catalog.
+**Automations** and manual runs from the Catalog are the core ways of working with Loom. An automation runs a workflow on a schedule or on an event. A person can also start a workflow by hand from the Catalog. Long-lived looping agents live outside `loom-engine`, in a separate system.
 
 Every execution of a workflow is a **run**, whatever started it. The project lists them, filtered by workflow, by what started them and by state, and a run is where people answer its gates and give feedback.
 
 ### Views
 
-A project also lets **users** and **agents** build **views** (dashboards) for a specific purpose. A view shows data produced by programs or agents, or streamed from another source.
+A project also lets **users** and workflow runs build **views** (dashboards) for a specific purpose. A view shows data produced by workflow runs, or streamed from another source.
 
 Example: a view that summarises every customer and the health of our services for each of them, like a status page. The same view also lists the current CVEs, each analysed and scored against our context: CVE "x7832" is CRITICAL because one of the customers runs software that it affects.
 
@@ -102,13 +102,14 @@ Each person sets their level in their profile and can change it. The project set
 
 ## Roadmap
 
-v1 is five milestones, and each builds on the one before it. What each one contains, and when it is done, is in `docs/roadmap.md`.
+v1 is six milestones, and each builds on the one before it. What each one contains, and when it is done, is in `docs/roadmap.md`.
 
 1. **MVP:** shows that the kernel works and that a structured workflow beats free-form prompting.
 2. **Feedback:** shows that what people say about a result makes the next run better.
-3. **Second workflow:** shows that the kernel is general.
-4. **Teams:** shows that several people can work in one project.
-5. **Automations, agents and views:** shows that Loom does routine work on its own and shows the results.
+3. **Modular workflow manifests:** splits workflows into CUE-validated JSON manifests and standalone per-step Dagger modules.
+4. **Second workflow:** shows that the kernel is general.
+5. **Teams:** shows that several people can work in one project.
+6. **Automations and views:** shows that Loom does routine work on its own and shows the results.
 
 The Lab, other runners, the model router and chat come after v1.
 
@@ -118,10 +119,10 @@ Loom does not replace coding agents for free-form work. It runs structured work.
 
 | Concept | What it is |
 |---|---|
-| Workflow | States, transitions and budgets, published as a versioned Dagger module. Every path is known before a run starts; only the number of child runs varies. |
+| Workflow | A folder holding a JSON manifest (`workflow.json`) and optional local step modules. It declares states, transitions and budgets. Every path is known before a run starts; only the number of child runs varies. |
 | Run | One running instance of a workflow: its current state, its artifacts, its parent and child runs. |
-| Agent | A long-lived worker in a project that processes incoming data, coordinates sub-agents, or both. It wakes on an event, takes one short turn as a role, and the kernel holds its state between turns. |
-| Step | One short unit of work in a state: an agent turn, a program, or a gate. Where the workflow allows it, a person can take over an agent turn. |
+| Agent | An LLM-backed step in a workflow. Each agent step is a standalone Dagger module that takes a bundle and returns a step envelope with a closed outcome. |
+| Step | One short unit of work in a state: an agent, a program, a nested workflow, or a gate. Where the workflow allows it, a person can take over an agent step. |
 | Profile | How one person takes part in a project's workflows: which optional gates they answer, which steps they take over, how much detail they see, and what they are notified about. |
 | Role | What an agent turn runs as: prompt parts, a fixed set of tools, a model, and who it may ask. |
 | Project role | What a member holds in a project (owner, architect, reviewer). A gate that needs a person goes to a project role, not to a named person. |
@@ -135,7 +136,7 @@ Loom does not replace coding agents for free-form work. It runs structured work.
 
 The workflow engine. A durable kernel decides **when** work happens, and Dagger does the **work**. Write tools, compose them into workflows, publish them as modules, build bigger workflows from those modules, repeat.
 
-- **Kernel:** a Go service with a durable store (Postgres in a cluster, SQLite locally). It holds the state of every run, picks what runs next, and records every transition. A wait (for a person, child runs or an outside event) holds no Dagger session, so it can last for days and survives restarts. Every step is one short Dagger call that ends with one of a closed set of outcomes: done, ask, escalate, limit or invalid. Budgets cap every loop; an agent's loop, which never ends, is capped per period.
+- **Kernel:** a Go service with a durable store (Postgres in a cluster, SQLite locally). It holds the state of every run, picks what runs next, and records every transition. A wait (for a person, child runs or an outside event) holds no Dagger session, so it can last for days and survives restarts. Every step is one short Dagger call that ends with one of a closed set of outcomes: done, ask, escalate, limit or invalid. Budgets cap every loop.
 - **Gates:** every decision is a gate with closed answers. A program decides first, then a classifier above a confidence threshold, then a person. Some gates always go to a person (`never_delegate`). An approved gate seals the artifacts it approved; a later step that requires the seal does not run if they have changed.
 - **Involvement:** a workflow declares where people can take part: optional gates (review each vertical slice) and steps a person can take over (write the scaffold). An optional gate goes to a person only when a profile or the project asks for it; otherwise its program or classifier decides. A step that a person takes over waits for them. They deliver the artifact the agent would have produced, through the same channel (a branch, a file), and the run continues with the same checks and outcomes. A person can also ask for a critique of a design or a change. A critique is a workflow like any other: a critic role returns findings or a redesign suggestion as an artifact, and changes nothing.
 - **Sandbox:** each agent works on a snapshot copy of only the directories it is given. Model API keys stay in the Dagger engine and never enter a tool container. Locally, one Dagger engine serves the project. In a cluster, each run gets its own engine inside its own sandbox, which is the trust boundary. A role reaches the network only through the tools it is granted.
@@ -171,22 +172,22 @@ The component in the cluster that runs loom-engine for many projects, collects t
 
 The frontend rendering engine. It is separate so that future products can build on loom-platform and loom-frontend and reuse both.
 
-It renders runs (state, journal, playback), the gate cards a person answers and the steps they have taken over, feedback next to the part of an artifact it is about, the catalog, and views. An agent or a program fills a view by picking a template and a slot from the ones it is granted; it never arranges the layout.
+It renders runs (state, journal, playback), the gate cards a person answers and the steps they have taken over, feedback next to the part of an artifact it is about, the catalog, and views. A workflow step fills a view by picking a template and a slot from the ones it is granted; it never arranges the layout.
 
 ## Risks
 
 Found by comparing this design with the competition (`docs/research/agent-workflow-platforms/report.md`), 2026-11-19. Each one lists what reduces it.
 
 1. **The scope is larger than one builder.** v1 is three workflows, a platform on Kubernetes, a sandbox per run, Hearsay, a frontend and views. `docs/mvp.md` estimates 8 days for milestone 1 alone. What no rival offers (gates routed to a project role in a free edition, feedback that changes the next run, involvement per person) is also what a funded team can add in a quarter.
-   - *Reduces it:* build first what no rival has, and borrow the rest (traces, cost tracking, sandbox isolation). Proposed, not yet in the roadmap: inside milestone 4, build profiles and the gates routed to a project role first, and show them to a second team before the sandboxes and Hearsay.
+   - *Reduces it:* build first what no rival has, and borrow the rest (traces, cost tracking, sandbox isolation). Proposed, not yet in the roadmap: inside milestone 5, build profiles and the gates routed to a project role first, and show them to a second team before the sandboxes and Hearsay.
 2. **Coding agents are gaining what Loom offers.** The problems "Routine work has no structure", "Nothing improves the loop" and "Every step pays frontier prices" are weaker than when they were first written. Claude Code, for one, now has scripted multi-agent workflows, scheduled runs, memory kept from corrections and a model per sub-agent. The competitor research did not cover these features. The two team problems still hold.
    - *Reduces it:* research this group next. Lead with what a coding agent's vendor is least likely to offer: gates shared by a team, self-hosting, and improvement measured on recorded runs.
 3. **Feedback may not improve the next run, or the test may not show it.** It is the claim that matters most and has the least evidence. With 5 to 10 questions, a blind comparison detects only a large effect.
    - *Reduces it:* milestone 2 tests it straight after the MVP, against a pass mark set before the first run. If it fails, Loom's case rests on gates, involvement and self-hosting.
 4. **Nobody but the owner has asked for involvement levels.** That no rival offers them can mean nobody built them, or that nobody wants them. No product in the competitor research lets each person choose, but the research did not search for this directly and did not cover app builders (`docs/research/agent-workflow-platforms/report.md`).
-   - *Reduces it:* ask two or three teams before milestone 4 builds profiles. Milestone 3 already tests the mechanism with one person.
-5. **Loom depends on Dagger features that are in beta or untested.** Dagger v1 is a beta (`docs/mvp.md`, "Known weak spots"). Nobody has compared its agent loop with an established harness. Milestone 4 assumes a self-hosted remote cache, and an engine that can be stopped and restored with its run. Dagger v1 has no remote cache that can be self-hosted (see the note under milestone 4 in `docs/roadmap.md`). The engine restore has been read in source but never run (`docs/research/dagger-substrate-sandboxing/report-engine-internals.md`).
-   - *Reduces it:* milestone 3 compares the agent loop with a coding-agent harness, and the step envelope stays runner-neutral (`docs/research/loom-v1/runners.md`). Test the cache and the engine restore in a spike before milestone 4 starts.
+   - *Reduces it:* ask two or three teams before milestone 5 builds profiles. Milestone 4 already tests the mechanism with one person.
+5. **Loom depends on Dagger features that are in beta or untested.** Dagger v1 is a beta (`docs/mvp.md`, "Known weak spots"). Nobody has compared its agent loop with an established harness. Milestone 5 assumes a self-hosted remote cache, and an engine that can be stopped and restored with its run. Dagger v1 has no remote cache that can be self-hosted (see the note under milestone 5 in `docs/roadmap.md`). The engine restore has been read in source but never run (`docs/research/dagger-substrate-sandboxing/report-engine-internals.md`).
+   - *Reduces it:* milestone 4 compares the agent loop with a coding-agent harness, and the step envelope stays runner-neutral (`docs/research/loom-v1/runners.md`). Test the cache and the engine restore in a spike before milestone 5 starts.
 
 ## Open questions
 
@@ -194,8 +195,8 @@ The judge's review of kernel options (`docs/research/eval-questions/durable-kern
 
 1. **Who operates Loom?** Assumed: a small team, with one person building the MVP.
 2. **Is Loom also offered as a hosted service, or only self-hosted?** It affects which licences a dependency may have (for example Restate's BSL).
-3. **Does the kernel ever run as several replicas?** Assumed: one kernel process through milestone 5. Restarts lose nothing, because waits hold no session.
+3. **Does the kernel ever run as several replicas?** Assumed: one kernel process through milestone 6. Restarts lose nothing, because waits hold no session.
 4. **What happens when nobody answers a gate, or a person never finishes a step they took over?** No gate or taken-over step has a deadline, reminder or escalation, and "never answered" has no closed outcome.
 5. **When several people ask for the same optional gate, who decides?** The first answer (as in Copilot Studio), or every one of them?
-6. **Which milestone shows the two ends of involvement?** Milestone 3 tests two levels in between: approve the plan, and review each slice. No milestone runs the software factory with a person who only brings the idea, or with a person who takes over every build step and asks for a critique. Nothing yet measures whether back pressure lowers slop (the problem "Work is produced faster than it is checked").
+6. **Which milestone shows the two ends of involvement?** Milestone 4 tests two levels in between: approve the plan, and review each slice. No milestone runs the software factory with a person who only brings the idea, or with a person who takes over every build step and asks for a critique. Nothing yet measures whether back pressure lowers slop (the problem "Work is produced faster than it is checked").
 

@@ -33,7 +33,7 @@ const pagePort = 8080
 // PageRequest is one call of a page function, by the contract of the kind
 // annotate (ADR 0009).
 type PageRequest struct {
-	Module   string // the module's folder
+	Module   string // the module's folder or remote reference
 	Function string // the page function
 	Artifact string // the file of the artifact to show
 	Name     string // the artifact's name in the run, such as plan.md
@@ -69,8 +69,8 @@ type Page struct {
 
 // OpenPage starts the listener with a token of its own, then the page
 // function with `up --ports <host port>:8080`, and returns when the page's
-// port answers. The page gets no model key. A command that ends before the
-// port answers fails the call with what it printed.
+// port answers. The page gets no model key and no --allow-llm flag. A command
+// that ends before the port answers fails the call with what it printed.
 func (d Dagger) OpenPage(ctx context.Context, req PageRequest) (*Page, error) {
 	artifact, err := filepath.Abs(req.Artifact)
 	if err != nil {

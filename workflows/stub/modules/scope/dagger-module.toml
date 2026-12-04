@@ -1,0 +1,5 @@
+name = "stub-scope"
+
+[entrypoint]
+kind = "dang"
+source = "./sdk/entrypoint"

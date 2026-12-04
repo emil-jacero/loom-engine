@@ -2,7 +2,7 @@
 
 This file says in what order Loom is built. `docs/design.md` says what Loom is and why, and it defines the problems, components and terms named here.
 
-Each milestone builds on the one before it. v1 is all five milestones.
+Each milestone builds on the one before it. v1 is all six milestones.
 
 ## 1. MVP: one workflow that survives a wait
 
@@ -12,7 +12,7 @@ Shows that the kernel works and that a structured workflow beats free-form promp
 - One workflow, deep research: scope the question, a plan gate, research the angles in parallel inside one step, write the report. A revised plan loops back to scope.
 - One person answers the gate from the command line.
 - Every step ends in one of the closed outcomes, and budgets cap every model call and the revise loop.
-- The topology is written by hand as JSON. The workflow builder comes in milestone 3.
+- The topology is written by hand as JSON. The workflow builder comes in milestone 4.
 - The journal records every transition and model response. The report and its raw sources are stored by digest in a local directory.
 
 **Done when** a run waits overnight at the plan gate, survives a restart of the kernel and the Dagger engine, and finishes. On 5 to 10 real questions, its reports also beat what one coding-agent prompt produces, judged blind against a pass mark set before the first run. The pass mark is strict enough that a workflow no better than the prompt would meet it about 1 time in 100: 9 wins of 10. On new questions, its reports are also judged against those of an existing deep-research harness (Claude Code's `/deep-research` workflow), because one prompt is a weak opponent. That comparison has to show parity, not a win. The rules are in `eval/questions.md`.
@@ -26,7 +26,7 @@ Shows that what people say about a result makes the next run better. It comes st
 - The feedback system, from the command line: a person comments on, rates and corrects an artifact, or one part of it (a line, a section, an item). Agreeing takes one command; disagreeing takes a reason.
 - Each workflow declares, per artifact type, which fields can be rated or corrected.
 - The feedback store keeps every record exactly as given.
-- Recall: a distillation workflow reads the feedback and writes lessons. It runs on a person's command, and only then (ADR 0012). The lessons are a project artifact with revisions, and a person can read and edit each revision. A run reads one revision through a slot, bound with a flag at its start (ADR 0011). Hearsay takes over the distilling in milestone 4.
+- Recall: a distillation workflow reads the feedback and writes lessons. It runs on a person's command, and only then (ADR 0012). The lessons are a project artifact with revisions, and a person can read and edit each revision. A run reads one revision through a slot, bound with a flag at its start (ADR 0011). Hearsay takes over the distilling in milestone 5.
 - The run manifest records which recall set and which slot contents each run used.
 - The CVE workflow, `cve-severity` (ADR 0017): a run gets one CVE with its id, its title and its text, and rates it as low, moderate, important or critical. Its cases come from the Red Hat security data, and code picked them. 100 teaching cases became public in the first half of 2026, and 500 test cases from July to October 2026. Recall is tested on it, and deep research has no part in the test.
 
@@ -34,13 +34,26 @@ Shows that what people say about a result makes the next run better. It comes st
 
 The experiment is the first Lab experiment, run by hand. The design of the feedback system is in `docs/research/loom-v1/feedback.md`.
 
-## 3. Second workflow
+## 3. Modular workflow manifests
+
+Splits workflows out of monolithic Python modules into declarative workflow folders and standalone per-step Dagger modules (ADR 0018, ADR 0019).
+
+- A workflow is a folder under `workflows/<name>/` holding `workflow.json` (`loom.workflow/v1`) and optional local step modules. A workflow resolves by path or short name under `LOOM_WORKFLOWS` (default `workflows`).
+- The kernel embeds `internal/kernel/schema/workflow.cue` and validates every manifest in-process with `cuelang.org/go` before running Go graph checks (entry exists, targets exist, all steps reachable, and every cycle capped with `max_visits > 0`).
+- Each `agent` step is a standalone Dagger module exposing the fixed entry function `run`. An optional `config` JSON object on a step passes unchanged into `bundle.config`.
+- `loom check <workflow>` validates a workflow folder with no store write and no Dagger call, and runs over every workflow under `workflows/` in `scripts/check.sh`.
+- At `loom start`, Loom resolves and pins local step modules and pinned remote Git refs (`@ref`), stores the combined digest in `module_digest`, and records per-step refs and digests in `loom.run.start`. Remote `agent` modules launch with `--allow-llm`.
+- Milestone 3 ships in two changes: `add-workflow-manifests` adds the manifest engine, `loom check`, and `workflows/stub/`; `migrate-workflows-to-manifests` migrates `deep-research`, `recall`, `choice`, and `cve` into `workflows/` and removes legacy `workflow()` loading.
+
+**Done when** every workflow in the repo runs as a CUE-validated manifest folder under `workflows/` with standalone step modules, `loom check` passes on all of them in `scripts/check.sh`, and legacy `workflow()` loading is removed.
+
+## 4. Second workflow
 
 Shows that the kernel is general.
 
 - The software factory (feature to signed PR) runs on the same kernel.
-- What both workflows need becomes a loom-engine primitive: child runs, seals and classifier deciders.
-- A typed workflow builder replaces the hand-written topology. It is designed from both workflows and produces the same JSON.
+- What both workflows need becomes a loom-engine primitive: `process` and nested `workflow` step kinds, child runs, seals and classifier deciders.
+- A typed workflow builder replaces hand-written manifests. It is designed from both workflows and produces the same `workflow.json` format.
 - The kernel calls Dagger through the Go SDK. It replaces the MVP's `dagger api call` subprocess (ADR 0001).
 - Playback rewinds the workspace to any tool call, and can fork a run at a step and resume it with changed inputs.
 - Programs declare side effects, and calls to external tools are recorded, so a replay never acts on the outside world.
@@ -54,7 +67,7 @@ Two measurements are taken as well. Neither has to come out one way, but both ha
 1. **Cost:** one routine step of a recorded run is forked onto a small open model, and its results are scored blind against the original. This is the first test of the problem "Every step pays frontier prices".
 2. **Agent loop:** the software factory's builder role, on Dagger's agent loop, and a coding-agent harness (Claude Code or Codex) fix the same seeded bug. People will compare the software factory with those harnesses. What follows from the result is in `docs/research/loom-v1/runners.md`.
 
-## 4. Teams
+## 5. Teams
 
 Shows that several people can work in one project.
 
@@ -67,20 +80,19 @@ Shows that several people can work in one project.
 - loom-frontend shows feedback on the artifact, next to the part it is about.
 - Hearsay records gate verdicts as decisions, supplies context for the next turn, and takes over condensing feedback into recall.
 
-**Done when** two people in one project each get the part of a software factory run their profiles ask for (one approves only the plan, the other also reviews each vertical slice), an agent's turn uses a decision a person made in an earlier run, and two runs in one project execute in separate sandboxes with a shared warm cache.
+**Done when** two people in one project each get the part of a software factory run their profiles ask for (one approves only the plan, the other also reviews each vertical slice), an agent step uses a decision a person made in an earlier run, and two runs in one project execute in separate sandboxes with a shared warm cache.
 
-## 5. Automations, agents and views
+## 6. Automations and views
 
-Shows that Loom does routine work on its own and shows the results.
+Shows that Loom does routine work on its own and shows the results. Long-lived looping agents live outside `loom-engine`, in a separate system.
 
 - Catalog, Sources, Triggers and Automations.
-- Agents: an agent is a run whose workflow loops. It waits for an event, takes one short turn, and waits again. It needs no new mechanism, only two additions: a budget per period instead of per loop, and journal compaction, so a run that never ends does not grow without limit.
-- Views, filled by agents and programs from templates.
+- Views, filled by workflow runs and programs from templates.
 - Cost per run and a budget per project.
-- A third workflow, CVE triage, as the first agent. It takes in advisories from a Source as they arrive, scores each one, and keeps them in order in a view.
+- A third workflow, CVE triage, triggered by an automation. It takes in advisories from a Source as they arrive, scores each one, and keeps them in order in a view.
 - Corrections to an advisory's severity go through the feedback system, each with its reason.
 
-**Done when** CVE triage runs as an agent that scores each advisory as it arrives and stays within its budget per period, its scored advisories appear in a view, and its next turn uses the corrections people made to earlier scores.
+**Done when** CVE triage runs as an automation that scores each advisory as it arrives and stays within its project budget, its scored advisories appear in a view, and later runs use the corrections people made to earlier scores.
 
 ## After v1
 

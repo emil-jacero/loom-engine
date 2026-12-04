@@ -1,0 +1,507 @@
+idea: "Milestone 3: modular JSON workflow manifests where each step is a Dagger module, defined and validated with CUE schemas, with full migration of existing workflows; local and simple first, hand-written manifests, no OCI or offline bundling yet; designed for publishable workflow folders and nested workflows"
+idea_history:
+  - "Plan Milestone 3 from docs/roadmap.md"
+  - "Milestone 3: modular JSON workflow manifests where each step is a Dagger module, with full migration of existing workflows; local and simple first, hand-written manifests, no OCI or offline bundling yet"
+  - "Milestone 3: modular JSON workflow manifests where each step is a Dagger module, with full migration of existing workflows; local and simple first, hand-written manifests, no OCI or offline bundling yet; designed for publishable workflow folders and nested workflows"
+entries:
+  - id: q1
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-12-02T15:46:53Z
+    question: "What is a workflow on disk, and how does a person start it?"
+    options:
+      a: "A standalone JSON manifest file such as workflows/deep-research.json. Steps point to Dagger modules by relative path or remote Git ref. loom start takes a manifest file path or a short name resolved in LOOM_WORKFLOWS (default workflows)."
+      b: "A workflow folder such as workflows/deep-research/ holding workflow.json and its own local step modules. loom start takes the folder path or short name and reads workflow.json inside it."
+    recommended: a
+    reason: "Reusable step modules such as plannotator or shared roles belong in a shared modules tree or remote Git repos, not inside one workflow's folder. Keeping a workflow as a single JSON file makes composition across workflows direct, and a future pack step can still bundle referenced modules. Sources: cmd/loom/main.go, dagger.toml, and the spike in /tmp/loom-m3-dagger-spike-RMKtH6."
+    predicted_answer: a
+    predicted_outcome: "Manifests live as JSON files under workflows/, loom start loads a manifest file instead of calling workflow() on a module, and step module paths resolve relative to the manifest file or as remote Git refs"
+    answer:
+      choice: b
+      text: "B. plus the workflow manifest may point to external modules. The main vision is that this folder can be published and consumed elsewhere, including full nesting where workflows call other workflows."
+      by: owner
+      rule: null
+      at: 2026-12-02T15:53:34Z
+    thoughts: "The owner sees each workflow folder as a publishable unit that can reference both its own local step modules and external modules, and can itself be called as a nested workflow by another workflow."
+    leads_to: idea
+    observed: null
+  - id: q2
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: q1
+    replaces: null
+    asked: 2026-12-02T15:53:34Z
+    question: "Which step kinds does the kernel execute in Milestone 3, versus leaving for Milestone 4?"
+    options:
+      a: "Role and gate in M3; process and nested workflow in M4. M3 executes role steps (LLM-capable Dagger modules) and gate steps (kernel wait with optional Dagger review module such as plannotator), while shaping the manifest schema so process and nested workflow slot in cleanly in M4 without breaking v1."
+      b: "Role, gate, and process in M3; nested workflow in M4. M3 adds process (a deterministic Dagger module step launched with no model key or proxy, returning the same envelope) alongside role and gate, while parent/child nested workflows wait for M4."
+      c: "Role, gate, process, and single-child nested workflow in M3. M3 also implements calling another workflow folder as a step (pausing the parent run until the child delivers and passing its output back), leaving fan-out spawn for M4."
+    recommended: a
+    reason: "The owner asked to focus Milestone 3 strictly on the manifest, modular step dispatch, and migrating the five existing workflows (stub, research, choice, recall, cve), none of which currently has a deterministic process step or child run. Keeping nested workflow execution in M4 avoids building parent/child SQLite state and wakeup machinery inside M3 while still designing the manifest so those kinds fit cleanly. Sources: internal/kernel/topology.go, internal/kernel/next.go, and docs/roadmap.md."
+    predicted_answer: a
+    predicted_outcome: "Milestone 3 ships role and gate step kinds in the kernel, migrates all five existing workflows onto workflow folders, and updates docs/roadmap.md so process and nested workflow/child runs sit in Milestone 4"
+    answer:
+      choice: a
+      text: "A, keeping the step kind name as agent instead of role. Agent means an LLM-backed step (same as role); long-lived looping agents are out of scope of loom-engine and belong to a separate system."
+      by: owner
+      rule: null
+      at: 2026-12-02T15:57:53Z
+    thoughts: "The owner keeps the step kind named agent and drops the long-lived looping agent concept from loom-engine entirely."
+    leads_to: none
+    observed: null
+  - id: q3
+    phase: explore
+    scope: flow
+    kind: question
+    status: settled
+    opened_by: q2
+    replaces: null
+    asked: 2026-12-02T15:57:53Z
+    question: "When should we add the settled term Agent to GLOSSARY.md?"
+    options:
+      a: "Keep it in the explore ledger for now, and edit GLOSSARY.md (alongside docs/design.md and docs/roadmap.md) once we start the Milestone 3 branch from main."
+      b: "Write Agent into GLOSSARY.md right now in this checkout (currently on branch cve-recall-test)."
+    recommended: a
+    reason: "GLOSSARY.md has no Agent entry today (the old long-lived meaning is in docs/design.md and docs/roadmap.md). This checkout is currently on the in-progress Milestone 2 branch cve-recall-test, so editing GLOSSARY.md now would dirty that branch instead of landing on a clean Milestone 3 branch from main. Sources: GLOSSARY.md, docs/design.md, and AGENTS.md."
+    predicted_answer: a
+    predicted_outcome: "The cve-recall-test checkout stays clean while explore runs, and the first Milestone 3 change from main adds Agent to GLOSSARY.md and removes the long-lived Agent scope from docs/design.md and docs/roadmap.md"
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-12-02T15:59:23Z
+    thoughts: "The owner keeps cve-recall-test clean and defers repo doc writes until the Milestone 3 branch starts from main."
+    leads_to: none
+    observed: null
+  - id: q4
+    phase: explore
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: q2
+    replaces: null
+    asked: 2026-12-02T15:59:23Z
+    question: "What is the module-to-step contract, and how do existing multi-step workflows (deep-research and stub) split in the migration?"
+    options:
+      a: "One Dagger module per step, with one fixed entry function (run). Every agent step module exposes run(bundle, ...); workflow.json names only module (no function field on agent steps). deep-research splits into three Dagger modules (scope, research, write), and stub splits into separate step modules too."
+      b: "One Dagger module per migrated step (defaulting function to run), while workflow.json still allows an optional function field. deep-research splits into three standalone modules (scope, research, write) exposing run, while multi-function modules (such as plannotator or stub test helpers) can still be addressed with module plus function."
+      c: "Multi-function modules stay allowed with explicit module and function, and deep-research keeps scope, research, and write in one Dagger module for M3 (only workflow.json moves out of Python)."
+    recommended: b
+    reason: "Splitting deep-research into three standalone Dagger modules proves per-step module dispatch on a real multi-step workflow and isolates dependencies (only research needs dagger-clients-tools, not scope or write). Allowing an optional function field (defaulting to run) gives standalone step modules a uniform contract while keeping multi-function utility/test modules (plannotator, stub test helpers) ergonomic without artificial boilerplate. Sources: modules/research/pyproject.toml, modules/research/src/research/__init__.py, and modules/stub/src/stub/__init__.py."
+    predicted_answer: b
+    predicted_outcome: "Agent steps in workflow.json take module plus optional function (default run), deep-research migrates into workflows/deep-research/ with separate scope, research, and write modules, and plannotator and stub helpers remain addressable by function"
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-12-02T16:02:51Z
+    thoughts: "The owner wants a strict uniform contract: one Dagger module per step, exposing a single fixed entry function run, with no function field on agent steps."
+    leads_to: none
+    observed: null
+  - id: q5
+    phase: explore
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: q1
+    replaces: null
+    asked: 2026-12-02T16:02:51Z
+    question: "How does a step in the steps map declare its transitions to the next step?"
+    options:
+      a: "Explicit entry on the manifest and a unified on map per step (such as on: {done: plan}, or on: {approve: research, revise: scope}), with reserved terminal targets deliver and abandon (unmapped outcomes default to abandon). Replaces continue_on and jumps."
+      b: "Explicit entry on the manifest, plus next (default target on done or continue_on, omitted means deliver) alongside continue_on on gates and a jumps list (matching today's Next logic)."
+    recommended: a
+    reason: "A JSON object has no guaranteed key order, so implicit fallthrough disappears anyway. Collapsing next, continue_on, and jumps into one explicit on map makes every path readable in one place, eliminates mismatched continue_on/jumps combinations, and extends cleanly to future conditional routing. Sources: internal/kernel/topology.go and internal/kernel/next.go."
+    predicted_answer: a
+    predicted_outcome: "Topology drops continue_on and jumps in favor of entry plus per-step on maps with reserved terminal targets deliver and abandon, and ParseTopology validates all transition targets, reachability, and cycle max_visits"
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-12-02T16:10:34Z
+    thoughts: "The owner confirmed the explicit entry plus per-step on transition map with deliver and abandon terminals after seeing the concrete deep-research manifest."
+    leads_to: none
+    observed: null
+  - id: q6
+    phase: explore
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: q4
+    replaces: null
+    asked: 2026-12-02T16:10:34Z
+    question: "Can an agent step in workflow.json carry an optional config JSON object passed to the module in bundle.config?"
+    options:
+      a: "Yes: each agent step may declare an optional config JSON object, which the kernel checks is a JSON object and passes unchanged as bundle.config (the kernel never interprets its keys)."
+      b: "No: steps in workflow.json hold only kernel fields (kind, module, max_visits, secrets, builtin_tools, snapshot, on), and each step module keeps all settings in its own code."
+    recommended: a
+    reason: "With one Dagger module per step exposing a fixed run function, step-level config is what lets two steps or workflows reuse the same module with different models, budgets, or parameters without copying module code, while keeping the kernel workflow-agnostic (principle 7). Sources: docs/principles.md and internal/kernel/sqlite.go."
+    predicted_answer: a
+    predicted_outcome: "Step gains an optional Config json.RawMessage field validated as a JSON object, Bundle includes config for the current step, and reusable modules can read parameters from bundle.config"
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-12-02T16:15:36Z
+    thoughts: "The owner wants step-level config in workflow.json passed verbatim in bundle.config so reusable Dagger modules can be parameterized per step."
+    leads_to: none
+    observed: null
+  - id: q7
+    phase: explore
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: q4
+    replaces: null
+    asked: 2026-12-02T16:15:36Z
+    question: "How does loom resolve and pin step and page module references when a run starts?"
+    options:
+      a: "Resolve and check every module ref at loom start: local paths resolve relative to the workflow folder to absolute paths (verified to contain dagger-module.toml), remote Git refs must carry an explicit @ref, and loom start records the combined digest in module_digest plus per-step refs and digests in the run start record. Remote agent steps are launched with --allow-llm."
+      b: "Keep relative paths in the run row, hash only the workflow folder at loom start, and resolve local module paths relative to the workflow folder when loom serve launches each step."
+    recommended: a
+    reason: "Failing fast on missing local modules or unpinned remote Git refs at loom start prevents mid-run crashes after a gate wait, ensures external local modules (such as plannotator or shared modules) are included in the run's digest for recall snapshots and reproducibility, and lets loom serve run from any directory. Sources: internal/kernel/dagger.go, internal/kernel/sqlite.go, and /tmp/loom-m3-dagger-spike-RMKtH6/README.md."
+    predicted_answer: a
+    predicted_outcome: "loom start resolves and validates every step and annotate module reference upfront, refuses unpinned remote Git refs, stores per-module digests in loom.run.start, and Dagger.Launch passes --allow-llm for remote agent modules"
+    answer:
+      choice: a
+      text: "Owner replied Q6: A in response to Q7, and added the requirement to define and validate workflow manifests with CUE schemas in M3."
+      by: owner
+      rule: null
+      at: 2026-12-02T16:26:49Z
+    thoughts: "The owner wants upfront module resolution and pinning at loom start, plus CUE schemas defining and validating all step kinds and workflow manifests in M3."
+    leads_to: idea
+    observed: null
+  - id: q8
+    phase: explore
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: q7
+    replaces: null
+    asked: 2026-12-02T16:26:49Z
+    question: "How should loom run CUE schema validation on workflow manifests?"
+    options:
+      a: "Embed cuelang.org/go in the loom Go binary (with //go:embed for the .cue schema files). loom start, loom check, and go test validate any manifest in-process against CUE with no external cue binary needed. Adds cuelang.org/go to go.mod (recorded in an ADR per principle 10)."
+      b: "Shell out to the cue CLI (cue vet) as a subprocess from loom start and scripts/check.sh. Keeps go.mod unchanged, but requires the cue binary on PATH wherever loom runs."
+      c: "Run cue vet only in scripts/check.sh and tests to check repo manifests, while ParseTopology validates manifests in Go at loom start. Keeps loom free of CUE at runtime, but external manifests at loom start are validated by Go code instead of CUE."
+    recommended: a
+    reason: "Embedding cuelang.org/go keeps loom a single self-contained binary that validates every manifest (repo or external) against the exact same CUE schema at loom start and in unit tests, while the .cue files remain readable and runnable with the cue CLI (v0.17.1 is already installed locally). Principle 10 allows a new Go dependency when justified in an ADR. Sources: docs/principles.md, go.mod, and cue version v0.17.1."
+    predicted_answer: a
+    predicted_outcome: "cuelang.org/go is added to go.mod with a new ADR, the .cue manifest schema lives in the repo and is embedded via //go:embed, and ParseTopology validates every manifest against CUE plus graph checks (reachability and cycle max_visits)"
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-12-02T16:28:49Z
+    thoughts: "The owner wants in-process CUE validation via cuelang.org/go with embedded .cue schema files and an ADR for the dependency."
+    leads_to: none
+    observed: null
+  - id: q9
+    phase: explore
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: q4
+    replaces: null
+    asked: 2026-12-02T16:28:49Z
+    question: "How should Dagger modules be organized, sized, and reused across the migrated workflows?"
+    options:
+      a: "Two-tier layout: shared capability modules at repo root (modules/tools, modules/snapshot, modules/plannotator, plus plain Python package modules/role) and domain-specific step modules inside each workflow folder (workflows/deep-research/modules/{scope,research,write}, workflows/recall/modules/distill, workflows/choice/modules/decide, workflows/stub/modules/{scope,research,write}, plus standalone test helper modules). Promote an agent into a shared root module only once two workflows actually share its logic."
+      b: "Flat catalog of small single-purpose modules at repo root (modules/tools, modules/snapshot, modules/plannotator, modules/research-scope, modules/research-gather, modules/research-write, modules/recall-distill, modules/choice-decide, modules/stub-*), while workflows/<name>/ holds only workflow.json pointing to them."
+      c: "Build 1 to 2 generic configurable agent modules at repo root (such as a config-driven structured classifier/picker used by choice and later cve, plus a generic prompt-agent) and keep custom per-workflow Python modules only where bespoke verification code is needed (research quote-checking, write figure-checking, recall distiller)."
+    recommended: a
+    reason: "In the current repo, deep-research's scope/research/write and recall's distill each have bespoke output checks, quote/figure checks, or reply-tool sets, whereas tools, snapshot, and plannotator are true cross-workflow capabilities. Putting domain steps inside workflows/<name>/modules/ matches the Q1 vision of each workflow folder being a publishable unit, while leaving room to promote shared generic agents (such as a reusable classifier for choice and cve) once two workflows share them. Sources: modules/research/, modules/recall/, modules/choice/, modules/tools/, modules/plannotator/, and modules/snapshot/."
+    predicted_answer: a
+    predicted_outcome: "Shared capability modules stay in modules/, each workflow folder under workflows/<name>/ owns its domain step modules, and dagger.toml lists each step module scope"
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-12-02T16:32:02Z
+    thoughts: "The owner confirmed the two-tier module layout: shared capabilities in modules/ at root, domain step modules inside each workflow folder, promoting generic agents to root only once two workflows share them."
+    leads_to: none
+    observed: null
+  - id: q10
+    phase: explore
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: q8
+    replaces: null
+    asked: 2026-12-02T16:32:02Z
+    question: "Should Milestone 3 add a loom check command to validate workflow manifests without starting a run?"
+    options:
+      a: "Yes: add loom check <workflow> (takes a workflow folder or short name in LOOM_WORKFLOWS), running the CUE schema check, graph checks (entry, targets, reachability, cycle max_visits), and module ref checks without creating a run or calling Dagger. Wire it into scripts/check.sh for every workflow under workflows/."
+      b: "No new CLI command: validate manifests only inside loom start (and in Go tests)."
+    recommended: a
+    reason: "Manifests are written by hand in M3, so checking a workflow folder without creating a store row or starting a run gives fast authoring feedback, and running loom check over workflows/* in scripts/check.sh catches broken manifests before commit. Sources: cmd/loom/main.go, scripts/check.sh, and docs/mvp.md."
+    predicted_answer: a
+    predicted_outcome: "loom check <workflow> is added as a CLI subcommand sharing the exact validator used by loom start, and scripts/check.sh checks all repo workflows"
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-12-02T18:07:10Z
+    thoughts: "The owner wants loom check <workflow> wired into scripts/check.sh for all repo workflows."
+    leads_to: none
+    observed: null
+  - id: q11
+    phase: explore
+    scope: flow
+    kind: question
+    status: settled
+    opened_by: q9
+    replaces: null
+    asked: 2026-12-02T18:07:10Z
+    question: "Should Milestone 3 be delivered as two OpenSpec changes (kernel manifest engine first, then workflow migration) or one combined change?"
+    options:
+      a: "Two OpenSpec changes: Change 1 (add-workflow-manifests) adds the CUE schema, kernel manifest engine, per-step module dispatch, bundle.config, loom check, roadmap/design/glossary updates, and workflows/stub while temporarily keeping legacy workflow() loading so existing integration tests pass after every slice. Change 2 (migrate-workflows-to-manifests) migrates deep-research (split into scope, research, write), recall, choice (and cve once merged), wires workflows/* into scripts/check.sh, and removes legacy workflow() loading and old modules/{research,recall,choice,stub}."
+      b: "One OpenSpec change covering the CUE schema, kernel manifest engine, loom check, docs, and migrating all four workflows on main (stub, deep-research, recall, choice), removing legacy workflow() in the final slice."
+    recommended: a
+    reason: "sh scripts/test.sh runs Go integration tests against modules/research, modules/choice, and modules/recall after every slice commit, and cve-recall-test is still in progress on another branch. Splitting into two changes keeps every PR focused, keeps every slice green without a giant single PR, and lets cve-recall-test merge to main before Change 2 migrates all workflows together cleanly. Sources: scripts/test.sh and git branch cve-recall-test."
+    predicted_answer: a
+    predicted_outcome: "This explore feeds /idea-to-code:propose for Change 1 (add-workflow-manifests), and Change 2 (migrate-workflows-to-manifests) follows once Change 1 and cve-recall-test are merged"
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-12-02T18:16:55Z
+    thoughts: "The owner confirmed the two-change split for Milestone 3 and asked which decisions warrant new ADRs."
+    leads_to: none
+    observed: null
+  - id: q12
+    phase: explore
+    scope: flow
+    kind: question
+    status: settled
+    opened_by: q8
+    replaces: null
+    asked: 2026-12-02T18:16:55Z
+    question: "Write ADR 0018 recording the addition of cuelang.org/go for in-process CUE manifest validation?"
+    options:
+      a: "Yes: write docs/adr/0018-workflow-manifests-are-validated-with-cue-in-process.md now (uncommitted on main, to travel with add-workflow-manifests)."
+      b: "No: do not write an ADR for cuelang.org/go."
+    recommended: a
+    reason: "Principle 10 (docs/principles.md) and openspec/config.yaml require an ADR for any new dependency in go.mod, and AGENTS.md requires writing ADRs in explore, never in propose. Numbering at 0018 avoids colliding with ADR 0017 on branch cve-recall-test. Sources: docs/principles.md, openspec/config.yaml, AGENTS.md, and git branch cve-recall-test."
+    predicted_answer: a
+    predicted_outcome: "docs/adr/0018-workflow-manifests-are-validated-with-cue-in-process.md is written now in the format of docs/adr/0016 and satisfies Principle 10 at propose and verify"
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-12-02T18:18:44Z
+    thoughts: "The owner approved ADR 0018; written uncommitted on main at docs/adr/0018-workflow-manifests-are-validated-with-cue-in-process.md."
+    leads_to: adr
+    observed: null
+  - id: q13
+    phase: explore
+    scope: flow
+    kind: question
+    status: settled
+    opened_by: q9
+    replaces: null
+    asked: 2026-12-02T18:18:44Z
+    question: "Write ADR 0019 recording the modular workflow folder, JSON manifest, and one-Dagger-module-per-step run contract?"
+    options:
+      a: "Yes: write docs/adr/0019-a-workflow-is-a-folder-with-a-manifest-whose-steps-are-dagger-modules.md now (uncommitted on main, to travel with add-workflow-manifests)."
+      b: "No: keep those decisions in the change design and specs only, without an ADR."
+    recommended: a
+    reason: "This decision restructures Loom's core workflow contract across the kernel, CLI, store, and every workflow module (Criterion 5: cross-cutting; Criterion 2: key stakeholder goal) to achieve modularity, step pluggability, and publishable workflow folders for future nesting. AGENTS.md requires writing ADRs in explore, never in propose. Sources: AGENTS.md, docs/adr/, and questions q1, q4, q5, q6, q7, and q9."
+    predicted_answer: a
+    predicted_outcome: "docs/adr/0019-a-workflow-is-a-folder-with-a-manifest-whose-steps-are-dagger-modules.md is written now uncommitted on main and travels with add-workflow-manifests"
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-12-02T18:54:24Z
+    thoughts: "The owner approved ADR 0019; written uncommitted on main at docs/adr/0019-a-workflow-is-a-folder-with-a-manifest-whose-steps-are-dagger-modules.md."
+    leads_to: adr
+    observed: null
+  - id: q14
+    phase: explore
+    scope: program-design
+    kind: question
+    status: settled
+    opened_by: q11
+    replaces: null
+    asked: 2026-12-02T18:54:24Z
+    question: "Where do the tests of manifest CUE validation, graph checks, transitions, module pinning, and bundle.config go for add-workflow-manifests?"
+    options:
+      a: "Package internal/kernel public functions (ParseManifest, LoadWorkflow, Next, SQLite.Bundle) tested directly in Go unit tests on in-memory JSON and t.TempDir() fixture folders with no Dagger engine."
+      b: "The loom CLI entry point (loom check and loom start) running against temporary workflow folders for every schema, graph, and resolution case."
+    recommended: a
+    reason: "Testing decisions (CUE validation, graph checks, Next transitions, path and ref resolution, per-module digests, and bundle.config) directly at the internal/kernel package seam keeps unit tests fast and precise, matching docs/test-strategy.md (unit tests for decisions, integration tests for boundaries). Sources: docs/test-strategy.md, internal/kernel/topology_test.go, and internal/kernel/next_test.go."
+    predicted_answer: a
+    predicted_outcome: "Slices S1 and S2 of add-workflow-manifests lock their red tests at internal/kernel exported functions with zero Dagger engine dependency"
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-12-02T19:07:43Z
+    thoughts: "The owner agreed on internal/kernel exported functions as the unit-test seam for manifest validation, transitions, pinning, and bundle.config."
+    leads_to: none
+    observed: null
+  - id: q15
+    phase: explore
+    scope: program-design
+    kind: question
+    status: settled
+    opened_by: q11
+    replaces: null
+    asked: 2026-12-02T19:07:43Z
+    question: "Where do the tests of per-step Dagger launch (--allow-llm and run), loom check, loom start/serve/open, and workflows/stub go for add-workflow-manifests?"
+    options:
+      a: "Two boundary seams matching docs/test-strategy.md: (1) kernel.Dagger with fake-dagger.sh plus cmd/loom run(ctx, args, out) unit tests for CLI flags, loom check, and remote --allow-llm argv; and (2) Go integration tests (-tags integration) running cmd/loom end to end against real workflows/stub/ (separate scope, research, write Dagger modules) on the local Dagger engine, while keeping existing legacy workflow integration tests passing."
+      b: "Unit tests with FakeRunner and fake-dagger.sh only, deferring real local Dagger execution of workflows/stub/ until Change 2."
+    recommended: a
+    reason: "Testing argv construction (--allow-llm, -m <step-module> run) with fake-dagger.sh requires no network, while running workflows/stub/ through real Dagger integration tests verifies that multi-module step dispatch and generated Python SDKs work end to end before Change 2 migrates the remaining workflows. Sources: docs/test-strategy.md, internal/kernel/testdata/fake-dagger.sh, and cmd/loom/main.go."
+    predicted_answer: a
+    predicted_outcome: "Slices S3 and S4 of add-workflow-manifests lock red tests at kernel.Dagger/cmd/loom with fake-dagger.sh for CLI and --allow-llm, plus -tags integration tests executing real workflows/stub/ on the local Dagger engine"
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+      at: 2026-12-02T19:16:37Z
+    thoughts: "The owner agreed on combining fake-dagger.sh unit tests for CLI and remote --allow-llm with real local Dagger integration tests against workflows/stub/."
+    leads_to: none
+    observed: null
+  - id: c1
+    phase: explore
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: q8
+    replaces: null
+    asked: 2026-12-02T19:16:37Z
+    question: "Where do the embedded CUE schema files live in the repository?"
+    options:
+      a: "internal/kernel/schema/workflow.cue, embedded into internal/kernel via //go:embed."
+      b: "A top-level schema/ directory with a separate Go package to embed it."
+    recommended: a
+    reason: "Keeping the .cue schema inside internal/kernel/schema/ lets internal/kernel embed it directly with //go:embed (Go embed cannot traverse ../) while keeping it readable and checkable with cue vet from the repo root. Sources: internal/kernel/ and ADR 0018."
+    predicted_outcome: "internal/kernel embeds schema/workflow.cue directly with no extra Go package"
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-12-02T19:16:37Z
+    thoughts: "Avoids an extra Go wrapper package because //go:embed only embeds files within or below the package directory."
+    leads_to: none
+    observed: null
+  - id: c2
+    phase: explore
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: q7
+    replaces: null
+    asked: 2026-12-02T19:16:37Z
+    question: "How do workflow folder lookup and gate annotate methods resolve paths and functions?"
+    options:
+      a: "LOOM_WORKFLOWS (default workflows) resolves short workflow names to <LOOM_WORKFLOWS>/<name>/workflow.json; annotate methods resolve method.module by the same local-relative or pinned-Git rule and default function to annotate."
+      b: "Require full paths to workflow folders everywhere and force annotate modules to rename annotate to run."
+    recommended: a
+    reason: "Matches existing LOOM_MODULES short-name ergonomics in cmd/loom/main.go and preserves modules/plannotator and ADR 0009/0010 without breaking annotate contracts. Sources: cmd/loom/main.go, modules/plannotator/src/plannotator/__init__.py, and openspec/specs/gate-methods/spec.md."
+    predicted_outcome: "loom start stub and loom check stub work out of the box and plannotator requires no function rename"
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-12-02T19:16:37Z
+    thoughts: "Keeps CLI short-name ergonomics and avoids gratuitous breakage in plannotator."
+    leads_to: none
+    observed: null
+  - id: c3
+    phase: explore
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: q7
+    replaces: null
+    asked: 2026-12-02T19:16:37Z
+    question: "How is the combined workflow digest computed at loom start?"
+    options:
+      a: "Hash workflow.json together with sorted step/method entries (each local module directory via DirDigest, each remote Git ref string, and modules/role when referenced via local path dep)."
+      b: "Hash only workflow.json."
+    recommended: a
+    reason: "Preserves today's guarantee in internal/kernel/dagger.go that changing step code or shared role code changes module_digest for recall snapshots and reproducibility. Sources: internal/kernel/dagger.go and modules/research/pyproject.toml."
+    predicted_outcome: "Any edit to workflow.json, a referenced local step module, or shared modules/role changes module_digest"
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-12-02T19:16:37Z
+    thoughts: "Keeps module_digest sensitive to step code and shared role edits without hashing unrelated modules."
+    leads_to: none
+    observed: null
+  - id: c4
+    phase: propose
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: q11
+    replaces: null
+    asked: 2026-12-02T19:22:41Z
+    question: "How does internal/kernel represent both loom.workflow/v1 manifests and legacy array topologies in Topology and SQLite during Change 1?"
+    options:
+      a: "Keep Topology.Steps as a deterministic slice (sorted by step id when decoded from a loom.workflow/v1 map), add Schema, Entry, Step.Module, Step.Config, and Step.On, branch Next() on Schema == loom.workflow/v1, and store pinned module refs and digests under modules in the loom.run.start journal body with no SQLite DDL change."
+      b: "Add a separate Manifest type and a new runs table column or manifests table in SQLite."
+    recommended: a
+    reason: "Reusing Topology and existing runs and journal tables avoids touching feedback, slots, snapshot, open, review, and status callers during Change 1 and requires no SQLite migration. Sources: internal/kernel/topology.go, internal/kernel/next.go, and internal/kernel/sqlite.go."
+    predicted_outcome: "No SQLite schema DDL change is needed in add-workflow-manifests and all existing legacy tests remain green"
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+      at: 2026-12-02T19:22:41Z
+    thoughts: "Clean single representation that lets Change 2 drop legacy array fields without migrating SQLite tables."
+    leads_to: none
+    observed: null
+  - id: q16
+    phase: propose
+    scope: flow
+    kind: question
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-12-02T19:23:49Z
+    question: "Plan gate for add-workflow-manifests: how do you want to proceed with the plan?"
+    options:
+      a: "Approve: record the plan gate as approve in gates.json and finish propose ready for /idea-to-code:build add-workflow-manifests."
+      b: "Approve with changes: give comments and a word to go on; I will update the change folder, re-validate with openspec validate --strict, record approve-with-changes, and finish propose."
+      c: "Change and show again: give comments; I will update the change folder, re-validate, and show the plan gate again."
+    recommended: a
+    reason: "All 15 explore questions and both test seams are settled, ADR 0018 and ADR 0019 are written, the spike evidence is captured, and openspec validate add-workflow-manifests --strict passed with zero warnings. Sources: openspec/changes/add-workflow-manifests/ and openspec validate --strict."
+    predicted_answer: a
+    predicted_outcome: "gates.json records plan outcome reviewed with result approve, leaving add-workflow-manifests ready for /idea-to-code:build"
+    answer:
+      choice: a
+      text: "A, commit"
+      by: owner
+      rule: null
+      at: 2026-12-02T20:24:25Z
+    thoughts: "The owner approved the plan gate and asked to commit the plan and ADRs."
+    leads_to: none
+    observed: null

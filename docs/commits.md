@@ -11,7 +11,8 @@ The commit rules of loom-engine are the sections `## Commit rules`, `## Release 
 | `research` | `modules/research/` |
 | `choice` | `modules/choice/` |
 | `tools` | `modules/tools/` |
-| `stub` | `modules/stub/` |
+| `stub` | `modules/stub/`, `workflows/stub/` |
+| `workflows` | `workflows/` |
 | `plannotator` | `modules/plannotator/` |
 | `role` | `modules/role/` |
 | `snapshot` | `modules/snapshot/` |

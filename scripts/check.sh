@@ -4,11 +4,12 @@
 #
 # Usage: sh scripts/check.sh
 #
-# It runs four parts in order and stops at the first one that fails:
+# It runs five parts in order and stops at the first one that fails:
 #   1. the OpenSpec pin (scripts/check-openspec.sh);
 #   2. the OpenSpec config check (scripts/kit/check-config.mjs);
 #   3. the generated-skills check (scripts/kit/check-generated.sh);
-#   4. go vet ./...
+#   4. go vet ./...;
+#   5. loom check over every workflow folder under workflows/.
 #
 # It runs no test. The test command is sh scripts/test.sh, and the code
 # commit runs it as well.
@@ -28,9 +29,23 @@ part() {
   fi
 }
 
+check_workflows() {
+  found=0
+  for dir in workflows/*; do
+    [ -d "$dir" ] || continue
+    found=1
+    go run ./cmd/loom check "$dir"
+  done
+  if [ "$found" -eq 0 ]; then
+    echo "check.sh: no workflow folder found under workflows/" >&2
+    return 1
+  fi
+}
+
 part "OpenSpec pin" sh scripts/check-openspec.sh
 part "OpenSpec config" node scripts/kit/check-config.mjs
 part "generated skills" sh scripts/kit/check-generated.sh
 part "go vet" go vet ./...
+part "workflow manifests" check_workflows
 
 echo "== check: all parts passed"

@@ -58,6 +58,21 @@ func (d Dagger) Workflow(ctx context.Context, module string) (Topology, string, 
 	}
 	// The default is settled here and stored with the run, so a run keeps
 	// its tools when the default changes.
+	if err := d.SettleBuiltinTools(&t); err != nil {
+		return Topology{}, "", err
+	}
+	digest, err := DirDigest(d.digestDir(module))
+	if err != nil {
+		return Topology{}, "", err
+	}
+	return t, digest, nil
+}
+
+// SettleBuiltinTools applies d.BuiltinTools to each agent step of t whose
+// builtin_tools list is omitted (nil), preserves explicit empty and non-empty
+// lists, leaves gate steps untouched, and refuses any entry that is not a tool
+// of Dagger's own (ADR 0007).
+func (d Dagger) SettleBuiltinTools(t *Topology) error {
 	for i, s := range t.Steps {
 		if s.Kind != KindAgent {
 			continue
@@ -65,17 +80,23 @@ func (d Dagger) Workflow(ctx context.Context, module string) (Topology, string, 
 		if s.BuiltinTools == nil {
 			t.Steps[i].BuiltinTools = append([]string{}, d.BuiltinTools...)
 		}
-		for _, name := range t.Steps[i].BuiltinTools {
-			if !isBuiltinTool(name) {
-				return Topology{}, "", fmt.Errorf("topology: step %s: builtin_tools names %q, which is not a tool of Dagger's own", s.ID, name)
-			}
+		if err := t.Steps[i].checkBuiltinTools(); err != nil {
+			return err
 		}
 	}
-	digest, err := DirDigest(d.digestDir(module))
-	if err != nil {
-		return Topology{}, "", err
+	return nil
+}
+
+func (s Step) checkBuiltinTools() error {
+	if s.Kind != KindAgent {
+		return nil
 	}
-	return t, digest, nil
+	for _, name := range s.BuiltinTools {
+		if !isBuiltinTool(name) {
+			return fmt.Errorf("topology: step %s: builtin_tools names %q, which is not a tool of Dagger's own", s.ID, name)
+		}
+	}
+	return nil
 }
 
 // digestDir returns the directory that a run's digest covers: Modules when
@@ -100,6 +121,10 @@ func (d Dagger) digestDir(module string) string {
 
 // Launch writes the bundle to a file and passes it to the step's function. A
 // file has no size limit. One command-line argument holds at most 128 KB.
+// For a manifest agent step (s.Module != ""), Launch invokes the fixed entry
+// function "run" on s.Module and passes --allow-llm <ref> only when s.Module
+// is a remote Git reference. For a legacy step, Launch invokes s.Function on
+// module without --allow-llm.
 // A step that names a snapshot argument also gets the snapshot folder that
 // the kernel wrote, as --<argument> <folder>, with each underscore of the
 // argument written as a hyphen (ADR 0013 point 5). The kernel owns that
@@ -113,6 +138,15 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 	path := filepath.Join(dir, "bundle.json")
 	if err := os.WriteFile(path, bundle, 0o600); err != nil {
 		return nil, err
+	}
+
+	targetModule := module
+	fn := s.Function
+	allowLLM := false
+	if s.Module != "" {
+		targetModule = s.Module
+		fn = "run"
+		allowLLM = IsRemoteModuleRef(s.Module)
 	}
 
 	args := []string{"--bundle", path}
@@ -131,18 +165,18 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 		args = append(args, "--"+strings.ReplaceAll(arg, "_", "-"), "env://"+s.Secrets[arg])
 	}
 	if d.Proxy == nil {
-		return d.call(ctx, dir, modelEnv(os.Environ(), ""), module, s.Function, args...)
+		return d.callModule(ctx, dir, modelEnv(os.Environ(), ""), targetModule, fn, allowLLM, args...)
 	}
 
 	launch, err := d.Proxy.Open(s.BuiltinTools)
 	if err != nil {
 		return nil, err
 	}
-	out, err := d.call(ctx, dir, modelEnv(os.Environ(), launch.URL), module, s.Function, args...)
+	out, err := d.callModule(ctx, dir, modelEnv(os.Environ(), launch.URL), targetModule, fn, allowLLM, args...)
 	if tool := launch.Close(); tool != "" {
 		// The proxy did not pass the call on, so the step's result is not
 		// what the model meant. The launch has failed whatever it printed.
-		return nil, fmt.Errorf("dagger api call %s: %s", s.Function, refusal(tool))
+		return nil, fmt.Errorf("dagger api call %s: %s", fn, refusal(tool))
 	}
 	return out, err
 }
@@ -171,11 +205,18 @@ func modelEnv(environ []string, proxyURL string) []string {
 	return env
 }
 
-// call runs `dagger api call` on one function and returns its standard output.
-// It runs in dir, which holds no .env file: Dagger reads model settings from
-// a .env in its working directory, and those would go past the proxy.
+// call runs `dagger api call` on one function without --allow-llm and returns
+// its standard output.
 func (d Dagger) call(ctx context.Context, dir string, env []string, module, function string, args ...string) ([]byte, error) {
-	cmd, err := d.command(ctx, dir, env, module, function, args...)
+	return d.callModule(ctx, dir, env, module, function, false, args...)
+}
+
+// callModule runs `dagger api call` on one function and returns its standard
+// output. It runs in dir, which holds no .env file: Dagger reads model
+// settings from a .env in its working directory, and those would go past the
+// proxy.
+func (d Dagger) callModule(ctx context.Context, dir string, env []string, module, function string, allowLLM bool, args ...string) ([]byte, error) {
+	cmd, err := d.commandModule(ctx, dir, env, module, function, allowLLM, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -198,8 +239,16 @@ func (d Dagger) call(ctx context.Context, dir string, env []string, module, func
 }
 
 // command builds `dagger api call --silent -m <module> <function> args...`
-// with an absolute module path, in its own process group.
+// without --allow-llm, in its own process group.
 func (d Dagger) command(ctx context.Context, dir string, env []string, module, function string, args ...string) (*exec.Cmd, error) {
+	return d.commandModule(ctx, dir, env, module, function, false, args...)
+}
+
+// commandModule builds `dagger api call --silent [--allow-llm <module>] -m
+// <module> <function> args...` in its own process group. Local module paths
+// are resolved to absolute paths; remote module references are passed
+// verbatim.
+func (d Dagger) commandModule(ctx context.Context, dir string, env []string, module, function string, allowLLM bool, args ...string) (*exec.Cmd, error) {
 	bin := d.Bin
 	if bin == "" {
 		bin = "dagger"
@@ -210,10 +259,17 @@ func (d Dagger) command(ctx context.Context, dir string, env []string, module, f
 			return nil, err
 		}
 	}
-	if module, err = filepath.Abs(module); err != nil {
-		return nil, err
+	if !IsRemoteModuleRef(module) {
+		if module, err = filepath.Abs(module); err != nil {
+			return nil, err
+		}
 	}
-	argv := append([]string{"api", "call", "--silent", "-m", module, strings.ReplaceAll(function, "_", "-")}, args...)
+	argv := []string{"api", "call", "--silent"}
+	if allowLLM {
+		argv = append(argv, "--allow-llm", module)
+	}
+	argv = append(argv, "-m", module, strings.ReplaceAll(function, "_", "-"))
+	argv = append(argv, args...)
 	cmd := exec.CommandContext(ctx, bin, argv...)
 	cmd.Dir, cmd.Env = dir, env
 

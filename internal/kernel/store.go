@@ -51,6 +51,10 @@ type Run struct {
 	// snapshot. Any read of a run leaves it nil: the status and the
 	// snapshot folder of a launch read that record (FrozenSnapshot).
 	Snapshot *SnapshotRef
+	// Modules holds the resolved reference and digest of each module pinned
+	// when a manifest workflow run starts. It is set when the run is created,
+	// and CreateRun writes it into the run start record when non-empty.
+	Modules map[string]PinnedModule
 }
 
 // NewRun returns a run that has entered the first step of its topology.
@@ -126,8 +130,9 @@ type Entry struct {
 // (principle 4).
 type Store interface {
 	// CreateRun writes the run's row and its start record, which holds what
-	// each filled slot holds, and for a run with a snapshot the workflow
-	// that it learns from and the digest of its frozen file.
+	// each filled slot holds, the pinned module references and digests of a
+	// manifest workflow run, and for a run with a snapshot the workflow that
+	// it learns from and the digest of its frozen file.
 	CreateRun(Run) error
 	// Requeue runs once at startup. A run found running had an open launch
 	// when the kernel stopped. That launch has failed, and the run is ready

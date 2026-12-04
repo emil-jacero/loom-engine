@@ -27,3 +27,7 @@ _Avoid_: Problem, feedback item, entry, statement
 **Snapshot**:
 A frozen copy of the feedback and the run records of one workflow. It is made when a run that learns from them starts, and that run records what was frozen.
 _Avoid_: Frozen copy, export, dump
+
+**Agent**:
+An LLM-backed step in a workflow. Each agent step is a standalone Dagger module that takes a bundle and returns a step envelope with a closed outcome.
+_Avoid_: Worker, bot, assistant, long-lived agent
