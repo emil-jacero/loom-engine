@@ -8,7 +8,7 @@ How a workflow declares the methods through which a person answers a gate or giv
 
 ### Requirement: A workflow declares the methods of a gate
 
-A gate in the topology SHALL take an optional list of methods. A method has a kind, `command` or `annotate`. A method of the kind `annotate` names a module and a function, exactly one artifact as its input, and for each of its two results, `approve` and `feedback`, one of the gate's answers. The kernel MUST refuse a topology whose list is not well formed, when the run starts.
+A gate in the topology SHALL take an optional list of methods. A method has a kind, `command` or `annotate`. A method of the kind `annotate` names a module, an optional function (required in legacy module topologies; defaulting to `annotate` in `loom.workflow/v1` manifests), exactly one artifact as its input, and for each of its two results, `approve` and `feedback`, one of the gate's answers. The kernel MUST refuse a topology whose list is not well formed, when the run starts.
 
 #### Scenario: A gate with a well-formed list starts a run
 - **WHEN** a module returns a topology whose gate lists the method `command`, and a method `annotate` with a module, a function, the input `plan.md` and a result for `approve` and for `feedback` that the gate declares as answers
@@ -54,9 +54,13 @@ A gate in the topology SHALL take an optional list of methods. A method has a ki
 - **WHEN** a step of the kind `agent` has a list of methods
 - **THEN** `loom start` fails, names the step, and creates no run
 
+#### Scenario: A workflow manifest annotate method defaults function to annotate
+- **WHEN** a `loom.workflow/v1` manifest lists a gate method `annotate` with a module, input `plan.md`, and mapped results, and omits `function`
+- **THEN** validation succeeds and the method uses the function `annotate`
+
 ### Requirement: A workflow declares the methods of an artifact
 
-The `feedback` block of the topology SHALL take, for each artifact name, an optional list of methods through which a person gives feedback on that artifact. A method of the kind `annotate` on an artifact names a module and a function. It MUST NOT name an input or a result, because the artifact is the input and no gate is answered.
+The `feedback` block of the topology SHALL take, for each artifact name, an optional list of methods through which a person gives feedback on that artifact. A method of the kind `annotate` on an artifact names a module and an optional function (required in legacy module topologies; defaulting to `annotate` in `loom.workflow/v1` manifests). It MUST NOT name an input or a result, because the artifact is the input and no gate is answered.
 
 #### Scenario: An artifact with a well-formed list starts a run
 - **WHEN** the `feedback` block lists, for `report.md`, the method `command` and a method `annotate` with a module and a function
@@ -65,6 +69,10 @@ The `feedback` block of the topology SHALL take, for each artifact name, an opti
 #### Scenario: A result on an artifact's method is refused
 - **WHEN** a method `annotate` of an artifact maps the result `approve` to an answer
 - **THEN** `loom start` fails, names the artifact, and creates no run
+
+#### Scenario: A workflow manifest artifact annotate method defaults function to annotate
+- **WHEN** a `loom.workflow/v1` manifest lists an artifact method `annotate` with a module and omits `function`
+- **THEN** validation succeeds and the method uses the function `annotate`
 
 ### Requirement: A method that is not listed is refused
 
