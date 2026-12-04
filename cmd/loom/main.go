@@ -101,12 +101,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return errors.New("no command\n" + usage)
 	}
 	cmd, rest := args[0], args[1:]
-	switch cmd {
-	case "check":
+	if cmd == "check" {
 		return checkWorkflow(rest, out)
-	case "help", "-h", "--help":
-		fmt.Fprint(out, usage)
-		return nil
 	}
 	home := env("LOOM_HOME", ".loom")
 	if err := os.MkdirAll(home, 0o755); err != nil {
@@ -137,6 +133,9 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return feedback(store, rest, out)
 	case "artifact":
 		return artifact(store, artifacts, rest, out)
+	case "help", "-h", "--help":
+		fmt.Fprint(out, usage)
+		return nil
 	default:
 		return fmt.Errorf("unknown command %q\n%s", cmd, usage)
 	}
@@ -237,6 +236,18 @@ func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args
 		wf, err := kernel.LoadWorkflow(wfDir)
 		if err != nil {
 			return err
+		}
+		switch d := runner.(type) {
+		case kernel.Dagger:
+			if err := d.SettleBuiltinTools(&wf.Topology); err != nil {
+				return err
+			}
+		case *kernel.Dagger:
+			if d != nil {
+				if err := d.SettleBuiltinTools(&wf.Topology); err != nil {
+					return err
+				}
+			}
 		}
 		module = wf.Dir
 		digest = wf.Digest

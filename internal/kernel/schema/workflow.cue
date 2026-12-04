@@ -36,7 +36,7 @@ import "struct"
 	max_visits?:    int & >0
 	config?:        {...}
 	secrets?:       {[string & !=""]: string & !=""}
-	builtin_tools?: [...string]
+	builtin_tools?: [...(string & =~"^\\p{Lu}")]
 	snapshot?:      string & !=""
 	on?:            #AgentTransitions
 }

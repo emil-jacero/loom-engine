@@ -58,6 +58,21 @@ func (d Dagger) Workflow(ctx context.Context, module string) (Topology, string, 
 	}
 	// The default is settled here and stored with the run, so a run keeps
 	// its tools when the default changes.
+	if err := d.SettleBuiltinTools(&t); err != nil {
+		return Topology{}, "", err
+	}
+	digest, err := DirDigest(d.digestDir(module))
+	if err != nil {
+		return Topology{}, "", err
+	}
+	return t, digest, nil
+}
+
+// SettleBuiltinTools applies d.BuiltinTools to each agent step of t whose
+// builtin_tools list is omitted (nil), preserves explicit empty and non-empty
+// lists, leaves gate steps untouched, and refuses any entry that is not a tool
+// of Dagger's own (ADR 0007).
+func (d Dagger) SettleBuiltinTools(t *Topology) error {
 	for i, s := range t.Steps {
 		if s.Kind != KindAgent {
 			continue
@@ -65,17 +80,23 @@ func (d Dagger) Workflow(ctx context.Context, module string) (Topology, string, 
 		if s.BuiltinTools == nil {
 			t.Steps[i].BuiltinTools = append([]string{}, d.BuiltinTools...)
 		}
-		for _, name := range t.Steps[i].BuiltinTools {
-			if !isBuiltinTool(name) {
-				return Topology{}, "", fmt.Errorf("topology: step %s: builtin_tools names %q, which is not a tool of Dagger's own", s.ID, name)
-			}
+		if err := t.Steps[i].checkBuiltinTools(); err != nil {
+			return err
 		}
 	}
-	digest, err := DirDigest(d.digestDir(module))
-	if err != nil {
-		return Topology{}, "", err
+	return nil
+}
+
+func (s Step) checkBuiltinTools() error {
+	if s.Kind != KindAgent {
+		return nil
 	}
-	return t, digest, nil
+	for _, name := range s.BuiltinTools {
+		if !isBuiltinTool(name) {
+			return fmt.Errorf("topology: step %s: builtin_tools names %q, which is not a tool of Dagger's own", s.ID, name)
+		}
+	}
+	return nil
 }
 
 // digestDir returns the directory that a run's digest covers: Modules when

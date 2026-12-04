@@ -115,6 +115,9 @@ func checkManifestTopology(t Topology) error {
 		if err := s.check(); err != nil {
 			return err
 		}
+		if err := s.checkBuiltinTools(); err != nil {
+			return err
+		}
 	}
 	if err := t.Feedback.check(); err != nil {
 		return err

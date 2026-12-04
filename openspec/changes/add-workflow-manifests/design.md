@@ -33,7 +33,7 @@ A prototype spike on Dagger `v1.0.0-beta.28` (`evidence/01-dagger-module-resolut
 8. **Two-tier module layout (`q9`, ADR 0019):** Shared capabilities stay at repo root (`modules/tools`, `modules/snapshot`, `modules/plannotator`, `modules/role`); workflow-specific step modules live under `workflows/<name>/modules/<step>/`.
 9. **`loom check` command (`q10`):** Add `loom check <workflow>` (CUE, graph, and module ref checks with no store write or Dagger call) and run it over `workflows/*` in `scripts/check.sh`.
 10. **Two-change split for Milestone 3 (`q11`):** Change 1 (`add-workflow-manifests`) ships the manifest engine, CUE validation, `loom check`, docs/glossary updates, and `workflows/stub/`, temporarily retaining legacy `workflow()` loading; Change 2 (`migrate-workflows-to-manifests`) migrates the remaining workflows and deletes legacy loading.
-11. **ADRs and test seams (`q12`–`q15`):** ADR 0018 and ADR 0019 were written in explore and travel with this change. Test seams are `internal/kernel` exported functions for S1–S2 (`q14`), and `kernel.Dagger` + `cmd/loom` `run()` with `fake-dagger.sh` plus `-tags integration` tests on real `workflows/stub/` for S3–S4 (`q15`).
+11. **ADRs and test seams (`q12` to `q15`):** ADR 0018 and ADR 0019 were written in explore and travel with this change. Test seams are `internal/kernel` exported functions for S1 to S2 (`q14`), and `kernel.Dagger` + `cmd/loom` `run()` with `fake-dagger.sh` plus `-tags integration` tests on real `workflows/stub/` for S3 to S4 (`q15`).
 
 ### Assumptions (program-design choices from ledger)
 
