@@ -1,0 +1,713 @@
+idea: "A second test of the feedback and recall loop: an agent routes new, structured records into bins by a policy that we write and never show it, code corrects it, and the test counts whether the lessons carry the policy to new records. The output of the experiments goes into docs/milestones/2-feedback."
+idea_history: []
+claims:
+  - claim: "A person adds a prompt to a run at its start, and the distiller gets those words. So a size limit for the lessons reaches the distiller with no code change."
+    mark: true
+    source: "openspec/specs/start-prompt/spec.md:9; modules/recall/src/recall/prompts.py:29"
+    read_at: "62842a8"
+  - claim: "The gate review has the answers approve and revise, and a run writes at most three drafts."
+    mark: true
+    source: "openspec/specs/recall-workflow/spec.md:19"
+    read_at: "62842a8"
+  - claim: "A script reads the draft lessons.json of a distiller run from the store before the owner answers the gate."
+    mark: true
+    source: "openspec/specs/recall-workflow/spec.md:127 (the envelope of the ended step holds lessons.json and review.md, before the gate); eval/cve.py:631 (a script reads an artifact of a run by its digest from the store). Read in the code, not run on a waiting recall run."
+    read_at: "62842a8"
+  - claim: "The owner decided on 2026-11-28 that no code limits the size of the lesson texts, and rejected a word limit that code checks."
+    mark: true
+    source: "docs/milestones/2-feedback/decisions.md:65"
+    read_at: "62842a8"
+  - claim: "The distiller reads the journal of each ended run with its conversations. So it sees each teaching record in full, and from the second round on the runs on test cases in the same store."
+    mark: true
+    source: "docs/milestones/2-feedback/decisions.md:61; docs/milestones/2-feedback/recall-test.md:51"
+    read_at: "62842a8"
+  - claim: "The model of a role is a constant in the code of its module, and the CVE role and the choice role name claude-sonnet-5-5. So a run on Haiku needs a code change or a new module."
+    mark: true
+    source: "modules/cve/src/cve/step.py:26; modules/choice/src/choice/step.py:23"
+    read_at: "62842a8"
+  - claim: "The choice workflow takes one question with lettered options, and code scores the letter. The owner decided on 2026-12-01 that no test uses it."
+    mark: true
+    source: "openspec/specs/choice-workflow/spec.md:25; docs/milestones/2-feedback/recall-test.md:13"
+    read_at: "62842a8"
+  - claim: "A script writes the feedback records of a teaching pass, each correction with a value and a reason, with the author kind person."
+    mark: true
+    source: "docs/milestones/2-feedback/recall-test.md:20"
+    read_at: "62842a8"
+  - claim: "The rules of a milestone's test are one document with numbered points in the folder of the milestone."
+    mark: true
+    source: "AGENTS.md:146"
+    read_at: "62842a8"
+  - claim: "The done-when of milestone 2 names the CVE test. The record of look 1 is in eval/cve/look-1/ on pull request 21, which is open, so main does not hold it."
+    mark: true
+    source: "docs/roadmap.md:33"
+    read_at: "62842a8"
+  - claim: "The owner rejected an older model for the role on 2026-12-01, because a pass then shows that recall helps a model that Loom does not use."
+    mark: true
+    source: "docs/milestones/2-feedback/recall-test.md:32"
+    read_at: "62842a8"
+  - claim: "One run of a one-step workflow through Loom takes about 4.5 seconds."
+    mark: true
+    source: ".loom/cve/loom.db, looked up again in propose on 2026-12-05: 1,402 runs of cve-severity, median 3.9 seconds and mean 4.1 seconds from created to updated; the 4.5 seconds add the start of a run"
+    read_at: "62842a8"
+  - claim: "A public source gives enough new, structured records with text and fields, under a licence that allows a frozen copy in the repo. Candidates named from memory: EU TED notices, GitHub issues, arXiv papers."
+    mark: true
+    source: "evidence/01-record-source"
+    read_at: "62842a8"
+  - claim: "The kernel refuses a correction that gives no reason. So a correction of the test always carries a reason text."
+    mark: true
+    source: "openspec/specs/feedback-records/spec.md:123"
+    read_at: "62842a8"
+  - claim: "The model claude-haiku-5-5 takes the effort levels low to max, with medium as its default, so the shared chat can ask it at the effort high as it asks claude-sonnet-5-5."
+    mark: true
+    source: "The model reference of the claude-api skill of Claude Code (table Thinking and Effort, cached 2026-11-03), read 2026-12-05. Not run through loom_role."
+    read_at: "62842a8"
+entries:
+  - id: q1
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-12-04T22:08:36Z
+    question: "Is this test part of the done-when of milestone 2, or an extra measurement with no pass mark?"
+    options:
+      a: "Part of the done-when"
+      b: "An extra measurement"
+    recommended: null
+    reason: "Asked as an open question in the design of step 4, before the grill, so no prediction was written."
+    predicted_answer: null
+    predicted_outcome: "none written"
+    answer:
+      choice: other
+      text: "I don't know yet. I might want to do more tests"
+      by: owner
+      rule: null
+    evidence: null
+  - id: c1
+    phase: explore
+    scope: product
+    kind: choice
+    status: settled
+    opened_by: q1
+    replaces: null
+    asked: 2026-12-04T22:08:36Z
+    question: "What does the change do with the done-when of milestone 2 while the owner has not decided?"
+    options:
+      a: "It leaves the done-when of the roadmap as it is, and the rules document calls the test an extra measurement until the owner decides"
+      b: "It edits the done-when"
+    recommended: a
+    reason: "The owner has not decided, and the done-when is met on look 1. My judgement."
+    predicted_answer: null
+    predicted_outcome: "No edit of docs/roadmap.md in this change"
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+    evidence: null
+  - id: q2
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-12-04T22:08:36Z
+    question: "Is the size limit of the lessons a rule, a reported number, or absent?"
+    options:
+      a: "A rule"
+      b: "A number that the script reports"
+      c: "No limit"
+    recommended: b
+    reason: "The owner rejected a word limit on 2026-11-28 (docs/milestones/2-feedback/decisions.md:65). Asked as an open question in the design of step 4, before the grill, so no prediction was written."
+    predicted_answer: null
+    predicted_outcome: "none written"
+    answer:
+      choice: a
+      text: "a rule"
+      by: owner
+      rule: null
+    evidence: null
+  - id: q3
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-12-04T22:08:36Z
+    question: "Which model does the agent of the test run on, given that the owner rejected an older model on 2026-12-01?"
+    options:
+      a: "claude-haiku-5-5"
+      b: "claude-sonnet-5-5, as the CVE role"
+    recommended: null
+    reason: "Asked as an open question in the design of step 4, before the grill, so no prediction was written."
+    predicted_answer: null
+    predicted_outcome: "none written"
+    answer:
+      choice: a
+      text: "It is cheap. If we can improve haiku we could probably improve sonnet and opus"
+      by: owner
+      rule: null
+    evidence: null
+  - id: q4
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-12-05T10:07:52Z
+    question: "Which public source gives the records of the test?"
+    options:
+      a: "EU TED procurement notices, English calls for tenders (cn-standard), 2026-07-01 to 2026-11-30: 8,290 notices, about 4,600 after filters"
+      b: "US Federal Register documents of the same months: 10,754 documents, about four fields on four of five"
+      c: "arXiv metadata of the same months: 184,323 records, few fields"
+    recommended: a
+    reason: "The research of evidence/01-record-source ranks it first: 15 or more well-filled fields, an anonymous API and a reuse notice that allows a public copy. A policy needs several fields to hold clauses, and the two other sources have too few. GitHub issues and openFDA recalls fail and are no option. Not verified: the fill rates beyond a spot sample of 750 notices, the paging of the API and how often a description names a private person."
+    predicted_answer: a
+    predicted_outcome: "A fetch script reads the TED search API with no key, drops the contact and winner fields and writes one record file per notice set; the clauses of the policy use the country, the kind of contract, the category code, the estimated value, the procedure and the deadline"
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+    evidence: "evidence/01-record-source"
+  - id: q5
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-12-04T22:08:36Z
+    question: "Does the record of look 1 of the CVE test move to docs/milestones/2-feedback too?"
+    options:
+      a: "Yes"
+      b: "No, it stays in eval/cve/look-1"
+    recommended: null
+    reason: "Asked as an open question in the design of step 4, before the grill, so no prediction was written."
+    predicted_answer: null
+    predicted_outcome: "none written"
+    answer:
+      choice: a
+      text: "yes"
+      by: owner
+      rule: null
+    evidence: null
+  - id: q6
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: q1
+    replaces: null
+    asked: 2026-12-04T22:08:36Z
+    question: "Does the test have a pass mark that is set before the first run?"
+    options:
+      a: "The pass mark of the CVE test, on the final batch; the curve over the rounds is reported with no mark"
+      b: "No pass mark; the test reports numbers"
+      c: "A mark on the share of the possible gain that the final lessons reach"
+    recommended: a
+    reason: "The rule and its code exist (docs/milestones/2-feedback/recall-test.md point 10), and a mark that is set before the first run stays valid if the owner later makes the test part of the done-when. My judgement."
+    predicted_answer: a
+    predicted_outcome: "The eval script reuses the count of wins of the CVE script for the final batch, and the rules document holds one point for the mark"
+    answer:
+      choice: b
+      text: null
+      by: owner
+      rule: null
+    evidence: null
+  - id: q7
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-12-04T22:11:03Z
+    question: "What does the reason of a correction say?"
+    options:
+      a: "The right bin and one fact of this record: the field that decided and its value, never a threshold or a rule"
+      b: "The right bin and a stock line that reveals nothing"
+      c: "The right bin and the clause of the policy that decided"
+    recommended: c
+    reason: "Changed from a on 2026-12-05, after the owner asked whether a stated policy does damage. A person who corrects an agent says why, so c is the case Loom is built for, and a failure under c is a failure of Loom. Under a, a failure can be a limit of the distiller's model at working out a rule from examples, which Loom does not promise. The first recommendation, a, rested on the agent's unconfirmed reading of the owner's words of 2026-12-04, that the lessons hold the policy but nobody says it outright. Choosing c drops that requirement and the checks for a leaked policy. My judgement, not researched."
+    predicted_answer: a
+    predicted_outcome: "The eval script writes one reason template per clause of the policy, and a check flags a lesson that copies a reason"
+    answer:
+      choice: c
+      text: "The owner asked first whether a stated policy does damage, then answered C on 2026-12-05. The answer drops the earlier requirement that the lessons do not say the policy outright, and with it the checks for a leaked policy. The probes per clause stay."
+      by: owner
+      rule: null
+    evidence: null
+  - id: q8
+    phase: explore
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: q2
+    replaces: null
+    asked: 2026-12-05T10:10:40Z
+    question: "Where is the size limit of the lessons enforced?"
+    options:
+      a: "At the review gate, by the eval script in the place of the person: it counts the words of the lesson texts of a draft, answers revise with one stock comment when the count is over the limit, and approve otherwise. The start prompt of the recall run states the limit. No code of Loom changes."
+      b: "In the code of the recall module, which refuses a draft over the limit. This reverses the decision of 2026-11-28 and changes the spec lesson-distilling, for every use of recall."
+      c: "Nowhere: the start prompt states the limit, and the report shows each count over it."
+    recommended: a
+    reason: "The decision of 2026-11-28 says that no code of Loom limits the size and that the person keeps the list short at the review (docs/milestones/2-feedback/decisions.md:65). In the test the script is the person, so a keeps the decision and makes the limit a rule, as the owner answered in q2. With the answer c of q7 the limit has a job: it stops the distiller from listing every correction and makes it join them into clauses. My judgement."
+    predicted_answer: a
+    predicted_outcome: "The eval script gets one command that reads the draft of a waiting recall run and answers its gate; a round whose third draft is over the limit keeps the earlier lessons, and the report says so"
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+    evidence: null
+  - id: q9
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-12-05T10:12:04Z
+    question: "How many policies does the test run, and how large are they?"
+    options:
+      a: "Two policies on the same records: a small one of 4 clauses and a large one of 10 clauses"
+      b: "One policy of 6 clauses"
+      c: "Three policies of 6 clauses each, as repeats"
+    recommended: a
+    reason: "With the answer c of q7 a small policy is expected to reach a score near 100%, so the number that teaches something is where the loop falls short. Two sizes show that; three policies of one size show only the spread at that size. Each policy runs in its own store, so the records are used again and the count of notices is no limit. The cost is about twice the runs of one policy. My judgement, not researched."
+    predicted_answer: a
+    predicted_outcome: "The eval script takes the policy as a data file of ordered clauses with four bins, where the first clause that fits decides and the last clause is the default bin; each policy has its own store and its own report section"
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+    evidence: null
+  - id: q10
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: q8
+    replaces: null
+    asked: 2026-12-05T10:19:18Z
+    question: "What is the size limit of the lessons?"
+    options:
+      a: "One limit for both policies: twice the word count of the large policy as we write it, rounded up to the next 50; about 400 words"
+      b: "A limit for each policy: twice the word count of that policy; about 150 words for the small one and 400 for the large one"
+      c: "A limit on the number of lessons in place of words: at most 12 lessons"
+    recommended: a
+    reason: "The limit must be too small for a list of the corrections and large enough for the policy. A first teaching batch of 100 cases gives some 50 corrections of about 15 words each, so 400 words cannot hold them and can hold a policy of 10 clauses twice. A limit for each policy tells the distiller how short the policy is. A count of lessons does not bind the length of one lesson. The estimates of the word counts are the agent's and not measured. My judgement."
+    predicted_answer: a
+    predicted_outcome: "The eval script counts the words of the text of every lesson of a draft, split at white space, and holds the limit as one number that the rules document states"
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+    evidence: null
+  - id: q11
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: q9
+    replaces: null
+    asked: 2026-12-05T10:22:02Z
+    question: "How many rounds does a policy get, and how large are the batches?"
+    options:
+      a: "4 rounds of 150 new teaching notices each, and a final batch of 500 notices; about 1,900 runs for one policy with the probes"
+      b: "6 rounds of 100 new teaching notices each, and a final batch of 500 notices; the same runs, 6 distiller runs for one policy"
+      c: "3 rounds of 300 new teaching notices each, and a final batch of 1,000 notices; about 3,200 runs for one policy with the probes"
+    recommended: a
+    reason: "A teaching batch is scored before it is corrected, on notices that no lesson came from, so each batch gives one point of the curve and no separate tuning set is needed. This replaces the tuning set of the first design. With stated clauses the largest gain is expected in round 1, and 4 rounds show whether the curve goes flat. A clause that decides 5% of the notices gives about 7 notices in a batch of 150 and about 25 in the final batch of 500. The final batch runs once with no lessons, in a store of its own, and once with the last lessons. The run counts are estimates at 4.5 seconds for one run. My judgement, not researched."
+    predicted_answer: a
+    predicted_outcome: "The eval script cuts the frozen notices into four teaching batches and one final batch by a fixed rule, and the report holds one curve of five points for each policy"
+    answer:
+      choice: other
+      text: "The owner on 2026-12-05: \"What about A but with 6 rounds\". Settled as 6 rounds of 150 new teaching notices each and a final batch of 500 notices: about 2,200 runs for one policy with the probes, 6 distiller runs for one policy, and a curve of seven points. The agent agreed: the cost is about 20 minutes more for one policy, and the two added rounds show whether the lessons stay stable under the size limit. Not verified: that the distiller reads a store of 900 teaching runs within its budget."
+      by: owner
+      rule: null
+    evidence: null
+  - id: c2
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q3
+    replaces: null
+    asked: 2026-12-05T10:39:28Z
+    question: "Which workflow does the agent of the test run in?"
+    options:
+      a: "A new module with a workflow of one agent step, in the form of modules/cve: the notice is the question, the answer is one artifact with the bin, the model is the constant claude-haiku-5-5, and the slot recall holds the lessons"
+      b: "The choice workflow, with the model as a new input"
+    recommended: a
+    reason: "The model of an agent is a constant of its module (modules/cve/src/cve/step.py:26), so Haiku needs code in any case. The owner decided on 2026-12-01 that no test uses the choice workflow, and b changes the interface of that module. The CVE test is the precedent for a module of its own. The name of the module is fixed in propose. My judgement."
+    predicted_answer: null
+    predicted_outcome: "One new folder under modules/, with its tests, and no change to another module or to the kernel"
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+    evidence: null
+  - id: q12
+    phase: explore
+    scope: architecture
+    kind: question
+    status: settled
+    opened_by: q5
+    replaces: null
+    asked: 2026-12-05T10:39:28Z
+    question: "Where does the move of the look 1 record to docs/milestones/2-feedback happen?"
+    options:
+      a: "On pull request 21, before its merge, as one more commit that the owner asks for outside this flow"
+      b: "In the change of this test, after the merge of pull request 21"
+      c: "In a pull request of its own, after the merge of pull request 21"
+    recommended: a
+    reason: "Pull request 21 is open, so the record reaches main once, in its final place, and no second pull request moves it. The move changes the paths in figures.py, in the roadmap paragraph and in the body of the pull request. Option b ties the start of this change to a merge and puts a move of files into the change of a test. My judgement."
+    predicted_answer: a
+    predicted_outcome: "The folder eval/cve/look-1 becomes a folder under docs/milestones/2-feedback on the branch docs/cve-recall-look-1, and the change of this test writes its own record beside it"
+    answer:
+      choice: a
+      text: "The commit on pull request 21 is made when the owner asks for it, outside this flow."
+      by: owner
+      rule: null
+    evidence: null
+  - id: q13
+    phase: explore
+    scope: program-design
+    kind: question
+    status: replaced
+    opened_by: null
+    replaces: null
+    asked: 2026-12-05T10:41:07Z
+    question: "Test seam of the test script: where do the tests of the script go?"
+    options:
+      a: "The commands of the script, as eval/test_cve.py does for eval/cve.py: a test calls a command with a store in a temp folder and canned inputs, and reads what the command prints and writes"
+      b: "The functions inside the script: the bin of one notice under a policy, the word count of a draft, the cut into batches"
+    recommended: a
+    reason: "The owner runs the commands, and a command that takes the wrong batch, the wrong store or the wrong policy file spoils a look, which a test of the inner functions does not see. The CVE script has its tests at this seam (eval/test_cve.py). The parts whose tests go there: the fetch and the frozen file of the notices, the bin of a notice under a policy, the cut into batches, the score of a batch, the corrections with the clause as reason, the answer of the review gate by the size limit, the probes and the numbers of the report. My judgement."
+    predicted_answer: a
+    predicted_outcome: "One test file beside the script under eval/, run with python3 -m unittest, with no web call and no model call"
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+    evidence: null
+  - id: q14
+    phase: explore
+    scope: program-design
+    kind: question
+    status: settled
+    opened_by: c2
+    replaces: null
+    asked: 2026-12-05T10:57:17Z
+    question: "Test seam of the new module: where do the tests of the workflow of the agent go?"
+    options:
+      a: "The step function of the module, with a stand-in for the model that gives canned replies, as modules/cve/tests/test_step.py does; and one integration test that starts a run through loom and calls no model, as cmd/loom/cve_workflow_integration_test.go does"
+      b: "Only the integration test through loom start"
+      c: "Only the step function"
+    recommended: a
+    reason: "The step function is where the reply of the model becomes the bin: a bin outside the four, a reply with no answer and the request that names Haiku are seen only there. The integration test shows that Loom loads the module, lists the field of the bin for feedback and binds the slot recall, which the test script needs. The CVE module has its tests at both places. The parts whose tests go there: the prompt with the notice and the lessons, the check of the reply, the artifact with the bin, the model of the request, the start of a run and the slot. My judgement."
+    predicted_answer: a
+    predicted_outcome: "A tests folder in the new module, run with python3 -m unittest discover, and one Go test file with the integration tag in cmd/loom"
+    answer:
+      choice: a
+      text: null
+      by: owner
+      rule: null
+    evidence: null
+  - id: q15
+    phase: explore
+    scope: product
+    kind: question
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-12-05T10:59:47Z
+    question: "Where does the output of the test go?"
+    options:
+      a: "docs/milestones/2-feedback"
+      b: "eval/, beside the script"
+    recommended: null
+    reason: "The owner gave it with the command that started the explore, so no question was put and no prediction was written."
+    predicted_answer: null
+    predicted_outcome: "none written"
+    answer:
+      choice: a
+      text: "The owner on 2026-12-04, with the explore command: \"output of the experiments should be placed in @loom-engine/docs/milestones/2-feedback\". The record of a look is written for a reader who does not know the work, with each word of the test explained before the result (owner, 2026-12-04, on the look 1 record)."
+      by: owner
+      rule: null
+    evidence: null
+  - id: c3
+    phase: explore
+    scope: product
+    kind: choice
+    status: settled
+    opened_by: q7
+    replaces: null
+    asked: 2026-12-05T10:59:47Z
+    question: "What are the probes of a clause?"
+    options:
+      a: "For each clause, pairs of made notices that differ only in the fact that the clause names, so that the two notices of a pair have different right bins. The agent sorts them once with no lessons and once with the last lessons."
+      b: "No probes: the share of right bins for each clause on the final batch is enough"
+    recommended: a
+    reason: "The owner accepted the probes on 2026-12-04, and the agent said on 2026-12-05 that they stay under the answer c of q7. A pair shows that the agent applies the clause, and not that it moved to the most common bin. The number of pairs for a clause is fixed in propose. My judgement."
+    predicted_answer: null
+    predicted_outcome: "The eval script builds the pairs from the policy file, and the report holds one line for each clause"
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+    evidence: null
+  - id: c4
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q11
+    replaces: null
+    asked: 2026-12-05T10:59:47Z
+    question: "In which store does the final batch run with no lessons?"
+    options:
+      a: "In a store of its own, apart from the store of the rounds"
+      b: "In the store of the rounds, before round 1"
+    recommended: a
+    reason: "The distiller reads the journal of each ended run of the store (claim 5), so runs on the final batch in the store of the rounds would show it the notices of the final batch. Each policy also has a store of its own. My judgement."
+    predicted_answer: null
+    predicted_outcome: "The script takes the store of a pass as an option, and three kinds of store exist for one policy: the rounds, the final batch with no lessons, and the final batch with the last lessons"
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+    evidence: null
+  - id: c5
+    phase: explore
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: null
+    replaces: null
+    asked: 2026-12-05T10:59:47Z
+    question: "Where are the rules of the test written, and when?"
+    options:
+      a: "As one document with numbered points in docs/milestones/2-feedback, captured in the explore and written into the repo by propose"
+      b: "Only in the design of the change"
+    recommended: a
+    reason: "A written rule settles it: AGENTS.md:146 says that the rules of a milestone's test are one document with numbered points in the folder of the milestone, and that its status line names the points of the owner. It is no ADR. No answer of this explore is an architectural decision, so no ADR is captured: the new module follows the CVE module, and the size limit keeps the decision of 2026-11-28."
+    predicted_answer: null
+    predicted_outcome: "captures/policy-test.md with the target docs/milestones/2-feedback/policy-test.md"
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+    evidence: null
+  - id: c6
+    phase: explore
+    scope: product
+    kind: choice
+    status: settled
+    opened_by: q4
+    replaces: null
+    asked: 2026-12-05T10:59:47Z
+    question: "What does the test do about a private person in the text of a notice?"
+    options:
+      a: "The fetch drops the contact fields and the winner fields. Before the frozen copy is committed, the build counts how many descriptions name a person, and puts the count to the owner."
+      b: "The frozen copy holds no free text"
+    recommended: a
+    reason: "The research did not measure how often a description names a private person (evidence/01-record-source). A copy with no free text removes most of what the agent reads. The owner decides on the count, because a frozen copy in the repo is public. My judgement."
+    predicted_answer: null
+    predicted_outcome: "One task of the build measures the count before the commit of the notices file, and the owner answers at that point"
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+    evidence: null
+  - id: q16
+    phase: propose
+    scope: program-design
+    kind: question
+    status: settled
+    opened_by: q13
+    replaces: q13
+    asked: 2026-12-05T11:04:07Z
+    question: "Test seam of the test script, asked again with a corrected fact: where do the tests of the script go?"
+    options:
+      a: "The commands of the script: a test calls a command with stores in a temp folder and canned notices, and a stand-in takes the place of the two outside calls, the loom program and the web"
+      b: "The functions inside the script, as the tests of the CVE script do: a test calls one function with plain values, and the commands stay thin"
+    recommended: a
+    reason: "The entry q13 said that the tests of the CVE script are at the commands. That was wrong. Read in propose: eval/test_cve.py calls inner functions in almost every test (verdict_count 15 times, pick_test 13, corrected_count 13, plan 10) and a command in 3 tests, and the owner agreed the functions as the seam of that script on 2026-12-01 (openspec/changes/archive/2026-12-02-cve-recall-test/design.md, slices S4 to S10). So a is new in this repo and b is the precedent. The agent still recommends a: this test has two policies, three kinds of store for each, six rounds and a gate answer in each round, so the joining of the parts is where a look goes wrong, and a wrong store costs hours of runs. The cost of a: each test needs a stand-in for the function that calls loom (eval/cve.py:588 is the one place of that call in the CVE script). My judgement."
+    predicted_answer: a
+    predicted_outcome: "The tests of the script patch one function that calls loom and one that reads the web, and call the command functions with an argparse.Namespace"
+    answer:
+      choice: a
+      text: "Answered in the Plannotator Inbox on 2026-12-05: A, the commands of the script."
+      by: owner
+      at: 2026-12-05T11:13:16Z
+      rule: null
+    evidence: null
+  - id: c7
+    phase: propose
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: c2
+    replaces: null
+    asked: 2026-12-05T11:12:27Z
+    question: "What are the names of the module, the workflow, its artifact and the bins?"
+    options:
+      a: "modules/tender, the workflow tender-sort, the step sort, the artifact bin.json, and the bins alder, birch, cedar and maple"
+      b: "Bins with letters or numbers"
+    recommended: a
+    reason: "Letters and numbers have an order, and a clause on a value could then look like a scale. Names of trees have no order and no meaning for a notice. Design A1. My judgement."
+    predicted_answer: null
+    predicted_outcome: "The spec tender-workflow names them, and the integration test of slice S1 lists the four values"
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+    evidence: null
+  - id: c8
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: c4
+    replaces: null
+    asked: 2026-12-05T11:12:27Z
+    question: "How many stores does a policy have?"
+    options:
+      a: "Two: one for the rounds, the distiller runs and the final pass with lessons, and one for the final pass with no lessons"
+      b: "Three, as the outcome of c4 expected"
+    recommended: a
+    reason: "A project artifact lives in one store (the table revisions of loom.db), so the pass with lessons must run where the lessons are. It runs after the last distiller run, so no distiller reads it. The choice of c4 holds: the pass with no lessons has a store of its own. Design A6."
+    predicted_answer: null
+    predicted_outcome: "The spec policy-results names the two stores of a policy"
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+    evidence: null
+  - id: c9
+    phase: propose
+    scope: product
+    kind: choice
+    status: settled
+    opened_by: q7
+    replaces: null
+    asked: 2026-12-05T11:12:27Z
+    question: "Who writes the text of a clause, and what does the reason of a correction hold?"
+    options:
+      a: "Code writes the text from the conditions of the clause, and the reason is that text and nothing else"
+      b: "A person writes a text for each clause in the policy file"
+    recommended: a
+    reason: "With one source the text and the test of a clause cannot differ, and the size limit is a number that code computes. The reason names no number of the clause and no order, so the distiller works the order out from the corrections. Design A5. My judgement."
+    predicted_answer: null
+    predicted_outcome: "The spec policy-files has the requirement Code writes the text of a clause"
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+    evidence: null
+  - id: c10
+    phase: propose
+    scope: product
+    kind: choice
+    status: settled
+    opened_by: q9
+    replaces: null
+    asked: 2026-12-05T11:12:27Z
+    question: "When does the check refuse a policy?"
+    options:
+      a: "A clause that decides under 4% of the notices, a bin under 15% or over 35%, and for the large policy under 4% of notices that fit two clauses with different bins"
+      b: "No limits: the report shows the shares"
+    recommended: a
+    reason: "A clause under 4% gives fewer than 6 notices in a round, too few to teach it. Bins of similar size keep the score of one fixed guess near 25%. The numbers are the agent's. Design A10. My judgement."
+    predicted_answer: null
+    predicted_outcome: "The command check exits with an error for such a policy"
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+    evidence: null
+  - id: c11
+    phase: propose
+    scope: architecture
+    kind: choice
+    status: settled
+    opened_by: q3
+    replaces: null
+    asked: 2026-12-05T11:12:27Z
+    question: "At which effort does the agent ask the model?"
+    options:
+      a: "high, as the CVE step does"
+      b: "medium, the default of the model"
+    recommended: a
+    reason: "The step keeps the form of the CVE step. The claim on the effort levels of the model has its source in the model reference, and no run through loom_role has shown it, so the wiring try of a look does. Design A2."
+    predicted_answer: null
+    predicted_outcome: "One constant in the step of the module"
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+    evidence: null
+  - id: c12
+    phase: propose
+    scope: program-design
+    kind: choice
+    status: settled
+    opened_by: q14
+    replaces: null
+    asked: 2026-12-05T11:12:27Z
+    question: "Does the change test that the kernel stores the records of the script?"
+    options:
+      a: "No test of its own: the records have the form of the CVE records, and the integration test of S1 shows the field bin"
+      b: "A test in cmd/loom that imports a shared file of records on a stand-in module, as the CVE change had"
+    recommended: a
+    reason: "No seam that the owner agreed covers option b. Design A13. The owner can ask for it at the plan gate."
+    predicted_answer: null
+    predicted_outcome: "No file under cmd/loom/testdata for this change"
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+    evidence: null
+  - id: c13
+    phase: propose
+    scope: product
+    kind: choice
+    status: settled
+    opened_by: c6
+    replaces: null
+    asked: 2026-12-05T11:12:27Z
+    question: "How does the pick deal with contact data in the text of a notice?"
+    options:
+      a: "It skips a notice whose title or text holds an e-mail address or a phone number, and the freeze prints the count"
+      b: "It keeps every notice, and a person reads the texts"
+    recommended: a
+    reason: "Code can find an address and a number, and cannot find a name with certainty. The owner still decides on the copy before the commit, as c6 says. Task 5.2."
+    predicted_answer: null
+    predicted_outcome: "The spec policy-notices has the scenario A notice with an e-mail address is skipped"
+    answer:
+      choice: a
+      text: null
+      by: agent
+      rule: null
+    evidence: null
