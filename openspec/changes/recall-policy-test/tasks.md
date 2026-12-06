@@ -30,9 +30,9 @@ No task starts a model run. Task 5.2 downloads from TED and needs the owner's wo
 
 ## 5. The frozen notices
 
-- [ ] 5.1 Add tests in `eval/test_policy.py` that read the committed files, for every scenario of "The file holds 1,400 notices that the model has not seen" and of "The repo names the source and the reuse notice of the notices". Verify: `python3 -m unittest test_policy` in `eval/` runs them.
-- [ ] 5.2 With the owner's word, run `python3 eval/policy.py freeze` once. Put the counts that it prints to the owner, with the count of the notices that it skipped for contact data, before `eval/policy/notices.json` is added to a commit (c6). Verify: the file holds 1,400 notices.
-- [ ] 5.3 Write `eval/policy/README.md`: TED as the source, the sentence of its legal notice on reuse, the link, the date of the download, the window, the rule of the pick and the rate of each currency. Verify: the tests of 5.1 pass.
+- [x] 5.1 Add tests in `eval/test_policy.py` that read the committed files, for every scenario of "The file holds 1,400 notices that the model has not seen" and of "The repo names the source and the reuse notice of the notices". Verify: `python3 -m unittest test_policy` in `eval/` runs them.
+- [x] 5.2 With the owner's word, run `python3 eval/policy.py freeze` once. Put the counts that it prints to the owner, with the count of the notices that it skipped for contact data, before `eval/policy/notices.json` is added to a commit (c6). Verify: the file holds 1,400 notices.
+- [x] 5.3 Write `eval/policy/README.md`: TED as the source, the sentence of its legal notice on reuse, the link, the date of the download, the window, the rule of the pick and the rate of each currency. Verify: the tests of 5.1 pass.
 
 ## 6. The bin of a notice and the check of a policy
 
