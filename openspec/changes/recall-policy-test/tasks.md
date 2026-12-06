@@ -25,8 +25,8 @@ No task starts a model run. Task 5.2 downloads from TED and needs the owner's wo
 
 ## 4. The pick of the notices and the check of the file
 
-- [ ] 4.1 Add tests in `eval/test_policy.py` for every scenario of "A notice holds what a run and a policy need", of "The fields of a notice come from the fields of TED", of "Code picks the notices in an order that only the ids fix", of "The freeze writes the file once and only when the pick is full" and of "The script refuses a notices file that it cannot use". They call the commands `freeze` and `check` with files in a temp folder and a stand-in for the request to TED. Verify: `python3 -m unittest test_policy` in `eval/` runs them.
-- [ ] 4.2 Write `eval/policy.py` with the maker of a notice from an answer of TED (A4), the pick, the reader that checks a notices file, and the command `freeze` with the request to TED as one function. It imports only the standard library. Verify: the tests of 4.1 pass, and `python3 eval/policy.py freeze --help` names the command and makes no request.
+- [x] 4.1 Add tests in `eval/test_policy.py` for every scenario of "A notice holds what a run and a policy need", of "The fields of a notice come from the fields of TED", of "Code picks the notices in an order that only the ids fix", of "The freeze writes the file once and only when the pick is full" and of "The script refuses a notices file that it cannot use". They call the commands `freeze` and `check` with files in a temp folder and a stand-in for the request to TED. Verify: `python3 -m unittest test_policy` in `eval/` runs them.
+- [x] 4.2 Write `eval/policy.py` with the maker of a notice from an answer of TED (A4), the pick, the reader that checks a notices file, and the command `freeze` with the request to TED as one function. It imports only the standard library. Verify: the tests of 4.1 pass, and `python3 eval/policy.py freeze --help` names the command and makes no request.
 
 ## 5. The frozen notices
 
