@@ -36,6 +36,8 @@ Shows that what people say about a result makes the next run better. It comes st
 
 **Done when** a correction of one run's answer changes the next answer, and on the test cases of the CVE workflow, runs with recall give the Red Hat severity more often than runs without it. Code counts both halves against the severities of the Red Hat security data. The first half holds when, on the teaching cases that got a correction, the runs with recall give the Red Hat severity more often. The pass mark is set before the first run and is as strict as the MVP's: runs with recall that are no better than runs without it would meet it about 1 time in 100. The change `cve-recall-test` sets the pass mark and the other rules of the experiment.
 
+**What happened.** Both halves held on look 1 of 2026-12-04 (`eval/cve/look-1/result.md`). On the 500 test cases, runs with recall gave the Red Hat severity on 263 and runs without it on 213. Recall won 78 of the 106 cases on which the two passes differ, and the pass mark was 66 wins. On the 49 corrected teaching cases, runs with recall gave the Red Hat severity on 47 and runs without it on none. One change gives most of the gain: the role rates fewer flaws as low. The role still rates most of the important test cases as moderate.
+
 The experiment is the first Lab experiment, run by hand. The design of the feedback system is in `docs/research/loom-v1/feedback.md`.
 
 ## 3. Modular workflow manifests

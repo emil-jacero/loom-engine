@@ -38,3 +38,7 @@ The script does not check the revision of the lessons. The person who runs a pas
 Each scoring of a batch of test cases is a look with a number. The first verdict on `test-1.json` is look 1. After a change to recall, the same batch is scored again as the next look, and the owner calls for a new batch. The same pick gives a new batch. The record of a result names its look. The pass mark is the same for each look. The script does not count the looks: the person who writes the result gives each look its number.
 
 The pass mark: a case differs when exactly one of the two test passes gives the Red Hat severity. Recall wins a differing case when the pass with recall is the one that matches. Recall meets the mark when two equal passes would reach its number of wins at most 11 times in 1,024. That is the chance of 9 wins of 10. The command `verdict` computes the wins that are needed for any number of differing cases. With fewer than 7 differing cases the mark is not met.
+
+## The looks
+
+- **Look 1, 2026-12-04.** The pass mark is met: recall wins 78 of 106 differing cases, and 66 wins are needed. The record is in `look-1/result.md`, with the files of the passes and the two revisions of the lessons.
