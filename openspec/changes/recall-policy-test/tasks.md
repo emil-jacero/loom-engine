@@ -67,8 +67,8 @@ No task starts a model run. Task 5.2 downloads from TED and needs the owner's wo
 
 ## 12. The report
 
-- [ ] 12.1 Add tests in `eval/test_policy.py` for every scenario of "The report prints the numbers of a policy", of "The report has a line for each clause and for each round" and of "The report refuses passes that are not complete". Verify: `python3 -m unittest test_policy` in `eval/` runs them.
-- [ ] 12.2 Write the counts of the report and the command `report` with `--json`. Verify: the tests of 12.1 pass.
-- [ ] 12.3 Add the steps of a look to `eval/policy/README.md`, with their commands in the order of "How a look goes", and the limit of the probes (A9). Describe `eval/policy.py` and its files in `README.md`. Verify: both files name each command of the script.
-- [ ] 12.4 Add `eval/policy.py` to the eval scripts that need the owner's word in `AGENTS.md`, with the sentence that its commands `freeze` and `check` call no model and that `freeze` downloads from TED. Add `eval` test runs of `test_policy` where `AGENTS.md` lists the suites, if the list names the files. Verify: `AGENTS.md` names the script.
-- [ ] 12.5 Add the script, the data folder and this change to `docs/milestones/2-feedback/README.md`. Verify: the file names `eval/policy.py` and `policy-test.md`.
+- [x] 12.1 Add tests in `eval/test_policy.py` for every scenario of "The report prints the numbers of a policy", of "The report has a line for each clause and for each round" and of "The report refuses passes that are not complete". Verify: `python3 -m unittest test_policy` in `eval/` runs them.
+- [x] 12.2 Write the counts of the report and the command `report` with `--json`. Verify: the tests of 12.1 pass.
+- [x] 12.3 Add the steps of a look to `eval/policy/README.md`, with their commands in the order of "How a look goes", and the limit of the probes (A9). Describe `eval/policy.py` and its files in `README.md`. Verify: both files name each command of the script.
+- [x] 12.4 Add `eval/policy.py` to the eval scripts that need the owner's word in `AGENTS.md`, with the sentence that its commands `freeze` and `check` call no model and that `freeze` downloads from TED. Add `eval` test runs of `test_policy` where `AGENTS.md` lists the suites, if the list names the files. Verify: `AGENTS.md` names the script.
+- [x] 12.5 Add the script, the data folder and this change to `docs/milestones/2-feedback/README.md`. Verify: the file names `eval/policy.py` and `policy-test.md`.

@@ -35,3 +35,27 @@ The field `value-eur` is the estimated value of the notice times the rate of its
 | NOK | 0.0855 |
 | SEK | 0.0909 |
 | DKK | 0.1340 |
+
+## The steps of a look
+
+A look runs the test for one policy, `small` or `large`. Run its steps from the root of the repo, in this order. Each step is a command of `eval/policy.py`.
+
+1. `python3 eval/policy.py check <policy>` shows the clauses, the bins and the size limit of the lessons.
+2. For n from 1 to 6, run three commands:
+   1. `python3 eval/policy.py round <policy> <n>` sorts teaching batch n with the lessons so far.
+   2. `python3 eval/policy.py correct <policy> <n>` stores the feedback records of round n.
+   3. `python3 eval/policy.py distill <policy> <n>` distills the lessons of round n and closes the round.
+3. Run the final passes, then the probes:
+   1. `python3 eval/policy.py final <policy> base` sorts the final batch with no lessons.
+   2. `python3 eval/policy.py final <policy> recall` sorts the final batch with the last lessons.
+   3. `python3 eval/policy.py probes <policy> base` sorts the twins of the probes with no lessons.
+   4. `python3 eval/policy.py probes <policy> recall` sorts the twins of the probes with the last lessons.
+4. `python3 eval/policy.py report <policy> --json <file>` prints the numbers of the policy and writes them to the file.
+
+The first run of round 1 is the wiring try. Steps 2 and 3 need the owner's word. `round`, `distill`, `final` and `probes` start real model runs, which cost money. `correct` calls no model, but it writes the feedback records into the store through loom, as a part of step 2. The key and `ANTHROPIC_BASE_URL` come from the environment of the script. `check` and `report` call no model and no loom. The command `freeze` calls no model, but it downloads from TED, so it needs the owner's word too. The notices file is frozen, so a look never runs it.
+
+A step that stopped goes on: run the same command again. The report refuses a round that is not closed, and a final pass or a probe pass that has no result for a notice or a twin. It names each missing part.
+
+## The limit of the probes
+
+A probe is a notice of the final batch and its twin. The twin is a copy in which only the field of one condition has another value, so that its right bin changes. The title and the text of the twin stay those of the notice. So the text of a twin can speak against the changed field: for example a text on building works with the contract `services`. A twin that the lessons sort wrong may follow its text and not miss the clause. The record of a look names this limit beside the numbers of the probes.

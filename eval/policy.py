@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pick the notices of the policy test from TED, check the notices file and a policy, run a round, correct it, distill its lessons, and run the final passes and the probes.
+"""Pick the notices of the policy test from TED, check the notices file and a policy, run a round, correct it, distill its lessons, run the final passes and the probes, and report the numbers of a policy.
 
 The notices come from the search API of TED, the EU's Tenders Electronic
 Daily (https://ted.europa.eu). The notices file, eval/policy/notices.json, is
@@ -23,6 +23,7 @@ estimated value is in a currency with no fixed rate in RATES.
     python3 eval/policy.py distill <policy> <n> # distill the lessons of round n, and close it
     python3 eval/policy.py final <policy> <kind>  # sort the final batch with no lessons (base) or the last lessons (recall)
     python3 eval/policy.py probes <policy> <kind> # sort the twins of the probes with no lessons or the last lessons
+    python3 eval/policy.py report <policy> [--json <file>]  # print the numbers of a policy, and write them to file
 
 The command freeze asks the search API of TED, with no key, for every notice
 of the window, one page at a time. It writes the notices file only when the
@@ -129,6 +130,21 @@ to start while that pass is not complete. It keeps the probes and the results
 of the twins in passes/probes-<kind>.json of the store, goes on after a stop,
 and prints how many probes count as right: both the notice and its twin got
 their right bins.
+
+The command report reads only the policy file, the notices file and the files
+of the rounds and the passes. It prints the right bins of the rounds 1 to 6 and
+of the final pass with lessons as the seven points of the curve, the right bins
+of both final passes, the wins (the notices that only the pass with lessons got
+right) and the losses (the notices that only the pass with no lessons got
+right). It prints a line for each clause, with the notices of the final batch
+that it decides, the right bins of both final passes among them and the probes
+that count as right in both kinds, and a line for each round, with the words of
+each draft, the words of the lessons that the round ended with and its closed
+mark. A run with no answer is no match. With --json <file> it also writes the
+same numbers to the file. It refuses a round that never ran or is not closed,
+and a final pass or a probe pass that has not a result with a run for each
+notice or twin, and it names each missing part. It states no pass mark and no
+verdict. It calls no model and no loom.
 
 Each run of a round, of a final pass and of a twin, and each distiller run, is a
 real model call and costs money: run round, distill, final or probes only with
@@ -925,23 +941,34 @@ def run_each(home, path, record, todo, slot, log):
     return results
 
 
-def round_score(results, notices, clauses):
-    """Return the score text of a round: the right bins, the runs with no answer, and the notices with no run.
+def tally(results, notices, clauses):
+    """Return the ids of the notices with the right bin, the count of the runs with no answer, and the count of the runs.
 
-    results are the results of the round, notices the notices of its batch, and clauses the
-    clauses of its policy. A run that is not delivered, or whose bin.json cannot be read, has
-    no answer and is no match.
+    results are the results of a round or a pass, notices the notices of its batch, and clauses
+    the clauses of its policy. Only a result with a run for a notice of the batch counts. A run
+    that is not delivered, or whose bin.json cannot be read, has no answer and is no match.
     """
     by_id = {n["id"]: n for n in notices}
-    right = no_answer = ran = 0
+    right, no_answer, ran = set(), 0, 0
     for r in results:
-        if r.get("id") not in by_id or not r.get("run"):
+        if not isinstance(r, dict) or r.get("id") not in by_id or not r.get("run"):
             continue
         ran += 1
         if r.get("bin") is None:
             no_answer += 1
         elif r["bin"] == clauses[deciding(clauses, by_id[r["id"]]["fields"])]["bin"]:
-            right += 1
+            right.add(r["id"])
+    return right, no_answer, ran
+
+
+def round_score(results, notices, clauses):
+    """Return the score text of a round: the right bins, the runs with no answer, and the notices with no run.
+
+    results are the results of the round, notices the notices of its batch, and clauses the
+    clauses of its policy (tally).
+    """
+    right, no_answer, ran = tally(results, notices, clauses)
+    right = len(right)
     lines = [f"{right} of {len(notices)} notices have the right bin",
              f"{plural(no_answer, 'run')} with no answer"]
     if ran < len(notices):
@@ -1459,16 +1486,26 @@ def build_probes(clauses, notices):
     return probes, twins
 
 
+def probes_right(probes, final_results, twin_results):
+    """Return the probes that count as right: the notice got its right bin in the final pass, and its twin got its right bin.
+
+    final_results are the results of the final pass of the kind of the probes, and twin_results
+    the results of their twins. Only a result with a run counts.
+    """
+    final_bins = {r.get("id"): r.get("bin") for r in final_results if isinstance(r, dict) and r.get("run")}
+    ran = {r.get("id"): r for r in twin_results if isinstance(r, dict) and r.get("run")}
+    return [p for p in probes if final_bins.get(p["notice"]) == p["bin"]
+            and p["twin"] in ran and ran[p["twin"]].get("bin") == p["twin_bin"]]
+
+
 def probe_score(probes, final_results, twin_results, name, kind):
     """Return the score text of the probes of kind: the probes that count as right, and the twins with no answer or no run.
 
     A probe counts as right when its notice got its right bin in the final pass of kind, in
-    final_results, and its twin got its right bin, in twin_results.
+    final_results, and its twin got its right bin, in twin_results (probes_right).
     """
-    final_bins = {r.get("id"): r.get("bin") for r in final_results if r.get("run")}
     ran = {r.get("id"): r for r in twin_results if r.get("run")}
-    right = sum(1 for p in probes if final_bins.get(p["notice"]) == p["bin"]
-                and p["twin"] in ran and ran[p["twin"]].get("bin") == p["twin_bin"])
+    right = len(probes_right(probes, final_results, twin_results))
     no_answer = sum(1 for p in probes if p["twin"] in ran and ran[p["twin"]].get("bin") is None)
     lines = [f"{right} of {len(probes)} probes have both bins right: the notice in the pass final {name} {kind} "
              f"and its twin", f"{plural(no_answer, 'twin')} with no answer"]
@@ -1527,12 +1564,182 @@ def run_probes(name, kind):
     print(probe_score(probes, final_results, results, name, kind), end="")
 
 
+def ran_ids(results):
+    """Return the ids of the results with a run."""
+    return {r.get("id") for r in results if isinstance(r, dict) and r.get("run")}
+
+
+def read_look(name, notices):
+    """Return the closed rounds, the final passes and the probe passes of the policy name, and what is missing.
+
+    It reads only the files of the stores (design A6). The rounds are the records of the rounds 1
+    to ROUNDS, the finals the results of each kind, and the probes the record of each kind. What
+    is missing is a list of errors, one for each part: a round that never ran or is not closed, a
+    final pass with no file or with no result with a run for a notice of the final batch, and a
+    probe pass with no file or with no result with a run for the twin of a probe.
+    """
+    final = batch(notices, "final")
+    rounds, finals, probes, missing = [], {}, {}, []
+    for n in range(1, ROUNDS + 1):
+        try:
+            record = read_round(round_file(name, n), f"round {n}")
+        except ValueError as e:
+            missing.append(str(e))
+            continue
+        if record is None:
+            missing.append(f"round {n} of the policy {name} never ran: run round, correct and distill for "
+                           f"{name} {n}")
+        elif not record.get("closed"):
+            missing.append(f"round {n} of the policy {name} is not closed: run distill {name} {n}")
+        else:
+            rounds.append(record)
+    for kind in KINDS:
+        label = f"final {name} {kind}"
+        try:
+            record = read_round(pass_file(name, kind, "final"), f"the pass {label}")
+        except ValueError as e:
+            missing.append(str(e))
+            continue
+        if record is None:
+            missing.append(f"the pass {label} never ran: run {label}")
+            continue
+        results = record.get("results") or []
+        ran = ran_ids(results)
+        if left := len([n for n in final if n["id"] not in ran]):
+            missing.append(f"the pass {label} is not complete: {plural(left, 'notice')} of the {len(final)} of the "
+                           f"final batch have no result with a run; run {label} again")
+        else:
+            finals[kind] = results
+    for kind in KINDS:
+        label = f"probes {name} {kind}"
+        try:
+            record = read_round(pass_file(name, kind, "probes"), f"the {label}")
+        except ValueError as e:
+            missing.append(str(e))
+            continue
+        if record is None:
+            missing.append(f"the {label} never ran: run {label}")
+            continue
+        made = record.get("probes")
+        keys = ("notice", "twin", "clause", "bin", "twin_bin")
+        if not isinstance(made, list) or not all(isinstance(p, dict) and all(k in p for k in keys) for p in made):
+            missing.append(f"the file of the {label} holds no list of probes; run {label} again")
+            continue
+        ran = ran_ids(record.get("results") or [])
+        if left := len([p for p in made if p["twin"] not in ran]):
+            missing.append(f"the {label} are not complete: {left} of the {plural(len(made), 'probe')} have no result "
+                           f"with a run for their twin; run {label} again")
+        else:
+            probes[kind] = record
+    return rounds, finals, probes, missing
+
+
+def look_numbers(name, clauses, notices, rounds, finals, probes):
+    """Return the numbers of the report of the policy name, as one dict: the form of the JSON file of report.
+
+    rounds, finals and probes come from read_look, all complete. A run with no answer is no
+    match. The lessons of a round are the words of its approved draft. A round that kept the
+    earlier lessons, or closed with no correction, ended with the lessons of the round before it:
+    no words before round 1.
+    """
+    final = batch(notices, "final")
+    curve, kept_rounds, lessons = [], [], 0
+    for n, record in enumerate(rounds, 1):
+        notices_n = batch(notices, n)
+        right, no_answer, _ = tally(record.get("results") or [], notices_n, clauses)
+        curve.append({"point": f"round {n}", "right": len(right), "notices": len(notices_n), "no_answer": no_answer})
+        drafts = list(record.get("drafts") or [])
+        if record["closed"] == APPROVED and drafts:
+            lessons = drafts[-1]
+        kept_rounds.append({"round": n, "drafts": drafts, "lessons": lessons, "kept": record["closed"] == KEPT,
+                            "closed": record["closed"]})
+
+    right_of, totals = {}, {}
+    for kind in KINDS:
+        right, no_answer, _ = tally(finals[kind], final, clauses)
+        right_of[kind] = right
+        totals[kind] = {"right": len(right), "notices": len(final), "no_answer": no_answer}
+    curve.append({"point": "final recall", **totals["recall"]})
+
+    decides = {n["id"]: deciding(clauses, n["fields"]) for n in final}
+    made = {kind: probes[kind]["probes"] for kind in KINDS}
+    good = {kind: probes_right(made[kind], finals[kind], probes[kind].get("results") or []) for kind in KINDS}
+    by_clause = []
+    for c, clause in enumerate(clauses, 1):
+        ids = {id for id, d in decides.items() if d == c - 1}
+        by_clause.append({
+            "clause": c, "bin": clause["bin"], "text": clause_text(clause), "notices": len(ids),
+            "right": {kind: len(right_of[kind] & ids) for kind in KINDS},
+            "probes": {kind: {"right": len([p for p in good[kind] if p["clause"] == c]),
+                              "probes": len([p for p in made[kind] if p["clause"] == c])} for kind in KINDS},
+        })
+    return {"policy": name, "curve": curve, "final": totals,
+            "wins": len(right_of["recall"] - right_of["base"]), "losses": len(right_of["base"] - right_of["recall"]),
+            "clauses": by_clause, "rounds": kept_rounds}
+
+
+def report_text(numbers):
+    """Return the printed report of numbers, the dict of look_numbers: one line for each number. It states no verdict."""
+    final = numbers["final"]
+    lines = [f"report, policy {numbers['policy']}: {len(numbers['clauses'])} clauses, {len(numbers['rounds'])} "
+             f"rounds, a final batch of {final['base']['notices']} notices; a run with no answer is no match",
+             f"the curve: the right bins of the rounds 1 to {len(numbers['rounds'])} and of the final pass with lessons"]
+    for k, point in enumerate(numbers["curve"], 1):
+        lines.append(f"curve point {k}: {point['point']}, {point['right']} of {point['notices']} notices right, "
+                     f"{plural(point['no_answer'], 'run')} with no answer")
+    lines.append("the final batch, with no lessons (base) and with the last lessons (recall)")
+    for kind in KINDS:
+        lines.append(f"final {kind}: {final[kind]['right']} of {final[kind]['notices']} notices right, "
+                     f"{plural(final[kind]['no_answer'], 'run')} with no answer")
+    lines.append(f"wins: {plural(numbers['wins'], 'notice')} right only in final recall")
+    lines.append(f"losses: {plural(numbers['losses'], 'notice')} right only in final base")
+    lines.append("the clauses: the notices of the final batch that each clause decides, and its probes")
+    for c in numbers["clauses"]:
+        p = c["probes"]
+        lines.append(f"clause {c['clause']}: {c['notices']} notices, {c['right']['base']} right in final base, "
+                     f"{c['right']['recall']} right in final recall, {p['base']['right']} of {p['base']['probes']} "
+                     f"probes right in base, {p['recall']['right']} of {p['recall']['probes']} probes right in "
+                     f"recall: {c['text']}")
+    lines.append("the rounds: the words of each draft and of the lessons that the round ended with")
+    for r in numbers["rounds"]:
+        drafts = f"drafts {', '.join(str(d) for d in r['drafts'])}" if r["drafts"] else "no drafts"
+        lines.append(f"round {r['round']}: {drafts}; lessons {r['lessons']} words; {r['closed']}")
+    return "\n".join(lines) + "\n"
+
+
 def report(name, json_file=None):
     """The command report <policy> [--json <file>]: print the numbers of a policy, and with json_file also write them there.
 
-    A stub of slice S12: task 12.2 writes it.
+    It reads only the policy file, the notices file and the files of the rounds and the passes in
+    the stores (design A6): it calls no loom and builds no loom. It refuses, before it prints or
+    writes anything, a look that is not complete, with one error for each missing part (read_look).
+    The report prints the seven points of the curve, the right bins of both final passes, the
+    wins and the losses, a line for each clause and a line for each round (look_numbers). The
+    JSON file holds the same numbers, and a relative file is taken from the folder in which the
+    script runs. The report states no pass mark and no verdict.
     """
-    raise NotImplementedError("policy.py report: slice S12, task 12.2")
+    check_name(name, "report")
+    path = DATA / f"{name}.json"
+    if not path.is_file():
+        sys.exit(f"policy.py report: no policy file {path}")
+    try:
+        clauses = read_policy(path)
+        notices = read_notices(NOTICES)
+        rounds, finals, probes, missing = read_look(name, notices)
+    except ValueError as e:
+        sys.exit(f"policy.py report: {e}")
+    if missing:
+        sys.exit("\n".join(f"policy.py report: {m}" for m in missing))
+    numbers = look_numbers(name, clauses, notices, rounds, finals, probes)
+    if json_file:
+        try:
+            pathlib.Path(json_file).write_text(json.dumps(numbers, indent=2, ensure_ascii=False) + "\n",
+                                               encoding="utf-8")
+        except OSError as e:
+            sys.exit(f"policy.py report: the file {json_file} cannot be written: {e.strerror}")
+    print(report_text(numbers), end="")
+    if json_file:
+        print(f"wrote the numbers in {json_file}")
 
 
 def search(body):
@@ -1661,8 +1868,17 @@ def main():
                                                     f"and its twin. Each run is a real model call and costs money.")
     probes_parser.add_argument("policy", help="the name of the policy; its file is eval/policy/<policy>.json")
     probes_parser.add_argument("kind", help="base for no lessons, recall for the last lessons")
-    # A stub of slice S12: task 12.2 writes the command and its description.
-    report_parser = commands.add_parser("report", help="print the numbers of a policy")
+    report_parser = commands.add_parser("report", help="print the numbers of a policy",
+                                        description=f"Read the files of the {ROUNDS} rounds, of both final passes "
+                                                    f"and of both probe passes of the policy in its stores, and "
+                                                    f"print the right bins of each round and of the final pass with "
+                                                    f"lessons as the {ROUNDS + 1} points of the curve, the right bins "
+                                                    f"of both final passes, the wins and the losses, a line for each "
+                                                    f"clause and a line for each round. A run with no answer is no "
+                                                    f"match. It refuses a round that is not closed and a pass that "
+                                                    f"has no result with a run for each notice or twin, and names "
+                                                    f"each missing part. It states no pass mark and no verdict. It "
+                                                    f"calls no model and no loom.")
     report_parser.add_argument("policy", help="the name of the policy; its file is eval/policy/<policy>.json")
     report_parser.add_argument("--json", dest="json_file", metavar="file",
                                help="also write every number of the report to file")
