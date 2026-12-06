@@ -58,6 +58,22 @@ Every command that reads a policy SHALL refuse a policy with a field that is not
 - **WHEN** the last clause of a policy holds a condition
 - **THEN** the command exits with an error that says that the last clause must have no condition
 
+### Requirement: The script refuses a policy file of another form
+
+Every command that reads a policy SHALL refuse a policy file with keys other than `name` and `clauses`, a `name` that is not the name of its file, an empty list of clauses, a clause with keys other than `bin` and `when`, a condition with a key other than `field` and its test, an `is` test that is not a list of texts and numbers that is not empty, an `over` or `under` test that is not a number, and a `missing` test that is not `true`.
+
+#### Scenario: A policy whose name is not the name of its file is refused
+- **WHEN** the `name` of the policy file `small.json` is `large`
+- **THEN** the command exits with an error that names `large` and `small`
+
+### Requirement: Every command refuses a policy name that is no plain name
+
+Every command that takes a policy SHALL refuse a policy name with characters other than letters, digits, dots, dashes and underscores, or one that does not start with a letter or a digit, before it reads a file.
+
+#### Scenario: A policy name with a slash is refused
+- **WHEN** a person runs `check ../small`
+- **THEN** the command exits with an error that names `../small`
+
 ### Requirement: The check shows what a policy does with the notices
 
 The command `check <policy>` SHALL print, for each clause, its text and the number of the 1,400 notices that it decides, and for each bin the number of notices that it gets. It SHALL print the size limit of the lessons. It SHALL exit with an error when a clause decides fewer than 4% of the notices, or when a bin gets fewer than 15% or more than 35% of the notices. It calls no model and no `loom`.

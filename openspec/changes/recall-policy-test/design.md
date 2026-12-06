@@ -62,7 +62,7 @@ Each is a choice of the agent that the plan gate shows.
 - **A4, the fields of a notice.** Ten fields, each from one field of TED: `country` (`buyer-country`), `contract` (`contract-nature-main-proc`), `procedure` (`procedure-type`), `category` (first two digits of `main-classification-proc`), `buyer` (`buyer-legal-type`), `activity` (`main-activity`), `framework` (`framework-agreement-lot`), `eu-funds` (`eu-fund-lot`), `value-eur` (`estimated-value-proc` with `estimated-value-cur-proc`) and `days-to-deadline` (`deadline-receipt-tender-date-lot` less `publication-date`). The title is `title-proc` and the text is `description-proc`. The script holds one fixed rate for each of EUR, NOK, SEK and DKK, which the research found in a sample.
 - **A5, the text of a clause.** Code writes it from the conditions, so the text and the test of a clause cannot differ, and the size limit is a number that code computes. The reason of a correction is that text and nothing else: no number of the clause and no word on the order. The distiller has to work the order out from corrections of notices that fit two clauses.
 - **A6, two stores for a policy.** `.loom/policy/<policy>/rounds` holds the rounds, the distiller runs, the final pass with lessons and its twins. `.loom/policy/<policy>/base` holds the final pass with no lessons and its twins. The choice c4 expected three stores. Two are enough, and the pass with lessons must run where the lessons are. It runs after the last distiller run, so no distiller reads it.
-- **A7, the lessons.** The project artifact of a policy is `lessons-<policy>`. A round binds the name with no revision, which is the newest revision that counts (spec `workflow-slots`).
+- **A7, the lessons.** The project artifact of a policy is `lessons-<policy>`. A round binds the name with no revision, which is the newest revision that counts (spec `workflow-slots`). Changed by the owner in verify: a round, `final recall` and `probes recall` bind the slot only when an earlier round closed as approved, and start with no slot otherwise. The kernel refuses a start whose name has no revision that counts, and a round closed with the earlier lessons or with no correction leaves none.
 - **A8, the third draft.** A third answer `revise` moves the run past the three visits of `distill`, and the kernel ends it with no new revision. The script then closes the round with the earlier lessons. The corrections of that round stay new for the next distiller run.
 - **A9, the probes.** Five for each condition, built from the final batch. The text of a twin can speak against the field that was changed, for example a text on building works with the contract `services`. The record of a look names this limit.
 - **A10, the check of a policy.** A clause decides at least 4% of the notices, which is 6 notices of a round. A bin gets from 15% to 35%. In the large policy at least 4% of the notices fit two clauses with different bins.
@@ -70,6 +70,12 @@ Each is a choice of the agent that the plan gate shows.
 - **A12, one command for each step.** `round`, `correct` and `distill` are three commands, so a stop between them loses nothing.
 - **A13, no test of the kernel's import.** The CVE change had a test in `cmd/loom` that imports a shared file of records. This change has none, because no agreed seam covers it. The records have the form of the CVE records, and the integration test of S1 shows that the kernel lists the field `bin`.
 - **A14, the data of the build.** Task 5.2 downloads from TED and needs the owner's word. The two policies are written after it, by hand, until `check` passes.
+
+### Decided by the owner in verify
+
+- **The form of the module.** `modules/tender` keeps the form of `modules/cve`: a module whose `workflow()` function returns the topology. ADR 0019 and decision 6 of `docs/milestones/3-workflow-manifests/decisions.md` put a new domain workflow in `workflows/<name>/`, with a manifest and its step modules. Every other domain workflow still has the old form, and the change that moves them all to manifests moves this one too.
+- **The slot of the lessons.** A7 changed, as it says.
+- **The behaviour that the specs did not ask for.** The owner kept each, and the specs now ask for it: the skip rule for a notice with no title or no text, the retries and the refusals of `freeze`, the added refusals of a policy file and of a notices file, the way `distill` goes on with its stored run, the refusal of a store with an unfinished run in `final`, `probes` and a new distiller run, and the refusal of a stale probes file.
 
 ### How a look goes
 
@@ -150,7 +156,7 @@ Done when: `check small` and `check large` pass on the committed files with 4 an
 Delivers: every scenario of "A batch is a fixed part of the file", of "A round sorts one teaching batch with the lessons so far", of "A run of a round gets only the notice", of "A round that stopped goes on" and of "A round prints how many bins are right".
 Seam: the commands of `eval/policy.py`, called from `eval/test_policy.py` with files in a temp folder, canned notices, and a stand-in for the function that calls `loom` and for the function that reads the web (decided by the owner, q13 and q16).
 Depends on: S6
-Done when: `round` starts one run for each notice of its batch in the store of its policy, with the slot from round 2 on, goes on with the notices that have no result, refuses a round whose earlier round is not closed, and prints the right bins and the runs with no answer.
+Done when: `round` starts one run for each notice of its batch in the store of its policy, with the slot after an approved round and with no slot before one, goes on with the notices that have no result, refuses a round whose earlier round is not closed, and prints the right bins and the runs with no answer.
 
 ### S9: The feedback records of a round
 Delivers: every scenario of "Code writes the feedback records of a round and states the clause", of "The records wait for a complete round" and of "No run outside a round gets a feedback record".

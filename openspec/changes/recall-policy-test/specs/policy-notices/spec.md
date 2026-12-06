@@ -44,7 +44,7 @@ A notice in `eval/policy/notices.json` SHALL hold `id`, the publication number o
 
 ### Requirement: Code picks the notices in an order that only the ids fix
 
-The pick SHALL take the notices of the window in the order of the SHA-256 of the id, until the file is full. It SHALL skip a notice whose title and text together have fewer than 30 words or more than 400 words. It SHALL skip a notice whose title or text holds an e-mail address or a phone number. It SHALL skip a notice whose estimated value is in a currency that has no fixed rate. The command `freeze` SHALL print how many notices each rule skipped.
+The pick SHALL take the notices of the window in the order of the SHA-256 of the id, until the file is full. It SHALL skip a notice with no title or no text. It SHALL skip a notice whose title and text together have fewer than 30 words or more than 400 words. It SHALL skip a notice whose title or text holds an e-mail address or a phone number. It SHALL skip a notice whose estimated value is in a currency that has no fixed rate. The command `freeze` SHALL print how many notices each rule skipped.
 
 #### Scenario: The same answers give the same pick
 - **WHEN** the pick runs twice on the same answers of TED
@@ -53,6 +53,10 @@ The pick SHALL take the notices of the window in the order of the SHA-256 of the
 #### Scenario: A short notice is skipped
 - **WHEN** the title and the text of a notice have 12 words together
 - **THEN** the pick leaves the notice out, and the count of the short notices rises by one
+
+#### Scenario: A notice with no text is skipped
+- **WHEN** a notice of TED has a title and no description
+- **THEN** the pick leaves the notice out, and the count of the rule `empty` rises by one
 
 #### Scenario: A notice with an e-mail address is skipped
 - **WHEN** the text of a notice holds `tenders@example.org`
@@ -74,6 +78,22 @@ The command `freeze` SHALL download the notices of the window from the search AP
 - **WHEN** the answers of TED give 900 notices that the pick takes
 - **THEN** the command exits with an error that names the two numbers, and writes no file
 
+### Requirement: The freeze tries a failed request to TED again
+
+The command `freeze` SHALL wait 0.2 seconds before each request to TED. It SHALL try a request again after a network error, a 429 answer or a 5xx answer, up to 4 tries in all. After the last failed try it SHALL exit with an error that names the answer, and write no file.
+
+#### Scenario: A busy answer is tried again
+- **WHEN** TED answers the first request with 503 and the second with a page of notices
+- **THEN** the command sends the request a second time, and goes on with that page
+
+### Requirement: The freeze refuses answers of TED that it cannot trust
+
+The command `freeze` SHALL exit with an error and write no file when TED names more than 15,000 notices in the window, when an answer timed out or holds no list of notices and no count, when the pages hold fewer different ids than TED names, or when a notice of TED holds no id or no date of publication.
+
+#### Scenario: Pages with fewer ids than the count are refused
+- **WHEN** TED names 1,000 notices in the window, and its pages hold 990 different ids
+- **THEN** the command exits with an error that names 990 and 1,000, and writes no file
+
 ### Requirement: A batch is a fixed part of the file
 
 The notices 1 to 900 of the file SHALL be the six teaching batches, 150 notices each in the order of the file: batch 1 is the notices 1 to 150, and batch 6 is the notices 751 to 900. The notices 901 to 1,400 SHALL be the final batch. Both policies SHALL use the same batches.
@@ -88,7 +108,7 @@ The notices 1 to 900 of the file SHALL be the six teaching batches, 150 notices 
 
 ### Requirement: The script refuses a notices file that it cannot use
 
-Every command that reads the notices SHALL refuse a file that holds another number of notices than 1,400, an id twice, a notice that lacks a key, or a notice whose fields are not the ten names. The error SHALL name the notice or the number.
+Every command that reads the notices SHALL refuse a file that holds another number of notices than 1,400, an id twice, a notice that lacks a key, or a notice whose fields are not the ten names. It SHALL also refuse a notice with a key outside the five, a title or a text that is empty, a `published` that is not a date in the form YYYY-MM-DD, and a field value that is not a text, a number or null, or a text in `value-eur` or `days-to-deadline`. The error SHALL name the notice or the number.
 
 #### Scenario: A file with a notice that lacks a field is refused
 - **WHEN** one notice of the file has no field `procedure`

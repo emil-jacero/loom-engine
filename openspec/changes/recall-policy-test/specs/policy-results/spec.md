@@ -8,14 +8,14 @@ The results of a policy in the policy test: the two passes over the final batch,
 
 ### Requirement: The final batch runs once with no lessons and once with the last lessons
 
-The command `final <policy> base` SHALL start and serve one run for each notice of the final batch with no slot, in the store `.loom/policy/<policy>/base`. The command `final <policy> recall` SHALL do so with `--slot recall=lessons-<policy>`, in the store of the rounds. `final <policy> recall` SHALL refuse to start while round 6 is not closed. A pass that stopped SHALL go on with the notices that have no result. Each pass SHALL print its score as a round does.
+The command `final <policy> base` SHALL start and serve one run for each notice of the final batch with no slot, in the store `.loom/policy/<policy>/base`. The command `final <policy> recall` SHALL do so in the store of the rounds, and bind the lessons only after an approved round. `final <policy> recall` SHALL refuse to start while round 6 is not closed. A pass that stopped SHALL go on with the notices that have no result. Each pass SHALL print its score as a round does.
 
 #### Scenario: The pass with no lessons runs in a store of its own
 - **WHEN** a person runs `final small base`
 - **THEN** the script starts 500 runs with no `--slot` in the store `.loom/policy/small/base`
 
 #### Scenario: The pass with lessons runs in the store of the rounds
-- **WHEN** a person runs `final small recall`, and round 6 is closed
+- **WHEN** a person runs `final small recall`, round 6 is closed, and round 4 closed as approved
 - **THEN** the script starts 500 runs with `--slot recall=lessons-small` in the store `.loom/policy/small/rounds`
 
 #### Scenario: The pass with lessons waits for the last round
@@ -56,7 +56,7 @@ The new value of the field SHALL follow the test of the condition. For `is`, it 
 
 ### Requirement: The twins run with no lessons and with the last lessons
 
-The command `probes <policy> base` SHALL start and serve one run for each twin with no slot, in the store of the pass `final <policy> base`. The command `probes <policy> recall` SHALL do so with `--slot recall=lessons-<policy>`, in the store of the rounds. Each SHALL refuse to start while the pass over the final batch of the same kind is not complete. A probe counts as right when the notice and its twin both got their right bins.
+The command `probes <policy> base` SHALL start and serve one run for each twin with no slot, in the store of the pass `final <policy> base`. The command `probes <policy> recall` SHALL do so in the store of the rounds, and bind the lessons only after an approved round. Each SHALL refuse to start while the pass over the final batch of the same kind is not complete. A probe counts as right when the notice and its twin both got their right bins.
 
 #### Scenario: The twins with lessons wait for the final pass
 - **WHEN** a person runs `probes small recall`, and the pass `final small recall` holds 300 results
@@ -65,6 +65,22 @@ The command `probes <policy> base` SHALL start and serve one run for each twin w
 #### Scenario: A probe needs both bins right
 - **WHEN** the notice of a probe got its right bin and its twin got the bin of the notice
 - **THEN** the probe does not count as right
+
+### Requirement: A pass refuses a store with an unfinished run
+
+The commands `final` and `probes` SHALL refuse to start runs in a store that holds an unfinished run, and the error SHALL name those runs.
+
+#### Scenario: A pass waits for a run that has not ended
+- **WHEN** the store `.loom/policy/small/base` holds a run that still runs, and a person runs `final small base`
+- **THEN** the command exits with an error that names that run, and starts no run
+
+### Requirement: The probes refuse a probes file that the policy no longer gives
+
+The command `probes <policy> <kind>` SHALL refuse a file of probes whose stored probes differ from the probes that the policy and the notices file give now, and SHALL start no run.
+
+#### Scenario: Probes of an older policy are refused
+- **WHEN** the file of `probes small base` holds probes, and a clause of the policy `small` changed since
+- **THEN** the command exits with an error that names that file, and starts no run
 
 ### Requirement: The report prints the numbers of a policy
 

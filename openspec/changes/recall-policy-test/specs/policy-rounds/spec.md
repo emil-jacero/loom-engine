@@ -8,14 +8,14 @@ A round of the policy test: the runs over one teaching batch and their score, th
 
 ### Requirement: A round sorts one teaching batch with the lessons so far
 
-The command `round <policy> <n>` SHALL start and serve one run of the workflow `tender-sort` for each notice of batch `n`, one after the other, in the store `.loom/policy/<policy>/rounds`. Round 1 SHALL start its runs with no slot. A later round SHALL start its runs with `--slot recall=lessons-<policy>`. The command SHALL keep each result at once in the file of the round. It SHALL refuse a round whose earlier round is not closed, a round number outside 1 to 6, and a store with an unfinished run.
+The command `round <policy> <n>` SHALL start and serve one run of the workflow `tender-sort` for each notice of batch `n`, one after the other, in the store `.loom/policy/<policy>/rounds`. Round 1 SHALL start its runs with no slot. A later round SHALL bind the lessons only after an approved round. The command SHALL keep each result at once in the file of the round. It SHALL refuse a round whose earlier round is not closed, a round number outside 1 to 6, and a store with an unfinished run.
 
 #### Scenario: Round 1 runs with no slot
 - **WHEN** a person runs `round small 1`
 - **THEN** the script starts 150 runs with `loom start modules/tender` in the store `.loom/policy/small/rounds`, each with no `--slot`
 
 #### Scenario: A later round binds the lessons
-- **WHEN** a person runs `round small 2`, and round 1 is closed
+- **WHEN** a person runs `round small 2`, and round 1 is closed as approved
 - **THEN** each run starts with `--slot recall=lessons-small`
 
 #### Scenario: A round waits for the round before it
@@ -25,6 +25,18 @@ The command `round <policy> <n>` SHALL start and serve one run of the workflow `
 #### Scenario: Each policy has its own store
 - **WHEN** a person runs `round large 1`
 - **THEN** the runs start in the store `.loom/policy/large/rounds`
+
+### Requirement: The lessons are bound only after an approved round
+
+A run of rounds 2 to 6, of `final <policy> recall` and of `probes <policy> recall` SHALL start with `--slot recall=lessons-<policy>` when an earlier round closed as approved, and with no slot when no round closed as approved. The kernel binds a name with no revision only to a revision that counts (spec `workflow-slots`), and a round closed with the earlier lessons or with no correction leaves none.
+
+#### Scenario: A later round with no approved lessons runs with no slot
+- **WHEN** a person runs `round small 2`, and round 1 is closed with the earlier lessons or with no correction
+- **THEN** each run starts with no `--slot`
+
+#### Scenario: The pass with lessons runs with no slot when no round was approved
+- **WHEN** a person runs `final small recall`, round 6 is closed, and no round closed as approved
+- **THEN** the script starts 500 runs with no `--slot` in the store `.loom/policy/small/rounds`
 
 ### Requirement: A run of a round gets only the notice
 
@@ -72,7 +84,7 @@ The command `correct <policy> <n>` SHALL store the feedback records of each run 
 
 ### Requirement: The records wait for a complete round
 
-The command `correct` SHALL refuse a round that has not a result for each notice of its batch, and SHALL then store no record.
+The command `correct` SHALL refuse a round that has not a result for each notice of its batch, and SHALL then store no record. The commands `correct` and `distill` SHALL refuse a file of a round that holds a result for a notice outside the batch of the round, and the error SHALL name those notices.
 
 #### Scenario: A round that is not complete is refused
 - **WHEN** the file of round 1 holds results for 60 notices, and a person runs `correct small 1`
@@ -89,7 +101,6 @@ The script SHALL write a feedback record only for a run of a teaching round. It 
 ### Requirement: The distiller run of a round states the size limit
 
 The command `distill <policy> <n>` SHALL start one run of the recall workflow on the workflow `tender-sort` in the store of the rounds, with `--slot recall=lessons-<policy>` and with a `--prompt` that states the size limit of the lessons in words. It SHALL refuse a round whose records are not stored. A round with no correction SHALL start no distiller run, and the round SHALL be closed with the note that it had no correction.
-
 #### Scenario: The start names the limit
 - **WHEN** a person runs `distill small 1`, the records of round 1 are stored, and the size limit is 400 words
 - **THEN** the script runs `loom start modules/recall tender-sort --slot recall=lessons-small --prompt "<text>"`, and the text names 400 words
@@ -97,6 +108,14 @@ The command `distill <policy> <n>` SHALL start one run of the recall workflow on
 #### Scenario: A round with no correction needs no distiller run
 - **WHEN** every run of round 4 gave the right bin
 - **THEN** `distill small 4` starts no run, and the file of the round says that the round is closed with no correction
+
+### Requirement: A distiller run that stopped goes on
+
+The file of a round SHALL keep the id of its distiller run. A later call of `distill` SHALL go on with that run, and start no new one, while the run is unfinished or waits at its gate, or when it ended in a way that closes the round. When the run waits at its gate and made no draft, the command SHALL exit with an error that names the run, and the round SHALL stay open. A closed round SHALL be left as it is. A new distiller run SHALL be refused while the store holds an unfinished run.
+
+#### Scenario: A stop during the review loses no run
+- **WHEN** the file of round 1 names a distiller run that waits at its gate with one draft, and a person runs `distill small 1`
+- **THEN** the script starts no new run, and answers the gate of that run
 
 ### Requirement: The script answers the review gate by the size limit
 
