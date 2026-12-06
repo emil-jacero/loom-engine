@@ -11,10 +11,10 @@ No task starts a model run. Task 5.2 downloads from TED and needs the owner's wo
 
 ## 2. The agent builds its prompt
 
-- [ ] 2.1 Add tests in `modules/tender/tests` for every scenario of "A run takes one notice with its id, its title, its text and its fields" and of "The agent reads the texts of the lessons", and for the scenarios "A question that is not JSON is refused", "A notice with no text is refused" and "A field that holds a list is refused". They call the prompt builder with a bundle. Verify: `python3 -m unittest discover -s modules/tender/tests` runs them.
-- [ ] 2.2 Add the line that runs `modules/tender/tests` to `scripts/test.sh`, beside the lines of the other modules. Verify: `sh scripts/test.sh` runs the suite.
-- [ ] 2.3 Write the reader of the question object and the prompt builder, with the system prompt of A3 and the lesson section of `modules/role`. Verify: the tests of 2.1 pass.
-- [ ] 2.4 Run `dagger generate -y`. Verify: a second run changes nothing.
+- [x] 2.1 Add tests in `modules/tender/tests` for every scenario of "A run takes one notice with its id, its title, its text and its fields" and of "The agent reads the texts of the lessons", and for the scenarios "A question that is not JSON is refused", "A notice with no text is refused" and "A field that holds a list is refused". They call the prompt builder with a bundle. Verify: `python3 -m unittest discover -s modules/tender/tests` runs them.
+- [x] 2.2 Add the line that runs `modules/tender/tests` to `scripts/test.sh`, beside the lines of the other modules. Verify: `sh scripts/test.sh` runs the suite.
+- [x] 2.3 Write the reader of the question object and the prompt builder, with the system prompt of A3 and the lesson section of `modules/role`. Verify: the tests of 2.1 pass.
+- [x] 2.4 Run `dagger generate -y`. Verify: a second run changes nothing.
 
 ## 3. The answer is checked and the bin is stored
 

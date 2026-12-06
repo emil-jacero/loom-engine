@@ -7,6 +7,7 @@ type Entrypoint implements ModuleEntrypoint {
 
   pub sources(workspace: Workspace!): Directory! {
     directory
+      .withDirectory(workspace.cwd + "/../role", workspace.directory("../role", exclude: ["**/.git", "**/.venv", "**/__pycache__"], gitignore: true))
       .withDirectory(workspace.cwd, workspace.directory(".", exclude: ["**/.git", "**/.venv", "**/__pycache__"], gitignore: true))
   }
 

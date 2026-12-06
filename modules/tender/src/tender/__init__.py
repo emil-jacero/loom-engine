@@ -22,9 +22,7 @@ import json
 from dagger import function, object_type
 from dagger_clients.core import File
 
-# The four bins: names of trees, with no order and no meaning for a notice
-# (design A1 of the change recall-policy-test).
-BINS = ["alder", "birch", "cedar", "maple"]
+from .prompts import BINS
 
 TOPOLOGY = {
     "name": "tender-sort",
