@@ -377,6 +377,15 @@ def read_notices(path):
     return notices
 
 
+def size_limit(texts):
+    """Return the size limit of the lessons for texts, the texts of the clauses of the large policy.
+
+    It is twice the words of all texts together, rounded up to the next multiple of 50. A word
+    is a run of characters with no white space.
+    """
+    raise NotImplementedError("size_limit: slice S6, task 6.2")
+
+
 def check_name(name):
     """Exit when name is not a name of letters, digits, dots, dashes and underscores."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):

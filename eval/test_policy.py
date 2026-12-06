@@ -622,5 +622,423 @@ class TheRepoNamesTheSourceAndTheReuseNoticeOfTheNotices(unittest.TestCase):
         self.assertIn("SHA-256", self.text())
 
 
+# The four bins (spec policy-files).
+BINS = ("alder", "birch", "cedar", "maple")
+
+
+def is_(field, *values):
+    """The condition: the value of field is one of values."""
+    return {"field": field, "is": list(values)}
+
+
+def over(field, number):
+    return {"field": field, "over": number}
+
+
+def under(field, number):
+    return {"field": field, "under": number}
+
+
+def missing(field):
+    return {"field": field, "missing": True}
+
+
+def clause(bin, *when):
+    """A clause of a policy file. A clause with no condition is the default clause."""
+    return {"bin": bin, "when": list(when)}
+
+
+def fields(contract="services", country="NOR", value=75000, procedure="open"):
+    """The fields of a notice that the canned policies test; the other fields keep the values of notice()."""
+    return {"contract": contract, "country": country, "value-eur": value, "procedure": procedure}
+
+
+def notices_of(*groups):
+    """The 1,400 notices of a canned notices file, group by group. A group is (count, fields):
+    count notices whose fields hold those fields."""
+    notices = []
+    for count, changes in groups:
+        for _ in range(count):
+            n = notice(600000 + len(notices), WINDOW_DAYS[len(notices) % len(WINDOW_DAYS)])
+            n["fields"].update(changes)
+            notices.append(n)
+    if len(notices) != FULL:
+        raise AssertionError(f"the canned groups hold {len(notices)} notices, not {FULL}")
+    return notices
+
+
+# A canned large policy of 10 clauses, and notices on which it passes the check:
+# clause counts 140, 140, 140, 140, 140, 140, 140, 70, 70, 280; bins birch 350, cedar 350,
+# maple 280, alder 420.
+LARGE = [
+    clause("birch", is_("contract", "works"), over("value-eur", 5000000)),
+    clause("cedar", is_("country", "IRL")),
+    clause("maple", is_("country", "NOR")),
+    clause("birch", is_("country", "SWE")),
+    clause("cedar", is_("country", "DNK")),
+    clause("maple", is_("country", "FIN")),
+    clause("alder", is_("country", "DEU")),
+    clause("birch", missing("value-eur")),
+    clause("cedar", is_("procedure", "restricted")),
+    clause("alder"),
+]
+LARGE_NOTICES = (
+    (140, fields("works", "FRA", 8000000)),
+    (140, fields(country="IRL")),
+    (140, fields(country="NOR")),
+    (140, fields(country="SWE")),
+    (140, fields(country="DNK")),
+    (140, fields(country="FIN")),
+    (140, fields(country="DEU")),
+    (70, fields(country="ITA", value=None)),
+    (70, fields(country="ESP", procedure="restricted")),
+    (280, fields(country="FRA")),
+)
+# A small policy of 4 clauses that passes the check on LARGE_NOTICES:
+# clause counts 280, 280, 420, 420; bins cedar 280, maple 280, birch 420, alder 420.
+SMALL_ON_LARGE = [
+    clause("cedar", is_("country", "IRL", "NOR")),
+    clause("maple", is_("country", "SWE", "DNK")),
+    clause("birch", is_("country", "FIN", "DEU", "ITA", "ESP")),
+    clause("alder"),
+]
+
+# A small policy of 4 clauses and notices on which it passes the check. 70 notices are for
+# works from Ireland, so clauses 1 and 2 both fit them: clause counts 420, 350, 350, 280;
+# bins birch 420, cedar 350, maple 350, alder 280.
+SMALL = [
+    clause("birch", is_("contract", "works")),
+    clause("cedar", is_("country", "IRL")),
+    clause("maple", missing("value-eur")),
+    clause("alder"),
+]
+SMALL_NOTICES = (
+    (350, fields("works", "NOR", 2000000)),
+    (70, fields("works", "IRL", 75000)),
+    (350, fields("services", "IRL", 75000)),
+    (350, fields("services", "NOR", None)),
+    (280, fields("services", "NOR", 75000)),
+)
+
+# A count in the output of check, with or without the commas of thousands.
+NUMBER = r"(\d{1,3}(?:,\d{3})+|\d+)"
+CLAUSE_LINE = re.compile(r"^\s*clause\s+(\d+)\b\D*?" + NUMBER + r"(.*)$", re.IGNORECASE)
+BIN_LINE = re.compile(r"^\s*(?:bin\s+)?(alder|birch|cedar|maple)\b\D*?" + NUMBER)
+LIMIT_LINE = re.compile(r"\blimit\b\D*?" + NUMBER, re.IGNORECASE)
+
+
+def number(text):
+    return int(text.replace(",", ""))
+
+
+class Checked(Script):
+    """check with a canned policy, a canned large policy and canned notices in the temp folder.
+
+    Assumed form of the output of check (the spec fixes the content of the lines, not their form):
+    - a clause line starts with "clause <n>", n counted from 1 in the order of the file; the first
+      number after the label is the count of the notices that the clause decides, and the text of
+      the clause comes after that count, on the same line;
+    - a bin line starts with the name of the bin, or with "bin <name>"; the first number after
+      the name is the count of the notices that the bin gets;
+    - one line holds the word "limit", and the first number after it is the size limit;
+    - check prints the clause and the bin lines also when it then exits with an error on the
+      4% or the 15% to 35% limits, since a person changes a policy by its counts (design, Risks).
+    An error goes to stderr or to the message of the exit.
+    """
+
+    def check(self, policy, notices, name="small", large=LARGE):
+        """Write policy as DATA/<name>.json, large as DATA/large.json (unless name is large) and
+        notices as the notices file, and run check <name>. The errors have the temp folder taken out."""
+        self.notices.write_text(json.dumps(notices_of(*notices)))
+        if name != "large":
+            (self.data / "large.json").write_text(json.dumps({"name": "large", "clauses": large}))
+        (self.data / f"{name}.json").write_text(json.dumps({"name": name, "clauses": policy}))
+        result = self.command("check", name)
+        return result._replace(err=result.err.replace(str(self.data.parent), ""))
+
+    def passed(self, policy, notices, name="small", large=LARGE):
+        result = self.check(policy, notices, name, large)
+        self.assertEqual(result.code, 0, f"check failed:\n{result.err}\n{result.out}")
+        return result.out
+
+    def clause_lines(self, out):
+        """The (count, text) of each clause line of out, in the order of out."""
+        found = []
+        for line in out.splitlines():
+            match = CLAUSE_LINE.match(line)
+            if match:
+                found.append((int(match.group(1)), number(match.group(2)), match.group(3).strip()))
+        self.assertEqual([n for n, _, _ in found], list(range(1, len(found) + 1)),
+                         f"the clause lines are not numbered 1, 2, ... in:\n{out}")
+        return [(count, text) for _, count, text in found]
+
+    def clause_counts(self, out):
+        return [count for count, _ in self.clause_lines(out)]
+
+    def count_of(self, out, n):
+        """The count of the notices that clause n decides in out."""
+        counts = self.clause_counts(out)
+        self.assertGreaterEqual(len(counts), n, f"no line of clause {n} in:\n{out}")
+        return counts[n - 1]
+
+    def text_of(self, out, n):
+        """The text of clause n in out."""
+        lines = self.clause_lines(out)
+        self.assertGreaterEqual(len(lines), n, f"no line of clause {n} in:\n{out}")
+        return lines[n - 1][1]
+
+    def bin_counts(self, out):
+        found = {}
+        for line in out.splitlines():
+            match = BIN_LINE.match(line)
+            if match:
+                self.assertNotIn(match.group(1), found, f"two lines of the bin {match.group(1)} in:\n{out}")
+                found[match.group(1)] = number(match.group(2))
+        return found
+
+    def limit(self, out):
+        found = [number(m.group(1)) for m in map(LIMIT_LINE.search, out.splitlines()) if m]
+        self.assertEqual(len(found), 1, f"not one line with the size limit in:\n{out}")
+        return found[0]
+
+    def assert_refused(self, result, n):
+        """check refused the policy with an error that names clause n, and applied it to no notice."""
+        self.assertNotEqual(result.code, 0, f"check took the policy:\n{result.out}")
+        self.assertRegex(result.err, rf"(?i)\bclause\s*#?{n}\b")
+        self.assertEqual(self.clause_lines(result.out), [], "check printed the counts of a policy that it refuses")
+
+
+class APolicyIsAListOfClausesInAFixedOrder(Checked):
+    def test_a_policy_with_two_clauses_is_read(self):
+        # Two clauses name only two bins, so check exits with an error on the 15% to 35%
+        # limits. It still reads and applies the policy: clause 2, the default clause, decides
+        # every notice that clause 1 does not fit.
+        result = self.check([clause("birch", is_("contract", "works")), clause("alder")],
+                            [(700, fields("works")), (700, fields("services"))])
+        self.assertEqual(self.clause_counts(result.out), [700, 700], f"{result.out}\n{result.err}")
+        self.assertIn("alder", self.text_of(result.out, 2))
+
+
+class TheFirstClauseThatFitsDecidesTheBin(Checked):
+    def test_the_first_of_two_fitting_clauses_wins(self):
+        # 70 notices are for works from Ireland: clause 1 (works to birch) and clause 2
+        # (IRL to cedar) both fit them, and clause 1 decides them.
+        out = self.passed(SMALL, SMALL_NOTICES)
+        self.assertEqual(self.clause_counts(out)[:2], [420, 350])
+        self.assertEqual(self.bin_counts(out)["birch"], 420)
+        self.assertEqual(self.bin_counts(out)["cedar"], 350)
+
+    def test_a_notice_that_no_clause_fits_gets_the_default_bin(self):
+        # 280 notices are services from Norway with a value: no clause before the default fits.
+        out = self.passed(SMALL, SMALL_NOTICES)
+        self.assertEqual(self.count_of(out, 4), 280)
+        self.assertEqual(self.bin_counts(out)["alder"], 280)
+
+    def test_a_clause_needs_all_of_its_conditions(self):
+        # 420 notices for works have the value 2000000: clause 1 does not fit them, clause 2 does.
+        policy = [
+            clause("birch", is_("contract", "works"), over("value-eur", 5000000)),
+            clause("cedar", is_("contract", "works")),
+            clause("maple", missing("value-eur")),
+            clause("alder"),
+        ]
+        out = self.passed(policy, [(350, fields("works", value=8000000)), (420, fields("works", value=2000000)),
+                                   (350, fields(value=None)), (280, fields(value=75000))])
+        self.assertEqual(self.clause_counts(out), [350, 420, 350, 280])
+        self.assertEqual(self.bin_counts(out), {"birch": 350, "cedar": 420, "maple": 350, "alder": 280})
+
+    def test_a_null_value_fits_only_the_test_missing(self):
+        # 420 notices have no value: under 100000 and over 5000000 do not hold for them,
+        # missing holds.
+        policy = [
+            clause("birch", under("value-eur", 100000)),
+            clause("maple", over("value-eur", 5000000)),
+            clause("cedar", missing("value-eur")),
+            clause("alder"),
+        ]
+        out = self.passed(policy, [(350, fields(value=75000)), (350, fields(value=8000000)),
+                                   (420, fields(value=None)), (280, fields(value=2000000))])
+        self.assertEqual(self.clause_counts(out), [350, 350, 420, 280])
+        self.assertEqual(self.bin_counts(out), {"birch": 350, "maple": 350, "cedar": 420, "alder": 280})
+
+
+class CodeWritesTheTextOfAClause(Checked):
+    def test_the_text_names_the_conditions_and_the_bin(self):
+        policy = [
+            clause("birch", is_("contract", "works"), over("value-eur", 5000000)),
+            clause("cedar", is_("contract", "works")),
+            clause("maple", missing("value-eur")),
+            clause("alder"),
+        ]
+        out = self.passed(policy, [(350, fields("works", value=8000000)), (420, fields("works", value=2000000)),
+                                   (350, fields(value=None)), (280, fields(value=75000))])
+        text = self.text_of(out, 1)
+        for word in ("contract", "works", "value-eur", "birch"):
+            self.assertRegex(text, rf"(?<![\w-]){re.escape(word)}(?![\w-])", f"the text of clause 1 does not name {word}")
+        self.assertRegex(text, r"(?<![\d,])5,?000,?000(?![\d,])", "the text of clause 1 does not name 5000000")
+
+    def test_the_text_names_the_test_of_a_condition(self):
+        # Two policies differ only in the test of clause 3, over or under 5000000. Clauses 1
+        # and 2 decide the same notices in both, and clause 3 decides 350 in both, so its two
+        # lines differ only by the text.
+        groups = [(350, fields(value=8000000)), (350, fields(value=75000)),
+                  (350, fields("works", value=2000000)), (350, fields(country="IRL", value=75000))]
+
+        def policy(test):
+            return [clause("cedar", is_("contract", "works")), clause("maple", is_("country", "IRL")),
+                    clause("birch", test("value-eur", 5000000)), clause("alder")]
+
+        over_out = self.passed(policy(over), groups, name="first")
+        under_out = self.passed(policy(under), groups, name="second")
+        self.assertEqual(self.clause_counts(over_out), [350, 350, 350, 350])
+        self.assertEqual(self.clause_counts(under_out), [350, 350, 350, 350])
+        self.assertNotEqual(self.text_of(over_out, 3), self.text_of(under_out, 3))
+
+    def test_the_text_of_the_default_clause_names_its_bin(self):
+        out = self.passed(SMALL, SMALL_NOTICES)
+        text = self.text_of(out, 4)
+        self.assertRegex(text, r"(?<![\w-])alder(?![\w-])")
+        # It says that it holds for a notice that no other clause fits, and it names no field.
+        self.assertRegex(text, r"(?i)\bother")
+        for field in sorted(TEN):
+            self.assertNotRegex(text, rf"(?<![\w-]){re.escape(field)}(?![\w-])")
+
+    def test_the_same_clause_always_gives_the_same_text(self):
+        # The clause "contract is works to birch" is clause 1 of the first policy and clause 2
+        # of the second. It decides the same 350 notices in both.
+        works = clause("birch", is_("contract", "works"))
+        ireland = clause("cedar", is_("country", "IRL"))
+        rest = [clause("maple", missing("value-eur")), clause("alder")]
+        groups = [(350, fields("works", value=2000000)), (350, fields(country="IRL")),
+                  (350, fields(value=None)), (350, fields(value=75000))]
+        first = self.passed([works, ireland, *rest], groups, name="first")
+        second = self.passed([ireland, works, *rest], groups, name="second")
+        self.assertEqual(self.count_of(first, 1), 350)
+        self.assertEqual(self.count_of(second, 2), 350)
+        self.assertEqual(self.text_of(first, 1), self.text_of(second, 2))
+        self.assertEqual(self.text_of(first, 4), self.text_of(second, 4))
+
+
+class TheScriptRefusesAPolicyThatItCannotUse(Checked):
+    def test_a_clause_with_an_unknown_field_is_refused(self):
+        result = self.check([clause("birch", is_("contract", "works")), clause("cedar", is_("colour", "red")),
+                             clause("maple", missing("value-eur")), clause("alder")], SMALL_NOTICES)
+        self.assert_refused(result, 2)
+        self.assertIn("colour", result.err)
+
+    def test_a_policy_with_no_default_clause_is_refused(self):
+        result = self.check([clause("birch", is_("contract", "works")), clause("cedar", is_("country", "IRL")),
+                             clause("maple", missing("value-eur")), clause("alder", is_("country", "NOR"))],
+                            SMALL_NOTICES)
+        self.assert_refused(result, 4)
+        self.assertRegex(result.err, r"(?i)\blast clause\b")
+        self.assertRegex(result.err, r"(?i)\bno conditions?\b")
+
+    def test_a_clause_with_a_bin_outside_the_four_is_refused(self):
+        result = self.check([clause("birch", is_("contract", "works")), clause("cedar", is_("country", "IRL")),
+                             clause("oak", missing("value-eur")), clause("alder")], SMALL_NOTICES)
+        self.assert_refused(result, 3)
+        self.assertIn("oak", result.err)
+
+    def test_a_condition_with_no_test_is_refused(self):
+        result = self.check([clause("birch", is_("contract", "works")), clause("cedar", {"field": "country"}),
+                             clause("maple", missing("value-eur")), clause("alder")], SMALL_NOTICES)
+        self.assert_refused(result, 2)
+
+    def test_a_condition_with_two_tests_is_refused(self):
+        result = self.check([clause("birch", is_("contract", "works")), clause("cedar", is_("country", "IRL")),
+                             clause("maple", {"field": "value-eur", "over": 1000, "under": 5000}),
+                             clause("alder")], SMALL_NOTICES)
+        self.assert_refused(result, 3)
+
+    def test_an_earlier_clause_with_no_condition_is_refused(self):
+        result = self.check([clause("birch", is_("contract", "works")), clause("cedar"),
+                             clause("maple", missing("value-eur")), clause("alder")], SMALL_NOTICES)
+        self.assert_refused(result, 2)
+
+
+class TheCheckShowsWhatAPolicyDoesWithTheNotices(Checked):
+    def test_a_balanced_policy_passes(self):
+        out = self.passed(SMALL, SMALL_NOTICES)
+        lines = self.clause_lines(out)
+        self.assertEqual([count for count, _ in lines], [420, 350, 350, 280])
+        for (_, text), bin in zip(lines, ("birch", "cedar", "maple", "alder")):
+            self.assertIn(bin, text)
+        self.assertEqual(self.bin_counts(out), {"birch": 420, "cedar": 350, "maple": 350, "alder": 280})
+        limit = self.limit(out)
+        self.assertGreater(limit, 0)
+        self.assertEqual(limit % 50, 0, f"the size limit {limit} is no multiple of 50")
+        self.assertEqual(self.loom_calls, [])
+
+    def test_a_policy_at_the_bounds_passes(self):
+        # 56 notices are 4% of 1,400, 210 are 15% and 490 are 35%: each bound is taken.
+        policy = [
+            clause("birch", is_("contract", "works")),
+            clause("cedar", is_("country", "DNK")),
+            clause("cedar", is_("country", "IRL")),
+            clause("maple", missing("value-eur")),
+            clause("alder"),
+        ]
+        out = self.passed(policy, [(490, fields("works", value=2000000)), (56, fields(country="DNK")),
+                                   (154, fields(country="IRL")), (350, fields(value=None)), (350, fields())])
+        self.assertEqual(self.clause_counts(out), [490, 56, 154, 350, 350])
+        self.assertEqual(self.bin_counts(out), {"birch": 490, "cedar": 210, "maple": 350, "alder": 350})
+
+    def test_a_clause_that_decides_too_few_notices_fails_the_check(self):
+        # Clause 3 decides the 20 notices from Denmark. Each bin gets 350 notices.
+        policy = [
+            clause("birch", is_("contract", "works")),
+            clause("cedar", is_("country", "IRL")),
+            clause("maple", is_("country", "DNK")),
+            clause("maple", missing("value-eur")),
+            clause("alder"),
+        ]
+        result = self.check(policy, [(350, fields("works", value=2000000)), (350, fields(country="IRL")),
+                                     (20, fields(country="DNK")), (330, fields(value=None)), (350, fields())])
+        self.assertNotEqual(result.code, 0, f"check took the policy:\n{result.out}")
+        self.assertRegex(result.err, r"(?i)\bclause\s*#?3\b")
+        self.assertRegex(result.err, r"(?<![\d,.])20(?![\d,]|\.\d)")
+
+    def test_a_bin_that_gets_too_many_notices_fails_the_check(self):
+        # alder gets 600 of the 1,400 notices. Each clause decides at least 250.
+        result = self.check(SMALL, [(300, fields("works", value=2000000)), (250, fields(country="IRL")),
+                                    (250, fields(value=None)), (600, fields())])
+        self.assertNotEqual(result.code, 0, f"check took the policy:\n{result.out}")
+        self.assertIn("alder", result.err)
+        self.assertRegex(result.err, r"(?<![\d,.])600(?![\d,]|\.\d)")
+
+    def test_a_bin_that_gets_too_few_notices_fails_the_check(self):
+        # maple gets 150 of the 1,400 notices, under 15%. Each clause decides at least 150.
+        result = self.check(SMALL, [(400, fields("works", value=2000000)), (400, fields(country="IRL")),
+                                    (150, fields(value=None)), (450, fields())])
+        self.assertNotEqual(result.code, 0, f"check took the policy:\n{result.out}")
+        self.assertIn("maple", result.err)
+        self.assertRegex(result.err, r"(?<![\d,.])150(?![\d,]|\.\d)")
+
+
+class TheSizeLimitOfTheLessonsComesFromTheLargePolicy(Checked):
+    def test_the_limit_is_rounded_up_to_the_next_50(self):
+        # 187 words in two texts, 101 and 86, parted by spaces, tabs and line breaks. A word
+        # is a run of characters with no white space, so "value-eur" and "5,000,000" are one
+        # word each. 2 x 187 = 374, rounded up to 400. (Rounding each text on its own would give 450.)
+        first = " ".join(["value-eur"] * 50 + ["5,000,000"] * 51)
+        second = "\t".join(["works,"] * 40) + "\n  " + " \n".join(["birch."] * 46)
+        self.assertEqual(len(first.split()) + len(second.split()), 187)
+        self.assertEqual(policy.size_limit([first, second]), 400)
+
+    def test_the_small_policy_has_the_limit_of_the_large_one(self):
+        small = self.passed(SMALL_ON_LARGE, LARGE_NOTICES, name="small")
+        large = self.passed(LARGE, LARGE_NOTICES, name="large")
+        self.assertEqual(self.limit(small), self.limit(large))
+
+    def test_the_limit_of_the_small_policy_follows_the_large_policy(self):
+        # A large policy of 10 clauses has more words in its texts than one of 2 clauses, so
+        # check small prints a larger limit with it, though the small policy is the same.
+        with_ten = self.limit(self.passed(SMALL_ON_LARGE, LARGE_NOTICES, large=LARGE))
+        with_two = self.limit(self.passed(SMALL_ON_LARGE, LARGE_NOTICES,
+                                          large=[clause("cedar", is_("country", "IRL")), clause("alder")]))
+        self.assertGreater(with_ten, with_two)
+
+
 if __name__ == "__main__":
     unittest.main()
