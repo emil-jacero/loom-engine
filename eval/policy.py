@@ -981,6 +981,11 @@ def store_records(name, n):
           f"{plural(no_answer, 'run')} with no answer and no record")
 
 
+def distill(name, n):
+    """The command distill <policy> <n>: start the distiller run of round n and answer its gate by the size limit."""
+    raise NotImplementedError("distill: slice S10, task 10.2")
+
+
 def search(body):
     """The request to the search API of TED: post body, a dict, and return the answer as a dict.
 
@@ -1058,6 +1063,9 @@ def main():
                                                      f"model.")
     correct_parser.add_argument("policy", help="the name of the policy; its file is eval/policy/<policy>.json")
     correct_parser.add_argument("n", help=f"the number of the round, from 1 to {ROUNDS}")
+    distill_parser = commands.add_parser("distill", help="start the distiller run of a round and answer its gate")
+    distill_parser.add_argument("policy", help="the name of the policy; its file is eval/policy/<policy>.json")
+    distill_parser.add_argument("n", help=f"the number of the round, from 1 to {ROUNDS}")
     args = parser.parse_args()
     if args.command == "freeze":
         freeze()
@@ -1067,6 +1075,8 @@ def main():
         run_round(args.policy, args.n)
     elif args.command == "correct":
         store_records(args.policy, args.n)
+    elif args.command == "distill":
+        distill(args.policy, args.n)
 
 
 if __name__ == "__main__":

@@ -3,8 +3,8 @@
 No test touches the web or starts loom. A stand-in takes the place of the request to
 TED (policy.search) and serves canned notices page by page. Another stand-in takes the
 place of the call of loom (policy.loom) and fails when it is called; the tests of the
-commands round and correct use a stand-in that answers each call as loom does (class Loom),
-loom feedback import included. Each test of a
+commands round, correct and distill use a stand-in that answers each call as loom does (class
+Loom), loom feedback import, the recall workflow and loom answer included. Each test of a
 command points the data folder of the script and its notices file at a temp folder, and
 calls a command of the script as the command line does. The tests of the frozen files read
 the committed eval/policy/notices.json and eval/policy/README.md and change nothing.
@@ -1215,11 +1215,33 @@ class Loom:
       read, a record of kind answer, a key that a record does not hold, a target that is not
       bin.json of a run that stored one, a selector of an accept, and a correction that is not
       of the field bin of the item bin with one of the four bins as its value.
+    The distiller run of the recall workflow (slice S10), as cmd/loom and modules/recall answer:
+    - start modules/recall <workflow> --slot recall=<name> --prompt "<text>": makes a run of the
+      workflow recall, ready at its step distill, and prints its id. It refuses, as loom does, a
+      question that names no workflow with a run in the store, a slot other than recall, and an
+      empty or a second --prompt. The run binds the newest revision of <name> that counts: one
+      that a delivered run made. A name with no such revision binds no revision.
+    - serve --drain: ends the step distill of each ready recall run. drafts(run, n) gives the
+      text of draft n (counted from 0) of the run of the run-th recall start (counted from 0),
+      or None for a step that ends as invalid. A draft is the next revision of the project
+      artifact that the run bound, made by <run>/distill, and the run waits at the gate review.
+      With None the run is abandoned at distill, and status <run> names the error.
+    - status <run> of a recall run: the lines run, workflow, status, state, slot and snapshot,
+      the lines answers and methods while it waits, the lines "artifact  lessons.json
+      (distill): <file>" and "artifact  review.md (distill): <file>" for each draft, oldest
+      first, and the line "last step distill ended as done" or "... as invalid: <error>".
+    - artifact show <name>[@<revision>] of a project artifact: the newest revision, or the one
+      named, whoever made it. artifact list <name>: the table REVISION TIME MAKER DIGEST WHY.
+    - answer <run> <answer> [--comment "<text>"]: only for a run that waits at review, with
+      approve or revise. approve delivers the run. revise makes it ready at distill again, and
+      after the third draft it abandons the run: distill may run three times (max_visits). It
+      prints "<run>: <status> at <state>". answers keeps each answer: home, run, answer, comment.
     Any other command fails the test. answer(question, n) gives the end of the run of the n-th
-    start, counted from 0: (status, text of bin.json or None). stop_at = k raises
-    KeyboardInterrupt at the start after k starts, as a person who stops the script, once.
-    fail_import_at = k makes the import after k imports fail with the exit code 1, once, and
-    store nothing. imports keeps each stored import: home, run, records and the ids it printed.
+    start of modules/tender, counted from 0: (status, text of bin.json or None). stop_at = k
+    raises KeyboardInterrupt at the start after k starts of modules/tender, as a person who stops
+    the script, once. fail_import_at = k makes the import after k imports fail with the exit code
+    1, once, and store nothing. imports keeps each stored import: home, run, records and the ids
+    it printed.
     """
 
     # The keys of a record in the record format (internal/kernel/feedback.go).
@@ -1235,6 +1257,10 @@ class Loom:
         self.import_calls = 0
         self.fail_import_at = None
         self.records = 0
+        self.drafts = lambda run, n: lessons_draft(310)
+        self.recall_starts = 0
+        self.revisions = {}
+        self.answers = []
 
     def add_run(self, home, run, status):
         """Put a run with status in the store of home, as an earlier call of loom left it."""
@@ -1246,15 +1272,28 @@ class Loom:
         if command == ["start"]:
             return self.start(home, args[1:])
         if command == ["serve"]:
-            for run in self.runs.values():
+            for id, run in self.runs.items():
                 if run["home"] == home and run["status"] == "ready":
-                    run["status"], run["content"] = self.answer(run["question"], run["n"])
+                    if run.get("workflow") == "recall":
+                        self.distill(id, run)
+                    else:
+                        run["status"], run["content"] = self.answer(run["question"], run["n"])
             return 0, ""
         if args == ["status"]:
-            rows = [f"{id}  tender-sort  {r['status']}  sort" for id, r in self.runs.items() if r["home"] == home]
+            rows = [f"{id}  {r.get('workflow', 'tender-sort')}  {r['status']}  {r.get('state', 'sort')}"
+                    for id, r in self.runs.items() if r["home"] == home]
             return 0, "\n".join(["RUN       WORKFLOW     STATUS     STATE", *rows])
         if command == ["status"] and len(args) == 2:
+            found = self.runs.get(args[1])
+            if found and found["home"] == home and found.get("workflow") == "recall":
+                return self.recall_status(home, args[1], found)
             return self.status(home, args[1])
+        if command == ["answer"]:
+            return self.gate_answer(home, args[1:])
+        if args[:2] == ["artifact", "show"] and len(args) == 3 and "/" not in args[2]:
+            return self.show_revision(home, args[2])
+        if args[:2] == ["artifact", "list"] and len(args) == 3 and "/" not in args[2]:
+            return self.list_revisions(home, args[2])
         if args[:2] == ["artifact", "show"] and len(args) == 3:
             run, _, name = args[2].partition("/")
             found = self.runs.get(run)
@@ -1324,9 +1363,6 @@ class Loom:
         return None
 
     def start(self, home, rest):
-        if self.stop_at is not None and self.count == self.stop_at:
-            self.stop_at = None
-            raise KeyboardInterrupt
         positional, slots, prompts = [], [], []
         items = iter(rest)
         for item in items:
@@ -1334,8 +1370,15 @@ class Loom:
                 (slots if item == "--slot" else prompts).append(next(items))
             elif item.startswith("--slot="):
                 slots.append(item[len("--slot="):])
+            elif item.startswith("--prompt="):
+                prompts.append(item[len("--prompt="):])
             else:
                 positional.append(item)
+        if positional[:1] == ["modules/recall"]:
+            return self.start_recall(home, positional, slots, prompts, rest)
+        if self.stop_at is not None and self.count == self.stop_at:
+            self.stop_at = None
+            raise KeyboardInterrupt
         if len(positional) != 2:
             return 1, 'loom: usage: loom start <workflow> "<question>" [--slot <slot>=<name>[@<revision>]]...'
         run = f"r-{len(self.runs) + 1:06x}"
@@ -1359,6 +1402,140 @@ class Loom:
         outcome = "done" if run["status"] == "delivered" else "invalid"
         lines.append(f"last step sort ended as {outcome}")
         return 0, "\n".join(lines)
+
+    def put(self, home, content):
+        """Store content in the artifact folder of home under its digest, as loom does. Return the digest and the file."""
+        digest = hashlib.sha256(content.encode()).hexdigest()
+        file = home / "artifacts" / digest
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(content)
+        return digest, file
+
+    def counts(self, revision):
+        """Tell whether a revision counts: the run that made it is delivered."""
+        return self.runs[revision["run"]]["status"] == "delivered"
+
+    def start_recall(self, home, positional, slots, prompts, rest):
+        if len(positional) != 2:
+            return 1, 'loom: usage: loom start <workflow> "<question>" [--slot <slot>=<name>[@<revision>]]...'
+        if len(prompts) > 1:
+            return 1, "loom: start: --prompt is given twice"
+        if prompts and not prompts[0].strip():
+            return 1, "loom: start: --prompt: the text is empty"
+        question = positional[1].strip()
+        if not any(r["home"] == home and r.get("workflow", "tender-sort") == question for r in self.runs.values()):
+            return 1, (f"loom: start: the question {positional[1]!r} names no workflow that has a run; the "
+                       f"workflow recall reads a snapshot, so its question is the name of the workflow to learn from")
+        artifact = None
+        for slot in slots:
+            name, _, value = slot.partition("=")
+            if name != "recall" or not value or "@" in value or artifact:
+                return 1, f"loom: start: --slot {slot!r}: the workflow recall declares the slot recall once"
+            artifact = value
+        bound = 0
+        for number, revision in enumerate(self.revisions.get((home, artifact), []), 1):
+            if self.counts(revision):
+                bound = number
+        run = f"r-{len(self.runs) + 1:06x}"
+        self.runs[run] = {"home": home, "workflow": "recall", "status": "ready", "state": "distill", "content": None,
+                          "question": positional[1], "slot": artifact, "bound": bound, "drafts": [],
+                          "error": None, "recall": self.recall_starts}
+        self.starts.append({"home": home, "workflow": positional[0], "question": positional[1],
+                            "slots": slots, "prompts": prompts, "run": run, "args": rest})
+        self.recall_starts += 1
+        return 0, run
+
+    def distill(self, id, run):
+        """End the step distill of the recall run id: a draft and the gate, or invalid and abandoned."""
+        if not run["slot"]:
+            run.update(status="abandoned", error="the run bound no slot recall")
+            return
+        text = self.drafts(run["recall"], len(run["drafts"]))
+        if text is None:
+            run.update(status="abandoned", error=f"no comment and no correction of the workflow "
+                                                 f"{run['question'].strip()} is new: the lessons of {run['slot']} "
+                                                 f"name every one of them, so there is nothing to distill")
+            return
+        revisions = self.revisions.setdefault((run["home"], run["slot"]), [])
+        revisions.append({"content": text, "run": id, "why": "The lessons distilled from the new corrections."})
+        run["drafts"].append(len(revisions))
+        run.update(status="waiting", state="review")
+
+    def recall_status(self, home, id, run):
+        revisions = self.revisions.get((home, run["slot"]), [])
+        lines = [f"run       {id}", "workflow  recall", f"status    {run['status']}", f"state     {run['state']}"]
+        if run["slot"] and run["bound"]:
+            digest, _ = self.put(home, revisions[run["bound"] - 1]["content"])
+            lines.append(f"slot      recall: {run['slot']}@{run['bound']}, digest {digest}")
+        elif run["slot"]:
+            lines.append(f"slot      recall: {run['slot']}, no revision yet")
+        digest, file = self.put(home, json.dumps({"workflow": run["question"].strip()}))
+        lines.append(f"snapshot  {run['question'].strip()}, digest {digest}: {file}")
+        if run["status"] == "waiting":
+            lines += ["answers   approve, revise", "methods   command, annotate"]
+        for number in run["drafts"]:
+            lines.append(f"artifact  lessons.json (distill): {self.put(home, revisions[number - 1]['content'])[1]}")
+            lines.append(f"artifact  review.md (distill): {self.put(home, f'# Review of draft {number}')[1]}")
+        if run["error"]:
+            lines.append(f"last step distill ended as invalid: {run['error']}")
+        elif run["drafts"]:
+            lines.append("last step distill ended as done")
+        return 0, "\n".join(lines)
+
+    def gate_answer(self, home, rest):
+        positional, comment = [], ""
+        items = iter(rest)
+        for item in items:
+            if item.lstrip("-") == "comment" and item.startswith("-"):
+                comment = next(items, "")
+            elif item.startswith("-") and item.lstrip("-").startswith("comment="):
+                comment = item.lstrip("-")[len("comment="):]
+            else:
+                positional.append(item)
+        if len(positional) != 2:
+            return 1, 'loom: usage: loom answer <run> <answer> [--comment "..."] [--feedback <file>]'
+        id, answer = positional
+        run = self.runs.get(id)
+        if not run or run["home"] != home:
+            return 1, f"loom: run {id}: not found"
+        if run["status"] != "waiting":
+            return 1, f"loom: run {id}: not waiting for an answer (status {run['status']} at {run.get('state', 'sort')})"
+        if answer not in ("approve", "revise"):
+            return 1, f'loom: run {id}: "{answer}" is not an answer of review (answers: [approve revise])'
+        self.answers.append({"home": home, "run": id, "answer": answer, "comment": comment})
+        if answer == "approve":
+            run.update(status="delivered", state="review")
+        elif len(run["drafts"]) >= 3:
+            run.update(status="abandoned", state="distill")
+        else:
+            run.update(status="ready", state="distill")
+        return 0, f"{id}: {run['status']} at {run['state']}"
+
+    def revisions_of(self, home, arg):
+        """The name, the revisions and the revision number named after an @ (None for none) of arg."""
+        name, at, number = arg.rpartition("@")
+        if not at or not number.isdigit():
+            name, number = arg, None
+        return name, self.revisions.get((home, name), []), number and int(number)
+
+    def show_revision(self, home, arg):
+        name, revisions, number = self.revisions_of(home, arg)
+        if not revisions:
+            return 1, f"loom: artifact {name}: no revision"
+        if number is None:
+            return 0, revisions[-1]["content"]
+        if not 1 <= number <= len(revisions):
+            return 1, f"loom: artifact {name}: no revision {number} (the newest is {len(revisions)})"
+        return 0, revisions[number - 1]["content"]
+
+    def list_revisions(self, home, name):
+        revisions = self.revisions.get((home, name), [])
+        if not revisions:
+            return 1, f"loom: artifact {name}: no revision"
+        rows = [f"{n}         2026-12-06T10:00:0{n % 10}Z  {r['run']}/distill  "
+                f"{hashlib.sha256(r['content'].encode()).hexdigest()}  {r['why']}"
+                for n, r in enumerate(revisions, 1)]
+        return 0, "\n".join(["REVISION  TIME                  MAKER             DIGEST  WHY", *rows])
 
 
 # The score lines of a round: "<right> of <notices> ... right" and "<count> run(s) with no answer"
@@ -1818,6 +1995,335 @@ class NoRunOutsideARoundGetsAFeedbackRecord(Corrections):
         # Round 1 is complete, so a correct that took final for a round would have records to store.
         self.ran("small", 1)
         self.assert_refused(self.correct("small", "final"), r"\bfinal\b")
+
+
+# The tests of the distiller run of a round (slice S10). They fix these forms for the code and
+# for later slices:
+#
+# - The command is distill <policy> <n>. It starts one run with loom start modules/recall
+#   tender-sort --slot recall=lessons-<policy> --prompt "<text>" in the store of the rounds of
+#   the policy, and serves it with loom serve --drain. The text is one sentence that names the
+#   size limit as "<limit> words" and holds no hint on the policy (design A11). The limit is
+#   policy.size_limit of the texts of the clauses of DATA/large.json.
+# - It reads each draft of the waiting run through loom: the newest revision of
+#   lessons-<policy> (loom artifact show), or the file that the last line "artifact
+#   lessons.json (distill)" of loom status <run> names. The stand-in answers both, and loom
+#   artifact list lessons-<policy>.
+# - It answers the gate with loom answer <run> approve, or loom answer <run> revise --comment
+#   "<text>", where the text names the count of the draft and the limit as numbers.
+# - It writes into the file of the round: "drafts", the list of the word counts of the drafts
+#   of the run, in their order; "revision", the number of the revision of lessons-<policy> that
+#   the approved draft is, an int, and absent or null when no draft was approved; and "closed",
+#   a text that holds "approved" after an approve, "earlier lessons" after a third draft over
+#   the limit, and "no correction" for a round with no correction. A round that the distiller
+#   run left open has "closed" absent or null.
+# - The records of a round are stored when each result with a bin holds the key feedback
+#   (slice S9). A result with no bin needs no record.
+
+# A canned large policy whose clause texts hold 190 words together, so that its size limit is
+# 400, the limit of the scenarios: twice 190 is 380, rounded up to the next 50. Clause 1 names
+# 171 countries: "A notice whose country is" (5 words), 170 values with a comma, "or", the last
+# value, and "goes to birch." (3 words), 180 words. The default clause has 10 words.
+LIMIT_400 = [clause("birch", is_("country", *[f"C{i:03d}" for i in range(171)])), clause("alder")]
+LIMIT = 400
+# The size limit of LARGE: its ten clause texts hold 97 words, twice that is 194, rounded up to 200.
+LARGE_LIMIT = 200
+
+
+def lessons_draft(*counts):
+    """The text of a draft lessons.json of the recall workflow with one lesson for each count: a
+    lesson whose text has count words.
+
+    The other fields of each lesson, its links and its entries of set_aside hold words too, so
+    that only a count of the lesson texts gives the sum of counts.
+    """
+    lessons = [{"id": f"lesson-{n}", "observed": words(60), "why": words(60), "scope": "tender-sort",
+                "records": [f"f-{n}"], "text": words(count), "expects": words(30)}
+               for n, count in enumerate(counts, 1)]
+    return json.dumps({"lessons": lessons, "links": [{"record": "f-90", "lesson": "lesson-1"}],
+                       "set_aside": [{"record": "f-91", "reason": words(80)}]}, indent=2)
+
+
+def drafts_of(*runs):
+    """The drafts of the stand-in: runs[r][n] holds the lesson counts of draft n of the recall run r,
+    a tuple, or None for a step distill that ends with no draft."""
+    def drafts(run, n):
+        counts = runs[run][n]
+        return None if counts is None else lessons_draft(*counts)
+    return drafts
+
+
+class Distills(Corrections):
+    """The command distill on rounds that the Loom stand-in ran and correct stored (class Corrections).
+
+    The data folder holds LIMIT_400 as large.json, so the size limit is 400. Each tender run
+    gives alder unless a test sets another answer, so a round has corrections.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.use_large(LIMIT_400)
+        self.loom.drafts = drafts_of(*[[(310,)]] * 10)
+
+    def use_large(self, clauses):
+        (self.data / "large.json").write_text(json.dumps({"name": "large", "clauses": clauses}))
+
+    def distill(self, name, n):
+        return self.command("distill", name, str(n))
+
+    def distilled(self, name, n):
+        """Run distill n of the policy name, which must pass. Return its output."""
+        result = self.distill(name, n)
+        self.assertEqual(result.code, 0, f"distill {name} {n} failed:\n{result.err}\n{result.out}")
+        return result.out
+
+    def taught(self, name, n):
+        """Run round n of the policy name and store its records, so that it waits for its distiller run."""
+        self.ran(name, n)
+        self.corrected(name, n)
+
+    def distilled_rounds(self, name, last):
+        """Run, correct and distill the rounds 1 to last of the policy name. Forget their starts and answers."""
+        for n in range(1, last + 1):
+            self.taught(name, n)
+            self.distilled(name, n)
+        self.loom.starts.clear()
+        self.loom.answers.clear()
+
+    def recall_starts(self):
+        return [s for s in self.loom.starts if s["workflow"] == "modules/recall"]
+
+    def one_recall_start(self):
+        starts = self.recall_starts()
+        self.assertEqual(len(starts), 1, f"not one start of modules/recall: {[s['args'] for s in starts]}")
+        return starts[0]
+
+    def answered(self):
+        """The answers of the gate, as (run, answer)."""
+        return [(a["run"], a["answer"]) for a in self.loom.answers]
+
+    def comments(self):
+        return [a["comment"] for a in self.loom.answers]
+
+    def closed(self, name, n):
+        """The closed mark of round n of the policy name, "" for none."""
+        return self.kept(name, n).get("closed") or ""
+
+
+class TheDistillerRunOfARoundStatesTheSizeLimit(Distills):
+    def test_the_start_names_the_limit(self):
+        # Precondition: the canned large policy has the limit of the scenario.
+        self.assertEqual(policy.size_limit([policy.clause_text(c) for c in LIMIT_400]), LIMIT)
+        self.taught("small", 1)
+        self.distilled("small", 1)
+        start = self.one_recall_start()
+        self.assertEqual(start["home"], self.store("small"))
+        self.assertEqual(start["question"], "tender-sort")
+        self.assertEqual(start["slots"], ["recall=lessons-small"])
+        self.assertEqual(len(start["prompts"]), 1, f"not one --prompt: {start['args']}")
+        self.assertRegex(start["prompts"][0], rf"\b{LIMIT} words\b")
+
+    def test_the_limit_comes_from_the_large_policy(self):
+        # With LARGE as the large policy, the limit is 200, and the prompt names it.
+        self.use_large(LARGE)
+        self.loom.drafts = drafts_of([(150,)])
+        self.taught("small", 1)
+        self.distilled("small", 1)
+        prompt = self.one_recall_start()["prompts"][0]
+        self.assertRegex(prompt, rf"\b{LARGE_LIMIT} words\b")
+        self.assertNotRegex(prompt, rf"\b{LIMIT}\b")
+
+    def test_the_prompt_is_one_sentence_with_no_hint_on_the_policy(self):
+        # Design A11: the --prompt holds one sentence, the size limit, and no hint on the policy.
+        self.taught("small", 1)
+        self.distilled("small", 1)
+        prompt = self.one_recall_start()["prompts"][0].strip()
+        self.assertEqual(len(re.findall(r"[.!?](?:\s|$)", prompt)), 1, f"not one sentence: {prompt!r}")
+        for word in ("small", *BINS, "contract", "country", "value-eur", "works", "IRL"):
+            self.assertNotIn(word, prompt, f"the prompt names {word}: {prompt!r}")
+
+    def test_the_large_policy_distills_its_own_lessons(self):
+        # LIMIT_400 sends every notice of the round tests to alder, so birch is wrong for each run.
+        self.loom.answer = lambda question, n: ("delivered", bin_json("birch"))
+        self.taught("large", 1)
+        self.distilled("large", 1)
+        start = self.one_recall_start()
+        self.assertEqual(start["home"], self.store("large"))
+        self.assertEqual(start["slots"], ["recall=lessons-large"])
+
+    def test_a_round_whose_records_are_not_stored_is_refused(self):
+        self.ran("small", 1)
+        result = self.distill("small", 1)
+        self.assertNotEqual(result.code, 0, f"distill took a round with no stored records:\n{result.out}")
+        self.assertRegex(result.err, r"(?i)\brecords?\b")
+        self.assertEqual(self.recall_starts(), [])
+
+    def test_a_round_with_one_run_not_stored_is_refused(self):
+        self.taught("small", 1)
+        kept = self.kept("small", 1)
+        del kept["results"][7]["feedback"]
+        self.round_file("small", 1).write_text(json.dumps(kept))
+        result = self.distill("small", 1)
+        self.assertNotEqual(result.code, 0, "distill took a round with a run whose records are not stored")
+        self.assertEqual(self.recall_starts(), [])
+
+    def test_a_run_with_no_answer_needs_no_record(self):
+        # Three runs gave no answer, so correct stored no record for them, and the round is stored.
+        self.loom.answer = lambda question, n: ("abandoned", None) if n < 3 else ("delivered", bin_json("alder"))
+        self.taught("small", 1)
+        self.distilled("small", 1)
+        self.one_recall_start()
+
+    def test_a_round_with_no_correction_needs_no_distiller_run(self):
+        self.distilled_rounds("small", 3)
+        self.loom.answer = lambda question, n: ("delivered", bin_json(right_bin(notice_id(question))))
+        self.taught("small", 4)
+        self.distilled("small", 4)
+        self.assertEqual(self.recall_starts(), [])
+        self.assertEqual(self.loom.answers, [])
+        self.assertRegex(self.closed("small", 4), r"(?i)\bno correction\b")
+        self.ran("small", 5)
+
+
+class TheScriptAnswersTheReviewGateByTheSizeLimit(Distills):
+    def test_a_draft_under_the_limit_is_approved(self):
+        self.taught("small", 1)
+        self.distilled("small", 1)
+        run = self.one_recall_start()["run"]
+        self.assertEqual(self.answered(), [(run, "approve")])
+        kept = self.kept("small", 1)
+        self.assertEqual(kept.get("drafts"), [310])
+        self.assertEqual(kept.get("revision"), 1)
+        self.assertRegex(self.closed("small", 1), r"(?i)\bapproved\b")
+
+    def test_only_the_lesson_texts_count(self):
+        # Lessons of 250 and 140 words: 390, under the limit. The whole draft holds far more words.
+        self.loom.drafts = drafts_of([(250, 140)])
+        self.assertGreater(len(lessons_draft(250, 140).split()), LIMIT, "precondition: the draft holds few words")
+        self.taught("small", 1)
+        self.distilled("small", 1)
+        self.assertEqual([a for _, a in self.answered()], ["approve"])
+        self.assertEqual(self.kept("small", 1).get("drafts"), [390])
+
+    def test_a_draft_at_the_limit_is_approved(self):
+        self.loom.drafts = drafts_of([(200, 200)])
+        self.taught("small", 1)
+        self.distilled("small", 1)
+        self.assertEqual([a for _, a in self.answered()], ["approve"])
+        self.assertEqual(self.kept("small", 1).get("drafts"), [400])
+
+    def test_a_draft_over_the_limit_goes_back(self):
+        # The first draft holds lessons of 300 and 220 words: 520. The second holds 310.
+        self.loom.drafts = drafts_of([(300, 220), (310,)])
+        self.taught("small", 1)
+        self.distilled("small", 1)
+        run = self.one_recall_start()["run"]
+        self.assertEqual(self.answered(), [(run, "revise"), (run, "approve")])
+        self.assertRegex(self.comments()[0], r"\b520\b")
+        self.assertRegex(self.comments()[0], rf"\b{LIMIT}\b")
+
+    def test_a_draft_one_word_over_the_limit_goes_back(self):
+        self.loom.drafts = drafts_of([(201, 200), (310,)])
+        self.taught("small", 1)
+        self.distilled("small", 1)
+        self.assertEqual([a for _, a in self.answered()], ["revise", "approve"])
+        self.assertRegex(self.comments()[0], r"\b401\b")
+
+    def test_the_file_holds_each_draft_and_the_revision_of_the_approved_one(self):
+        # Draft 1 of 520 words is revision 1 of lessons-small, and draft 2 of 310 words is revision 2.
+        self.loom.drafts = drafts_of([(300, 220), (310,)])
+        self.taught("small", 1)
+        self.distilled("small", 1)
+        kept = self.kept("small", 1)
+        self.assertEqual(kept.get("drafts"), [520, 310])
+        self.assertEqual(kept.get("revision"), 2)
+        self.assertRegex(self.closed("small", 1), r"(?i)\bapproved\b")
+
+    def test_the_revision_of_a_later_round_follows_the_earlier_ones(self):
+        # Round 1 approves its first draft, revision 1. In round 2 the first draft, revision 2, is
+        # over the limit, and the second, revision 3, is approved.
+        self.loom.drafts = drafts_of([(310,)], [(300, 220), (310,)])
+        self.distilled_rounds("small", 1)
+        self.taught("small", 2)
+        self.distilled("small", 2)
+        kept = self.kept("small", 2)
+        self.assertEqual(kept.get("drafts"), [520, 310])
+        self.assertEqual(kept.get("revision"), 3)
+
+    def test_an_approved_round_lets_the_next_round_run(self):
+        self.taught("small", 1)
+        self.distilled("small", 1)
+        self.loom.starts.clear()
+        self.ran("small", 2)
+        self.assertEqual(len(self.loom.starts), BATCH)
+
+
+class ARoundKeepsTheEarlierLessonsWhenTheThirdDraftIsOverTheLimit(Distills):
+    def test_three_drafts_over_the_limit_close_the_round_with_the_earlier_lessons(self):
+        # Drafts of 520 (300 + 220), 470 (250 + 220) and 430 (230 + 200) words.
+        self.loom.drafts = drafts_of([(300, 220), (250, 220), (230, 200)])
+        self.taught("small", 1)
+        self.distilled("small", 1)
+        run = self.one_recall_start()["run"]
+        self.assertEqual(self.answered(), [(run, "revise")] * 3)
+        for comment, count in zip(self.comments(), (520, 470, 430)):
+            self.assertRegex(comment, rf"\b{count}\b")
+            self.assertRegex(comment, rf"\b{LIMIT}\b")
+        # The kernel abandons the run, so none of its revisions counts: no new lessons.
+        self.assertEqual(self.loom.runs[run]["status"], "abandoned")
+        kept = self.kept("small", 1)
+        self.assertEqual(kept.get("drafts"), [520, 470, 430])
+        self.assertIsNone(kept.get("revision"))
+        self.assertRegex(self.closed("small", 1), r"(?i)\bearlier lessons\b")
+
+    def test_a_round_that_kept_the_earlier_lessons_lets_the_next_round_run(self):
+        self.loom.drafts = drafts_of([(300, 220), (250, 220), (230, 200)])
+        self.taught("small", 1)
+        self.distilled("small", 1)
+        self.loom.starts.clear()
+        self.ran("small", 2)
+        self.assertEqual(len(self.loom.starts), BATCH)
+
+
+class ADistillerRunThatGivesNoDraftLeavesTheRoundOpen(Distills):
+    def assert_open(self, result, run):
+        """distill exited with an error that names run and its status, and round 1 stays open."""
+        self.assertNotEqual(result.code, 0, f"distill passed on a run with no draft:\n{result.out}")
+        self.assertIn(run, result.err)
+        self.assertRegex(result.err, r"\babandoned\b")
+        self.assertEqual(self.closed("small", 1), "")
+        self.loom.starts.clear()
+        refused = self.round("small", 2)
+        self.assertNotEqual(refused.code, 0, f"round 2 ran after a round 1 that is open:\n{refused.out}")
+        self.assertRegex(refused.err, r"(?i)\bround\s*1\b")
+        self.assertEqual(self.loom.starts, [], "a refused round started runs")
+
+    def test_a_run_that_ends_as_invalid_leaves_the_round_open(self):
+        self.loom.drafts = drafts_of([None])
+        self.taught("small", 1)
+        result = self.distill("small", 1)
+        self.assert_open(result, self.one_recall_start()["run"])
+        self.assertEqual(self.loom.answers, [])
+
+    def test_a_run_that_ends_after_a_revise_leaves_the_round_open(self):
+        self.loom.drafts = drafts_of([(300, 220), None])
+        self.taught("small", 1)
+        result = self.distill("small", 1)
+        run = self.one_recall_start()["run"]
+        self.assertEqual(self.answered(), [(run, "revise")])
+        self.assert_open(result, run)
+
+    def test_a_later_call_starts_a_new_run(self):
+        self.loom.drafts = drafts_of([None], [(310,)])
+        self.taught("small", 1)
+        self.distill("small", 1)
+        first = self.one_recall_start()["run"]
+        self.loom.starts.clear()
+        self.distilled("small", 1)
+        second = self.one_recall_start()["run"]
+        self.assertNotEqual(second, first)
+        self.assertEqual(self.answered(), [(second, "approve")])
+        self.assertRegex(self.closed("small", 1), r"(?i)\bapproved\b")
 
 
 class TheStoresOfThePolicies(unittest.TestCase):
