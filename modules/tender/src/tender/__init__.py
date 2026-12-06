@@ -7,10 +7,13 @@ lessons of the slot recall, and stores the bin that it gives in bin.json. A
 person corrects that bin as feedback.
 
 The model gives its answer with one call of the tool answer, a function of
-this object, so the answer has a JSON Schema, as in the CVE workflow.
+this object, so the answer has a JSON Schema, as in the CVE workflow. The
+step binds the module's client for itself with
+`with_tools(..., except_=NOT_TOOLS)`, so its model sees only `answer`.
 
 Each step function takes the bundle and returns the envelope as a JSON
-string (docs/program-design.md). After a change of the function list, run
+string (docs/program-design.md). The step itself is in step.py, so that its
+tests run without Dagger. After a change of the function list, run
 `dagger generate -y` twice: the list that Dagger reads is generated, and the
 module's client for itself is one generation behind.
 """
@@ -21,7 +24,10 @@ import json
 
 from dagger import function, object_type
 from dagger_clients.core import File
+from dagger_clients.tender import tender as this_module
+from loom_role.chat import Chat
 
+from . import step
 from .prompts import BINS
 
 TOPOLOGY = {
@@ -64,5 +70,5 @@ class Tender:
 
     @function(cache="never")
     async def sort(self, bundle: File) -> str:
-        """Sort the notice of the run into one of four bins, and store it in bin.json. The step is not built yet, and it fails with an error."""
-        raise NotImplementedError("the step sort is not built yet")
+        """Sort the notice of the run into one of four bins, and store it in bin.json."""
+        return await step.sort(json.loads(await bundle.contents()), Chat, this_module())

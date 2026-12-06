@@ -18,10 +18,10 @@ No task starts a model run. Task 5.2 downloads from TED and needs the owner's wo
 
 ## 3. The answer is checked and the bin is stored
 
-- [ ] 3.1 Add tests in `modules/tender/tests` for every scenario of "The model answers through a tool with a schema", of "The answer is checked before it counts" and of "A run stores its bin as one item", and for the scenario "A question that the agent cannot read costs no model call". They use a chat that returns canned tool calls, as `modules/cve/tests/test_step.py` does. Verify: `python3 -m unittest discover -s modules/tender/tests` runs them.
-- [ ] 3.2 Write the check of an answer, the one retry and the builder of `bin.json` with its why. Complete the function `sort`: it reads the bundle, builds the prompt, binds the module's client for itself without `workflow` and `sort`, asks the model of A2 for one call of `answer`, checks the answer and returns the envelope. Verify: the tests of 3.1 pass, and the tests of section 1 still pass.
-- [ ] 3.3 Run `dagger generate -y` until a run changes nothing. Verify: a further run changes nothing.
-- [ ] 3.4 Describe the tender workflow in `README.md`, and name `modules/tender` where `README.md` and `AGENTS.md` say to run `dagger generate -y` twice and where they list the test folders. Verify: both files name `modules/tender`.
+- [x] 3.1 Add tests in `modules/tender/tests` for every scenario of "The model answers through a tool with a schema", of "The answer is checked before it counts" and of "A run stores its bin as one item", and for the scenario "A question that the agent cannot read costs no model call". They use a chat that returns canned tool calls, as `modules/cve/tests/test_step.py` does. Verify: `python3 -m unittest discover -s modules/tender/tests` runs them.
+- [x] 3.2 Write the check of an answer, the one retry and the builder of `bin.json` with its why. Complete the function `sort`: it reads the bundle, builds the prompt, binds the module's client for itself without `workflow` and `sort`, asks the model of A2 for one call of `answer`, checks the answer and returns the envelope. Verify: the tests of 3.1 pass, and the tests of section 1 still pass.
+- [x] 3.3 Run `dagger generate -y` until a run changes nothing. Verify: a further run changes nothing.
+- [x] 3.4 Describe the tender workflow in `README.md`, and name `modules/tender` where `README.md` and `AGENTS.md` say to run `dagger generate -y` twice and where they list the test folders. Verify: both files name `modules/tender`.
 
 ## 4. The pick of the notices and the check of the file
 

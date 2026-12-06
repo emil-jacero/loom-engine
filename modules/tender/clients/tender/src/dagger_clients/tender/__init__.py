@@ -98,7 +98,7 @@ class Tender(_Type):
     async def sort(self, bundle: File) -> str:
         """
         Sort the notice of the run into one of four bins, and store it in
-        bin.json. The step is not built yet, and it fails with an error.
+        bin.json.
 
         Parameters
         ----------

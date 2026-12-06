@@ -12,7 +12,7 @@ type ModuleTypes {
         )
         .withFunction(
           function("sort", typeDef.withKind(TypeDefKind.STRING_KIND))
-            .withDescription("Sort the notice of the run into one of four bins, and store it in bin.json. The step is not built yet, and it fails with an error.")
+            .withDescription("Sort the notice of the run into one of four bins, and store it in bin.json.")
             .withCachePolicy(FunctionCachePolicy.NEVER)
             .withArg("bundle", typeDef.withObject("File"), description: "A file.")
         )
