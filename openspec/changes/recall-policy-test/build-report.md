@@ -1,0 +1,166 @@
+# Build report: recall-policy-test
+
+Base: main
+
+The build ran on 2026-12-06 in the worktree `.claude/worktrees/recall-policy-test`, on the branch `recall-policy-test`, cut from `main` at `cc4ad1e`. Nothing is pushed.
+
+## Slices and commits
+
+| Slice | Tests commit | Code commit |
+|---|---|---|
+| S1 The module declares the tender workflow | `ea20eb8` test(cli): cover the start, bin field and slot of the tender workflow | `91d66ad` feat(tender): add the tender workflow with its bin and its slot |
+| S2 The agent builds its prompt | `8e451d7` test(tender): cover the prompt of a notice, its lessons and refusals | `3cf2f9e` feat(tender): build the prompt of a notice and its lessons |
+| S3 The answer is checked and the bin is stored | `46cd244` test(tender): cover the answer check, the retry and the bin envelope | `8b65f4d` feat(tender): check the answer of the model and store the bin |
+| S4 The pick of the notices and the check of the file | `e3dc828` test(eval): cover the notices of the policy test, their pick and check | `7713ca6` feat(eval): add the freeze and the check of the policy test notices |
+| S5 The frozen notices | `9fdcd64` test(eval): cover the frozen notices file and its README | `f397623` feat(eval): freeze the 1,400 notices of the policy test |
+| S6 The bin of a notice and the check of a policy | `aee37f6` test(eval): cover the policy files, the deciding clause and the check | `f60b470` feat(eval): check a policy against the notices of the policy test |
+| S7 The two policies | `a06e8b9` test(eval): cover the small and the large policy of the policy test | `22243de` feat(eval): add the small and the large policy of the policy test |
+| S8 A round and its score | `581a9f3` test(eval): cover a round of the policy test and its score | `8973556` feat(eval): run a round of the policy test and print its score |
+| S9 The feedback records of a round | `edb7ea0` test(eval): cover the feedback records of a round of the policy test | `093c523` feat(eval): store the feedback records of a round of the policy test |
+| S10 The distiller run and the review by the size limit | `0d751de` test(eval): cover the distiller run of a round and its review | `109ce25` feat(eval): run the distiller of a round and review it by the size limit |
+| S11 The final passes and the probes | `32e8320` test(eval): cover the final passes and the probes of the policy test | `b389ed5` feat(eval): run the final passes and the probes of the policy test |
+| S12 The report | `47f6316` test(eval): cover the report of the policy test | `4d967ef` feat(eval): report the numbers of a look of the policy test |
+
+## Owner answers in the build
+
+Both answers came through the Plannotator Inbox, thread "recall-policy-test build".
+
+- Task 5.2: the owner allowed one run of `python3 eval/policy.py freeze`. It read 8,290 notices of TED in 34 requests, and called no model.
+- c6: the owner allowed the commit of `eval/policy/notices.json` as it is. The owner saw these counts first: skipped short 378, long 66, contact 5, currency 20, empty 0. 33 kept texts hold a web address. The one name of a person is the name of a library.
+
+## Assumptions of the writers
+
+Each line gives the question and the answer the writer chose.
+
+S1:
+- How does the test name the module? As `tender`, which `loom` finds in `modules/`.
+- Which project artifact counts for the slot test? `team-lessons` with one revision by a person, as in the CVE test.
+- How does a new module start when `dagger generate` fails on an empty folder? By a copy of the `sdk/` files of `modules/cve`, which `dagger generate -y` then rewrote.
+- What does `sort` do before S3? It raised "not implemented".
+
+S2:
+- What are the seams? The prompt builder `prompts.sort(bundle)` and the step `step.sort(bundle, new_chat, tools)`.
+- What is a named error? A `ValueError` whose message names the field, or `not a JSON object`, or the slot `recall`.
+- Are true and false field values? No, they are refused. NaN is refused too.
+- Is an empty `fields` object allowed? Yes, and the prompt then holds no fields part.
+- Are the id, the title and the text stripped? Yes, as in the CVE step.
+- Where do the bins live? In `prompts.py`, which `__init__.py` imports.
+- Does the module need `loom-role`? Yes, it is in `modules/tender/pyproject.toml`, as in `modules/cve`.
+- Where do the bin words go? The user prompt holds no word `bin` and no bin name. The system prompt names the bins and says a fixed rule decides, which the agent is not told.
+
+S3:
+- What caps does the step use? Those of the CVE step: at most 2 model calls and 16,000 tokens. The model is `claude-haiku-5-5` at the effort `high`.
+- What is the output? `{bin, reason}`, with the reason stripped.
+- What is the why of `bin.json`? "The bin that the model gave the notice of the run: <bin>."
+
+S4:
+- How do the commands run? Through `main()`. An error is a non-zero exit with a message.
+- How does `search(body)` read TED? It posts one page, with page-number paging and `limit` 250.
+- What form does `published` take? The date only.
+- What is the notices file? One JSON list.
+- How does freeze print a skip count? On a line `skipped <n> <rule>`.
+- Is there a fifth skip rule? Yes, `empty`, for no title or no text. The spec lists four rules. It skipped 0 notices.
+- Which rule counts when several fit? The first of empty, short, long, contact, currency.
+- What happens to an amount with no currency? The notice is skipped under `currency`.
+- Does `check` refuse more than the spec lists? Yes: a bad `published`, a key outside the five, and a field value that is no text, number or null.
+- Which forms of a TED value does the notice maker read? A string, a list (its first value) and a language map (its `eng` value).
+- What is a phone number? A `+` and a country code with 6 more digits, or a word like tel or phone with 7 digits. A known false positive is "telephone 2026 2027".
+
+S4 and S5:
+- Which rates? The build chose them: NOK 0.0855, SEK 0.0909, DKK 0.1340 euro, EUR 1. The research named the currencies but no rates. The README says these are the fixed rates of the test, not official rates.
+
+S5:
+- What form do the rates take in the README? A table `| Currency | Euros for one unit |`, which a test compares with `policy.RATES`.
+- Which link is the link? The legal notice of TED, `https://ted.europa.eu/en/legal-notice`, read 2026-12-04.
+- How do the tests read the committed files? Through `policy.read_notices`.
+
+S6:
+- What does `check` print? `clause <n>: <count> notices, <pct>%: <text>`, `bin <name>: <count> notices, <pct>%`, and one line with the size limit.
+- Does `check` print the counts when it then fails on the bounds? Yes.
+- When does `check` read `large.json`? After the notices, so that a faulty notices file is named first.
+- Must the `name` of a policy match its file name? Yes.
+- Are extra keys refused? Yes, in a policy, a clause or a condition.
+- What can `is` hold? A list that is not empty, of texts and numbers only.
+- Does a text equal a number? No: `"79"` never matches `79`.
+- What does a clause text look like? "A notice whose contract is works and whose value-eur is over 5000000 goes to birch."
+
+S7:
+- Do the policies differ? Yes. They share the conditions framework `fa-wo-rc` and country `IRL`, but send them to different bins.
+- Do any clauses rest on quirks of the data? No. No clause uses `under`, `days-to-deadline`, a value of 0 or a value over 100 million.
+- What is the size limit? 250 words. Explore estimated about 400 words. The rule of the owner (q10) gives 250 from the large policy: twice its words, rounded up to 50.
+- How many notices fit two clauses of the large policy with different bins? 492. The least allowed is 56.
+
+S8:
+- Where does a round store its runs? In `.loom/policy/<policy>/rounds`. The file of a round is `passes/round-<n>.json`.
+- How does the script read the store? Only through `loom`, as `eval/cve.py` does.
+- When does the script build `loom`? Only when a notice needs a run.
+- What happens to a notice whose start failed? It has `run: null`, and the next call starts it again.
+- What does a stop look like? The script does not catch `KeyboardInterrupt`.
+
+S9:
+- How does the script store the records of a run? With `loom feedback import <run> <file>`, one import per run with an answer. The form of the records is the form of the CVE records.
+- How is a stored run marked? With the key `feedback` in its result, which holds the ids of its records.
+- When is a round complete? When each notice of the batch has a result with a run.
+- Does `correct` refuse more than the spec lists? Yes, a result for a notice outside the batch.
+
+S10:
+- What does the start prompt say? "Keep the texts of all lessons together at or under <limit> words."
+- How does the script answer a draft? With `loom answer <run> approve`, or `revise --comment` with the count and the limit.
+- How does the script find the drafts? With `loom artifact list`: each draft is a revision whose maker is `<run>/distill`.
+- How can a round close? As `approved`, `kept the earlier lessons` or `no correction`.
+- Does a stop lose the distiller run? No. The round file keeps the run id under `distiller`, so the next call goes on with a run that still waits. The spec does not name this key.
+
+S11:
+- Which stores do the final passes use? `final base` runs in `.loom/policy/<policy>/base` and waits for no round. `final recall` runs in `rounds` and waits for round 6.
+- Where do the values of a twin come from? From the whole notices file, as the spec and the tests say. The brief to the code writer said the final batch.
+- What is the id of a twin? `<notice id>-<8 hex digits>`, from a SHA-256. It names no clause.
+- What does `missing` take? The median of the numbers, or the lower middle value of a text field.
+- How is a tie of the most common value broken? The value that comes first in the file wins.
+- When does a condition get no probe? When the new value still meets it, for example `over` 0.
+- What does `probes` refuse? A probes file whose probes differ from a fresh build.
+
+S12:
+- What lessons does a round have? A round closed as approved has the words of its last draft. Any other round has the lessons of the round before it.
+- Does the report rebuild the probes? No, it reads them from the probes file.
+- What does the report print beyond the tests? The count of runs with no answer, the clause text and bin, and the closed mark of each round.
+- Does `correct` need the owner's word? The steps in the README say yes, because it is part of a look, though it calls no model.
+
+## Bugs, fix slices and leads
+
+- No bug was fixed and no fix slice was added.
+- Lead, fixed in S6: the comment above `RATES` said the rates were near the reference rates of the ECB. It now says they are the fixed rates of the test.
+- Lead for the policies: in the notices, `value-eur` is 0 on 26 and over 100 million on 26, and `days-to-deadline` is below zero on 13. Norway (496) and Ireland (437) hold two thirds of the notices.
+- Lead for the first look: the real answer of TED was read in one form, so the freeze ran with no fault. The commands `round`, `correct`, `distill`, `final` and `probes` were tested only with a stand-in for `loom`. The wiring try of round 1 shows them on the real kernel.
+
+## Disputed tests
+
+None.
+
+## Guard tests
+
+- S3: `test_step.AQuestionThatTheAgentCannotReadCostsNoModelCall.test_a_plain_sentence_leaves_the_conversation_of_the_step_with_no_model_call` guards "A question that the agent cannot read costs no model call". Its break check failed as it should: `AssertionError: 1 != 0 : the step asked the model`.
+
+## Red checks
+
+- S1 and S9: the new tests failed on an assertion that the module or the command is missing (`no module "tender"`, `invalid choice: 'correct'`), not on a stub. The session judged this a failure on the behaviour of the seam.
+- Every other slice failed on a stub's not-implemented error or on an assertion.
+
+## Base failures, checkout failures and changed forms
+
+- No base failure and no checkout failure.
+- Changed form: the session started at the workspace root, so the SessionStart hook of `.claude/settings.json` did not put the pinned OpenSpec on the PATH. The session ran `npm ci --prefix tools/openspec` in the worktree and ran the check command as `PATH=$PWD/tools/openspec/node_modules/.bin:$PATH sh scripts/check.sh` at every code commit. That is the PATH that the hook and `.envrc` set. The owner did not answer Run it changed for it. The test command ran with the same PATH. It does not read OpenSpec.
+
+## Failed checks
+
+None: no red check, test lock, test command or check command failed.
+
+## Stops
+
+- S5: the build waited for the owner's word on the commit of `eval/policy/notices.json` (c6). The owner answered Yes, and the build went on in the same session.
+- After the tests commit of S6, the session stopped because of its context size, and wrote notes in the run folder. The owner said to go on, and the same session went on at S6, step (e). The notes and this report cover every slice.
+
+## Lines of the commit skill
+
+Project rules: `## Commit rules`, `## Release rules` and `## Text rules` of `AGENTS.md`.
+
+Check command: `sh scripts/check.sh`, run with the pinned OpenSpec first on the PATH, passed at every code commit.
