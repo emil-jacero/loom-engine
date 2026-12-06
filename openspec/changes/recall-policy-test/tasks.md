@@ -36,8 +36,8 @@ No task starts a model run. Task 5.2 downloads from TED and needs the owner's wo
 
 ## 6. The bin of a notice and the check of a policy
 
-- [ ] 6.1 Add tests in `eval/test_policy.py` for every scenario of "A policy is a list of clauses in a fixed order", of "The first clause that fits decides the bin", of "Code writes the text of a clause", of "The script refuses a policy that it cannot use", of "The check shows what a policy does with the notices" and of "The size limit of the lessons comes from the large policy". They call the command `check` with canned policies and canned notices in a temp folder. Verify: `python3 -m unittest test_policy` in `eval/` runs them.
-- [ ] 6.2 Write the reader that checks a policy, the function that finds the deciding clause of a notice, the writer of the text of a clause (A5), the size limit, and the command `check` with the limits of A10. Verify: the tests of 6.1 pass.
+- [x] 6.1 Add tests in `eval/test_policy.py` for every scenario of "A policy is a list of clauses in a fixed order", of "The first clause that fits decides the bin", of "Code writes the text of a clause", of "The script refuses a policy that it cannot use", of "The check shows what a policy does with the notices" and of "The size limit of the lessons comes from the large policy". They call the command `check` with canned policies and canned notices in a temp folder. Verify: `python3 -m unittest test_policy` in `eval/` runs them.
+- [x] 6.2 Write the reader that checks a policy, the function that finds the deciding clause of a notice, the writer of the text of a clause (A5), the size limit, and the command `check` with the limits of A10. Verify: the tests of 6.1 pass.
 
 ## 7. The two policies
 

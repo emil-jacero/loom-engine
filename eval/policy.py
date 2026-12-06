@@ -17,7 +17,7 @@ title or text holds an e-mail address or a phone number, and a notice whose
 estimated value is in a currency with no fixed rate in RATES.
 
     python3 eval/policy.py freeze           # download the notices from TED and write the notices file once
-    python3 eval/policy.py check <policy>   # check the notices file and find eval/policy/<policy>.json
+    python3 eval/policy.py check <policy>   # show what eval/policy/<policy>.json does with the notices
 
 The command freeze asks the search API of TED, with no key, for every notice
 of the window, one page at a time. It writes the notices file only when the
@@ -25,10 +25,23 @@ pick holds 1,400 notices, and it prints how many notices each skip rule
 skipped. It stops before any request when the notices file exists: once
 written, it is never written again. It calls no model and no loom.
 
-The command check finds the policy file eval/policy/<policy>.json and reads
-the notices file. It refuses a notices file that holds another number of
+A policy file eval/policy/<policy>.json holds its name and its list of
+clauses. A clause holds a bin, one of alder, birch, cedar and maple, and a list
+of conditions. A condition names a field of a notice and one test: is with a
+list of values, over with a number, under with a number, or missing with true.
+The last clause has no condition: it is the default clause. The bin of a
+notice is the bin of the first clause whose conditions all hold for it. Code
+writes the text of a clause from its bin and its conditions.
+
+The command check reads the policy file and the notices file, and refuses a
+policy that it cannot use or a notices file that holds another number of
 notices than 1,400, an id twice, a notice that lacks a key, or a notice whose
-fields are not the ten names. It calls no model and no loom.
+fields are not the ten names. Then it reads eval/policy/large.json for the
+size limit of the lessons. It prints the count of the notices that each clause
+decides with the text of the clause, the count of the notices that each bin
+gets, and the size limit. It exits with an error when a clause decides fewer
+than 4% of the notices or a bin gets fewer than 15% or more than 35% of them.
+It calls no model and no loom.
 """
 
 import argparse
@@ -89,8 +102,19 @@ CURRENCY = "estimated-value-cur-proc"
 ASKED = [ID, PUBLISHED, TITLE, TEXT, *FIELDS.values(), CURRENCY]
 
 # The fixed rate of each currency of an estimated value: the euros that one unit buys.
-# They are near the euro reference rates of the ECB in 2026; eval/policy/README.md names them.
+# They are the fixed rates of the test, chosen by the build and named in eval/policy/README.md.
 RATES = {"EUR": 1, "NOK": 0.0855, "SEK": 0.0909, "DKK": 0.1340}
+
+# The four bins, the tests of a condition, and the policy whose texts give the size limit of the lessons.
+BINS = ("alder", "birch", "cedar", "maple")
+TESTS = ("is", "over", "under", "missing")
+LARGE = "large"
+
+# The bounds of the check of a policy in percent of the notices, all taken (design A10): the
+# fewest notices that a clause decides, and the fewest and the most that a bin gets.
+CLAUSE_LEAST = 4
+BIN_LEAST = 15
+BIN_MOST = 35
 
 # The bounds of the words of the title and the text together, both taken.
 FEWEST = 30
@@ -383,7 +407,136 @@ def size_limit(texts):
     It is twice the words of all texts together, rounded up to the next multiple of 50. A word
     is a run of characters with no white space.
     """
-    raise NotImplementedError("size_limit: slice S6, task 6.2")
+    words = 2 * sum(len(text.split()) for text in texts)
+    return -(-words // 50) * 50
+
+
+def is_number(value):
+    """Tell whether value is a finite number. JSON true and false are no numbers."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def condition_problem(condition):
+    """Return what makes condition one that a policy cannot use, or None when it can be used."""
+    if not isinstance(condition, dict):
+        return "a condition is not a JSON object"
+    field = condition.get("field")
+    if not isinstance(field, str) or field not in FIELDS:
+        return f"the field {field} is not one of the ten fields of a notice: {', '.join(FIELDS)}"
+    tests = [key for key in condition if key in TESTS]
+    other = [key for key in condition if key != "field" and key not in TESTS]
+    if other:
+        return f"the condition on {field} holds the key {other[0]}, which is not field or one of {', '.join(TESTS)}"
+    if len(tests) != 1:
+        found = f"{len(tests)}: {', '.join(tests)}" if tests else "none"
+        return f"the condition on {field} must hold one test of {', '.join(TESTS)}, and it holds {found}"
+    test, value = tests[0], condition[tests[0]]
+    if test == "is":
+        if not isinstance(value, list) or not value or not all(isinstance(v, str) or is_number(v) for v in value):
+            return f"the test is of the condition on {field} is not a list of texts and numbers that is not empty"
+    elif test in ("over", "under"):
+        if not is_number(value):
+            return f"the test {test} of the condition on {field} is not a number"
+    elif value is not True:
+        return f"the test missing of the condition on {field} is not true"
+    return None
+
+
+def read_policy(path):
+    """Return the clauses of the policy file at path; raise ValueError on a policy that a check or a run cannot use.
+
+    The error names the clause by its number, counted from 1: a bin outside the four, a field
+    that is not one of the ten, a condition with no test or with two, a key that a clause or a
+    condition does not hold, a last clause with a condition, or an earlier clause with none.
+    """
+    try:
+        with open(path, encoding="utf-8") as f:
+            policy = json.load(f)
+    except OSError as e:
+        raise ValueError(f"{path}: the policy file cannot be read: {e.strerror}") from None
+    except json.JSONDecodeError as e:
+        raise ValueError(f"{path}: the policy file is not JSON: {e}") from None
+    if not isinstance(policy, dict) or set(policy) != {"name", "clauses"}:
+        raise ValueError(f"{path}: the policy file is not a JSON object with the keys name and clauses only")
+    name = pathlib.Path(path).stem
+    if policy["name"] != name:
+        raise ValueError(f"{path}: the name of the policy is {policy['name']!r}, not {name!r}, the name of its file")
+    clauses = policy["clauses"]
+    if not isinstance(clauses, list) or not clauses:
+        raise ValueError(f"{path}: the clauses of the policy are not a list that is not empty")
+    for n, clause in enumerate(clauses, 1):
+        last = n == len(clauses)
+        if not isinstance(clause, dict) or set(clause) != {"bin", "when"}:
+            raise ValueError(f"{path}: clause {n} is not a JSON object with the keys bin and when only")
+        if clause["bin"] not in BINS:
+            raise ValueError(f"{path}: clause {n}: the bin {clause['bin']} is not one of {', '.join(BINS)}")
+        when = clause["when"]
+        if not isinstance(when, list):
+            raise ValueError(f"{path}: clause {n}: its conditions, when, are not a list")
+        if last and when:
+            raise ValueError(f"{path}: clause {n}: the last clause must have no condition, and it holds {len(when)}")
+        if not last and not when:
+            raise ValueError(f"{path}: clause {n}: a clause before the last must have at least one condition")
+        for condition in when:
+            problem = condition_problem(condition)
+            if problem:
+                raise ValueError(f"{path}: clause {n}: {problem}")
+    return clauses
+
+
+def holds(condition, value):
+    """Tell whether condition holds for value, the value of its field in a notice.
+
+    over and under hold only for a number, missing only for null. No other test holds for null.
+    """
+    if "missing" in condition:
+        return value is None
+    if value is None:
+        return False
+    if "is" in condition:
+        # A text never equals a number: "79" is not 79.
+        return value in condition["is"]
+    if not is_number(value):
+        return False
+    return value > condition["over"] if "over" in condition else value < condition["under"]
+
+
+def deciding(clauses, fields):
+    """Return the index of the clause that decides a notice with fields: the first clause whose conditions all hold."""
+    for n, clause in enumerate(clauses):
+        if all(holds(c, fields.get(c["field"])) for c in clause["when"]):
+            return n
+    raise AssertionError("no clause fits, and the last clause fits every notice")
+
+
+def show(value):
+    """The value of a condition as the policy file writes it: a text as it is, a number in its JSON form."""
+    return value if isinstance(value, str) else json.dumps(value)
+
+
+def phrase(condition):
+    """The words of one condition in the text of a clause, such as "whose value-eur is over 5000000"."""
+    field = condition["field"]
+    if "missing" in condition:
+        return f"whose {field} is missing"
+    if "over" in condition:
+        return f"whose {field} is over {show(condition['over'])}"
+    if "under" in condition:
+        return f"whose {field} is under {show(condition['under'])}"
+    values = [show(v) for v in condition["is"]]
+    named = values[0] if len(values) == 1 else f"{', '.join(values[:-1])} or {values[-1]}"
+    return f"whose {field} is {named}"
+
+
+def clause_text(clause):
+    """The text of a clause (design A5): one English sentence from its bin and its conditions.
+
+    It names each field, each test and each value, and no number of the clause and no word on
+    the order. The text of the default clause says that a notice that no other clause fits goes to its bin.
+    """
+    if not clause["when"]:
+        return f"A notice that no other clause fits goes to {clause['bin']}."
+    return f"A notice {' and '.join(phrase(c) for c in clause['when'])} goes to {clause['bin']}."
 
 
 def check_name(name):
@@ -393,16 +546,49 @@ def check_name(name):
 
 
 def check(name):
-    """Find the policy file of name and read the notices file. Exit with an error on either."""
+    """Show what the policy of name does with the notices, and the size limit of the lessons.
+
+    Exit with an error on a policy or a notices file that the check cannot use, before any
+    count. Exit with an error after the counts when a clause decides fewer than CLAUSE_LEAST
+    percent of the notices or a bin gets fewer than BIN_LEAST or more than BIN_MOST percent.
+    """
     check_name(name)
-    policy = DATA / f"{name}.json"
-    if not policy.is_file():
-        sys.exit(f"policy.py check: no policy file {policy}")
+    path = DATA / f"{name}.json"
+    if not path.is_file():
+        sys.exit(f"policy.py check: no policy file {path}")
     try:
+        clauses = read_policy(path)
         notices = read_notices(NOTICES)
+        large = clauses if name == LARGE else read_policy(DATA / f"{LARGE}.json")
     except ValueError as e:
         sys.exit(f"policy.py check: {e}")
-    print(f"{NOTICES}: {len(notices)} notices")
+    total = len(notices)
+    decided = [0] * len(clauses)
+    for notice in notices:
+        decided[deciding(clauses, notice["fields"])] += 1
+    gets = dict.fromkeys(BINS, 0)
+    for clause, count in zip(clauses, decided):
+        gets[clause["bin"]] += count
+
+    print(f"{NOTICES}: {total} notices")
+    for n, (clause, count) in enumerate(zip(clauses, decided), 1):
+        print(f"clause {n}: {count} notices, {100 * count / total:.1f}%: {clause_text(clause)}")
+    for bin, count in gets.items():
+        print(f"bin {bin}: {count} notices, {100 * count / total:.1f}%")
+    print(f"size limit of the lessons: {size_limit([clause_text(c) for c in large])} words, "
+          f"from the texts of the clauses of {DATA / f'{LARGE}.json'}")
+
+    errors = []
+    for n, count in enumerate(decided, 1):
+        if 100 * count < CLAUSE_LEAST * total:
+            errors.append(f"clause {n} decides {count} of the {total} notices, fewer than {CLAUSE_LEAST}%")
+    for bin, count in gets.items():
+        if 100 * count < BIN_LEAST * total:
+            errors.append(f"bin {bin} gets {count} of the {total} notices, fewer than {BIN_LEAST}%")
+        elif 100 * count > BIN_MOST * total:
+            errors.append(f"bin {bin} gets {count} of the {total} notices, more than {BIN_MOST}%")
+    if errors:
+        sys.exit("\n".join(f"policy.py check: the policy {name} fails the check: {e}" for e in errors))
 
 
 def search(body):
@@ -439,12 +625,18 @@ def main():
                                     f"notices each skip rule skipped, and write eval/policy/notices.json. It "
                                     f"stops before any request when the file exists, and it writes no file "
                                     f"when the pick is not full. It calls no model and no loom.")
-    check_parser = commands.add_parser("check", help="check the notices file and find the policy file",
-                                       description=f"Find the policy file eval/policy/<policy>.json and read "
-                                                   f"eval/policy/notices.json. Refuse a notices file that holds "
-                                                   f"another number of notices than {SIZE}, an id twice, a notice "
-                                                   f"that lacks a key, or a notice whose fields are not the ten "
-                                                   f"names. It calls no model and no loom.")
+    check_parser = commands.add_parser("check", help="show what a policy does with the notices, and the size limit",
+                                       description=f"Read the policy file eval/policy/<policy>.json and "
+                                                   f"eval/policy/notices.json, and refuse a policy that it cannot "
+                                                   f"use or a notices file that holds another number of notices "
+                                                   f"than {SIZE}, an id twice, a notice that lacks a key, or a "
+                                                   f"notice whose fields are not the ten names. Print the count of "
+                                                   f"the notices that each clause decides with its text, the count "
+                                                   f"that each bin gets, and the size limit of the lessons from "
+                                                   f"eval/policy/{LARGE}.json. Exit with an error when a clause "
+                                                   f"decides fewer than {CLAUSE_LEAST}% of the notices or a bin "
+                                                   f"gets fewer than {BIN_LEAST}% or more than {BIN_MOST}%. It "
+                                                   f"calls no model and no loom.")
     check_parser.add_argument("policy", help="the name of the policy; its file is eval/policy/<policy>.json")
     args = parser.parse_args()
     if args.command == "freeze":
