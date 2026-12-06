@@ -46,8 +46,8 @@ No task starts a model run. Task 5.2 downloads from TED and needs the owner's wo
 
 ## 8. A round and its score
 
-- [ ] 8.1 Add tests in `eval/test_policy.py` for every scenario of "A batch is a fixed part of the file", of "A round sorts one teaching batch with the lessons so far", of "A run of a round gets only the notice", of "A round that stopped goes on" and of "A round prints how many bins are right". They call the command `round` with a stand-in for the function that calls `loom`. Verify: `python3 -m unittest test_policy` in `eval/` runs them.
-- [ ] 8.2 Write the function that calls `loom` on a store, the reader of the bin of a run from the store, the file of a round with its results and its closed mark, and the command `round` by A6 and A7: it builds `loom` into the store folder, starts and serves each planned run, keeps each result at once, and prints the score. Verify: the tests of 8.1 pass, and `python3 eval/policy.py round --help` starts no run.
+- [x] 8.1 Add tests in `eval/test_policy.py` for every scenario of "A batch is a fixed part of the file", of "A round sorts one teaching batch with the lessons so far", of "A run of a round gets only the notice", of "A round that stopped goes on" and of "A round prints how many bins are right". They call the command `round` with a stand-in for the function that calls `loom`. Verify: `python3 -m unittest test_policy` in `eval/` runs them.
+- [x] 8.2 Write the function that calls `loom` on a store, the reader of the bin of a run from the store, the file of a round with its results and its closed mark, and the command `round` by A6 and A7: it builds `loom` into the store folder, starts and serves each planned run, keeps each result at once, and prints the score. Verify: the tests of 8.1 pass, and `python3 eval/policy.py round --help` starts no run.
 
 ## 9. The feedback records of a round
 

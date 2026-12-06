@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pick the notices of the policy test from TED, and check the notices file.
+"""Pick the notices of the policy test from TED, check the notices file and a policy, and run a round.
 
 The notices come from the search API of TED, the EU's Tenders Electronic
 Daily (https://ted.europa.eu). The notices file, eval/policy/notices.json, is
@@ -18,6 +18,7 @@ estimated value is in a currency with no fixed rate in RATES.
 
     python3 eval/policy.py freeze           # download the notices from TED and write the notices file once
     python3 eval/policy.py check <policy>   # show what eval/policy/<policy>.json does with the notices
+    python3 eval/policy.py round <policy> <n>   # sort teaching batch n with the lessons so far, and print the score
 
 The command freeze asks the search API of TED, with no key, for every notice
 of the window, one page at a time. It writes the notices file only when the
@@ -42,6 +43,32 @@ decides with the text of the clause, the count of the notices that each bin
 gets, and the size limit. It exits with an error when a clause decides fewer
 than 4% of the notices or a bin gets fewer than 15% or more than 35% of them.
 It calls no model and no loom.
+
+The notices 1 to 900 of the file are the six teaching batches of 150 notices,
+in the order of the file, and the notices 901 to 1,400 are the final batch.
+Both policies use the same batches.
+
+The command round sorts teaching batch n for one policy. It builds loom into
+the store of the rounds of the policy, .loom/policy/<policy>/rounds, which is
+never committed. It starts one run of the workflow in modules/tender for each
+notice of the batch, one after the other, and serves it with loom serve
+--drain. The question of a run holds only the id, the title, the text and the
+fields of the notice: no right bin, no name of a policy and no clause. Round 1
+runs with no slot. A later round runs with --slot recall=lessons-<policy>,
+the newest revision of the lessons that counts. The command keeps the result
+of each run, with its run id, its status and the bin it gave, in
+passes/round-<n>.json of the store as soon as the run ends. A second call goes
+on: it runs only the notices with no result with a run. A run that ended is
+final, also with no answer. The file of a round is closed by a later step; a
+round refuses to start while the round before it is not closed. It also
+refuses a round number outside 1 to 6 and a store with an unfinished run. It
+reads the store only through loom. It prints how many notices got the right
+bin under the policy, and how many runs gave no answer: a run that is not
+delivered, or whose bin.json cannot be read.
+
+Each run of a round is a real model call and costs money: run a round only
+with the owner's word. The key and ANTHROPIC_BASE_URL of the model calls come
+from the environment of the script.
 """
 
 import argparse
@@ -49,8 +76,10 @@ import datetime
 import hashlib
 import json
 import math
+import os
 import pathlib
 import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -64,13 +93,32 @@ AGENT = "loom-eval-policy/1.0 (python urllib)"
 PAUSE = 0.2
 TRIES = 4
 
-# The folder of the script, and the data folder of the policy test with its notices file.
+# The folder of the script, the repo, and the data folder of the policy test with its notices file.
 EVAL = pathlib.Path(__file__).resolve().parent
+REPO = EVAL.parent
 DATA = EVAL / "policy"
 NOTICES = DATA / "notices.json"
 
-# The size of the notices file.
+# The folder of the stores of the policies (design A6). It is never committed.
+STORES = REPO / ".loom" / "policy"
+
+# The size of the notices file, the teaching rounds, and the notices of a teaching batch.
+# The final batch is every notice after the last teaching batch: 500.
 SIZE = 1400
+ROUNDS = 6
+BATCH = 150
+
+# The workflow of a run, the slot of the lessons and the name of the project artifact that a
+# round binds to it (design A7), the artifact of the bin, and the statuses of loom that a round reads.
+MODULE = "modules/tender"
+SLOT = "recall"
+LESSONS = "lessons-{policy}"
+BIN_FILE = "bin.json"
+DELIVERED = "delivered"
+UNFINISHED = ("ready", "running")
+
+# The keys of a notice that the question of a run holds, and no other.
+QUESTION = ("id", "title", "text", "fields")
 
 # The window of the publication dates, first and last day included, and the query for its notices.
 WINDOW = ("2026-07-01", "2026-11-30")
@@ -539,10 +587,11 @@ def clause_text(clause):
     return f"A notice {' and '.join(phrase(c) for c in clause['when'])} goes to {clause['bin']}."
 
 
-def check_name(name):
-    """Exit when name is not a name of letters, digits, dots, dashes and underscores."""
+def check_name(name, command="check"):
+    """Exit when name is not a name of letters, digits, dots, dashes and underscores. The error names command."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
-        sys.exit(f"policy.py check: the policy {name!r} is not a name of letters, digits, dots, dashes and underscores")
+        sys.exit(f"policy.py {command}: the policy {name!r} is not a name of letters, digits, dots, dashes and "
+                 f"underscores")
 
 
 def check(name):
@@ -591,29 +640,235 @@ def check(name):
         sys.exit("\n".join(f"policy.py check: the policy {name} fails the check: {e}" for e in errors))
 
 
-# Compile-only stubs of slice S8 (task 8.1). Task 8.2 replaces each of them.
-# STORES: the folder of the stores of the policies, REPO/.loom/policy (design A6).
-STORES = None
-
-
 def batch(notices, n):
-    """Compile-only stub: return the notices of batch n, an int 1 to 6 or the text final."""
-    raise NotImplementedError("batch is a stub of task 8.1")
+    """Return the notices of batch n of the notices file: n is an int from 1 to ROUNDS, or the text final.
+
+    Teaching batch n is the notices BATCH * (n - 1) + 1 to BATCH * n of the file, in its order.
+    The final batch is every notice after the last teaching batch. Raise ValueError for another n.
+    """
+    if n == "final":
+        return notices[ROUNDS * BATCH:]
+    if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= ROUNDS:
+        raise ValueError(f"the batch {n!r} is not a number from 1 to {ROUNDS} or final")
+    return notices[BATCH * (n - 1):BATCH * n]
 
 
 def build(home):
-    """Compile-only stub: build loom into the store folder home."""
-    raise NotImplementedError("build is a stub of task 8.1")
+    """Build loom from the repo into the store folder home, as home/loom. Exit when the build fails."""
+    home = pathlib.Path(home)
+    home.mkdir(parents=True, exist_ok=True)
+    made = subprocess.run(["go", "build", "-o", str(home / "loom"), "./cmd/loom"], cwd=REPO,
+                          capture_output=True, text=True)
+    if made.returncode:
+        sys.exit(f"policy.py: go build failed:\n{made.stderr}")
 
 
 def loom(home, args, cwd=None, log=None):
-    """Compile-only stub: run the loom binary of home on the store in home. Return (exit code, output)."""
-    raise NotImplementedError("loom is a stub of task 8.1")
+    """Run the loom binary of home on the store in home. Return (exit code, output).
+
+    The run gets the environment of the script, with LOOM_HOME set to home and LOOM_MODULES to
+    the modules of the repo. So the key and ANTHROPIC_BASE_URL of a model run through the local
+    proxy come from the environment in which the script runs. The errors of loom are folded into
+    the output. With log, the output goes to the end of that file, and the output returned is empty.
+    """
+    home = pathlib.Path(home)
+    env = dict(os.environ, LOOM_HOME=str(home), LOOM_MODULES=str(REPO / "modules"))
+    out = open(log, "a") if log else subprocess.PIPE
+    try:
+        proc = subprocess.run([str(home / "loom"), *map(str, args)], cwd=cwd or REPO, env=env, stdout=out,
+                              stderr=subprocess.STDOUT, text=True)
+    finally:
+        if log:
+            out.close()
+    return proc.returncode, (proc.stdout or "").strip()
+
+
+def rounds_store(name):
+    """The store of the rounds of the policy name (design A6)."""
+    return STORES / name / "rounds"
+
+
+def round_file(name, n):
+    """The file of round n of the policy name: its results and its closed mark."""
+    return rounds_store(name) / "passes" / f"round-{n}.json"
+
+
+def read_round(path):
+    """Return the file of a round at path as a dict, or None when it does not exist. Raise ValueError when it cannot be read."""
+    if not path.exists():
+        return None
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise ValueError(f"{path}: the file of the round cannot be read: {e}") from None
+    if not isinstance(record, dict) or not isinstance(record.get("results", []), list):
+        raise ValueError(f"{path}: the file of the round is not a JSON object with a list of results")
+    return record
+
+
+def write_round(path, record):
+    """Write the file of a round whole: first to a file beside it, then in its place, so that a stop leaves no half file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(path.name + ".part")
+    part.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(part, path)
+
+
+def question(notice):
+    """The question of the run of notice: a JSON object with its id, title, text and fields, and nothing else."""
+    return json.dumps({key: notice[key] for key in QUESTION}, ensure_ascii=False)
+
+
+def unfinished(home):
+    """Return the ids of the runs in the store of home that are not finished, from the table of loom status.
+
+    Raise ValueError when loom status fails.
+    """
+    code, out = loom(home, ["status"], cwd=home)
+    if code:
+        raise ValueError(f"loom status failed in the store {home}: {out[:300]}")
+    left = []
+    for line in out.splitlines()[1:]:
+        cells = line.split()
+        if len(cells) >= 3 and cells[2] in UNFINISHED:
+            left.append(cells[0])
+    return left
+
+
+def run_status(home, run):
+    """Return the status of run from the line status of loom status <run>, or unknown when loom names none."""
+    code, out = loom(home, ["status", run], cwd=home)
+    if not code:
+        for line in out.splitlines():
+            cells = line.split()
+            if len(cells) == 2 and cells[0] == "status":
+                return cells[1]
+    return "unknown"
+
+
+def run_bin(home, run):
+    """Return the bin that run stored in its bin.json, or None when it stored none or its bin.json cannot be read."""
+    code, out = loom(home, ["artifact", "show", f"{run}/{BIN_FILE}"], cwd=home)
+    if code:
+        return None
+    try:
+        bin = json.loads(out)["bins"][0]["bin"]
+    except (ValueError, KeyError, IndexError, TypeError):
+        return None
+    return bin if bin in BINS else None
+
+
+def run_notice(home, notice, slot, log):
+    """Start and serve the run of notice. Return its result: id, run, status and bin.
+
+    A run whose loom start failed has the run null. A run that is not delivered, or whose
+    bin.json cannot be read, has the bin null: it gave no answer.
+    """
+    result = {"id": notice["id"], "run": None, "status": "not started", "bin": None}
+    args = ["start", MODULE, question(notice)]
+    if slot:
+        args += ["--slot", slot]
+    code, out = loom(home, args, cwd=REPO)
+    if code or not out.strip():
+        print(f"{notice['id']}  FAILED loom start: {out[:300]}", flush=True)
+        return result
+    result["run"] = out.splitlines()[-1].strip()
+    loom(home, ["serve", "--drain"], cwd=home, log=log)
+    result["status"] = run_status(home, result["run"])
+    if result["status"] == DELIVERED:
+        result["bin"] = run_bin(home, result["run"])
+    print(f"{notice['id']}  {result['status']}  {result['bin'] or 'no answer'}  ({result['run']})", flush=True)
+    return result
+
+
+def plural(count, word):
+    """Return count and word, with an s when count is not 1."""
+    return f"{count} {word}{'' if count == 1 else 's'}"
+
+
+def round_score(results, notices, clauses):
+    """Return the score text of a round: the right bins, the runs with no answer, and the notices with no run.
+
+    results are the results of the round, notices the notices of its batch, and clauses the
+    clauses of its policy. A run that is not delivered, or whose bin.json cannot be read, has
+    no answer and is no match.
+    """
+    by_id = {n["id"]: n for n in notices}
+    right = no_answer = ran = 0
+    for r in results:
+        if r.get("id") not in by_id or not r.get("run"):
+            continue
+        ran += 1
+        if r.get("bin") is None:
+            no_answer += 1
+        elif r["bin"] == clauses[deciding(clauses, by_id[r["id"]]["fields"])]["bin"]:
+            right += 1
+    lines = [f"{right} of {len(notices)} notices have the right bin",
+             f"{plural(no_answer, 'run')} with no answer"]
+    if ran < len(notices):
+        lines.append(f"{plural(len(notices) - ran, 'notice')} with no run yet: run the round again to start them")
+    return "\n".join(lines) + "\n"
 
 
 def run_round(name, n):
-    """Compile-only stub: the command round <policy> <n>."""
-    raise NotImplementedError("round is a stub of task 8.1")
+    """The command round <policy> <n>: run batch n with the lessons so far, or go on with it, and print the score.
+
+    It refuses a round number outside 1 to ROUNDS, a round whose earlier round is not closed,
+    and a store with an unfinished run. It starts and serves one run for each notice of the
+    batch that has no result with a run in the file of the round, and keeps each result at once.
+    """
+    check_name(name, "round")
+    try:
+        number = int(n)
+    except (TypeError, ValueError):
+        number = None
+    if number is None or not 1 <= number <= ROUNDS:
+        sys.exit(f"policy.py round: the round {n} is not a number from 1 to {ROUNDS}")
+    path = DATA / f"{name}.json"
+    if not path.is_file():
+        sys.exit(f"policy.py round: no policy file {path}")
+    home = rounds_store(name)
+    kept_path = round_file(name, number)
+    try:
+        clauses = read_policy(path)
+        notices = batch(read_notices(NOTICES), number)
+        if number > 1:
+            earlier = read_round(round_file(name, number - 1))
+            if earlier is None:
+                raise ValueError(f"round {number - 1} of the policy {name} never ran: run and close it first")
+            if not earlier.get("closed"):
+                raise ValueError(f"round {number - 1} of the policy {name} is not closed: close it before "
+                                 f"round {number}")
+        record = read_round(kept_path) or {}
+    except ValueError as e:
+        sys.exit(f"policy.py round: {e}")
+
+    slot = f"{SLOT}={LESSONS.format(policy=name)}" if number > 1 else None
+    results = list(record.get("results") or [])
+    ran = {r.get("id") for r in results if isinstance(r, dict) and r.get("run")}
+    todo = [notice for notice in notices if notice["id"] not in ran]
+    if todo:
+        kept_path.parent.mkdir(parents=True, exist_ok=True)
+        build(home)
+        try:
+            left = unfinished(home)
+        except ValueError as e:
+            sys.exit(f"policy.py round: {e}")
+        if left:
+            sys.exit(f"policy.py round: the store {home} has unfinished runs ({', '.join(left)}); "
+                     f"end them before a round starts")
+
+    went_on = f", {len(results)} results kept" if results else ""
+    print(f"round {number}, policy {name}: {plural(len(todo), 'run')}, "
+          f"{f'--slot {slot}' if slot else 'no slot'}{went_on}, store {home}", flush=True)
+    log = kept_path.with_name(f"round-{number}.serve.log")
+    for notice in todo:
+        result = run_notice(home, notice, slot, log)
+        # A notice whose start failed and that runs again keeps one result: the newest.
+        results = [r for r in results if r.get("id") != notice["id"]] + [result]
+        record = {**record, "policy": name, "round": number, "slot": slot, "results": results}
+        write_round(kept_path, record)
+    print(round_score(results, notices, clauses), end="")
 
 
 def search(body):
@@ -663,10 +918,21 @@ def main():
                                                    f"gets fewer than {BIN_LEAST}% or more than {BIN_MOST}%. It "
                                                    f"calls no model and no loom.")
     check_parser.add_argument("policy", help="the name of the policy; its file is eval/policy/<policy>.json")
-    # Compile-only stub of slice S8 (task 8.1): task 8.2 writes the command round.
-    round_parser = commands.add_parser("round", help="stub of task 8.1")
-    round_parser.add_argument("policy")
-    round_parser.add_argument("n")
+    round_parser = commands.add_parser("round", help="sort one teaching batch with the lessons so far, and print the score",
+                                       description=f"Start and serve one run of {MODULE} for each notice of "
+                                                   f"batch n, one after the other, in the store "
+                                                   f".loom/policy/<policy>/rounds, and keep each result at once "
+                                                   f"in passes/round-<n>.json of the store. Batch n is the notices "
+                                                   f"{BATCH} * (n - 1) + 1 to {BATCH} * n of the notices file. "
+                                                   f"Round 1 runs with no slot; a later round runs with --slot "
+                                                   f"{SLOT}={LESSONS.format(policy='<policy>')}. A second call "
+                                                   f"runs only the notices with no run. It refuses a round "
+                                                   f"outside 1 to {ROUNDS}, a round whose earlier round is not "
+                                                   f"closed, and a store with an unfinished run. It prints how "
+                                                   f"many bins are right and how many runs gave no answer. Each "
+                                                   f"run is a real model call and costs money.")
+    round_parser.add_argument("policy", help="the name of the policy; its file is eval/policy/<policy>.json")
+    round_parser.add_argument("n", help=f"the number of the round, from 1 to {ROUNDS}")
     args = parser.parse_args()
     if args.command == "freeze":
         freeze()
