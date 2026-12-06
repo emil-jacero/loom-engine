@@ -1527,6 +1527,14 @@ def run_probes(name, kind):
     print(probe_score(probes, final_results, results, name, kind), end="")
 
 
+def report(name, json_file=None):
+    """The command report <policy> [--json <file>]: print the numbers of a policy, and with json_file also write them there.
+
+    A stub of slice S12: task 12.2 writes it.
+    """
+    raise NotImplementedError("policy.py report: slice S12, task 12.2")
+
+
 def search(body):
     """The request to the search API of TED: post body, a dict, and return the answer as a dict.
 
@@ -1653,6 +1661,11 @@ def main():
                                                     f"and its twin. Each run is a real model call and costs money.")
     probes_parser.add_argument("policy", help="the name of the policy; its file is eval/policy/<policy>.json")
     probes_parser.add_argument("kind", help="base for no lessons, recall for the last lessons")
+    # A stub of slice S12: task 12.2 writes the command and its description.
+    report_parser = commands.add_parser("report", help="print the numbers of a policy")
+    report_parser.add_argument("policy", help="the name of the policy; its file is eval/policy/<policy>.json")
+    report_parser.add_argument("--json", dest="json_file", metavar="file",
+                               help="also write every number of the report to file")
     args = parser.parse_args()
     if args.command == "freeze":
         freeze()
@@ -1668,6 +1681,8 @@ def main():
         run_final(args.policy, args.kind)
     elif args.command == "probes":
         run_probes(args.policy, args.kind)
+    elif args.command == "report":
+        report(args.policy, args.json_file)
 
 
 if __name__ == "__main__":

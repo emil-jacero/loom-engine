@@ -4,7 +4,8 @@ No test touches the web or starts loom. A stand-in takes the place of the reques
 TED (policy.search) and serves canned notices page by page. Another stand-in takes the
 place of the call of loom (policy.loom) and fails when it is called; the tests of the
 commands round, correct, distill, final and probes use a stand-in that answers each call as loom does (class
-Loom), loom feedback import, the recall workflow and loom answer included. Each test of a
+Loom), loom feedback import, the recall workflow and loom answer included. The tests of the
+command report write canned pass files and keep the stand-in that fails. Each test of a
 command points the data folder of the script and its notices file at a temp folder, and
 calls a command of the script as the command line does. The tests of the frozen files read
 the committed eval/policy/notices.json and eval/policy/README.md and change nothing.
@@ -2781,6 +2782,443 @@ class TheTwinsRunWithNoLessonsAndWithTheLastLessons(Finals):
         probes = self.pass_file("small", "base", "probes")["probes"]
         self.assertEqual(len(probes), 15, "precondition: five probes for each of the clauses 1 to 3")
         self.assertEqual(self.probe_score(out, 15), 9)
+
+
+# The tests of the report (slice S12). The report reads only the files that the commands round,
+# correct, distill, final and probes wrote (forms above), the policy file and the notices file. It
+# calls no loom and builds no loom. These tests write canned pass files in the stores of a temp
+# folder and fix these forms, which the spec leaves open:
+#
+# - The command is report <policy> [--json <file>]. A relative file is taken from the folder in
+#   which the script runs.
+# - The printed report holds these lines, each at the start of a line; more words may follow:
+#     curve point <k>: round <n>, <right> of <notices> notices right      (k and n from 1 to 6)
+#     curve point 7: final recall, <right> of <notices> notices right
+#     final base: <right> of <notices> notices right
+#     final recall: <right> of <notices> notices right
+#     wins: <count> notices right only in final recall
+#     losses: <count> notices right only in final base
+#     clause <n>: <decided> notices, <right> right in final base, <right> right in final recall,
+#       <right> of <probes> probes right in base, <right> of <probes> probes right in recall
+#     round <n>: drafts <words>, <words>, ...; lessons <words> words; <the closed mark of the round>
+#   A clause line is one line; the text of the clause may follow its numbers. A round with no
+#   draft says "no drafts". The line of a round that kept the earlier lessons says "kept the
+#   earlier lessons", and its lessons are the words of the lessons of the round before it.
+# - With --json the file holds one JSON object with at least these keys:
+#     "curve": [{"point": "round 1" ... "round 6" or "final recall", "right": int, "notices": int}],
+#     "final": {"base": {"right": int, "notices": int}, "recall": {...}},
+#     "wins": int, "losses": int,
+#     "clauses": [{"clause": int, "notices": int, "right": {"base": int, "recall": int},
+#                  "probes": {"base": {"right": int, "probes": int}, "recall": {...}}}],
+#     "rounds": [{"round": int, "drafts": [int], "lessons": int, "kept": bool}].
+# - report refuses, with an error that names each missing part and writes no JSON file: a round
+#   whose file does not exist ("round <n>"), a round that is not closed ("round <n>"), a final
+#   pass with no file or with fewer results with a run than the 500 notices of the final batch
+#   ("final <policy> <kind>", and the count of the missing results), and a probe pass with no
+#   file or with fewer results with a run than its probes ("probes <policy> <kind>", and the count).
+
+CURVE_LINE = re.compile(r"^\s*curve point (\d)\b\W+(round [1-6]|final recall)\b\D*?(\d+) of (\d+)\b")
+FINAL_LINE = re.compile(r"^\s*final (base|recall)\b\D*?(\d+) of (\d+)\b")
+WINS_LINE = re.compile(r"^\s*(wins|losses)\b\D*?(\d+)")
+CLAUSE_REPORT = re.compile(r"^\s*clause (\d+)\b(.*)$")
+ROUND_REPORT = re.compile(r"^\s*round (\d)\b(.*)$")
+
+# The rule of a canned final pass: for the notice of the final batch at place m among the notices
+# that its clause decides (counted from 0), whether the pass got its right bin. One rule for each
+# clause of ROUND_SMALL, in its order. The notices that a pass got wrong gave no answer when m is a
+# multiple of 3, and another bin otherwise.
+#
+# Under ROUND_SMALL on round_notices(), each clause decides 125 notices of the final batch. By hand:
+#   clause 1: base m < 50: 50 right; recall m < 45 or m >= 50: 120; right only in base m 45 to 49: 5;
+#             right only in recall m 50 to 124: 75.
+#   clause 2: base m < 10: 10; recall m < 119: 119; only base 0; only recall m 10 to 118: 109.
+#   clause 3: base m 1 to 40: 40; recall m < 30 or m >= 40: 115; only base m 30 to 39: 10;
+#             only recall m 0 and m 41 to 124: 85.
+#   clause 4: base m < 40: 40; recall m < 76: 76; only base 0; only recall m 40 to 75: 36.
+#   final base 140 of 500, final recall 430 of 500 (the scenario), losses 15, wins 305.
+BASE_RIGHT = (lambda m: m < 50, lambda m: m < 10, lambda m: 1 <= m <= 40, lambda m: m < 40)
+RECALL_RIGHT = (lambda m: m < 45 or m >= 50, lambda m: m < 119, lambda m: m < 30 or m >= 40, lambda m: m < 76)
+
+# The twins of the canned probes: five probes for each of the clauses 1 to 3 of ROUND_SMALL, on the
+# first five notices of the final batch that the clause decides. For each clause, a letter for each
+# twin: R its right bin (alder), W the bin of its notice, N no answer. The notice of the first probe
+# of clause 3 (m 0) is wrong in final base, so that probe does not count even with its twin right.
+# By hand, the probes right: base 2, 0, 4; recall 5, 4, 3.
+TWINS = {"base": {1: "RRWWW", 2: "WWWWW", 3: "RRRRR"},
+         "recall": {1: "RRRRR", 2: "RRRRW", 3: "RRRNN"}}
+# The field, the value of the twin and the bin of the notice of the probes of each clause.
+PROBED = {1: ("contract", "services", "birch"), 2: ("country", "NOR", "cedar"), 3: ("value-eur", 75000, "maple")}
+
+# The canned rounds: the right bins of each batch of 150, the word count of each draft, whether the
+# round kept the earlier lessons, and by hand the words of the lessons that each round ended with.
+ROUND_RIGHT = (60, 95, 110, 120, 128, 135)
+ROUND_DRAFTS = ((310,), (520, 380), (900, 850, 820), (450,), (410, 395), (402,))
+ROUND_KEPT = (False, False, True, False, False, False)
+ROUND_LESSONS = (310, 380, 380, 450, 395, 402)
+
+# The numbers of the canned look, worked out by hand above.
+LOOK = {
+    "curve": [{"point": f"round {n}", "right": right, "notices": 150} for n, right in enumerate(ROUND_RIGHT, 1)]
+    + [{"point": "final recall", "right": 430, "notices": 500}],
+    "final": {"base": {"right": 140, "notices": 500}, "recall": {"right": 430, "notices": 500}},
+    "wins": 305,
+    "losses": 15,
+    "clauses": [
+        {"clause": 1, "notices": 125, "right": {"base": 50, "recall": 120},
+         "probes": {"base": {"right": 2, "probes": 5}, "recall": {"right": 5, "probes": 5}}},
+        {"clause": 2, "notices": 125, "right": {"base": 10, "recall": 119},
+         "probes": {"base": {"right": 0, "probes": 5}, "recall": {"right": 4, "probes": 5}}},
+        {"clause": 3, "notices": 125, "right": {"base": 40, "recall": 115},
+         "probes": {"base": {"right": 4, "probes": 5}, "recall": {"right": 3, "probes": 5}}},
+        {"clause": 4, "notices": 125, "right": {"base": 40, "recall": 76},
+         "probes": {"base": {"right": 0, "probes": 0}, "recall": {"right": 0, "probes": 0}}},
+    ],
+    "rounds": [{"round": n, "drafts": list(drafts), "lessons": lessons, "kept": kept}
+               for n, (drafts, lessons, kept) in enumerate(zip(ROUND_DRAFTS, ROUND_LESSONS, ROUND_KEPT), 1)],
+}
+
+
+def small_bin(fields):
+    """The right bin of a notice with fields under ROUND_SMALL, worked out by hand from its clauses."""
+    if fields["contract"] == "works":
+        return "birch"
+    if fields["country"] == "IRL":
+        return "cedar"
+    if fields["value-eur"] is None:
+        return "maple"
+    return "alder"
+
+
+# The clause of ROUND_SMALL that gives each bin, counted from 1.
+SMALL_CLAUSE = {"birch": 1, "cedar": 2, "maple": 3, "alder": 4}
+
+
+def other_bin(bin):
+    return BINS[(BINS.index(bin) + 1) % 4]
+
+
+def shaped(value, like):
+    """value with only the keys that like holds, at each level: the JSON file may hold more keys."""
+    if isinstance(like, dict) and isinstance(value, dict):
+        return {key: shaped(value.get(key), like[key]) for key in like}
+    if isinstance(like, list) and like and isinstance(like[0], dict) and isinstance(value, list):
+        return [shaped(v, like[0]) for v in value]
+    return value
+
+
+def ran(id, run, bin, no_answer_status="abandoned"):
+    """A result of a run in a pass file: a run with a bin is delivered, one with none gave no answer."""
+    return {"id": id, "run": run, "status": "delivered" if bin else no_answer_status, "bin": bin}
+
+
+class Reports(Script):
+    """The command report on canned pass files in the stores of a temp folder.
+
+    The data folder holds ROUND_SMALL as small.json, LARGE as large.json and round_notices() as
+    the notices file, unless a test writes other notices. policy.STORES points at
+    <temp>/.loom/policy. The stand-in for loom of class Script fails when it is called, and so
+    does the stand-in for the build of loom: the report reads files only.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.stores = self.data.parent / ".loom" / "policy"
+        self.use_notices(round_notices())
+        for name, clauses in (("small", ROUND_SMALL), ("large", LARGE)):
+            (self.data / f"{name}.json").write_text(json.dumps({"name": name, "clauses": clauses}))
+
+        def no_build(home):
+            raise AssertionError(f"the report built loom into {home}")
+
+        for name, value in (("STORES", self.stores), ("build", no_build)):
+            patch = mock.patch.object(policy, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def use_notices(self, notices):
+        self.all = notices
+        self.notices.write_text(json.dumps(notices))
+
+    def path(self, what, kind=None, n=None):
+        """The file of round n, or of the pass what (final or probes) of kind, of the policy small."""
+        if what == "round":
+            return self.stores / "small" / "rounds" / "passes" / f"round-{n}.json"
+        home = self.stores / "small" / ("rounds" if kind == "recall" else "base")
+        return home / "passes" / f"{what}-{kind}.json"
+
+    def write(self, path, record):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(record, indent=1))
+
+    def read(self, path):
+        return json.loads(path.read_text())
+
+    def edit(self, path, change):
+        """Apply change to the record of the file at path, and write it back."""
+        record = self.read(path)
+        change(record)
+        self.write(path, record)
+
+    def write_rounds(self):
+        revision = 0
+        for n in range(1, 7):
+            drafts, kept = ROUND_DRAFTS[n - 1], ROUND_KEPT[n - 1]
+            results = []
+            for p, notice in enumerate(self.all[150 * (n - 1):150 * n]):
+                right = small_bin(notice["fields"])
+                bin = right if p < ROUND_RIGHT[n - 1] else (None if p % 3 == 0 else other_bin(right))
+                result = ran(notice["id"], f"r-{n}{p:05x}", bin)
+                if bin:
+                    result["feedback"] = [f"f-{n}-{p}"]
+                results.append(result)
+            revision += len(drafts)
+            self.write(self.path("round", n=n), {
+                "policy": "small", "round": n, "slot": None if n == 1 else "recall=lessons-small",
+                "results": results, "distiller": f"r-d0000{n}", "drafts": list(drafts),
+                "revision": None if kept else revision,
+                "closed": "kept the earlier lessons" if kept else "approved"})
+
+    def write_final(self, kind, rules, no_answer=lambda m: m % 3 == 0):
+        """Write the file of the pass final <kind>: notice by notice, the rule of its clause at its place m."""
+        places = collections.Counter()
+        results = []
+        for j, notice in enumerate(self.all[900:]):
+            right = small_bin(notice["fields"])
+            m = places[right]
+            places[right] += 1
+            if rules[SMALL_CLAUSE[right] - 1](m):
+                bin = right
+            else:
+                bin = None if no_answer(m) else other_bin(right)
+            results.append(ran(notice["id"], f"r-{kind[0]}{j:05x}", bin, "delivered" if m % 2 else "abandoned"))
+        self.write(self.path("final", kind), {"policy": "small", "kind": kind,
+                                              "slot": "recall=lessons-small" if kind == "recall" else None,
+                                              "results": results})
+
+    def write_probes(self, kind, twins):
+        probes, results = [], []
+        final = self.all[900:]
+        for c, (field, value, bin) in PROBED.items():
+            decided = [n for n in final if small_bin(n["fields"]) == bin][:5]
+            for k, (notice, letter) in enumerate(zip(decided, twins[c])):
+                twin = f"{notice['id']}-{c:04d}{k:04d}"
+                probes.append({"notice": notice["id"], "twin": twin, "clause": c, "condition": 1, "field": field,
+                               "value": value, "bin": bin, "twin_bin": "alder"})
+                results.append(ran(twin, f"r-t{kind[0]}{c}{k:03d}", {"R": "alder", "W": bin, "N": None}[letter]))
+        self.write(self.path("probes", kind), {"policy": "small", "kind": kind,
+                                               "slot": "recall=lessons-small" if kind == "recall" else None,
+                                               "probes": probes, "results": results})
+
+    def look(self, base=BASE_RIGHT, recall=RECALL_RIGHT, base_no_answer=lambda m: m % 3 == 0):
+        """Write the six closed rounds, both final passes and both probe passes of a complete look."""
+        self.write_rounds()
+        self.write_final("base", base, base_no_answer)
+        self.write_final("recall", recall)
+        self.write_probes("base", TWINS["base"])
+        self.write_probes("recall", TWINS["recall"])
+
+    def report(self, *extra):
+        result = self.command("report", "small", *extra)
+        return result._replace(err=result.err.replace(str(self.data.parent), ""))
+
+    def reported(self, *extra):
+        """Run report small, which must pass. Return its output."""
+        result = self.report(*extra)
+        self.assertEqual(result.code, 0, f"report small failed:\n{result.err}\n{result.out}")
+        return result.out
+
+    def printed(self, out):
+        """The numbers of the printed report, in the form of the keys of the JSON file."""
+        numbers = {"curve": [], "final": {}, "wins": None, "losses": None, "clauses": [], "rounds": []}
+        for line in out.splitlines():
+            if match := CURVE_LINE.match(line):
+                self.assertEqual(int(match.group(1)), len(numbers["curve"]) + 1,
+                                 f"the curve points are not numbered 1 to 7 in:\n{out}")
+                numbers["curve"].append({"point": match.group(2), "right": int(match.group(3)),
+                                         "notices": int(match.group(4))})
+            elif match := FINAL_LINE.match(line):
+                self.assertNotIn(match.group(1), numbers["final"], f"two lines of final {match.group(1)}:\n{out}")
+                numbers["final"][match.group(1)] = {"right": int(match.group(2)), "notices": int(match.group(3))}
+            elif match := WINS_LINE.match(line):
+                self.assertIsNone(numbers[match.group(1)], f"two lines of {match.group(1)} in:\n{out}")
+                numbers[match.group(1)] = int(match.group(2))
+            elif match := CLAUSE_REPORT.match(line):
+                numbers["clauses"].append(self.clause_numbers(int(match.group(1)), match.group(2), line))
+            elif match := ROUND_REPORT.match(line):
+                numbers["rounds"].append(self.round_numbers(int(match.group(1)), match.group(2), line))
+        return numbers
+
+    def labelled(self, pattern, rest, line):
+        match = re.search(pattern, rest)
+        self.assertIsNotNone(match, f"no {pattern!r} in the line: {line}")
+        return [int(g) for g in match.groups()]
+
+    def clause_numbers(self, n, rest, line):
+        base_probes = self.labelled(r"\b(\d+) of (\d+) probes right in base\b", rest, line)
+        recall_probes = self.labelled(r"\b(\d+) of (\d+) probes right in recall\b", rest, line)
+        return {"clause": n, "notices": self.labelled(r"\b(\d+) notices\b", rest, line)[0],
+                "right": {"base": self.labelled(r"\b(\d+) right in final base\b", rest, line)[0],
+                          "recall": self.labelled(r"\b(\d+) right in final recall\b", rest, line)[0]},
+                "probes": {"base": {"right": base_probes[0], "probes": base_probes[1]},
+                           "recall": {"right": recall_probes[0], "probes": recall_probes[1]}}}
+
+    def round_numbers(self, n, rest, line):
+        drafts = re.search(r"\bdrafts (\d+(?:, \d+)*)\b", rest)
+        self.assertTrue(drafts or re.search(r"\bno drafts\b", rest), f"no drafts in the line: {line}")
+        return {"round": n, "drafts": [int(d) for d in drafts.group(1).split(", ")] if drafts else [],
+                "lessons": self.labelled(r"\blessons (\d+) words\b", rest, line)[0],
+                "kept": bool(re.search(r"\bkept the earlier lessons\b", rest))}
+
+    def clause_line(self, out, n):
+        found = [c for c in self.printed(out)["clauses"] if c["clause"] == n]
+        self.assertEqual(len(found), 1, f"not one line of clause {n} in:\n{out}")
+        return found[0]
+
+    def round_line(self, out, n):
+        found = [r for r in self.printed(out)["rounds"] if r["round"] == n]
+        self.assertEqual(len(found), 1, f"not one line of round {n} in:\n{out}")
+        return found[0]
+
+    def assert_refused(self, *patterns, absent=()):
+        """report small --json exits with an error that matches each pattern and no pattern of absent,
+        and writes no JSON file."""
+        out = self.data.parent / "refused.json"
+        result = self.report("--json", str(out))
+        self.assertNotEqual(result.code, 0, f"report took passes that are not complete:\n{result.out}")
+        for pattern in patterns:
+            self.assertRegex(result.err, pattern)
+        for pattern in absent:
+            self.assertNotRegex(result.err, pattern)
+        self.assertFalse(out.exists(), "a refused report wrote its JSON file")
+
+
+class TheReportPrintsTheNumbersOfAPolicy(Reports):
+    def test_the_curve_has_seven_points(self):
+        self.look()
+        curve = self.printed(self.reported())["curve"]
+        self.assertEqual(curve, LOOK["curve"])
+
+    def test_wins_and_losses_are_counted_on_the_final_batch(self):
+        self.look()
+        numbers = self.printed(self.reported())
+        self.assertEqual(numbers["final"], {"base": {"right": 140, "notices": 500},
+                                            "recall": {"right": 430, "notices": 500}})
+        self.assertEqual((numbers["wins"], numbers["losses"]), (305, 15))
+
+    def test_a_run_with_no_answer_is_no_match(self):
+        # Every run of final base gives no answer: none is right, so every right bin of final
+        # recall is a win, and no notice is a loss.
+        self.look(base=(lambda m: False,) * 4, base_no_answer=lambda m: True)
+        numbers = self.printed(self.reported())
+        self.assertEqual(numbers["final"]["base"], {"right": 0, "notices": 500})
+        self.assertEqual((numbers["wins"], numbers["losses"]), (430, 0))
+        self.assertEqual([c["right"]["base"] for c in numbers["clauses"]], [0, 0, 0, 0])
+
+    def test_the_numbers_go_to_a_file_on_request(self):
+        self.look()
+        with contextlib.chdir(self.data.parent):
+            out = self.reported("--json", "out.json")
+        file = self.data.parent / "out.json"
+        self.assertTrue(file.is_file(), "report small --json out.json wrote no out.json")
+        written = shaped(json.loads(file.read_text()), LOOK)
+        self.assertEqual(written, LOOK)
+        self.assertEqual(written, self.printed(out))
+
+    def test_the_report_states_no_pass_mark_and_no_verdict(self):
+        # Guard of the requirement "The report states no pass mark and no verdict".
+        self.look()
+        out = self.reported()
+        self.assertNotRegex(out, r"(?i)\b(pass mark|verdict|passed|failed|success|better|worse|improved?)\b")
+
+
+class TheReportHasALineForEachClauseAndForEachRound(Reports):
+    def test_each_round_has_its_own_line(self):
+        self.look()
+        out = self.reported()
+        self.assertEqual(self.round_line(out, 2), {"round": 2, "drafts": [520, 380], "lessons": 380, "kept": False})
+        self.assertEqual([r["round"] for r in self.printed(out)["rounds"]], [1, 2, 3, 4, 5, 6])
+
+    def test_a_round_that_kept_the_earlier_lessons_says_so(self):
+        # Round 3 had three drafts over the limit, so it ended with the 380 words of round 2.
+        self.look()
+        out = self.reported()
+        self.assertEqual(self.round_line(out, 3),
+                         {"round": 3, "drafts": [900, 850, 820], "lessons": 380, "kept": True})
+
+    def test_the_line_of_each_round_names_its_drafts_and_its_lessons(self):
+        self.look()
+        self.assertEqual(self.printed(self.reported())["rounds"], LOOK["rounds"])
+
+    def test_each_clause_has_its_own_line(self):
+        # 85 of the 125 notices of the final batch with no value get the value 75,000, so clause 3
+        # (value-eur missing) decides 40 of them and clause 4 (the default) 125 + 85 = 210. Of the
+        # 40, final base gets the places 0 to 5 right, 6, and final recall the places 0 to 36, 37.
+        def change(i, f):
+            if i >= 900 and i % 4 == 2 and (i - 900) // 4 >= 40:
+                f["value-eur"] = 75000
+
+        self.use_notices(with_fields(change))
+        self.look(base=(BASE_RIGHT[0], BASE_RIGHT[1], lambda m: m < 6, BASE_RIGHT[3]),
+                  recall=(RECALL_RIGHT[0], RECALL_RIGHT[1], lambda m: m < 37, RECALL_RIGHT[3]))
+        out = self.reported()
+        line = self.clause_line(out, 3)
+        self.assertEqual((line["notices"], line["right"]["base"], line["right"]["recall"]), (40, 6, 37))
+        self.assertEqual(self.clause_line(out, 4)["notices"], 210)
+
+    def test_each_clause_line_names_both_final_passes_and_both_kinds_of_probes(self):
+        # A probe counts as right only when its notice and its twin both got their right bins: the
+        # first probe of clause 3 has its twin right and its notice wrong in final base.
+        self.look()
+        self.assertEqual(self.printed(self.reported())["clauses"], LOOK["clauses"])
+
+
+class TheReportRefusesPassesThatAreNotComplete(Reports):
+    def test_a_report_needs_both_final_passes(self):
+        self.look()
+        self.edit(self.path("final", "base"), lambda r: r.update(results=r["results"][:480]))
+        self.assert_refused(r"\bfinal small base\b", r"\b20\b",
+                            absent=(r"\bfinal small recall\b", r"\bprobes small\b", r"\bround \d\b"))
+
+    def test_a_result_with_no_run_counts_as_missing(self):
+        # A run whose start failed has the run null: the pass still needs a run for that notice.
+        def no_run(record):
+            for r in record["results"][:7]:
+                r.update(run=None, status="not started", bin=None)
+
+        self.look()
+        self.edit(self.path("final", "recall"), no_run)
+        self.assert_refused(r"\bfinal small recall\b", r"\b7\b")
+
+    def test_a_final_pass_that_never_ran_is_named(self):
+        self.look()
+        self.path("final", "recall").unlink()
+        self.assert_refused(r"\bfinal small recall\b")
+
+    def test_a_round_that_is_not_closed_is_refused(self):
+        self.look()
+        self.edit(self.path("round", n=4), lambda r: r.update(closed=None))
+        self.assert_refused(r"(?i)\bround 4\b", absent=(r"\bfinal small\b", r"\bprobes small\b"))
+
+    def test_a_round_that_never_ran_is_refused(self):
+        self.look()
+        self.path("round", n=6).unlink()
+        self.assert_refused(r"(?i)\bround 6\b")
+
+    def test_the_twins_need_a_result_for_each_probe(self):
+        self.look()
+        self.edit(self.path("probes", "recall"), lambda r: r.update(results=r["results"][:12]))
+        self.assert_refused(r"\bprobes small recall\b", r"\b3\b", absent=(r"\bfinal small\b", r"\bprobes small base\b"))
+
+    def test_probes_that_never_ran_are_named(self):
+        self.look()
+        self.path("probes", "base").unlink()
+        self.assert_refused(r"\bprobes small base\b")
+
+    def test_the_error_names_each_part_that_is_missing(self):
+        self.look()
+        self.edit(self.path("round", n=4), lambda r: r.update(closed=None))
+        self.edit(self.path("final", "base"), lambda r: r.update(results=r["results"][:480]))
+        self.assert_refused(r"(?i)\bround 4\b", r"\bfinal small base\b", r"\b20\b")
 
 
 class TheStoresOfThePolicies(unittest.TestCase):
