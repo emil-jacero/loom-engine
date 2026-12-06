@@ -56,8 +56,8 @@ No task starts a model run. Task 5.2 downloads from TED and needs the owner's wo
 
 ## 10. The distiller run and the review by the size limit
 
-- [ ] 10.1 Add tests in `eval/test_policy.py` for every scenario of "The distiller run of a round states the size limit", of "The script answers the review gate by the size limit", of "A round keeps the earlier lessons when the third draft is over the limit" and of "A distiller run that gives no draft leaves the round open". The stand-in for `loom` gives canned drafts and a canned status. Verify: `python3 -m unittest test_policy` in `eval/` runs them.
-- [ ] 10.2 Write the reader of the draft `lessons.json` of a waiting run, the count of the words of its lesson texts, and the command `distill` by A8 and A11: it starts the recall run with the slot and the prompt, serves it, answers the gate for each draft, and writes the drafts, the revision and the closed mark to the file of the round. Verify: the tests of 10.1 pass.
+- [x] 10.1 Add tests in `eval/test_policy.py` for every scenario of "The distiller run of a round states the size limit", of "The script answers the review gate by the size limit", of "A round keeps the earlier lessons when the third draft is over the limit" and of "A distiller run that gives no draft leaves the round open". The stand-in for `loom` gives canned drafts and a canned status. Verify: `python3 -m unittest test_policy` in `eval/` runs them.
+- [x] 10.2 Write the reader of the draft `lessons.json` of a waiting run, the count of the words of its lesson texts, and the command `distill` by A8 and A11: it starts the recall run with the slot and the prompt, serves it, answers the gate for each draft, and writes the drafts, the revision and the closed mark to the file of the round. Verify: the tests of 10.1 pass.
 
 ## 11. The final passes and the probes
 

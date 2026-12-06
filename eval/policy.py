@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pick the notices of the policy test from TED, check the notices file and a policy, run a round, and correct it.
+"""Pick the notices of the policy test from TED, check the notices file and a policy, run a round, correct it, and distill its lessons.
 
 The notices come from the search API of TED, the EU's Tenders Electronic
 Daily (https://ted.europa.eu). The notices file, eval/policy/notices.json, is
@@ -20,6 +20,7 @@ estimated value is in a currency with no fixed rate in RATES.
     python3 eval/policy.py check <policy>   # show what eval/policy/<policy>.json does with the notices
     python3 eval/policy.py round <policy> <n>   # sort teaching batch n with the lessons so far, and print the score
     python3 eval/policy.py correct <policy> <n> # store the feedback records of round n
+    python3 eval/policy.py distill <policy> <n> # distill the lessons of round n, and close it
 
 The command freeze asks the search API of TED, with no key, for every notice
 of the window, one page at a time. It writes the notices file only when the
@@ -60,7 +61,7 @@ the newest revision of the lessons that counts. The command keeps the result
 of each run, with its run id, its status and the bin it gave, in
 passes/round-<n>.json of the store as soon as the run ends. A second call goes
 on: it runs only the notices with no result with a run. A run that ended is
-final, also with no answer. The file of a round is closed by a later step; a
+final, also with no answer. The command distill closes the file of a round; a
 round refuses to start while the round before it is not closed. It also
 refuses a round number outside 1 to 6 and a store with an unfinished run. It
 reads the store only through loom. It prints how many notices got the right
@@ -80,8 +81,28 @@ and a round that has not a result with a run for each notice of its batch,
 and it names how many notices have no run. It refuses the final batch: no
 run outside a teaching round gets a feedback record. It calls no model.
 
-Each run of a round is a real model call and costs money: run a round only
-with the owner's word. The key and ANTHROPIC_BASE_URL of the model calls come
+The command distill starts the distiller run of round n, once its records are
+stored: one run of the recall workflow in modules/recall on the workflow
+tender-sort, in the store of the rounds, with --slot recall=lessons-<policy>
+and a --prompt of one sentence that names the size limit of the lessons in
+words and nothing of the policy. The size limit comes from the texts of the
+clauses of eval/policy/large.json, for both policies. It serves the run, and
+at each draft it reads the draft lessons.json, the revision of
+lessons-<policy> that the step distill of the run made, and counts the words
+of the texts of its lessons. A count at or under the limit gets loom answer
+approve, and a count over it gets revise with a comment that names the count
+and the limit. The file of the round keeps the run as distiller, the count of
+each draft as drafts, and the revision of the approved draft as revision. An
+approve closes the round. A third draft over the limit gets revise too: the
+kernel then abandons the run with no new revision that counts, and the round
+is closed with the earlier lessons. A round with no correction gets no
+distiller run and is closed with no correction. A run that ends with no draft
+to answer leaves the round open, and the command exits with an error that
+names the run and its status; a later call starts a new run. It refuses a
+round that is not complete or whose records are not stored.
+
+Each run of a round and each distiller run is a real model call and costs
+money: run a round or distill only with the owner's word. The key and ANTHROPIC_BASE_URL of the model calls come
 from the environment of the script.
 """
 
@@ -125,11 +146,24 @@ BATCH = 150
 # The workflow of a run, the slot of the lessons and the name of the project artifact that a
 # round binds to it (design A7), the artifact of the bin, and the statuses of loom that a round reads.
 MODULE = "modules/tender"
+WORKFLOW = "tender-sort"
 SLOT = "recall"
 LESSONS = "lessons-{policy}"
 BIN_FILE = "bin.json"
 DELIVERED = "delivered"
 UNFINISHED = ("ready", "running")
+
+# The distiller run of a round: the recall workflow, its step that writes a draft, the most
+# drafts of a run (max_visits of distill), the statuses of loom that distill reads, and the
+# closed marks of a round.
+RECALL = "modules/recall"
+DRAFT_STEP = "distill"
+MAX_DRAFTS = 3
+WAITING = "waiting"
+ABANDONED = "abandoned"
+APPROVED = "approved"
+KEPT = "kept the earlier lessons"
+NO_CORRECTION = "no correction"
 
 # The feedback records of a round: what a correction names, and who gave the answer.
 ITEM = "bin"
@@ -981,9 +1015,216 @@ def store_records(name, n):
           f"{plural(no_answer, 'run')} with no answer and no record")
 
 
+def lesson_words(text):
+    """Return the words of the texts of all lessons of text, a draft lessons.json of the recall workflow.
+
+    A word is a run of characters with no white space. Only the text of each lesson counts: not
+    its other fields, and not the links or set_aside of the draft. Raise ValueError when text
+    is not a JSON object with a list of lessons that each hold a text.
+    """
+    try:
+        draft = json.loads(text)
+    except ValueError as e:
+        raise ValueError(f"the draft is not JSON: {e}") from None
+    lessons = draft.get("lessons") if isinstance(draft, dict) else None
+    if not isinstance(lessons, list):
+        raise ValueError("the draft is not a JSON object with a list of lessons")
+    count = 0
+    for n, lesson in enumerate(lessons, 1):
+        if not isinstance(lesson, dict) or not isinstance(lesson.get("text"), str):
+            raise ValueError(f"lesson {n} of the draft holds no text")
+        count += len(lesson["text"].split())
+    return count
+
+
+def run_drafts(home, artifact, run):
+    """Return the drafts of the distiller run, oldest first: (revision, words of the lesson texts) for each.
+
+    A draft is a revision of the project artifact that the step distill of run made: its maker
+    in loom artifact list is <run>/distill. An artifact with no revision gives none. Raise
+    ValueError when a draft cannot be read.
+    """
+    code, out = loom(home, ["artifact", "list", artifact], cwd=home)
+    if code:
+        return []
+    maker = f"{run}/{DRAFT_STEP}"
+    drafts = []
+    for line in out.splitlines()[1:]:
+        cells = line.split()
+        if len(cells) >= 3 and cells[0].isdigit() and cells[2] == maker:
+            revision = int(cells[0])
+            code, text = loom(home, ["artifact", "show", f"{artifact}@{revision}"], cwd=home)
+            if code:
+                raise ValueError(f"the draft {artifact}@{revision} of the distiller run {run} cannot be read: "
+                                 f"{text[:300]}")
+            try:
+                drafts.append((revision, lesson_words(text)))
+            except ValueError as e:
+                raise ValueError(f"the draft {artifact}@{revision} of the distiller run {run}: {e}") from None
+    return drafts
+
+
+def closing(status, drafts, limit):
+    """Return the closed mark of a round whose distiller run has status and drafts, or None when it stays open.
+
+    A delivered run closes the round as approved. A run that the kernel abandoned after a third
+    draft over the limit, and so after a third answer revise (design A8), closes it with the
+    earlier lessons. Any other end gave no draft that counts, and the round stays open.
+    """
+    if status == DELIVERED and drafts:
+        return APPROVED
+    if status == ABANDONED and len(drafts) == MAX_DRAFTS and drafts[-1][1] > limit:
+        return KEPT
+    return None
+
+
+def last_step(home, run):
+    """Return the line "last step ... ended as ..." of loom status <run>, or "" when loom names none."""
+    code, out = loom(home, ["status", run], cwd=home)
+    lines = [line.strip() for line in out.splitlines() if line.startswith("last step ")] if not code else []
+    return lines[-1] if lines else ""
+
+
 def distill(name, n):
-    """The command distill <policy> <n>: start the distiller run of round n and answer its gate by the size limit."""
-    raise NotImplementedError("distill: slice S10, task 10.2")
+    """The command distill <policy> <n>: start the distiller run of round n and answer its gate by the size limit.
+
+    It refuses a round number outside 1 to ROUNDS, a round that never ran, and a round whose
+    records are not stored: a round needs a result with a run for each notice of its batch, and
+    each result with a bin needs the key feedback. A closed round is left as it is. A round with
+    no correction gets no distiller run, and is closed with the mark no correction.
+
+    Otherwise it starts one run of the recall workflow on the workflow of the rounds, with the
+    slot of the lessons and a prompt of one sentence that names the size limit and nothing of
+    the policy (design A11), and serves it. At each draft it counts the words of the lesson
+    texts, and it answers approve at or under the limit, and revise with the count and the limit
+    over it. The file of the round keeps the run, the count of each draft, and after an approve
+    the revision of the approved draft. An approve closes the round as approved; a third draft
+    over the limit, which makes the kernel abandon the run, closes it with the earlier lessons
+    (design A8). A run that ends with no such draft leaves the round open and exits with an
+    error. A later call goes on with the run that the file names while it can still end with a
+    draft, and starts a new run otherwise.
+    """
+    check_name(name, "distill")
+    try:
+        number = int(n)
+    except (TypeError, ValueError):
+        number = None
+    if number is None or not 1 <= number <= ROUNDS:
+        sys.exit(f"policy.py distill: the round {n} is not a number from 1 to {ROUNDS}")
+    path = DATA / f"{name}.json"
+    if not path.is_file():
+        sys.exit(f"policy.py distill: no policy file {path}")
+    home = rounds_store(name)
+    kept_path = round_file(name, number)
+    try:
+        clauses = read_policy(path)
+        notices = batch(read_notices(NOTICES), number)
+        limit = size_limit([clause_text(c) for c in read_policy(DATA / f"{LARGE}.json")])
+        record = read_round(kept_path)
+    except ValueError as e:
+        sys.exit(f"policy.py distill: {e}")
+    if record is None:
+        sys.exit(f"policy.py distill: round {number} of the policy {name} never ran: run it first")
+    if record.get("closed"):
+        print(f"round {number}, policy {name}: closed already: {record['closed']}")
+        return
+    results = record.get("results") or []
+    by_id = {notice["id"]: notice for notice in notices}
+    if unknown := sorted({str(r.get("id")) for r in results if r.get("id") not in by_id}):
+        sys.exit(f"policy.py distill: the file of round {number} holds results for notices that are not in "
+                 f"batch {number}: {', '.join(unknown)}")
+    ran = {r["id"] for r in results if r.get("run")}
+    if missing := len([id for id in by_id if id not in ran]):
+        sys.exit(f"policy.py distill: round {number} of the policy {name} is not complete: "
+                 f"{plural(missing, 'notice')} of the batch have no run; run the round and correct it first")
+    if unstored := len([r for r in results if r.get("bin") is not None and "feedback" not in r]):
+        sys.exit(f"policy.py distill: the records of round {number} of the policy {name} are not stored: "
+                 f"{plural(unstored, 'run')} with an answer have no stored records; run correct {name} {number} "
+                 f"first")
+
+    kinds = [rec["kind"] for r in results for rec in run_records(r, by_id[r["id"]], clauses)]
+    corrections = kinds.count("correction")
+    if not corrections:
+        record.update(drafts=[], revision=None, closed=NO_CORRECTION)
+        write_round(kept_path, record)
+        print(f"round {number}, policy {name}: no correction, so no distiller run: the round is closed")
+        return
+
+    artifact = LESSONS.format(policy=name)
+    build(home)
+    run = record.get("distiller")
+    if run:
+        status = run_status(home, run)
+        try:
+            drafts = run_drafts(home, artifact, run)
+        except ValueError as e:
+            sys.exit(f"policy.py distill: {e}")
+        if status not in (*UNFINISHED, WAITING) and closing(status, drafts, limit) is None:
+            run = None
+    if not run:
+        try:
+            left = unfinished(home)
+        except ValueError as e:
+            sys.exit(f"policy.py distill: {e}")
+        if left:
+            sys.exit(f"policy.py distill: the store {home} has unfinished runs ({', '.join(left)}); "
+                     f"end them before a distiller run starts")
+        prompt = f"Keep the texts of all lessons together at or under {limit} words."
+        code, out = loom(home, ["start", RECALL, WORKFLOW, "--slot", f"{SLOT}={artifact}", "--prompt", prompt],
+                         cwd=REPO)
+        if code or not out.strip():
+            sys.exit(f"policy.py distill: loom start {RECALL} failed: {out[:300]}")
+        run = out.splitlines()[-1].strip()
+        record.update(distiller=run, drafts=[], revision=None)
+        write_round(kept_path, record)
+        print(f"round {number}, policy {name}: {plural(corrections, 'correction')}, distiller run {run}, "
+              f"size limit {limit} words, store {home}", flush=True)
+    else:
+        print(f"round {number}, policy {name}: goes on with the distiller run {run}, size limit {limit} words, "
+              f"store {home}", flush=True)
+
+    log = kept_path.with_name(f"round-{number}.distill.log")
+    while True:
+        status = run_status(home, run)
+        if status in UNFINISHED:
+            loom(home, ["serve", "--drain"], cwd=home, log=log)
+            status = run_status(home, run)
+        try:
+            drafts = run_drafts(home, artifact, run)
+        except ValueError as e:
+            sys.exit(f"policy.py distill: {e}")
+        record["drafts"] = [count for _, count in drafts]
+        write_round(kept_path, record)
+        if status != WAITING:
+            break
+        if not drafts:
+            sys.exit(f"policy.py distill: the distiller run {run} waits at its gate, and no draft of {artifact} "
+                     f"is made by it; round {number} stays open")
+        revision, count = drafts[-1]
+        if count <= limit:
+            args = ["answer", run, "approve"]
+        else:
+            args = ["answer", run, "revise", "--comment",
+                    f"The lesson texts hold {count} words together, over the size limit of {limit} words. "
+                    f"Shorten them to at most {limit} words."]
+        code, out = loom(home, args, cwd=home)
+        if code:
+            sys.exit(f"policy.py distill: loom answer {run} {args[2]} failed: {out[:300]}")
+        print(f"draft {len(drafts)}, {artifact}@{revision}: {count} words, {args[2]}", flush=True)
+
+    mark = closing(status, drafts, limit)
+    if mark is None:
+        end = last_step(home, run)
+        sys.exit(f"policy.py distill: the distiller run {run} ended as {status} with "
+                 f"{plural(len(drafts), 'draft')} and no draft to close the round"
+                 f"{f' ({end})' if end else ''}; round {number} stays open, and a later call starts a new run")
+    record.update(revision=drafts[-1][0] if mark == APPROVED else None, closed=mark)
+    write_round(kept_path, record)
+    if mark == APPROVED:
+        print(f"round {number}: closed, {artifact}@{drafts[-1][0]} approved with {drafts[-1][1]} words")
+    else:
+        print(f"round {number}: closed, {plural(MAX_DRAFTS, 'draft')} over the size limit, so the round kept "
+              f"the earlier lessons")
 
 
 def search(body):
@@ -1063,7 +1304,22 @@ def main():
                                                      f"model.")
     correct_parser.add_argument("policy", help="the name of the policy; its file is eval/policy/<policy>.json")
     correct_parser.add_argument("n", help=f"the number of the round, from 1 to {ROUNDS}")
-    distill_parser = commands.add_parser("distill", help="start the distiller run of a round and answer its gate")
+    distill_parser = commands.add_parser("distill", help="start the distiller run of a round and answer its gate",
+                                         description=f"Start one run of {RECALL} {WORKFLOW} in the store "
+                                                     f".loom/policy/<policy>/rounds, with --slot "
+                                                     f"{SLOT}={LESSONS.format(policy='<policy>')} and a --prompt "
+                                                     f"that names the size limit of the lessons in words, from "
+                                                     f"eval/policy/{LARGE}.json, and serve it. Answer each draft "
+                                                     f"approve when the words of its lesson texts are at or under "
+                                                     f"the limit, and revise with the count and the limit when "
+                                                     f"they are over it. Keep the count of each draft and the "
+                                                     f"revision of the approved draft in passes/round-<n>.json, "
+                                                     f"and close the round after an approve, after a third draft "
+                                                     f"over the limit with the earlier lessons, or with no "
+                                                     f"distiller run for a round with no correction. A run that "
+                                                     f"ends with no draft to answer leaves the round open. It "
+                                                     f"refuses a round whose records are not stored. The "
+                                                     f"distiller run is a real model call and costs money.")
     distill_parser.add_argument("policy", help="the name of the policy; its file is eval/policy/<policy>.json")
     distill_parser.add_argument("n", help=f"the number of the round, from 1 to {ROUNDS}")
     args = parser.parse_args()
