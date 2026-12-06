@@ -16,7 +16,7 @@ The command `round <policy> <n>` SHALL start and serve one run of the workflow `
 
 #### Scenario: A later round binds the lessons
 - **WHEN** a person runs `round small 2`, and round 1 is closed as approved
-- **THEN** each run starts with `--slot recall=lessons-small`
+- **THEN** each run starts with `--slot recall=lessons`
 
 #### Scenario: A round waits for the round before it
 - **WHEN** a person runs `round small 3`, and round 2 is not closed
@@ -28,7 +28,7 @@ The command `round <policy> <n>` SHALL start and serve one run of the workflow `
 
 ### Requirement: The lessons are bound only after an approved round
 
-A run of rounds 2 to 6, of `final <policy> recall` and of `probes <policy> recall` SHALL start with `--slot recall=lessons-<policy>` when an earlier round closed as approved, and with no slot when no round closed as approved. The kernel binds a name with no revision only to a revision that counts (spec `workflow-slots`), and a round closed with the earlier lessons or with no correction leaves none.
+A run of rounds 2 to 6, of `final <policy> recall` and of `probes <policy> recall` SHALL start with `--slot recall=lessons` when an earlier round closed as approved, and with no slot when no round closed as approved. The kernel binds a name with no revision only to a revision that counts (spec `workflow-slots`), and a round closed with the earlier lessons or with no correction leaves none.
 
 #### Scenario: A later round with no approved lessons runs with no slot
 - **WHEN** a person runs `round small 2`, and round 1 is closed with the earlier lessons or with no correction
@@ -100,14 +100,22 @@ The script SHALL write a feedback record only for a run of a teaching round. It 
 
 ### Requirement: The distiller run of a round states the size limit
 
-The command `distill <policy> <n>` SHALL start one run of the recall workflow on the workflow `tender-sort` in the store of the rounds, with `--slot recall=lessons-<policy>` and with a `--prompt` that states the size limit of the lessons in words. It SHALL refuse a round whose records are not stored. A round with no correction SHALL start no distiller run, and the round SHALL be closed with the note that it had no correction.
+The command `distill <policy> <n>` SHALL start one run of the recall workflow on the workflow `tender-sort` in the store of the rounds, with `--slot recall=lessons` and with a `--prompt` that states the size limit of the lessons in words. It SHALL refuse a round whose records are not stored. A round with no correction SHALL start no distiller run, and the round SHALL be closed with the note that it had no correction.
 #### Scenario: The start names the limit
 - **WHEN** a person runs `distill small 1`, the records of round 1 are stored, and the size limit is 400 words
-- **THEN** the script runs `loom start modules/recall tender-sort --slot recall=lessons-small --prompt "<text>"`, and the text names 400 words
+- **THEN** the script runs `loom start modules/recall tender-sort --slot recall=lessons --prompt "<text>"`, and the text names 400 words
 
 #### Scenario: A round with no correction needs no distiller run
 - **WHEN** every run of round 4 gave the right bin
 - **THEN** `distill small 4` starts no run, and the file of the round says that the round is closed with no correction
+
+### Requirement: The name of the lessons names no policy
+
+The project artifact of the lessons SHALL be named `lessons` in the store of each policy. No argument of a `loom start` of a round, of a pass or of a distiller run SHALL hold the name of the policy, so that neither the agent nor the distiller gets it.
+
+#### Scenario: The distiller run of the large policy gets no policy name
+- **WHEN** a person runs `distill large 1`, and the records of round 1 are stored
+- **THEN** the script starts the distiller run with `--slot recall=lessons`, and no argument of that `loom start` holds `large`
 
 ### Requirement: A distiller run that stopped goes on
 
@@ -144,3 +152,27 @@ When the distiller run ends before it reaches its gate, the command SHALL exit w
 #### Scenario: A run that ends as invalid leaves the round open
 - **WHEN** the distiller run ends with no draft
 - **THEN** the command exits with an error that names the run, and `round small 2` is refused because round 1 is not closed
+
+### Requirement: A draft that the script cannot count leaves the round open
+
+When a draft `lessons.json` of the distiller run is not JSON, holds no list of lessons, or holds a lesson with no text, the command `distill` SHALL exit with an error that names the fault, SHALL answer no gate, and the round SHALL stay open.
+
+#### Scenario: A draft with a lesson with no text is refused
+- **WHEN** the distiller run of round 1 waits at its gate, and lesson 2 of its draft holds no text
+- **THEN** the command exits with an error that names lesson 2, answers no gate, and round 1 stays open
+
+### Requirement: A round goes on after a failed start, and the records stop at a failed call
+
+In a round, a failed `loom start` SHALL print the id of the notice and `FAILED`, and the round SHALL go on with the next notice. The notice keeps no run, so a later call of the round starts it again. The command `correct` SHALL exit with an error that names the run when a `loom feedback import` fails. The command `distill` SHALL exit with an error when a `loom start` or a `loom answer` fails, and the round SHALL stay open.
+
+#### Scenario: A failed start leaves the notice for the next call
+- **WHEN** `loom start` fails for one notice of round 1, and a person runs `round small 1` again
+- **THEN** the first call prints `FAILED` with the id of that notice and starts the next notice, and the second call starts that notice again
+
+#### Scenario: A failed import stops the records
+- **WHEN** `loom feedback import` fails for a run of round 1
+- **THEN** `correct small 1` exits with an error that names that run
+
+#### Scenario: A failed answer leaves the round open
+- **WHEN** `loom answer` fails on the gate of the distiller run of round 1
+- **THEN** `distill small 1` exits with an error that names the run, and round 1 stays open

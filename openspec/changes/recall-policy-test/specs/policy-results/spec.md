@@ -16,7 +16,7 @@ The command `final <policy> base` SHALL start and serve one run for each notice 
 
 #### Scenario: The pass with lessons runs in the store of the rounds
 - **WHEN** a person runs `final small recall`, round 6 is closed, and round 4 closed as approved
-- **THEN** the script starts 500 runs with `--slot recall=lessons-small` in the store `.loom/policy/small/rounds`
+- **THEN** the script starts 500 runs with `--slot recall=lessons` in the store `.loom/policy/small/rounds`
 
 #### Scenario: The pass with lessons waits for the last round
 - **WHEN** a person runs `final small recall`, and round 6 is not closed
