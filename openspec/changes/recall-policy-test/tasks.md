@@ -4,10 +4,10 @@ No task starts a model run. Task 5.2 downloads from TED and needs the owner's wo
 
 ## 1. The module declares the tender workflow
 
-- [ ] 1.1 Add an integration test file in `cmd/loom` that starts the real module on a local Dagger engine and never serves it, as `cmd/loom/cve_workflow_integration_test.go` does, for every scenario of "The tender workflow declares one step, its bin and its slot". Verify: `go test -tags integration ./cmd/loom -run <Name>` runs the new tests.
-- [ ] 1.2 Create the module `modules/tender` with the layout of `modules/cve`, and add its scope to `dagger.toml` with the client for itself. Its function `workflow` returns the topology of A1: the name `tender-sort`, one agent step `sort`, the items of `bin.json` with the field `bin`, and the slot `recall`. The functions `answer(bin, reason)` and `sort` exist, and section 3 completes `sort`. Verify: the tests of 1.1 pass.
-- [ ] 1.3 Run `dagger generate -y` twice, and keep the generated code with the source. Verify: a further run changes nothing.
-- [ ] 1.4 Add the scope `tender` for `modules/tender/` to the table of `docs/commits.md`. Verify: the table holds the row.
+- [x] 1.1 Add an integration test file in `cmd/loom` that starts the real module on a local Dagger engine and never serves it, as `cmd/loom/cve_workflow_integration_test.go` does, for every scenario of "The tender workflow declares one step, its bin and its slot". Verify: `go test -tags integration ./cmd/loom -run <Name>` runs the new tests.
+- [x] 1.2 Create the module `modules/tender` with the layout of `modules/cve`, and add its scope to `dagger.toml` with the client for itself. Its function `workflow` returns the topology of A1: the name `tender-sort`, one agent step `sort`, the items of `bin.json` with the field `bin`, and the slot `recall`. The functions `answer(bin, reason)` and `sort` exist, and section 3 completes `sort`. Verify: the tests of 1.1 pass.
+- [x] 1.3 Run `dagger generate -y` twice, and keep the generated code with the source. Verify: a further run changes nothing.
+- [x] 1.4 Add the scope `tender` for `modules/tender/` to the table of `docs/commits.md`. Verify: the table holds the row.
 
 ## 2. The agent builds its prompt
 

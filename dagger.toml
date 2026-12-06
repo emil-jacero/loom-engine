@@ -41,6 +41,11 @@ is-module = true
 name = "cve"
 clients = ["./modules/cve"]
 
+[sdks.python.scopes."modules/tender"]
+is-module = true
+name = "tender"
+clients = ["./modules/tender"]
+
 [sdks.python.scopes."workflows/stub/modules/scope"]
 is-module = true
 name = "stub-scope"
