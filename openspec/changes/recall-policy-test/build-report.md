@@ -164,3 +164,65 @@ None: no red check, test lock, test command or check command failed.
 Project rules: `## Commit rules`, `## Release rules` and `## Text rules` of `AGENTS.md`.
 
 Check command: `sh scripts/check.sh`, run with the pinned OpenSpec first on the PATH, passed at every code commit.
+
+## Fix round
+
+Base: main
+
+The verify run of 2026-12-06 found 10 findings and no CRITICAL issue. The owner answered every question through the Plannotator Inbox, thread "recall-policy-test build": four at 12:21Z after an earlier verify run, and six at 13:33Z.
+
+### Findings and routes
+
+- Check command, as written: a base failure. The OpenSpec pin check fails when the `openspec` on the PATH is not the pinned copy. `scripts/check.sh` and `scripts/check-openspec.sh` are the same on `main`, and the failure comes from the PATH only. The check on a detached worktree of `main` did not run: the session refused a `git worktree add` outside its worktree. The owner answered Run it changed. This session started in the worktree, and the PATH hook still did not apply (`CLAUDE_ENV_FILE` was empty).
+- ADR 0019 and decision 6 of milestone 3: `modules/tender` keeps the old form. Owner: keep it, with the exception in `design.md`. Closed by the edit of `design.md`.
+- Past commit `109ce25`: its title is 72 characters, and the rule says under 72. Owner: keep it.
+- The skip rule `empty`: owner kept it, with one test. The spec asks for it now. Test first: a guard test.
+- `distill` goes on with its stored run: owner kept it. A new requirement and a guard test.
+- `final`, `probes` and a new distiller run refuse a store with an unfinished run: owner kept it. A new requirement and guard tests.
+- `probes` refuses a stale probes file: owner kept it. A new requirement and a guard test.
+- `freeze` retries a request to TED and refuses answers it cannot trust: owner kept both. Two new requirements and guard tests.
+- The added refusals of a policy file and of a notices file, and of results outside a batch: owner kept them. Two new requirements, longer requirement texts, and guard tests.
+- The slot of the lessons (design A7): a round closed with the earlier lessons or with no correction leaves no revision that counts, and the kernel then refuses every later start. Owner: change it now. A new requirement "The lessons are bound only after an approved round". Test first, then fixed.
+
+### Commits
+
+- `e9f6aaf` test(eval): cover the verify findings of the policy test. It carries the spec and design edits.
+- `8449304` fix(eval): bind the lessons only after an approved round.
+
+### Checks
+
+- Red check: five tests failed on the slot assertion before the code. Every other new test is a guard test, and each failed its break check on an assertion of its scenario.
+- Test lock against `e9f6aaf`: no test file changed.
+- Test command: passed.
+- Check command: passed, run as `PATH=$PWD/tools/openspec/node_modules/.bin:$PATH sh scripts/check.sh`.
+
+### Guard tests
+
+- `test_a_notice_with_no_text_is_skipped` guards "A notice with no text is skipped".
+- `TheFreezeTriesAFailedRequestToTedAgain` guards "A busy answer is tried again".
+- `TheFreezeRefusesAnswersOfTedThatItCannotTrust` guards "Pages with fewer ids than the count are refused".
+- `TheScriptRefusesAPolicyFileOfAnotherForm` guards "A policy whose name is not the name of its file is refused".
+- `EveryCommandRefusesAPolicyNameThatIsNoPlainName` guards "A policy name with a slash is refused".
+- `ADistillerRunThatStoppedGoesOn` guards "A stop during the review loses no run".
+- `APassRefusesAStoreWithAnUnfinishedRun` guards "A pass waits for a run that has not ended".
+- `TheProbesRefuseAProbesFileThatThePolicyNoLongerGives` guards "Probes of an older policy are refused".
+
+### Assumptions of the writers
+
+- The retry test replaces `urllib.request.urlopen` and `time.sleep` below `search(body)`, so nothing waits and nothing goes to the network.
+- The `loom` stand-in now refuses a tender start whose slot names an artifact with no revision that counts, as the kernel does.
+- "Closed as approved" is the mark `approved` in the file of a round. A missing round file counts as not approved.
+- An earlier round is any round before: rounds 1 to n-1 for round n, and rounds 1 to 6 for `final recall` and `probes recall`.
+
+### Leads
+
+- Code copied from `eval/cve.py` (`hash_key`, `plural`, `loom`), and `readable` in both the script and the module.
+- `eval/policy.py` holds 1,905 lines, with repeated checks of a round in `run_round`, `run_final` and `run_probes`.
+- The spec of policy-rounds says a third draft over the limit gives "no new revision". The abandoned run does add revisions, which do not count.
+- `UNFINISHED` leaves out `waiting`.
+- The milestone README links to the change folder, which the archive moves.
+
+### Answers
+
+- Answer: past | 109ce25b58ca931a97751a4a7af0a10a050b119c | keep | title of 72 characters, over the limit of the commit rules | 2026-12-06T13:51Z
+- Answer: base | a17f691b4c3a426fe35b386906e5c7d4e8b92c6b | changed | scripts/check.sh, the OpenSpec pin check fails when the openspec on the PATH is not the pinned copy, run as PATH=$PWD/tools/openspec/node_modules/.bin:$PATH sh scripts/check.sh | 2026-12-06T13:51Z
