@@ -1040,5 +1040,90 @@ class TheSizeLimitOfTheLessonsComesFromTheLargePolicy(Checked):
         self.assertGreater(with_ten, with_two)
 
 
+# The clauses of the two committed policies (spec policy-files, "The repo holds a small and a
+# large policy").
+SMALL_CLAUSES = 4
+LARGE_CLAUSES = 10
+# At least 4% of the 1,400 notices fit two or more clauses before the default clause whose
+# bins differ (design A10).
+OVERLAP_LEAST = 56
+
+
+class TheRepoHoldsASmallAndALargePolicy(Checked):
+    """check on the committed eval/policy/ folder: small.json, large.json and notices.json.
+
+    Unlike the other tests of check, these use the real data folder and change nothing in it.
+    The stand-ins for TED and for loom stay, so check can reach neither.
+    """
+
+    def setUp(self):
+        self.loom_calls = []
+
+        def loom(*args, **kwargs):
+            self.loom_calls.append(args)
+            raise AssertionError(f"the script called loom with {args}")
+
+        def no_web(body):
+            raise AssertionError(f"the script asked TED with {body}")
+
+        for name, value, create in (("loom", loom, True), ("search", no_web, False)):
+            patch = mock.patch.object(policy, name, value, create=create)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def checked(self, name):
+        """Run check <name> on the committed files, which must pass. Return its output.
+
+        Fail first when a file that check reads is missing: the policy, the large policy for
+        the size limit, and the notices."""
+        committed(self, f"{name}.json", "7.2")
+        committed(self, "large.json", "7.2")
+        committed(self, "notices.json", "5.2")
+        result = self.command("check", name)
+        self.assertEqual(result.code, 0, f"check {name} fails on the committed files:\n{result.err}\n{result.out}")
+        return result.out
+
+    def large(self):
+        """The clauses of the committed large policy, read by the reader of the script."""
+        path = committed(self, "large.json", "7.2")
+        try:
+            return policy.read_policy(path)
+        except ValueError as e:
+            self.fail(f"the script refuses the committed large policy: {e}")
+
+    def test_check_small_passes_on_the_committed_files_with_4_clauses(self):
+        out = self.checked("small")
+        self.assertEqual(len(self.clause_lines(out)), SMALL_CLAUSES, f"check small does not print 4 clauses:\n{out}")
+        self.assertEqual(self.loom_calls, [])
+
+    def test_check_large_passes_on_the_committed_files_with_10_clauses(self):
+        out = self.checked("large")
+        self.assertEqual(len(self.clause_lines(out)), LARGE_CLAUSES, f"check large does not print 10 clauses:\n{out}")
+        self.assertEqual(self.loom_calls, [])
+
+    def test_a_clause_of_the_large_policy_holds_two_conditions(self):
+        clauses = self.large()
+        sizes = [len(c["when"]) for c in clauses]
+        self.assertTrue(any(size >= 2 for size in sizes),
+                        f"no clause of the large policy holds two conditions: conditions per clause {sizes}")
+
+    def test_the_order_of_the_clauses_matters_in_the_large_policy(self):
+        # A notice counts when two or more clauses before the default clause fit it and those
+        # clauses do not all name the same bin: then the order of the clauses decides its bin.
+        # A clause fits a notice when the script's own deciding clause of [clause, default] is
+        # the clause, so the test uses the matching of the script and does not restate it.
+        clauses = self.large()
+        notices = policy.read_notices(committed(self, "notices.json", "5.2"))
+        default = clauses[-1]
+        overlapping = 0
+        for notice in notices:
+            bins = [c["bin"] for c in clauses[:-1] if policy.deciding([c, default], notice["fields"]) == 0]
+            if len(bins) >= 2 and len(set(bins)) >= 2:
+                overlapping += 1
+        self.assertGreaterEqual(overlapping, OVERLAP_LEAST,
+                                f"only {overlapping} of the {len(notices)} committed notices fit two or more "
+                                f"clauses of the large policy with different bins, fewer than {OVERLAP_LEAST}")
+
+
 if __name__ == "__main__":
     unittest.main()
