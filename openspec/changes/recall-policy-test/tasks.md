@@ -41,8 +41,8 @@ No task starts a model run. Task 5.2 downloads from TED and needs the owner's wo
 
 ## 7. The two policies
 
-- [ ] 7.1 Add tests in `eval/test_policy.py` that run `check` on the committed files, for every scenario of "The repo holds a small and a large policy". Verify: `python3 -m unittest test_policy` in `eval/` runs them.
-- [ ] 7.2 Write `eval/policy/small.json` with 4 clauses and `eval/policy/large.json` with 10 clauses, against the committed notices, until `check` passes for both and the large policy has a clause with two conditions and the overlap of A10. Verify: the tests of 7.1 pass.
+- [x] 7.1 Add tests in `eval/test_policy.py` that run `check` on the committed files, for every scenario of "The repo holds a small and a large policy". Verify: `python3 -m unittest test_policy` in `eval/` runs them.
+- [x] 7.2 Write `eval/policy/small.json` with 4 clauses and `eval/policy/large.json` with 10 clauses, against the committed notices, until `check` passes for both and the large policy has a clause with two conditions and the overlap of A10. Verify: the tests of 7.1 pass.
 
 ## 8. A round and its score
 

@@ -1,0 +1,42 @@
+{
+  "name": "small",
+  "clauses": [
+    {
+      "bin": "maple",
+      "when": [
+        {
+          "field": "framework",
+          "is": [
+            "fa-wo-rc"
+          ]
+        }
+      ]
+    },
+    {
+      "bin": "cedar",
+      "when": [
+        {
+          "field": "country",
+          "is": [
+            "IRL"
+          ]
+        }
+      ]
+    },
+    {
+      "bin": "birch",
+      "when": [
+        {
+          "field": "contract",
+          "is": [
+            "supplies"
+          ]
+        }
+      ]
+    },
+    {
+      "bin": "alder",
+      "when": []
+    }
+  ]
+}
