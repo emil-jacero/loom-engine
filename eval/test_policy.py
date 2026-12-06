@@ -3,7 +3,7 @@
 No test touches the web or starts loom. A stand-in takes the place of the request to
 TED (policy.search) and serves canned notices page by page. Another stand-in takes the
 place of the call of loom (policy.loom) and fails when it is called; the tests of the
-commands round, correct and distill use a stand-in that answers each call as loom does (class
+commands round, correct, distill, final and probes use a stand-in that answers each call as loom does (class
 Loom), loom feedback import, the recall workflow and loom answer included. Each test of a
 command points the data folder of the script and its notices file at a temp folder, and
 calls a command of the script as the command line does. The tests of the frozen files read
@@ -2324,6 +2324,463 @@ class ADistillerRunThatGivesNoDraftLeavesTheRoundOpen(Distills):
         self.assertNotEqual(second, first)
         self.assertEqual(self.answered(), [(second, "approve")])
         self.assertRegex(self.closed("small", 1), r"(?i)\bapproved\b")
+
+
+# The tests of the final passes and the probes (slice S11). They fix these forms for the code and
+# for slice S12 (report):
+#
+# - The commands are final <policy> <kind> and probes <policy> <kind>, where <kind> is base or
+#   recall. The store of the kind base is policy.STORES / <policy> / "base". The store of the kind
+#   recall is the store of the rounds, policy.STORES / <policy> / "rounds" (design A6). A run of
+#   the kind base starts with no --slot, and a run of the kind recall with
+#   --slot recall=lessons-<policy> (design A7). Each command builds loom into the store of its kind.
+# - The file of the final pass of a kind is <store of the kind>/passes/final-<kind>.json, in the
+#   form of the file of a round with no "round" and no "closed": "policy", "kind", "slot" (null or
+#   "recall=lessons-<policy>"), and "results", one object for each notice of the final batch that
+#   has a result, with "id", "run", "status" and "bin" as in a round. The pass keeps each result at
+#   once, and a second call runs only the notices with no result with a run. It is complete when it
+#   holds a result with a run for each of the 500 notices. It prints its score as a round does.
+# - final <policy> recall refuses while round 6 never ran or is not closed. final <policy> base
+#   waits for no round: the spec names the wait only for the pass with lessons, and the pass with
+#   no lessons runs in a store that no distiller reads.
+# - The file of the probes of a kind is <store of the kind>/passes/probes-<kind>.json: "policy",
+#   "kind", "slot", "probes", and "results", one object for each twin that has a result, in the
+#   form of a result of a round with the id of the twin as "id". Only the twins run in a probe
+#   pass. The bin of the notice of a probe is the bin of its result in the final pass of the kind.
+# - A probe in "probes" is one JSON object: "notice", the id of the notice of the final batch;
+#   "twin", the id of its twin; "clause", the number of the clause that decides the notice,
+#   counted from 1; "condition", the number of the condition of that clause that the twin breaks,
+#   counted from 1; "field", the field of that condition; "value", the value of that field in the
+#   twin; "bin", the right bin of the notice; "twin_bin", the right bin of the twin. The list is in
+#   the order of the clauses, then of their conditions, then of the notices file.
+# - The question of the run of a twin has the form of the question of a round: the id of the
+#   twin, and the title, the text and the fields of its notice with "value" in "field". The id of
+#   a twin is no id of the notices file and no id of another twin.
+# - probes prints one line "<right> of <probes> probes ... right": the probes that count as right,
+#   whose notice got its right bin in the final pass of the kind and whose twin got its right bin
+#   in the probe pass.
+
+PROBES_LINE = re.compile(r"\b(\d+) of (\d+) probes\b[^\n]*\bright\b")
+
+
+def distinct(notices):
+    """Give each notice a title and a text of its own, so that a twin shows whose copy it is."""
+    for i, n in enumerate(notices, 1):
+        n["title"] = f"{words(5)} lot {i}"
+        n["text"] = f"{words(35)} reference {i}"
+    return notices
+
+
+def with_fields(change):
+    """The notices of round_notices() with change(i, fields) applied to the fields of notice i, counted from 0."""
+    notices = round_notices()
+    for i, n in enumerate(notices):
+        change(i, n["fields"])
+    return notices
+
+
+class Finals(Rounds):
+    """The commands final and probes on the stores of the Loom stand-in (class Rounds).
+
+    The data folder holds ROUND_SMALL as small.json, LARGE as large.json and round_notices(), each
+    with a title and a text of its own, as the notices file, unless a test writes others.
+
+    Under ROUND_SMALL the final batch, the notices 901 to 1,400, starts with a notice of kind 0.
+    Clause 1 (contract works) decides the notices of kind 0, clause 2 (country IRL) those of kind 1
+    and clause 3 (value-eur missing) those of kind 2. The most common contract of the file other
+    than works is services (1,050 notices), the most common country other than IRL is NOR (1,050),
+    and the median value-eur is 75,000 (700 of the 1,050 values). Each twin is then services from
+    Norway with a value, whose right bin is alder, so each clause gets five probes: 15 in all.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.use_notices(round_notices())
+
+    def use_notices(self, notices):
+        self.all = distinct(notices)
+        self.notices.write_text(json.dumps(self.all))
+
+    def use_policy(self, name, clauses):
+        (self.data / f"{name}.json").write_text(json.dumps({"name": name, "clauses": clauses}))
+
+    def kind_store(self, name, kind):
+        return self.store(name) if kind == "recall" else self.stores / name / "base"
+
+    def final(self, name, kind):
+        return self.command("final", name, kind)
+
+    def finished(self, name, kind):
+        """Run the final pass of kind for the policy name, which must pass. Return its output."""
+        result = self.final(name, kind)
+        self.assertEqual(result.code, 0, f"final {name} {kind} failed:\n{result.err}\n{result.out}")
+        return result.out
+
+    def probes(self, name, kind):
+        return self.command("probes", name, kind)
+
+    def probed(self, name, kind):
+        """Run the probes of kind for the policy name, which must pass. Return its output."""
+        result = self.probes(name, kind)
+        self.assertEqual(result.code, 0, f"probes {name} {kind} failed:\n{result.err}\n{result.out}")
+        return result.out
+
+    def pass_file(self, name, kind, what):
+        """The file of the pass what, final or probes, of kind for the policy name."""
+        path = self.kind_store(name, kind) / "passes" / f"{what}-{kind}.json"
+        self.assertTrue(path.is_file(), f"no file of the pass {what} {kind} at {path}")
+        return json.loads(path.read_text())
+
+    def with_run(self, name, kind, what):
+        """The ids of the results with a run in the file of the pass what of kind."""
+        return [r["id"] for r in self.pass_file(name, kind, what)["results"] if r.get("run")]
+
+    def built(self, name, kind="base"):
+        """Run the final pass of kind, then the probes of kind, which must pass. For recall, run and
+        close the six rounds first. Return the probes of the file, the questions of the twins by
+        their id, and the output of probes. self.loom.starts then holds the starts of probes only."""
+        if kind == "recall":
+            self.closed_rounds(name, 6)
+        self.finished(name, kind)
+        self.loom.starts.clear()
+        out = self.probed(name, kind)
+        twins = {}
+        for s in self.loom.starts:
+            question = json.loads(s["question"])
+            twins[question["id"]] = question
+        return self.pass_file(name, kind, "probes")["probes"], twins, out
+
+    def notice(self, id):
+        found = [n for n in self.all if n["id"] == id]
+        self.assertEqual(len(found), 1, f"the notices file holds {len(found)} notices with the id {id}")
+        return found[0]
+
+    def assert_one_field_differs(self, probe, twin):
+        """twin is a copy of the notice of probe with only the field of probe changed, to its value."""
+        own = self.notice(probe["notice"])
+        field = probe["field"]
+        self.assertEqual(set(twin), {"id", "title", "text", "fields"})
+        self.assertNotIn(twin["id"], {n["id"] for n in self.all}, "a twin has the id of a notice of the file")
+        self.assertEqual(twin["title"], own["title"])
+        self.assertEqual(twin["text"], own["text"])
+        self.assertEqual(set(twin["fields"]), set(own["fields"]))
+        self.assertEqual({k: v for k, v in twin["fields"].items() if k != field},
+                         {k: v for k, v in own["fields"].items() if k != field},
+                         f"the twin {twin['id']} differs from {own['id']} in more than {field}")
+        self.assertNotEqual(twin["fields"][field], own["fields"][field])
+        self.assertEqual(twin["fields"][field], probe["value"])
+
+    def probe_score(self, out, count):
+        """The right probes of the line "<right> of <count> probes ... right" in out."""
+        found = {int(right) for right, total in PROBES_LINE.findall(out) if int(total) == count}
+        self.assertEqual(len(found), 1, f"not one count of right probes of {count} in:\n{out}")
+        return found.pop()
+
+
+class TheFinalBatchRunsOnceWithNoLessonsAndOnceWithTheLastLessons(Finals):
+    def test_the_pass_with_no_lessons_runs_in_a_store_of_its_own(self):
+        # No round ran: the pass with no lessons waits for no round.
+        self.finished("small", "base")
+        base = self.kind_store("small", "base")
+        self.assertEqual(len(self.loom.starts), FINAL)
+        for s in self.loom.starts:
+            self.assertEqual(s["workflow"], "modules/tender")
+            self.assertEqual(s["home"], base)
+            self.assertEqual(s["slots"], [], f"a run of the pass with no lessons starts with a slot: {s['args']}")
+        self.assertEqual(self.started_ids(), self.ids(901, 1400))
+        self.assertIn(base, [pathlib.Path(b) for b in self.builds])
+        runs = {json.loads(s["question"])["id"]: s["run"] for s in self.loom.starts}
+        kept = self.pass_file("small", "base", "final")
+        self.assertEqual({r["id"]: r["run"] for r in kept["results"]}, runs)
+        self.assertIsNone(kept.get("slot"))
+
+    def test_the_pass_with_lessons_runs_in_the_store_of_the_rounds(self):
+        self.closed_rounds("small", 6)
+        self.finished("small", "recall")
+        self.assertEqual(len(self.loom.starts), FINAL)
+        for s in self.loom.starts:
+            self.assertEqual(s["workflow"], "modules/tender")
+            self.assertEqual(s["home"], self.store("small"))
+            self.assertEqual(s["slots"], ["recall=lessons-small"], f"a run of the pass with lessons starts with "
+                                                                   f"{s['args']}")
+        self.assertEqual(self.started_ids(), self.ids(901, 1400))
+        runs = {json.loads(s["question"])["id"]: s["run"] for s in self.loom.starts}
+        kept = self.pass_file("small", "recall", "final")
+        self.assertEqual({r["id"]: r["run"] for r in kept["results"]}, runs)
+        self.assertEqual(kept.get("slot"), "recall=lessons-small")
+
+    def test_the_pass_with_lessons_waits_for_the_last_round(self):
+        self.closed_rounds("small", 5)
+        self.ran("small", 6)
+        self.loom.starts.clear()
+        self.assert_refused(self.final("small", "recall"), r"(?i)\bround\s*6\b")
+
+    def test_the_pass_with_lessons_waits_for_a_round_6_that_never_ran(self):
+        self.closed_rounds("small", 5)
+        self.assert_refused(self.final("small", "recall"), r"(?i)\bround\s*6\b")
+
+    def test_a_pass_that_stopped_goes_on(self):
+        self.loom.stop_at = self.loom.count + 200
+        with self.assertRaises(KeyboardInterrupt):
+            self.final("small", "base")
+        # Precondition of the requirement: the file of the pass holds results for 200 notices.
+        self.assertEqual(self.with_run("small", "base", "final"), self.ids(901, 1100))
+        self.loom.starts.clear()
+        out = self.finished("small", "base")
+        self.assertEqual(self.started_ids(), self.ids(1101, 1400))
+        self.assertEqual(sorted(self.with_run("small", "base", "final")), self.ids(901, 1400))
+        self.assertEqual(self.score(out)[1], FINAL)
+        self.loom.starts.clear()
+        self.finished("small", "base")
+        self.assertEqual(self.loom.starts, [], "a complete pass started runs again")
+
+    def test_each_pass_prints_its_score_as_a_round_does(self):
+        # 300 right bins, 198 wrong bins and 2 runs with no answer.
+        def answer(question, n):
+            right = right_bin(notice_id(question))
+            if n < 300:
+                return "delivered", bin_json(right)
+            if n < 498:
+                return "delivered", bin_json(BINS[(BINS.index(right) + 1) % 4])
+            return "abandoned", None
+
+        self.loom.answer = answer
+        out = self.finished("small", "base")
+        self.assertEqual(self.score(out), (300, FINAL, 2))
+
+
+class AProbeIsAPairOfNoticesThatDifferInOneField(Finals):
+    def test_only_one_field_of_the_twin_differs(self):
+        probes, twins, _ = self.built("small")
+        of_contract = [p for p in probes if p["field"] == "contract"]
+        self.assertEqual(len(of_contract), 5)
+        for p in of_contract:
+            self.assertEqual(self.notice(p["notice"])["fields"]["contract"], "works")
+            self.assertIn(p["twin"], twins, f"the twin {p['twin']} did not run")
+            self.assert_one_field_differs(p, twins[p["twin"]])
+
+    def test_each_twin_differs_from_its_notice_in_the_field_of_its_probe(self):
+        probes, twins, _ = self.built("small")
+        self.assertEqual(len(probes), 15)
+        for p in probes:
+            self.assert_one_field_differs(p, twins[p["twin"]])
+        self.assertEqual(len({p["twin"] for p in probes}), len(probes), "two probes have the same twin id")
+
+    def test_each_condition_gets_five_probes_in_the_order_of_the_file_and_the_default_clause_none(self):
+        probes, _, _ = self.built("small")
+        expected = [(clause, 1, field, self.all[i]["id"])
+                    for clause, field, first in ((1, "contract", 900), (2, "country", 901), (3, "value-eur", 902))
+                    for i in range(first, first + 20, 4)]
+        self.assertEqual([(p["clause"], p["condition"], p["field"], p["notice"]) for p in probes], expected)
+
+    def test_a_probe_names_its_clause_its_condition_its_value_and_both_right_bins(self):
+        probes, _, _ = self.built("small")
+        first = {p["clause"]: {k: v for k, v in p.items() if k != "twin"} for p in reversed(probes)}
+        self.assertEqual(first, {
+            1: {"notice": self.all[900]["id"], "clause": 1, "condition": 1, "field": "contract",
+                "value": "services", "bin": "birch", "twin_bin": "alder"},
+            2: {"notice": self.all[901]["id"], "clause": 2, "condition": 1, "field": "country",
+                "value": "NOR", "bin": "cedar", "twin_bin": "alder"},
+            3: {"notice": self.all[902]["id"], "clause": 3, "condition": 1, "field": "value-eur",
+                "value": 75000, "bin": "maple", "twin_bin": "alder"},
+        })
+
+    def test_a_twin_with_the_same_right_bin_makes_no_probe(self):
+        # Works and Ireland both go to birch. Notice 901 of the file, the first of the final batch,
+        # is works from Ireland: clause 1 decides it, and its twin, services from Ireland, gets
+        # birch from clause 2. So clause 1 tries the next notices that it decides, the notices
+        # 905, 909, 913, 917 and 921 of the file (kind 0), whose twins are services from Norway
+        # with a value: alder.
+        self.use_policy("small", [
+            clause("birch", is_("contract", "works")),
+            clause("birch", is_("country", "IRL")),
+            clause("maple", missing("value-eur")),
+            clause("alder"),
+        ])
+
+        def change(i, f):
+            if i == 900:
+                f["country"] = "IRL"
+
+        self.use_notices(with_fields(change))
+        probes, _, _ = self.built("small")
+        first = self.all[900]["id"]
+        self.assertEqual([p["notice"] for p in probes if p["clause"] == 1],
+                         [self.all[i]["id"] for i in range(904, 924, 4)])
+        self.assertNotIn(first, [p["notice"] for p in probes])
+
+    def test_a_notice_that_an_earlier_clause_decides_is_no_probe_of_a_later_clause(self):
+        # Under ROUND_SMALL, notice 901 of the file, the first of the final batch, is works from
+        # Ireland: clause 2 (country IRL) fits it, but clause 1 (works) decides it. Its copy from
+        # Norway would go to birch, not cedar, so only the rule "decides" leaves it out of clause 2.
+        def change(i, f):
+            if i == 900:
+                f["country"] = "IRL"
+
+        self.use_notices(with_fields(change))
+        probes, _, _ = self.built("small")
+        self.assertEqual([p["notice"] for p in probes if p["clause"] == 2],
+                         [self.all[i]["id"] for i in range(901, 921, 4)])
+        self.assertEqual([p["notice"] for p in probes if p["clause"] == 1],
+                         [self.all[i]["id"] for i in range(900, 920, 4)])
+
+    def test_the_same_policy_gives_the_same_probes(self):
+        # The probes of a policy are built twice: once for the twins with no lessons, once for the
+        # twins with the last lessons.
+        base, base_twins, _ = self.built("small", "base")
+        recall, recall_twins, _ = self.built("small", "recall")
+        self.assertEqual(len(base), 15)
+        self.assertEqual(recall, base)
+        self.assertEqual(recall_twins, base_twins)
+
+
+class TheTwinGetsAValueThatBreaksTheCondition(Finals):
+    def contracts(self, order):
+        """Give notice i the contract order[i % 14]."""
+        def change(i, f):
+            f["contract"] = order[i % 14]
+        self.use_notices(with_fields(change))
+
+    def test_the_twin_of_a_contract_takes_the_most_common_other_contract(self):
+        # 700 services, 400 works and 300 supplies.
+        self.contracts(["services"] * 7 + ["works"] * 4 + ["supplies"] * 3)
+        counts = collections.Counter(n["fields"]["contract"] for n in self.all)
+        self.assertEqual(counts.most_common(1)[0][0], "services", "precondition: services is the most common")
+        self.use_policy("small", [clause("birch", is_("contract", "works")), clause("alder")])
+        probes, twins, _ = self.built("small")
+        self.assertEqual(len(probes), 5)
+        for p in probes:
+            self.assertEqual(p["value"], "services")
+            self.assertEqual(twins[p["twin"]]["fields"]["contract"], "services")
+
+    def test_the_twin_takes_the_most_common_value_that_is_not_in_the_list(self):
+        # 700 works, 400 supplies and 300 services: works is the most common, and in the list.
+        self.contracts(["works"] * 7 + ["supplies"] * 4 + ["services"] * 3)
+        self.use_policy("small", [clause("birch", is_("contract", "works")), clause("alder")])
+        probes, twins, _ = self.built("small")
+        self.assertEqual(len(probes), 5)
+        for p in probes:
+            self.assertEqual(p["value"], "supplies")
+            self.assertEqual(twins[p["twin"]]["fields"]["contract"], "supplies")
+
+    def test_the_twin_of_a_missing_value_takes_the_median(self):
+        # Every seventh notice has no value: 200. Of the 1,200 values, two are 400,000, then
+        # 100,000 and 9,000,000 take turns: 599 each. The median is 400,000; the mean is about
+        # 4,500,000, and 400,000 is the least common value.
+        values = itertools.chain([400000, 400000], itertools.cycle([100000, 9000000]))
+
+        def change(i, f):
+            f["value-eur"] = None if i % 7 == 0 else next(values)
+
+        self.use_notices(with_fields(change))
+        known = sorted(n["fields"]["value-eur"] for n in self.all if n["fields"]["value-eur"] is not None)
+        self.assertEqual((len(known), known[599], known[600]), (1200, 400000, 400000), "precondition of the data")
+        self.use_policy("small", [clause("maple", missing("value-eur")), clause("alder")])
+        probes, twins, _ = self.built("small")
+        self.assertEqual(len(probes), 5)
+        for p in probes:
+            self.assertIsNone(self.notice(p["notice"])["fields"]["value-eur"])
+            self.assertEqual(p["value"], 400000)
+            self.assertEqual(twins[p["twin"]]["fields"]["value-eur"], 400000)
+            self.assertEqual(p["twin_bin"], "alder")
+
+    def test_the_twin_of_a_notice_over_a_value_is_under_it(self):
+        # LARGE on LARGE_NOTICES with the works from France at 8,000,000 last, so that the final
+        # batch holds them. Clause 1, works over 5,000,000, decides them with the bin birch. The
+        # twin at 2,500,000 fits no clause but the default one: alder.
+        self.use_notices(notices_of(*LARGE_NOTICES[1:], LARGE_NOTICES[0]))
+        probes, twins, _ = self.built("large")
+        of_value = [p for p in probes if p["clause"] == 1 and p["field"] == "value-eur"]
+        self.assertEqual(len(of_value), 5)
+        for p in of_value:
+            self.assertEqual(self.notice(p["notice"])["fields"]["value-eur"], 8000000)
+            self.assertEqual(p["condition"], 2)
+            self.assertEqual(p["value"], 2500000)
+            self.assert_one_field_differs(p, twins[p["twin"]])
+            self.assertEqual(p["bin"], "birch")
+            self.assertNotEqual(p["twin_bin"], "birch")
+            self.assertEqual(p["twin_bin"], "alder")
+        # Each condition of clause 1 gets its own probes.
+        self.assertEqual(collections.Counter(p["condition"] for p in probes if p["clause"] == 1), {1: 5, 2: 5})
+
+    def test_the_twin_of_a_notice_under_a_value_is_over_it(self):
+        # Clause 1 decides the notices of kinds 1 and 3, at 75,000. Their twins at 200,000 get alder.
+        self.use_policy("small", [
+            clause("cedar", under("value-eur", 100000)),
+            clause("maple", missing("value-eur")),
+            clause("alder"),
+        ])
+        probes, twins, _ = self.built("small")
+        of_under = [p for p in probes if p["clause"] == 1]
+        self.assertEqual([p["notice"] for p in of_under], [self.all[i]["id"] for i in range(901, 911, 2)])
+        for p in of_under:
+            self.assertEqual(p["value"], 200000)
+            self.assertEqual(twins[p["twin"]]["fields"]["value-eur"], 200000)
+            self.assertEqual(p["twin_bin"], "alder")
+
+
+class TheTwinsRunWithNoLessonsAndWithTheLastLessons(Finals):
+    def assert_twins_ran(self, probes, home, slots):
+        """Each twin of probes ran once, in home with slots, and no notice of the file ran."""
+        self.assertEqual(len(self.loom.starts), len(probes))
+        for s in self.loom.starts:
+            self.assertEqual(s["workflow"], "modules/tender")
+            self.assertEqual(s["home"], home)
+            self.assertEqual(s["slots"], slots, f"a twin starts with {s['args']}")
+        started = self.started_ids()
+        self.assertEqual(sorted(started), sorted(p["twin"] for p in probes))
+        self.assertFalse(set(started) & {n["id"] for n in self.all}, "a probe pass ran a notice of the file")
+
+    def test_the_twins_with_no_lessons_run_in_the_store_of_the_final_pass_with_no_lessons(self):
+        probes, _, _ = self.built("small", "base")
+        self.assertEqual(len(probes), 15)
+        self.assert_twins_ran(probes, self.kind_store("small", "base"), [])
+        runs = {json.loads(s["question"])["id"]: s["run"] for s in self.loom.starts}
+        kept = self.pass_file("small", "base", "probes")["results"]
+        self.assertEqual({r["id"]: r["run"] for r in kept}, runs)
+
+    def test_the_twins_with_lessons_run_in_the_store_of_the_rounds(self):
+        probes, _, _ = self.built("small", "recall")
+        self.assertEqual(len(probes), 15)
+        self.assert_twins_ran(probes, self.store("small"), ["recall=lessons-small"])
+        runs = {json.loads(s["question"])["id"]: s["run"] for s in self.loom.starts}
+        kept = self.pass_file("small", "recall", "probes")["results"]
+        self.assertEqual({r["id"]: r["run"] for r in kept}, runs)
+
+    def test_the_twins_with_lessons_wait_for_the_final_pass(self):
+        self.closed_rounds("small", 6)
+        self.loom.stop_at = self.loom.count + 300
+        with self.assertRaises(KeyboardInterrupt):
+            self.final("small", "recall")
+        # Precondition of the scenario: the pass final small recall holds 300 results.
+        self.assertEqual(len(self.with_run("small", "recall", "final")), 300)
+        self.loom.starts.clear()
+        self.assert_refused(self.probes("small", "recall"), r"(?i)\bfinal\b.*\brecall\b")
+
+    def test_the_twins_with_no_lessons_wait_for_the_final_pass_with_no_lessons(self):
+        self.assert_refused(self.probes("small", "base"), r"(?i)\bfinal\b.*\bbase\b")
+
+    def test_the_twins_with_lessons_do_not_take_the_final_pass_with_no_lessons(self):
+        self.finished("small", "base")
+        self.closed_rounds("small", 6)
+        self.assert_refused(self.probes("small", "recall"), r"(?i)\bfinal\b.*\brecall\b")
+
+    def test_a_probe_needs_both_bins_right(self):
+        # The final pass gets every bin right but that of notice 902 of the file, the first probe of
+        # clause 2. In the probe pass the twins of clause 1 (value 2,000,000) get birch, the bin of
+        # their notice, and the other twins alder, their right bin. Right: clause 1 none of 5,
+        # clause 2 four of 5, clause 3 five of 5: 9 of 15.
+        wrong = self.all[901]["id"]
+        self.loom.answer = lambda question, n: (
+            "delivered", bin_json("maple" if notice_id(question) == wrong else right_bin(notice_id(question))))
+        self.finished("small", "base")
+        self.loom.answer = lambda question, n: (
+            "delivered", bin_json("birch" if json.loads(question)["fields"]["value-eur"] == 2000000 else "alder"))
+        self.loom.starts.clear()
+        out = self.probed("small", "base")
+        probes = self.pass_file("small", "base", "probes")["probes"]
+        self.assertEqual(len(probes), 15, "precondition: five probes for each of the clauses 1 to 3")
+        self.assertEqual(self.probe_score(out, 15), 9)
 
 
 class TheStoresOfThePolicies(unittest.TestCase):

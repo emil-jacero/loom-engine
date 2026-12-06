@@ -1227,6 +1227,22 @@ def distill(name, n):
               f"the earlier lessons")
 
 
+def run_final(name, kind):
+    """The command final <policy> <kind>: sort the final batch with no lessons (base) or with the last lessons (recall).
+
+    A stub of slice S11: task 11.2 writes it.
+    """
+    raise NotImplementedError("policy.py final: slice S11, task 11.2")
+
+
+def run_probes(name, kind):
+    """The command probes <policy> <kind>: build the probes of the policy and sort their twins in the store of kind.
+
+    A stub of slice S11: task 11.3 writes it.
+    """
+    raise NotImplementedError("policy.py probes: slice S11, task 11.3")
+
+
 def search(body):
     """The request to the search API of TED: post body, a dict, and return the answer as a dict.
 
@@ -1322,6 +1338,13 @@ def main():
                                                      f"distiller run is a real model call and costs money.")
     distill_parser.add_argument("policy", help="the name of the policy; its file is eval/policy/<policy>.json")
     distill_parser.add_argument("n", help=f"the number of the round, from 1 to {ROUNDS}")
+    # Stubs of slice S11: tasks 11.2 and 11.3 write the commands and their descriptions.
+    final_parser = commands.add_parser("final", help="sort the final batch with no lessons or with the last lessons")
+    final_parser.add_argument("policy", help="the name of the policy; its file is eval/policy/<policy>.json")
+    final_parser.add_argument("kind", help="base for no lessons, recall for the last lessons")
+    probes_parser = commands.add_parser("probes", help="sort the twins of the probes with no lessons or with the last lessons")
+    probes_parser.add_argument("policy", help="the name of the policy; its file is eval/policy/<policy>.json")
+    probes_parser.add_argument("kind", help="base for no lessons, recall for the last lessons")
     args = parser.parse_args()
     if args.command == "freeze":
         freeze()
@@ -1333,6 +1356,10 @@ def main():
         store_records(args.policy, args.n)
     elif args.command == "distill":
         distill(args.policy, args.n)
+    elif args.command == "final":
+        run_final(args.policy, args.kind)
+    elif args.command == "probes":
+        run_probes(args.policy, args.kind)
 
 
 if __name__ == "__main__":
