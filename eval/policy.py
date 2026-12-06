@@ -591,6 +591,31 @@ def check(name):
         sys.exit("\n".join(f"policy.py check: the policy {name} fails the check: {e}" for e in errors))
 
 
+# Compile-only stubs of slice S8 (task 8.1). Task 8.2 replaces each of them.
+# STORES: the folder of the stores of the policies, REPO/.loom/policy (design A6).
+STORES = None
+
+
+def batch(notices, n):
+    """Compile-only stub: return the notices of batch n, an int 1 to 6 or the text final."""
+    raise NotImplementedError("batch is a stub of task 8.1")
+
+
+def build(home):
+    """Compile-only stub: build loom into the store folder home."""
+    raise NotImplementedError("build is a stub of task 8.1")
+
+
+def loom(home, args, cwd=None, log=None):
+    """Compile-only stub: run the loom binary of home on the store in home. Return (exit code, output)."""
+    raise NotImplementedError("loom is a stub of task 8.1")
+
+
+def run_round(name, n):
+    """Compile-only stub: the command round <policy> <n>."""
+    raise NotImplementedError("round is a stub of task 8.1")
+
+
 def search(body):
     """The request to the search API of TED: post body, a dict, and return the answer as a dict.
 
@@ -638,11 +663,17 @@ def main():
                                                    f"gets fewer than {BIN_LEAST}% or more than {BIN_MOST}%. It "
                                                    f"calls no model and no loom.")
     check_parser.add_argument("policy", help="the name of the policy; its file is eval/policy/<policy>.json")
+    # Compile-only stub of slice S8 (task 8.1): task 8.2 writes the command round.
+    round_parser = commands.add_parser("round", help="stub of task 8.1")
+    round_parser.add_argument("policy")
+    round_parser.add_argument("n")
     args = parser.parse_args()
     if args.command == "freeze":
         freeze()
     elif args.command == "check":
         check(args.policy)
+    elif args.command == "round":
+        run_round(args.policy, args.n)
 
 
 if __name__ == "__main__":

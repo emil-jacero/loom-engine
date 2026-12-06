@@ -2,7 +2,8 @@
 
 No test touches the web or starts loom. A stand-in takes the place of the request to
 TED (policy.search) and serves canned notices page by page. Another stand-in takes the
-place of the call of loom (policy.loom) and fails when it is called. Each test of a
+place of the call of loom (policy.loom) and fails when it is called; the tests of the
+command round use a stand-in that answers each call as loom does (class Loom). Each test of a
 command points the data folder of the script and its notices file at a temp folder, and
 calls a command of the script as the command line does. The tests of the frozen files read
 the committed eval/policy/notices.json and eval/policy/README.md and change nothing.
@@ -1123,6 +1124,422 @@ class TheRepoHoldsASmallAndALargePolicy(Checked):
         self.assertGreaterEqual(overlapping, OVERLAP_LEAST,
                                 f"only {overlapping} of the {len(notices)} committed notices fit two or more "
                                 f"clauses of the large policy with different bins, fewer than {OVERLAP_LEAST}")
+
+
+# The tests of a round (slice S8). They fix these forms for the code and for later slices:
+#
+# - The store of the rounds of a policy is policy.STORES / <policy> / "rounds", and policy.STORES
+#   is the folder .loom/policy of the repo (design A6).
+# - The file of round n of a policy is <store of the rounds>/passes/round-<n>.json (design,
+#   "Where the code lives"). It is one JSON object: "policy", the name of the policy; "round",
+#   n; "slot", null or "recall=lessons-<policy>"; "results", a list with one object for each
+#   notice that has a result: "id", the id of the notice, "run", the run id or null when its
+#   loom start failed, "status", the status of the run, "bin", the bin that the run gave or null;
+#   and "closed": absent or null while the round is open, and a text that says how the round
+#   closed once correct and distill (S9, S10) close it, such as "approved". These tests write
+#   only the key closed, to close a round that the stand-in ran.
+# - The script calls loom through policy.loom(home, args, cwd=None, log=None), which returns
+#   (exit code, output) with the errors folded into the output, as cve.loom does. It builds loom
+#   into the store with policy.build(home). It reads the store only through loom: loom status
+#   for the runs that are not finished, loom status <run> for the status of a run, and loom
+#   artifact show <run>/bin.json for the bin of a run, or the file that the artifact line of
+#   loom status <run> names.
+# - policy.batch(notices, n) returns the notices of batch n, an int 1 to 6 or the text final.
+
+# The policy of the round tests: works go to birch, Ireland to cedar, a missing value to maple,
+# and the rest to alder.
+ROUND_SMALL = [
+    clause("birch", is_("contract", "works")),
+    clause("cedar", is_("country", "IRL")),
+    clause("maple", missing("value-eur")),
+    clause("alder"),
+]
+# The kinds of the notices of the round tests: notice i of the file (counted from 0) has the
+# fields of kind i % 4. Each kind names its right bin under ROUND_SMALL and under LARGE, worked
+# out by hand from the clauses: works from Norway at 2,000,000 is not over 5,000,000, so clause
+# 1 of LARGE does not fit it, and clause 3 (Norway to maple) does.
+ROUND_KINDS = (
+    (fields("works", "NOR", 2000000), "birch", "maple"),
+    (fields("services", "IRL", 75000), "cedar", "cedar"),
+    (fields("services", "NOR", None), "maple", "maple"),
+    (fields("services", "NOR", 75000), "alder", "maple"),
+)
+# The size of a teaching batch and of the final batch (spec policy-notices).
+BATCH = 150
+FINAL = 500
+
+
+def round_notices():
+    """The 1,400 notices of the round tests, with the ids 600000-2026 to 601399-2026 in the order of the file."""
+    notices = []
+    for i in range(FULL):
+        n = notice(600000 + i, WINDOW_DAYS[i % len(WINDOW_DAYS)])
+        n["fields"].update(ROUND_KINDS[i % 4][0])
+        notices.append(n)
+    return notices
+
+
+def place(id):
+    """The place of the notice with id in the file of round_notices(), counted from 0."""
+    return int(id.split("-")[0]) - 600000
+
+
+def right_bin(id, name="small"):
+    """The right bin of the notice with id under the policy name, small or large."""
+    return ROUND_KINDS[place(id) % 4][1 if name == "small" else 2]
+
+
+def bin_json(bin):
+    """The text of bin.json of a run that gave bin, in the form of the tender step (modules/tender)."""
+    return json.dumps({"bins": [{"id": "bin", "bin": bin, "reason": "The notice fits this bin."}]})
+
+
+class Loom:
+    """A stand-in for policy.loom(home, args, cwd=None, log=None): it answers the commands of loom
+    that a round uses the way cmd/loom answers them, and it keeps the runs of each store.
+
+    - start <workflow> "<question>" [--slot <slot>=<name>]... [--prompt "<text>"]: makes a run
+      with the status ready and prints its id, r- and six hex digits.
+    - serve --drain: ends each ready run of the store with the status that answer gives, and
+      prints nothing.
+    - status: the table RUN WORKFLOW STATUS STATE, one row for each run of the store.
+    - status <run>: the lines run, workflow, status and state, and for a run that stored bin.json
+      the line "artifact  bin.json (sort): <file>"; the file holds the text of bin.json.
+    - artifact show <run>/bin.json: the text of bin.json, or the exit code 1 and the error of
+      loom when the run stored none.
+    Any other command fails the test. answer(question, n) gives the end of the run of the n-th
+    start, counted from 0: (status, text of bin.json or None). stop_at = k raises
+    KeyboardInterrupt at the start after k starts, as a person who stops the script, once.
+    """
+
+    def __init__(self):
+        self.runs = {}
+        self.starts = []
+        self.answer = lambda question, n: ("delivered", bin_json("alder"))
+        self.stop_at = None
+        self.count = 0
+
+    def add_run(self, home, run, status):
+        """Put a run with status in the store of home, as an earlier call of loom left it."""
+        self.runs[run] = {"home": pathlib.Path(home), "status": status, "content": None, "question": None}
+
+    def __call__(self, home, args, cwd=None, log=None):
+        home, args = pathlib.Path(home), [str(a) for a in args]
+        command = args[:1]
+        if command == ["start"]:
+            return self.start(home, args[1:])
+        if command == ["serve"]:
+            for run in self.runs.values():
+                if run["home"] == home and run["status"] == "ready":
+                    run["status"], run["content"] = self.answer(run["question"], run["n"])
+            return 0, ""
+        if args == ["status"]:
+            rows = [f"{id}  tender-sort  {r['status']}  sort" for id, r in self.runs.items() if r["home"] == home]
+            return 0, "\n".join(["RUN       WORKFLOW     STATUS     STATE", *rows])
+        if command == ["status"] and len(args) == 2:
+            return self.status(home, args[1])
+        if args[:2] == ["artifact", "show"] and len(args) == 3:
+            run, _, name = args[2].partition("/")
+            found = self.runs.get(run)
+            if name != "bin.json" or not found or found["home"] != home or found["content"] is None:
+                return 1, f"loom: artifact {args[2]}: no revision"
+            return 0, found["content"]
+        raise AssertionError(f"the round called loom with {args}, which the stand-in does not answer")
+
+    def start(self, home, rest):
+        if self.stop_at is not None and self.count == self.stop_at:
+            self.stop_at = None
+            raise KeyboardInterrupt
+        positional, slots, prompts = [], [], []
+        items = iter(rest)
+        for item in items:
+            if item in ("--slot", "--prompt"):
+                (slots if item == "--slot" else prompts).append(next(items))
+            elif item.startswith("--slot="):
+                slots.append(item[len("--slot="):])
+            else:
+                positional.append(item)
+        if len(positional) != 2:
+            return 1, 'loom: usage: loom start <workflow> "<question>" [--slot <slot>=<name>[@<revision>]]...'
+        run = f"r-{len(self.runs) + 1:06x}"
+        self.runs[run] = {"home": home, "status": "ready", "content": None, "question": positional[1],
+                          "n": self.count}
+        self.starts.append({"home": home, "workflow": positional[0], "question": positional[1],
+                            "slots": slots, "prompts": prompts, "run": run, "args": rest})
+        self.count += 1
+        return 0, run
+
+    def status(self, home, id):
+        run = self.runs.get(id)
+        if not run or run["home"] != home:
+            return 1, f"loom: run {id}: not found"
+        lines = [f"run       {id}", "workflow  tender-sort", f"status    {run['status']}", "state     sort"]
+        if run["content"] is not None:
+            file = home / "artifacts" / hashlib.sha256(run["content"].encode()).hexdigest()
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(run["content"])
+            lines.append(f"artifact  bin.json (sort): {file}")
+        outcome = "done" if run["status"] == "delivered" else "invalid"
+        lines.append(f"last step sort ended as {outcome}")
+        return 0, "\n".join(lines)
+
+
+# The score lines of a round: "<right> of <notices> ... right" and "<count> run(s) with no answer"
+# (or "gave no answer"). A line of one run may also say "no answer"; it holds no count of runs.
+RIGHT_LINE = re.compile(r"\b(\d+) of (\d+)\b[^\n]*\bright\b")
+NO_ANSWER_LINE = re.compile(r"\b(\d+) runs? (?:with|gave) no answer\b")
+
+
+class Rounds(Script):
+    """The command round with canned policies, canned notices and the stores in a temp folder.
+
+    The data folder holds ROUND_SMALL as small.json, LARGE as large.json and round_notices() as
+    the notices file. policy.STORES points at <temp>/.loom/policy. A Loom stand-in takes the place
+    of policy.loom, and a stand-in that keeps its argument takes the place of policy.build.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.stores = self.data.parent / ".loom" / "policy"
+        self.all = round_notices()
+        self.notices.write_text(json.dumps(self.all))
+        for name, clauses in (("small", ROUND_SMALL), ("large", LARGE)):
+            (self.data / f"{name}.json").write_text(json.dumps({"name": name, "clauses": clauses}))
+        self.loom = Loom()
+        self.builds = []
+        for name, value in (("STORES", self.stores), ("loom", self.loom), ("build", self.builds.append)):
+            patch = mock.patch.object(policy, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def ids(self, first, last):
+        """The ids of the notices first to last of the file, counted from 1, both included."""
+        return [n["id"] for n in self.all[first - 1:last]]
+
+    def store(self, name):
+        return self.stores / name / "rounds"
+
+    def round_file(self, name, n):
+        return self.store(name) / "passes" / f"round-{n}.json"
+
+    def kept(self, name, n):
+        path = self.round_file(name, n)
+        self.assertTrue(path.is_file(), f"no file of round {n} at {path}")
+        return json.loads(path.read_text())
+
+    def round(self, name, n):
+        return self.command("round", name, str(n))
+
+    def ran(self, name, n):
+        """Run round n of the policy name, which must pass. Return its output."""
+        result = self.round(name, n)
+        self.assertEqual(result.code, 0, f"round {name} {n} failed:\n{result.err}\n{result.out}")
+        return result.out
+
+    def close(self, name, n):
+        """Mark round n as closed in its file, as distill (S10) does after an approve."""
+        kept = self.kept(name, n)
+        kept["closed"] = "approved"
+        self.round_file(name, n).write_text(json.dumps(kept))
+
+    def closed_rounds(self, name, last):
+        """Run and close the rounds 1 to last of the policy name. Forget their starts."""
+        for n in range(1, last + 1):
+            self.ran(name, n)
+            self.close(name, n)
+        self.loom.starts.clear()
+
+    def started_ids(self):
+        return [json.loads(s["question"])["id"] for s in self.loom.starts]
+
+    def score(self, out):
+        """The (right, notices, no answer) of the score of out."""
+        right = RIGHT_LINE.findall(out)
+        self.assertEqual(len(right), 1, f"not one line '<right> of <notices> ... right' in:\n{out}")
+        no_answer = NO_ANSWER_LINE.findall(out)
+        self.assertEqual(len(no_answer), 1, f"not one line '<count> runs with no answer' in:\n{out}")
+        return int(right[0][0]), int(right[0][1]), int(no_answer[0])
+
+    def assert_refused(self, result, pattern):
+        """The command exited with an error that matches pattern, and started no run."""
+        self.assertNotEqual(result.code, 0, f"the round was not refused:\n{result.out}")
+        self.assertRegex(result.err, pattern)
+        self.assertEqual(self.loom.starts, [], "a refused round started runs")
+
+
+class ABatchIsAFixedPartOfTheFile(Rounds):
+    def test_round_1_sorts_the_first_150_notices(self):
+        self.ran("small", 1)
+        self.assertEqual(self.started_ids(), self.ids(1, 150))
+
+    def test_batch_2_is_the_second_150_notices(self):
+        self.closed_rounds("small", 1)
+        self.ran("small", 2)
+        self.assertEqual(self.started_ids(), self.ids(151, 300))
+
+    def test_batch_6_is_the_notices_751_to_900(self):
+        self.closed_rounds("small", 5)
+        self.ran("small", 6)
+        self.assertEqual(self.started_ids(), self.ids(751, 900))
+
+    def test_both_policies_use_the_same_batches(self):
+        self.ran("small", 1)
+        small = self.started_ids()
+        self.loom.starts.clear()
+        self.ran("large", 1)
+        self.assertEqual(self.started_ids(), small)
+
+    def test_the_final_batch_is_the_last_500_notices(self):
+        # The command final is slice S11; the nearest seam that plans the final batch is policy.batch.
+        self.assertEqual([n["id"] for n in policy.batch(self.all, "final")], self.ids(901, 1400))
+
+    def test_the_six_teaching_batches_are_the_notices_1_to_900(self):
+        for n in range(1, 7):
+            with self.subTest(batch=n):
+                self.assertEqual([x["id"] for x in policy.batch(self.all, n)],
+                                 self.ids(BATCH * (n - 1) + 1, BATCH * n))
+
+
+class ARoundSortsOneTeachingBatchWithTheLessonsSoFar(Rounds):
+    def test_round_1_runs_with_no_slot(self):
+        self.ran("small", 1)
+        self.assertEqual(len(self.loom.starts), BATCH)
+        for s in self.loom.starts:
+            self.assertEqual(s["workflow"], "modules/tender")
+            self.assertEqual(s["home"], self.store("small"))
+            self.assertEqual(s["slots"], [], f"a run of round 1 starts with a slot: {s['args']}")
+
+    def test_a_later_round_binds_the_lessons(self):
+        self.closed_rounds("small", 1)
+        self.ran("small", 2)
+        self.assertEqual(len(self.loom.starts), BATCH)
+        for s in self.loom.starts:
+            self.assertEqual(s["slots"], ["recall=lessons-small"], f"a run of round 2 starts with {s['args']}")
+
+    def test_a_round_waits_for_the_round_before_it(self):
+        self.closed_rounds("small", 1)
+        self.ran("small", 2)
+        self.loom.starts.clear()
+        self.assert_refused(self.round("small", 3), r"(?i)\bround\s*2\b")
+
+    def test_round_2_waits_for_a_round_1_that_is_not_closed(self):
+        self.ran("small", 1)
+        self.loom.starts.clear()
+        self.assert_refused(self.round("small", 2), r"(?i)\bround\s*1\b")
+
+    def test_round_2_waits_for_a_round_1_that_never_ran(self):
+        self.assert_refused(self.round("small", 2), r"(?i)\bround\s*1\b")
+
+    def test_each_policy_has_its_own_store(self):
+        self.ran("large", 1)
+        self.assertEqual(len(self.loom.starts), BATCH)
+        for s in self.loom.starts:
+            self.assertEqual(s["home"], self.store("large"))
+
+    def test_the_round_builds_loom_into_the_store_of_its_policy(self):
+        self.ran("large", 1)
+        self.assertIn(self.store("large"), [pathlib.Path(b) for b in self.builds])
+
+    def test_each_run_is_served(self):
+        self.ran("small", 1)
+        left = [id for id, r in self.loom.runs.items() if r["status"] == "ready"]
+        self.assertEqual(left, [], "the round left runs that no serve ended")
+
+    def test_the_round_keeps_the_run_of_each_notice_in_the_file_of_the_round(self):
+        self.ran("small", 1)
+        runs = {json.loads(s["question"])["id"]: s["run"] for s in self.loom.starts}
+        kept = {r["id"]: r["run"] for r in self.kept("small", 1)["results"]}
+        self.assertEqual(kept, runs)
+
+    def test_a_round_number_outside_1_to_6_is_refused(self):
+        for n in (0, 7):
+            with self.subTest(round=n):
+                self.assert_refused(self.round("small", n), rf"\b{n}\b")
+
+    def test_a_store_with_an_unfinished_run_is_refused(self):
+        self.loom.add_run(self.store("small"), "r-0a0a0a", "running")
+        self.assert_refused(self.round("small", 1), r"r-0a0a0a")
+
+
+class ARunOfARoundGetsOnlyTheNotice(Rounds):
+    def test_the_question_holds_the_four_keys_of_the_notice(self):
+        self.ran("small", 1)
+        by_id = {n["id"]: n for n in self.all}
+        self.assertEqual(len(self.loom.starts), BATCH)
+        for s in self.loom.starts:
+            question = json.loads(s["question"])
+            self.assertEqual(set(question), {"id", "title", "text", "fields"})
+            own = by_id[question["id"]]
+            self.assertEqual(question, {k: own[k] for k in ("id", "title", "text", "fields")})
+
+    def test_the_start_names_no_policy_and_no_bin(self):
+        # A clause text names its bin, so no bin name also means no clause.
+        self.ran("small", 1)
+        for s in self.loom.starts:
+            start = " ".join(s["args"])
+            for word in ("small", *BINS):
+                self.assertNotIn(word, start, f"a start of round 1 names {word}: {s['args']}")
+            self.assertEqual(s["prompts"], [])
+
+
+class ARoundThatStoppedGoesOn(Rounds):
+    def test_a_round_goes_on_after_a_stop(self):
+        self.loom.stop_at = 60
+        with self.assertRaises(KeyboardInterrupt):
+            self.round("small", 1)
+        with_run = [r["id"] for r in self.kept("small", 1)["results"] if r.get("run")]
+        # Precondition of the scenario: the file of round 1 holds results for 60 notices.
+        self.assertEqual(with_run, self.ids(1, 60))
+        self.loom.starts.clear()
+        out = self.ran("small", 1)
+        self.assertEqual(self.started_ids(), self.ids(61, 150))
+        results = [r["id"] for r in self.kept("small", 1)["results"] if r.get("run")]
+        self.assertEqual(sorted(results), self.ids(1, 150))
+        self.assertEqual(self.score(out)[1], BATCH)
+
+    def test_a_round_with_a_result_for_each_notice_starts_no_run(self):
+        self.ran("small", 1)
+        self.loom.starts.clear()
+        self.ran("small", 1)
+        self.assertEqual(self.loom.starts, [])
+
+    def test_a_run_with_no_answer_is_not_run_again(self):
+        self.loom.answer = lambda question, n: ("abandoned", None) if n < 3 else ("delivered", bin_json("alder"))
+        self.ran("small", 1)
+        self.loom.starts.clear()
+        self.ran("small", 1)
+        self.assertEqual(self.loom.starts, [])
+
+
+class ARoundPrintsHowManyBinsAreRight(Rounds):
+    def test_the_score_counts_the_right_bins(self):
+        # 61 right bins, 86 wrong bins and 3 runs with no answer: one that is not delivered,
+        # one delivered with no bin.json, and one whose bin.json is not JSON.
+        def answer(question, n):
+            right = right_bin(json.loads(question)["id"])
+            if n < 61:
+                return "delivered", bin_json(right)
+            if n < 147:
+                return "delivered", bin_json(BINS[(BINS.index(right) + 1) % 4])
+            return {147: ("abandoned", None), 148: ("delivered", None), 149: ("delivered", "{not json")}[n]
+
+        self.loom.answer = answer
+        out = self.ran("small", 1)
+        self.assertEqual(self.score(out), (61, 150, 3))
+
+    def test_the_score_follows_the_policy_of_the_round(self):
+        # Under LARGE, maple is right for kinds 0, 2 and 3: 112 of batch 1; kind 1 (Ireland)
+        # is cedar, 38 notices. Under ROUND_SMALL, maple would be right for 37.
+        self.loom.answer = lambda question, n: ("delivered", bin_json("maple"))
+        out = self.ran("large", 1)
+        self.assertEqual(self.score(out), (112, 150, 0))
+
+
+class TheStoresOfThePolicies(unittest.TestCase):
+    def test_the_stores_lie_in_the_folder_loom_policy_of_the_repo(self):
+        # Scenario "Each policy has its own store": the store .loom/policy/<policy>/rounds of the repo.
+        repo = pathlib.Path(policy.__file__).resolve().parent.parent
+        self.assertEqual(policy.STORES, repo / ".loom" / "policy")
 
 
 if __name__ == "__main__":
