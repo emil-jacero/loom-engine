@@ -61,9 +61,9 @@ No task starts a model run. Task 5.2 downloads from TED and needs the owner's wo
 
 ## 11. The final passes and the probes
 
-- [ ] 11.1 Add tests in `eval/test_policy.py` for every scenario of "The final batch runs once with no lessons and once with the last lessons", of "A probe is a pair of notices that differ in one field", of "The twin gets a value that breaks the condition" and of "The twins run with no lessons and with the last lessons". Verify: `python3 -m unittest test_policy` in `eval/` runs them.
-- [ ] 11.2 Write the command `final` for the kinds `base` and `recall`, with the stores of A6 and the plan of a pass that goes on.
-- [ ] 11.3 Write the builder of the probes by A9 and the command `probes` for both kinds. Verify: the tests of 11.1 pass.
+- [x] 11.1 Add tests in `eval/test_policy.py` for every scenario of "The final batch runs once with no lessons and once with the last lessons", of "A probe is a pair of notices that differ in one field", of "The twin gets a value that breaks the condition" and of "The twins run with no lessons and with the last lessons". Verify: `python3 -m unittest test_policy` in `eval/` runs them.
+- [x] 11.2 Write the command `final` for the kinds `base` and `recall`, with the stores of A6 and the plan of a pass that goes on.
+- [x] 11.3 Write the builder of the probes by A9 and the command `probes` for both kinds. Verify: the tests of 11.1 pass.
 
 ## 12. The report
 

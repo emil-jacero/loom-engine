@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pick the notices of the policy test from TED, check the notices file and a policy, run a round, correct it, and distill its lessons.
+"""Pick the notices of the policy test from TED, check the notices file and a policy, run a round, correct it, distill its lessons, and run the final passes and the probes.
 
 The notices come from the search API of TED, the EU's Tenders Electronic
 Daily (https://ted.europa.eu). The notices file, eval/policy/notices.json, is
@@ -21,6 +21,8 @@ estimated value is in a currency with no fixed rate in RATES.
     python3 eval/policy.py round <policy> <n>   # sort teaching batch n with the lessons so far, and print the score
     python3 eval/policy.py correct <policy> <n> # store the feedback records of round n
     python3 eval/policy.py distill <policy> <n> # distill the lessons of round n, and close it
+    python3 eval/policy.py final <policy> <kind>  # sort the final batch with no lessons (base) or the last lessons (recall)
+    python3 eval/policy.py probes <policy> <kind> # sort the twins of the probes with no lessons or the last lessons
 
 The command freeze asks the search API of TED, with no key, for every notice
 of the window, one page at a time. It writes the notices file only when the
@@ -101,12 +103,41 @@ to answer leaves the round open, and the command exits with an error that
 names the run and its status; a later call starts a new run. It refuses a
 round that is not complete or whose records are not stored.
 
-Each run of a round and each distiller run is a real model call and costs
-money: run a round or distill only with the owner's word. The key and ANTHROPIC_BASE_URL of the model calls come
+The command final sorts the final batch once for each kind. The kind base
+starts each run with no slot, in a store of its own, .loom/policy/<policy>/base,
+that no distiller reads. The kind recall starts each run with --slot
+recall=lessons-<policy>, in the store of the rounds, and refuses to start while
+round 6 never ran or is not closed. Each keeps its results in
+passes/final-<kind>.json of its store as a round does, goes on after a stop
+with the notices that have no result with a run, and prints its score as a
+round does. The pass is complete when it holds a result with a run for each of
+the 500 notices of the final batch.
+
+The command probes builds the probes of the policy and sorts their twins in
+the store of its kind, with the slot of that kind. For each condition of each
+clause but the default one, a probe is a notice of the final batch that the
+clause decides, in the order of the file, and its twin: a copy with a new id in
+which only the field of the condition has another value, so that the condition
+does not hold. For is, the value is the most common value of the field in the
+notices file that is not in the list; for over, half the number; for under,
+twice the number; for missing, the median of the field in the notices file. A
+pair whose twin has the right bin of its notice is left out, and the next
+notice is tried, up to five probes for each condition. The same policy gives
+the same probes with the same ids. Only the twins run, and the bin of the
+notice of a probe is its bin in the final pass of the same kind: probes refuses
+to start while that pass is not complete. It keeps the probes and the results
+of the twins in passes/probes-<kind>.json of the store, goes on after a stop,
+and prints how many probes count as right: both the notice and its twin got
+their right bins.
+
+Each run of a round, of a final pass and of a twin, and each distiller run, is a
+real model call and costs money: run round, distill, final or probes only with
+the owner's word. The key and ANTHROPIC_BASE_URL of the model calls come
 from the environment of the script.
 """
 
 import argparse
+import collections
 import datetime
 import hashlib
 import json
@@ -114,6 +145,7 @@ import math
 import os
 import pathlib
 import re
+import statistics
 import subprocess
 import sys
 import time
@@ -164,6 +196,12 @@ ABANDONED = "abandoned"
 APPROVED = "approved"
 KEPT = "kept the earlier lessons"
 NO_CORRECTION = "no correction"
+
+# The kinds of the final pass and of the probes: base runs with no lessons in a store of its own,
+# recall with the last lessons in the store of the rounds (design A6). The most probes of a
+# condition (design A9).
+KINDS = ("base", "recall")
+PROBES = 5
 
 # The feedback records of a round: what a correction names, and who gave the answer.
 ITEM = "bin"
@@ -746,16 +784,33 @@ def round_file(name, n):
     return rounds_store(name) / "passes" / f"round-{n}.json"
 
 
-def read_round(path):
-    """Return the file of a round at path as a dict, or None when it does not exist. Raise ValueError when it cannot be read."""
+def kind_store(name, kind):
+    """The store of the kind base or recall of the policy name (design A6).
+
+    The kind recall runs in the store of the rounds, where the lessons are. The kind base runs
+    in a store of its own, .loom/policy/<policy>/base, that no distiller reads.
+    """
+    return rounds_store(name) if kind == "recall" else STORES / name / "base"
+
+
+def pass_file(name, kind, what):
+    """The file of the pass what, final or probes, of kind for the policy name."""
+    return kind_store(name, kind) / "passes" / f"{what}-{kind}.json"
+
+
+def read_round(path, what="the round"):
+    """Return the file of a round or a pass at path as a dict, or None when it does not exist.
+
+    Raise ValueError when it cannot be read. The error names the file as what.
+    """
     if not path.exists():
         return None
     try:
         record = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
-        raise ValueError(f"{path}: the file of the round cannot be read: {e}") from None
+        raise ValueError(f"{path}: the file of {what} cannot be read: {e}") from None
     if not isinstance(record, dict) or not isinstance(record.get("results", []), list):
-        raise ValueError(f"{path}: the file of the round is not a JSON object with a list of results")
+        raise ValueError(f"{path}: the file of {what} is not a JSON object with a list of results")
     return record
 
 
@@ -839,6 +894,37 @@ def plural(count, word):
     return f"{count} {word}{'' if count == 1 else 's'}"
 
 
+def open_store(home, command, what):
+    """Build loom into the store home. Exit when loom status fails or the store has an unfinished run.
+
+    The error names command, and what, the pass that cannot start, such as "a round".
+    """
+    build(home)
+    try:
+        left = unfinished(home)
+    except ValueError as e:
+        sys.exit(f"policy.py {command}: {e}")
+    if left:
+        sys.exit(f"policy.py {command}: the store {home} has unfinished runs ({', '.join(left)}); "
+                 f"end them before {what} starts")
+
+
+def run_each(home, path, record, todo, slot, log):
+    """Start and serve the run of each notice of todo in the store home, one after the other. Return the results.
+
+    The result of each run goes into record and the whole record into the file at path as soon
+    as the run ends, so that a stop loses no result. A notice whose start failed and that runs
+    again keeps one result: the newest.
+    """
+    results = list(record.get("results") or [])
+    for notice in todo:
+        result = run_notice(home, notice, slot, log)
+        results = [r for r in results if r.get("id") != notice["id"]] + [result]
+        record = {**record, "results": results}
+        write_round(path, record)
+    return results
+
+
 def round_score(results, notices, clauses):
     """Return the score text of a round: the right bins, the runs with no answer, and the notices with no run.
 
@@ -902,25 +988,14 @@ def run_round(name, n):
     todo = [notice for notice in notices if notice["id"] not in ran]
     if todo:
         kept_path.parent.mkdir(parents=True, exist_ok=True)
-        build(home)
-        try:
-            left = unfinished(home)
-        except ValueError as e:
-            sys.exit(f"policy.py round: {e}")
-        if left:
-            sys.exit(f"policy.py round: the store {home} has unfinished runs ({', '.join(left)}); "
-                     f"end them before a round starts")
+        open_store(home, "round", "a round")
 
     went_on = f", {len(results)} results kept" if results else ""
     print(f"round {number}, policy {name}: {plural(len(todo), 'run')}, "
           f"{f'--slot {slot}' if slot else 'no slot'}{went_on}, store {home}", flush=True)
     log = kept_path.with_name(f"round-{number}.serve.log")
-    for notice in todo:
-        result = run_notice(home, notice, slot, log)
-        # A notice whose start failed and that runs again keeps one result: the newest.
-        results = [r for r in results if r.get("id") != notice["id"]] + [result]
-        record = {**record, "policy": name, "round": number, "slot": slot, "results": results}
-        write_round(kept_path, record)
+    record = {**record, "policy": name, "round": number, "slot": slot}
+    results = run_each(home, kept_path, record, todo, slot, log)
     print(round_score(results, notices, clauses), end="")
 
 
@@ -1227,20 +1302,229 @@ def distill(name, n):
               f"the earlier lessons")
 
 
+def kind_slot(name, kind):
+    """The slot of a run of kind for the policy name: none for base, the lessons of the policy for recall (design A7)."""
+    return f"{SLOT}={LESSONS.format(policy=name)}" if kind == "recall" else None
+
+
+def read_kind(name, kind, command):
+    """Check the name and the kind of a command final or probes, and return the clauses and the notices.
+
+    Exit with an error that names command on a name, a kind, a policy or a notices file that
+    the command cannot use.
+    """
+    check_name(name, command)
+    if kind not in KINDS:
+        sys.exit(f"policy.py {command}: the kind {kind!r} is not {' or '.join(KINDS)}")
+    path = DATA / f"{name}.json"
+    if not path.is_file():
+        sys.exit(f"policy.py {command}: no policy file {path}")
+    try:
+        return read_policy(path), read_notices(NOTICES)
+    except ValueError as e:
+        sys.exit(f"policy.py {command}: {e}")
+
+
 def run_final(name, kind):
     """The command final <policy> <kind>: sort the final batch with no lessons (base) or with the last lessons (recall).
 
-    A stub of slice S11: task 11.2 writes it.
+    The kind base starts each run with no slot, in the store .loom/policy/<policy>/base. The kind
+    recall starts each run with the slot of the lessons, in the store of the rounds, and refuses
+    while round ROUNDS never ran or is not closed. It refuses a store with an unfinished run. It
+    starts and serves one run for each notice of the final batch that has no result with a run
+    in passes/final-<kind>.json of the store, keeps each result at once, and prints the score.
     """
-    raise NotImplementedError("policy.py final: slice S11, task 11.2")
+    clauses, notices = read_kind(name, kind, "final")
+    notices = batch(notices, "final")
+    home = kind_store(name, kind)
+    kept_path = pass_file(name, kind, "final")
+    try:
+        if kind == "recall":
+            last = read_round(round_file(name, ROUNDS))
+            if last is None:
+                raise ValueError(f"round {ROUNDS} of the policy {name} never ran: run and close the {ROUNDS} "
+                                 f"rounds before the final pass with lessons")
+            if not last.get("closed"):
+                raise ValueError(f"round {ROUNDS} of the policy {name} is not closed: close it before the final "
+                                 f"pass with lessons")
+        record = read_round(kept_path, f"the pass final {name} {kind}") or {}
+    except ValueError as e:
+        sys.exit(f"policy.py final: {e}")
+
+    slot = kind_slot(name, kind)
+    results = list(record.get("results") or [])
+    ran = {r.get("id") for r in results if isinstance(r, dict) and r.get("run")}
+    todo = [notice for notice in notices if notice["id"] not in ran]
+    if todo:
+        kept_path.parent.mkdir(parents=True, exist_ok=True)
+        open_store(home, "final", "a final pass")
+
+    went_on = f", {len(results)} results kept" if results else ""
+    print(f"final {kind}, policy {name}: {plural(len(todo), 'run')}, "
+          f"{f'--slot {slot}' if slot else 'no slot'}{went_on}, store {home}", flush=True)
+    log = kept_path.with_name(f"final-{kind}.serve.log")
+    record = {**record, "policy": name, "kind": kind, "slot": slot}
+    results = run_each(home, kept_path, record, todo, slot, log)
+    print(round_score(results, notices, clauses), end="")
+
+
+def whole(number):
+    """Return number as an int when it is a float with no fraction, and as it is otherwise."""
+    return int(number) if isinstance(number, float) and number.is_integer() else number
+
+
+def median(values):
+    """Return the median of values, a list that is not empty of texts and numbers.
+
+    For numbers only it is the middle number, or the mean of the two middle numbers for an even
+    count. Otherwise it is the lower middle value, in the order of numbers before texts.
+    """
+    if all(is_number(v) for v in values):
+        return whole(statistics.median(values))
+    ordered = sorted(values, key=lambda v: (isinstance(v, str), v))
+    return ordered[(len(ordered) - 1) // 2]
+
+
+def twin_value(condition, notices):
+    """Return the value that the twin of a probe of condition gets in its field, or None when there is none.
+
+    It follows the test of the condition, over the values of its field in notices, the whole
+    notices file: for is, the most common value that is not in the list (the first in the file
+    on a tie); for over, half the number; for under, twice the number; for missing, the median.
+    A field with no value in the file gives None for is and for missing.
+    """
+    field = condition["field"]
+    values = [n["fields"][field] for n in notices if n["fields"][field] is not None]
+    if "is" in condition:
+        common = collections.Counter(v for v in values if v not in condition["is"]).most_common(1)
+        return common[0][0] if common else None
+    if "over" in condition:
+        return whole(condition["over"] / 2)
+    if "under" in condition:
+        return whole(condition["under"] * 2)
+    return median(values) if values else None
+
+
+def twin_id(notice, clause, condition, taken):
+    """Return the id of the twin of notice for condition of clause: the id of the notice and 8 hex digits.
+
+    The digits come from the SHA-256 of the three, so the same probe gets the same id. They name
+    no clause and no condition, because the question of a run holds the id. An id in taken, an
+    id of the notices file or of another twin, gets the digits of the next salt.
+    """
+    salt = 0
+    while True:
+        digits = hashlib.sha256(f"{notice} {clause} {condition} {salt}".encode()).hexdigest()[:8]
+        id = f"{notice}-{digits}"
+        if id not in taken:
+            return id
+        salt += 1
+
+
+def build_probes(clauses, notices):
+    """Return the probes of the policy with clauses on the notices file notices, and the twin of each (design A9).
+
+    For each condition of each clause but the default one, a probe is a notice of the final
+    batch that the clause decides, in the order of the file, and its twin: a copy with a new id
+    in which only the field of the condition has the value of twin_value, so that the condition
+    does not hold. A pair whose twin has the right bin of its notice is left out, and the next
+    notice is tried, up to PROBES probes. A condition with no such value, or whose value does not
+    break it, has no probe. The probes are in the order of the clauses, then of their conditions,
+    then of the file. The same clauses and notices give the same probes with the same ids.
+    """
+    final = batch(notices, "final")
+    taken = {n["id"] for n in notices}
+    decides = [deciding(clauses, n["fields"]) for n in final]
+    probes, twins = [], []
+    for c, clause in enumerate(clauses):
+        decided = [n for n, d in zip(final, decides) if d == c]
+        for k, condition in enumerate(clause["when"]):
+            field, value = condition["field"], twin_value(condition, notices)
+            if value is None or holds(condition, value):
+                continue
+            made = 0
+            for notice in decided:
+                if made == PROBES:
+                    break
+                fields = {**notice["fields"], field: value}
+                twin_bin = clauses[deciding(clauses, fields)]["bin"]
+                if twin_bin == clause["bin"]:
+                    continue
+                id = twin_id(notice["id"], c + 1, k + 1, taken)
+                taken.add(id)
+                probes.append({"notice": notice["id"], "twin": id, "clause": c + 1, "condition": k + 1,
+                               "field": field, "value": value, "bin": clause["bin"], "twin_bin": twin_bin})
+                twins.append({"id": id, "title": notice["title"], "text": notice["text"], "fields": fields})
+                made += 1
+    return probes, twins
+
+
+def probe_score(probes, final_results, twin_results, name, kind):
+    """Return the score text of the probes of kind: the probes that count as right, and the twins with no answer or no run.
+
+    A probe counts as right when its notice got its right bin in the final pass of kind, in
+    final_results, and its twin got its right bin, in twin_results.
+    """
+    final_bins = {r.get("id"): r.get("bin") for r in final_results if r.get("run")}
+    ran = {r.get("id"): r for r in twin_results if r.get("run")}
+    right = sum(1 for p in probes if final_bins.get(p["notice"]) == p["bin"]
+                and p["twin"] in ran and ran[p["twin"]].get("bin") == p["twin_bin"])
+    no_answer = sum(1 for p in probes if p["twin"] in ran and ran[p["twin"]].get("bin") is None)
+    lines = [f"{right} of {len(probes)} probes have both bins right: the notice in the pass final {name} {kind} "
+             f"and its twin", f"{plural(no_answer, 'twin')} with no answer"]
+    if left := len([p for p in probes if p["twin"] not in ran]):
+        lines.append(f"{plural(left, 'twin')} with no run yet: run the probes again to start them")
+    return "\n".join(lines) + "\n"
 
 
 def run_probes(name, kind):
     """The command probes <policy> <kind>: build the probes of the policy and sort their twins in the store of kind.
 
-    A stub of slice S11: task 11.3 writes it.
+    It refuses while the pass final <policy> <kind> has not a result with a run for each notice
+    of the final batch, and a store with an unfinished run. It builds the probes (build_probes),
+    and starts and serves one run for each twin with no result with a run in
+    passes/probes-<kind>.json of the store, with the slot of kind: none for base, the lessons
+    of the policy for recall. Only the twins run: the bin of the notice of a probe is its bin in
+    the final pass of kind. It keeps each result at once, and prints how many probes count as
+    right.
     """
-    raise NotImplementedError("policy.py probes: slice S11, task 11.3")
+    clauses, notices = read_kind(name, kind, "probes")
+    final = batch(notices, "final")
+    home = kind_store(name, kind)
+    kept_path = pass_file(name, kind, "probes")
+    final_name = f"the pass final {name} {kind}"
+    try:
+        final_record = read_round(pass_file(name, kind, "final"), final_name)
+        record = read_round(kept_path, f"the probes {name} {kind}") or {}
+    except ValueError as e:
+        sys.exit(f"policy.py probes: {e}")
+    if final_record is None:
+        sys.exit(f"policy.py probes: {final_name} never ran: run final {name} {kind} first")
+    final_results = final_record.get("results") or []
+    ran = {r.get("id") for r in final_results if isinstance(r, dict) and r.get("run")}
+    if missing := len([n for n in final if n["id"] not in ran]):
+        sys.exit(f"policy.py probes: {final_name} is not complete: {plural(missing, 'notice')} of the "
+                 f"{len(final)} of the final batch have no run; run final {name} {kind} again first")
+
+    probes, twins = build_probes(clauses, notices)
+    if "probes" in record and record["probes"] != probes:
+        sys.exit(f"policy.py probes: {kept_path} holds other probes than the policy {name} and the notices file "
+                 f"give now; it is not the file of these probes")
+    slot = kind_slot(name, kind)
+    results = list(record.get("results") or [])
+    done = {r.get("id") for r in results if isinstance(r, dict) and r.get("run")}
+    todo = [twin for twin in twins if twin["id"] not in done]
+    if todo:
+        open_store(home, "probes", "a probe pass")
+
+    went_on = f", {len(results)} results kept" if results else ""
+    print(f"probes {kind}, policy {name}: {plural(len(probes), 'probe')}, {plural(len(todo), 'run')}, "
+          f"{f'--slot {slot}' if slot else 'no slot'}{went_on}, store {home}", flush=True)
+    log = kept_path.with_name(f"probes-{kind}.serve.log")
+    record = {**record, "policy": name, "kind": kind, "slot": slot, "probes": probes}
+    write_round(kept_path, record)
+    results = run_each(home, kept_path, record, todo, slot, log)
+    print(probe_score(probes, final_results, results, name, kind), end="")
 
 
 def search(body):
@@ -1338,11 +1622,35 @@ def main():
                                                      f"distiller run is a real model call and costs money.")
     distill_parser.add_argument("policy", help="the name of the policy; its file is eval/policy/<policy>.json")
     distill_parser.add_argument("n", help=f"the number of the round, from 1 to {ROUNDS}")
-    # Stubs of slice S11: tasks 11.2 and 11.3 write the commands and their descriptions.
-    final_parser = commands.add_parser("final", help="sort the final batch with no lessons or with the last lessons")
+    final_parser = commands.add_parser("final", help="sort the final batch with no lessons or with the last lessons",
+                                       description=f"Start and serve one run of {MODULE} for each notice of the "
+                                                   f"final batch, the notices {ROUNDS * BATCH + 1} to {SIZE} of the "
+                                                   f"notices file, one after the other, and keep each result at "
+                                                   f"once in passes/final-<kind>.json of the store. The kind base "
+                                                   f"runs with no slot in the store .loom/policy/<policy>/base. "
+                                                   f"The kind recall runs with --slot "
+                                                   f"{SLOT}={LESSONS.format(policy='<policy>')} in the store "
+                                                   f".loom/policy/<policy>/rounds, and refuses while round "
+                                                   f"{ROUNDS} is not closed. A second call runs only the notices "
+                                                   f"with no run. It refuses a store with an unfinished run. It "
+                                                   f"prints how many bins are right and how many runs gave no "
+                                                   f"answer. Each run is a real model call and costs money.")
     final_parser.add_argument("policy", help="the name of the policy; its file is eval/policy/<policy>.json")
     final_parser.add_argument("kind", help="base for no lessons, recall for the last lessons")
-    probes_parser = commands.add_parser("probes", help="sort the twins of the probes with no lessons or with the last lessons")
+    probes_parser = commands.add_parser("probes", help="sort the twins of the probes with no lessons or with the last lessons",
+                                        description=f"Build up to {PROBES} probes for each condition of each "
+                                                    f"clause but the default one: a notice of the final batch that "
+                                                    f"the clause decides, and its twin, a copy with a new id in "
+                                                    f"which only the field of the condition has a value that breaks "
+                                                    f"it and whose right bin is another. Start and serve one run of "
+                                                    f"{MODULE} for each twin, in the store and with the slot of the "
+                                                    f"pass final <policy> <kind>, and keep the probes and each "
+                                                    f"result at once in passes/probes-<kind>.json of the store. A "
+                                                    f"second call runs only the twins with no run. It refuses while "
+                                                    f"the pass final <policy> <kind> has no run for a notice of the "
+                                                    f"final batch, and a store with an unfinished run. It prints how "
+                                                    f"many probes have both bins right: the notice in the final pass "
+                                                    f"and its twin. Each run is a real model call and costs money.")
     probes_parser.add_argument("policy", help="the name of the policy; its file is eval/policy/<policy>.json")
     probes_parser.add_argument("kind", help="base for no lessons, recall for the last lessons")
     args = parser.parse_args()
