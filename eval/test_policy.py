@@ -3,7 +3,8 @@
 No test touches the web or starts loom. A stand-in takes the place of the request to
 TED (policy.search) and serves canned notices page by page. Another stand-in takes the
 place of the call of loom (policy.loom) and fails when it is called; the tests of the
-command round use a stand-in that answers each call as loom does (class Loom). Each test of a
+commands round and correct use a stand-in that answers each call as loom does (class Loom),
+loom feedback import included. Each test of a
 command points the data folder of the script and its notices file at a temp folder, and
 calls a command of the script as the command line does. The tests of the frozen files read
 the committed eval/policy/notices.json and eval/policy/README.md and change nothing.
@@ -1207,10 +1208,22 @@ class Loom:
       the line "artifact  bin.json (sort): <file>"; the file holds the text of bin.json.
     - artifact show <run>/bin.json: the text of bin.json, or the exit code 1 and the error of
       loom when the run stored none.
+    - feedback import <run> <file> (slice S9): reads the file as cmd/loom does, a JSON object
+      {"records": [...]} with a list that is not empty, checks each record, and stores all of
+      them or none. It prints the id of each stored record, f- and a number, one on each line.
+      It refuses, with the exit code 1, a run that is not in the store, a file that it cannot
+      read, a record of kind answer, a key that a record does not hold, a target that is not
+      bin.json of a run that stored one, a selector of an accept, and a correction that is not
+      of the field bin of the item bin with one of the four bins as its value.
     Any other command fails the test. answer(question, n) gives the end of the run of the n-th
     start, counted from 0: (status, text of bin.json or None). stop_at = k raises
     KeyboardInterrupt at the start after k starts, as a person who stops the script, once.
+    fail_import_at = k makes the import after k imports fail with the exit code 1, once, and
+    store nothing. imports keeps each stored import: home, run, records and the ids it printed.
     """
+
+    # The keys of a record in the record format (internal/kernel/feedback.go).
+    RECORD_KEYS = {"target", "kind", "scope", "value", "reason", "repeats", "author"}
 
     def __init__(self):
         self.runs = {}
@@ -1218,6 +1231,10 @@ class Loom:
         self.answer = lambda question, n: ("delivered", bin_json("alder"))
         self.stop_at = None
         self.count = 0
+        self.imports = []
+        self.import_calls = 0
+        self.fail_import_at = None
+        self.records = 0
 
     def add_run(self, home, run, status):
         """Put a run with status in the store of home, as an earlier call of loom left it."""
@@ -1244,7 +1261,67 @@ class Loom:
             if name != "bin.json" or not found or found["home"] != home or found["content"] is None:
                 return 1, f"loom: artifact {args[2]}: no revision"
             return 0, found["content"]
+        if args[:2] == ["feedback", "import"]:
+            return self.feedback_import(home, args[2:], cwd)
         raise AssertionError(f"the round called loom with {args}, which the stand-in does not answer")
+
+    def feedback_import(self, home, rest, cwd):
+        if len(rest) != 2:
+            return 1, "loom: feedback import: wrong number of arguments"
+        run_id, path = rest
+        n = self.import_calls
+        self.import_calls += 1
+        if self.fail_import_at is not None and n == self.fail_import_at:
+            self.fail_import_at = None
+            return 1, f"loom: feedback import: the store of {run_id} is busy"
+        run = self.runs.get(run_id)
+        if not run or run["home"] != home:
+            return 1, f"loom: run {run_id}: not found"
+        file = pathlib.Path(path)
+        if not file.is_absolute():
+            file = pathlib.Path(cwd or home) / file
+        try:
+            data = json.loads(file.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            return 1, f"loom: feedback import: {path} is not a file of records: {e}"
+        if not isinstance(data, dict) or set(data) != {"records"} or not isinstance(data["records"], list) \
+                or not data["records"]:
+            return 1, f'loom: feedback import: {path} holds no list of records, as {{"records": [...]}}'
+        for i, record in enumerate(data["records"], 1):
+            problem = self.record_problem(run, record)
+            if problem:
+                return 1, f"loom: record {i}: {problem}"
+        ids = []
+        for _ in data["records"]:
+            self.records += 1
+            ids.append(f"f-{self.records}")
+        self.imports.append({"home": home, "run": run_id, "records": data["records"], "ids": ids})
+        return 0, "\n".join(ids)
+
+    def record_problem(self, run, record):
+        """What makes record one that cmd/loom refuses on run, or None."""
+        if not isinstance(record, dict):
+            return "a record is not a JSON object"
+        if record.get("kind") == "answer":
+            return "a file holds no record of kind answer"
+        if set(record) - self.RECORD_KEYS:
+            return f"unknown field {sorted(set(record) - self.RECORD_KEYS)[0]}"
+        target = record.get("target")
+        if not isinstance(target, dict) or target.get("artifact") != "bin.json" or run["content"] is None:
+            return f"the run has no artifact {target}"
+        if not isinstance(record.get("author"), dict) or record["author"].get("kind") not in ("person", "agent"):
+            return f"the author {record.get('author')} is no person and no agent"
+        if record.get("kind") == "accept":
+            if "selector" in target or "value" in record:
+                return "an accept names the whole artifact and holds no value"
+        elif record.get("kind") == "correction":
+            if target.get("selector") != {"item": "bin", "field": "bin"}:
+                return f"bin.json declares no field {target.get('selector')}"
+            if record.get("value") not in BINS:
+                return f"the value {record.get('value')} is not one of the values of the field bin"
+        else:
+            return f"the kind {record.get('kind')} is not one that this test expects"
+        return None
 
     def start(self, home, rest):
         if self.stop_at is not None and self.count == self.stop_at:
@@ -1533,6 +1610,214 @@ class ARoundPrintsHowManyBinsAreRight(Rounds):
         self.loom.answer = lambda question, n: ("delivered", bin_json("maple"))
         out = self.ran("large", 1)
         self.assertEqual(self.score(out), (112, 150, 0))
+
+
+# The tests of the feedback records of a round (slice S9). They fix these forms for the code and
+# for later slices:
+#
+# - The command is correct <policy> <n>. It reads the file of round n and stores the records of
+#   each run with an answer with one loom feedback import <run> <file> in the store of the rounds
+#   of the policy, where <file> is a JSON object {"records": [...]} (spec feedback-records).
+# - The records have the form of the records of eval/cve.py, with the author kind person:
+#   an accept is {"target": {"artifact": "bin.json"}, "kind": "accept", "author": {"kind":
+#   "person"}}, and a correction is {"target": {"artifact": "bin.json", "selector": {"item":
+#   "bin", "field": "bin"}}, "kind": "correction", "value": <right bin>, "reason": <text of
+#   the deciding clause>, "author": {"kind": "person"}}. The reason is the text that
+#   policy.clause_text writes for the clause that decides the notice, and nothing else (design A5).
+# - The mark of a stored run is the key "feedback" in the result of the run in the file of the
+#   round: the list of the ids that its loom feedback import printed. A result that holds the key
+#   is stored, and correct imports nothing for it. distill (S10) reads the records of a round as
+#   stored when each result with a bin holds the key.
+# - A complete round is a file of the round with a result with a run for each notice of the batch.
+
+ACCEPT = {"target": {"artifact": "bin.json"}, "kind": "accept", "author": {"kind": "person"}}
+
+
+def correction(bin, reason):
+    """The correction of the bin of a run to bin, with reason."""
+    return {"target": {"artifact": "bin.json", "selector": {"item": "bin", "field": "bin"}},
+            "kind": "correction", "value": bin, "reason": reason, "author": {"kind": "person"}}
+
+
+def notice_id(question):
+    return json.loads(question)["id"]
+
+
+class Corrections(Rounds):
+    """The command correct on rounds that the Loom stand-in ran (class Rounds)."""
+
+    def correct(self, name, n):
+        return self.command("correct", name, str(n))
+
+    def corrected(self, name, n):
+        """Run correct n of the policy name, which must pass. Return its output."""
+        result = self.correct(name, n)
+        self.assertEqual(result.code, 0, f"correct {name} {n} failed:\n{result.err}\n{result.out}")
+        return result.out
+
+    def runs(self, name, n):
+        """The run of each notice in the file of round n of the policy name, by the id of the notice."""
+        return {r["id"]: r["run"] for r in self.kept(name, n)["results"]}
+
+    def imported(self):
+        """The records of each import, by its run. A run imported twice fails the test."""
+        found = {}
+        for i in self.loom.imports:
+            self.assertNotIn(i["run"], found, f"the records of {i['run']} were imported twice")
+            found[i["run"]] = i["records"]
+        return found
+
+    def assert_refused(self, result, pattern):
+        """correct exited with an error that matches pattern, and stored no record."""
+        self.assertNotEqual(result.code, 0, f"correct was not refused:\n{result.out}")
+        self.assertRegex(result.err, pattern)
+        self.assertEqual(self.loom.imports, [], "a refused correct stored records")
+
+
+class CodeWritesTheFeedbackRecordsOfARoundAndStatesTheClause(Corrections):
+    def test_a_wrong_bin_gets_a_correction_with_the_clause(self):
+        # Notice 2 of the file is of kind 1, services from Ireland: clause 2 of ROUND_SMALL,
+        # country IRL, decides it with the bin cedar. The run gave alder.
+        id = self.all[1]["id"]
+        self.assertEqual(right_bin(id), "cedar")
+        self.ran("small", 1)
+        self.corrected("small", 1)
+        run = self.runs("small", 1)[id]
+        self.assertEqual(self.imported()[run], [correction("cedar", policy.clause_text(ROUND_SMALL[1]))])
+
+    def test_the_reason_is_the_clause_that_decides_a_notice_that_fits_two(self):
+        # Under LARGE, a notice of kind 2 (Norway, no value) fits clause 3 (Norway to maple)
+        # and clause 8 (a missing value to birch). Clause 3 comes first and decides it. The run
+        # gave birch, the bin of clause 8.
+        id = self.all[2]["id"]
+        self.assertEqual(right_bin(id, "large"), "maple")
+        self.loom.answer = lambda question, n: ("delivered", bin_json("birch"))
+        self.ran("large", 1)
+        self.corrected("large", 1)
+        run = self.runs("large", 1)[id]
+        self.assertEqual(self.imported()[run], [correction("maple", policy.clause_text(LARGE[2]))])
+
+    def test_a_notice_of_the_default_clause_gets_the_text_of_the_default_clause(self):
+        # Notice 4 of the file is of kind 3, services from Norway with a value: no clause of
+        # ROUND_SMALL but the default one fits it. The run gave maple.
+        id = self.all[3]["id"]
+        self.assertEqual(right_bin(id), "alder")
+        self.loom.answer = lambda question, n: ("delivered", bin_json("maple"))
+        self.ran("small", 1)
+        self.corrected("small", 1)
+        run = self.runs("small", 1)[id]
+        self.assertEqual(self.imported()[run], [correction("alder", policy.clause_text(ROUND_SMALL[3]))])
+
+    def test_a_right_bin_gets_an_accept(self):
+        self.loom.answer = lambda question, n: ("delivered", bin_json(right_bin(notice_id(question))))
+        self.ran("small", 1)
+        self.corrected("small", 1)
+        imported = self.imported()
+        self.assertEqual(sorted(imported), sorted(self.runs("small", 1).values()))
+        for run, records in imported.items():
+            self.assertEqual(records, [ACCEPT], f"the run {run} gave the right bin")
+
+    def test_each_run_gets_one_import_with_its_own_records(self):
+        # Every second run gives the right bin, and the others the next bin of BINS.
+        def answer(question, n):
+            right = right_bin(notice_id(question))
+            return "delivered", bin_json(right if n % 2 == 0 else BINS[(BINS.index(right) + 1) % 4])
+
+        self.loom.answer = answer
+        self.ran("small", 1)
+        self.corrected("small", 1)
+        imported = self.imported()
+        runs = self.runs("small", 1)
+        self.assertEqual(len(self.loom.imports), BATCH)
+        for i in self.loom.imports:
+            self.assertEqual(i["home"], self.store("small"))
+        for n, id in enumerate(self.ids(1, 150)):
+            kinds = [r["kind"] for r in imported[runs[id]]]
+            self.assertEqual(kinds, ["accept" if n % 2 == 0 else "correction"], f"the records of {id}")
+
+    def test_a_run_with_no_answer_gets_no_record(self):
+        # Five runs with no answer: three that are not delivered, one delivered with no bin.json,
+        # and one whose bin.json is not JSON. The other 145 gave alder.
+        def answer(question, n):
+            if n < 3:
+                return "abandoned", None
+            return {3: ("delivered", None), 4: ("delivered", "{not json")}.get(n, ("delivered", bin_json("alder")))
+
+        self.loom.answer = answer
+        self.ran("small", 1)
+        self.corrected("small", 1)
+        runs = self.runs("small", 1)
+        no_answer = [runs[id] for id in self.ids(1, 5)]
+        self.assertEqual(sorted(self.imported()), sorted(runs[id] for id in self.ids(6, 150)))
+        for run in no_answer:
+            self.assertNotIn(run, self.imported())
+
+    def test_a_second_call_stores_only_the_records_that_are_new(self):
+        self.ran("small", 1)
+        self.corrected("small", 1)
+        self.assertEqual(len(self.loom.imports), BATCH)
+        self.loom.imports.clear()
+        self.corrected("small", 1)
+        self.assertEqual(self.loom.imports, [], "a second call imported records again")
+
+    def test_a_call_that_stopped_is_stored_whole_by_the_next_call(self):
+        # The 41st import fails, and the kernel stores none of its records. The next call stores
+        # the runs that are not stored, and each run once.
+        self.ran("small", 1)
+        self.loom.fail_import_at = 40
+        self.correct("small", 1)
+        first = [i["run"] for i in self.loom.imports]
+        self.assertLess(len(first), BATCH, "precondition: the first call stored the records of every run")
+        self.corrected("small", 1)
+        self.assertEqual(sorted(self.imported()), sorted(self.runs("small", 1).values()))
+
+    def test_a_stored_run_is_marked_in_the_file_of_the_round(self):
+        self.ran("small", 1)
+        self.corrected("small", 1)
+        printed = {i["run"]: i["ids"] for i in self.loom.imports}
+        for r in self.kept("small", 1)["results"]:
+            self.assertEqual(r.get("feedback"), printed[r["run"]], f"the mark of the run of {r['id']}")
+
+    def test_a_run_marked_as_stored_gets_no_import(self):
+        self.ran("small", 1)
+        kept = self.kept("small", 1)
+        marked = kept["results"][0]["run"]
+        kept["results"][0]["feedback"] = ["f-900"]
+        self.round_file("small", 1).write_text(json.dumps(kept))
+        self.corrected("small", 1)
+        self.assertNotIn(marked, self.imported())
+        self.assertEqual(len(self.loom.imports), BATCH - 1)
+
+
+class TheRecordsWaitForACompleteRound(Corrections):
+    def test_a_round_that_is_not_complete_is_refused(self):
+        self.loom.stop_at = 60
+        with self.assertRaises(KeyboardInterrupt):
+            self.round("small", 1)
+        # Precondition of the scenario: the file of round 1 holds results for 60 notices.
+        self.assertEqual([r["id"] for r in self.kept("small", 1)["results"] if r.get("run")], self.ids(1, 60))
+        before = self.round_file("small", 1).read_text()
+        self.assert_refused(self.correct("small", 1), r"\b90\b")
+        self.assertEqual(self.round_file("small", 1).read_text(), before)
+
+    def test_a_result_with_no_run_counts_as_missing(self):
+        # Three results whose loom start failed, as run_notice keeps them: the run null.
+        self.ran("small", 1)
+        kept = self.kept("small", 1)
+        for r in kept["results"][10:13]:
+            r.update(run=None, status="not started", bin=None)
+        self.round_file("small", 1).write_text(json.dumps(kept))
+        self.assert_refused(self.correct("small", 1), r"\b3\b")
+
+    def test_a_round_that_never_ran_is_refused(self):
+        self.assert_refused(self.correct("small", 1), r"(?i)\bround\s*1\b")
+
+
+class NoRunOutsideARoundGetsAFeedbackRecord(Corrections):
+    def test_the_final_batch_is_no_round(self):
+        # Round 1 is complete, so a correct that took final for a round would have records to store.
+        self.ran("small", 1)
+        self.assert_refused(self.correct("small", "final"), r"\bfinal\b")
 
 
 class TheStoresOfThePolicies(unittest.TestCase):
