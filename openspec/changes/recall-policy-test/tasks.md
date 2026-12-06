@@ -51,8 +51,8 @@ No task starts a model run. Task 5.2 downloads from TED and needs the owner's wo
 
 ## 9. The feedback records of a round
 
-- [ ] 9.1 Add tests in `eval/test_policy.py` for every scenario of "Code writes the feedback records of a round and states the clause", of "The records wait for a complete round" and of "No run outside a round gets a feedback record". They call the command `correct` with a stand-in for the function that calls `loom`. Verify: `python3 -m unittest test_policy` in `eval/` runs them.
-- [ ] 9.2 Write the builder of the records of a run and the command `correct`, which stores the records of each run with one `loom feedback import` and marks each stored run. Verify: the tests of 9.1 pass.
+- [x] 9.1 Add tests in `eval/test_policy.py` for every scenario of "Code writes the feedback records of a round and states the clause", of "The records wait for a complete round" and of "No run outside a round gets a feedback record". They call the command `correct` with a stand-in for the function that calls `loom`. Verify: `python3 -m unittest test_policy` in `eval/` runs them.
+- [x] 9.2 Write the builder of the records of a run and the command `correct`, which stores the records of each run with one `loom feedback import` and marks each stored run. Verify: the tests of 9.1 pass.
 
 ## 10. The distiller run and the review by the size limit
 

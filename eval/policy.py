@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pick the notices of the policy test from TED, check the notices file and a policy, and run a round.
+"""Pick the notices of the policy test from TED, check the notices file and a policy, run a round, and correct it.
 
 The notices come from the search API of TED, the EU's Tenders Electronic
 Daily (https://ted.europa.eu). The notices file, eval/policy/notices.json, is
@@ -19,6 +19,7 @@ estimated value is in a currency with no fixed rate in RATES.
     python3 eval/policy.py freeze           # download the notices from TED and write the notices file once
     python3 eval/policy.py check <policy>   # show what eval/policy/<policy>.json does with the notices
     python3 eval/policy.py round <policy> <n>   # sort teaching batch n with the lessons so far, and print the score
+    python3 eval/policy.py correct <policy> <n> # store the feedback records of round n
 
 The command freeze asks the search API of TED, with no key, for every notice
 of the window, one page at a time. It writes the notices file only when the
@@ -65,6 +66,19 @@ refuses a round number outside 1 to 6 and a store with an unfinished run. It
 reads the store only through loom. It prints how many notices got the right
 bin under the policy, and how many runs gave no answer: a run that is not
 delivered, or whose bin.json cannot be read.
+
+The command correct stores the feedback records of round n, with the author
+kind person. Code plays the person: a right bin gets an accept on bin.json,
+and a wrong bin gets a correction of the field bin of the item bin, with the
+right bin as its value and the text of the clause that decides the notice as
+its reason, and nothing else. A run with no answer gets no record. It stores
+the records of each run with one loom feedback import in the store of the
+rounds, and it marks the run as stored with the key feedback in its result in
+the file of the round: the ids of the records that loom printed. A second
+call stores only the records that are new. It refuses a round that never ran
+and a round that has not a result with a run for each notice of its batch,
+and it names how many notices have no run. It refuses the final batch: no
+run outside a teaching round gets a feedback record. It calls no model.
 
 Each run of a round is a real model call and costs money: run a round only
 with the owner's word. The key and ANTHROPIC_BASE_URL of the model calls come
@@ -116,6 +130,11 @@ LESSONS = "lessons-{policy}"
 BIN_FILE = "bin.json"
 DELIVERED = "delivered"
 UNFINISHED = ("ready", "running")
+
+# The feedback records of a round: what a correction names, and who gave the answer.
+ITEM = "bin"
+FIELD = "bin"
+AUTHOR = "person"
 
 # The keys of a notice that the question of a run holds, and no other.
 QUESTION = ("id", "title", "text", "fields")
@@ -871,6 +890,97 @@ def run_round(name, n):
     print(round_score(results, notices, clauses), end="")
 
 
+def run_records(result, notice, clauses):
+    """Return the feedback records of the run of result on notice under clauses: a list for one loom feedback import.
+
+    A right bin gives an accept on bin.json, with no value and no reason. A wrong bin gives a
+    correction of the field bin of the item bin, with the right bin as its value and the text of
+    the clause that decides the notice as its reason, and nothing else (design A5). A run with no
+    answer, the bin null, gives none. The author kind is person.
+    """
+    if result.get("bin") is None:
+        return []
+    clause = clauses[deciding(clauses, notice["fields"])]
+    if result["bin"] == clause["bin"]:
+        return [{"target": {"artifact": BIN_FILE}, "kind": "accept", "author": {"kind": AUTHOR}}]
+    return [{
+        "target": {"artifact": BIN_FILE, "selector": {"item": ITEM, "field": FIELD}},
+        "kind": "correction",
+        "value": clause["bin"],
+        "reason": clause_text(clause),
+        "author": {"kind": AUTHOR},
+    }]
+
+
+def store_records(name, n):
+    """The command correct <policy> <n>: store the feedback records of each run of round n, one loom feedback import each.
+
+    It refuses the final batch, a round number outside 1 to ROUNDS, a round that never ran, and a
+    round that is not complete, before it writes any file or calls loom. A complete round has a
+    result with a run for each notice of its batch. The file of a run goes to
+    passes/round-<n>.records/<run>.json of the store. The ids that the import printed go into
+    the result of the run in the file of the round, as the key feedback, which is written after
+    each import. The key marks the run as stored: a second call leaves such a run out.
+    """
+    check_name(name, "correct")
+    if n == "final":
+        sys.exit("policy.py correct: the final batch is no round: no run outside a teaching round gets a "
+                 "feedback record")
+    try:
+        number = int(n)
+    except (TypeError, ValueError):
+        number = None
+    if number is None or not 1 <= number <= ROUNDS:
+        sys.exit(f"policy.py correct: the round {n} is not a number from 1 to {ROUNDS}")
+    path = DATA / f"{name}.json"
+    if not path.is_file():
+        sys.exit(f"policy.py correct: no policy file {path}")
+    home = rounds_store(name)
+    kept_path = round_file(name, number)
+    try:
+        clauses = read_policy(path)
+        notices = batch(read_notices(NOTICES), number)
+        record = read_round(kept_path)
+    except ValueError as e:
+        sys.exit(f"policy.py correct: {e}")
+    if record is None:
+        sys.exit(f"policy.py correct: round {number} of the policy {name} never ran: run it first")
+    results = record.get("results") or []
+    by_id = {notice["id"]: notice for notice in notices}
+    if unknown := sorted({str(r.get("id")) for r in results if r.get("id") not in by_id}):
+        sys.exit(f"policy.py correct: the file of round {number} holds results for notices that are not in "
+                 f"batch {number}: {', '.join(unknown)}")
+    ran = {r["id"] for r in results if r.get("run")}
+    if missing := len([id for id in by_id if id not in ran]):
+        sys.exit(f"policy.py correct: round {number} of the policy {name} is not complete: "
+                 f"{plural(missing, 'notice')} of the batch have no run; run the round again first")
+
+    picked = []
+    for r in results:
+        if r.get("run") and "feedback" not in r:
+            if records := run_records(r, by_id[r["id"]], clauses):
+                picked.append((r, records))
+    stored = sum(1 for r in results if "feedback" in r)
+    print(f"round {number}, policy {name}: records for {plural(len(picked), 'run')}, "
+          f"{plural(stored, 'run')} stored already, store {home}", flush=True)
+    folder = kept_path.with_name(f"round-{number}.records")
+    if picked:
+        build(home)
+        folder.mkdir(parents=True, exist_ok=True)
+    for r, records in picked:
+        file = folder / f"{r['run']}.json"
+        file.write_text(json.dumps({"records": records}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        code, out = loom(home, ["feedback", "import", r["run"], str(file)], cwd=home)
+        if code:
+            sys.exit(f"policy.py correct: {r['id']}  FAILED loom feedback import {r['run']}: {out[:300]}")
+        r["feedback"] = [line.strip() for line in out.splitlines() if line.strip()]
+        write_round(kept_path, record)
+        print(f"{r['id']}  {records[0]['kind']}  ({r['run']})", flush=True)
+    no_answer = sum(1 for r in results if r.get("bin") is None)
+    print(f"round {number}: records stored for {plural(len(picked), 'run')}, "
+          f"{plural(no_answer, 'run')} with no answer and no record")
+
+
 def search(body):
     """The request to the search API of TED: post body, a dict, and return the answer as a dict.
 
@@ -933,6 +1043,21 @@ def main():
                                                    f"run is a real model call and costs money.")
     round_parser.add_argument("policy", help="the name of the policy; its file is eval/policy/<policy>.json")
     round_parser.add_argument("n", help=f"the number of the round, from 1 to {ROUNDS}")
+    correct_parser = commands.add_parser("correct", help="store the feedback records of a complete round",
+                                         description=f"Store the feedback records of each run of round n with "
+                                                     f"one loom feedback import, in the store "
+                                                     f".loom/policy/<policy>/rounds, with the author kind "
+                                                     f"{AUTHOR}: an accept on {BIN_FILE} for a right bin, and for "
+                                                     f"a wrong bin a correction of the field {FIELD} to the right "
+                                                     f"bin, with the text of the clause that decides the notice as "
+                                                     f"its reason. A run with no answer gets no record. It marks "
+                                                     f"each stored run in passes/round-<n>.json of the store, and "
+                                                     f"a second call stores only the records that are new. It "
+                                                     f"refuses the final batch, a round that never ran and a round "
+                                                     f"that has no run for each notice of its batch. It calls no "
+                                                     f"model.")
+    correct_parser.add_argument("policy", help="the name of the policy; its file is eval/policy/<policy>.json")
+    correct_parser.add_argument("n", help=f"the number of the round, from 1 to {ROUNDS}")
     args = parser.parse_args()
     if args.command == "freeze":
         freeze()
@@ -940,6 +1065,8 @@ def main():
         check(args.policy)
     elif args.command == "round":
         run_round(args.policy, args.n)
+    elif args.command == "correct":
+        store_records(args.policy, args.n)
 
 
 if __name__ == "__main__":
