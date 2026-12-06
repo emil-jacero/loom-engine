@@ -2,9 +2,10 @@
 
 No test touches the web or starts loom. A stand-in takes the place of the request to
 TED (policy.search) and serves canned notices page by page. Another stand-in takes the
-place of the call of loom (policy.loom) and fails when it is called. Each test points the
-data folder of the script and its notices file at a temp folder, and calls a command of
-the script as the command line does.
+place of the call of loom (policy.loom) and fails when it is called. Each test of a
+command points the data folder of the script and its notices file at a temp folder, and
+calls a command of the script as the command line does. The tests of the frozen files read
+the committed eval/policy/notices.json and eval/policy/README.md and change nothing.
 """
 
 import collections
@@ -522,6 +523,103 @@ class TheScriptRefusesANoticesFileThatItCannotUse(Script):
         err = self.check(notices)
         self.assertIn("600700-2026", err)
         self.assertIn("colour", err)
+
+
+# The committed data folder of the policy test, beside this file.
+COMMITTED = pathlib.Path(__file__).resolve().parent / "policy"
+# The first and the last day of the window, both included (spec policy-notices).
+WINDOW_FIRST = datetime.date(2026, 7, 1)
+WINDOW_LAST = datetime.date(2026, 11, 30)
+# The currencies of an estimated value that have a fixed rate (design A4).
+CURRENCIES = {"EUR", "NOK", "SEK", "DKK"}
+# A rate row of the README: a table row whose first cell is the code of a currency and whose
+# second cell is the euros that one unit buys, such as "| NOK | 0.0855 |". The code may stand
+# in backticks.
+RATE_ROW = re.compile(r"^\s*\|\s*`?([A-Z]{3})`?\s*\|\s*([0-9]+(?:\.[0-9]+)?)\s*\|")
+
+
+def committed(test, name, task):
+    """The path of the committed file name of the data folder; fail the test when it does not exist."""
+    path = COMMITTED / name
+    if not path.is_file():
+        test.fail(f"{path} does not exist: task {task} has not committed it")
+    return path
+
+
+class TheFileHolds1400NoticesThatTheModelHasNotSeen(unittest.TestCase):
+    def read(self):
+        """The notices of the committed file, read by the reader of the script, which checks their form."""
+        path = committed(self, "notices.json", "5.2")
+        try:
+            return policy.read_notices(path)
+        except ValueError as e:
+            self.fail(f"the script refuses the committed notices file: {e}")
+
+    def test_the_committed_file_holds_1400_notices_with_different_ids(self):
+        notices = self.read()
+        self.assertEqual(len(notices), 1400)
+        self.assertEqual(len({n["id"] for n in notices}), 1400)
+
+    def test_each_notice_of_the_committed_file_is_published_in_the_window(self):
+        notices = self.read()
+        outside = [(n["id"], n["published"]) for n in notices
+                   if not WINDOW_FIRST <= datetime.date.fromisoformat(n["published"]) <= WINDOW_LAST]
+        self.assertEqual(outside, [], "notices published outside 2026-07-01 to 2026-11-30")
+
+
+class TheRepoNamesTheSourceAndTheReuseNoticeOfTheNotices(unittest.TestCase):
+    def text(self):
+        """The text of the committed README, with each run of white space made one space,
+        so that a phrase that a line break parts still counts."""
+        path = committed(self, "README.md", "5.3")
+        return " ".join(path.read_text(encoding="utf-8").split())
+
+    def rates(self):
+        """The rate of each currency that the README names, in the form of RATE_ROW. A currency
+        that the README names twice fails the test."""
+        path = committed(self, "README.md", "5.3")
+        rows = [RATE_ROW.match(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        rows = [(m.group(1), float(m.group(2))) for m in rows if m]
+        codes = [code for code, _ in rows]
+        self.assertEqual(sorted(c for c in set(codes) if codes.count(c) > 1), [],
+                         "the README names a rate of these currencies twice")
+        return dict(rows)
+
+    def test_the_readme_names_ted(self):
+        self.assertRegex(self.text(), r"\bTED\b")
+
+    def test_the_readme_holds_the_reuse_sentence(self):
+        self.assertIn("can be freely reused", self.text())
+
+    def test_the_readme_names_a_rate_for_each_currency(self):
+        # The pick takes only a notice whose estimated value is missing or in a currency
+        # with a fixed rate, so these are the currencies of the notices in the file.
+        rates = self.rates()
+        self.assertEqual(sorted(CURRENCIES - set(rates)), [], f"no rate row for these currencies in {rates}")
+        self.assertEqual(rates["EUR"], 1)
+
+    def test_each_rate_of_the_readme_is_the_rate_of_the_script(self):
+        # The value-eur of a notice is its value times the rate that the README names
+        # (spec policy-notices, "A value in another currency is given in euro").
+        self.assertEqual(self.rates(), {code: float(rate) for code, rate in policy.RATES.items()})
+
+    def test_the_readme_names_the_link_of_the_legal_notice(self):
+        # The legal notice of TED that holds the reuse sentence (evidence/01-record-source/report.md, part 5).
+        self.assertIn("https://ted.europa.eu/en/legal-notice", self.text())
+
+    def test_the_readme_names_the_window(self):
+        text = self.text()
+        self.assertIn("2026-07-01", text)
+        self.assertIn("2026-11-30", text)
+
+    def test_the_readme_names_the_date_of_the_download(self):
+        # The download came after the last day of the window, so its date is a date of the
+        # file that is later than 2026-11-30.
+        dates = re.findall(r"\b\d{4}-\d{2}-\d{2}\b", self.text())
+        self.assertTrue([d for d in dates if d > "2026-11-30"], f"no date of the download in {dates}")
+
+    def test_the_readme_names_the_rule_of_the_pick(self):
+        self.assertIn("SHA-256", self.text())
 
 
 if __name__ == "__main__":
