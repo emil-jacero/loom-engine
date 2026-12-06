@@ -60,7 +60,10 @@ notice of the batch, one after the other, and serves it with loom serve
 --drain. The question of a run holds only the id, the title, the text and the
 fields of the notice: no right bin, no name of a policy and no clause. Round 1
 runs with no slot. A later round runs with --slot recall=lessons-<policy>,
-the newest revision of the lessons that counts. The command keeps the result
+the newest revision of the lessons that counts, when an earlier round closed as
+approved, and with no slot when none did: a round closed with the earlier
+lessons or with no correction leaves no revision that counts, and loom refuses
+a start whose name has none. The command keeps the result
 of each run, with its run id, its status and the bin it gave, in
 passes/round-<n>.json of the store as soon as the run ends. A second call goes
 on: it runs only the notices with no result with a run. A run that ended is
@@ -106,8 +109,9 @@ round that is not complete or whose records are not stored.
 
 The command final sorts the final batch once for each kind. The kind base
 starts each run with no slot, in a store of its own, .loom/policy/<policy>/base,
-that no distiller reads. The kind recall starts each run with --slot
-recall=lessons-<policy>, in the store of the rounds, and refuses to start while
+that no distiller reads. The kind recall starts each run in the store of the
+rounds, with --slot recall=lessons-<policy> when a round closed as approved and
+with no slot when none did, and refuses to start while
 round 6 never ran or is not closed. Each keeps its results in
 passes/final-<kind>.json of its store as a round does, goes on after a stop
 with the notices that have no result with a run, and prints its score as a
@@ -192,7 +196,7 @@ ROUNDS = 6
 BATCH = 150
 
 # The workflow of a run, the slot of the lessons and the name of the project artifact that a
-# round binds to it (design A7), the artifact of the bin, and the statuses of loom that a round reads.
+# run binds to it after an approved round (design A7), the artifact of the bin, and the statuses of loom that a round reads.
 MODULE = "modules/tender"
 WORKFLOW = "tender-sort"
 SLOT = "recall"
@@ -1005,11 +1009,11 @@ def run_round(name, n):
             if not earlier.get("closed"):
                 raise ValueError(f"round {number - 1} of the policy {name} is not closed: close it before "
                                  f"round {number}")
+        slot = lessons_slot(name, number - 1)
         record = read_round(kept_path) or {}
     except ValueError as e:
         sys.exit(f"policy.py round: {e}")
 
-    slot = f"{SLOT}={LESSONS.format(policy=name)}" if number > 1 else None
     results = list(record.get("results") or [])
     ran = {r.get("id") for r in results if isinstance(r, dict) and r.get("run")}
     todo = [notice for notice in notices if notice["id"] not in ran]
@@ -1329,9 +1333,29 @@ def distill(name, n):
               f"the earlier lessons")
 
 
+def lessons_slot(name, last):
+    """The slot of the lessons for a run after the rounds 1 to last of the policy name, or None (design A7).
+
+    It binds lessons-<policy> only when one of those rounds closed as approved. A round closed
+    with the earlier lessons or with no correction leaves no revision that counts, and the kernel
+    refuses a start whose name has no revision that counts. Raise ValueError when the file of a
+    round cannot be read.
+    """
+    for n in range(1, last + 1):
+        record = read_round(round_file(name, n))
+        if record and record.get("closed") == APPROVED:
+            return f"{SLOT}={LESSONS.format(policy=name)}"
+    return None
+
+
 def kind_slot(name, kind):
-    """The slot of a run of kind for the policy name: none for base, the lessons of the policy for recall (design A7)."""
-    return f"{SLOT}={LESSONS.format(policy=name)}" if kind == "recall" else None
+    """The slot of a run of kind for the policy name (design A7).
+
+    None for base. For recall, the lessons of the policy when one of the rounds 1 to ROUNDS
+    closed as approved, and None otherwise (lessons_slot). Raise ValueError when the file of a
+    round cannot be read.
+    """
+    return lessons_slot(name, ROUNDS) if kind == "recall" else None
 
 
 def read_kind(name, kind, command):
@@ -1356,8 +1380,9 @@ def run_final(name, kind):
     """The command final <policy> <kind>: sort the final batch with no lessons (base) or with the last lessons (recall).
 
     The kind base starts each run with no slot, in the store .loom/policy/<policy>/base. The kind
-    recall starts each run with the slot of the lessons, in the store of the rounds, and refuses
-    while round ROUNDS never ran or is not closed. It refuses a store with an unfinished run. It
+    recall starts each run in the store of the rounds, with the slot of the lessons when a round
+    closed as approved and with no slot when none did (kind_slot), and refuses while round
+    ROUNDS never ran or is not closed. It refuses a store with an unfinished run. It
     starts and serves one run for each notice of the final batch that has no result with a run
     in passes/final-<kind>.json of the store, keeps each result at once, and prints the score.
     """
@@ -1374,11 +1399,11 @@ def run_final(name, kind):
             if not last.get("closed"):
                 raise ValueError(f"round {ROUNDS} of the policy {name} is not closed: close it before the final "
                                  f"pass with lessons")
+        slot = kind_slot(name, kind)
         record = read_round(kept_path, f"the pass final {name} {kind}") or {}
     except ValueError as e:
         sys.exit(f"policy.py final: {e}")
 
-    slot = kind_slot(name, kind)
     results = list(record.get("results") or [])
     ran = {r.get("id") for r in results if isinstance(r, dict) and r.get("run")}
     todo = [notice for notice in notices if notice["id"] not in ran]
@@ -1520,8 +1545,9 @@ def run_probes(name, kind):
     It refuses while the pass final <policy> <kind> has not a result with a run for each notice
     of the final batch, and a store with an unfinished run. It builds the probes (build_probes),
     and starts and serves one run for each twin with no result with a run in
-    passes/probes-<kind>.json of the store, with the slot of kind: none for base, the lessons
-    of the policy for recall. Only the twins run: the bin of the notice of a probe is its bin in
+    passes/probes-<kind>.json of the store, with the slot of kind: none for base, and for recall
+    the lessons of the policy when a round closed as approved and none otherwise (kind_slot).
+    Only the twins run: the bin of the notice of a probe is its bin in
     the final pass of kind. It keeps each result at once, and prints how many probes count as
     right.
     """
@@ -1533,6 +1559,7 @@ def run_probes(name, kind):
     try:
         final_record = read_round(pass_file(name, kind, "final"), final_name)
         record = read_round(kept_path, f"the probes {name} {kind}") or {}
+        slot = kind_slot(name, kind)
     except ValueError as e:
         sys.exit(f"policy.py probes: {e}")
     if final_record is None:
@@ -1547,7 +1574,6 @@ def run_probes(name, kind):
     if "probes" in record and record["probes"] != probes:
         sys.exit(f"policy.py probes: {kept_path} holds other probes than the policy {name} and the notices file "
                  f"give now; it is not the file of these probes")
-    slot = kind_slot(name, kind)
     results = list(record.get("results") or [])
     done = {r.get("id") for r in results if isinstance(r, dict) and r.get("run")}
     todo = [twin for twin in twins if twin["id"] not in done]
@@ -1796,7 +1822,9 @@ def main():
                                                    f"in passes/round-<n>.json of the store. Batch n is the notices "
                                                    f"{BATCH} * (n - 1) + 1 to {BATCH} * n of the notices file. "
                                                    f"Round 1 runs with no slot; a later round runs with --slot "
-                                                   f"{SLOT}={LESSONS.format(policy='<policy>')}. A second call "
+                                                   f"{SLOT}={LESSONS.format(policy='<policy>')} when an earlier "
+                                                   f"round closed as approved, and with no slot when none did. "
+                                                   f"A second call "
                                                    f"runs only the notices with no run. It refuses a round "
                                                    f"outside 1 to {ROUNDS}, a round whose earlier round is not "
                                                    f"closed, and a store with an unfinished run. It prints how "
@@ -1843,9 +1871,11 @@ def main():
                                                    f"notices file, one after the other, and keep each result at "
                                                    f"once in passes/final-<kind>.json of the store. The kind base "
                                                    f"runs with no slot in the store .loom/policy/<policy>/base. "
-                                                   f"The kind recall runs with --slot "
-                                                   f"{SLOT}={LESSONS.format(policy='<policy>')} in the store "
-                                                   f".loom/policy/<policy>/rounds, and refuses while round "
+                                                   f"The kind recall runs in the store "
+                                                   f".loom/policy/<policy>/rounds, with --slot "
+                                                   f"{SLOT}={LESSONS.format(policy='<policy>')} when a round "
+                                                   f"closed as approved and with no slot when none did, and "
+                                                   f"refuses while round "
                                                    f"{ROUNDS} is not closed. A second call runs only the notices "
                                                    f"with no run. It refuses a store with an unfinished run. It "
                                                    f"prints how many bins are right and how many runs gave no "
