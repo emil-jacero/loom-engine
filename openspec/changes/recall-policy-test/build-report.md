@@ -226,3 +226,53 @@ The verify run of 2026-12-06 found 10 findings and no CRITICAL issue. The owner 
 
 - Answer: past | 109ce25b58ca931a97751a4a7af0a10a050b119c | keep | title of 72 characters, over the limit of the commit rules | 2026-12-06T13:51Z
 - Answer: base | a17f691b4c3a426fe35b386906e5c7d4e8b92c6b | changed | scripts/check.sh, the OpenSpec pin check fails when the openspec on the PATH is not the pinned copy, run as PATH=$PWD/tools/openspec/node_modules/.bin:$PATH sh scripts/check.sh | 2026-12-06T13:51Z
+
+## Fix round
+
+Base: main
+
+The verify run of 2026-12-08 found 8 findings, one of them CRITICAL. Before it, commit `baffdc6` wrote three owner answers of 2026-12-06 into the specs: keep the exit of `distill` on a draft that it cannot count, keep the behaviour on a failed call of `loom`, and rename the lessons artifact. The owner answered the two questions of this round through the Plannotator Inbox, thread "recall-policy-test build", on 2026-12-08.
+
+### Findings and routes
+
+- The lessons artifact was still named `lessons-<policy>`, against the requirement "The name of the lessons names no policy" and design A7. Test first, then fixed: the artifact is `lessons`.
+- The scenario "The distiller run of the large policy gets no policy name" had no test. Test first, with the rename.
+- The scenarios of a draft that cannot be counted, a failed start, a failed import and a failed answer had no test. Test first: guard tests.
+- A `published` such as `20260701` passed the check, because `fromisoformat` takes other ISO 8601 forms. Test first, then fixed: only YYYY-MM-DD passes.
+- `final` and `probes` go on after a failed start, and no spec asked for it. Owner: keep it. A new requirement "A pass goes on after a failed start" and a guard test.
+- Two leads put to the owner: a run that did not end was kept as a run with no answer, and a failed `loom status` could start a second distiller run. Owner: fix both now. Two new requirements, "A run that did not end stops the command" and "A distiller run whose status cannot be read is kept". Test first, then fixed.
+
+### Commits
+
+- `ab4ba0e` test(eval): cover the second verify findings of the policy test. It carries the spec and design edits of this round.
+- `e9ff337` fix(eval): name the lessons with no policy and stop on unended runs.
+
+### Checks
+
+- Red check: 18 tests failed on an assertion before the code, none on an error. 11 new tests are guard tests, and each failed its break check on an assertion of its scenario.
+- Test lock against `ab4ba0e`: no test file changed.
+- Test command: passed, 367 tests in the eval tier.
+- Check command: passed, run as `PATH=$PWD/tools/openspec/node_modules/.bin:$PATH sh scripts/check.sh`.
+
+### Guard tests
+
+- `ADraftThatTheScriptCannotCountLeavesTheRoundOpen` guards "A draft with a lesson with no text is refused", and a draft that is not JSON or holds no list.
+- `ARoundGoesOnAfterAFailedStartAndTheRecordsStopAtAFailedCall` guards "A failed start leaves the notice for the next call", "A failed import stops the records" and "A failed answer leaves the round open".
+- `APassGoesOnAfterAFailedStart` guards "A failed start leaves the notice for the next pass call".
+- `test_a_value_that_is_no_date_is_refused` guards the refusal of a `published` that is no date.
+
+### Assumptions of the writers
+
+- For a round or a pass, the policy name is checked in every argument of `loom start` but the question, because the question holds notice text.
+- Only `delivered` and `abandoned` count as ended, the two end statuses of the kernel. A tender run left `waiting` did not end.
+- `run_status` now raises for every caller when `loom status` fails. Its only callers are `run_notice` and `distill`.
+- A failed start does not change the exit code of a round or a pass.
+
+### Leads
+
+- A lesson whose text is `""` counts as 0 words, not as no text.
+- A draft that cannot be counted has no way out but an answer of the gate by hand.
+- After a stop for a run that did not end, the next call refuses the store until a person ends that run.
+- The requirements of a run that did not end and of a failed start in a pass also cover `probes`, which has no test of its own.
+- Repeated code: the parse of a round number, and the shape of `run_round`, `run_final` and `run_probes`.
+- `search` waits 2, 4 and 8 seconds between tries beside the 0.2 seconds of the spec, and does not catch an `http.client` error.
