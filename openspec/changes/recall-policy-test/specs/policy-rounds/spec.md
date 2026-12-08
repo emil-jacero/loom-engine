@@ -176,3 +176,19 @@ In a round, a failed `loom start` SHALL print the id of the notice and `FAILED`,
 #### Scenario: A failed answer leaves the round open
 - **WHEN** `loom answer` fails on the gate of the distiller run of round 1
 - **THEN** `distill small 1` exits with an error that names the run, and round 1 stays open
+
+### Requirement: A run that did not end stops the command
+
+After `loom serve --drain`, when the status of a run of a round, of `final` or of `probes` is not `delivered` or `abandoned`, or cannot be read, the command SHALL stop with an error that names the run and its status, and SHALL start no further run. The file SHALL keep no result for that notice, so that a run that never ended never counts as a run with no answer.
+
+#### Scenario: A run that is still ready stops the round
+- **WHEN** a run of round 1 is still `ready` after `loom serve --drain`
+- **THEN** `round small 1` exits with an error that names that run and `ready`, starts no further run, and the file of the round holds no result for that notice
+
+### Requirement: A distiller run whose status cannot be read is kept
+
+When `loom status` of a distiller run fails, the command `distill` SHALL exit with an error that names the run, SHALL start no new run, and the round SHALL stay open. The file of the round SHALL keep the id of that run, so that a later call goes on with it.
+
+#### Scenario: A failed status starts no second distiller run
+- **WHEN** the file of round 1 names a distiller run, and `loom status` of that run fails
+- **THEN** `distill small 1` exits with an error that names the run, starts no distiller run, and the file of round 1 still names that run

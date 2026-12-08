@@ -1299,7 +1299,7 @@ class TheRepoHoldsASmallAndALargePolicy(Checked):
 #   is the folder .loom/policy of the repo (design A6).
 # - The file of round n of a policy is <store of the rounds>/passes/round-<n>.json (design,
 #   "Where the code lives"). It is one JSON object: "policy", the name of the policy; "round",
-#   n; "slot", null or "recall=lessons-<policy>"; "results", a list with one object for each
+#   n; "slot", null or "recall=lessons"; "results", a list with one object for each
 #   notice that has a result: "id", the id of the notice, "run", the run id or null when its
 #   loom start failed, "status", the status of the run, "bin", the bin that the run gave or null;
 #   and "closed": absent or null while the round is open, and a text that says how the round
@@ -1409,13 +1409,20 @@ class Loom:
     refused start in the form of starts. approved_lessons(home, name) adds a revision of <name>
     that a delivered distiller run made, as an approved round leaves it.
     stop_at_answer = True raises KeyboardInterrupt at the next loom answer, before it is taken,
-    as a person who stops the script during the review, once.
+    as a person who stops the script during the review, once. fail_answer = True makes the next
+    loom answer fail with the exit code 1, once, before it is taken; its error names no run, so a
+    test sees whether the script names the run itself.
     Any other command fails the test. answer(question, n) gives the end of the run of the n-th
     start of modules/tender, counted from 0: (status, text of bin.json or None). stop_at = k
     raises KeyboardInterrupt at the start after k starts of modules/tender, as a person who stops
-    the script, once. fail_import_at = k makes the import after k imports fail with the exit code
-    1, once, and store nothing. imports keeps each stored import: home, run, records and the ids
-    it printed.
+    the script, once. fail_start_at = k makes the start of modules/tender after k starts fail with
+    the exit code 1, once, and make no run; failed_starts keeps the question of that start.
+    fail_import_at = k makes the import after k imports fail with the exit code 1, once, and
+    store nothing; its error names no run, and failed_imports keeps the run of that import.
+    imports keeps each stored import: home, run, records and the ids it printed. fail_status
+    holds the ids of runs whose loom status <run> fails with the exit code 1, with an error that
+    names no run and no status. A status "ready" from answer leaves the run ready after serve, as
+    a run that did not end.
     """
 
     # The keys of a record in the record format (internal/kernel/feedback.go).
@@ -1437,6 +1444,11 @@ class Loom:
         self.answers = []
         self.refused = []
         self.stop_at_answer = False
+        self.fail_answer = False
+        self.fail_start_at = None
+        self.failed_starts = []
+        self.failed_imports = []
+        self.fail_status = set()
 
     def approved_lessons(self, home, name):
         """Add a revision of the project artifact name in the store of home, made by a distiller run that
@@ -1491,6 +1503,8 @@ class Loom:
                     for id, r in self.runs.items() if r["home"] == home]
             return 0, "\n".join(["RUN       WORKFLOW     STATUS     STATE", *rows])
         if command == ["status"] and len(args) == 2:
+            if args[1] in self.fail_status:
+                return 1, "loom: status: the store is busy"
             found = self.runs.get(args[1])
             if found and found["home"] == home and found.get("workflow") == "recall":
                 return self.recall_status(home, args[1], found)
@@ -1519,7 +1533,8 @@ class Loom:
         self.import_calls += 1
         if self.fail_import_at is not None and n == self.fail_import_at:
             self.fail_import_at = None
-            return 1, f"loom: feedback import: the store of {run_id} is busy"
+            self.failed_imports.append(run_id)
+            return 1, "loom: feedback import: the store is busy"
         run = self.runs.get(run_id)
         if not run or run["home"] != home:
             return 1, f"loom: run {run_id}: not found"
@@ -1588,6 +1603,10 @@ class Loom:
             raise KeyboardInterrupt
         if len(positional) != 2:
             return 1, 'loom: usage: loom start <workflow> "<question>" [--slot <slot>=<name>[@<revision>]]...'
+        if self.fail_start_at is not None and self.count == self.fail_start_at:
+            self.fail_start_at = None
+            self.failed_starts.append(positional[1])
+            return 1, "loom: start: the store is busy"
         problem = self.slot_problem(home, slots)
         if problem:
             self.refused.append({"home": home, "workflow": positional[0], "question": positional[1],
@@ -1709,6 +1728,9 @@ class Loom:
         if self.stop_at_answer:
             self.stop_at_answer = False
             raise KeyboardInterrupt
+        if self.fail_answer:
+            self.fail_answer = False
+            return 1, "loom: answer: the store is busy"
         id, answer = positional
         run = self.runs.get(id)
         if not run or run["home"] != home:
@@ -1764,6 +1786,11 @@ APPROVED = "approved"
 KEPT = "kept the earlier lessons"
 NO_CORRECTION = "no correction"
 
+# The project artifact of the lessons in the store of each policy, and the slot that binds it
+# (spec policy-rounds, "The name of the lessons names no policy", and design A7).
+LESSONS = "lessons"
+LESSONS_SLOT = "recall=lessons"
+
 
 class Rounds(Script):
     """The command round with canned policies, canned notices and the stores in a temp folder.
@@ -1814,14 +1841,15 @@ class Rounds(Script):
     def close(self, name, n, mark=APPROVED):
         """Mark round n as closed in its file with mark, as distill (S10) closes it.
 
-        After an approve (APPROVED) the store also holds a revision of lessons-<name> that a
-        delivered distiller run made, and the file names it. A round closed with the earlier
-        lessons (KEPT) or with no correction (NO_CORRECTION) adds no revision that counts.
+        After an approve (APPROVED) the store also holds a revision of the project artifact lessons
+        that a delivered distiller run made, and the file names it. The artifact is lessons in the
+        store of each policy, a name with no policy in it (spec policy-rounds, "The name of the
+        lessons names no policy"). A round closed with the earlier lessons (KEPT) or with no
+        correction (NO_CORRECTION) adds no revision that counts.
         """
         kept = self.kept(name, n)
         kept["closed"] = mark
-        kept["revision"] = self.loom.approved_lessons(self.store(name), f"lessons-{name}") if mark == APPROVED \
-            else None
+        kept["revision"] = self.loom.approved_lessons(self.store(name), LESSONS) if mark == APPROVED else None
         self.round_file(name, n).write_text(json.dumps(kept))
 
     def closed_rounds(self, name, last, marks=None):
@@ -1847,6 +1875,20 @@ class Rounds(Script):
 
     def started_ids(self):
         return [json.loads(s["question"])["id"] for s in self.loom.starts]
+
+    def tried(self):
+        """The starts of modules/tender since the last clear, those that loom made a run for and those it
+        refused: a start whose slot names an artifact with no revision that counts is refused, as the
+        kernel refuses it, so a test of the slot looks at both."""
+        return [s for s in self.loom.starts + self.loom.refused if s["workflow"] == "modules/tender"]
+
+    def assert_names_no_policy(self, start, name):
+        """No argument of the loom start start holds the name of the policy, but for the question of a run
+        of modules/tender: that holds the text of a notice, which may hold the word by chance."""
+        question = start["question"] if start["workflow"] == "modules/tender" else None
+        for arg in start["args"]:
+            if arg != question:
+                self.assertNotIn(name, arg, f"a loom start names the policy {name}: {start['args']}")
 
     def score(self, out):
         """The (right, notices, no answer) of the score of out."""
@@ -1906,12 +1948,27 @@ class ARoundSortsOneTeachingBatchWithTheLessonsSoFar(Rounds):
             self.assertEqual(s["slots"], [], f"a run of round 1 starts with a slot: {s['args']}")
 
     def test_a_later_round_binds_the_lessons(self):
-        # Round 1 is closed as approved, so a revision of lessons-small counts.
+        # Round 1 is closed as approved, so a revision of the artifact lessons counts.
         self.closed_rounds("small", 1, [APPROVED])
         self.ran("small", 2)
+        tried = self.tried()
+        self.assertEqual(len(tried), BATCH)
+        for s in tried:
+            self.assertEqual(s["slots"], [LESSONS_SLOT], f"a run of round 2 starts with {s['args']}")
         self.assertEqual(len(self.loom.starts), BATCH)
-        for s in self.loom.starts:
-            self.assertEqual(s["slots"], ["recall=lessons-small"], f"a run of round 2 starts with {s['args']}")
+
+    def test_a_later_round_of_the_large_policy_names_no_policy(self):
+        # Spec policy-rounds, "The name of the lessons names no policy": no argument of the start of
+        # a run of a round holds the name of the policy. The question holds the notice, and is
+        # left out, as the text of a notice may hold the word by chance.
+        self.closed_rounds("large", 1, [APPROVED])
+        self.ran("large", 2)
+        tried = self.tried()
+        self.assertEqual(len(tried), BATCH)
+        for s in tried:
+            self.assertEqual(s["slots"], [LESSONS_SLOT], f"a run of round 2 starts with {s['args']}")
+            self.assertEqual(s["prompts"], [])
+            self.assert_names_no_policy(s, "large")
 
     def test_a_round_waits_for_the_round_before_it(self):
         self.closed_rounds("small", 1)
@@ -1977,6 +2034,39 @@ class ARunOfARoundGetsOnlyTheNotice(Rounds):
             for word in ("small", *BINS):
                 self.assertNotIn(word, start, f"a start of round 1 names {word}: {s['args']}")
             self.assertEqual(s["prompts"], [])
+
+
+class TheScriptRefusesAPublishedThatIsNotADateInTheFormYYYYMMDD(Rounds):
+    """Spec policy-notices, "The script refuses a notices file that it cannot use": a published that is
+    not a date in the form YYYY-MM-DD. The policies and the notices of the round tests pass the
+    check, so only the published of notice 700 can make the check fail."""
+
+    def check(self, published):
+        """Run check small on the round notices with the published of notice 700 changed. Return its result."""
+        notices = round_notices()
+        self.notices.write_text(json.dumps(notices))
+        clean = self.command("check", "small")
+        self.assertEqual(clean.code, 0, f"precondition: the clean file fails the check:\n{clean.err}")
+        notices[699]["published"] = published
+        self.notices.write_text(json.dumps(notices))
+        return self.command("check", "small")
+
+    def assert_refused(self, published):
+        result = self.check(published)
+        self.assertNotEqual(result.code, 0, f"check took a published of {published!r}:\n{result.out}")
+        self.assertIn("600699-2026", result.err)
+
+    def test_a_date_in_another_form_of_iso_8601_is_refused(self):
+        # Each value is 1 July 2026 in a form of ISO 8601 other than YYYY-MM-DD: the basic form,
+        # and the week date (week 27, day 3).
+        for published in ("20260701", "2026-W27-3"):
+            with self.subTest(published=published):
+                self.assert_refused(published)
+
+    def test_a_value_that_is_no_date_is_refused(self):
+        for published in ("2026-13-01", "1 July 2026", "2026-7-1", 20260701, None):
+            with self.subTest(published=published):
+                self.assert_refused(published)
 
 
 class ARoundThatStoppedGoesOn(Rounds):
@@ -2244,18 +2334,19 @@ class NoRunOutsideARoundGetsAFeedbackRecord(Corrections):
 # for later slices:
 #
 # - The command is distill <policy> <n>. It starts one run with loom start modules/recall
-#   tender-sort --slot recall=lessons-<policy> --prompt "<text>" in the store of the rounds of
-#   the policy, and serves it with loom serve --drain. The text is one sentence that names the
+#   tender-sort --slot recall=lessons --prompt "<text>" in the store of the rounds of the
+#   policy, and serves it with loom serve --drain. The project artifact is lessons in the store
+#   of each policy, and no argument of the start holds the name of the policy (design A7). The text is one sentence that names the
 #   size limit as "<limit> words" and holds no hint on the policy (design A11). The limit is
 #   policy.size_limit of the texts of the clauses of DATA/large.json.
 # - It reads each draft of the waiting run through loom: the newest revision of
-#   lessons-<policy> (loom artifact show), or the file that the last line "artifact
-#   lessons.json (distill)" of loom status <run> names. The stand-in answers both, and loom
-#   artifact list lessons-<policy>.
+#   lessons (loom artifact show), or the file that the last line "artifact lessons.json
+#   (distill)" of loom status <run> names. The stand-in answers both, and loom artifact list
+#   lessons.
 # - It answers the gate with loom answer <run> approve, or loom answer <run> revise --comment
 #   "<text>", where the text names the count of the draft and the limit as numbers.
 # - It writes into the file of the round: "drafts", the list of the word counts of the drafts
-#   of the run, in their order; "revision", the number of the revision of lessons-<policy> that
+#   of the run, in their order; "revision", the number of the revision of lessons that
 #   the approved draft is, an int, and absent or null when no draft was approved; and "closed",
 #   a text that holds "approved" after an approve, "earlier lessons" after a third draft over
 #   the limit, and "no correction" for a round with no correction. A round that the distiller
@@ -2353,6 +2444,15 @@ class Distills(Corrections):
         """The closed mark of round n of the policy name, "" for none."""
         return self.kept(name, n).get("closed") or ""
 
+    def assert_round_1_open(self):
+        """Round 1 of the policy small has no closed mark, and round 2 is refused for it with no start."""
+        self.assertEqual(self.closed("small", 1), "")
+        self.loom.starts.clear()
+        refused = self.round("small", 2)
+        self.assertNotEqual(refused.code, 0, f"round 2 ran after a round 1 that is open:\n{refused.out}")
+        self.assertRegex(refused.err, r"(?i)\bround\s*1\b")
+        self.assertEqual(self.loom.starts, [], "a refused round started runs")
+
 
 class TheDistillerRunOfARoundStatesTheSizeLimit(Distills):
     def test_the_start_names_the_limit(self):
@@ -2363,7 +2463,7 @@ class TheDistillerRunOfARoundStatesTheSizeLimit(Distills):
         start = self.one_recall_start()
         self.assertEqual(start["home"], self.store("small"))
         self.assertEqual(start["question"], "tender-sort")
-        self.assertEqual(start["slots"], ["recall=lessons-small"])
+        self.assertEqual(start["slots"], [LESSONS_SLOT])
         self.assertEqual(len(start["prompts"]), 1, f"not one --prompt: {start['args']}")
         self.assertRegex(start["prompts"][0], rf"\b{LIMIT} words\b")
 
@@ -2386,14 +2486,17 @@ class TheDistillerRunOfARoundStatesTheSizeLimit(Distills):
         for word in ("small", *BINS, "contract", "country", "value-eur", "works", "IRL"):
             self.assertNotIn(word, prompt, f"the prompt names {word}: {prompt!r}")
 
-    def test_the_large_policy_distills_its_own_lessons(self):
-        # LIMIT_400 sends every notice of the round tests to alder, so birch is wrong for each run.
+    def test_the_distiller_run_of_the_large_policy_gets_no_policy_name(self):
+        # Spec policy-rounds, "The name of the lessons names no policy". LIMIT_400 sends every
+        # notice of the round tests to alder, so birch is wrong for each run.
         self.loom.answer = lambda question, n: ("delivered", bin_json("birch"))
         self.taught("large", 1)
         self.distilled("large", 1)
         start = self.one_recall_start()
         self.assertEqual(start["home"], self.store("large"))
-        self.assertEqual(start["slots"], ["recall=lessons-large"])
+        self.assertEqual(start["slots"], [LESSONS_SLOT])
+        for arg in start["args"]:
+            self.assertNotIn("large", arg, f"the start of the distiller run names the policy: {start['args']}")
 
     def test_a_round_whose_records_are_not_stored_is_refused(self):
         self.ran("small", 1)
@@ -2474,7 +2577,7 @@ class TheScriptAnswersTheReviewGateByTheSizeLimit(Distills):
         self.assertRegex(self.comments()[0], r"\b401\b")
 
     def test_the_file_holds_each_draft_and_the_revision_of_the_approved_one(self):
-        # Draft 1 of 520 words is revision 1 of lessons-small, and draft 2 of 310 words is revision 2.
+        # Draft 1 of 520 words is revision 1 of lessons, and draft 2 of 310 words is revision 2.
         self.loom.drafts = drafts_of([(300, 220), (310,)])
         self.taught("small", 1)
         self.distilled("small", 1)
@@ -2594,6 +2697,127 @@ class ADistillerRunThatStoppedGoesOn(Distills):
         self.assertRegex(self.closed("small", 1), r"(?i)\bapproved\b")
 
 
+class ADraftThatTheScriptCannotCountLeavesTheRoundOpen(Distills):
+    def refused_draft(self, text):
+        """Run round 1 to a distiller run whose first draft is text, and run distill small 1, which must
+        fail with the run waiting at its gate, no answer, and round 1 open. Return its errors."""
+        self.loom.drafts = lambda run, n: text
+        self.taught("small", 1)
+        result = self.distill("small", 1)
+        run = self.one_recall_start()["run"]
+        self.assertNotEqual(result.code, 0, f"distill took a draft that it cannot count:\n{result.out}")
+        self.assertEqual(self.loom.answers, [], "distill answered the gate of a draft that it cannot count")
+        # The scenario: the distiller run waits at its gate with the draft.
+        self.assertEqual(self.loom.runs[run]["status"], "waiting")
+        self.assert_round_1_open()
+        return result.err
+
+    def test_a_draft_with_a_lesson_with_no_text_is_refused(self):
+        draft = json.loads(lessons_draft(150, 150))
+        del draft["lessons"][1]["text"]
+        err = self.refused_draft(json.dumps(draft))
+        self.assertRegex(err, r"(?i)\blesson 2\b")
+
+    def test_a_draft_that_is_not_json_is_refused(self):
+        err = self.refused_draft('{"lessons": [{"id": "lesson-1", "text": "Works go')
+        self.assertRegex(err, r"\bJSON\b")
+
+    def test_a_draft_with_no_list_of_lessons_is_refused(self):
+        err = self.refused_draft(json.dumps({"lessons": {"lesson-1": words(150)}, "links": [], "set_aside": []}))
+        self.assertRegex(err, r"(?i)\blist\b")
+
+
+class ARoundGoesOnAfterAFailedStartAndTheRecordsStopAtAFailedCall(Distills):
+    def test_a_failed_start_leaves_the_notice_for_the_next_call(self):
+        # The start of notice 5 of batch 1 fails. The spec fixes no exit code of the round.
+        failed = self.ids(5, 5)[0]
+        self.loom.fail_start_at = 4
+        out = self.round("small", 1).out
+        # Precondition of the scenario: loom start failed for that notice, once.
+        self.assertEqual([notice_id(q) for q in self.loom.failed_starts], [failed])
+        lines = [line for line in out.splitlines() if failed in line and "FAILED" in line]
+        self.assertTrue(lines, f"no line names {failed} with FAILED in:\n{out}")
+        self.assertEqual(self.started_ids(), self.ids(1, 4) + self.ids(6, 150))
+        self.loom.starts.clear()
+        self.round("small", 1)
+        self.assertEqual(self.started_ids(), [failed])
+
+    def test_a_failed_import_stops_the_records(self):
+        self.ran("small", 1)
+        self.loom.fail_import_at = 40
+        result = self.correct("small", 1)
+        # Precondition of the scenario: loom feedback import failed for one run of round 1.
+        self.assertEqual(len(self.loom.failed_imports), 1)
+        self.assertNotEqual(result.code, 0, f"correct passed after a failed import:\n{result.out}")
+        self.assertIn(self.loom.failed_imports[0], result.err)
+        self.assertEqual(self.loom.import_calls, 41, "correct called loom feedback import after the failed one")
+
+    def test_a_failed_answer_leaves_the_round_open(self):
+        self.taught("small", 1)
+        self.loom.fail_answer = True
+        result = self.distill("small", 1)
+        run = self.one_recall_start()["run"]
+        self.assertNotEqual(result.code, 0, f"distill passed after a failed answer:\n{result.out}")
+        self.assertIn(run, result.err)
+        self.assertEqual(self.loom.answers, [], "precondition: the stand-in took no answer")
+        self.assert_round_1_open()
+
+
+class ARunThatDidNotEndStopsTheCommand(Rounds):
+    def assert_stopped(self, result, run, notice):
+        """The round exited with an error that names run, started no run after the one of notice 5 of
+        batch 1, and its file holds no result for that notice."""
+        self.assertNotEqual(result.code, 0, f"the round went on after a run that did not end:\n{result.out}")
+        self.assertIn(run, result.err)
+        self.assertEqual(self.started_ids(), self.ids(1, 5), "the round started runs after a run that did not end")
+        results = [r["id"] for r in self.kept("small", 1)["results"]]
+        self.assertNotIn(notice, results, "the file of the round keeps a result for a run that did not end")
+
+    def test_a_run_that_is_still_ready_stops_the_round(self):
+        # The run of notice 5 of batch 1 is still ready after loom serve --drain.
+        notice = self.ids(5, 5)[0]
+        self.loom.answer = lambda question, n: ("ready", None) if n == 4 else ("delivered", bin_json("alder"))
+        result = self.round("small", 1)
+        start = self.loom.starts[4]
+        # Precondition of the scenario: that run is the run of notice 5, and it is still ready.
+        self.assertEqual(notice_id(start["question"]), notice)
+        self.assertEqual(self.loom.runs[start["run"]]["status"], "ready")
+        self.assert_stopped(result, start["run"], notice)
+        self.assertRegex(result.err, r"\bready\b")
+
+    def test_a_run_whose_status_cannot_be_read_stops_the_round(self):
+        # The stand-in numbers its runs in order from r-000001, so the run of notice 5 is r-000005.
+        notice = self.ids(5, 5)[0]
+        self.loom.fail_status.add("r-000005")
+        result = self.round("small", 1)
+        start = self.loom.starts[4]
+        # Precondition: that run is the run of notice 5.
+        self.assertEqual((notice_id(start["question"]), start["run"]), (notice, "r-000005"))
+        self.assert_stopped(result, start["run"], notice)
+
+
+class ADistillerRunWhoseStatusCannotBeReadIsKept(Distills):
+    def test_a_failed_status_starts_no_second_distiller_run(self):
+        # A person stops the script at the gate of the first draft, so the file of round 1 names
+        # the distiller run, which waits at its gate.
+        self.taught("small", 1)
+        self.loom.stop_at_answer = True
+        with self.assertRaises(KeyboardInterrupt):
+            self.distill("small", 1)
+        run = self.one_recall_start()["run"]
+        # Precondition of the scenario: the file of round 1 names the distiller run.
+        self.assertIn(run, self.round_file("small", 1).read_text())
+        self.loom.starts.clear()
+        self.loom.fail_status.add(run)
+        result = self.distill("small", 1)
+        self.assertNotEqual(result.code, 0, f"distill passed when the status of its run cannot be read:\n{result.out}")
+        self.assertIn(run, result.err)
+        self.assertEqual(self.recall_starts(), [], "distill started a second distiller run")
+        self.assertIn(run, self.round_file("small", 1).read_text(), "the file of round 1 no longer names the run")
+        self.assertEqual(self.loom.answers, [])
+        self.assert_round_1_open()
+
+
 # The tests of the final passes and the probes (slice S11). They fix these forms for the code and
 # for slice S12 (report):
 #
@@ -2601,11 +2825,11 @@ class ADistillerRunThatStoppedGoesOn(Distills):
 #   recall. The store of the kind base is policy.STORES / <policy> / "base". The store of the kind
 #   recall is the store of the rounds, policy.STORES / <policy> / "rounds" (design A6). A run of
 #   the kind base starts with no --slot, and a run of the kind recall with
-#   --slot recall=lessons-<policy> once a round closed as approved, and with no slot before
+#   --slot recall=lessons once a round closed as approved, and with no slot before
 #   (design A7). Each command builds loom into the store of its kind.
 # - The file of the final pass of a kind is <store of the kind>/passes/final-<kind>.json, in the
 #   form of the file of a round with no "round" and no "closed": "policy", "kind", "slot" (null or
-#   "recall=lessons-<policy>"), and "results", one object for each notice of the final batch that
+#   "recall=lessons"), and "results", one object for each notice of the final batch that
 #   has a result, with "id", "run", "status" and "bin" as in a round. The pass keeps each result at
 #   once, and a second call runs only the notices with no result with a run. It is complete when it
 #   holds a result with a run for each of the 500 notices. It prints its score as a round does.
@@ -2767,17 +2991,30 @@ class TheFinalBatchRunsOnceWithNoLessonsAndOnceWithTheLastLessons(Finals):
         # Round 6 is closed, and round 4 closed as approved: the only revision of the lessons that counts.
         self.closed_rounds("small", 6, [NO_CORRECTION, KEPT, NO_CORRECTION, APPROVED, KEPT, KEPT])
         self.finished("small", "recall")
-        self.assertEqual(len(self.loom.starts), FINAL)
-        for s in self.loom.starts:
+        tried = self.tried()
+        self.assertEqual(len(tried), FINAL)
+        for s in tried:
             self.assertEqual(s["workflow"], "modules/tender")
             self.assertEqual(s["home"], self.store("small"))
-            self.assertEqual(s["slots"], ["recall=lessons-small"], f"a run of the pass with lessons starts with "
-                                                                   f"{s['args']}")
+            self.assertEqual(s["slots"], [LESSONS_SLOT], f"a run of the pass with lessons starts with {s['args']}")
+        self.assertEqual(len(self.loom.starts), FINAL)
         self.assertEqual(self.started_ids(), self.ids(901, 1400))
         runs = {json.loads(s["question"])["id"]: s["run"] for s in self.loom.starts}
         kept = self.pass_file("small", "recall", "final")
         self.assertEqual({r["id"]: r["run"] for r in kept["results"]}, runs)
-        self.assertEqual(kept.get("slot"), "recall=lessons-small")
+        self.assertEqual(kept.get("slot"), LESSONS_SLOT)
+
+    def test_the_pass_with_lessons_of_the_large_policy_names_no_policy(self):
+        # Spec policy-rounds, "The name of the lessons names no policy": no argument of the start of
+        # a run of a pass holds the name of the policy, but for the question, which holds the notice.
+        self.closed_rounds("large", 6)
+        self.finished("large", "recall")
+        tried = self.tried()
+        self.assertEqual(len(tried), FINAL)
+        for s in tried:
+            self.assertEqual(s["slots"], [LESSONS_SLOT], f"a run of the pass with lessons starts with {s['args']}")
+            self.assertEqual(s["prompts"], [])
+            self.assert_names_no_policy(s, "large")
 
     def test_the_pass_with_lessons_waits_for_the_last_round(self):
         self.closed_rounds("small", 5)
@@ -2991,12 +3228,15 @@ class TheTwinGetsAValueThatBreaksTheCondition(Finals):
 
 class TheTwinsRunWithNoLessonsAndWithTheLastLessons(Finals):
     def assert_twins_ran(self, probes, home, slots):
-        """Each twin of probes ran once, in home with slots, and no notice of the file ran."""
-        self.assertEqual(len(self.loom.starts), len(probes))
-        for s in self.loom.starts:
+        """Each twin of probes ran once, in home with slots, and no notice of the file ran. A start that
+        loom refused counts as tried, so a wrong slot shows as a wrong slot."""
+        tried = self.tried()
+        self.assertEqual(len(tried), len(probes))
+        for s in tried:
             self.assertEqual(s["workflow"], "modules/tender")
             self.assertEqual(s["home"], home)
             self.assertEqual(s["slots"], slots, f"a twin starts with {s['args']}")
+        self.assertEqual(len(self.loom.starts), len(probes))
         started = self.started_ids()
         self.assertEqual(sorted(started), sorted(p["twin"] for p in probes))
         self.assertFalse(set(started) & {n["id"] for n in self.all}, "a probe pass ran a notice of the file")
@@ -3010,9 +3250,17 @@ class TheTwinsRunWithNoLessonsAndWithTheLastLessons(Finals):
         self.assertEqual({r["id"]: r["run"] for r in kept}, runs)
 
     def test_the_twins_with_lessons_run_in_the_store_of_the_rounds(self):
-        probes, _, _ = self.built("small", "recall")
+        self.closed_rounds("small", 6)
+        # A complete pass final small recall, in the form of a file that final writes, so that this
+        # test shows only the slot of the twins.
+        final = self.store("small") / "passes" / "final-recall.json"
+        final.write_text(json.dumps({"policy": "small", "kind": "recall", "slot": LESSONS_SLOT, "results": [
+            {"id": id, "run": f"r-f{n:05d}", "status": "delivered", "bin": right_bin(id)}
+            for n, id in enumerate(self.ids(901, 1400))]}))
+        self.probed("small", "recall")
+        probes = self.pass_file("small", "recall", "probes")["probes"]
         self.assertEqual(len(probes), 15)
-        self.assert_twins_ran(probes, self.store("small"), ["recall=lessons-small"])
+        self.assert_twins_ran(probes, self.store("small"), [LESSONS_SLOT])
         runs = {json.loads(s["question"])["id"]: s["run"] for s in self.loom.starts}
         kept = self.pass_file("small", "recall", "probes")["results"]
         self.assertEqual({r["id"]: r["run"] for r in kept}, runs)
@@ -3065,6 +3313,44 @@ class APassRefusesAStoreWithAnUnfinishedRun(Finals):
         self.assert_refused(self.probes("small", "base"), r"r-0a0a0a")
 
 
+class APassGoesOnAfterAFailedStart(Finals):
+    def test_a_failed_start_leaves_the_notice_for_the_next_pass_call(self):
+        # The start of notice 905 of the file, the fifth of the final batch, fails. The spec fixes no
+        # exit code of the pass.
+        failed = self.ids(905, 905)[0]
+        self.loom.fail_start_at = self.loom.count + 4
+        out = self.final("small", "base").out
+        # Precondition of the scenario: loom start failed for that notice, once.
+        self.assertEqual([notice_id(q) for q in self.loom.failed_starts], [failed])
+        lines = [line for line in out.splitlines() if failed in line and "FAILED" in line]
+        self.assertTrue(lines, f"no line names {failed} with FAILED in:\n{out}")
+        self.assertEqual(self.started_ids(), self.ids(901, 904) + self.ids(906, 1400))
+        self.loom.starts.clear()
+        self.final("small", "base")
+        self.assertEqual(self.started_ids(), [failed])
+
+
+class ARunThatDidNotEndStopsThePass(Finals):
+    def test_a_run_that_is_still_ready_stops_the_final_pass(self):
+        # Spec policy-rounds, "A run that did not end stops the command", for final: the run of
+        # notice 905 of the file, the fifth of the final batch, is still ready after serve.
+        notice = self.ids(905, 905)[0]
+        first = self.loom.count
+        self.loom.answer = lambda question, n: (
+            ("ready", None) if n == first + 4 else ("delivered", bin_json("alder")))
+        result = self.final("small", "base")
+        start = self.loom.starts[4]
+        # Precondition: that run is the run of notice 905, and it is still ready.
+        self.assertEqual(notice_id(start["question"]), notice)
+        self.assertEqual(self.loom.runs[start["run"]]["status"], "ready")
+        self.assertNotEqual(result.code, 0, f"the pass went on after a run that did not end:\n{result.out}")
+        self.assertIn(start["run"], result.err)
+        self.assertRegex(result.err, r"\bready\b")
+        self.assertEqual(self.started_ids(), self.ids(901, 905), "the pass started runs after a run that did not end")
+        self.assertNotIn(notice, [r["id"] for r in self.pass_file("small", "base", "final")["results"]],
+                         "the file of the pass keeps a result for a run that did not end")
+
+
 class TheProbesRefuseAProbesFileThatThePolicyNoLongerGives(Finals):
     def test_probes_of_an_older_policy_are_refused(self):
         self.finished("small", "base")
@@ -3090,9 +3376,9 @@ class TheLessonsAreBoundOnlyAfterAnApprovedRound(Finals, Distills):
     """The slot of the lessons in rounds 2 to 6, in final <policy> recall and in probes <policy> recall.
 
     The class has the notices of Finals and the distiller runs of Distills, whose large policy has
-    the size limit 400. The Loom stand-in refuses a start with --slot recall=lessons-small while no
-    revision of lessons-small counts, as the kernel does, so a start with that slot before an
-    approved round shows in self.loom.refused.
+    the size limit 400. The Loom stand-in refuses a start with --slot recall=lessons while no
+    revision of lessons counts, as the kernel does, so a start with that slot before an approved
+    round shows in self.loom.refused.
     """
 
     def test_a_later_round_after_the_earlier_lessons_runs_with_no_slot(self):
@@ -3124,7 +3410,7 @@ class TheLessonsAreBoundOnlyAfterAnApprovedRound(Finals, Distills):
         self.assertRegex(self.closed("small", 2), r"(?i)\bearlier lessons\b")
         self.loom.starts.clear()
         self.ran("small", 3)
-        self.assertEqual([s["slots"] for s in self.loom.starts], [["recall=lessons-small"]] * BATCH)
+        self.assertEqual([s["slots"] for s in self.loom.starts], [[LESSONS_SLOT]] * BATCH)
         self.assertEqual(self.loom.refused, [])
 
     def test_the_pass_with_lessons_runs_with_no_slot_when_no_round_was_approved(self):
@@ -3336,7 +3622,7 @@ class Reports(Script):
                 results.append(result)
             revision += len(drafts)
             self.write(self.path("round", n=n), {
-                "policy": "small", "round": n, "slot": None if n == 1 else "recall=lessons-small",
+                "policy": "small", "round": n, "slot": None if n == 1 else "recall=lessons",
                 "results": results, "distiller": f"r-d0000{n}", "drafts": list(drafts),
                 "revision": None if kept else revision,
                 "closed": "kept the earlier lessons" if kept else "approved"})
@@ -3355,7 +3641,7 @@ class Reports(Script):
                 bin = None if no_answer(m) else other_bin(right)
             results.append(ran(notice["id"], f"r-{kind[0]}{j:05x}", bin, "delivered" if m % 2 else "abandoned"))
         self.write(self.path("final", kind), {"policy": "small", "kind": kind,
-                                              "slot": "recall=lessons-small" if kind == "recall" else None,
+                                              "slot": "recall=lessons" if kind == "recall" else None,
                                               "results": results})
 
     def write_probes(self, kind, twins):
@@ -3369,7 +3655,7 @@ class Reports(Script):
                                "value": value, "bin": bin, "twin_bin": "alder"})
                 results.append(ran(twin, f"r-t{kind[0]}{c}{k:03d}", {"R": "alder", "W": bin, "N": None}[letter]))
         self.write(self.path("probes", kind), {"policy": "small", "kind": kind,
-                                               "slot": "recall=lessons-small" if kind == "recall" else None,
+                                               "slot": "recall=lessons" if kind == "recall" else None,
                                                "probes": probes, "results": results})
 
     def look(self, base=BASE_RIGHT, recall=RECALL_RIGHT, base_no_answer=lambda m: m % 3 == 0):

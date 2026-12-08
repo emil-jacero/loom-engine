@@ -74,6 +74,14 @@ The commands `final` and `probes` SHALL refuse to start runs in a store that hol
 - **WHEN** the store `.loom/policy/small/base` holds a run that still runs, and a person runs `final small base`
 - **THEN** the command exits with an error that names that run, and starts no run
 
+### Requirement: A pass goes on after a failed start
+
+In `final` and `probes`, a failed `loom start` SHALL print the id of the notice or twin and `FAILED`, and the pass SHALL go on with the next one. The notice or twin keeps no run, so a later call of the pass starts it again.
+
+#### Scenario: A failed start leaves the notice for the next pass call
+- **WHEN** `loom start` fails for one notice of `final small base`, and a person runs `final small base` again
+- **THEN** the first call prints `FAILED` with the id of that notice and starts the next notice, and the second call starts that notice again
+
 ### Requirement: The probes refuse a probes file that the policy no longer gives
 
 The command `probes <policy> <kind>` SHALL refuse a file of probes whose stored probes differ from the probes that the policy and the notices file give now, and SHALL start no run.
