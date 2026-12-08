@@ -1,0 +1,20 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": ["assumption"],
+    "reason": "The plan rests on choices of the agent that no answer of the owner states: the fourteen assumptions of propose (A1 to A14) and the choices of explore (c2 to c6). No public contract changes, so the criterion contract does not hold.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-05T13:04:36Z"
+  },
+  "result": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": ["fix-round", "open-finding"],
+    "reason": "Verify needed two fix rounds, and leads stay in the verify report, among them a sentence in AGENTS.md that lets check and report run with no word. The report criterion was checked: the build report names no disputed test, no bug and no stop.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-08T09:27:07Z"
+  }
+}

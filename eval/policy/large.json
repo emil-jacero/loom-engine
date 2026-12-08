@@ -1,0 +1,115 @@
+{
+  "name": "large",
+  "clauses": [
+    {
+      "bin": "maple",
+      "when": [
+        {
+          "field": "contract",
+          "is": [
+            "works"
+          ]
+        },
+        {
+          "field": "value-eur",
+          "over": 2000000
+        }
+      ]
+    },
+    {
+      "bin": "cedar",
+      "when": [
+        {
+          "field": "activity",
+          "is": [
+            "health"
+          ]
+        }
+      ]
+    },
+    {
+      "bin": "birch",
+      "when": [
+        {
+          "field": "activity",
+          "is": [
+            "education"
+          ]
+        }
+      ]
+    },
+    {
+      "bin": "alder",
+      "when": [
+        {
+          "field": "category",
+          "is": [
+            "72"
+          ]
+        }
+      ]
+    },
+    {
+      "bin": "maple",
+      "when": [
+        {
+          "field": "eu-funds",
+          "is": [
+            "eu-funds"
+          ]
+        }
+      ]
+    },
+    {
+      "bin": "cedar",
+      "when": [
+        {
+          "field": "country",
+          "is": [
+            "MLT",
+            "BEL",
+            "LUX"
+          ]
+        }
+      ]
+    },
+    {
+      "bin": "birch",
+      "when": [
+        {
+          "field": "procedure",
+          "is": [
+            "neg-w-call",
+            "restricted"
+          ]
+        }
+      ]
+    },
+    {
+      "bin": "cedar",
+      "when": [
+        {
+          "field": "framework",
+          "is": [
+            "fa-wo-rc"
+          ]
+        }
+      ]
+    },
+    {
+      "bin": "alder",
+      "when": [
+        {
+          "field": "country",
+          "is": [
+            "IRL"
+          ]
+        }
+      ]
+    },
+    {
+      "bin": "maple",
+      "when": []
+    }
+  ]
+}
