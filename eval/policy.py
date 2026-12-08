@@ -59,20 +59,23 @@ never committed. It starts one run of the workflow in modules/tender for each
 notice of the batch, one after the other, and serves it with loom serve
 --drain. The question of a run holds only the id, the title, the text and the
 fields of the notice: no right bin, no name of a policy and no clause. Round 1
-runs with no slot. A later round runs with --slot recall=lessons-<policy>,
-the newest revision of the lessons that counts, when an earlier round closed as
+runs with no slot. A later round runs with --slot recall=lessons, the newest
+revision of the lessons that counts, when an earlier round closed as
 approved, and with no slot when none did: a round closed with the earlier
 lessons or with no correction leaves no revision that counts, and loom refuses
 a start whose name has none. The command keeps the result
 of each run, with its run id, its status and the bin it gave, in
 passes/round-<n>.json of the store as soon as the run ends. A second call goes
 on: it runs only the notices with no result with a run. A run that ended is
-final, also with no answer. The command distill closes the file of a round; a
+final, also with no answer. A run whose status after loom serve --drain is not
+delivered or abandoned, or cannot be read, did not end: the command exits with
+an error that names the run and its status, starts no further run, and keeps
+no result for that notice. The command distill closes the file of a round; a
 round refuses to start while the round before it is not closed. It also
 refuses a round number outside 1 to 6 and a store with an unfinished run. It
 reads the store only through loom. It prints how many notices got the right
-bin under the policy, and how many runs gave no answer: a run that is not
-delivered, or whose bin.json cannot be read.
+bin under the policy, and how many runs gave no answer: a run that ended as
+abandoned, or whose bin.json cannot be read.
 
 The command correct stores the feedback records of round n, with the author
 kind person. Code plays the person: a right bin gets an accept on bin.json,
@@ -89,29 +92,34 @@ run outside a teaching round gets a feedback record. It calls no model.
 
 The command distill starts the distiller run of round n, once its records are
 stored: one run of the recall workflow in modules/recall on the workflow
-tender-sort, in the store of the rounds, with --slot recall=lessons-<policy>
-and a --prompt of one sentence that names the size limit of the lessons in
-words and nothing of the policy. The size limit comes from the texts of the
-clauses of eval/policy/large.json, for both policies. It serves the run, and
-at each draft it reads the draft lessons.json, the revision of
-lessons-<policy> that the step distill of the run made, and counts the words
-of the texts of its lessons. A count at or under the limit gets loom answer
-approve, and a count over it gets revise with a comment that names the count
-and the limit. The file of the round keeps the run as distiller, the count of
+tender-sort, in the store of the rounds, with --slot recall=lessons and a
+--prompt of one sentence that names the size limit of the lessons in words and
+nothing of the policy. The project artifact of the lessons is lessons in the
+store of each policy: no argument of a loom start of a round, a pass or a
+distiller run holds the name of the policy, but the notice in a question. The
+size limit comes from the texts of the clauses of eval/policy/large.json, for
+both policies. It serves the run, and at each draft it reads the draft
+lessons.json, the revision of lessons that the step distill of the run made,
+and counts the words of the texts of its lessons. A count at or under the
+limit gets loom answer approve, and a count over it gets revise with a comment
+that names the count and the limit. The file of the round keeps the run as distiller, the count of
 each draft as drafts, and the revision of the approved draft as revision. An
 approve closes the round. A third draft over the limit gets revise too: the
 kernel then abandons the run with no new revision that counts, and the round
 is closed with the earlier lessons. A round with no correction gets no
 distiller run and is closed with no correction. A run that ends with no draft
 to answer leaves the round open, and the command exits with an error that
-names the run and its status; a later call starts a new run. It refuses a
-round that is not complete or whose records are not stored.
+names the run and its status; a later call starts a new run. A distiller run
+whose status cannot be read leaves the round open too: the command exits with
+an error that names the run, starts no new run, and the file of the round
+keeps the run, so that a later call goes on with it. It refuses a round that
+is not complete or whose records are not stored.
 
 The command final sorts the final batch once for each kind. The kind base
 starts each run with no slot, in a store of its own, .loom/policy/<policy>/base,
 that no distiller reads. The kind recall starts each run in the store of the
-rounds, with --slot recall=lessons-<policy> when a round closed as approved and
-with no slot when none did, and refuses to start while
+rounds, with --slot recall=lessons when a round closed as approved and with
+no slot when none did, and refuses to start while
 round 6 never ran or is not closed. Each keeps its results in
 passes/final-<kind>.json of its store as a round does, goes on after a stop
 with the notices that have no result with a run, and prints its score as a
@@ -200,7 +208,7 @@ BATCH = 150
 MODULE = "modules/tender"
 WORKFLOW = "tender-sort"
 SLOT = "recall"
-LESSONS = "lessons-{policy}"
+LESSONS = "lessons"
 BIN_FILE = "bin.json"
 DELIVERED = "delivered"
 UNFINISHED = ("ready", "running")
@@ -289,6 +297,9 @@ PHONE = re.compile(
     r"\(?\+?\d(?:[\s().\-/]{0,2}\d){6,}",
     re.IGNORECASE,
 )
+
+# The form of the published of a notice: four, two and two ASCII digits, parted by dashes.
+DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 # The skip rules of the pick, in the order in which they are tried, with the words that freeze prints.
 RULES = {
@@ -506,6 +517,20 @@ def readable(value):
     return isinstance(value, int) or isinstance(value, float) and math.isfinite(value)
 
 
+def is_day(value):
+    """Tell whether value is a text in the form YYYY-MM-DD, with ten characters, that names a real date.
+
+    The other forms of ISO 8601 that Python reads, such as 20260701 or 2026-W27-3, are no such text.
+    """
+    if not isinstance(value, str) or not DAY.fullmatch(value):
+        return False
+    try:
+        datetime.date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
 def read_notices(path):
     """Return the notices of the notices file at path; raise ValueError on a file that a run or a policy cannot use.
 
@@ -539,10 +564,8 @@ def read_notices(path):
         for key in ("title", "text"):
             if not isinstance(notice[key], str) or not notice[key].strip():
                 raise ValueError(f"{path}: the {key} of the notice {id} is not a text that is not empty")
-        try:
-            datetime.date.fromisoformat(notice["published"])
-        except (TypeError, ValueError):
-            raise ValueError(f"{path}: the published of the notice {id} is not a date YYYY-MM-DD") from None
+        if not is_day(notice["published"]):
+            raise ValueError(f"{path}: the published of the notice {id} is not a date YYYY-MM-DD")
         fields = notice["fields"]
         if not isinstance(fields, dict):
             raise ValueError(f"{path}: the fields of the notice {id} are not a JSON object")
@@ -864,14 +887,18 @@ def unfinished(home):
 
 
 def run_status(home, run):
-    """Return the status of run from the line status of loom status <run>, or unknown when loom names none."""
+    """Return the status of run from the line status of loom status <run>.
+
+    Raise ValueError, with an error that names run, when loom status fails or names no status.
+    """
     code, out = loom(home, ["status", run], cwd=home)
-    if not code:
-        for line in out.splitlines():
-            cells = line.split()
-            if len(cells) == 2 and cells[0] == "status":
-                return cells[1]
-    return "unknown"
+    if code:
+        raise ValueError(f"the status of the run {run} cannot be read: loom status {run} failed: {out[:300]}")
+    for line in out.splitlines():
+        cells = line.split()
+        if len(cells) == 2 and cells[0] == "status":
+            return cells[1]
+    raise ValueError(f"the status of the run {run} cannot be read: loom status {run} names no status")
 
 
 def run_bin(home, run):
@@ -889,8 +916,10 @@ def run_bin(home, run):
 def run_notice(home, notice, slot, log):
     """Start and serve the run of notice. Return its result: id, run, status and bin.
 
-    A run whose loom start failed has the run null. A run that is not delivered, or whose
-    bin.json cannot be read, has the bin null: it gave no answer.
+    A run whose loom start failed has the run null. A run that ended as abandoned, or that is
+    delivered and whose bin.json cannot be read, has the bin null: it gave no answer. Raise
+    ValueError, with an error that names the run and its status, when the run did not end
+    after loom serve --drain, or its status cannot be read: such a run gets no result.
     """
     result = {"id": notice["id"], "run": None, "status": "not started", "bin": None}
     args = ["start", MODULE, question(notice)]
@@ -902,7 +931,13 @@ def run_notice(home, notice, slot, log):
         return result
     result["run"] = out.splitlines()[-1].strip()
     loom(home, ["serve", "--drain"], cwd=home, log=log)
-    result["status"] = run_status(home, result["run"])
+    try:
+        result["status"] = run_status(home, result["run"])
+    except ValueError as e:
+        raise ValueError(f"the notice {notice['id']}: {e}") from None
+    if result["status"] not in (DELIVERED, ABANDONED):
+        raise ValueError(f"the run {result['run']} of the notice {notice['id']} did not end: its status is "
+                         f"{result['status']} after loom serve --drain")
     if result["status"] == DELIVERED:
         result["bin"] = run_bin(home, result["run"])
     print(f"{notice['id']}  {result['status']}  {result['bin'] or 'no answer'}  ({result['run']})", flush=True)
@@ -929,16 +964,22 @@ def open_store(home, command, what):
                  f"end them before {what} starts")
 
 
-def run_each(home, path, record, todo, slot, log):
+def run_each(home, path, record, todo, slot, log, command):
     """Start and serve the run of each notice of todo in the store home, one after the other. Return the results.
 
     The result of each run goes into record and the whole record into the file at path as soon
     as the run ends, so that a stop loses no result. A notice whose start failed and that runs
-    again keeps one result: the newest.
+    again keeps one result: the newest. A run that did not end after loom serve --drain, or
+    whose status cannot be read, gets no result: the command exits with an error that names
+    command, the run and its status, and starts no further run.
     """
     results = list(record.get("results") or [])
     for notice in todo:
-        result = run_notice(home, notice, slot, log)
+        try:
+            result = run_notice(home, notice, slot, log)
+        except ValueError as e:
+            sys.exit(f"policy.py {command}: {e}; no further run starts, and the file keeps no result for "
+                     f"that notice")
         results = [r for r in results if r.get("id") != notice["id"]] + [result]
         record = {**record, "results": results}
         write_round(path, record)
@@ -1026,7 +1067,7 @@ def run_round(name, n):
           f"{f'--slot {slot}' if slot else 'no slot'}{went_on}, store {home}", flush=True)
     log = kept_path.with_name(f"round-{number}.serve.log")
     record = {**record, "policy": name, "round": number, "slot": slot}
-    results = run_each(home, kept_path, record, todo, slot, log)
+    results = run_each(home, kept_path, record, todo, slot, log, "round")
     print(round_score(results, notices, clauses), end="")
 
 
@@ -1208,7 +1249,9 @@ def distill(name, n):
     over the limit, which makes the kernel abandon the run, closes it with the earlier lessons
     (design A8). A run that ends with no such draft leaves the round open and exits with an
     error. A later call goes on with the run that the file names while it can still end with a
-    draft, and starts a new run otherwise.
+    draft, and starts a new run otherwise. A distiller run whose status cannot be read leaves the
+    round open and exits with an error that names the run: the file keeps the run, and no new run
+    starts.
     """
     check_name(name, "distill")
     try:
@@ -1256,11 +1299,20 @@ def distill(name, n):
         print(f"round {number}, policy {name}: no correction, so no distiller run: the round is closed")
         return
 
-    artifact = LESSONS.format(policy=name)
+    def status_of(run):
+        # A status that cannot be read keeps the run in the file of the round, so a later call
+        # goes on with it, and the round stays open (spec policy-rounds).
+        try:
+            return run_status(home, run)
+        except ValueError as e:
+            sys.exit(f"policy.py distill: the distiller run {run}: {e}; round {number} stays open, and the "
+                     f"file of the round keeps the run, so a later call goes on with it")
+
+    artifact = LESSONS
     build(home)
     run = record.get("distiller")
     if run:
-        status = run_status(home, run)
+        status = status_of(run)
         try:
             drafts = run_drafts(home, artifact, run)
         except ValueError as e:
@@ -1291,10 +1343,10 @@ def distill(name, n):
 
     log = kept_path.with_name(f"round-{number}.distill.log")
     while True:
-        status = run_status(home, run)
+        status = status_of(run)
         if status in UNFINISHED:
             loom(home, ["serve", "--drain"], cwd=home, log=log)
-            status = run_status(home, run)
+            status = status_of(run)
         try:
             drafts = run_drafts(home, artifact, run)
         except ValueError as e:
@@ -1336,7 +1388,8 @@ def distill(name, n):
 def lessons_slot(name, last):
     """The slot of the lessons for a run after the rounds 1 to last of the policy name, or None (design A7).
 
-    It binds lessons-<policy> only when one of those rounds closed as approved. A round closed
+    It binds the project artifact lessons only when one of those rounds closed as approved.
+    The artifact is lessons in the store of each policy, a name with no policy in it. A round closed
     with the earlier lessons or with no correction leaves no revision that counts, and the kernel
     refuses a start whose name has no revision that counts. Raise ValueError when the file of a
     round cannot be read.
@@ -1344,7 +1397,7 @@ def lessons_slot(name, last):
     for n in range(1, last + 1):
         record = read_round(round_file(name, n))
         if record and record.get("closed") == APPROVED:
-            return f"{SLOT}={LESSONS.format(policy=name)}"
+            return f"{SLOT}={LESSONS}"
     return None
 
 
@@ -1416,7 +1469,7 @@ def run_final(name, kind):
           f"{f'--slot {slot}' if slot else 'no slot'}{went_on}, store {home}", flush=True)
     log = kept_path.with_name(f"final-{kind}.serve.log")
     record = {**record, "policy": name, "kind": kind, "slot": slot}
-    results = run_each(home, kept_path, record, todo, slot, log)
+    results = run_each(home, kept_path, record, todo, slot, log, "final")
     print(round_score(results, notices, clauses), end="")
 
 
@@ -1586,7 +1639,7 @@ def run_probes(name, kind):
     log = kept_path.with_name(f"probes-{kind}.serve.log")
     record = {**record, "policy": name, "kind": kind, "slot": slot, "probes": probes}
     write_round(kept_path, record)
-    results = run_each(home, kept_path, record, todo, slot, log)
+    results = run_each(home, kept_path, record, todo, slot, log, "probes")
     print(probe_score(probes, final_results, results, name, kind), end="")
 
 
@@ -1822,7 +1875,7 @@ def main():
                                                    f"in passes/round-<n>.json of the store. Batch n is the notices "
                                                    f"{BATCH} * (n - 1) + 1 to {BATCH} * n of the notices file. "
                                                    f"Round 1 runs with no slot; a later round runs with --slot "
-                                                   f"{SLOT}={LESSONS.format(policy='<policy>')} when an earlier "
+                                                   f"{SLOT}={LESSONS} when an earlier "
                                                    f"round closed as approved, and with no slot when none did. "
                                                    f"A second call "
                                                    f"runs only the notices with no run. It refuses a round "
@@ -1850,7 +1903,7 @@ def main():
     distill_parser = commands.add_parser("distill", help="start the distiller run of a round and answer its gate",
                                          description=f"Start one run of {RECALL} {WORKFLOW} in the store "
                                                      f".loom/policy/<policy>/rounds, with --slot "
-                                                     f"{SLOT}={LESSONS.format(policy='<policy>')} and a --prompt "
+                                                     f"{SLOT}={LESSONS} and a --prompt "
                                                      f"that names the size limit of the lessons in words, from "
                                                      f"eval/policy/{LARGE}.json, and serve it. Answer each draft "
                                                      f"approve when the words of its lesson texts are at or under "
@@ -1873,7 +1926,7 @@ def main():
                                                    f"runs with no slot in the store .loom/policy/<policy>/base. "
                                                    f"The kind recall runs in the store "
                                                    f".loom/policy/<policy>/rounds, with --slot "
-                                                   f"{SLOT}={LESSONS.format(policy='<policy>')} when a round "
+                                                   f"{SLOT}={LESSONS} when a round "
                                                    f"closed as approved and with no slot when none did, and "
                                                    f"refuses while round "
                                                    f"{ROUNDS} is not closed. A second call runs only the notices "
