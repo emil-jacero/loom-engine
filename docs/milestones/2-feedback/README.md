@@ -9,6 +9,6 @@ The roadmap describes this milestone in "2. Feedback" (`docs/roadmap.md`).
 - **ADRs:** 0008, 0009, 0010, 0011, 0012 and 0015 in `docs/adr/`.
 - **Reference:** `docs/snapshots.md` says what a snapshot is, and holds the decisions on its form.
 - **Research:** `docs/research/feedback-loops/`, `docs/research/recall-test-data/`, and `feedback.md` and `feedback-architecture.md` in `docs/research/loom-v1/`.
-- **Changes:** `add-feedback-store`, `add-gate-ui`, `add-project-artifacts`, `add-choice-workflow`, `add-snapshots`, `add-recall` and `cve-recall-test`, each under `openspec/changes/archive/`. The evidence of a change is in its folder there. `recall-policy-test`, under `openspec/changes/recall-policy-test/`, builds the policy test.
+- **Changes:** `add-feedback-store`, `add-gate-ui`, `add-project-artifacts`, `add-choice-workflow`, `add-snapshots`, `add-recall`, `cve-recall-test` and `recall-policy-test`, each under `openspec/changes/archive/`. The evidence of a change is in its folder there. `recall-policy-test` builds the policy test.
 - **Test data and script:** `eval/cve.py` and `eval/cve/`. `eval/cve/README.md` gives the order of the steps.
 - **Test data and script of the policy test:** `eval/policy.py` and `eval/policy/`. `eval/policy/README.md` gives the order of the steps of a look.
