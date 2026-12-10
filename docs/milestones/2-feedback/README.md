@@ -4,6 +4,7 @@ The roadmap describes this milestone in "2. Feedback" (`docs/roadmap.md`).
 
 - **The rules of the recall test:** `recall-test.md`. The test runs on CVEs that the Red Hat security data judges.
 - **The rules of the policy test:** `policy-test.md`. The test sorts public notices of TED by a policy that the agent never sees.
+- **The result of look 1 of the recall test:** `cve-look-1/result.md`, with its three figures. The data of the look and the script of the figures are in `eval/cve/look-1/`.
 - **The plans of the test that were withdrawn:** `withdrawn-plans.md`. Both ran on the choice workflow.
 - **Decisions that are no ADRs:** `decisions.md`. It holds the points on the Plannotator module, on slots and on the lessons that moved out of ADR 0010, ADR 0011 and ADR 0012.
 - **ADRs:** 0008, 0009, 0010, 0011, 0012 and 0015 in `docs/adr/`.

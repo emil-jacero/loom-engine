@@ -4,8 +4,9 @@
 Usage: python3 eval/cve/look-1/figures.py
 
 It reads `passes/*.json` beside this file and the cases in `eval/cve/`.
-It writes `figure-1.svg`, `figure-2.svg` and `figure-3.svg` beside this file,
-and it prints the numbers that the figures show. It calls no model.
+It writes `figure-1.svg`, `figure-2.svg` and `figure-3.svg` beside the record
+of the look, in `docs/milestones/2-feedback/cve-look-1/`, and it prints the
+numbers that the figures show. It calls no model.
 """
 
 import json
@@ -16,6 +17,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CASES = HERE.parent
+RECORD = HERE.parents[2] / "docs" / "milestones" / "2-feedback" / "cve-look-1"
 ORDER = ["low", "moderate", "important", "critical"]
 W = 760
 FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif"
@@ -147,7 +149,7 @@ def write(name, height, title, desc, body):
         *body,
         "</svg>",
     ]
-    (HERE / name).write_text("\n".join(parts) + "\n")
+    (RECORD / name).write_text("\n".join(parts) + "\n")
 
 
 def figure_1():
