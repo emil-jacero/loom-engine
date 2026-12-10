@@ -41,4 +41,4 @@ The pass mark: a case differs when exactly one of the two test passes gives the 
 
 ## The looks
 
-- **Look 1, 2026-12-04.** The pass mark is met: recall wins 78 of 106 differing cases, and 66 wins are needed. The record is in `look-1/result.md`, with the files of the passes and the two revisions of the lessons.
+- **Look 1, 2026-12-04.** The pass mark is met: recall wins 78 of 106 differing cases, and 66 wins are needed. The record and its figures are in `docs/milestones/2-feedback/cve-look-1/`. The files of the passes, the two revisions of the lessons and the script of the figures stay in `look-1/`.
