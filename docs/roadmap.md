@@ -38,6 +38,10 @@ Shows that what people say about a result makes the next run better. It comes st
 
 **What happened.** Both halves held on look 1 of 2026-12-04 (`docs/milestones/2-feedback/cve-look-1/result.md`). On the 500 test cases, runs with recall gave the Red Hat severity on 263 and runs without it on 213. Recall won 78 of the 106 cases on which the two passes differ, and the pass mark was 66 wins. On the 49 corrected teaching cases, runs with recall gave the Red Hat severity on 47 and runs without it on none. One change gives most of the gain: the role rates fewer flaws as low. The role still rates most of the important test cases as moderate.
 
+A second test, the policy test, ran from 2026-12-08 to 2026-12-11 (`docs/milestones/2-feedback/policy-look-1/result.md`). An agent sorts public notices into four bins by a policy that it never sees. Each correction states the clause of the policy that decides the notice. On 500 new notices, runs without lessons got 134 right, and runs with the lessons got all 500 right. The test has no pass mark, and it is no part of the done-when.
+
+**Closed on 2026-12-12, by the owner, with one question open.** The done-when held on the CVE test. The owner said on that day that no test so far proves that feedback and recall work as the design claims: the results of the policy test are too good. Each correction of the policy test hands the rule over, so the score after one round of corrections was 96%, and the test could only end close to 100% or broken. It shows that a stated correction reaches the next run and that the agent follows it. It does not show how recall does when the feedback is sparse, wrong or silent on the rule. The tests go on in a later milestone, which is not chosen yet. `docs/milestones/2-feedback/README.md` lists what is left open.
+
 The experiment is the first Lab experiment, run by hand. The design of the feedback system is in `docs/research/loom-v1/feedback.md`.
 
 ## 3. Modular workflow manifests

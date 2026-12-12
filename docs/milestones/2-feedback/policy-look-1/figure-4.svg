@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 534" width="760" height="534" role="img" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+<title>The place of each clause in the lessons of the large policy, revision by revision</title>
+<desc>One line per clause of the large policy. The line runs through the place of the clause in the numbered list of each revision of the lessons, and ends at its place in the hidden policy. Under each revision, the wrong bins that the order of its list gives and the wrong bins of the runs.</desc>
+<style>
+.surface{fill:#ffffff}
+.ink{fill:#191919}
+.ink2{fill:#666666}
+.oncell{fill:#ffffff}
+.grid{stroke:#e7e7e7}
+.axis{stroke:#c2c2c2}
+.band{fill:#666666;fill-opacity:0.1}
+.empty{fill:none;stroke:#c2c2c2}
+.cell{fill:#0f4a96}
+.diag{fill:none;stroke:#191919}
+.large{fill:#257de0;stroke:#ffffff}
+.large-open{fill:#ffffff;stroke:#257de0}
+.large-line{fill:none;stroke:#257de0}
+.small{fill:#f47230;stroke:#ffffff}
+.small-open{fill:#ffffff;stroke:#f47230}
+.small-line{fill:none;stroke:#f47230}
+.key{fill:#666666;stroke:#ffffff}
+.key-open{fill:#ffffff;stroke:#666666}
+.won{fill:#00b894}
+.same{fill:#c2c2c2}
+.works{fill:#6a4ce2;stroke:#ffffff}
+.works-line{fill:none;stroke:#6a4ce2}
+.lands{fill:#00b894;stroke:#ffffff}
+.lands-line{fill:none;stroke:#00b894}
+.rest{fill:#9c9c9c;stroke:#ffffff}
+.rest-line{fill:none;stroke:#c2c2c2}
+.truth{fill:#191919;stroke:#ffffff}
+@media (prefers-color-scheme: dark){
+.surface{fill:#191919}
+.ink{fill:#efefef}
+.ink2{fill:#9c9c9c}
+.oncell{fill:#191919}
+.grid{stroke:#303030}
+.axis{stroke:#474747}
+.band{fill:#9c9c9c;fill-opacity:0.14}
+.empty{fill:none;stroke:#474747}
+.cell{fill:#9dc8f7}
+.diag{fill:none;stroke:#efefef}
+.large{fill:#338ced;stroke:#191919}
+.large-open{fill:#191919;stroke:#338ced}
+.large-line{fill:none;stroke:#338ced}
+.small{fill:#e76624;stroke:#191919}
+.small-open{fill:#191919;stroke:#e76624}
+.small-line{fill:none;stroke:#e76624}
+.key{fill:#9c9c9c;stroke:#191919}
+.key-open{fill:#191919;stroke:#9c9c9c}
+.won{fill:#00a888}
+.same{fill:#474747}
+.works{fill:#9887ef;stroke:#191919}
+.works-line{fill:none;stroke:#9887ef}
+.lands{fill:#00a888;stroke:#191919}
+.lands-line{fill:none;stroke:#00a888}
+.rest{fill:#666666;stroke:#191919}
+.rest-line{fill:none;stroke:#474747}
+.truth{fill:#efefef;stroke:#191919}
+}
+</style>
+<rect class="surface" width="760" height="534" rx="6"/>
+<text x="16.0" y="27.0" class="ink" font-size="14" text-anchor="start" font-weight="600">The place of each clause in the lessons of the large policy, revision by revision</text>
+<text x="16.0" y="62.0" class="ink2" font-size="11.5" text-anchor="start">place in</text>
+<text x="16.0" y="77.0" class="ink2" font-size="11.5" text-anchor="start">the list</text>
+<text x="235.0" y="62.0" class="ink" font-size="12.5" text-anchor="middle" font-weight="600">Revision 1</text>
+<text x="235.0" y="78.0" class="ink2" font-size="11" text-anchor="middle">after round 1,</text>
+<text x="235.0" y="93.0" class="ink2" font-size="11" text-anchor="middle">113 corrections</text>
+<text x="340.0" y="62.0" class="ink" font-size="12.5" text-anchor="middle" font-weight="600">Revision 2</text>
+<text x="340.0" y="78.0" class="ink2" font-size="11" text-anchor="middle">after round 2,</text>
+<text x="340.0" y="93.0" class="ink2" font-size="11" text-anchor="middle">6 corrections</text>
+<text x="445.0" y="62.0" class="ink" font-size="12.5" text-anchor="middle" font-weight="600">Revision 3</text>
+<text x="445.0" y="78.0" class="ink2" font-size="11" text-anchor="middle">after round 4,</text>
+<text x="445.0" y="93.0" class="ink2" font-size="11" text-anchor="middle">1 correction</text>
+<text x="524.0" y="62.0" class="ink" font-size="12.5" text-anchor="start" font-weight="600">The hidden policy</text>
+<text x="524.0" y="78.0" class="ink2" font-size="11" text-anchor="start">its clauses, in their order</text>
+<text x="22.0" y="130.0" class="ink2" font-size="11.5" text-anchor="middle">1</text>
+<line class="grid" x1="235.0" y1="126.0" x2="530.0" y2="126.0" stroke-width="1"/>
+<text x="22.0" y="160.0" class="ink2" font-size="11.5" text-anchor="middle">2</text>
+<line class="grid" x1="235.0" y1="156.0" x2="530.0" y2="156.0" stroke-width="1"/>
+<text x="22.0" y="190.0" class="ink2" font-size="11.5" text-anchor="middle">3</text>
+<line class="grid" x1="235.0" y1="186.0" x2="530.0" y2="186.0" stroke-width="1"/>
+<text x="22.0" y="220.0" class="ink2" font-size="11.5" text-anchor="middle">4</text>
+<line class="grid" x1="235.0" y1="216.0" x2="530.0" y2="216.0" stroke-width="1"/>
+<text x="22.0" y="250.0" class="ink2" font-size="11.5" text-anchor="middle">5</text>
+<line class="grid" x1="235.0" y1="246.0" x2="530.0" y2="246.0" stroke-width="1"/>
+<text x="22.0" y="280.0" class="ink2" font-size="11.5" text-anchor="middle">6</text>
+<line class="grid" x1="235.0" y1="276.0" x2="530.0" y2="276.0" stroke-width="1"/>
+<text x="22.0" y="310.0" class="ink2" font-size="11.5" text-anchor="middle">7</text>
+<line class="grid" x1="235.0" y1="306.0" x2="530.0" y2="306.0" stroke-width="1"/>
+<text x="22.0" y="340.0" class="ink2" font-size="11.5" text-anchor="middle">8</text>
+<line class="grid" x1="235.0" y1="336.0" x2="530.0" y2="336.0" stroke-width="1"/>
+<text x="22.0" y="370.0" class="ink2" font-size="11.5" text-anchor="middle">9</text>
+<line class="grid" x1="235.0" y1="366.0" x2="530.0" y2="366.0" stroke-width="1"/>
+<text x="22.0" y="400.0" class="ink2" font-size="11.5" text-anchor="middle">10</text>
+<line class="grid" x1="235.0" y1="396.0" x2="530.0" y2="396.0" stroke-width="1"/>
+<path class="rest-line" d="M235,126 C287.5,126 287.5,126 340,126 C392.5,126 392.5,156 445,156 C487.5,156 487.5,156 530,156" stroke-width="1.5"/>
+<circle class="rest" cx="235" cy="126" r="4.5" stroke-width="2"/>
+<circle class="rest" cx="340" cy="126" r="4.5" stroke-width="2"/>
+<circle class="rest" cx="445" cy="156" r="4.5" stroke-width="2"/>
+<rect class="truth" x="525" y="151" width="10" height="10" rx="2" stroke-width="2"/>
+<path class="rest-line" d="M235,156 C287.5,156 287.5,186 340,186 C392.5,186 392.5,186 445,186 C487.5,186 487.5,186 530,186" stroke-width="1.5"/>
+<circle class="rest" cx="235" cy="156" r="4.5" stroke-width="2"/>
+<circle class="rest" cx="340" cy="186" r="4.5" stroke-width="2"/>
+<circle class="rest" cx="445" cy="186" r="4.5" stroke-width="2"/>
+<rect class="truth" x="525" y="181" width="10" height="10" rx="2" stroke-width="2"/>
+<path class="rest-line" d="M235,186 C287.5,186 287.5,216 340,216 C392.5,216 392.5,216 445,216 C487.5,216 487.5,216 530,216" stroke-width="1.5"/>
+<circle class="rest" cx="235" cy="186" r="4.5" stroke-width="2"/>
+<circle class="rest" cx="340" cy="216" r="4.5" stroke-width="2"/>
+<circle class="rest" cx="445" cy="216" r="4.5" stroke-width="2"/>
+<rect class="truth" x="525" y="211" width="10" height="10" rx="2" stroke-width="2"/>
+<path class="rest-line" d="M235,216 C287.5,216 287.5,246 340,246 C392.5,246 392.5,246 445,246 C487.5,246 487.5,246 530,246" stroke-width="1.5"/>
+<circle class="rest" cx="235" cy="216" r="4.5" stroke-width="2"/>
+<circle class="rest" cx="340" cy="246" r="4.5" stroke-width="2"/>
+<circle class="rest" cx="445" cy="246" r="4.5" stroke-width="2"/>
+<rect class="truth" x="525" y="241" width="10" height="10" rx="2" stroke-width="2"/>
+<path class="rest-line" d="M235,246 C287.5,246 287.5,306 340,306 C392.5,306 392.5,306 445,306 C487.5,306 487.5,306 530,306" stroke-width="1.5"/>
+<circle class="rest" cx="235" cy="246" r="4.5" stroke-width="2"/>
+<circle class="rest" cx="340" cy="306" r="4.5" stroke-width="2"/>
+<circle class="rest" cx="445" cy="306" r="4.5" stroke-width="2"/>
+<rect class="truth" x="525" y="301" width="10" height="10" rx="2" stroke-width="2"/>
+<path class="rest-line" d="M235,306 C287.5,306 287.5,336 340,336 C392.5,336 392.5,336 445,336 C487.5,336 487.5,336 530,336" stroke-width="1.5"/>
+<circle class="rest" cx="235" cy="306" r="4.5" stroke-width="2"/>
+<circle class="rest" cx="340" cy="336" r="4.5" stroke-width="2"/>
+<circle class="rest" cx="445" cy="336" r="4.5" stroke-width="2"/>
+<rect class="truth" x="525" y="331" width="10" height="10" rx="2" stroke-width="2"/>
+<path class="rest-line" d="M235,366 C287.5,366 287.5,366 340,366 C392.5,366 392.5,366 445,366 C487.5,366 487.5,366 530,366" stroke-width="1.5"/>
+<circle class="rest" cx="235" cy="366" r="4.5" stroke-width="2"/>
+<circle class="rest" cx="340" cy="366" r="4.5" stroke-width="2"/>
+<circle class="rest" cx="445" cy="366" r="4.5" stroke-width="2"/>
+<rect class="truth" x="525" y="361" width="10" height="10" rx="2" stroke-width="2"/>
+<path class="rest-line" d="M235,396 C287.5,396 287.5,396 340,396 C392.5,396 392.5,396 445,396 C487.5,396 487.5,396 530,396" stroke-width="1.5"/>
+<circle class="rest" cx="235" cy="396" r="4.5" stroke-width="2"/>
+<circle class="rest" cx="340" cy="396" r="4.5" stroke-width="2"/>
+<circle class="rest" cx="445" cy="396" r="4.5" stroke-width="2"/>
+<rect class="truth" x="525" y="391" width="10" height="10" rx="2" stroke-width="2"/>
+<path class="works-line" d="M235,276 C287.5,276 287.5,156 340,156 C392.5,156 392.5,126 445,126 C487.5,126 487.5,126 530,126" stroke-width="3"/>
+<circle class="works" cx="235" cy="276" r="6" stroke-width="2"/>
+<circle class="works" cx="340" cy="156" r="6" stroke-width="2"/>
+<circle class="works" cx="445" cy="126" r="6" stroke-width="2"/>
+<rect class="truth" x="525" y="121" width="10" height="10" rx="2" stroke-width="2"/>
+<path class="lands-line" d="M235,336 C287.5,336 287.5,276 340,276 C392.5,276 392.5,276 445,276 C487.5,276 487.5,276 530,276" stroke-width="3"/>
+<circle class="lands" cx="235" cy="336" r="6" stroke-width="2"/>
+<circle class="lands" cx="340" cy="276" r="6" stroke-width="2"/>
+<circle class="lands" cx="445" cy="276" r="6" stroke-width="2"/>
+<rect class="truth" x="525" y="271" width="10" height="10" rx="2" stroke-width="2"/>
+<text x="221.0" y="280.0" class="ink" font-size="12" text-anchor="end" font-weight="600">works over €2M</text>
+<text x="544.0" y="130.0" class="ink" font-size="12" text-anchor="start" font-weight="600">1  works over €2M</text>
+<text x="221.0" y="130.0" class="ink" font-size="12" text-anchor="end">activity health</text>
+<text x="544.0" y="160.0" class="ink" font-size="12" text-anchor="start">2  activity health</text>
+<text x="221.0" y="160.0" class="ink" font-size="12" text-anchor="end">activity education</text>
+<text x="544.0" y="190.0" class="ink" font-size="12" text-anchor="start">3  activity education</text>
+<text x="221.0" y="190.0" class="ink" font-size="12" text-anchor="end">category 72</text>
+<text x="544.0" y="220.0" class="ink" font-size="12" text-anchor="start">4  category 72</text>
+<text x="221.0" y="220.0" class="ink" font-size="12" text-anchor="end">EU funds</text>
+<text x="544.0" y="250.0" class="ink" font-size="12" text-anchor="start">5  EU funds</text>
+<text x="221.0" y="340.0" class="ink" font-size="12" text-anchor="end" font-weight="600">country MLT, BEL or LUX</text>
+<text x="544.0" y="280.0" class="ink" font-size="12" text-anchor="start" font-weight="600">6  country MLT, BEL or LUX</text>
+<text x="221.0" y="250.0" class="ink" font-size="12" text-anchor="end">restricted or neg-w-call</text>
+<text x="544.0" y="310.0" class="ink" font-size="12" text-anchor="start">7  restricted or neg-w-call</text>
+<text x="221.0" y="310.0" class="ink" font-size="12" text-anchor="end">framework fa-wo-rc</text>
+<text x="544.0" y="340.0" class="ink" font-size="12" text-anchor="start">8  framework fa-wo-rc</text>
+<text x="221.0" y="370.0" class="ink" font-size="12" text-anchor="end">country IRL</text>
+<text x="544.0" y="370.0" class="ink" font-size="12" text-anchor="start">9  country IRL</text>
+<text x="221.0" y="400.0" class="ink" font-size="12" text-anchor="end">no other clause fits</text>
+<text x="544.0" y="400.0" class="ink" font-size="12" text-anchor="start">10  no other clause fits</text>
+<line class="grid" x1="16.0" y1="418.0" x2="744.0" y2="418.0" stroke-width="1"/>
+<text x="16.0" y="444.0" class="ink2" font-size="11.5" text-anchor="start">sorted with this revision</text>
+<text x="16.0" y="476.0" class="ink2" font-size="11.5" text-anchor="start">wrong bins, from its order</text>
+<text x="16.0" y="502.0" class="ink2" font-size="11.5" text-anchor="start">wrong bins, in the runs</text>
+<text x="235.0" y="444.0" class="ink" font-size="11.5" text-anchor="middle">round 2</text>
+<text x="235.0" y="476.0" class="ink" font-size="12.5" text-anchor="middle" font-weight="600">6 of 150</text>
+<text x="235.0" y="502.0" class="ink" font-size="12.5" text-anchor="middle" font-weight="600">6 of 150</text>
+<text x="235.0" y="517.0" class="ink2" font-size="11" text-anchor="middle">the same notices</text>
+<text x="340.0" y="444.0" class="ink" font-size="11.5" text-anchor="middle">rounds 3 and 4</text>
+<text x="340.0" y="476.0" class="ink" font-size="12.5" text-anchor="middle" font-weight="600">1 of 300</text>
+<text x="340.0" y="502.0" class="ink" font-size="12.5" text-anchor="middle" font-weight="600">1 of 300</text>
+<text x="340.0" y="517.0" class="ink2" font-size="11" text-anchor="middle">the same notice</text>
+<text x="445.0" y="436.0" class="ink" font-size="11.5" text-anchor="middle">rounds 5 and 6,</text>
+<text x="445.0" y="451.0" class="ink" font-size="11.5" text-anchor="middle">the final batch</text>
+<text x="445.0" y="476.0" class="ink" font-size="12.5" text-anchor="middle" font-weight="600">0 of 800</text>
+<text x="445.0" y="502.0" class="ink" font-size="12.5" text-anchor="middle" font-weight="600">0 of 800</text>
+</svg>

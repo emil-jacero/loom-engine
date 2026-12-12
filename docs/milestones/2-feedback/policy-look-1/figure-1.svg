@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 494" width="760" height="494" role="img" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+<title>Right bins in each round, and on the final batch</title>
+<desc>One curve per policy. A point is the share of a batch of notices that got the right bin, with its 95% interval. An open dot ran with no lessons, and a filled dot ran with lessons. Under the plot, the revision of the lessons in use and the corrections that each round gave.</desc>
+<style>
+.surface{fill:#ffffff}
+.ink{fill:#191919}
+.ink2{fill:#666666}
+.oncell{fill:#ffffff}
+.grid{stroke:#e7e7e7}
+.axis{stroke:#c2c2c2}
+.band{fill:#666666;fill-opacity:0.1}
+.empty{fill:none;stroke:#c2c2c2}
+.cell{fill:#0f4a96}
+.diag{fill:none;stroke:#191919}
+.large{fill:#257de0;stroke:#ffffff}
+.large-open{fill:#ffffff;stroke:#257de0}
+.large-line{fill:none;stroke:#257de0}
+.small{fill:#f47230;stroke:#ffffff}
+.small-open{fill:#ffffff;stroke:#f47230}
+.small-line{fill:none;stroke:#f47230}
+.key{fill:#666666;stroke:#ffffff}
+.key-open{fill:#ffffff;stroke:#666666}
+.won{fill:#00b894}
+.same{fill:#c2c2c2}
+.works{fill:#6a4ce2;stroke:#ffffff}
+.works-line{fill:none;stroke:#6a4ce2}
+.lands{fill:#00b894;stroke:#ffffff}
+.lands-line{fill:none;stroke:#00b894}
+.rest{fill:#9c9c9c;stroke:#ffffff}
+.rest-line{fill:none;stroke:#c2c2c2}
+.truth{fill:#191919;stroke:#ffffff}
+@media (prefers-color-scheme: dark){
+.surface{fill:#191919}
+.ink{fill:#efefef}
+.ink2{fill:#9c9c9c}
+.oncell{fill:#191919}
+.grid{stroke:#303030}
+.axis{stroke:#474747}
+.band{fill:#9c9c9c;fill-opacity:0.14}
+.empty{fill:none;stroke:#474747}
+.cell{fill:#9dc8f7}
+.diag{fill:none;stroke:#efefef}
+.large{fill:#338ced;stroke:#191919}
+.large-open{fill:#191919;stroke:#338ced}
+.large-line{fill:none;stroke:#338ced}
+.small{fill:#e76624;stroke:#191919}
+.small-open{fill:#191919;stroke:#e76624}
+.small-line{fill:none;stroke:#e76624}
+.key{fill:#9c9c9c;stroke:#191919}
+.key-open{fill:#191919;stroke:#9c9c9c}
+.won{fill:#00a888}
+.same{fill:#474747}
+.works{fill:#9887ef;stroke:#191919}
+.works-line{fill:none;stroke:#9887ef}
+.lands{fill:#00a888;stroke:#191919}
+.lands-line{fill:none;stroke:#00a888}
+.rest{fill:#666666;stroke:#191919}
+.rest-line{fill:none;stroke:#474747}
+.truth{fill:#efefef;stroke:#191919}
+}
+</style>
+<rect class="surface" width="760" height="494" rx="6"/>
+<text x="16.0" y="27.0" class="ink" font-size="14" text-anchor="start" font-weight="600">Right bins in each round, and on the final batch</text>
+<circle class="large" cx="21.0" cy="50.0" r="6.5" stroke-width="2"/>
+<text x="32.0" y="54.0" class="ink2" font-size="11.5" text-anchor="start">large policy (10 clauses)</text>
+<circle class="small" cx="214.2" cy="50.0" r="6.5" stroke-width="2"/>
+<text x="225.2" y="54.0" class="ink2" font-size="11.5" text-anchor="start">small policy (4 clauses)</text>
+<circle class="key-open" cx="401.3" cy="50.0" r="5" stroke-width="2.5"/>
+<text x="412.3" y="54.0" class="ink2" font-size="11.5" text-anchor="start">ran with no lessons</text>
+<circle class="key" cx="557.3" cy="50.0" r="6.5" stroke-width="2"/>
+<text x="568.3" y="54.0" class="ink2" font-size="11.5" text-anchor="start">ran with lessons</text>
+<text x="150.0" y="74.0" class="ink2" font-size="11.5" text-anchor="start">Teaching rounds: 150 new notices each,</text>
+<text x="150.0" y="89.0" class="ink2" font-size="11.5" text-anchor="start">corrected after the round</text>
+<text x="556.0" y="74.0" class="ink2" font-size="11.5" text-anchor="start">Final batch: 500 new notices,</text>
+<text x="556.0" y="89.0" class="ink2" font-size="11.5" text-anchor="start">never corrected</text>
+<rect class="band" x="150" y="264.0" width="590" height="20.0"/>
+<line class="axis" x1="150.0" y1="344.0" x2="740.0" y2="344.0" stroke-width="1"/>
+<text x="142.0" y="348.0" class="ink2" font-size="11.5" text-anchor="end">0%</text>
+<line class="grid" x1="150.0" y1="284.0" x2="740.0" y2="284.0" stroke-width="1"/>
+<text x="142.0" y="288.0" class="ink2" font-size="11.5" text-anchor="end">25%</text>
+<line class="grid" x1="150.0" y1="224.0" x2="740.0" y2="224.0" stroke-width="1"/>
+<text x="142.0" y="228.0" class="ink2" font-size="11.5" text-anchor="end">50%</text>
+<line class="grid" x1="150.0" y1="164.0" x2="740.0" y2="164.0" stroke-width="1"/>
+<text x="142.0" y="168.0" class="ink2" font-size="11.5" text-anchor="end">75%</text>
+<line class="grid" x1="150.0" y1="104.0" x2="740.0" y2="104.0" stroke-width="1"/>
+<text x="142.0" y="108.0" class="ink2" font-size="11.5" text-anchor="end">100%</text>
+<line class="axis" x1="546.0" y1="96.0" x2="546.0" y2="344.0" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="100.0" y="224.0" class="ink2" font-size="11.5" text-anchor="middle" transform="rotate(-90 100.0 224.0)">share of the batch with the right bin</text>
+<text x="262.0" y="258.0" class="ink2" font-size="11" text-anchor="start">always the most common bin: up to 33%</text>
+<text x="262.0" y="298.0" class="ink2" font-size="11" text-anchor="start">a random bin: 25%</text>
+<path class="small-line" d="M177.0,302.4 L239.0,104.0" stroke-width="2" stroke-linejoin="round"/>
+<line class="small-line" x1="177.0" y1="314.9" x2="177.0" y2="286.0" stroke-width="1.5"/>
+<line class="small-line" x1="239.0" y1="110.0" x2="239.0" y2="104.0" stroke-width="1.5"/>
+<circle class="small-open" cx="177.0" cy="302.4" r="5" stroke-width="2.5"/>
+<text x="166.0" y="306.4" class="ink" font-size="11.5" text-anchor="end">26</text>
+<circle class="small" cx="239.0" cy="104.0" r="6.5" stroke-width="2"/>
+<text x="228.0" y="108.0" class="ink" font-size="11.5" text-anchor="end">150</text>
+<path class="large-line" d="M190.0,284.8 L252.0,113.6 L314.0,104.0 L376.0,105.6 L438.0,104.0 L500.0,104.0 L612.0,104.0" stroke-width="2" stroke-linejoin="round"/>
+<line class="large-line" x1="190.0" y1="299.7" x2="190.0" y2="266.9" stroke-width="1.5"/>
+<line class="large-line" x1="252.0" y1="124.3" x2="252.0" y2="108.4" stroke-width="1.5"/>
+<line class="large-line" x1="314.0" y1="110.0" x2="314.0" y2="104.0" stroke-width="1.5"/>
+<line class="large-line" x1="376.0" y1="112.8" x2="376.0" y2="104.3" stroke-width="1.5"/>
+<line class="large-line" x1="438.0" y1="110.0" x2="438.0" y2="104.0" stroke-width="1.5"/>
+<line class="large-line" x1="500.0" y1="110.0" x2="500.0" y2="104.0" stroke-width="1.5"/>
+<line class="large-line" x1="612.0" y1="105.8" x2="612.0" y2="104.0" stroke-width="1.5"/>
+<circle class="large-open" cx="190.0" cy="284.8" r="5" stroke-width="2.5"/>
+<text x="201.0" y="288.8" class="ink" font-size="11.5" text-anchor="start">37</text>
+<circle class="large" cx="252.0" cy="113.6" r="6.5" stroke-width="2"/>
+<text x="260.0" y="133.6" class="ink" font-size="11.5" text-anchor="start">144</text>
+<circle class="large" cx="314.0" cy="104.0" r="6.5" stroke-width="2"/>
+<text x="314.0" y="124.0" class="ink" font-size="11.5" text-anchor="middle">150</text>
+<circle class="large" cx="376.0" cy="105.6" r="6.5" stroke-width="2"/>
+<text x="376.0" y="125.6" class="ink" font-size="11.5" text-anchor="middle">149</text>
+<circle class="large" cx="438.0" cy="104.0" r="6.5" stroke-width="2"/>
+<text x="438.0" y="124.0" class="ink" font-size="11.5" text-anchor="middle">150</text>
+<circle class="large" cx="500.0" cy="104.0" r="6.5" stroke-width="2"/>
+<text x="500.0" y="124.0" class="ink" font-size="11.5" text-anchor="middle">150</text>
+<circle class="large" cx="612.0" cy="104.0" r="6.5" stroke-width="2"/>
+<line class="large-line" x1="612.0" y1="279.7" x2="612.0" y2="104.0" stroke-width="2" stroke-opacity="0.4"/>
+<line class="large-line" x1="612.0" y1="288.5" x2="612.0" y2="270.0" stroke-width="1.5"/>
+<circle class="large-open" cx="612.0" cy="279.7" r="5" stroke-width="2.5"/>
+<circle class="large" cx="612.0" cy="104.0" r="6.5" stroke-width="2"/>
+<text x="624.0" y="124.0" class="ink" font-size="11.5" text-anchor="start" font-weight="600">500 of 500</text>
+<text x="624.0" y="283.7" class="ink" font-size="11.5" text-anchor="start" font-weight="600">134 of 500</text>
+<text x="624.0" y="188.8" class="ink2" font-size="11.5" text-anchor="start">366 more right,</text>
+<text x="624.0" y="203.8" class="ink2" font-size="11.5" text-anchor="start">0 lost</text>
+<text x="190.0" y="364.0" class="ink" font-size="11.5" text-anchor="middle">round 1</text>
+<text x="252.0" y="364.0" class="ink" font-size="11.5" text-anchor="middle">round 2</text>
+<text x="314.0" y="364.0" class="ink" font-size="11.5" text-anchor="middle">round 3</text>
+<text x="376.0" y="364.0" class="ink" font-size="11.5" text-anchor="middle">round 4</text>
+<text x="438.0" y="364.0" class="ink" font-size="11.5" text-anchor="middle">round 5</text>
+<text x="500.0" y="364.0" class="ink" font-size="11.5" text-anchor="middle">round 6</text>
+<text x="612.0" y="364.0" class="ink" font-size="11.5" text-anchor="middle">final batch</text>
+<circle class="large" cx="21.0" cy="388.0" r="6.5" stroke-width="2"/>
+<text x="32.0" y="392.0" class="ink" font-size="11.5" text-anchor="start" font-weight="600">Large policy</text>
+<text x="32.0" y="408.0" class="ink2" font-size="11.5" text-anchor="start">lessons in use</text>
+<text x="190.0" y="408.0" class="ink" font-size="11.5" text-anchor="middle">none</text>
+<text x="252.0" y="408.0" class="ink" font-size="11.5" text-anchor="middle">rev. 1</text>
+<text x="314.0" y="408.0" class="ink" font-size="11.5" text-anchor="middle">rev. 2</text>
+<text x="376.0" y="408.0" class="ink" font-size="11.5" text-anchor="middle">rev. 2</text>
+<text x="438.0" y="408.0" class="ink" font-size="11.5" text-anchor="middle">rev. 3</text>
+<text x="500.0" y="408.0" class="ink" font-size="11.5" text-anchor="middle">rev. 3</text>
+<text x="612.0" y="408.0" class="ink" font-size="11.5" text-anchor="middle">none, and rev. 3</text>
+<text x="32.0" y="424.0" class="ink2" font-size="11.5" text-anchor="start">corrections after</text>
+<text x="190.0" y="424.0" class="ink" font-size="11.5" text-anchor="middle">113</text>
+<text x="252.0" y="424.0" class="ink" font-size="11.5" text-anchor="middle">6</text>
+<text x="314.0" y="424.0" class="ink" font-size="11.5" text-anchor="middle">0</text>
+<text x="376.0" y="424.0" class="ink" font-size="11.5" text-anchor="middle">1</text>
+<text x="438.0" y="424.0" class="ink" font-size="11.5" text-anchor="middle">0</text>
+<text x="500.0" y="424.0" class="ink" font-size="11.5" text-anchor="middle">0</text>
+<text x="612.0" y="424.0" class="ink2" font-size="11.5" text-anchor="middle">none given</text>
+<circle class="small" cx="21.0" cy="442.0" r="6.5" stroke-width="2"/>
+<text x="32.0" y="446.0" class="ink" font-size="11.5" text-anchor="start" font-weight="600">Small policy</text>
+<text x="32.0" y="462.0" class="ink2" font-size="11.5" text-anchor="start">lessons in use</text>
+<text x="190.0" y="462.0" class="ink" font-size="11.5" text-anchor="middle">none</text>
+<text x="252.0" y="462.0" class="ink" font-size="11.5" text-anchor="middle">rev. 1</text>
+<text x="296.0" y="462.0" class="ink2" font-size="11.5" text-anchor="start">the look stopped after round 2</text>
+<text x="32.0" y="478.0" class="ink2" font-size="11.5" text-anchor="start">corrections after</text>
+<text x="190.0" y="478.0" class="ink" font-size="11.5" text-anchor="middle">124</text>
+<text x="252.0" y="478.0" class="ink" font-size="11.5" text-anchor="middle">0</text>
+</svg>
