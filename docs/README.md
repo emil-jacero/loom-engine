@@ -1,7 +1,7 @@
 # Docs
 
 - `design.md`: what Loom v1 is and why. The source of truth.
-- `roadmap.md`: the five milestones of v1, what each contains and when it is done, and what comes after v1.
+- `roadmap.md`: the seven milestones of v1, what each contains and when it is done, and what comes after v1.
 - `mvp.md`: the MVP plan for milestone 1, its steps and the ADRs.
 - `principles.md`: the rules every diff is checked against, and how a reviewer spots a violation. Approved 2026-11-21.
 - `architecture.md`: the components of milestone 1, one run traced end to end, and where the keys live. Approved 2026-11-21.
