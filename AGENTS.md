@@ -12,7 +12,7 @@ Loom uses the [Idea to Code](https://github.com/emil-jacero/idea-to-code) flow. 
 4. `/idea-to-code:verify`, in a fresh session: verify by [`openspec/verify.md`](openspec/verify.md), one fix round, then the result gate.
 5. Pull request and archive, after a passed verify and an outcome of the result gate:
    - **Archive.** After the commit of the result gate, the agent runs OpenSpec's `openspec-archive-change` skill for the change, before the push, so that the archive commit goes into the change's own pull request (owner, 2026-11-25).
-   - **Push and pull request.** Load the `idea-to-code:pr` skill. It runs the push check of `idea-to-code:owner-gate` before the first push, pushes the working branch with `git push --force-with-lease origin <branch>` (never to `main`), writes the title and the body, and opens the pull request. Give the owner the link. The agent does this on its own, for a change built through the flow only. Any other push needs the owner's ask.
+   - **Push and pull request.** Load the `idea-to-code:pr` skill. It runs the push check of `idea-to-code:owner-gate` before the first push, pushes the working branch with `git push --force-with-lease origin <branch>` (never to `main`), writes the title and the body, and opens the pull request. Give the owner the link. The agent does this on its own, for a change built through the flow only. Any other push needs the owner's ask. For a docs change outside a change, the ask for the change covers the push, as the paragraph on the docs change below says.
    - **Merge.** The owner merges each pull request. The agent merges none. This is the flow's default merge rule: Loom has no `## Merge rule` section.
 
 A request in words to build, apply or implement an OpenSpec change, or to work through its tasks, loads `idea-to-code:build` and never `openspec-apply-change`.
@@ -20,6 +20,8 @@ A request in words to build, apply or implement an OpenSpec change, or to work t
 A verify run on an OpenSpec change also applies `openspec/verify.md`, because the generated verify skill does not name that file.
 
 A bug fix or a chore may be work outside a change. Then one agent may write both the test and the fix, test first (the `idea-to-code:tdd` skill).
+
+A docs change may be work outside a change too. It holds only docs, by the `docs` type under `## Release rules`. When the owner asks for one, the ask covers its commit, its push and its pull request (owner, 2026-12-12). The agent commits it in a worktree, on a branch cut from `origin/main`. It pushes that branch with `git push --force-with-lease origin <branch>` and opens the pull request with the `idea-to-code:pr` skill. It writes no file into the owner's checkout. The owner merges.
 
 The kit skills and the four step commands come from the Claude Code plugin `idea-to-code`, which `.claude/settings.json` names. It follows the plugin's `main` branch, and Claude Code updates it at session start (`autoUpdate`, owner, 2026-11-25). Each person installs it once in each clone: `claude plugin install idea-to-code@idea-to-code --scope project` (owner, 2026-11-25). Load a kit skill by its full name, `idea-to-code:<skill>`. A short name can load another skill: Claude Code has skills of its own named `code-review`, `commit`, `pr` and `verify`. When a session has no `/idea-to-code:build`, the plugin is missing: stop and tell the owner. The `openspec-*` folders in `.claude/skills/` are links to OpenSpec's generated skills in `.agents/skills/`, and their names stay bare.
 
@@ -97,7 +99,7 @@ These rules sit outside the rules sections, because they name files that a clone
 - Code that `dagger generate -y` writes goes into the same commit as the source change that made it.
 - Commit only on a branch other than `main`.
 - Add files by path. Never use `git add -A` or `git add .`.
-- Outside a change built through the flow, commit only when the owner asks.
+- Outside a change built through the flow, commit only when the owner asks. For a docs change, the ask for the change is that ask (`## How work is done here`).
 
 ## Release rules
 
