@@ -2,6 +2,8 @@
 
 The roadmap describes this milestone in "2. Feedback" (`docs/roadmap.md`).
 
+**Status:** closed by the owner on 2026-12-12. The done-when of the roadmap held on look 1 of the recall test. One question stays open, and "Left open at the close" below holds it. The tests go on in a later milestone, which is not chosen yet.
+
 - **The rules of the recall test:** `recall-test.md`. The test runs on CVEs that the Red Hat security data judges.
 - **The rules of the policy test:** `policy-test.md`. The test sorts public notices of TED by a policy that the agent never sees.
 - **The result of look 1 of the recall test:** `cve-look-1/result.md`, with its three figures. The data of the look and the script of the figures are in `eval/cve/look-1/`.
@@ -14,3 +16,16 @@ The roadmap describes this milestone in "2. Feedback" (`docs/roadmap.md`).
 - **Changes:** `add-feedback-store`, `add-gate-ui`, `add-project-artifacts`, `add-choice-workflow`, `add-snapshots`, `add-recall`, `cve-recall-test` and `recall-policy-test`, each under `openspec/changes/archive/`. The evidence of a change is in its folder there. `recall-policy-test` builds the policy test.
 - **Test data and script:** `eval/cve.py` and `eval/cve/`. `eval/cve/README.md` gives the order of the steps.
 - **Test data and script of the policy test:** `eval/policy.py` and `eval/policy/`. `eval/policy/README.md` gives the order of the steps of a look.
+
+## Left open at the close
+
+The owner closed the milestone on 2026-12-12 with these points open. None of them has a plan yet.
+
+- **A test of recall that can end between broken and perfect.** The owner said on 2026-12-12 that no test so far proves that feedback and recall work as the design claims. In the policy test each correction states its clause, and every wrong bin gets a correction. So the lessons hold the whole policy after one round, and the score is close to 100%. `policy-test.md` names this outcome as a reason to review the test. Three ways to open the test are known:
+  - a pass of the policy test in which the reason of a correction names one fact of the notice and no clause, which `policy-test.md` names, or in which a correction has no reason at all;
+  - a pass in which only a part of the wrong bins gets a correction;
+  - a third experiment: a task whose wanted answer goes against what the model does by itself, with corrections that do not state the rule. The owner asked for it on 2026-12-08, and it has no design.
+- **A pass that shows what the distiller adds.** No pass gave the agent the raw corrections in place of the lessons. So no number says whether the lessons beat a plain list of corrections.
+- **The rest of the small policy.** Its rounds 3 to 6, its final batch and its probes did not run. They need about 1,600 runs.
+- **`eval/policy.py` cannot tell a failed sign-in from a wrong answer.** Two rounds of look 1 had to run a second time because of it (`policy-look-1/result.md`).
+- **The important CVEs.** With recall, the role of the CVE workflow still rates most of the important test cases as moderate (`cve-look-1/result.md`).

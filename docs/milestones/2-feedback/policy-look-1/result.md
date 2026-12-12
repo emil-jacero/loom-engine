@@ -214,6 +214,8 @@ To draw the four figures again, run `python3 eval/policy/look-1/figures.py`. The
 
 ## After this look
 
+The owner closed milestone 2 on 2026-12-12. These points wait for a later milestone. `docs/milestones/2-feedback/README.md` holds them with the other open points of the milestone.
+
 - **The script needs a way to tell a failed sign-in from a wrong answer.** Two rounds had to run a second time because of it. A pass can stop at the first sign-in error, and a run that failed in this way can stay without a result.
 - **The open question is a rule that nobody states.** `policy-test.md` names a second pass on the same notices, where the reason of a correction names one fact of the notice and no clause. The owner also plans a third experiment: a task whose wanted answer goes against what the model does by itself, with corrections that do not state the rule.
 - **The small policy can run on.** Its rounds 3 to 6, its final batch and its probes need about 1,600 runs.
