@@ -59,3 +59,7 @@ A step that stopped goes on: run the same command again. The report refuses a ro
 ## The limit of the probes
 
 A probe is a notice of the final batch and its twin. The twin is a copy in which only the field of one condition has another value, so that its right bin changes. The title and the text of the twin stay those of the notice. So the text of a twin can speak against the changed field: for example a text on building works with the contract `services`. A twin that the lessons sort wrong may follow its text and not miss the clause. The record of a look names this limit beside the numbers of the probes.
+
+## The looks
+
+- **Look 1, 2026-12-08 to 2026-12-11.** The large policy ran in full. With no lessons the agent got 134 of the 500 notices of the final batch right, and with the lessons 500 of 500. The lessons won 366 notices and lost none, and 50 of 50 probes are right with the lessons. The small policy stopped after round 2, at 150 of 150. The record and its figures are in `docs/milestones/2-feedback/policy-look-1/`. The files of the passes, the revisions of the lessons and the script of the figures are in `look-1/`.
