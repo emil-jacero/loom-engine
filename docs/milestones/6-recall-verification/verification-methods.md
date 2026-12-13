@@ -30,7 +30,7 @@ For generative workflows such as deep research or the software factory in milest
 
 ## Proposed next experiment: counter-prior contextual triage
 
-One automated experiment design answers the open points in `docs/milestones/2-feedback/README.md` together and aligns directly with contextual CVE triage in milestone 8 (`docs/roadmap.md`).
+One automated experiment design answers the open points in `docs/milestones/2-feedback/README.md` together and aligns directly with contextual CVE triage in milestone 9 (`docs/roadmap.md`).
 
 ### 1. Task and ground truth
 
@@ -77,3 +77,24 @@ Judge the result on four metrics rather than raw accuracy alone:
 - **Distiller margin** over both raw corrections and top-k retrieval at matched token budget. This proves distillation beats simpler memory, or shows where a derivation workflow should use retrieval or hybrid memory instead (`docs/research/loom-v1/feedback-architecture.md` keeps those candidates open).
 - **Noise rejection rate** (share of injected one-offs routed to `setAside`) and **Backward Transfer** across rounds (stability under updates and concept drift).
 - **Counterfactual probe accuracy** on the flipped rules, confirming rule application rather than surface correlation.
+- **Total token cost (worker plus distiller).** Track alignment and accuracy per 1,000 total tokens against raw corrections and top-k retrieval so rule maintenance proves it pays for its own token overhead. Avoid continuous LLM auditing: gate distillation on batch counts or cheap deterministic staleness counters in code (such as linked-complaint recurrence and per-scope changes).
+
+## Reusable external benchmarks
+
+Before building a full custom dataset, existing open-source benchmarks cover parts of both verification angles (alignment gain at matched tokens, and protecting valid rules while pruning stale ones):
+
+| Benchmark | What it tests | Reuse effort for Loom | Fit vs. gap |
+| --- | --- | --- | --- |
+| **MemoryAgentBench** (`HUST-AI-HYZ/MemoryAgentBench`; HuggingFace `ai-hyz/MemoryAgentBench`) | Accurate Retrieval, Test-Time Learning (new classification rules against priors), Long-Range Understanding, and Conflict Resolution (overwriting stale facts) | Low. Plain JSON chunk-and-query format fits a 1-step Loom workflow like `eval/policy.py` | Strong drop-in test of rule induction and stale-rule cleanup, though framed as text chunks rather than artifact feedback |
+| **PRELUDE / CIPHER** (`gao-g/prelude`) | Learning latent user preferences from edits to generated drafts across shifting contexts, bracketed by No-learning and Oracle | Low to medium. Text tasks with automated edit-cost scoring | Closest structural match to Loom's feedback loop (draft, correction, distilled rule, next draft) |
+| **Continual Learning Bench** (`pgasawa/continual-learning-bench`) | Multi-episode tasks with shared hidden structure across 6 domains, including software engineering; scores `Gain = Stateful - Stateless` | Medium. Python CLI harness with execution feedback | Directly relevant to the software factory; found naive in-context history often beats complex memory managers |
+| **AgentMemoryBench** (`solomoon313/AgentMemoryBench`) | Unified continual memory across 6 tasks and 5 modes (online, replay, transfer, repair, catastrophic forgetting checks) | Medium. Interactive environments need a Loom adapter | Measures Backward Transfer and rule repair directly |
+| **Continual Orchestration Bench** (`amazon-science/continual_orchestration_bench`) | Multi-step workflows with mid-stream policy shocks (unannounced rule changes) and stale-rule interference | High as a full harness (226 tools), low if borrowing only its policy-shock protocol | Strong model for testing stale-rule interference in multi-step workflows |
+| **LongMemEval** (`knowledge-update`) and **PrefEval** | Retaining and updating user facts and preferences over long histories | Low. Plain JSON datasets | Useful sanity check for belief revision, though mostly fact lookup rather than rule application |
+
+## Two-experiment structure
+
+Proving both the recall mechanism and real-world software-factory value takes two separate experiments:
+
+- **Experiment 1 (automated, high N):** Proves rule induction, prior override, noise/sparsity handling, stale-rule cleanup, and distiller margin over raw corrections and top-k retrieval under matched token budgets. Candidates are counter-prior contextual triage, wrapped `MemoryAgentBench` / `PRELUDE` splits, or a hidden-charter coding/review harness judged by deterministic AST and lint checks.
+- **Experiment 2 (human feedback on the software factory, small N):** Runs after Experiment 1 passes and milestone 5 builds the software factory. Measures whether real human comments reduce gate revise loops, lower human edit distance on plans and diffs, or win blind pairwise comparisons against runs without recall.
