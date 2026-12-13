@@ -288,3 +288,21 @@ Check command: sh scripts/check.sh, passed at c9f5581, 18499d5, ff867c3 and 6820
 ### Answers
 
 - Answer: past | 34837a59909fedd5b688c48114b0f11c25330655 | keep | title of 74 characters, the typing rule title for this change name | 2026-12-13T12:53Z
+
+## Fix round
+
+The fifth verify (Base: main) found two items and no critical issue, no commit finding and no test-lock offence. The owner answered both, and one lead.
+
+| Finding | Route | Outcome |
+| --- | --- | --- |
+| D1: the main spec `start-prompt` says `loom start <module>` | Owner, then Test first | The owner chose a MODIFIED delta that says `loom start <workflow>`. Written in 83a374a. The existing test `TestPromptIsPartOfTheInputOfTheRun` starts a workflow folder and guards it. |
+| D2: the main spec `role-package` names the research module | Owner, then Test first | The owner chose to remove the requirement and add it again for the three step modules of `workflows/deep-research`. Written in 83a374a. Existing tests guard each scenario: `PromptsAreTheSameAsBefore` and `TheRoleReadsTheLessonTexts` in the three suites, and `TestScopeReturnsThePlanItsModelWrote`. |
+| Lead: `docs/program-design.md:206` says `done` goes to the next step | Owner | The owner chose to fix it. Fixed in 9ce963b. |
+
+Commits of the round: 83a374a and 9ce963b. The round added no test, because every scenario of the two deltas already had a passing test. The full test command passed, and the check command passed at each commit.
+
+Questions put to the owner: the two deltas, and the line of `docs/program-design.md`.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+Check command: sh scripts/check.sh, passed at 83a374a and 9ce963b
