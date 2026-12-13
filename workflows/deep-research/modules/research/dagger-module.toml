@@ -1,0 +1,5 @@
+name = "deep-research-research"
+
+[entrypoint]
+kind = "dang"
+source = "./sdk/entrypoint"

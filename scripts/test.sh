@@ -14,7 +14,6 @@ echo "== Go unit tests"
 go test ./...
 
 echo "== Python unit tests"
-python3 -m unittest discover -s modules/research/tests
 python3 -m unittest discover -s modules/tools/tests
 python3 -m unittest discover -s modules/plannotator/tests
 for suite in workflows/*/modules/*/tests; do

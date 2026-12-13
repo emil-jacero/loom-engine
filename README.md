@@ -17,7 +17,7 @@ go build -o loom ./cmd/loom
 
 The store and the artifacts are in `.loom/` (`LOOM_HOME`). `workflows/stub/` is the workflow manifest with canned steps split across three standalone Dagger modules (`scope`, `research`, `write`). It calls no model. Legacy `modules/stub` remains until the remaining workflows move to manifests.
 
-`modules/research` is the real workflow, started with `./loom start research "<question>"`. Its `scope` step calls a model. `research` and `write` are still canned (MVP step 4).
+`workflows/deep-research` is the real workflow: its manifest `workflow.json` and three step modules `scope`, `research` and `write` under `modules/`. It is started with `./loom start workflows/deep-research "<question>"`. All three steps call a model, and `research` also needs the search key `BRAVE_API_KEY`.
 
 ## Workflow manifests
 
@@ -107,7 +107,7 @@ A workflow declares its slots in the `slots` block of its topology. Each slot ha
 
 ```
 ./loom artifact edit team-lessons -m "The first lessons."
-./loom start research "<question>" --slot recall=team-lessons
+./loom start workflows/deep-research "<question>" --slot recall=team-lessons
 ./loom status <run>                         # names the slot, the revision and its digest
 ```
 
@@ -123,7 +123,7 @@ The stub and the research workflow declare the slot `recall`, without `write`. I
 `loom start` takes the flag `--prompt "<text>"`, before or after the question. It adds a text of the person to the input of the run, beside the question:
 
 ```
-./loom start research "<question>" --prompt "Use primary sources where they exist."
+./loom start workflows/deep-research "<question>" --prompt "Use primary sources where they exist."
 ```
 
 - The input of the run is then `{"question": "<question>", "prompt": "<text>"}`. Every step receives the input in its bundle. With no flag, the input has no field `prompt`.
@@ -264,7 +264,7 @@ The page listens on a random port on every network interface, not only on the lo
 | Level | Command | Needs |
 |---|---|---|
 | Unit | `go test ./...` | Go |
-| Unit, Python | `python3 -m unittest discover -s modules/research/tests`, the same for `modules/tools/tests`, `modules/plannotator/tests`, `workflows/choice/modules/decide/tests`, `workflows/cve/modules/rate/tests`, `workflows/tender/modules/sort/tests`, `modules/role/tests`, `modules/snapshot/tests` and `workflows/recall/modules/distill/tests`, and the `test_*.py` files of `eval`, from that folder, for the eval scripts | Python 3 |
+| Unit, Python | `python3 -m unittest discover -s modules/tools/tests`, the same for `workflows/deep-research/modules/scope/tests`, `workflows/deep-research/modules/research/tests`, `workflows/deep-research/modules/write/tests`, `modules/plannotator/tests`, `workflows/choice/modules/decide/tests`, `workflows/cve/modules/rate/tests`, `workflows/tender/modules/sort/tests`, `modules/role/tests`, `modules/snapshot/tests` and `workflows/recall/modules/distill/tests`, and the `test_*.py` files of `eval`, from that folder, for the eval scripts | Python 3 |
 | Integration | `go test -tags integration ./...` | A local Dagger engine |
 | End to end | `sh test/restart.sh` and `sh test/stop.sh` | Dagger and Docker |
 

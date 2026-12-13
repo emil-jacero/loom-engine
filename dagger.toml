@@ -8,11 +8,6 @@ module = "python-sdk"
 is-module = true
 name = "stub"
 
-[sdks.python.scopes."modules/research"]
-is-module = true
-name = "research"
-clients = ["./modules/tools"]
-
 [sdks.python.scopes."modules/tools"]
 is-module = true
 name = "tools"
@@ -57,3 +52,16 @@ clients = ["./workflows/tender/modules/sort"]
 is-module = true
 name = "recall-distill"
 clients = ["./modules/snapshot", "./workflows/recall/modules/distill"]
+
+[sdks.python.scopes."workflows/deep-research/modules/scope"]
+is-module = true
+name = "deep-research-scope"
+
+[sdks.python.scopes."workflows/deep-research/modules/research"]
+is-module = true
+name = "deep-research-research"
+clients = ["./modules/tools"]
+
+[sdks.python.scopes."workflows/deep-research/modules/write"]
+is-module = true
+name = "deep-research-write"

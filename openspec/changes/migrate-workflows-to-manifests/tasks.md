@@ -20,9 +20,9 @@
 
 ## 4. Split deep-research into three step modules
 
-- [ ] 4.1 Write the tests: Python suites under `workflows/deep-research/modules/{scope,research,write}/tests` (moved from `modules/research/tests`), a test of `eval/loom_arm.py` on its start command, its environment and its clean-tree list, and `internal/kernel/research_integration_test.go`, `cmd/loom/workflow_slots_integration_test.go` and `cmd/loom/workflow_methods_integration_test.go` on `workflows/deep-research`, covering the scenarios of S4.
-- [ ] 4.2 Create `workflows/deep-research/workflow.json` and the step modules `scope`, `research` (with the client `modules/tools`) and `write`, each exposing `run`, keep the small URL helper in both `research` and `write`, add their scopes to `dagger.toml`, and run `dagger generate -y`. Check that `loom check deep-research` passes.
-- [ ] 4.3 Point `eval/loom_arm.py` at `workflows/deep-research`, drop `LOOM_MODULES` from its environment and add `workflows` to its clean-tree list, discover the suites in `scripts/test.sh`, delete `modules/research` and its scope, and check that `sh scripts/test.sh` passes.
+- [x] 4.1 Write the tests: Python suites under `workflows/deep-research/modules/{scope,research,write}/tests` (moved from `modules/research/tests`), a test of `eval/loom_arm.py` on its start command, its environment and its clean-tree list, and `internal/kernel/research_integration_test.go`, `cmd/loom/workflow_slots_integration_test.go` and `cmd/loom/workflow_methods_integration_test.go` on `workflows/deep-research`, covering the scenarios of S4.
+- [x] 4.2 Create `workflows/deep-research/workflow.json` and the step modules `scope`, `research` (with the client `modules/tools`) and `write`, each exposing `run`, keep the small URL helper in both `research` and `write`, add their scopes to `dagger.toml`, and run `dagger generate -y`. Check that `loom check deep-research` passes.
+- [x] 4.3 Point `eval/loom_arm.py` at `workflows/deep-research`, drop `LOOM_MODULES` from its environment and add `workflows` to its clean-tree list, discover the suites in `scripts/test.sh`, delete `modules/research` and its scope, and check that `sh scripts/test.sh` passes.
 
 ## 5. Move the stub helpers, remove legacy loading and correct the specs
 

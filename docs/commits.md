@@ -8,7 +8,7 @@ The commit rules of loom-engine are the keys `repo.rules.commit`, `repo.rules.re
 |---|---|
 | `kernel` | `internal/kernel/` |
 | `cli` | `cmd/loom/` |
-| `research` | `modules/research/` |
+| `research` | `workflows/deep-research/` |
 | `choice` | `workflows/choice/` |
 | `tools` | `modules/tools/` |
 | `stub` | `modules/stub/`, `workflows/stub/` |

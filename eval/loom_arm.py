@@ -5,17 +5,19 @@
     python3 eval/loom_arm.py --only 3 7      # some of them
     python3 eval/loom_arm.py --tuning T2     # a tuning question, into eval/tuning/
     python3 eval/loom_arm.py --dry-run       # show the first prompt, run nothing
+    python3 eval/loom_arm.py --module DIR    # another workflow folder, default workflows/deep-research
 
-A run starts the `research` workflow, serves it to the gate, approves the
-first plan unchanged (rule 3 in questions.md) and serves it to the end. The
-prompt is the question, an empty line, then eval/template.md, unchanged. The
-runs go one after the other, because the kernel serves one run at a time.
+A run starts the workflow folder `workflows/deep-research`, serves it to the
+gate, approves the first plan unchanged (rule 3 in questions.md) and serves it
+to the end. The prompt is the question, an empty line, then eval/template.md,
+unchanged. The runs go one after the other, because the kernel serves one run
+at a time.
 
 A scored run saves its report unread to qNN.md, and its cost, time and models
 to qNN.json. This script never prints a report. The store with the journal
 and the findings is .loom/round, and it stays unread like the reports. A
-scored run needs a clean tree under modules/, cmd/ and internal/, so that the
-commit and the module digest name what ran.
+scored run needs a clean tree under modules/, workflows/, cmd/ and internal/, so
+that the commit and the module digest name what ran.
 
 A tuning run saves its report and its findings to eval/tuning/, named by
 question and module digest. They may be read freely.
@@ -44,7 +46,8 @@ import baseline
 
 EVAL = pathlib.Path(__file__).resolve().parent
 REPO = EVAL.parent
-FROZEN = ["modules", "cmd", "internal", "go.mod", "go.sum"]
+FROZEN = ["modules", "workflows", "cmd", "internal", "go.mod", "go.sum"]
+WORKFLOW = REPO / "workflows" / "deep-research"  # the workflow folder that a run starts
 KEYS = ["ANTHROPIC_API_KEY", "BRAVE_API_KEY"]
 # USD per million tokens: input, output, cache read, cache write.
 PRICES = {
@@ -63,7 +66,7 @@ def git(*args):
 
 def loom(home, *args, log=None):
     """Run the loom binary on the store in home. It runs outside the repo (rule 4)."""
-    env = dict(os.environ, LOOM_HOME=str(home), LOOM_MODULES=str(REPO / "modules"))
+    env = dict(os.environ, LOOM_HOME=str(home))
     out = open(log, "a") if log else subprocess.PIPE
     try:
         proc = subprocess.run([str(home / "loom"), *args], cwd=home, env=env, stdout=out, stderr=subprocess.STDOUT, text=True)
@@ -183,7 +186,7 @@ def run_one(label, question, template, args, home, outdir, commit):
     log = home / f"{label}.serve.log"
     started = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     clock = time.monotonic()
-    code, run = loom(home, "start", args.module, prompt)
+    code, run = loom(home, "start", str(args.module), prompt)
     if code:
         return False, f"{label}  FAILED loom start: {run[:300]}"
     loom(home, "serve", "--drain", log=log)
@@ -227,7 +230,7 @@ def main():
     parser.add_argument("--tuning", nargs="+", metavar="T", help="tuning questions to run, such as T2")
     parser.add_argument("--home", type=pathlib.Path, help="the store (default .loom/round, or .loom/tuning)")
     parser.add_argument("--out", type=pathlib.Path, help="where the reports go (default eval/loom, or eval/tuning)")
-    parser.add_argument("--module", default="research", help="the workflow module (default research)")
+    parser.add_argument("--module", type=pathlib.Path, default=WORKFLOW, help="the workflow folder (default workflows/deep-research)")
     parser.add_argument("--force", action="store_true", help="run again even if the report exists")
     parser.add_argument("--dry-run", action="store_true", help="print the first prompt, run nothing")
     args = parser.parse_args()
@@ -250,10 +253,10 @@ def main():
         print(f"questions: {', '.join(todo)}\nstore: {home}\nreports: {outdir}")
         print(f"--- prompt for {label} ---\n{question}\n\n{template}")
         return
-    if args.module == "research" and (unset := [k for k in KEYS if not os.environ.get(k)]):
+    if args.module.resolve() == WORKFLOW.resolve() and (unset := [k for k in KEYS if not os.environ.get(k)]):
         sys.exit(f"not set in the environment: {', '.join(unset)}")
     if not args.tuning and (dirty := git("status", "--porcelain", "--", *FROZEN)):
-        sys.exit(f"a scored run needs a clean tree under modules/, cmd/ and internal/:\n{dirty}")
+        sys.exit(f"a scored run needs a clean tree under modules/, workflows/, cmd/ and internal/:\n{dirty}")
     commit = git("rev-parse", "HEAD")
 
     home.mkdir(parents=True, exist_ok=True)

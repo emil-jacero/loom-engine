@@ -1,5 +1,0 @@
-name = "research"
-
-[entrypoint]
-kind = "dang"
-source = "./sdk/entrypoint"
