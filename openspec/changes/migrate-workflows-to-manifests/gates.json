@@ -2,10 +2,25 @@
   "plan": {
     "outcome": "reviewed",
     "source": "criteria",
-    "criteria": ["assumption", "contract"],
+    "criteria": [
+      "assumption",
+      "contract"
+    ],
     "reason": "The refined plan rests on choices of the agent with doubts: the role package path for modules with a self-client, the folder and manifest names, the cut, the spec rewording and the refusal of stored legacy runs. It breaks a public contract: loom start takes only workflow folders and LOOM_MODULES is no longer read.",
     "result": "approve",
     "comments": [],
     "datetime": "2026-12-13T09:49:41Z"
+  },
+  "result": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "fix-round",
+      "open-finding"
+    ],
+    "reason": "The build report holds seven fix-round sections, and the passed verify still lists six leads. The report criterion did not hold: the build report names no disputed test, no bug left and no stop.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-13T13:31:51Z"
   }
 }
