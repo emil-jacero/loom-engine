@@ -324,3 +324,20 @@ Questions put to the owner: the two deltas, and the four comments.
 Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
 
 Check command: sh scripts/check.sh, passed at afe6e7a, 595085e and 0f9f244
+
+## Fix round
+
+The seventh verify (Base: main) found one item, a docs finding, and no critical issue, no spec warning and no commit finding.
+
+| Finding | Route | Outcome |
+| --- | --- | --- |
+| `docs/program-design.md:160` says a run's digest covers every module a step uses, `modules/tools` included | Fix | Fixed in eb76424: the digest covers the manifest, the pinned module folders and their path dependencies; a module that a step reaches only through a Dagger client, such as `modules/tools`, is not in it. The scored round of milestone 1 stays a fact of the old layout. |
+| Lead, the root of the finding: the deep-research digest no longer covers `modules/tools` | Owner | The owner accepted it for now: the docs say what the digest covers, and a later change adds Dagger clients to the digest. |
+
+Commit of the round: eb76424. The full test command and the check command passed.
+
+Questions put to the owner: the digest gap.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+Check command: sh scripts/check.sh, passed at eb76424
