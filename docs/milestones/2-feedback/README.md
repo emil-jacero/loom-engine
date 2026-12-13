@@ -2,7 +2,7 @@
 
 The roadmap describes this milestone in "2. Feedback" (`docs/roadmap.md`).
 
-**Status:** closed by the owner on 2026-12-12. The done-when of the roadmap held on look 1 of the recall test. One question stays open, and "Left open at the close" below holds it. The tests go on in a later milestone, which is not chosen yet.
+**Status:** closed by the owner on 2026-12-12. The done-when of the roadmap held on look 1 of the recall test. One question stays open, and "Left open at the close" below holds it. The tests go on in milestone 6 (`docs/milestones/6-recall-verification/`).
 
 - **The rules of the recall test:** `recall-test.md`. The test runs on CVEs that the Red Hat security data judges.
 - **The rules of the policy test:** `policy-test.md`. The test sorts public notices of TED by a policy that the agent never sees.

@@ -2,10 +2,10 @@
 
 This file says in what order Loom is built. `docs/design.md` says what Loom is and why, and it defines the problems, components and terms named here.
 
-Each milestone builds on the one before it. v1 is all seven milestones, in two parts.
+Each milestone builds on the one before it. v1 is all eight milestones, in two parts.
 
-- **Part one, milestones 1 to 5: Loom for one person.** `loom-engine` runs on one machine, for one person and one project. No milestone of this part builds anything for a team or for the platform.
-- **Part two, milestones 6 and 7: the platform.** Several people work in one project, on loom-platform and loom-frontend. This part starts only when the owner says that part one is complete enough and works (owner, 2026-12-12).
+- **Part one, milestones 1 to 6: Loom for one person.** `loom-engine` runs on one machine, for one person and one project. No milestone of this part builds anything for a team or for the platform.
+- **Part two, milestones 7 and 8: the platform.** Several people work in one project, on loom-platform and loom-frontend. This part starts only when the owner says that part one is complete enough and works (owner, 2026-12-12).
 
 ## 1. MVP: one workflow that survives a wait
 
@@ -33,7 +33,7 @@ Shows that what people say about a result makes the next run better. It comes st
 - The feedback system, from the command line: a person comments on, rates and corrects an artifact, or one part of it (a line, a section, an item). Agreeing takes one command; disagreeing takes a reason.
 - Each workflow declares, per artifact type, which fields can be rated or corrected.
 - The feedback store keeps every record exactly as given.
-- Recall: a distillation workflow reads the feedback and writes lessons. It runs on a person's command, and only then (ADR 0012). The lessons are a project artifact with revisions, and a person can read and edit each revision. A run reads one revision through a slot, bound with a flag at its start (the spec `workflow-slots`). Hearsay takes over the distilling in milestone 6.
+- Recall: a distillation workflow reads the feedback and writes lessons. It runs on a person's command, and only then (ADR 0012). The lessons are a project artifact with revisions, and a person can read and edit each revision. A run reads one revision through a slot, bound with a flag at its start (the spec `workflow-slots`). Hearsay takes over the distilling in milestone 7.
 - The run manifest records which recall set and which slot contents each run used.
 - The CVE workflow, `cve-severity` (`docs/milestones/2-feedback/recall-test.md`): a run gets one CVE with its id, its title and its text, and rates it as low, moderate, important or critical. Its cases come from the Red Hat security data, and code picked them. 100 teaching cases became public in the first half of 2026, and 500 test cases from July to October 2026. Recall is tested on it, and deep research has no part in the test.
 
@@ -43,7 +43,7 @@ Shows that what people say about a result makes the next run better. It comes st
 
 A second test, the policy test, ran from 2026-12-08 to 2026-12-11 (`docs/milestones/2-feedback/policy-look-1/result.md`). An agent sorts public notices into four bins by a policy that it never sees. Each correction states the clause of the policy that decides the notice. On 500 new notices, runs without lessons got 134 right, and runs with the lessons got all 500 right. The test has no pass mark, and it is no part of the done-when.
 
-**Closed on 2026-12-12, by the owner, with one question open.** The done-when held on the CVE test. The owner said on that day that no test so far proves that feedback and recall work as the design claims: the results of the policy test are too good. Each correction of the policy test hands the rule over, so the score after one round of corrections was 96%, and the test could only end close to 100% or broken. It shows that a stated correction reaches the next run and that the agent follows it. It does not show how recall does when the feedback is sparse, wrong or silent on the rule. The tests go on in a later milestone, which is not chosen yet. `docs/milestones/2-feedback/README.md` lists what is left open.
+**Closed on 2026-12-12, by the owner, with one question open.** The done-when held on the CVE test. The owner said on that day that no test so far proves that feedback and recall work as the design claims: the results of the policy test are too good. Each correction of the policy test hands the rule over, so the score after one round of corrections was 96%, and the test could only end close to 100% or broken. It shows that a stated correction reaches the next run and that the agent follows it. It does not show how recall does when the feedback is sparse, wrong or silent on the rule. The tests go on in milestone 6 (`docs/milestones/6-recall-verification/`). `docs/milestones/2-feedback/README.md` lists what is left open.
 
 The experiment is the first Lab experiment, run by hand. The design of the feedback system is in `docs/research/loom-v1/feedback.md`.
 
@@ -103,7 +103,20 @@ Two measurements are taken as well. Neither has to come out one way, but both ha
 1. **Cost:** one routine step of a recorded run is forked onto a small open model, and its results are scored blind against the original. This is the first test of the problem "Every step pays frontier prices".
 2. **Agent loop:** the software factory's builder role, on Dagger's agent loop, and a coding-agent harness (Claude Code or Codex) fix the same seeded bug. People will compare the software factory with those harnesses. What follows from the result is in `docs/research/loom-v1/runners.md`.
 
-## 6. Teams
+## 6. Recall verification
+
+The records of this milestone are in `docs/milestones/6-recall-verification/`.
+
+Shows that feedback and recall work as designed, closing the open question from milestone 2 before part two starts.
+
+- Picks up the open points left at the close of milestone 2 (`docs/milestones/2-feedback/README.md`).
+- Runs automated experiments that test recall when feedback is sparse, noisy, skewed, changing or silent on the rule, and when the wanted answer goes against what the model does by itself.
+- Compares distilled lessons against simpler baselines (no recall, raw corrections and retrieved past corrections) and an oracle upper bound, so each experiment separates what the distiller adds from the ceiling of the worker.
+- Evaluates recall with human feedback on real workflows, including the software factory from milestone 5. The experiment designs and their pass marks are open (`docs/milestones/6-recall-verification/verification-methods.md`).
+
+**Done when** the verification experiments decided for this milestone meet the pass marks set before their first runs.
+
+## 7. Teams
 
 Part two, the platform. It does not start before the owner says that part one is complete enough and works.
 
@@ -120,7 +133,7 @@ Shows that several people can work in one project.
 
 **Done when** two people in one project each get the part of a software factory run their profiles ask for (one approves only the plan, the other also reviews each vertical slice), an agent step uses a decision a person made in an earlier run, and two runs in one project execute in separate sandboxes with a shared warm cache.
 
-## 7. Automations and views
+## 8. Automations and views
 
 Part two, the platform.
 
