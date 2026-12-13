@@ -1,9 +1,0 @@
-{"records": [
-  {
-    "target": {"artifact": "answer.json", "selector": {"item": "choice", "field": "choice"}},
-    "kind": "correction",
-    "value": "b",
-    "reason": "Every copy, so that I can go back.",
-    "author": {"kind": "person"}
-  }
-]}

@@ -210,17 +210,17 @@ func TestRecallWorkflowStepDistillHasALimitOfThreeVisits(t *testing.T) {
 // recall, the state distill, the slot recall with that name and no revision,
 // and the snapshot line with the named workflow.
 //
-// The workflow to learn from is the real choice workflow, the folder
-// workflows/choice: one run of it is started and never served. The store
+// The workflow to learn from is the real CVE workflow, the folder
+// workflows/cve: one run of it is started and never served. The store
 // under LOOM_HOME is new, so no project artifact has the name new-lessons.
 // The name recall resolves to workflows/recall.
 func TestRecallWorkflowRunStartsWithANewNameForItsLessons(t *testing.T) {
 	for _, workflow := range []string{"recall", "workflows/recall"} {
 		t.Run(strings.ReplaceAll(workflow, "/", "_"), func(t *testing.T) {
 			workflowFoldersEnv(t)
-			startChoiceRun(t, "choice")
+			startCVERun(t, "cve")
 
-			id := startRun(t, workflow, "choice", "--slot", "recall=new-lessons")
+			id := startRun(t, workflow, "cve-severity", "--slot", "recall=new-lessons")
 			if !strings.HasPrefix(id, "r-") {
 				t.Fatalf("loom start of %s printed no run id: %q", workflow, id)
 			}
@@ -245,8 +245,8 @@ func TestRecallWorkflowRunStartsWithANewNameForItsLessons(t *testing.T) {
 			}
 
 			snapshot := statusLine(t, id, "snapshot")
-			if len(snapshot) < 2 || snapshot[1] != "choice" {
-				t.Errorf("the snapshot line does not name the workflow choice: %q", snapshot)
+			if len(snapshot) < 2 || snapshot[1] != "cve-severity" {
+				t.Errorf("the snapshot line does not name the workflow cve-severity: %q", snapshot)
 			}
 		})
 	}

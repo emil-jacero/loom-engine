@@ -1,6 +1,6 @@
 # Commits
 
-The commit rules of loom-engine are the keys `repo.rules.commit`, `repo.rules.release` and `repo.rules.pull_request` of [`i2c.yaml`](../i2c.yaml), and the section `## Text rules` of [`AGENTS.md`](../AGENTS.md). The `idea-to-code:commit` and `idea-to-code:pr` skills apply them. This file holds the scopes and some examples. Pull requests are squash-merged, so the title of a pull request becomes its one commit on `main`.
+The commit rules of loom-engine are the keys `repo.rules.commit`, `repo.rules.release` and `repo.rules.pull_request` of [`i2c.yaml`](../i2c.yaml), and the section `## Text rules` of [`AGENTS.md`](../AGENTS.md). The `idea-to-code:commit` skill applies them. Work commits directly on `main` (owner, 2026-12-13). This file holds the scopes and some examples.
 
 ## Scopes
 
@@ -9,7 +9,6 @@ The commit rules of loom-engine are the keys `repo.rules.commit`, `repo.rules.re
 | `kernel` | `internal/kernel/` |
 | `cli` | `cmd/loom/` |
 | `research` | `workflows/deep-research/` |
-| `choice` | `workflows/choice/` |
 | `tools` | `modules/tools/` |
 | `stub` | `workflows/stub/` |
 | `workflows` | `workflows/` |
@@ -19,7 +18,6 @@ The commit rules of loom-engine are the keys `repo.rules.commit`, `repo.rules.re
 | `recall` | `workflows/recall/` |
 | `cve` | `workflows/cve/` |
 | `tender` | `workflows/tender/` |
-| `eval` | `eval/` |
 | `e2e` | `test/` |
 | `dagger` | `dagger.toml`, `dagger.lock` |
 | `openspec` | `openspec/` |

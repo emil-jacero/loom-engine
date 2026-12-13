@@ -1,5 +1,10 @@
 # Proposal
 
+
+## After the merge with main
+
+On 2026-12-13, during verify, main removed the choice workflow, the eval scripts under `eval/`, and the specs `choice-workflow`, `choice-scoring`, `cve-cases`, `cve-scoring`, `policy-*` and `recall-test` (commit bd294e5). The owner chose to merge main into this branch and take every removal. So the change no longer moves `choice`, no longer points eval scripts at the folders, and carries no delta for `choice-workflow` or `policy-rounds`. The requirement on the scripts keeps only the end-to-end scripts. The rest of the change stands as built.
+
 ## Why
 
 Milestone 3 of `docs/roadmap.md` makes every workflow a folder with a `loom.workflow/v1` manifest whose steps are standalone Dagger modules (ADR 0018, ADR 0019). The first change, `add-workflow-manifests`, built the manifest engine, `loom check` and `workflows/stub/`, and it kept legacy `workflow()` loading so that the old modules still run. Five workflows still live as single Python modules under `modules/`: `choice`, `cve`, `tender`, `recall` and `deep-research` (in `modules/research`). This change moves them into workflow folders and removes the legacy path, which ends milestone 3.
@@ -40,8 +45,7 @@ Out of scope:
 ### Modified Capabilities
 
 - `workflow-manifests`: legacy topologies and `workflow()` runs stop working; `loom start` takes only folders; every workflow of the repo is a folder; the eval and end-to-end scripts start folders.
-- `choice-workflow`, `cve-workflow`, `tender-workflow`, `recall-workflow`: each workflow is declared by its folder and its step module.
-- `policy-rounds`: the policy script starts `workflows/tender` and `workflows/recall`.
+- `cve-workflow`, `tender-workflow`, `recall-workflow`: each workflow is declared by its folder and its step module.
 - `review-pages`, `snapshots`: the test helpers live in `test/modules/`; a snapshot block is declared by a manifest.
 - `feedback-fields`, `workflow-slots`, `gate-methods`: their blocks are declared by a manifest.
 

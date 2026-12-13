@@ -34,31 +34,40 @@ The ledger tool printed this file from questions.yaml. Do not edit it: the next 
 
 **Doubt:** No store was checked for a legacy run that still waits, so the refusal may never meet a real run, or may block one that the owner wants to finish.
 
+## Changed in the build
+
+### How should this branch take in the cleanup that main took during verify, which removed the choice workflow, the eval scripts and their specs?
+
+- **Before:** How should migrate-workflows-to-manifests handle the cve workflow, which currently lives on branch cve-recall-test and is not yet on main?: It is merged now
+- **Now:** Merge main into the branch, take every removal of main, and trim the change to the workflows that remain: cve, tender, recall, deep-research and the stub
+- **Decided by:** owner
+
 ## Product design
 
 | Decision | Decided | By |
 | --- | --- | --- |
-| How should migrate-workflows-to-manifests handle the cve workflow, which currently lives on branch cve-recall-test and is not yet on main? | It is merged now | owner |
 | Does the change migrate the tender workflow too? | Yes: tender moves to a workflow folder with the four other workflows, and eval/policy.py follows it | rule |
-
-### How should migrate-workflows-to-manifests handle the cve workflow, which currently lives on branch cve-recall-test and is not yet on main?
-
-> It is merged now
-
-**Why:** On main and docs/add-workflow-manifests-plan, neither modules/cve nor openspec/specs/cve-workflow/spec.md exists yet, so openspec validate --strict cannot validate a MODIFIED delta for cve-workflow today. Scoping Change 2 to the workflows on main lets us propose, validate, and plan-gate Change 2 now without blocking Milestone 3 on Milestone 2's CVE branch. Sources: openspec/specs/, modules/, and git branch cve-recall-test.
-
-**Not chosen:**
-
-- Scope migrate-workflows-to-manifests to the workflows on main (deep-research, recall, choice, and removing modules/stub plus legacy workflow() loading). Migrate cve once cve-recall-test merges (or rebase cve-recall-test onto workflows/cve/ after Change 1 and Change 2 land).
-- Wait to propose migrate-workflows-to-manifests until cve-recall-test merges to main, so cve is included in this change with a MODIFIED delta on openspec/specs/cve-workflow/spec.md.
-
----
+| How should this branch take in the cleanup that main took during verify, which removed the choice workflow, the eval scripts and their specs? | Merge main into the branch, take every removal of main, and trim the change to the workflows that remain: cve, tender, recall, deep-research and the stub | owner |
 
 ### Does the change migrate the tender workflow too?
 
 > Yes: tender moves to a workflow folder with the four other workflows, and eval/policy.py follows it
 
 **Why:** The roadmap names tender among the workflows of this change, and the answer to the first question of the plan was to migrate every workflow on main.
+
+---
+
+### How should this branch take in the cleanup that main took during verify, which removed the choice workflow, the eval scripts and their specs?
+
+> Merge main into the branch, take every removal of main, and trim the change to the workflows that remain: cve, tender, recall, deep-research and the stub
+
+**Why:** The owner chose the merge and the trim in the Inbox on 2026-12-13.
+
+**Not chosen:**
+
+- The same trim, with a rebase on main in place of a merge: every build commit gets a new hash, so the recorded answers no longer match them
+- Refine through the flow, with a new plan gate: reopens the plan gate, the build check and verify for a cut that only removes work main removed
+- Stop and park the branch: the built change waits, and drifts further from main
 
 ---
 

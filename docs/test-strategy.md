@@ -1,25 +1,30 @@
 # Test strategy
 
-Status: approved by the owner, 2026-11-22. MVP step 2 in `docs/mvp.md`. What is tested at which level, when it runs, and what the MVP leaves out.
+Status: revised for the single-user MVP (milestones 1 to 7 in `docs/roadmap.md`), 2026-12-13. Replaces the milestone 1 strategy approved on 2026-11-22. What is tested at which level, when it runs, and what the single-user MVP leaves out for platform and team features.
 
 | Level | What it covers | When it runs | What it needs |
 |---|---|---|---|
-| Unit | Kernel logic with no side effects: reading the topology, `Next()` on every edge, the revise loop, `max_visits` turning into `limit`, checking an envelope, the launch count of principle 2, and the digest store. One test runs a toy topology that no kernel code names. In Python: the check of each step's output, and `invalid` after a second failed check. | Every change, in seconds | Nothing outside the process. A fake runner returns canned envelopes. |
-| Integration | Each boundary once: the kernel calling a real `dagger api call` on the stub workflow (canned output, no model); the kernel on a real SQLite file; a non-zero exit, bad JSON and a timeout each counted as a failed launch, and two of them ending the step as `invalid`. | Every commit, about a minute | A local Dagger engine |
-| End to end | Only the restart criterion: start a run, wait at the gate, stop the kernel and the engine, start both again, answer, deliver. It uses the stub workflow, so it is fast, free and repeatable. It also asserts that killing the kernel ends its `dagger api call` subprocess. | Before a step of the plan is called done, and at the end | A local Dagger engine and a script |
-| Crash injection | Kill the kernel at each boundary inside a step: before the launch, during the subprocess, after it returns, and before and after the commit. After a restart, each case ends with one unbroken journal, at most two start records for the step, and no end record without its change of state. | Every commit, in seconds | The fake runner |
-| Not a test | Report quality. Model output varies, so it is judged in the scored round (step 4), not asserted. | Step 4 | The question set |
+| Static checks | OpenSpec pin, config and generated skills, `go vet ./...`, and `loom check` over every workflow folder under `workflows/` (CUE manifest schema, graph reachability, bounded cycles and module references, with no store write and no Dagger call). | Before every non-tests commit (`sh scripts/check.sh`) | Go, Node (pinned OpenSpec) and the repo files. No Dagger engine. |
+| Unit | Kernel and CLI logic with no side effects: manifest validation, `Next()` on every edge and gate answer, `max_visits` turning into `limit`, envelope parsing, launch counting (principle 2), digest and artifact storage (and storage kind handlers from milestone 4), feedback records and field checks, slot binding, snapshot freezing, and seal and replay checks (milestone 5). One test runs a toy workflow that no kernel code names. In Python: shared role checks (`loom_role`), snapshot folder tools (`modules/snapshot`), step prompt and output checks, and `invalid` after a second failed check. | Every change, in seconds (`go test ./...` and Python `unittest`) | Nothing outside the process. Fake runners return canned envelopes. |
+| Integration | Each boundary once: the kernel calling real Dagger modules on stub workflows and on real workflows against a local stand-in for the model API (no real model call); SQLite persistence across restarts; module reference pinning and remote `--allow-llm` gating; review page serving (`modules/plannotator`); snapshot folder mounting; storage kind boundaries (local file, URL, Git commit and OCI in milestone 4); and the Go SDK runner and recorded external tool replay (milestone 5). Also checks that a non-zero exit, bad JSON and a timeout each count as a failed launch, and two of them end the step as `invalid`. | Every commit that changes code (`sh scripts/test.sh`), under a minute | A local Dagger engine and local stand-in endpoints |
+| Crash injection | Interrupt the kernel between `Begin` and `Finish` inside a step. After `Requeue`, the run recovers with one unbroken journal, at most two start records for the step, and no end record without its change of state. | Every commit, in seconds (`go test ./...`) | The fake runner |
+| End to end | Milestone done-when criteria that cross processes or engine restarts: `test/restart.sh` (wait at a gate, stop and restart the kernel and the engine, answer, deliver) and `test/stop.sh` (killing `loom serve` ends its Dagger subprocess group), run on stub workflows so they stay fast, free and repeatable. Extended in milestones 4 and 5 for general artifact reads and full software factory runs on stubs at different involvement levels. | Before a milestone or a boundary-crossing change is called done | A local Dagger engine, Docker and the scripts in `test/` |
+| Offline evaluation (not a CI test) | Model output, recall learning and workflow quality vary, so tests never assert them. They are measured offline against fixed datasets, held-out replay sets, baselines and pass marks set before the first run: recall verification experiments in milestone 6 (`docs/milestones/6-recall-verification/`) and local Lab replay, cost-budget and release gating in milestone 7 (`docs/milestones/7-workflow-lab/`). | On owner demand in milestones 6 and 7, and before releasing a candidate workflow version | Frozen datasets or recorded runs, a cost budget, and a paid model key approved by the owner |
 
 ## Rules
 
 - **Unit tests for decisions, integration tests for boundaries, end-to-end tests for the "done when" criteria.**
+- **OpenSpec scenarios stand for test expectations.** Each change writes its behaviour and test scenarios in its delta spec under `openspec/changes/`, never in `docs/program-design.md`.
 - **No canned model text in prompt tests.** A test that passes on a fake model answer says nothing about the prompt.
-- **Every principle that a test can check has a test.** That is every principle in `docs/principles.md` except 1 and 10, which are checked in review. `docs/program-design.md` lists the tests, one line each.
-- **A test never calls a model or the web.** The stub workflow and the fake runner stand in for both.
+- **Every principle that a test can check has a test.** That is every principle in `docs/principles.md` except 1 and 10, which are checked in review.
+- **A test never calls a real model or the live web.** Stub workflows, fake runners and local stand-in servers stand in for both.
+- **Evaluation and Lab runs stay outside `sh scripts/test.sh`.** Automated tests stay deterministic, fast and free. Paid model runs happen only offline, on the owner's word.
 
-## Left out of the MVP
+## Left out of the single-user MVP (milestones 1 to 7)
 
-- **Prompt regression tests.** They come with the Lab, after v1.
-- **Tests that call real models in CI.** They cost money and their results are unstable.
-- **Load tests.**
-- **A check of the hand-written topology at `loom start`.** Deferred by the owner on 2026-11-17 (`docs/mvp.md`, known weak spots). Milestone 3 closed it: every workflow is a `loom.workflow/v1` manifest, and `loom start` and `loom check` refuse a transition to an unknown step.
+These belong to part two (platform and team features, milestones 8 and 9) or after v1.
+
+- **Tests that call real models in CI.** They cost money and their results are unstable. Prompt and workflow checks run offline in the local Lab (milestone 7) on owner command, not on every commit.
+- **Multi-tenant and cluster isolation tests.** Per-run microVM sandboxes, Kubernetes scheduling, Postgres concurrency and self-hosted remote cache warming belong to milestone 8 (Teams).
+- **Access control and project-role routing tests.** Project members, shared project grants, Hearsay permission filtering and multi-person profiles belong to milestone 8.
+- **Load, soak and automation-throughput tests.** Scheduled triggers, event webhooks, sustained project budgets and cross-project Lab rollouts belong to milestone 9 and after v1.

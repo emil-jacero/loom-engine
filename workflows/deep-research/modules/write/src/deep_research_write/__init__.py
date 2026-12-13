@@ -18,7 +18,7 @@ from loom_role.chat import Chat
 from . import checks, prompts
 from .artifacts import report_artifacts
 
-# The model and effort of both baselines (eval/questions.md).
+# The model and effort of both baselines (docs/milestones/1-mvp/questions.md).
 MODEL = "claude-opus-5-5"
 EFFORT = "high"
 WRITE_TOKENS = 32000  # for the report, thinking included

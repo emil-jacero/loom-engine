@@ -83,27 +83,19 @@ The kernel SHALL refuse a topology whose `steps` is a list. `loom serve` SHALL r
 
 ### Requirement: Every workflow of the repo is a workflow folder
 
-Each workflow of the repo SHALL be a folder under `workflows/`: `stub`, `choice`, `cve`, `tender`, `recall` and `deep-research`. `sh scripts/check.sh` SHALL run `loom check` on each of them. The root `modules/` folder SHALL hold only the shared modules `tools`, `snapshot` and `plannotator`, and the Python package `role`. The test helper modules SHALL stand under `test/modules/`.
+Each workflow of the repo SHALL be a folder under `workflows/`: `stub`, `cve`, `tender`, `recall` and `deep-research`. `sh scripts/check.sh` SHALL run `loom check` on each of them. The root `modules/` folder SHALL hold only the shared modules `tools`, `snapshot` and `plannotator`, and the Python package `role`. The test helper modules SHALL stand under `test/modules/`.
 
 #### Scenario: Every workflow folder passes loom check
 - **WHEN** `sh scripts/check.sh` runs
-- **THEN** `loom check` passes on `stub`, `choice`, `cve`, `tender`, `recall` and `deep-research`
+- **THEN** `loom check` passes on `stub`, `cve`, `tender`, `recall` and `deep-research`
 
 #### Scenario: The root modules folder holds only shared modules
 - **WHEN** a person lists `modules/`
 - **THEN** it holds `tools`, `snapshot`, `plannotator` and `role`, and no module that a manifest names as an agent step
 
-### Requirement: The eval and end-to-end scripts start workflow folders
+### Requirement: The end-to-end scripts start workflow folders
 
-`eval/choice.py`, `eval/cve.py` and `eval/policy.py` SHALL pass `loom start` the folders `workflows/choice`, `workflows/cve`, `workflows/tender` and `workflows/recall`. `eval/loom_arm.py` SHALL start `workflows/deep-research`, SHALL set no `LOOM_MODULES`, and SHALL count `workflows/` among the folders that a scored run needs clean. `test/restart.sh` and `test/stop.sh` SHALL run on `workflows/stub`.
-
-#### Scenario: The eval scripts build loom start commands for workflow folders
-- **WHEN** `eval/test_choice.py`, `eval/test_cve.py` and `eval/test_policy.py` read the `loom start` arguments that each script builds
-- **THEN** the arguments name `workflows/choice`, `workflows/cve`, `workflows/tender` and `workflows/recall`, and no path under `modules/`
-
-#### Scenario: The loom arm starts the deep-research folder and freezes it
-- **WHEN** a test reads the start command, the environment and the clean-tree list of `eval/loom_arm.py`
-- **THEN** the command names `workflows/deep-research`, the environment holds no `LOOM_MODULES`, and the list holds `workflows`
+`test/restart.sh` and `test/stop.sh` SHALL run on `workflows/stub`.
 
 #### Scenario: The restart and stop scripts run on workflows/stub
 - **WHEN** `sh test/restart.sh` and `sh test/stop.sh` run after `modules/stub` is removed

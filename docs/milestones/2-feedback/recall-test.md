@@ -4,7 +4,7 @@ Status: decided by the owner, 2026-12-01, in the explore of `cve-recall-test`. P
 
 **Context.** Milestone 2 has to show that what people say about a result makes the next run better. The first plan put the test on the choice workflow: a run answers a design question with one letter, and code compares that letter with the letter of the owner. The second plan set its rules: the 42 lettered answers of the owner teach, and 100 drafted questions test. In the simulation of that plan, a recall that fixes half of the wrong answers met the pass mark in 44 of 100 cases, with the model right on 65 questions of 100. The test also costs the owner 100 drafted questions and a letter for each question where the passes differ. The owner asked for another test: a workflow that judges information, on cases that a public record has judged already.
 
-Two public records were checked (`docs/research/recall-test-data/cve-triage-records.md`). The Debian security tracker failed: its minor mark mostly says that a CVE is new and not fixed yet. The Red Hat security data held. Red Hat rates each CVE as low, moderate, important or critical, neither the date nor the package decides the rating, and most records give a written reason, the statement. From July to October 2026 it rated about 14,000 CVEs of 1,711 components. The model of the role, `claude-sonnet-5-5`, was trained on data up to June 2026.
+Two public records were checked (`ai-platform/research/recall-test-data/cve-triage-records.md`). The Debian security tracker failed: its minor mark mostly says that a CVE is new and not fixed yet. The Red Hat security data held. Red Hat rates each CVE as low, moderate, important or critical, neither the date nor the package decides the rating, and most records give a written reason, the statement. From July to October 2026 it rated about 14,000 CVEs of 1,711 components. The model of the role, `claude-sonnet-5-5`, was trained on data up to June 2026.
 
 A pilot on 2026-12-01 asked that model for the severity of 150 CVEs of July to October, twice each, with no lessons. Outside the kernel it gave the Red Hat severity on 52 and 57 of 100 CVEs, and one fixed guess gives it on 49. In the kernel it gave it on 24 and 26 of 50, and one fixed guess gives it on 34. Two runs of one CVE differed on 8 of 100. No call was refused. The model rated lower than Red Hat on 37 to 40 of 100, and higher on 6 to 8.
 
@@ -37,7 +37,7 @@ A pilot on 2026-12-01 asked that model for the severity of 150 CVEs of July to O
 
 ## Consequences
 
-- The done-when of milestone 2 in `docs/roadmap.md` names the CVE test. The change edits it, with `README.md` and the note `docs/research/loom-v1/feedback-architecture.md`.
+- The done-when of milestone 2 in `docs/roadmap.md` names the CVE test. The change edits it, with `README.md` and the note `docs/loom-v1/feedback-architecture.md`.
 - The test shows whether recall learns how Red Hat rates a CVE. The reasons come from a public record. No person of the project gives feedback in the test, and no record is a reaction to a run.
 - The misses of the pilot have one direction: the model rates lower than Red Hat. One lesson about that direction is able to win many cases. A pass then shows that a lesson carries to new cases, and not that recall learns many rules.
 - The test says almost nothing about the kernel, where the room for a gain is largest.

@@ -2,7 +2,7 @@
 
 Status: decided by the owner, 2026-11-22. MVP step 2 in `docs/mvp.md`.
 
-**Context.** The kernel must survive a restart while a run waits for a person, and it must record every transition. [Temporal](https://temporal.io), [Restate](https://restate.dev), [DBOS](https://dbos.dev) and two Go libraries ([River](https://github.com/riverqueue/river), [go-workflows](https://github.com/cschleiden/go-workflows)) offer durable execution. The evidence is in `docs/research/eval-questions/durable-kernel-options/`: the comparison in `report.md` and the verdict in `judge.md`.
+**Context.** The kernel must survive a restart while a run waits for a person, and it must record every transition. [Temporal](https://temporal.io), [Restate](https://restate.dev), [DBOS](https://dbos.dev) and two Go libraries ([River](https://github.com/riverqueue/river), [go-workflows](https://github.com/cschleiden/go-workflows)) offer durable execution. The evidence is in `ai-platform/research/durable-kernel-options/`: the comparison in `report.md` and the verdict in `judge.md`.
 
 ## Decided
 

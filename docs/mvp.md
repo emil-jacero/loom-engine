@@ -19,12 +19,12 @@ So the plan settles the shape early and cheaply, then spends most of its time on
 
 ## How this plan uses Dex Horthy's layers
 
-Dex Horthy's four planning layers (`docs/research/dex-horthy-four-layers.md`) are points where a person and the agent agree before and during a build. He scales them to the size of the task and does not gate every feature. The MVP is a medium task, so the layers become one design step with one review, about 4 pages in total.
+Dex Horthy's four planning layers (`ai-platform/research/software-factory-playbook/dex-horthy-four-layers.md`) are points where a person and the agent agree before and during a build. He scales them to the size of the task and does not gate every feature. The MVP is a medium task, so the layers become one design step with one review, about 4 pages in total.
 
 | Dex's layer or discipline | Where it is in this plan | Scaled for the MVP |
 |---|---|---|
 | Product: what and why, one success metric | Step 1, and the MVP section of `docs/roadmap.md` | No separate document. The pass mark is the metric. |
-| Research comes first | `docs/research/` is already done. | Nothing new |
+| Research comes first | `ai-platform/research/` is already done. | Nothing new |
 | System architecture | Step 2, architecture | One page |
 | Program design | Step 2, program design | Two pages, "like a C header file" |
 | Vertical slices (tracer bullets) | Step 3 is the first slice. Steps 4 and 5 replace one stub at a time. | Each slice is one diff of 100 to 200 lines |
@@ -40,11 +40,11 @@ About 8 days of focused work in total. These are estimates, not measurements.
 
 ### 1. Set the bar (half a day)
 
-1. Write down 5 to 10 real questions you want answered, in `eval/questions.md`.
-2. Run each one through Claude Code with a single prompt: the question, then the report template in `eval/template.md`. `eval/baseline.py` runs them and saves the outputs unread. They are the first baseline.
-3. Fix the judging method before seeing any results. It is in `eval/judging.md`: a blind pairwise comparison. For each question, the reports are shown as A and B in random order, and the owner picks the better one or a tie, with one line saying why.
+1. Write down 5 to 10 real questions you want answered, in `docs/milestones/1-mvp/questions.md`.
+2. Run each one through Claude Code with a single prompt: the question, then the report template in `docs/milestones/1-mvp/template.md`. The baseline script ran them and saved the outputs unread. They are the first baseline.
+3. Fix the judging method before seeing any results. It is in `docs/milestones/1-mvp/judging.md`: a blind pairwise comparison. For each question, the reports are shown as A and B in random order, and the owner picks the better one or a tie, with one line saying why.
 4. Fix the pass mark before seeing any results. A workflow no better than the baseline wins 7 of 10 by chance 17% of the time, so the mark is at least 9 of 10 (1%), on ten questions. A tie counts as no win. The workflow also loses none on wrong facts.
-5. Run the second baseline: Claude Code's built-in `/deep-research` workflow, on new questions that have no reference report. `eval/baseline.py --arm harness` runs it and saves its reports unread. One prompt is a weak opponent, so Loom's reports are later judged against these, and the bar is parity, not a win. The rules are in `eval/questions.md`.
+5. Run the second baseline: Claude Code's built-in `/deep-research` workflow, on new questions that have no reference report. The baseline script ran it and saved its reports unread. One prompt is a weak opponent, so Loom's reports are later judged against these, and the bar is parity, not a win. The rules are in `docs/milestones/1-mvp/questions.md`.
 
 **Done when** the questions, the reports from both baselines, the judging method and the pass mark are written down.
 
@@ -82,7 +82,7 @@ Decisions to record as ADRs:
    - **Recommendation:** run the step again from its recorded inputs.
    - **Alternative:** end the run. That still meets the "done when", which only needs a restart during a wait.
 4. **Where the code lives.** Decided: this repo (`loom-engine`), next to `ai-platform/loom-framework-v0/`, named after the component in `docs/design.md`.
-5. **No workflow engine.** Recommended: hand-write the kernel as a persisted state machine. The workflow is data and `Next()` is pure, so Temporal, Restate, DBOS and the Go libraries solve no problem Loom has, and each adds a second journal next to Loom's own. Keep `Next()` free of I/O and every effect behind `Runner` and `Store`, so an engine can still host the same loop later. Evidence and the conditions that would change this: `docs/research/eval-questions/durable-kernel-options/report.md` (the judge's verdict at the end).
+5. **No workflow engine.** Recommended: hand-write the kernel as a persisted state machine. The workflow is data and `Next()` is pure, so Temporal, Restate, DBOS and the Go libraries solve no problem Loom has, and each adds a second journal next to Loom's own. Keep `Next()` free of I/O and every effect behind `Runner` and `Store`, so an engine can still host the same loop later. Evidence and the conditions that would change this: `ai-platform/research/durable-kernel-options/report.md` (the judge's verdict at the end).
 
 #### Test strategy (`docs/test-strategy.md`, at most one page)
 
@@ -113,7 +113,7 @@ Written as code blocks or light pseudocode, so it reads quickly.
 - **Types and signatures, without bodies.**
   - Go: `Topology`, `Step`, `Run`, `Outcome`, `Envelope`, the `Store` and `Runner` interfaces, and `Next(topology, state, outcome)`.
   - Python: `scope`, `research`, `write`, `workflow`, `search` and `fetch`.
-- **The envelope.** The JSON every step returns: outcome, output, artifacts, token usage and model history. It is the only contract between the kernel and a workflow module. Keep it free of Dagger-specific fields, so a second runner such as Pi can produce it later (`docs/research/loom-v1/runners.md`).
+- **The envelope.** The JSON every step returns: outcome, output, artifacts, token usage and model history. It is the only contract between the kernel and a workflow module. Keep it free of Dagger-specific fields, so a second runner such as Pi can produce it later (`docs/loom-v1/runners.md`).
 - **Call stack** of one loop tick, as a tree.
 - **Test expectations.** One line per test, saying what it asserts, taken from the test strategy.
 
@@ -146,15 +146,15 @@ Replace one stub at a time, in this order: `scope`, `research`, `write`. Each re
 - A separate tools module provides `search` and `fetch`.
 - Every model call has a budget: `loop(max_steps=, max_tokens=)`. v1 removed `max_api_calls`.
 - Iterate on the prompts with `dagger api call` by hand, where a change costs one command. Run a question through the kernel when the whole flow matters.
-- **Tune on other questions.** Write two or three tuning questions at the start of this step, in `eval/tuning.md`, and read Loom's reports on those. The owner reads no report on the ten questions before the scored round, so that round stays blind.
+- **Tune on other questions.** Write two or three tuning questions at the start of this step, in `docs/milestones/1-mvp/tuning.md`, and read Loom's reports on those. The owner reads no report on the ten questions before the scored round, so that round stays blind.
 
-**The scored round.** When the reports on the tuning questions are good, or after two days at the latest, freeze the prompts and run the one scored round described in `eval/judging.md`. All ten questions go through the scaffold kernel, and the reports are judged blind against both baselines. It takes about a day. It is blind only once, so it is not repeated to try again.
+**The scored round.** When the reports on the tuning questions are good, or after two days at the latest, freeze the prompts and run the one scored round described in `docs/milestones/1-mvp/judging.md`. All ten questions go through the scaffold kernel, and the reports are judged blind against both baselines. It takes about a day. It is blind only once, so it is not repeated to try again.
 
-**Stop rule.** If the round misses the pass mark, stop. Rethink the workflow before finishing the kernel. If it misses only parity with the second baseline, follow "If Loom loses" in `eval/questions.md`.
+**Stop rule.** If the round misses the pass mark, stop. Rethink the workflow before finishing the kernel. If it misses only parity with the second baseline, follow "If Loom loses" in `docs/milestones/1-mvp/questions.md`.
 
-**Done when** the scored round meets both marks in `eval/questions.md`.
+**Done when** the scored round meets both marks in `docs/milestones/1-mvp/questions.md`.
 
-**What happened.** The scored round of 2026-11-25 missed the pass mark by one question and met parity (`eval/round/result.md`). Loom lost q05 on a figure that its cited page does not hold. The owner then replaced the stop rule, on 2026-11-25, to reach the MVP sooner. The round stays on record as missed.
+**What happened.** The scored round of 2026-11-25 missed the pass mark by one question and met parity (`docs/milestones/1-mvp/round/result.md`). Loom lost q05 on a figure that its cited page does not hold. The owner then replaced the stop rule, on 2026-11-25, to reach the MVP sooner. The round stays on record as missed.
 
 1. **Fix the cause.** `write` checks that each figure in a linked sentence appears in a finding from that page. A report that fails goes back to the writer once. If it fails again, the report is kept and the mismatches are recorded in the output.
 2. **One new question.** The owner writes one hard question before any run: newer than the model's training cutoff or little known, needing at least 15 sources, with no single page that answers it. Loom and the first baseline answer it, the reports are blinded and fact-checked as in the round, and the owner judges. It passes when Loom wins and has no wrong fact that matters. One question is a smoke check, not a measurement.
@@ -202,15 +202,15 @@ With the scored round from step 4, the restart and the closed steps 5 and 7, the
 
 ### 7. Run the set through the finished kernel (half a day)
 
-Run the ten questions through the finished kernel. This checks that the kernel work in step 5 did not break the workflow. The reports are not judged again, because a second round on the same questions would not be blind (`eval/judging.md`).
+Run the ten questions through the finished kernel. This checks that the kernel work in step 5 did not break the workflow. The reports are not judged again, because a second round on the same questions would not be blind (`docs/milestones/1-mvp/judging.md`).
 
 **Done when** all ten questions are delivered, each with its journal and its artifacts. With the scored round from step 4 and the restart from step 6, the MVP is then done.
 
 **What happened.** On 2026-11-25 the owner closed step 7 without a new run, to reach the MVP sooner.
 
 - Step 5 changed no kernel code, so the kernel that would run the ten questions is the kernel of the scored round.
-- The scored round ran all ten questions through that kernel, and each was delivered with its journal and its artifacts (`eval/round/result.md`).
-- `write` gained the figure check after the round. Only question 11 ran on that workflow code, and it was delivered (`eval/q11/result.md`). The ten questions have not run on it.
+- The scored round ran all ten questions through that kernel, and each was delivered with its journal and its artifacts (`docs/milestones/1-mvp/round/result.md`).
+- `write` gained the figure check after the round. Only question 11 ran on that workflow code, and it was delivered (`docs/milestones/1-mvp/q11/result.md`). The ten questions have not run on it.
 
 ## Cut from the MVP
 
@@ -258,7 +258,7 @@ A first proposal, to be confirmed or changed in step 2.
 - `loom answer <run> approve|revise [--comment "..."]`
 - `loom serve` runs the loop.
 
-**Topology.** It is written by hand and returned by the module's `workflow()` function. It uses the same shape as the builder in `docs/research/loom-v1/report.html` (steps in written order plus jumps), so the milestone 3 builder can produce the same JSON later.
+**Topology.** It is written by hand and returned by the module's `workflow()` function. It uses the same shape as the builder in `docs/loom-v1/report.html` (steps in written order plus jumps), so the milestone 3 builder can produce the same JSON later.
 
 ```json
 {

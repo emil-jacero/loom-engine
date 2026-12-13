@@ -1,5 +1,10 @@
 # Design
 
+
+### After the merge with main
+
+On 2026-12-13, during verify, main removed the choice workflow, the eval scripts under `eval/`, and the specs `choice-workflow`, `choice-scoring`, `cve-cases`, `cve-scoring`, `policy-*` and `recall-test` (commit bd294e5). The owner chose to merge main into this branch and take every removal. So the change no longer moves `choice`, no longer points eval scripts at the folders, and carries no delta for `choice-workflow` or `policy-rounds`. The requirement on the scripts keeps only the end-to-end scripts. The rest of the change stands as built.
+
 ## Context
 
 See `proposal.md` for the reasons and the scope. The change `add-workflow-manifests` is built and archived. It added the `loom.workflow/v1` manifest, its CUE schema, `loom check`, the dispatch of each agent step to the function `run` of its own module, and `workflows/stub/`. It kept legacy `workflow()` loading, so that `modules/{research,recall,choice,cve,tender,stub}` still run, and `LOOM_MODULES` still names their root.

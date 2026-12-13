@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -14,12 +15,18 @@ import (
 
 // These tests start a run of the workflow folder workflows/cve, as loom start
 // does on a local machine (change migrate-workflows-to-manifests, slice S2).
-// They never serve it, as in choice_workflow_integration_test.go, so no step
+// They never serve it, as in feedback_fields_integration_test.go, so no step
 // is launched and no model is called. The launch of the step rate on the
 // local Dagger engine is tested in internal/kernel/cve_integration_test.go.
 //
 // The helpers workflowFoldersEnv, mustBeOneStepManifest and
 // mustBeGoneWithItsScope serve the tender tests too.
+
+// tokens splits a line into its words, so that a single token is found as
+// a value and not as a part of a word.
+func tokens(line string) []string {
+	return regexp.MustCompile(`[A-Za-z0-9_.-]+`).FindAllString(line, -1)
+}
 
 // cveQuestion is a question of the form that the CVE workflow takes: one
 // JSON object with the id, the title and the text of one CVE.

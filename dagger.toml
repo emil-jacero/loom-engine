@@ -29,11 +29,6 @@ name = "stub-research"
 is-module = true
 name = "stub-write"
 
-[sdks.python.scopes."workflows/choice/modules/decide"]
-is-module = true
-name = "choice-decide"
-clients = ["./workflows/choice/modules/decide"]
-
 [sdks.python.scopes."workflows/cve/modules/rate"]
 is-module = true
 name = "cve-rate"

@@ -33,7 +33,7 @@ func repoFolders(t *testing.T, rel string) []string {
 }
 
 // The six workflow folders of the repo, by name sorted.
-var repoWorkflows = []string{"choice", "cve", "deep-research", "recall", "stub", "tender"}
+var repoWorkflows = []string{"cve", "deep-research", "recall", "stub", "tender"}
 
 // Scenario: Every workflow folder passes loom check. sh scripts/check.sh runs
 // loom check on each folder under workflows/, so the folders under

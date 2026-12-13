@@ -84,7 +84,7 @@ Consequences:
 - The paper tested its memory with automatic scores and no person. Its use with feedback from people is an inference.
 - The count rests on the model linking a record to the right lesson, and on people reviewing runs. With little feedback the numbers stay small.
 - The distiller is able to set aside a record that mattered. The person sees that only at the review, in the list of what was set aside.
-- An older design note said that recall has a token budget (`docs/research/loom-v1/feedback.md`). Point 11 replaces that sentence.
+- An older design note said that recall has a token budget (`docs/loom-v1/feedback.md`). Point 11 replaces that sentence.
 - The format of a lesson is a contract between the recall workflow and each workflow that reads it. The kernel does not know it.
 
 Review these points when a recall artifact grows past what a prompt holds well, or a second workflow reads lessons.

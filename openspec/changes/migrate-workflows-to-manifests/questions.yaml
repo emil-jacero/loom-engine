@@ -188,7 +188,7 @@ entries:
     phase: "propose"
     scope: "product"
     kind: "question"
-    status: "settled"
+    status: "replaced"
     opened_by: null
     replaces: null
     asked: "2026-12-02T20:45:28Z"
@@ -236,6 +236,7 @@ entries:
       at: "2026-12-02T21:15:18Z"
     thoughts: "The owner agreed on per-step Python unittest suites plus eval/test_*.py as the unit-test seam."
     leads_to: "none"
+    second_look: "q23"
     observed: null
   - id: "q3"
     type: "decision"
@@ -263,6 +264,7 @@ entries:
       at: "2026-12-02T21:23:24Z"
     thoughts: "The owner agreed on real local Dagger integration tests for all migrated workflows and test helpers plus Go unit tests for legacy removal."
     leads_to: "none"
+    second_look: "q23"
     observed: null
   - id: "c1"
     type: "decision"
@@ -424,6 +426,7 @@ entries:
     evidence: null
     leads_to: "none"
     doubt: null
+    second_look: "q23"
     observed: null
   - id: "q6"
     type: "decision"
@@ -455,6 +458,7 @@ entries:
     evidence: null
     leads_to: "none"
     doubt: null
+    second_look: "q23"
     observed: null
   - id: "q7"
     type: "decision"
@@ -912,6 +916,7 @@ entries:
     evidence: null
     leads_to: "none"
     doubt: "Four more spec deltas make the change larger than a pure migration, and the owner may want them in a later docs change."
+    second_look: "q23"
     observed: null
     asked_in:
       via: "chat"
@@ -990,3 +995,48 @@ entries:
     leads_to: "none"
     doubt: "No store was checked for a legacy run that still waits, so the refusal may never meet a real run, or may block one that the owner wants to finish."
     observed: null
+  - id: "q23"
+    type: "decision"
+    phase: "verify"
+    scope: "product"
+    kind: "question"
+    status: "settled"
+    opened_by: null
+    replaces: "q1"
+    asked: "2026-12-13T12:29:07Z"
+    question: "How should this branch take in the cleanup that main took during verify, which removed the choice workflow, the eval scripts and their specs?"
+    background: null
+    options:
+      a: "Merge main into the branch, take every removal of main, and trim the change to the workflows that remain: cve, tender, recall, deep-research and the stub"
+      b: "The same trim, with a rebase on main in place of a merge"
+      c: "Refine through the flow, with a new plan gate"
+      d: "Stop and park the branch"
+    pros: null
+    cons:
+      a: "the history of main gets a merge commit"
+      b: "every build commit gets a new hash, so the recorded answers no longer match them"
+      c: "reopens the plan gate, the build check and verify for a cut that only removes work main removed"
+      d: "the built change waits, and drifts further from main"
+    recommended: "a"
+    reason: "The trim removes only what main removed, no kept behaviour changes, and a merge keeps the answer records valid."
+    stakes: null
+    stopped: null
+    holds_up: null
+    predicted_answer: null
+    predicted_outcome: null
+    answer:
+      choice: "a"
+      text: null
+      why: "The owner chose the merge and the trim in the Inbox on 2026-12-13."
+      by: "owner"
+      rule: null
+      at: "2026-12-13T12:29:07Z"
+    thoughts: "q1 scoped the change to every workflow on main, choice and the eval scripts included. Main then removed them in bd294e5 during verify, so that scope no longer holds."
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+    asked_in:
+      via: "chat"
+      message: null
+      key: null
