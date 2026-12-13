@@ -191,3 +191,40 @@ Check command: sh scripts/check.sh, passed at 45bc46e and 74e3877
 - Answer: past | 9a503d446c929b38aab26cd72c692fb5e2bd8da4 | keep | type docs where the typing rule gives chore for the build report | 2026-12-13T11:56Z
 - Answer: past | eb70ef3abe3fc6f4c051f18985a1eeb003ac254b | keep | docs title with no scope | 2026-12-13T11:56Z
 - Answer: past | e5440c782ae1f41f96cee21095d77c3cfa9ead09 | keep | a body line of 73 characters, over the wrap of 72 | 2026-12-13T11:56Z
+
+## Fix round
+
+The second verify (Base: main) found three items and no critical issue or OpenSpec warning. The owner started this round with the answers below.
+
+| Finding | Route | Outcome |
+| --- | --- | --- |
+| D7: `docs/test-strategy.md:25` says a typo in a jump target fails only when that path runs | Fix | Fixed in a843505, with `docs/program-design.md:208`, which still named jumps. |
+| Lead: `eval/loom_arm.py` passes a relative `--module` to `loom start` unresolved, from the store folder | Owner, then Test first | The owner chose to fix it with a test. Test d83e3a7, red before the fix; fixed in 5f93ae6. |
+| P5: 6c1fc9f, title of 72 characters, where the rule asks for under 72 | Past commit | The owner kept it. |
+| P6: 2c5317f, titled "record the fix round", where the typing rule gives "record the build report of <change name>" | Past commit | The owner kept it. |
+
+Commits of the round:
+
+- d83e3a7 test(eval): cover a relative workflow folder in the loom arm (Tests-For: verify). Red: the start argument resolved under the store folder, not under the repo.
+- 5f93ae6 fix(eval): resolve the workflow folder of the loom arm.
+- a843505 docs(kernel): say that loom start checks every transition.
+
+The typing rule's title for the commit of this report, `chore(openspec): record the build report of migrate-workflows-to-manifests`, has 74 characters, over the subject limit of 72. The two rules conflict for this change name. The commit of this section takes the typing rule's title, as the owner was told with question P6.
+
+Assumptions of the round's writers:
+
+- Test writer. How does the test act as a caller in the repo root? `run_scored` enters the repo folder with `contextlib.chdir` and takes extra arguments, so the existing callers are unchanged.
+- Test writer. The test checks the folder that the start argument names from the cwd of the loom call, not how the fix builds the path.
+- Code writer. The path is resolved once, right after the arguments are parsed, so every use of `--module` agrees, the key check included.
+- Code writer. The sentence of `docs/test-strategy.md` keeps its deferral date as history and says that milestone 3 closed it.
+
+Questions put to the owner: D7, the lead, P5 and P6. No bug was left.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+Check command: sh scripts/check.sh, passed at 5f93ae6 and a843505
+
+### Answers
+
+- Answer: past | 6c1fc9fac5cd86c9b933ca198d72c81a54bfd916 | keep | title of 72 characters, where the rule asks for under 72 | 2026-12-13T12:10Z
+- Answer: past | 2c5317f120a8dc19535a583f68e011348440adba | keep | build report commit titled record the fix round, not record the build report | 2026-12-13T12:10Z
