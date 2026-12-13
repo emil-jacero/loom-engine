@@ -501,6 +501,18 @@ def numbered_cases(count, teaching=True):
 class TheStartOfARun(unittest.TestCase):
     """A run of the pass gets only the id, the title and the text."""
 
+    # Spec workflow-manifests, scenario "The eval scripts build loom start commands for workflow
+    # folders", and spec cve-workflow: the workflow is the folder workflows/cve.
+    def test_a_run_starts_the_workflow_folder(self):
+        args = cve.start_args(TEACHING)
+        self.assertEqual(args[:2], ["start", "workflows/cve"])
+
+    def test_a_run_names_no_path_under_modules(self):
+        for slot in (None, "recall=cve-lessons"):
+            with self.subTest(slot=slot):
+                args = cve.start_args(TEACHING, slot=slot)
+                self.assertFalse([a for a in args if a.startswith("modules/") or "/modules/cve" in a], args)
+
     def test_the_question_of_a_run_holds_no_answer(self):
         self.assertEqual(cve.question_object(TEACHING), {
             "id": "CVE-2026-2791",
@@ -510,7 +522,6 @@ class TheStartOfARun(unittest.TestCase):
 
     def test_the_start_of_a_run_carries_the_question_and_nothing_else_of_the_case(self):
         args = cve.start_args(TEACHING)
-        self.assertEqual(args[:2], ["start", "modules/cve"])
         question = json.loads(args[2])
         self.assertEqual(set(question), {"id", "title", "text"})
         text = " ".join(args)
@@ -525,7 +536,6 @@ class TheStartOfARun(unittest.TestCase):
 
     def test_a_pass_with_no_slot_passes_no_flag(self):
         args = cve.start_args(TEACHING)
-        self.assertEqual(args[:2], ["start", "modules/cve"])
         self.assertFalse([a for a in args if a.startswith("--slot")])
 
 

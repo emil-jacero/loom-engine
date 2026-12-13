@@ -1,4 +1,4 @@
-"""Run with: python3 -m unittest discover -s modules/tender/tests
+"""Run with: python3 -m unittest discover -s workflows/tender/modules/sort/tests
 
 The step sort ends as invalid, with no model call, on a question or a slot
 content that it cannot read. For a notice that it can read, it offers the
@@ -9,9 +9,15 @@ recall-policy-test, design A2).
 
 Two stand-ins make the chat. NoModel keeps each model call and fails the test
 on one. Chats hands out a chat whose model gives canned tool calls, as in the
-tests of the step rate of modules/cve.
+tests of the step module rate of workflows/cve.
+
+The suite reads the step module sort of the workflow folder workflows/tender
+(change migrate-workflows-to-manifests). It finds the Python package of the
+module as the one folder under src that holds step.py, and it reads the shared
+package loom_role from modules/role.
 """
 
+import ast
 import copy
 import json
 import re
@@ -19,12 +25,36 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src" / "tender"))
-sys.path.insert(0, str(Path(__file__).parents[2] / "role" / "src"))  # the shared package loom_role
+TESTS = Path(__file__).resolve().parent
+SORT = TESTS.parent  # workflows/tender/modules/sort
+REPO = TESTS.parents[4]
 
-import step  # noqa: E402
 
-SAMPLE = json.loads((Path(__file__).parents[3] / "cmd" / "loom" / "testdata" / "sample-bundle.json").read_text())
+def package_folder():
+    """Return the folder of the Python package of the step module sort: the one folder under src that holds step.py, or None."""
+    found = sorted((SORT / "src").glob("*/step.py"))
+    return found[0].parent if len(found) == 1 else None
+
+
+PACKAGE = package_folder()
+MISSING = f"the step module {SORT.relative_to(REPO)} holds no Python package with step.py under src"
+
+sys.path.insert(0, str(REPO / "modules" / "role" / "src"))  # the shared package loom_role
+if PACKAGE:
+    sys.path.insert(0, str(PACKAGE))
+    import step  # noqa: E402
+else:
+    step = None
+
+SAMPLE = json.loads((REPO / "cmd" / "loom" / "testdata" / "sample-bundle.json").read_text())
+
+
+class SortCase(unittest.IsolatedAsyncioTestCase):
+    """A test of the step module sort: it fails at once when the module is missing."""
+
+    def setUp(self):
+        self.assertIsNotNone(PACKAGE, MISSING)
+
 
 ID = "449445-2026"
 TITLE = "Cleaning of the council offices in Galway"
@@ -83,7 +113,7 @@ def names_word(message, word):
     return re.search(rf"(?<![\w-]){re.escape(word)}(?![\w-])", message) is not None
 
 
-class TheAgentRefusesAQuestionThatItCannotRead(unittest.IsolatedAsyncioTestCase):
+class TheAgentRefusesAQuestionThatItCannotRead(SortCase):
     async def assertInvalid(self, bundle):
         """Assert that the step ends as invalid with no model call. Return its error."""
         envelope, chats = await run(bundle)
@@ -107,7 +137,7 @@ class TheAgentRefusesAQuestionThatItCannotRead(unittest.IsolatedAsyncioTestCase)
         self.assertTrue(names_word(error, "country"), f"the error does not name the field country: {error}")
 
 
-class TheAgentReadsTheTextsOfTheLessons(unittest.IsolatedAsyncioTestCase):
+class TheAgentReadsTheTextsOfTheLessons(SortCase):
     # Scenario: Lessons that are not JSON end the step as invalid.
     async def test_lessons_that_are_not_json_end_the_step_as_invalid_with_no_model_call(self):
         envelope, chats = await run(bundle_with(content="A notice for works from Norway goes to maple."))
@@ -138,9 +168,12 @@ def answer(bin, reason=REASON):
 
 
 class Module:
-    """A stand-in for the module's client for itself: the object whose functions the model may call."""
+    """A stand-in for the module's client for itself: the object whose functions the model may call.
 
-    functions = ("workflow", "sort", "answer")
+    Its functions are the two of the spec: run, which the kernel calls, and the tool answer.
+    """
+
+    functions = ("run", "answer")
 
 
 MODULE = Module()
@@ -251,7 +284,38 @@ def bin_json(envelope):
     return found[0]
 
 
-class StepCase(unittest.IsolatedAsyncioTestCase):
+
+def decorator_name(decorator):
+    """Return the name of a decorator, with or without its arguments: function for @function and @function(cache="never")."""
+    node = decorator.func if isinstance(decorator, ast.Call) else decorator
+    return node.attr if isinstance(node, ast.Attribute) else getattr(node, "id", None)
+
+
+def module_functions():
+    """Return the functions of the Dagger object of the step module sort, by name.
+
+    They are the methods that carry the mark function, in the one class of
+    __init__.py that carries the mark object_type. The file is read, not
+    imported, so the test runs without Dagger.
+    """
+    tree = ast.parse((PACKAGE / "__init__.py").read_text())
+    objects = [n for n in tree.body if isinstance(n, ast.ClassDef) and any(decorator_name(d) == "object_type" for d in n.decorator_list)]
+    assert len(objects) == 1, f"__init__.py of the step module sort holds {len(objects)} classes marked object_type, not one"
+    return {
+        n.name: n
+        for n in objects[0].body
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(decorator_name(d) == "function" for d in n.decorator_list)
+    }
+
+
+def parameters(function):
+    """Return the parameters of a method after self, as (name, annotation, has a default)."""
+    args = function.args.args[1:]
+    defaults = [None] * (len(args) - len(function.args.defaults)) + list(function.args.defaults)
+    return [(a.arg, ast.unparse(a.annotation) if a.annotation else None, d is not None) for a, d in zip(args, defaults)]
+
+
+class StepCase(SortCase):
     def second_request(self, chats):
         """Return the text of the second model call, of a step that asked the model twice."""
         asked = chats.chat.asked
@@ -271,11 +335,32 @@ class AQuestionThatTheAgentCannotReadCostsNoModelCall(StepCase):
 
 
 class TheModelAnswersThroughATool(StepCase):
+    # Requirement: The role SHALL expose run(bundle) and offer the model one
+    # tool, answer(bin, reason), both required texts.
+    def test_the_module_exposes_run_and_answer_and_no_other_function(self):
+        self.assertEqual(sorted(module_functions()), ["answer", "run"])
+
+    def test_run_takes_the_bundle(self):
+        run_function = module_functions().get("run")
+        self.assertIsNotNone(run_function, "the step module sort has no function run")
+        self.assertEqual([name for name, _, _ in parameters(run_function)], ["bundle"])
+
+    def test_answer_takes_bin_and_reason_as_required_texts(self):
+        answer_function = module_functions().get("answer")
+        self.assertIsNotNone(answer_function, "the step module sort has no function answer")
+        self.assertEqual(parameters(answer_function), [("bin", "str", False), ("reason", "str", False)])
+
+    # The role SHALL hide run so the model sees no other function of the module.
+    def test_the_functions_that_the_role_hides_leave_only_answer(self):
+        hidden = tuple(step.NOT_TOOLS)
+        self.assertEqual([name for name in sorted(module_functions()) if name not in hidden], ["answer"])
+
     # Scenario: The conversation is made for the model of the test.
     async def test_the_conversation_is_made_for_claude_haiku_5_5(self):
         _, chats = await sort_with(answer("cedar"))
         self.assertEqual(chats.chat.model, MODEL)
 
+    # Interface sheet of change migrate-workflows-to-manifests: sort hides run from the model, as rate does.
     async def test_the_conversation_offers_the_tool_answer_and_no_other_function_of_the_module(self):
         _, chats = await sort_with(answer("cedar"))
         self.assertEqual(chats.chat.offered, ["answer"])

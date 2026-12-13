@@ -468,7 +468,7 @@ func TestFeedbackImportOfTheSharedChoiceRecordsIsStored(t *testing.T) {
 }
 
 // cveTopology declares the field severity on the items of rating.json, as the
-// CVE workflow does (modules/cve/src/cve/__init__.py, design A4 of the change
+// CVE workflow does (workflows/cve/workflow.json, design A4 of the change
 // cve-recall-test).
 const cveTopology = `{
   "name": "cve-severity",

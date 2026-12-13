@@ -1,10 +1,15 @@
-"""Run with: python3 -m unittest discover -s modules/cve/tests
+"""Run with: python3 -m unittest discover -s workflows/cve/modules/rate/tests
 
 The role rate builds its prompt from the CVE object of the run, its id, its
 title and its text, and from the lesson texts of the slot recall (spec
 cve-workflow of the change cve-recall-test). The bundle is the sample bundle
 file of the kernel tests, cmd/loom/testdata/sample-bundle.json, with a CVE
 object as its question.
+
+The suite reads the step module rate of the workflow folder workflows/cve
+(change migrate-workflows-to-manifests). It finds the Python package of the
+module as the one folder under src that holds step.py, and it reads the shared
+package loom_role from modules/role.
 """
 
 import copy
@@ -14,12 +19,36 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src" / "cve"))
-sys.path.insert(0, str(Path(__file__).parents[2] / "role" / "src"))  # the shared package loom_role
+TESTS = Path(__file__).resolve().parent
+RATE = TESTS.parent  # workflows/cve/modules/rate
+REPO = TESTS.parents[4]
 
-import prompts  # noqa: E402
 
-SAMPLE = json.loads((Path(__file__).parents[3] / "cmd" / "loom" / "testdata" / "sample-bundle.json").read_text())
+def package_folder():
+    """Return the folder of the Python package of the step module rate: the one folder under src that holds step.py, or None."""
+    found = sorted((RATE / "src").glob("*/step.py"))
+    return found[0].parent if len(found) == 1 else None
+
+
+PACKAGE = package_folder()
+MISSING = f"the step module {RATE.relative_to(REPO)} holds no Python package with step.py under src"
+
+sys.path.insert(0, str(REPO / "modules" / "role" / "src"))  # the shared package loom_role
+if PACKAGE:
+    sys.path.insert(0, str(PACKAGE))
+    import prompts  # noqa: E402
+else:
+    prompts = None
+
+SAMPLE = json.loads((REPO / "cmd" / "loom" / "testdata" / "sample-bundle.json").read_text())
+
+
+class RateCase(unittest.TestCase):
+    """A test of the step module rate: it fails at once when the module is missing."""
+
+    def setUp(self):
+        self.assertIsNotNone(PACKAGE, MISSING)
+
 
 ID = "CVE-2026-1234"
 TITLE = "libexample: heap overflow in the parser of chunked replies"
@@ -67,7 +96,7 @@ def names_word(message, word):
     return re.search(rf"(?<![\w-]){re.escape(word)}(?![\w-])", message) is not None
 
 
-class ARunTakesOneCveWithItsIdItsTitleAndItsText(unittest.TestCase):
+class ARunTakesOneCveWithItsIdItsTitleAndItsText(RateCase):
     # Scenario: A CVE is read.
     # Done when: the prompt builder returns a prompt with the id, the title and the text.
     def test_the_prompt_holds_the_id_the_title_and_the_text(self):
@@ -96,7 +125,7 @@ class ARunTakesOneCveWithItsIdItsTitleAndItsText(unittest.TestCase):
         self.assertEqual(prompts.rate(bundle_with(extra, slots=False)), prompts.rate(bundle_with(slots=False)))
 
 
-class TheRoleRefusesAQuestionThatItCannotRead(unittest.TestCase):
+class TheRoleRefusesAQuestionThatItCannotRead(RateCase):
     def refused(self, cve):
         with self.assertRaises(ValueError) as caught:
             prompts.rate(bundle_with(cve, slots=False))
@@ -138,7 +167,7 @@ class TheRoleRefusesAQuestionThatItCannotRead(unittest.TestCase):
         self.assertFalse(names_word(message, "title"), message)
 
 
-class TheRoleReadsTheTextsOfTheLessons(unittest.TestCase):
+class TheRoleReadsTheTextsOfTheLessons(RateCase):
     # Scenario: The prompt holds the lesson texts in order.
     # Done when: the prompt builder returns a prompt with each lesson text for a bundle.
     def test_the_prompt_holds_both_texts_the_first_before_the_second(self):
@@ -182,7 +211,7 @@ class TheRoleReadsTheTextsOfTheLessons(unittest.TestCase):
         self.assertEqual(no_text, prompts.rate(bundle_with(slots=False)))
 
 
-class TheRoleRefusesLessonsThatItCannotRead(unittest.TestCase):
+class TheRoleRefusesLessonsThatItCannotRead(RateCase):
     def refused(self, content):
         with self.assertRaises(ValueError) as caught:
             prompts.rate(bundle_with(content=content))

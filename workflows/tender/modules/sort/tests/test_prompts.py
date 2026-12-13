@@ -1,10 +1,15 @@
-"""Run with: python3 -m unittest discover -s modules/tender/tests
+"""Run with: python3 -m unittest discover -s workflows/tender/modules/sort/tests
 
 The step sort builds its prompt from the notice of the run, its id, its
 title, its text and its fields, and from the lesson texts of the slot recall
 (spec tender-workflow of the change recall-policy-test). The bundle is the
 sample bundle file of the kernel tests, cmd/loom/testdata/sample-bundle.json,
 with a notice object as its question.
+
+The suite reads the step module sort of the workflow folder workflows/tender
+(change migrate-workflows-to-manifests). It finds the Python package of the
+module as the one folder under src that holds step.py, and it reads the shared
+package loom_role from modules/role.
 """
 
 import copy
@@ -14,12 +19,36 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src" / "tender"))
-sys.path.insert(0, str(Path(__file__).parents[2] / "role" / "src"))  # the shared package loom_role
+TESTS = Path(__file__).resolve().parent
+SORT = TESTS.parent  # workflows/tender/modules/sort
+REPO = TESTS.parents[4]
 
-import prompts  # noqa: E402
 
-SAMPLE = json.loads((Path(__file__).parents[3] / "cmd" / "loom" / "testdata" / "sample-bundle.json").read_text())
+def package_folder():
+    """Return the folder of the Python package of the step module sort: the one folder under src that holds step.py, or None."""
+    found = sorted((SORT / "src").glob("*/step.py"))
+    return found[0].parent if len(found) == 1 else None
+
+
+PACKAGE = package_folder()
+MISSING = f"the step module {SORT.relative_to(REPO)} holds no Python package with step.py under src"
+
+sys.path.insert(0, str(REPO / "modules" / "role" / "src"))  # the shared package loom_role
+if PACKAGE:
+    sys.path.insert(0, str(PACKAGE))
+    import prompts  # noqa: E402
+else:
+    prompts = None
+
+SAMPLE = json.loads((REPO / "cmd" / "loom" / "testdata" / "sample-bundle.json").read_text())
+
+
+class SortCase(unittest.TestCase):
+    """A test of the step module sort: it fails at once when the module is missing."""
+
+    def setUp(self):
+        self.assertIsNotNone(PACKAGE, MISSING)
+
 
 ID = "449445-2026"
 TITLE = "Cleaning of the council offices in Galway"
@@ -71,7 +100,7 @@ def notice_end(prompt):
     return max(ends)
 
 
-class PromptCase(unittest.TestCase):
+class PromptCase(SortCase):
     def assertFieldHolds(self, prompt, name, value):
         """Assert that one line of the prompt names the field and its value."""
         lines = field_lines(prompt, name)
@@ -121,7 +150,7 @@ class ARunTakesOneNotice(PromptCase):
         self.assertEqual(prompts.sort(bundle_with({**NOTICE, "bin": "cedar"})), prompts.sort(bundle_with()))
 
 
-class TheAgentRefusesAQuestionThatItCannotRead(unittest.TestCase):
+class TheAgentRefusesAQuestionThatItCannotRead(SortCase):
     def refused(self, notice):
         with self.assertRaises(ValueError) as caught:
             prompts.sort(bundle_with(notice))
@@ -172,7 +201,7 @@ class TheAgentRefusesAQuestionThatItCannotRead(unittest.TestCase):
         self.assertTrue(names_word(message, "fields"), f"the error does not name fields: {message}")
 
 
-class TheAgentReadsTheTextsOfTheLessons(unittest.TestCase):
+class TheAgentReadsTheTextsOfTheLessons(SortCase):
     # Scenario: The lessons stand in the prompt.
     # Done when: the prompt builder returns a prompt with each lesson text for a bundle.
     def test_the_prompt_holds_both_lesson_texts(self):

@@ -1,4 +1,4 @@
-"""Run with: python3 -m unittest discover -s modules/cve/tests
+"""Run with: python3 -m unittest discover -s workflows/cve/modules/rate/tests
 
 The step rate offers the model the tool answer, takes the arguments of the
 model's call of that tool as the answer, checks the answer, sends a failed
@@ -6,8 +6,14 @@ reply back once, and returns the envelope with rating.json (spec
 cve-workflow of the change cve-recall-test, design A2 and A4). The chat is a
 stand-in whose model gives canned tool calls, as in the tests of the choice
 module.
+
+The suite reads the step module rate of the workflow folder workflows/cve
+(change migrate-workflows-to-manifests). It finds the Python package of the
+module as the one folder under src that holds step.py, and it reads the shared
+package loom_role from modules/role.
 """
 
+import ast
 import copy
 import json
 import re
@@ -15,12 +21,36 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src" / "cve"))
-sys.path.insert(0, str(Path(__file__).parents[2] / "role" / "src"))  # the shared package loom_role
+TESTS = Path(__file__).resolve().parent
+RATE = TESTS.parent  # workflows/cve/modules/rate
+REPO = TESTS.parents[4]
 
-import step  # noqa: E402
 
-SAMPLE = json.loads((Path(__file__).parents[3] / "cmd" / "loom" / "testdata" / "sample-bundle.json").read_text())
+def package_folder():
+    """Return the folder of the Python package of the step module rate: the one folder under src that holds step.py, or None."""
+    found = sorted((RATE / "src").glob("*/step.py"))
+    return found[0].parent if len(found) == 1 else None
+
+
+PACKAGE = package_folder()
+MISSING = f"the step module {RATE.relative_to(REPO)} holds no Python package with step.py under src"
+
+sys.path.insert(0, str(REPO / "modules" / "role" / "src"))  # the shared package loom_role
+if PACKAGE:
+    sys.path.insert(0, str(PACKAGE))
+    import step  # noqa: E402
+else:
+    step = None
+
+SAMPLE = json.loads((REPO / "cmd" / "loom" / "testdata" / "sample-bundle.json").read_text())
+
+
+class RateCase(unittest.IsolatedAsyncioTestCase):
+    """A test of the step module rate: it fails at once when the module is missing."""
+
+    def setUp(self):
+        self.assertIsNotNone(PACKAGE, MISSING)
+
 
 ID = "CVE-2026-1234"
 TITLE = "libexample: heap overflow in the parser of chunked replies"
@@ -50,9 +80,12 @@ def bundle_with(question=None):
 
 
 class Module:
-    """A stand-in for the module's client for itself: the object whose functions the model may call."""
+    """A stand-in for the module's client for itself: the object whose functions the model may call.
 
-    functions = ("workflow", "rate", "answer")
+    Its functions are the two of the spec: run, which the kernel calls, and the tool answer.
+    """
+
+    functions = ("run", "answer")
 
 
 MODULE = Module()
@@ -178,7 +211,38 @@ def rating_json(envelope):
     return found[0]
 
 
-class StepCase(unittest.IsolatedAsyncioTestCase):
+
+def decorator_name(decorator):
+    """Return the name of a decorator, with or without its arguments: function for @function and @function(cache="never")."""
+    node = decorator.func if isinstance(decorator, ast.Call) else decorator
+    return node.attr if isinstance(node, ast.Attribute) else getattr(node, "id", None)
+
+
+def module_functions():
+    """Return the functions of the Dagger object of the step module rate, by name.
+
+    They are the methods that carry the mark function, in the one class of
+    __init__.py that carries the mark object_type. The file is read, not
+    imported, so the test runs without Dagger.
+    """
+    tree = ast.parse((PACKAGE / "__init__.py").read_text())
+    objects = [n for n in tree.body if isinstance(n, ast.ClassDef) and any(decorator_name(d) == "object_type" for d in n.decorator_list)]
+    assert len(objects) == 1, f"__init__.py of the step module rate holds {len(objects)} classes marked object_type, not one"
+    return {
+        n.name: n
+        for n in objects[0].body
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(decorator_name(d) == "function" for d in n.decorator_list)
+    }
+
+
+def parameters(function):
+    """Return the parameters of a method after self, as (name, annotation, has a default)."""
+    args = function.args.args[1:]
+    defaults = [None] * (len(args) - len(function.args.defaults)) + list(function.args.defaults)
+    return [(a.arg, ast.unparse(a.annotation) if a.annotation else None, d is not None) for a, d in zip(args, defaults)]
+
+
+class StepCase(RateCase):
     def second_request(self, chats):
         """Return the text of the second model call, of a step that asked the model twice."""
         asked = chats.chat.asked
@@ -199,8 +263,28 @@ class TheRoleRefusesAQuestionThatItCannotRead(StepCase):
 
 
 class TheModelAnswersThroughATool(StepCase):
+    # Requirement: The role SHALL expose run(bundle) and offer the model one
+    # tool, answer(severity, reason), both required texts.
+    def test_the_module_exposes_run_and_answer_and_no_other_function(self):
+        self.assertEqual(sorted(module_functions()), ["answer", "run"])
+
+    def test_run_takes_the_bundle(self):
+        run_function = module_functions().get("run")
+        self.assertIsNotNone(run_function, "the step module rate has no function run")
+        self.assertEqual([name for name, _, _ in parameters(run_function)], ["bundle"])
+
+    def test_answer_takes_severity_and_reason_as_required_texts(self):
+        answer_function = module_functions().get("answer")
+        self.assertIsNotNone(answer_function, "the step module rate has no function answer")
+        self.assertEqual(parameters(answer_function), [("severity", "str", False), ("reason", "str", False)])
+
+    # The role SHALL hide run so the model sees no other function of the module.
+    def test_the_functions_that_the_role_hides_leave_only_answer(self):
+        hidden = tuple(step.NOT_TOOLS)
+        self.assertEqual([name for name in sorted(module_functions()) if name not in hidden], ["answer"])
+
     # Scenario: The role offers the tool answer.
-    async def test_the_conversation_offers_the_module_without_workflow_and_rate(self):
+    async def test_the_conversation_offers_the_module_without_run(self):
         _, chats = await run(answer("moderate"))
         self.assertEqual(chats.chat.offered, ["answer"])
 
