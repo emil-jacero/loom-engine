@@ -306,3 +306,21 @@ Questions put to the owner: the two deltas, and the line of `docs/program-design
 Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
 
 Check command: sh scripts/check.sh, passed at 83a374a and 9ce963b
+
+## Fix round
+
+The sixth verify (Base: main) found one item, a spec warning, and nothing else. The session then searched every main spec for wording of the removed module loading. Two requirements stayed false after the archive: the one of the finding, and the one of a suggestion. The owner answered both, and one lead.
+
+| Finding | Route | Outcome |
+| --- | --- | --- |
+| W: `review-pages`, "A person opens the page of a waiting gate", names "the modules folder" | Owner, then Test first | The owner chose a MODIFIED delta: the module "is no longer at its pinned path". Written in afe6e7a. The existing tests of each scenario guard it, `TestOpenModuleThatIsNotThereIsRefused` among them. |
+| Suggestion: `feedback-fields`, "A run is checked by the fields that it started with", names "the module as it is now" | Owner, then Test first | The owner chose a MODIFIED delta that names the workflow manifest. Written in afe6e7a. `TestFeedbackIsCheckedByTheTopologyTheRunStartedWith` changes the manifest after the start and guards it. |
+| Lead: four comments describe legacy loading | Owner | The owner chose to fix them. Fixed in 595085e (kernel) and 0f9f244 (cve docstring). |
+
+Commits of the round: afe6e7a, 595085e and 0f9f244. The round added no test. The full test command passed, and the check command passed at each commit.
+
+Questions put to the owner: the two deltas, and the four comments.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+Check command: sh scripts/check.sh, passed at afe6e7a, 595085e and 0f9f244
