@@ -29,3 +29,11 @@ The topology SHALL take an optional `feedback` block. The block names the scopes
 #### Scenario: A topology with no block still starts
 - **WHEN** a workflow manifest declares no `feedback` block
 - **THEN** `loom start` creates the run
+
+### Requirement: A run is checked by the fields that it started with
+
+The kernel SHALL check a feedback record against the topology that the run holds, not against the workflow manifest as it is now.
+
+#### Scenario: A later change to the module does not reach an old run
+- **WHEN** a run started while its workflow declared the rating `overall`, and the workflow manifest no longer declares it
+- **THEN** a rating of `overall` on that run's artifact is accepted
