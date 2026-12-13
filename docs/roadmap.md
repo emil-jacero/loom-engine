@@ -120,10 +120,10 @@ Shows that feedback and recall work as designed, closing the open question from 
 
 The records of this milestone are in `docs/milestones/7-workflow-lab/`.
 
-Shows that workflows can hold both rigid and flexible paths, that Loom's learning loop can rewrite workflows themselves, and that the Lab checks candidate changes offline before release. Design notes are in `docs/milestones/7-workflow-lab/design-notes.md`.
+Shows that workflows can hold both rigid and flexible paths, that Loom's out-of-loop learning system can rewrite workflows, skills, tools and prompts themselves, and that the Lab checks candidate changes offline before release. Loom focuses on the out-of-loop system for now (owner, 2026-12-13; terms in `GLOSSARY.md`). Design notes are in `docs/milestones/7-workflow-lab/design-notes.md`.
 
 - **Composable, flexible workflows (`workflow.json`):** keeps the outer graph deterministic and bounded (`max_visits`), while supporting non-rigid workflows (such as the software factory) through bounded in-step autonomy, explicit detour sub-workflows, and declarative step files (prompts, guardrails, skills and checker scripts) behind a shared generic agent runner.
-- **Self-improving workflows:** uses an optimizer workflow to rewrite declarative workflow files from stored feedback and run journals without touching kernel code, validated by `loom check`. Keeps a full problem-attempt ledger (diagnosis, edit rationale, predicted outcome, observed outcome including failures, and model/version context) so later iterations do not oscillate.
+- **Out-of-loop workflow improvement:** uses an optimizer workflow to analyse decisions and feedback against reviewed runs and rewrite declarative workflow files without touching kernel code, validated by `loom check`. Keeps a full problem-attempt ledger (diagnosis, edit rationale, predicted outcome, observed outcome including failures, and model/version context) so later iterations do not oscillate.
 - **The Lab (local, one person):** replays recorded runs from the start or from a fork at a step, runs candidate changes to workflows, recall or context offline within a cost budget, and keeps the diagnosis set strictly separate from the held-out validation set.
 - **Release gating:** a winning workflow version reaches the workflow owner at a gate only when it beats the incumbent on held-out quality within the token and latency budget.
 

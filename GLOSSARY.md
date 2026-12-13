@@ -31,3 +31,11 @@ _Avoid_: Frozen copy, export, dump
 **Agent**:
 An LLM-backed step in a workflow. Each agent step is a standalone Dagger module that takes a bundle and returns a step envelope with a closed outcome.
 _Avoid_: Worker, bot, assistant, long-lived agent
+
+**In loop**:
+Adapting within a fixed workflow version: making decisions, feeding context through slots (such as recall), or sending a run back to an earlier step to steer what is built without rewriting the workflow itself.
+_Avoid_: Fast loop
+
+**Out of loop**:
+Stepping outside the workflow after reviewed runs to analyse decisions and feedback against outcomes and improve the workflow, skills, tools, prompts or guardrails into a new workflow version.
+_Avoid_: Slow loop

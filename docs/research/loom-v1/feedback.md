@@ -8,10 +8,10 @@ People react to what a run produces. They comment on a paragraph of a research r
 
 It has two loops:
 
-- **Recall, the fast loop (v1).** A project's feedback goes back into the context of that project's next runs.
-- **Workflow improvement, the slow loop (after v1).** Feedback that recurs across runs becomes a proposed change to the workflow, which the workflow's author approves.
+- **Recall, the in loop (v1).** A project's feedback goes back into the context of that project's next runs.
+- **Workflow improvement, the out of loop (milestone 7).** Feedback that recurs across runs becomes a proposed change to the workflow, which the workflow's author approves.
 
-The **Lab** (after v1) is the experiment engine both loops use. It tests workflow changes for the slow loop, and tunes the recall process and the project's context for the fast loop.
+The **Lab** is the experiment engine both loops use. It tests workflow changes for the out of loop, and tunes the recall process and the project's context for the in loop.
 
 ## Why recall comes first
 
@@ -93,14 +93,14 @@ Rules:
 
 These are estimates from assumed volumes, not measurements. The assumptions: a team runs deep research 10 times a week, and a scheduled CVE triage run assesses about 50 advisories a day, of which people correct 2 to 5.
 
-| | Recall (fast loop) | Workflow improvement (slow loop) |
+| | Recall (in loop) | Workflow improvement (out of loop) |
 |---|---|---|
 | Started by | Every new feedback record | A pattern across runs that passes a Lab test |
 | How often it changes | Rebuilt about daily, so about 5 times a week | Deep research: a version every 2 to 4 weeks. CVE triage: every 1 to 2 weeks. |
 | Applies to | Every run in that project | Every run in every project on that version |
 | Approved by | No one, per change. Precedence rules and the token budget limit it. | The workflow's author, at a gate |
 
-Per project, recall changes about 10 to 20 times as often as a new workflow version ships, and the gap grows with every project added. Early on it is the other way round: in the MVP and milestone 2, the slow loop is the owner editing prompts several times a day.
+Per project, recall changes about 10 to 20 times as often as a new workflow version ships, and the gap grows with every project added. Early on it is the other way round: in the MVP and milestone 2, the out of loop is the owner editing prompts several times a day.
 
 ## The Lab (after v1)
 
@@ -108,8 +108,8 @@ The Lab runs experiments on recorded runs and scores them against the feedback s
 
 | Area | What an experiment changes | Who approves the winner |
 |---|---|---|
-| Workflow (slow loop) | prompts, models, tools, budgets, topology | the workflow's author, at a gate |
-| Recall (fast loop) | which feedback becomes a statement, its wording, the slot's token budget, how often the set is rebuilt, which roles receive it | the project owner |
+| Workflow (out of loop) | prompts, models, tools, budgets, topology | the workflow's author, at a gate |
+| Recall (in loop) | which feedback becomes a statement, its wording, the slot's token budget, how often the set is rebuilt, which roles receive it | the project owner |
 | Context | the contents of project slots, the order parts are assembled in | the project owner |
 
 ### Two ways to replay
@@ -142,17 +142,17 @@ Milestone 2's blind comparison of runs with and without recall is the first Lab 
 
 These steps can run as a Loom workflow themselves.
 
-The two loops connect through promotion. When the same recall statement appears in several projects, it is probably a defect, not a preference, and it becomes a proposal for the slow loop.
+The two loops connect through promotion. When the same recall statement appears in several projects, it is probably a defect, not a preference, and it becomes a proposal for the out of loop.
 
 ## Where feedback is stored
 
 - **The feedback store is the source of truth.** Every record is kept exactly as given and never edited, and records are found by artifact digest. It belongs to the project, sits next to the journal, and the Lab reads it.
 - **Hearsay condenses feedback for recall.** It summarises with a small model when it ingests, so its copy loses detail. It is the right place for recall and the wrong place for scoring.
-- **Sharing across projects needs a grant.** A workflow's author sees another project's feedback only if that project grants it. Without grants, the slow loop has little data for a widely used workflow.
+- **Sharing across projects needs a grant.** A workflow's author sees another project's feedback only if that project grants it. Without grants, the out of loop has little data for a widely used workflow.
 
 ## Risks
 
-1. **Feedback is sparse and skewed.** People comment on what annoys them. One comment must never change a workflow for everyone. That is why the slow loop has a Lab test.
+1. **Feedback is sparse and skewed.** People comment on what annoys them. One comment must never change a workflow for everyone. That is why the out of loop has a Lab test.
 2. **Pleasing the rater.** If people always complain that severity is too high, a workflow tuned on their feedback learns to rate too low. Where the real outcome becomes known later (was the CVE exploited, did it affect us), score against the outcome, not the opinion.
 3. **Recall piles up.** Statements that are never condensed turn into contradictory instructions. The daily rebuild, the token budget and deleting by hand keep it in check.
 4. **Implicit signals are noisy.** Edits, the revise rate and ignored items add volume, but each one means less than an explicit correction. v1 records explicit feedback only.

@@ -4,15 +4,17 @@ Status: note, 2026-12-13. Not yet decided by the owner. This note evaluates Goog
 
 ## Goals
 
+Loom uses two loop terms (`GLOSSARY.md`): **in loop** steers what is built inside a fixed workflow version (design decisions, bound slots such as recall, or looping back to an earlier step), while **out of loop** analyses decisions and feedback against reviewed results to improve workflows, skills, tools, prompts, and guardrails into a new workflow version. Loom focuses on the out-of-loop system for now (owner, 2026-12-13).
+
 1. **Composable and flexible workflows (`workflow.json`).** Support both rigid workflows (such as CVE triage) and non-rigid workflows (such as a software factory), where steps can step off the happy path when quality demands it.
-2. **Self-improving workflows.** Use the same learning loop to rewrite workflows themselves, improving quality or alignment without touching kernel code.
+2. **Out-of-loop workflow improvement.** Use the same learning loop to rewrite workflows, skills, tools, and prompts themselves, improving quality or alignment without touching kernel code.
 3. **The Lab.** Run offline experiments that test candidate workflow or recall changes, gauge whether they improve the workflow within a cost budget, and gate new workflow versions for release.
 
 ## What `SIM` and `Harness²` show, and where Loom must diverge
 
 | Research | What it proves | Where Loom must diverge |
 | --- | --- | --- |
-| **SIM (`arXiv:2611.18856v1`)** | A persistent problem-attempt ledger (diagnosis, edit rationale, predicted outcome, observed outcome including failures, and model/dataset context) beats carrying forward only the winning harness (`+2.36` points paired on coding; `+3.6` to `+11.3` points on cross-model transfer from Opus to Gemini). Root-cause-only memory performed worse than harness-only (`18.79` vs `20.61` on coding), showing that failed attempts and observed outcomes are load-bearing. | SIM was built for the slow loop with an automatic benchmark score filling in `observed`. Loom's current recall artifact (`openspec/specs/lesson-distilling/spec.md`) drops failed lessons to `set_aside` instead of keeping the full problem-attempt ledger sketched in `docs/research/loom-v1/feedback-architecture.md`. |
+| **SIM (`arXiv:2611.18856v1`)** | A persistent problem-attempt ledger (diagnosis, edit rationale, predicted outcome, observed outcome including failures, and model/dataset context) beats carrying forward only the winning harness (`+2.36` points paired on coding; `+3.6` to `+11.3` points on cross-model transfer from Opus to Gemini). Root-cause-only memory performed worse than harness-only (`18.79` vs `20.61` on coding), showing that failed attempts and observed outcomes are load-bearing. | SIM was built for the out-of-loop workflow optimizer with an automatic benchmark score filling in `observed`. Loom's current recall artifact (`openspec/specs/lesson-distilling/spec.md`) drops failed lessons to `set_aside` instead of keeping the full problem-attempt ledger sketched in `docs/research/loom-v1/feedback-architecture.md`. |
 | **Harness² (`google-research/harness2`, `arXiv:2610.14224`)** | Treating the harness around a frozen model as 8 plain-text editable components (system prompts, guardrails, memory, tool guidance, helper scripts, subagent configs, skills, hooks) outperforms prompt-only editing and lets weaker models beat stronger default baselines. Its two recursion levels (task-level and cross-task) match Loom's intra-run loops and cross-run improvement. | Live task-level `Propose-Probe-Compose` runs up to `4k` full rollouts per task (up to 20x compute and latency), validates itself contrastively without ground truth (risking hallucinated progress), and requires relaxed sandboxing so an agent can rewrite its own scripts. |
 
 Loom already has Dagger sandboxes, immutable digests, deterministic checks, human gates, and recorded run journals. Loom should adopt `Harness²`'s plain-text editable harness surfaces and `SIM`'s full problem-attempt ledger, while moving `Propose-Probe-Compose` strictly offline into the Lab and keeping human gates plus deterministic checks in charge of validation.
@@ -32,7 +34,7 @@ Once a workflow folder holds declarative files (manifest, prompts, skills, guard
 Two design rules keep workflow rewriting from oscillating:
 
 - **Keep the full `SIM` problem-attempt ledger.** Record every problem cluster, proposed workflow diff, rationale, predicted metric change, observed Lab outcome (including failed and regressed attempts), and setting (model, workflow version, dataset). Never drop failed attempts from the optimizer's history.
-- **Keep fast loop and slow loop distinct by scope.** Project-specific taste and local exceptions stay in `recall` slots. Recurring structural failures (lessons whose linked complaints keep coming back across runs) graduate into workflow-edit proposals for the Lab.
+- **Keep in-loop and out-of-loop changes distinct by scope.** Project-specific taste and local exceptions stay in-loop in `recall` slots. Recurring structural failures (lessons whose linked complaints keep coming back across runs) graduate into out-of-loop workflow-edit proposals for the Lab.
 
 ## 3. The offline Lab and release gating
 
