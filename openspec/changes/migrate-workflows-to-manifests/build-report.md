@@ -259,3 +259,32 @@ Check command: sh scripts/check.sh, passed at dccda8d
 ### Answers
 
 - Answer: past | c58c7126e4b46debb3c78bc408dd1dfe86eedb66 | keep | title of 74 characters, the typing rule title for this change name | 2026-12-13T12:30Z
+
+## Fix round
+
+The fourth verify (Base: main), on the merged branch, found five items and no critical issue.
+
+| Finding | Route | Outcome |
+| --- | --- | --- |
+| 1: 34837a5, title of 74 characters, the typing rule's title | Past commit | The owner kept it. The owner then amended the typing rule: a build report title that reaches 72 characters drops the change name (c9f5581). |
+| 2: the proposal keeps the eval user story, which no requirement covers | Fix | Dropped in 18499d5. |
+| 3: the bodies of `proposal.md` and `design.md` still describe choice and the eval scripts | Fix | Rewritten in 18499d5. The slice blocks S1 and S3 keep what was built, with a line that main removed choice and the policy script. The seam row "Eval scripts" stays, because S3 and S4 name it, and says no test goes through it now. |
+| 4, 5: `README.md` names `modules/cve/tests` and `modules/tender/tests` | Fix | Fixed in ff867c3. |
+| Lead: `docs/milestones/2-feedback/cve-look-1/data.md` lost the command that ran in look 1 | Owner | The owner chose to put it back: 6820dfb restores `loom start modules/recall`. |
+
+Commits of the round: c9f5581, 18499d5, ff867c3 and 6820dfb. The full test command passed, and the check command passed at each commit.
+
+Assumptions of the round's writer:
+
+- The notes of S1 and S3 go right under their headings.
+- The Delivers and Done when lines of S1 to S4 keep their wording, because they describe what was built.
+
+Questions put to the owner: 34837a5, the conflict of the two title rules, and the record of look 1.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+Check command: sh scripts/check.sh, passed at c9f5581, 18499d5, ff867c3 and 6820dfb
+
+### Answers
+
+- Answer: past | 34837a59909fedd5b688c48114b0f11c25330655 | keep | title of 74 characters, the typing rule title for this change name | 2026-12-13T12:53Z
