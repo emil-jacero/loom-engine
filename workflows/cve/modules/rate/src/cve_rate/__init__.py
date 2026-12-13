@@ -7,7 +7,7 @@ recall, and stores the severity that it gives in rating.json. A person
 corrects that severity as feedback.
 
 The model gives its answer with one call of the tool answer, a function of
-this object, so the answer has a JSON Schema, as in the choice workflow. The
+this object, so the answer has a JSON Schema. The
 step binds the module's client for itself with
 `with_tools(..., except_=NOT_TOOLS)`, so its model sees only `answer`.
 
