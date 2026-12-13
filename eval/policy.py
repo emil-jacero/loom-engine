@@ -800,13 +800,13 @@ def build(home):
 def loom(home, args, cwd=None, log=None):
     """Run the loom binary of home on the store in home. Return (exit code, output).
 
-    The run gets the environment of the script, with LOOM_HOME set to home and LOOM_MODULES to
-    the modules of the repo. So the key and ANTHROPIC_BASE_URL of a model run through the local
+    The run gets the environment of the script, with LOOM_HOME set to home. So the key and
+    ANTHROPIC_BASE_URL of a model run through the local
     proxy come from the environment in which the script runs. The errors of loom are folded into
     the output. With log, the output goes to the end of that file, and the output returned is empty.
     """
     home = pathlib.Path(home)
-    env = dict(os.environ, LOOM_HOME=str(home), LOOM_MODULES=str(REPO / "modules"))
+    env = dict(os.environ, LOOM_HOME=str(home))
     out = open(log, "a") if log else subprocess.PIPE
     try:
         proc = subprocess.run([str(home / "loom"), *map(str, args)], cwd=cwd or REPO, env=env, stdout=out,

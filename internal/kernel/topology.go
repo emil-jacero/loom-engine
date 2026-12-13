@@ -35,16 +35,15 @@ type Topology struct {
 	Steps  []Step `json:"steps"`
 
 	// Feedback declares what a person can rate and correct. It is optional.
-	// ParseTopology and ParseManifest check it.
+	// ParseManifest checks it.
 	Feedback Feedback `json:"feedback,omitzero"`
 
 	// Slots declares the slots of the workflow, by slot name. It is optional.
-	// ParseTopology and ParseManifest check it.
+	// ParseManifest checks it.
 	Slots Slots `json:"slots,omitempty"`
 
 	// Snapshot declares that the workflow reads a snapshot. It is optional,
-	// and nil means that the workflow reads none. ParseTopology and
-	// ParseManifest check it.
+	// and nil means that the workflow reads none. ParseManifest checks it.
 	Snapshot *Snapshot `json:"snapshot,omitempty"`
 }
 
@@ -464,17 +463,14 @@ func (s Step) check() error {
 // Step is one state of a run. An agent step is launched. A gate waits for an
 // answer.
 type Step struct {
-	ID         string            `json:"id"`
-	Kind       string            `json:"kind"`
-	Module     string            `json:"module,omitempty"`      // agent (manifest): Dagger module ref
-	Function   string            `json:"function,omitempty"`    // agent (legacy): the module function
-	MaxVisits  int               `json:"max_visits,omitempty"`  // 0 means no limit
-	Config     json.RawMessage   `json:"config,omitempty"`      // agent (manifest): opaque JSON object passed in bundle.config
-	Secrets    map[string]string `json:"secrets,omitempty"`     // agent: argument name -> environment variable
-	Answers    []string          `json:"answers,omitempty"`     // gate
-	ContinueOn string            `json:"continue_on,omitempty"` // gate (legacy): the answer that goes on
-	Jumps      []Jump            `json:"jumps,omitempty"`       // legacy
-	On         map[string]string `json:"on,omitempty"`          // manifest: outcome or answer -> step id, deliver, or abandon
+	ID        string            `json:"id"`
+	Kind      string            `json:"kind"`
+	Module    string            `json:"module,omitempty"`     // agent: Dagger module ref
+	MaxVisits int               `json:"max_visits,omitempty"` // 0 means no limit
+	Config    json.RawMessage   `json:"config,omitempty"`     // agent: opaque JSON object passed in bundle.config
+	Secrets   map[string]string `json:"secrets,omitempty"`    // agent: argument name -> environment variable
+	Answers   []string          `json:"answers,omitempty"`    // gate
+	On        map[string]string `json:"on,omitempty"`         // outcome or answer -> step id, deliver, or abandon
 
 	// Methods lists how a person answers the gate. It is optional. A gate
 	// with no list takes the command line only.
@@ -489,52 +485,8 @@ type Step struct {
 
 	// Snapshot names the argument of the step's function that takes the
 	// snapshot folder. It is optional, and a step with no name reads no
-	// snapshot. ParseTopology and ParseManifest check it.
+	// snapshot. ParseManifest checks it.
 	Snapshot string `json:"snapshot,omitempty"` // agent
-}
-
-// Jump leaves the written order: on this outcome or answer, go to that step.
-type Jump struct {
-	On string `json:"on"`
-	To string `json:"to"`
-}
-
-// ParseTopology reads the JSON a module's workflow() returns. It refuses a
-// list of methods, a feedback block, a slots block and a snapshot declaration
-// that are not well formed. It does not check jump targets, or the answers of
-// a gate outside its list of methods. That check is deferred (docs/mvp.md,
-// "Known weak spots").
-func ParseTopology(data []byte) (Topology, error) {
-	var t Topology
-	if err := json.Unmarshal(data, &t); err != nil {
-		return Topology{}, fmt.Errorf("topology: %w", err)
-	}
-	if t.Name == "" {
-		return Topology{}, errors.New("topology: no name")
-	}
-	if len(t.Steps) == 0 {
-		return Topology{}, errors.New("topology: no steps")
-	}
-	for _, s := range t.Steps {
-		if err := s.check(); err != nil {
-			return Topology{}, err
-		}
-	}
-	if err := t.Feedback.check(); err != nil {
-		return Topology{}, err
-	}
-	if err := t.Slots.check(); err != nil {
-		return Topology{}, err
-	}
-	if err := t.Snapshot.check(); err != nil {
-		return Topology{}, err
-	}
-	for _, s := range t.Steps {
-		if err := s.checkSnapshot(t.Snapshot != nil); err != nil {
-			return Topology{}, err
-		}
-	}
-	return t, nil
 }
 
 // Step returns the step with the given id.
@@ -545,22 +497,4 @@ func (t Topology) Step(id string) (Step, bool) {
 		}
 	}
 	return Step{}, false
-}
-
-func (t Topology) index(id string) int {
-	for i, s := range t.Steps {
-		if s.ID == id {
-			return i
-		}
-	}
-	return -1
-}
-
-func (s Step) jump(on string) (string, bool) {
-	for _, j := range s.Jumps {
-		if j.On == on {
-			return j.To, true
-		}
-	}
-	return "", false
 }

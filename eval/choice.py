@@ -240,7 +240,7 @@ def runs_to_store(results, entries, stored):
 
 def loom(home, args, cwd, log=None):
     """Run the loom binary of home on the store in home. Return (exit code, output)."""
-    env = dict(os.environ, LOOM_HOME=str(home), LOOM_MODULES=str(REPO / "modules"))
+    env = dict(os.environ, LOOM_HOME=str(home))
     out = open(log, "a") if log else subprocess.PIPE
     try:
         proc = subprocess.run([str(home / "loom"), *args], cwd=cwd, env=env, stdout=out, stderr=subprocess.STDOUT, text=True)

@@ -34,8 +34,7 @@ const usage = `usage:
                                        start a run and print its id. A
                                        workflow is a folder holding
                                        workflow.json (by path or under
-                                       LOOM_WORKFLOWS), or a legacy module
-                                       under LOOM_MODULES. Each --slot binds
+                                       LOOM_WORKFLOWS). Each --slot binds
                                        a slot of the workflow to a revision of
                                        a project artifact, by default the
                                        newest that counts: made by a person,
@@ -77,8 +76,6 @@ const usage = `usage:
 environment:
   LOOM_HOME       where loom.db and artifacts/ are (default .loom)
   LOOM_WORKFLOWS  where workflow folders are (default workflows)
-  LOOM_MODULES    where legacy workflow modules are (default modules). A legacy
-                  run's digest covers every module in it
   LOOM_DAGGER     the dagger binary (default dagger)
   EDITOR          the editor that loom artifact edit starts, with arguments
   LOOM_PROXY_ADDR  where serve listens for the engine's model calls
@@ -114,7 +111,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	}
 	defer store.Close()
 	artifacts := kernel.Artifacts{Dir: filepath.Join(home, "artifacts")}
-	runner := kernel.Dagger{Bin: env("LOOM_DAGGER", "dagger"), Modules: env("LOOM_MODULES", "modules")}
+	runner := kernel.Dagger{Bin: env("LOOM_DAGGER", "dagger")}
 
 	switch cmd {
 	case "start":
@@ -224,45 +221,27 @@ func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args
 	if err := prompt.check(); err != nil {
 		return err
 	}
-	var module, digest string
-	var topology kernel.Topology
-	var pinned map[string]kernel.PinnedModule
-
-	wfDir, isManifest, err := findManifestWorkflowDir(pos[0])
+	wfDir, err := workflowDir(pos[0])
 	if err != nil {
 		return err
 	}
-	if isManifest {
-		wf, err := kernel.LoadWorkflow(wfDir)
-		if err != nil {
+	wf, err := kernel.LoadWorkflow(wfDir)
+	if err != nil {
+		return err
+	}
+	switch d := runner.(type) {
+	case kernel.Dagger:
+		if err := d.SettleBuiltinTools(&wf.Topology); err != nil {
 			return err
 		}
-		switch d := runner.(type) {
-		case kernel.Dagger:
+	case *kernel.Dagger:
+		if d != nil {
 			if err := d.SettleBuiltinTools(&wf.Topology); err != nil {
 				return err
 			}
-		case *kernel.Dagger:
-			if d != nil {
-				if err := d.SettleBuiltinTools(&wf.Topology); err != nil {
-					return err
-				}
-			}
-		}
-		module = wf.Dir
-		digest = wf.Digest
-		topology = wf.Topology
-		pinned = wf.Modules
-	} else {
-		module, err = modulePath(pos[0])
-		if err != nil {
-			return err
-		}
-		topology, digest, err = runner.Workflow(ctx, module)
-		if err != nil {
-			return err
 		}
 	}
+	module, digest, topology, pinned := wf.Dir, wf.Digest, wf.Topology, wf.Modules
 	filled, err := fillSlots(store, topology, slots)
 	if err != nil {
 		return err
@@ -332,77 +311,20 @@ func fillSlots(store *kernel.SQLite, t kernel.Topology, values []string) (map[st
 	return filled, nil
 }
 
-// workflowDir resolves arg as a workflow folder by path or by short name under
-// LOOM_WORKFLOWS (default "workflows").
+// workflowDir resolves arg as a workflow folder: a folder that holds
+// workflow.json, by path or by short name under LOOM_WORKFLOWS (default
+// "workflows"). Any other argument is refused, and the error names
+// workflow.json.
 func workflowDir(arg string) (string, error) {
 	workflowsRoot := env("LOOM_WORKFLOWS", "workflows")
-	if arg == "" {
-		return "", fmt.Errorf("no workflow %q, as a path or in %s", arg, workflowsRoot)
-	}
-	candidates := []string{arg, filepath.Join(workflowsRoot, arg)}
-	for _, dir := range candidates {
-		if info, err := os.Stat(filepath.Join(dir, "workflow.json")); err == nil && !info.IsDir() {
-			return filepath.Abs(dir)
+	if arg != "" {
+		for _, dir := range []string{arg, filepath.Join(workflowsRoot, arg)} {
+			if info, err := os.Stat(filepath.Join(dir, "workflow.json")); err == nil && !info.IsDir() {
+				return filepath.Abs(dir)
+			}
 		}
 	}
-	for _, dir := range candidates {
-		if info, err := os.Stat(dir); err == nil && info.IsDir() {
-			return filepath.Abs(dir)
-		}
-	}
-	return "", fmt.Errorf("no workflow %q, as a path or in %s", arg, workflowsRoot)
-}
-
-// findManifestWorkflowDir resolves arg as a workflow manifest folder: either a
-// direct folder holding a non-legacy workflow.json, or a folder under
-// LOOM_WORKFLOWS (default "workflows") holding workflow.json. When neither is
-// found it returns ("", false, nil) so start can fall back to a legacy module.
-func findManifestWorkflowDir(arg string) (string, bool, error) {
-	if arg == "" {
-		return "", false, nil
-	}
-	directManifest := filepath.Join(arg, "workflow.json")
-	if info, err := os.Stat(directManifest); err == nil && !info.IsDir() {
-		raw, err := os.ReadFile(directManifest)
-		if err != nil {
-			return "", false, err
-		}
-		if !isLegacyTopologyJSON(raw) {
-			abs, err := filepath.Abs(arg)
-			return abs, true, err
-		}
-	}
-	underRoot := filepath.Join(env("LOOM_WORKFLOWS", "workflows"), arg)
-	if info, err := os.Stat(filepath.Join(underRoot, "workflow.json")); err == nil && !info.IsDir() {
-		abs, err := filepath.Abs(underRoot)
-		return abs, true, err
-	}
-	return "", false, nil
-}
-
-// isLegacyTopologyJSON reports whether workflow.json holds a legacy array
-// topology (no "schema" field and "steps" as a JSON array) rather than a
-// loom.workflow/v1 manifest.
-func isLegacyTopologyJSON(data []byte) bool {
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return false
-	}
-	if _, hasSchema := raw["schema"]; hasSchema {
-		return false
-	}
-	steps := bytes.TrimSpace(raw["steps"])
-	return len(steps) > 0 && steps[0] == '['
-}
-
-// modulePath finds a module by path, or by name in LOOM_MODULES.
-func modulePath(arg string) (string, error) {
-	for _, dir := range []string{arg, filepath.Join(env("LOOM_MODULES", "modules"), arg)} {
-		if info, err := os.Stat(dir); err == nil && info.IsDir() {
-			return filepath.Abs(dir)
-		}
-	}
-	return "", fmt.Errorf("no module %q, as a path or in %s", arg, env("LOOM_MODULES", "modules"))
+	return "", fmt.Errorf("no workflow %q: give a folder that holds workflow.json, by path or as a short name under %s", arg, workflowsRoot)
 }
 
 func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) error {

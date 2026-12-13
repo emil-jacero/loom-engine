@@ -120,7 +120,7 @@ artifacts/<digest>        the content of one artifact
 - The input of the run keeps the question as typed. The frozen file holds the name with the spaces at its ends removed. A step reads the name from `workflow` in the frozen file.
 - The folder is written again at each launch. Its size grows with the runs of the workflow to learn from.
 - A folder that Loom cannot build is a kernel error. It stops `loom serve`, as a bundle that cannot be built does.
-- The workflow `recall` of `workflows/recall` declares a snapshot. It is the first workflow in this repo that learns from one (ADR 0012). The function `read_snapshot` of `modules/stub` reads a snapshot in an integration test and calls no model.
+- The workflow `recall` of `workflows/recall` declares a snapshot. It is the first workflow in this repo that learns from one (ADR 0012). The function `run` of `test/modules/read-snapshot` reads a snapshot in an integration test and calls no model.
 
 ## What was decided, and what was rejected
 

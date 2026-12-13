@@ -37,7 +37,7 @@ func open(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, args 
 		return fmt.Errorf("run %s: gate %s has no page, because it does not list %s (methods: %s)",
 			r.ID, step.ID, kernel.MethodName(kernel.MethodAnnotate), strings.Join(kernel.MethodKinds(step.Methods), ", "))
 	}
-	// ParseTopology and ParseManifest let a page at a gate name exactly one input.
+	// ParseManifest lets a page at a gate name exactly one input.
 	shown, err := fr.find(method.Inputs[0])
 	if err != nil {
 		return fmt.Errorf("the page of gate %s: %w", step.ID, err)
@@ -93,8 +93,8 @@ func open(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, args 
 
 // pageModuleRef resolves the module reference of an annotate method. A remote
 // Git reference is returned verbatim. An absolute local path (resolved when a
-// manifest workflow started) is verified on disk without consulting
-// LOOM_MODULES. A legacy short name or relative path falls back to modulePath.
+// manifest workflow started) is verified on disk. Any other reference is
+// refused.
 func pageModuleRef(ref string) (string, error) {
 	if kernel.IsRemoteModuleRef(ref) {
 		return ref, nil
@@ -106,7 +106,7 @@ func pageModuleRef(ref string) (string, error) {
 		}
 		return ref, nil
 	}
-	return modulePath(ref)
+	return "", fmt.Errorf("no module %q: a page module is a remote Git reference or an absolute path", ref)
 }
 
 // firstPage returns the first method of the kind annotate in a list.

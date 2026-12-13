@@ -1,5 +1,0 @@
-name = "stub"
-
-[entrypoint]
-kind = "dang"
-source = "./sdk/entrypoint"

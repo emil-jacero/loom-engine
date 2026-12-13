@@ -4,10 +4,6 @@ source = "github.com/dagger/python-sdk@837e04623128dd71b8b526353ae4a02935b6d687"
 [sdks.python]
 module = "python-sdk"
 
-[sdks.python.scopes."modules/stub"]
-is-module = true
-name = "stub"
-
 [sdks.python.scopes."modules/tools"]
 is-module = true
 name = "tools"
@@ -65,3 +61,15 @@ clients = ["./modules/tools"]
 [sdks.python.scopes."workflows/deep-research/modules/write"]
 is-module = true
 name = "deep-research-write"
+
+[sdks.python.scopes."test/modules/stub-page"]
+is-module = true
+name = "stub-page"
+
+[sdks.python.scopes."test/modules/read-snapshot"]
+is-module = true
+name = "read-snapshot"
+
+[sdks.python.scopes."test/modules/probe"]
+is-module = true
+name = "probe"

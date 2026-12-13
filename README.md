@@ -15,7 +15,7 @@ go build -o loom ./cmd/loom
 ./loom status <run>                         # shows where the report is
 ```
 
-The store and the artifacts are in `.loom/` (`LOOM_HOME`). `workflows/stub/` is the workflow manifest with canned steps split across three standalone Dagger modules (`scope`, `research`, `write`). It calls no model. Legacy `modules/stub` remains until the remaining workflows move to manifests.
+The store and the artifacts are in `.loom/` (`LOOM_HOME`). `workflows/stub/` is the workflow manifest with canned steps split across three standalone Dagger modules (`scope`, `research`, `write`). It calls no model. The helper modules of the tests are in `test/modules/`: `stub-page`, `read-snapshot` and `probe`.
 
 `workflows/deep-research` is the real workflow: its manifest `workflow.json` and three step modules `scope`, `research` and `write` under `modules/`. It is started with `./loom start workflows/deep-research "<question>"`. All three steps call a model, and `research` also needs the search key `BRAVE_API_KEY`.
 
@@ -199,7 +199,7 @@ artifacts/<digest>        the content of one artifact
 - A step that names no snapshot argument gets the bundle only.
 - Loom reads no journal body and no artifact content. It passes them unchanged.
 
-The stub's own topology has no `snapshot` block. `modules/stub` has the function `read_snapshot`, which takes the bundle and the folder as `records`. It reads `snapshot.json` and returns the name of the workflow and the ids of the feedback records. It calls no model. No step of the stub's own topology names it. An integration test calls it through a toy topology.
+The stub's own topology has no `snapshot` block. `test/modules/read-snapshot` has the function `run`, which takes the bundle and the folder as `records`. It reads `snapshot.json` and returns the name of the workflow and the ids of the feedback records. It calls no model. No step of the stub's own topology names it. An integration test calls it through a toy topology.
 
 `modules/snapshot` holds the tools through which a model reads a snapshot folder (the spec `snapshot-tools`). Its object `Snapshot` holds one field, `folder`, of the type `Directory`. The tools know no workflow and no journal format, so they read any folder the same way. They have three functions:
 

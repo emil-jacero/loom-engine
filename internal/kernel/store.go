@@ -138,8 +138,9 @@ type Store interface {
 	// when the kernel stopped. That launch has failed, and the run is ready
 	// again.
 	Requeue() error
-	// NextReady returns the oldest ready run, with its filled slots.
-	NextReady() (Run, bool, error)
+	// NextReady returns the oldest ready run, with its filled slots. It
+	// passes over the runs whose ids are in skip.
+	NextReady(skip ...string) (Run, bool, error)
 	// Bundle builds the step's input from the store alone.
 	Bundle(Run) ([]byte, error)
 	// WriteSnapshotFolder writes the snapshot of the run as a folder at

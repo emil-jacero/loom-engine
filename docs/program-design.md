@@ -156,7 +156,7 @@ class Tools:
     async def fetch_record(self, url: str) -> str: ...      # for the step: the page as it came, and as text
 ```
 
-A run's digest covers every module in the modules directory (`LOOM_MODULES`), not only the workflow module. A step also runs the code and the prompts of the modules it uses: the summary prompt of `search` is in `modules/tools`. So the digest of the scored round shows that all of them were frozen (`eval/judging.md`).
+A run's digest covers every module that the workflow folder pins, and each local dependency of those modules, not only the workflow manifest. A step also runs the code and the prompts of the modules it uses: the summary prompt of `search` is in `modules/tools`. So the digest of the scored round shows that all of them were frozen (`eval/judging.md`).
 
 A step runs its role with a turn and token budget. A budget that runs out gives `limit`. A failed check goes back to the model once, and a second failure gives `invalid`.
 

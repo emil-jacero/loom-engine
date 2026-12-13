@@ -36,18 +36,11 @@ const (
 func (s Status) Final() bool { return s == Delivered || s == Abandoned }
 
 // Next returns where a run goes after result: the outcome of an agent step,
-// or the answer at a gate. An empty state starts the run at entry for a
-// manifest topology, or at the first step for a legacy topology. Entering a
+// or the answer at a gate. An empty state starts the run at the entry of the
+// manifest. Entering a
 // step past its MaxVisits counts as that step ending in limit. Next has no
 // I/O and does not change visits.
 func Next(t Topology, state string, visits map[string]int, result string) (string, Status, map[string]int) {
-	if t.isManifest() {
-		return nextManifest(t, state, visits, result)
-	}
-	return nextLegacy(t, state, visits, result)
-}
-
-func nextManifest(t Topology, state string, visits map[string]int, result string) (string, Status, map[string]int) {
 	v := make(map[string]int, len(visits)+1)
 	maps.Copy(v, visits)
 	if state == "" {
@@ -73,54 +66,6 @@ func nextManifest(t Topology, state string, visits map[string]int, result string
 			return state, Delivered, v
 		case TerminalAbandon:
 			return state, Abandoned, v
-		}
-
-		next, found := t.Step(target)
-		if !found {
-			return state, Abandoned, v
-		}
-		v[target]++
-		if next.MaxVisits == 0 || v[target] <= next.MaxVisits {
-			return target, entryStatus(next), v
-		}
-		state, result = target, string(Limit)
-	}
-	return state, Abandoned, v
-}
-
-func nextLegacy(t Topology, state string, visits map[string]int, result string) (string, Status, map[string]int) {
-	v := make(map[string]int, len(visits)+1)
-	maps.Copy(v, visits)
-	if state == "" {
-		if len(t.Steps) == 0 {
-			return state, Abandoned, v
-		}
-		return enter(t, t.Steps[0].ID, v)
-	}
-
-	// Each pass either returns or follows a jump out of a step that was
-	// entered past its limit. The bound stops a topology that jumps in a
-	// circle between such steps.
-	for range len(t.Steps) + 1 {
-		i := t.index(state)
-		if i < 0 {
-			return state, Abandoned, v
-		}
-		step := t.Steps[i]
-
-		target, ok := step.jump(result)
-		if !ok {
-			goesOn := result == string(Done)
-			if step.Kind == KindGate {
-				goesOn = result == step.ContinueOn
-			}
-			if !goesOn {
-				return state, Abandoned, v
-			}
-			if i == len(t.Steps)-1 {
-				return state, Delivered, v
-			}
-			target = t.Steps[i+1].ID
 		}
 
 		next, found := t.Step(target)

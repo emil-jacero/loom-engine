@@ -1,8 +1,10 @@
 package kernel
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -29,9 +31,20 @@ type rawManifest struct {
 
 // ParseManifest validates a loom.workflow/v1 JSON manifest against the
 // embedded CUE schema and graph rules and returns its Topology.
+//
+// A workflow whose steps are a list is the legacy form of a topology. The
+// kernel refuses it and names the form. When the schema refuses a manifest, a
+// list of methods that breaks a rule of the gate methods gets the message of
+// that rule, which says more than the schema's own text.
 func ParseManifest(data []byte) (Topology, error) {
+	if hasLegacySteps(data) {
+		return Topology{}, errors.New("manifest: the steps are a list, which is the legacy form of a topology; a workflow is a loom.workflow/v1 manifest whose steps are a map of step ids")
+	}
 	resolved, err := validateManifestCUE(data)
 	if err != nil {
+		if hint := methodsError(data); hint != nil {
+			return Topology{}, hint
+		}
 		return Topology{}, err
 	}
 
@@ -64,6 +77,60 @@ func ParseManifest(data []byte) (Topology, error) {
 		return Topology{}, err
 	}
 	return t, nil
+}
+
+// hasLegacySteps reports whether the JSON has a "steps" member that is a list.
+func hasLegacySteps(data []byte) bool {
+	var raw struct {
+		Steps json.RawMessage `json:"steps"`
+	}
+	if json.Unmarshal(data, &raw) != nil {
+		return false
+	}
+	steps := bytes.TrimSpace(raw.Steps)
+	return len(steps) > 0 && steps[0] == '['
+}
+
+// methodsError runs the Go checks of the gate methods and of the methods of
+// feedback artifacts on a manifest that the schema refused. It returns nil
+// when the manifest cannot be read loosely or when no method breaks a rule.
+// An annotate method with no function is read as the schema reads it, with
+// the function annotate.
+func methodsError(data []byte) error {
+	var raw struct {
+		Steps    map[string]Step `json:"steps"`
+		Feedback Feedback        `json:"feedback"`
+	}
+	if json.Unmarshal(data, &raw) != nil {
+		return nil
+	}
+	defaulted := func(methods []Method) []Method {
+		out := slices.Clone(methods)
+		for i := range out {
+			if out[i].Kind == MethodAnnotate && out[i].Function == "" {
+				out[i].Function = MethodAnnotate
+			}
+		}
+		return out
+	}
+	for _, id := range slices.Sorted(maps.Keys(raw.Steps)) {
+		s := raw.Steps[id]
+		s.ID = id
+		s.Methods = defaulted(s.Methods)
+		if err := s.check(); err != nil {
+			return fmt.Errorf("manifest: %w", err)
+		}
+	}
+	for _, art := range slices.Sorted(maps.Keys(raw.Feedback.Artifacts)) {
+		a := raw.Feedback.Artifacts[art]
+		if a.Methods == nil {
+			continue
+		}
+		if err := checkMethods(defaulted(a.Methods), nil); err != nil {
+			return fmt.Errorf("manifest: feedback methods of %q: %w", art, err)
+		}
+	}
+	return nil
 }
 
 func validateManifestCUE(data []byte) ([]byte, error) {

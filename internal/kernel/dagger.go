@@ -30,43 +30,9 @@ type Dagger struct {
 	// BuiltinTools is the default for a step whose topology has no
 	// builtin_tools list. The MVP's default is empty.
 	BuiltinTools []string
-	// Modules is the directory that holds the workflow modules and the
-	// modules they use. A step also runs the code and the prompts of the
-	// modules it uses, such as the tools. So the digest of a workflow module
-	// in this directory covers the whole directory. Empty, or a module
-	// elsewhere, gives the digest of the workflow module alone.
-	Modules string
 }
 
 var _ Runner = Dagger{}
-
-// Workflow calls the module's workflow() function and hashes the files that
-// its steps run from (see Modules).
-func (d Dagger) Workflow(ctx context.Context, module string) (Topology, string, error) {
-	dir, err := os.MkdirTemp("", "loom-workflow-*")
-	if err != nil {
-		return Topology{}, "", err
-	}
-	defer os.RemoveAll(dir)
-	out, err := d.call(ctx, dir, modelEnv(os.Environ(), ""), module, "workflow")
-	if err != nil {
-		return Topology{}, "", err
-	}
-	t, err := ParseTopology(out)
-	if err != nil {
-		return Topology{}, "", err
-	}
-	// The default is settled here and stored with the run, so a run keeps
-	// its tools when the default changes.
-	if err := d.SettleBuiltinTools(&t); err != nil {
-		return Topology{}, "", err
-	}
-	digest, err := DirDigest(d.digestDir(module))
-	if err != nil {
-		return Topology{}, "", err
-	}
-	return t, digest, nil
-}
 
 // SettleBuiltinTools applies d.BuiltinTools to each agent step of t whose
 // builtin_tools list is omitted (nil), preserves explicit empty and non-empty
@@ -99,32 +65,10 @@ func (s Step) checkBuiltinTools() error {
 	return nil
 }
 
-// digestDir returns the directory that a run's digest covers: Modules when
-// the workflow module is inside it, and the module itself otherwise.
-func (d Dagger) digestDir(module string) string {
-	if d.Modules == "" {
-		return module
-	}
-	root, err := filepath.Abs(d.Modules)
-	if err != nil {
-		return module
-	}
-	inside, err := filepath.Abs(module)
-	if err != nil {
-		return module
-	}
-	if rel, err := filepath.Rel(root, inside); err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return module
-	}
-	return root
-}
-
 // Launch writes the bundle to a file and passes it to the step's function. A
 // file has no size limit. One command-line argument holds at most 128 KB.
-// For a manifest agent step (s.Module != ""), Launch invokes the fixed entry
-// function "run" on s.Module and passes --allow-llm <ref> only when s.Module
-// is a remote Git reference. For a legacy step, Launch invokes s.Function on
-// module without --allow-llm.
+// Launch invokes the fixed entry function "run" on s.Module and passes
+// --allow-llm <ref> only when s.Module is a remote Git reference.
 // A step that names a snapshot argument also gets the snapshot folder that
 // the kernel wrote, as --<argument> <folder>, with each underscore of the
 // argument written as a hyphen (docs/snapshots.md, stage 5). The kernel owns that
@@ -140,14 +84,9 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 		return nil, err
 	}
 
-	targetModule := module
-	fn := s.Function
-	allowLLM := false
-	if s.Module != "" {
-		targetModule = s.Module
-		fn = "run"
-		allowLLM = IsRemoteModuleRef(s.Module)
-	}
+	targetModule := s.Module
+	fn := "run"
+	allowLLM := IsRemoteModuleRef(s.Module)
 
 	args := []string{"--bundle", path}
 	if s.Snapshot != "" && snapshotFolder != "" {

@@ -14,13 +14,24 @@ type Kernel struct {
 	Runner    Runner
 	Artifacts Artifacts
 	Timeout   time.Duration // the time limit of one launch; 0 means none
+
+	// skipped holds the ids of the stored runs that the kernel refused to
+	// launch, so that it looks past them and goes on with the next run.
+	skipped []string
 }
 
 // Tick does one launch for one run. It returns false when no run is ready.
 func (k *Kernel) Tick(ctx context.Context) (bool, error) {
-	run, ok, err := k.Store.NextReady()
+	run, ok, err := k.Store.NextReady(k.skipped...)
 	if err != nil || !ok {
 		return false, err
+	}
+	if !run.Topology.isManifest() {
+		// A run stored with the legacy list of steps. The kernel launches
+		// nothing for it and leaves the run as it is.
+		k.skipped = append(k.skipped, run.ID)
+		fmt.Fprintf(os.Stderr, "loom: run %s is not launched: its topology is the legacy list of steps, which Loom no longer runs\n", run.ID)
+		return true, nil
 	}
 	step, ok := run.Topology.Step(run.State)
 	if !ok || step.Kind != KindAgent {

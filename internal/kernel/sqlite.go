@@ -258,8 +258,16 @@ func (s *SQLite) Requeue() error {
 	})
 }
 
-func (s *SQLite) NextReady() (Run, bool, error) {
-	row := s.db.QueryRow(`SELECT `+runColumns+` FROM runs WHERE status = ? ORDER BY rowid LIMIT 1`, Ready)
+func (s *SQLite) NextReady(skip ...string) (Run, bool, error) {
+	query := `SELECT ` + runColumns + ` FROM runs WHERE status = ?`
+	args := []any{Ready}
+	if len(skip) > 0 {
+		query += ` AND id NOT IN (?` + strings.Repeat(`, ?`, len(skip)-1) + `)`
+		for _, id := range skip {
+			args = append(args, id)
+		}
+	}
+	row := s.db.QueryRow(query+` ORDER BY rowid LIMIT 1`, args...)
 	r, err := scanRun(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Run{}, false, nil

@@ -11,7 +11,7 @@ The commit rules of loom-engine are the keys `repo.rules.commit`, `repo.rules.re
 | `research` | `workflows/deep-research/` |
 | `choice` | `workflows/choice/` |
 | `tools` | `modules/tools/` |
-| `stub` | `modules/stub/`, `workflows/stub/` |
+| `stub` | `workflows/stub/` |
 | `workflows` | `workflows/` |
 | `plannotator` | `modules/plannotator/` |
 | `role` | `modules/role/` |
