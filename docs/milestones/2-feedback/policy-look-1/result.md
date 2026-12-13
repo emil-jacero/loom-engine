@@ -2,7 +2,7 @@
 
 This record holds the result of the second test of recall in milestone 2. The test asks one question: can feedback teach an AI agent a rule that the agent has no way to know?
 
-A look is one run of the test for a policy, by the steps of `eval/policy/README.md`. Look 1 covers two policies. The large policy ran in full. The small policy stopped after round 2, by a decision of the owner. The exact rules of the test are in `docs/milestones/2-feedback/policy-test.md`.
+A look is one run of the test for a policy, by the steps in `data.md`. Look 1 covers two policies. The large policy ran in full. The small policy stopped after round 2, by a decision of the owner. The exact rules of the test are in `docs/milestones/2-feedback/policy-test.md`.
 
 ## What the test is
 
@@ -204,13 +204,7 @@ Four notices of the final batch have the title and the fields of a notice of a t
 
 ## The files
 
-The data of the look is in `eval/policy/look-1/`, beside the script of the figures.
-
-- `eval/policy/look-1/large/passes/` and `eval/policy/look-1/small/passes/` hold the file of each round, of each final pass and of each pass over the probes, as the script wrote it.
-- `eval/policy/look-1/large/lessons-1.json` to `lessons-3.json`, and `eval/policy/look-1/small/lessons-1.json`, hold the revisions of the lessons.
-- The stores of the look are `.loom/policy/small/rounds`, `.loom/policy/large/rounds` and `.loom/policy/large/base`. They are not in the repo. They hold 2,481 runs: 2,304 that were delivered and 177 that ended with no answer.
-
-To draw the four figures again, run `python3 eval/policy/look-1/figures.py`. The script reads the files in `eval/policy/look-1/`, the notices and the two policies in `eval/policy/`, and it writes the figures into this folder. It prints each number of the figures and of the tables of this record. It calls no model.
+The raw pass files, the lesson revisions, the frozen notices and policy JSON files, and the script that drew the four figures lived in `eval/policy/` during milestone 2 and were removed on 2026-12-13 when `eval/` was cleared (they remain in git history). The local stores of the look (`.loom/policy/small/rounds`, `.loom/policy/large/rounds` and `.loom/policy/large/base`, holding 2,481 runs: 2,304 delivered and 177 with no answer) were never in the repo.
 
 ## After this look
 

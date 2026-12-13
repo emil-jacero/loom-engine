@@ -421,52 +421,6 @@ func TestFeedbackIsCheckedByTheTopologyTheRunStartedWith(t *testing.T) {
 	mustContain(t, "the list", loom(t, "feedback", "list", w.run), id, "overall")
 }
 
-// choiceTopology declares the field choice on the items of answer.json, as
-// the choice workflow does (modules/choice/src/choice/__init__.py).
-const choiceTopology = `{
-  "name": "choice",
-  "steps": [{"id": "decide", "kind": "agent", "function": "decide"}],
-  "feedback": {"artifacts": {"answer.json": {"items": {"path": "answers", "key": "id",
-    "fields": {"choice": ["a", "b", "c", "d"]}}}}}
-}`
-
-const choiceAnswerText = `{"answers": [{"id": "choice", "choice": "a", "reason": "The first option fits."}]}`
-
-// Scenario: The shared file of records is imported. The file is the one that
-// the eval script writes and its tests share, so the kernel and the script
-// agree on its form.
-func TestFeedbackImportOfTheSharedChoiceRecordsIsStored(t *testing.T) {
-	module := feedbackEnv(t)
-	decide := `{"outcome": "done", "output": {"title": "T"}, "artifacts": [
-		{"name": "answer.json", "why": "The stand-in returns it.", "media_type": "application/json", "content": ` + jsonString(choiceAnswerText) + `}]}`
-	for name, content := range map[string]string{"workflow.json": choiceTopology, "decide.json": decide} {
-		if err := os.WriteFile(filepath.Join(module, name), []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	runID := strings.TrimSpace(loom(t, "start", "stub", "which option?"))
-	loom(t, "serve", "--drain")
-	if got := loom(t, "status", runID); !strings.Contains(got, "delivered") {
-		t.Fatalf("the run is not delivered:\n%s", got)
-	}
-
-	id := recordID(t, loom(t, "feedback", "import", runID, "testdata/choice-records.json"))
-
-	list := loom(t, "feedback", "list", runID)
-	field := regexp.MustCompile(`"field":\s*"choice"`)
-	for _, l := range strings.Split(list, "\n") {
-		if strings.Contains(l, id) {
-			mustContain(t, "the correction line", l, "correction", "answer.json",
-				`value="b"`, `reason="Every copy, so that I can go back."`)
-			if !field.MatchString(l) {
-				t.Errorf("the correction line does not name the field choice:\n%s", l)
-			}
-			return
-		}
-	}
-	t.Fatalf("the list does not show the correction %s:\n%s", id, list)
-}
-
 // cveTopology declares the field severity on the items of rating.json, as the
 // CVE workflow does (modules/cve/src/cve/__init__.py, design A4 of the change
 // cve-recall-test).

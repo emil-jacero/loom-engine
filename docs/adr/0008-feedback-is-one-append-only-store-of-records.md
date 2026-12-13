@@ -2,7 +2,7 @@
 
 Status: decided by the owner, 2026-11-26 and 2026-11-27. Milestone 2 in `docs/roadmap.md`. The first change that builds on it is `add-feedback-store`.
 
-**Context.** Milestone 2 has to show that what a person says about a result changes the next run. People say things in several places: at a gate, on a delivered report, and later in the answers of a software factory exploration. The workflows that learn from this, such as a recall builder, an ADR writer and a CVE calibrator, need to read all of it in one way. Three principles limit where it can live. An artifact never changes (principle 9). A delivered run never runs again (principle 3). A gate answer goes into the store in the same transaction as the run's new state (principle 4). The research is in `docs/research/feedback-loops/report.md`. The wider design is in `docs/research/loom-v1/feedback-architecture.md`.
+**Context.** Milestone 2 has to show that what a person says about a result changes the next run. People say things in several places: at a gate, on a delivered report, and later in the answers of a software factory exploration. The workflows that learn from this, such as a recall builder, an ADR writer and a CVE calibrator, need to read all of it in one way. Three principles limit where it can live. An artifact never changes (principle 9). A delivered run never runs again (principle 3). A gate answer goes into the store in the same transaction as the run's new state (principle 4). The research is in `docs/research/feedback-loops/report.md`. The wider design is in `docs/loom-v1/feedback-architecture.md`.
 
 ## Decided
 
@@ -32,7 +32,7 @@ Status: decided by the owner, 2026-11-26 and 2026-11-27. Milestone 2 in `docs/ro
 - **A person cannot state a rule that is about no artifact and no question.** A project document in a slot covers that case.
 - **The design does not depend on Hearsay.** The owner has not decided to use it.
 - **The first change builds the table, the check and the commands.** The snapshot comes with the first workflow that learns from feedback (`add-recall`). The entrance for review pages comes with `add-gate-ui`.
-- **The fields of a record, the selectors and the declarations in the topology** are in `docs/research/loom-v1/feedback-architecture.md`, and in the spec of `add-feedback-store`.
+- **The fields of a record, the selectors and the declarations in the topology** are in `docs/loom-v1/feedback-architecture.md`, and in the spec of `add-feedback-store`.
 
 ## Review when
 

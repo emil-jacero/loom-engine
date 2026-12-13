@@ -8,4 +8,4 @@ The roadmap describes this milestone in "6. Recall verification" (`docs/roadmap.
 - **Open points carried from milestone 2:** `docs/milestones/2-feedback/README.md`, under "Left open at the close".
 - **Earlier results:** `docs/milestones/2-feedback/cve-look-1/result.md` and `docs/milestones/2-feedback/policy-look-1/result.md`.
 - **Related milestone:** `docs/milestones/7-workflow-lab/` extends the learning loop to rewriting workflows and testing changes offline in the Lab.
-- **Research:** `docs/research/feedback-loops/report.md` and `docs/research/loom-v1/feedback-architecture.md`.
+- **Research:** `docs/research/feedback-loops/report.md` and `docs/loom-v1/feedback-architecture.md`.

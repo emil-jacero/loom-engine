@@ -6,7 +6,7 @@ Status: note, 2026-12-13. Not yet decided by the owner. This note records why th
 
 Both milestone 2 experiments sat at opposite extremes of the internal-versus-external validity trade-off:
 
-- **CVE look 1** (`docs/milestones/2-feedback/cve-look-1/result.md`) had an unknown Bayes ceiling (Red Hat's ratings depend on unexposed product context) and noisy statements. Overall accuracy rose 10 points (42.6% to 52.6%), but macro-averaged per-class accuracy rose only 1.1 points (35.8% to 36.9%). Sixty of 78 wins came from one prior shift (`low` to `moderate`), while `important` stayed flat (57 to 55). Between revisions 1 and 2, the distiller oscillated and `eval/cve/look-1/cve-lessons-2.json` memorized lists of named teaching precedents that matched no disjoint test component.
+- **CVE look 1** (`docs/milestones/2-feedback/cve-look-1/result.md`) had an unknown Bayes ceiling (Red Hat's ratings depend on unexposed product context) and noisy statements. Overall accuracy rose 10 points (42.6% to 52.6%), but macro-averaged per-class accuracy rose only 1.1 points (35.8% to 36.9%). Sixty of 78 wins came from one prior shift (`low` to `moderate`), while `important` stayed flat (57 to 55). Between revisions 1 and 2, the distiller oscillated and revision 2 of the CVE lessons memorized lists of named teaching precedents that matched no disjoint test component.
 - **Policy look 1** (`docs/milestones/2-feedback/policy-look-1/result.md`) fixed the unknown ceiling, but made the learning problem degenerate. Every wrong answer received the exact clause verbatim, the bin names (`alder`, `birch`, `cedar`, `maple`) carried no pretraining prior to overcome, and every condition checked clean structured fields. That verified the plumbing (feedback reaches the slot, the distiller sorts 10 clauses by precedence, Haiku follows an explicit table) rather than rule induction, noise rejection, or judgment on free text.
 
 Neither test included competitive baselines or an upper-bound oracle, and both evaluated the distiller on a single trajectory (N = 1 for the learner, even with 500 test items).
@@ -47,7 +47,7 @@ Make half of the policy rules **oppose the model's pretraining prior**. For exam
 
 Because the agent judges prose rather than enum fields, the oracle ceiling sits naturally below 100% (around 85% to 92%), leaving a realistic middle ground.
 
-As a cheaper dry run with no new data download, the same feedback degradations and five-arm comparison can run first on the frozen TED notices (`eval/policy/notices.json`) by hiding the structured `fields` block for clauses inferable from prose (such as `works`, `supplies`, `health`, `education`, and `IRL`).
+As a cheaper dry run with a familiar dataset, the same feedback degradations and five-arm comparison can run first on TED procurement notices (as described in `docs/milestones/2-feedback/policy-look-1/data.md`) by hiding the structured `fields` block for clauses inferable from prose (such as `works`, `supplies`, `health`, `education`, and `IRL`).
 
 ### 2. Realistic, non-leaking feedback across three regimes
 
@@ -74,7 +74,7 @@ Run across **3 distinct hidden company profiles** (for example, headless multi-t
 Judge the result on four metrics rather than raw accuracy alone:
 
 - **Normalized macro-F1 gain** `(Recall - Base) / (Oracle - Base)` and **worst counter-prior rule accuracy**, which rule out majority-class shifting.
-- **Distiller margin** over both raw corrections and top-k retrieval at matched token budget. This proves distillation beats simpler memory, or shows where a derivation workflow should use retrieval or hybrid memory instead (`docs/research/loom-v1/feedback-architecture.md` keeps those candidates open).
+- **Distiller margin** over both raw corrections and top-k retrieval at matched token budget. This proves distillation beats simpler memory, or shows where a derivation workflow should use retrieval or hybrid memory instead (`docs/loom-v1/feedback-architecture.md` keeps those candidates open).
 - **Noise rejection rate** (share of injected one-offs routed to `setAside`) and **Backward Transfer** across rounds (stability under updates and concept drift).
 - **Counterfactual probe accuracy** on the flipped rules, confirming rule application rather than surface correlation.
 - **Total token cost (worker plus distiller).** Track alignment and accuracy per 1,000 total tokens against raw corrections and top-k retrieval so rule maintenance proves it pays for its own token overhead. Avoid continuous LLM auditing: gate distillation on batch counts or cheap deterministic staleness counters in code (such as linked-complaint recurrence and per-scope changes).
@@ -85,7 +85,7 @@ Before building a full custom dataset, existing open-source benchmarks cover par
 
 | Benchmark | What it tests | Reuse effort for Loom | Fit vs. gap |
 | --- | --- | --- | --- |
-| **MemoryAgentBench** (`HUST-AI-HYZ/MemoryAgentBench`; HuggingFace `ai-hyz/MemoryAgentBench`) | Accurate Retrieval, Test-Time Learning (new classification rules against priors), Long-Range Understanding, and Conflict Resolution (overwriting stale facts) | Low. Plain JSON chunk-and-query format fits a 1-step Loom workflow like `eval/policy.py` | Strong drop-in test of rule induction and stale-rule cleanup, though framed as text chunks rather than artifact feedback |
+| **MemoryAgentBench** (`HUST-AI-HYZ/MemoryAgentBench`; HuggingFace `ai-hyz/MemoryAgentBench`) | Accurate Retrieval, Test-Time Learning (new classification rules against priors), Long-Range Understanding, and Conflict Resolution (overwriting stale facts) | Low. Plain JSON chunk-and-query format fits a 1-step Loom workflow | Strong drop-in test of rule induction and stale-rule cleanup, though framed as text chunks rather than artifact feedback |
 | **PRELUDE / CIPHER** (`gao-g/prelude`) | Learning latent user preferences from edits to generated drafts across shifting contexts, bracketed by No-learning and Oracle | Low to medium. Text tasks with automated edit-cost scoring | Closest structural match to Loom's feedback loop (draft, correction, distilled rule, next draft) |
 | **Continual Learning Bench** (`pgasawa/continual-learning-bench`) | Multi-episode tasks with shared hidden structure across 6 domains, including software engineering; scores `Gain = Stateful - Stateless` | Medium. Python CLI harness with execution feedback | Directly relevant to the software factory; found naive in-context history often beats complex memory managers |
 | **AgentMemoryBench** (`solomoon313/AgentMemoryBench`) | Unified continual memory across 6 tasks and 5 modes (online, replay, transfer, repair, catastrophic forgetting checks) | Medium. Interactive environments need a Loom adapter | Measures Backward Transfer and rule repair directly |

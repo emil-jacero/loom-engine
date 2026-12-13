@@ -10,7 +10,7 @@ import (
 
 // These tests start a run of the real module modules/recall on a local
 // Dagger engine. They never serve it, as in
-// choice_workflow_integration_test.go, so no step is launched and no model
+// cve_workflow_integration_test.go, so no step is launched and no model
 // is called.
 
 // statusLine returns the one line of loom status <run> whose first word is
@@ -36,14 +36,14 @@ func statusLine(t *testing.T, id, word string) []string {
 // shows the workflow recall, the state distill, the slot recall with that
 // name and no revision, and the snapshot line with the named workflow.
 //
-// The workflow to learn from is the real choice workflow: one run of it is
+// The workflow to learn from is the real CVE workflow: one run of it is
 // started and never served. The store under LOOM_HOME is new, so no project
 // artifact has the name new-lessons.
 func TestRecallWorkflowRunStartsWithANewNameForItsLessons(t *testing.T) {
 	realModulesEnv(t)
-	startChoiceRun(t)
+	startCVERun(t)
 
-	id := startRun(t, "recall", "choice", "--slot", "recall=new-lessons")
+	id := startRun(t, "recall", "cve-severity", "--slot", "recall=new-lessons")
 	if !strings.HasPrefix(id, "r-") {
 		t.Fatalf("loom start of recall printed no run id: %q", id)
 	}
@@ -68,7 +68,7 @@ func TestRecallWorkflowRunStartsWithANewNameForItsLessons(t *testing.T) {
 	}
 
 	snapshot := statusLine(t, id, "snapshot")
-	if len(snapshot) < 2 || snapshot[1] != "choice" {
-		t.Errorf("the snapshot line does not name the workflow choice: %q", snapshot)
+	if len(snapshot) < 2 || snapshot[1] != "cve-severity" {
+		t.Errorf("the snapshot line does not name the workflow cve-severity: %q", snapshot)
 	}
 }

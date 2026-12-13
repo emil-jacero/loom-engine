@@ -6,7 +6,7 @@ This file holds decisions of milestone 1 that are not architectural decisions. E
 
 Status: decided by the owner, 2026-11-21. MVP step 2 in `docs/mvp.md`. This entry was ADR 0002 until 2026-12-04.
 
-**Context.** `research` needs web search. Loom's reports are judged against two baselines made with Claude Code. Its WebSearch tool is a call to a small model that uses Anthropic's web search tool: the harness runs' records show all 172 searches under `claude-haiku-5-5` (`eval/harness/*.json`). Anthropic's web search is reported to run on Brave Search, which has been on Anthropic's list of subprocessors since March 2025. `eval/questions.md` says the arms use the same search tools, so that only the structure differs.
+**Context.** `research` needs web search. Loom's reports are judged against two baselines made with Claude Code. Its WebSearch tool is a call to a small model that uses Anthropic's web search tool: the harness runs' records showed all 172 searches under `claude-haiku-5-5` (archived in git history when `eval/` was removed). Anthropic's web search is reported to run on Brave Search, which has been on Anthropic's list of subprocessors since March 2025. `questions.md` says the arms use the same search tools, so that only the structure differs.
 
 ### Decided
 

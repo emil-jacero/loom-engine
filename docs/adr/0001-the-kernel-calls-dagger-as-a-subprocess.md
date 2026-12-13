@@ -2,7 +2,7 @@
 
 Status: decided by the owner, 2026-11-22. MVP step 2 in `docs/mvp.md`.
 
-**Context.** The kernel is written in Go. A step is a function in a Python Dagger module. The kernel has to run that function and get its result. The facts below were checked on Dagger v1.0.0-beta.27 (`docs/research/loom-v1/report.html`) and again on beta.28 in the scaffold.
+**Context.** The kernel is written in Go. A step is a function in a Python Dagger module. The kernel has to run that function and get its result. The facts below were checked on Dagger v1.0.0-beta.27 (`docs/loom-v1/report.html`) and again on beta.28 in the scaffold.
 
 ## Decided
 
@@ -13,7 +13,7 @@ Status: decided by the owner, 2026-11-22. MVP step 2 in `docs/mvp.md`.
 
 ## Considered
 
-- **A gRPC call.** Not available. Dagger's API is GraphQL. The engine carries it over a gRPC session (`docs/research/dagger-substrate-sandboxing/report-engine-internals.md`), so there is no separate gRPC API to call. The Go SDK is the client for the GraphQL API.
+- **A gRPC call.** Not available. Dagger's API is GraphQL. The engine carries it over a gRPC session (`ai-platform/research/dagger-substrate-sandboxing/report-engine-internals.md`), so there is no separate gRPC API to call. The Go SDK is the client for the GraphQL API.
 - **The Go SDK, loading the Python module at runtime.** It works. Rejected for the MVP, for three reasons:
   - It is a dependency that principle 10 would have to justify, and the MVP gains nothing from it.
   - A module's functions have no Go types unless code is generated, so the kernel would send the call as a query string. That is no safer than a command line.

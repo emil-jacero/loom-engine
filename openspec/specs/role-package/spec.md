@@ -112,7 +112,7 @@ The check of a reply, the envelope and the reader of the lesson texts SHALL load
 
 ### Requirement: A module that imports the package asks its model what it asked before
 
-The research module and the choice module SHALL take the conversation with the model, the check of a reply and the reader of the lesson texts from the package. The move SHALL NOT alter what a model is asked, how a reply is checked, or what a step returns.
+The research module SHALL take the conversation with the model, the check of a reply and the reader of the lesson texts from the package. The move SHALL NOT alter what a model is asked, how a reply is checked, or what a step returns.
 
 #### Scenario: The prompts of the deep-research roles stay the same
 - **WHEN** the prompts of the roles `scope`, `research` and `write` are built for the bundle that the tests of the research module pin
@@ -121,14 +121,6 @@ The research module and the choice module SHALL take the conversation with the m
 #### Scenario: The deep-research roles still read the lessons
 - **WHEN** the bundle holds the slot `recall` with two lessons that have a text
 - **THEN** the prompt of each of the three roles holds both texts, the first before the second
-
-#### Scenario: The role of the choice workflow still reads the question and the lessons
-- **WHEN** the prompt of the role `decide` is built for a question with three options and a slot `recall` with two lessons
-- **THEN** the prompt holds the question, each option under its letter and both lesson texts
-
-#### Scenario: The step of the choice workflow still checks its reply
-- **WHEN** the first reply of the model names a letter that the question does not offer, and the second reply names an offered letter with a reason
-- **THEN** the model is asked twice, and the step ends with the outcome `done`
 
 #### Scenario: A step of the research module still runs on a local Dagger engine
 - **WHEN** the step `scope` of the real research module is launched on a local Dagger engine, with the stand-in for the model API

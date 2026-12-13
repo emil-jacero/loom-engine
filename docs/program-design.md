@@ -31,7 +31,6 @@ loom-engine/
 │   ├── tools/              # search, fetch
 │   └── stub/               # the same topology, canned envelopes
 ├── test/restart.sh         # end-to-end restart test
-├── eval/
 └── docs/
 ```
 
@@ -156,7 +155,7 @@ class Tools:
     async def fetch_record(self, url: str) -> str: ...      # for the step: the page as it came, and as text
 ```
 
-A run's digest covers every module in the modules directory (`LOOM_MODULES`), not only the workflow module. A step also runs the code and the prompts of the modules it uses: the summary prompt of `search` is in `modules/tools`. So the digest of the scored round shows that all of them were frozen (`eval/judging.md`).
+A run's digest covers every module in the modules directory (`LOOM_MODULES`), not only the workflow module. A step also runs the code and the prompts of the modules it uses: the summary prompt of `search` is in `modules/tools`. So the digest of the scored round shows that all of them were frozen (`docs/milestones/1-mvp/judging.md`).
 
 A step runs its role with a turn and token budget. A budget that runs out gives `limit`. A failed check goes back to the model once, and a second failure gives `invalid`.
 
@@ -249,7 +248,7 @@ The number in brackets is the principle a test checks.
    - **The budget.** `loop(max_steps=N)` raises at its cap and the conversation is lost. A role calls `step()` in a loop of its own until `has_pending()` is false, which keeps the conversation for a `limit` envelope.
    - **The conversation.** `messages()` gives every block, tool call and tool result, and the token usage of each message. Reading 9 messages took about 1 second.
 4. **Closed in step 4:** a raw source travels through Dagger's session cache, and artifacts stay inline. `search` and `fetch` call `search_record` and `fetch_record` through the module's own client. The step calls the same two functions with the same arguments when its model is done, and gets the cached records. A test asserts that each source is requested once. A function that returned 60 MB as a string came back through `dagger api call --silent` in 3.3 seconds. The first real run of `research` returned 90 pages and 37 search answers, about 13 MB in all.
-5. **Closed in the scaffold:** the engine starts on beta.28, which holds the upstream fix. The released Python SDK (v1.8.0) does not compile on beta.28, so `dagger.toml` pins the SDK to a commit after it. That commit changed the SDK's Python API, so step 4 rechecks the agent-loop facts of `docs/research/loom-v1/report.html`.
+5. **Closed in the scaffold:** the engine starts on beta.28, which holds the upstream fix. The released Python SDK (v1.8.0) does not compile on beta.28, so `dagger.toml` pins the SDK to a commit after it. That commit changed the SDK's Python API, so step 4 rechecks the agent-loop facts of `docs/loom-v1/report.html`.
 6. **New:** Dagger reads a module's function list from generated files (`sdk/`, `clients/` and `sdk/entrypoint/types.dang`, about 1.2 MB per module). They are committed, and a change of a module's source needs `dagger generate -y`.
 7. **Decided in ADR 0007 and built in the scaffold:** the kernel runs a proxy that removes them, and a step's topology names the ones it keeps. The facts behind it: Dagger adds 13 tools of its own to every model call. One of them, `DangEval`, runs code against the Dagger API. Their definitions are 20 KB, about 5,000 tokens in each call. Neither beta.28 nor Dagger's main branch has an option that leaves them out (`MCP.Tools` in `core/mcp.go`). So a role's tool list is not only what its workflow gives it, and the model call inside `search` carries the 13 tools too. Two ways around it were tried in the scaffold:
    - **A function with a built-in's name does not replace it.** Dagger lowers the first letter (`DangEval` becomes `dangEval`), so both tools are sent.

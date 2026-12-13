@@ -3,14 +3,21 @@
 package main
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 )
 
 // These tests start a run of the real module modules/cve on a local Dagger
-// engine. They never serve it, as in choice_workflow_integration_test.go,
+// engine. They never serve it, as in feedback_fields_integration_test.go,
 // so no step is launched and no model is called.
+
+// tokens splits a line into its words, so that a single token is found as
+// a value and not as a part of a word.
+func tokens(line string) []string {
+	return regexp.MustCompile(`[A-Za-z0-9_.-]+`).FindAllString(line, -1)
+}
 
 // cveQuestion is a question of the form that the CVE workflow takes: one
 // JSON object with the id, the title and the text of one CVE.
