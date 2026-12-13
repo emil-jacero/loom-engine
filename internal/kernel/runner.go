@@ -2,7 +2,7 @@ package kernel
 
 import "context"
 
-// Runner is the kernel's only way to reach a workflow module (ADR 0001).
+// Runner is the kernel's only way to reach the step modules of a workflow folder (ADR 0001).
 type Runner interface {
 	// Launch runs one step and returns what it printed. An error is a failed
 	// launch. snapshotFolder is the path of the snapshot folder of the run,

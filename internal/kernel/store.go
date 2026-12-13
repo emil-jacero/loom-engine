@@ -30,7 +30,7 @@ var ErrNotReady = errors.New("run is not ready")
 type Run struct {
 	ID           string
 	Workflow     string // the topology's name
-	Module       string // where the workflow module is
+	Module       string // the workflow folder
 	ModuleDigest string
 	Topology     Topology        // copied at start
 	Input        json.RawMessage // the question

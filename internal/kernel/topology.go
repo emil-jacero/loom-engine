@@ -477,7 +477,7 @@ type Step struct {
 	Methods []Method `json:"methods,omitempty"` // gate
 
 	// BuiltinTools names the tools of the runner's own that the step's model
-	// may use (ADR 0007). In a workflow manifest or the JSON a module returns,
+	// may use (ADR 0007). In a workflow manifest,
 	// a step without the list gets the runner's default and an empty list gives
 	// none. The runner settles that when the run starts, so on a run nil means
 	// none.
