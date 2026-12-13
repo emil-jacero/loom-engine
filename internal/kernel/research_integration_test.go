@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -19,16 +20,58 @@ import (
 	"time"
 )
 
-// These tests are the research module's boundary with the engine. They are
-// here because the model stand-in and the proxy are. The replies are canned,
-// so they say nothing about the prompts (docs/test-strategy.md).
+// These tests are the boundary of the deep-research workflow with the
+// engine. They are here because the model stand-in and the proxy are. The
+// replies are canned, so they say nothing about the prompts
+// (docs/test-strategy.md).
+//
+// The workflow is the folder workflows/deep-research (spec
+// deep-research-workflow of the change migrate-workflows-to-manifests, slice
+// S4). The kernel loads the folder as loom start does. Each agent step runs
+// on a standalone step module of its own, ./modules/scope, ./modules/research
+// and ./modules/write, through its function run. The outputs and artifacts
+// that each test expects are the ones that the functions scope, research and
+// write of modules/research gave. Only research binds modules/tools: the
+// model of scope and of write sees no tool.
 
-// launchResearch runs one step of the research module on the real engine,
-// with the stand-in as its model.
+// deepResearchFolder loads the workflow folder workflows/deep-research as
+// loom start does. It fails the test when the folder does not load.
+func deepResearchFolder(t *testing.T) LoadedWorkflow {
+	t.Helper()
+	dir, err := filepath.Abs("../../workflows/deep-research")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wf, err := LoadWorkflow(dir)
+	if err != nil {
+		t.Fatalf("the workflow folder workflows/deep-research does not load: %v", err)
+	}
+	return wf
+}
+
+// deepResearchStep returns the agent step with the id of the loaded folder.
+// It fails the test when the folder has no such step, or when the step does
+// not run on its own step module, workflows/deep-research/modules/<id>.
+func deepResearchStep(t *testing.T, wf LoadedWorkflow, id string) Step {
+	t.Helper()
+	s, ok := wf.Topology.Step(id)
+	if !ok {
+		t.Fatalf("the deep-research workflow has no step %s: %+v", id, wf.Topology.Steps)
+	}
+	if want := filepath.Join(wf.Dir, "modules", id); s.Module != want {
+		t.Fatalf("the step %s runs on the module %q, want its own step module %s", id, s.Module, want)
+	}
+	return s
+}
+
+// launchResearch launches one step of the workflow folder
+// workflows/deep-research on the real engine, as the kernel does: the
+// function run of the step's own module, with the stand-in as its model.
 func launchResearch(t *testing.T, step, bundle string, replies ...standInReply) (*modelStandIn, Envelope) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
+	wf := deepResearchFolder(t)
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
 	model := newModelStandIn(t, replies...)
 	proxy, err := StartModelProxy("", model.URL)
@@ -36,22 +79,14 @@ func launchResearch(t *testing.T, step, bundle string, replies ...standInReply) 
 		t.Fatal(err)
 	}
 	defer proxy.Close()
-	module, err := filepath.Abs("../../modules/research")
-	if err != nil {
-		t.Fatal(err)
-	}
 	runner := Dagger{Proxy: proxy}
-	topology, _, err := runner.Workflow(ctx, module)
-	if err != nil {
+	if err := runner.SettleBuiltinTools(&wf.Topology); err != nil {
 		t.Fatal(err)
 	}
-	s, ok := topology.Step(step)
-	if !ok {
-		t.Fatalf("the topology has no step %s", step)
-	}
-	out, err := runner.Launch(ctx, module, s, []byte(bundle), "")
+	s := deepResearchStep(t, wf, step)
+	out, err := runner.Launch(ctx, wf.Dir, s, []byte(bundle), "")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("the launch of %s failed: %v", step, err)
 	}
 	env, err := ParseEnvelope(out)
 	if err != nil {
@@ -198,11 +233,20 @@ func (w *localWeb) count(path string) int {
 }
 
 // researchOneAngle runs the research step with one angle. The step's tools use the
-// local web, which the runner cannot tell it, so the test makes the call.
+// local web, which the runner cannot tell it, so the test makes the call: the
+// function run of the step module research, with the secret search_key, as
+// Launch passes it, and the options search_url and private_hosts.
 func researchOneAngle(t *testing.T, web *localWeb, replies ...standInReply) (*modelStandIn, Envelope) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
+	wf := deepResearchFolder(t)
+	step := deepResearchStep(t, wf, "research")
+	// The kernel hands the step the search key from BRAVE_API_KEY, as the
+	// topology of modules/research declared it.
+	if want := map[string]string{"search_key": "BRAVE_API_KEY"}; !maps.Equal(step.Secrets, want) {
+		t.Errorf("the step research takes the secrets %v, want %v", step.Secrets, want)
+	}
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
 	t.Setenv("LOOM_TEST_SEARCH_KEY", "a-search-key")
 	model := newModelStandIn(t, replies...)
@@ -224,14 +268,10 @@ func researchOneAngle(t *testing.T, web *localWeb, replies ...standInReply) (*mo
 	if err := os.WriteFile(bundle, []byte(plan), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	module, err := filepath.Abs("../../modules/research")
-	if err != nil {
-		t.Fatal(err)
-	}
-	out, err := Dagger{}.call(ctx, dir, modelEnv(os.Environ(), launch.URL), module, "research", "--bundle", bundle,
+	out, err := Dagger{}.call(ctx, dir, modelEnv(os.Environ(), launch.URL), step.Module, "run", "--bundle", bundle,
 		"--search-key", "env://LOOM_TEST_SEARCH_KEY", "--search-url", web.URL+"/search", "--private-hosts")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("the call of run of the step module research failed: %v", err)
 	}
 	env, err := ParseEnvelope(out)
 	if err != nil {

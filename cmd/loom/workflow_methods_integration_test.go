@@ -43,11 +43,11 @@ func underArtifact(t *testing.T, fields, name string) string {
 	return rest
 }
 
-// checkReportMethods starts a run of a real module and checks that its
+// checkReportMethods starts a run of a real workflow and checks that its
 // fields name the methods command and annotate under report.md, on one line.
+// The caller sets the environment that the name of the workflow resolves in.
 func checkReportMethods(t *testing.T, module string) {
 	t.Helper()
-	realModulesEnv(t)
 	id := strings.TrimSpace(loom(t, "start", module, "why is the sky blue?"))
 	fields := loom(t, "feedback", "fields", id)
 	for line := range strings.SplitSeq(underArtifact(t, fields, "report.md"), "\n") {
@@ -85,11 +85,17 @@ func TestWorkflowStubRunListsItsPlan(t *testing.T) {
 
 // Scenario: A run of the stub workflow shows the methods of its report.
 func TestWorkflowStubReportShowsItsMethods(t *testing.T) {
+	realModulesEnv(t)
 	checkReportMethods(t, "stub")
 }
 
 // Scenario: A run of the deep-research workflow shows the methods of its
 // report.
+//
+// The workflow is the folder workflows/deep-research (change
+// migrate-workflows-to-manifests, slice S4). LOOM_MODULES is an empty
+// folder, so the name deep-research can only resolve to that folder.
 func TestWorkflowResearchReportShowsItsMethods(t *testing.T) {
-	checkReportMethods(t, "research")
+	workflowFoldersEnv(t)
+	checkReportMethods(t, "deep-research")
 }

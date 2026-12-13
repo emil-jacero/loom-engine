@@ -1,8 +1,14 @@
-"""Run with: python3 -m unittest discover -s modules/research/tests
+"""Run with: python3 -m unittest discover -s workflows/deep-research/modules/scope/tests
 
-A guard: it pins what each role of the deep-research workflow asks its model,
-as the code gave it before the change add-project-artifacts. It passes before
-that change by design, and it fails when a change alters a prompt.
+A guard: it pins what the role scope of the deep-research workflow asks its
+model, as the code gave it before the change add-project-artifacts. It
+fails when a change alters a prompt. The change migrate-workflows-to-manifests
+moves the role into its own step module and SHALL keep its prompts.
+
+The suite reads the step module scope of the workflow folder
+workflows/deep-research. It finds the Python package of the module as the
+one folder under src that holds prompts.py, and it reads the shared package
+loom_role from modules/role.
 """
 
 import hashlib
@@ -10,10 +16,26 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src" / "research"))
-sys.path.insert(0, str(Path(__file__).parents[2] / "role" / "src"))  # the shared package loom_role (design A2 of add-recall)
+TESTS = Path(__file__).resolve().parent
+STEP = TESTS.parent  # workflows/deep-research/modules/scope
+ROOT = TESTS.parents[4]
 
-import prompts  # noqa: E402
+
+def package_folder(source):
+    """Return the folder of the Python package of the step module: the one folder under src that holds this source file, or None."""
+    found = sorted((STEP / "src").glob(f"*/{source}"))
+    return found[0].parent if len(found) == 1 else None
+
+
+PACKAGE = package_folder("prompts.py")
+MISSING = f"the step module {STEP.relative_to(ROOT)} holds no Python package with prompts.py under src"
+
+sys.path.insert(0, str(ROOT / "modules" / "role" / "src"))  # the shared package loom_role
+if PACKAGE:
+    sys.path.insert(0, str(PACKAGE))
+    import prompts  # noqa: E402
+else:
+    prompts = None
 
 TODAY = "2026-11-28"
 QUESTION = "Which heat pump suits a small house?"
@@ -32,16 +54,16 @@ BUNDLE = {
     },
 }
 
-# SHA-256 of each system prompt in prompts.py at commit 22dfa0f.
+# SHA-256 of the system prompt of scope in prompts.py of modules/research at commit 22dfa0f.
 SYSTEM_DIGESTS = {
     "SCOPE_SYSTEM": "81bbd15fa565ae2884a48799a44dd7ee954b38925b258124ef859a9902df9ed5",
-    "RESEARCH_SYSTEM": "6d0ad9a53134f03ec64e0caa3f23076df5249b0b3274ff912f63813f13952400",
-    "RESEARCH_WRAP_UP": "280456b09e91e81d06fc19ebd5fef41c2ddc519cdc757503d2802b07fc788ee8",
-    "WRITE_SYSTEM": "f474ef1de99062cefda777405398ec6fcfc10e760a55d511fdc7e369ff4dc7cf",
 }
 
 
 class PromptsAreTheSameAsBefore(unittest.TestCase):
+    def setUp(self):
+        self.assertIsNotNone(PACKAGE, MISSING)
+
     # Guard. Requirement: the change SHALL NOT alter what a model is asked.
     def test_the_system_prompts_are_the_same_as_before(self):
         for name, digest in SYSTEM_DIGESTS.items():
@@ -74,33 +96,6 @@ class PromptsAreTheSameAsBefore(unittest.TestCase):
             "<reviewer_comment>\nAdd the pricing angle\n</reviewer_comment>\n\n"
             "The reviewer read your previous plan and asked for a revision. Change what the comment asks for. "
             "Keep the rest unless the change makes it wrong. Reply with the whole revised plan.",
-        )
-
-    # Guard. One researcher's prompt.
-    def test_the_research_prompt_is_the_same_as_before(self):
-        self.assertEqual(
-            prompts.research(BUNDLE, ANGLE, TODAY),
-            f"Today's date is {TODAY}.\n\n<request>\n{QUESTION}\n</request>\n\n"
-            "<your_angle>\nWhat does a heat pump cost to install?\n\n"
-            "Why it matters: The report compares the cost of each option.\n</your_angle>\n\n"
-            "The request may end with instructions for the shape of the final report. They are for the writer, not for you.",
-        )
-
-    # Guard. The writer's prompt.
-    def test_the_write_prompt_is_the_same_as_before(self):
-        self.assertEqual(
-            prompts.write(BUNDLE, TODAY),
-            f"Today's date is {TODAY}. It is for judging what is recent. The request may forbid stating it.\n\n"
-            f"<request>\n{QUESTION}\n</request>\n\n"
-            '<angle number="1">\n'
-            "What does a heat pump cost to install?\n\n"
-            "Finding: It costs 9000 euro.\n"
-            "  address: https://example.org/cost\n"
-            '  quote: "It costs 9000 euro."\n\n'
-            "Gaps:\n"
-            "- No price for 2026.\n"
-            "</angle>\n\n"
-            "Write the report now.",
         )
 
 

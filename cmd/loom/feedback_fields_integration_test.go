@@ -46,6 +46,11 @@ func TestFeedbackFieldsOfAStubRunAreListed(t *testing.T) {
 	checkDeclaredFields(t, "stub")
 }
 
+// The workflow is the folder workflows/deep-research (change
+// migrate-workflows-to-manifests, slice S4). LOOM_MODULES is an empty folder,
+// so the name deep-research can only resolve to that folder.
 func TestFeedbackFieldsOfADeepResearchRunAreListed(t *testing.T) {
-	checkDeclaredFields(t, "research")
+	workflowFoldersEnv(t)
+	id := strings.TrimSpace(loom(t, "start", "deep-research", "why is the sky blue?"))
+	checkFieldsOutput(t, "the fields of deep-research", loom(t, "feedback", "fields", id))
 }
