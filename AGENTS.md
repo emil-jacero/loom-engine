@@ -13,7 +13,7 @@ Loom uses the [Idea to Code](https://github.com/emil-jacero/idea-to-code) flow. 
 5. Pull request and archive, after a passed verify and an outcome of the result gate:
    - **Archive.** After the commit of the result gate, the agent runs OpenSpec's `openspec-archive-change` skill for the change, before the push, so that the archive commit goes into the change's own pull request (owner, 2026-11-25).
    - **Push and pull request.** Load the `idea-to-code:pr` skill. It runs the push check of `idea-to-code:owner-gate` before the first push, pushes the working branch with `git push --force-with-lease origin <branch>` (never to `main`), writes the title and the body, and opens the pull request. Give the owner the link. The agent does this on its own, for a change built through the flow only. Any other push needs the owner's ask. For a docs change outside a change, the ask for the change covers the push, as the paragraph on the docs change below says.
-   - **Merge.** The owner merges each pull request. The agent merges none. This is the flow's default merge rule: Loom has no `## Merge rule` section.
+   - **Merge.** The owner merges each pull request. The agent merges none. This is the rule at `repo.rules.merge` in `i2c.yaml`.
 
 A request in words to build, apply or implement an OpenSpec change, or to work through its tasks, loads `idea-to-code:build` and never `openspec-apply-change`.
 
@@ -21,16 +21,16 @@ A verify run on an OpenSpec change also applies `openspec/verify.md`, because th
 
 A bug fix or a chore may be work outside a change. Then one agent may write both the test and the fix, test first (the `idea-to-code:tdd` skill).
 
-A docs change may be work outside a change too. It holds only docs, by the `docs` type under `## Release rules`. When the owner asks for one, the ask covers its commit, its push and its pull request (owner, 2026-12-12). The agent commits it in a worktree, on a branch cut from `origin/main`. It pushes that branch with `git push --force-with-lease origin <branch>` and opens the pull request with the `idea-to-code:pr` skill. It writes no file into the owner's checkout. The owner merges.
+A docs change may be work outside a change too. It holds only docs, by the `docs` type at `repo.rules.release.typing` in `i2c.yaml`. When the owner asks for one, the ask covers its commit, its push and its pull request (owner, 2026-12-12). The agent commits it in a worktree, on a branch cut from `origin/main`. It pushes that branch with `git push --force-with-lease origin <branch>` and opens the pull request with the `idea-to-code:pr` skill. It writes no file into the owner's checkout. The owner merges.
 
 The kit skills and the four step commands come from the Claude Code plugin `idea-to-code`, which `.claude/settings.json` names. It follows the plugin's `main` branch, and Claude Code updates it at session start (`autoUpdate`, owner, 2026-11-25). Each person installs it once in each clone: `claude plugin install idea-to-code@idea-to-code --scope project` (owner, 2026-11-25). Load a kit skill by its full name, `idea-to-code:<skill>`. A short name can load another skill: Claude Code has skills of its own named `code-review`, `commit`, `pr` and `verify`. When a session has no `/idea-to-code:build`, the plugin is missing: stop and tell the owner. The `openspec-*` folders in `.claude/skills/` are links to OpenSpec's generated skills in `.agents/skills/`, and their names stay bare.
 
 Start every Claude Code session for Loom work in `loom-engine`, not at the workspace root. The plugin and the OpenSpec PATH hook come from `loom-engine/.claude/settings.json`, which a session started elsewhere does not load.
 
 - Both owner gates are on: the plan gate and the result gate, with the flow's default criteria (owner, 2026-11-23). The review tool is Plannotator.
-- The `contract` criterion of the plan gate uses the default definition of a public contract in the `idea-to-code:owner-gate` skill. The list of Loom's contracts under `## Release rules` gives its examples. It is not the whole set.
+- The `contract` criterion of the plan gate uses the default definition of a public contract in the `idea-to-code:owner-gate` skill. The list of Loom's contracts at `repo.rules.release.added` in `i2c.yaml` gives its examples. It is not the whole set.
 - Loom is one repo. It has no enhancement store and no tracker issues.
-- Loom has no check scripts: `openspec/config.yaml` names no `Slice check:` and no `Test check:`. The build and verify run the gate, the red check and the test lock by hand, as the `CHECKS.md` of `idea-to-code:slice-build` says (agent default).
+- Loom has no check scripts: `i2c.yaml` names no `repo.commands.slice_check` and no `repo.commands.test_check`. The build and verify run the gate, the red check and the test lock by hand, as the `CHECKS.md` of `idea-to-code:slice-build` says (agent default).
 - Verify takes the plugin's rule for findings: each CRITICAL and WARNING issue of OpenSpec's comparison is a finding, and a suggestion that cites no written rule is a lead (agent default, 2026-11-25). Loom's old rule, that every issue and every check marked not verified is a finding, is dropped: OpenSpec marks design adherence not verified for every small change with no design.
 - Loom has no text hook. The `## Text rules` section below, loaded at session start through `CLAUDE.md`, carries the text rules.
 - A prototype check is a Go `main` package, a Python script or a shell script. Loom has no UI. A Go check in a change's `evidence/` folder carries its own `go.mod`, so that `go build ./...`, `go vet ./...` and `go test ./...` never load it.
@@ -48,9 +48,9 @@ Never start a real model run, a `loom` run or a run of the research workflow wit
 
 ## Tests and checks
 
-- **Test command:** `sh scripts/test.sh`, named after `Tests:` in `openspec/config.yaml`. It runs the Go unit tests, the Python unit tests and the Go integration tests. It needs a running Dagger engine and takes about 25 seconds. The integration tests give the model a stand-in key, so they call no model. The end-to-end scripts in `test/` are not part of it.
-- **Check command:** `sh scripts/check.sh`, named after `Checks before a commit:` in `openspec/config.yaml`. It runs the OpenSpec pin check, the OpenSpec config check, the generated-skills check, `go vet ./...` and `loom check` over every workflow folder under `workflows/`, and stops at the first failure. It runs no test. The `idea-to-code:commit` skill runs it before every commit that is not a tests commit, and a failure stops that commit. The code commit runs the test command as well.
-- **Test files:** the patterns after `Test files:` in `openspec/config.yaml`. The test lock of the build and of verify uses them. A compile-only stub is not a test file.
+- **Test command:** `sh scripts/test.sh`, named at `repo.commands.test` in `i2c.yaml`. It runs the Go unit tests, the Python unit tests and the Go integration tests. It needs a running Dagger engine and takes about 25 seconds. The integration tests give the model a stand-in key, so they call no model. The end-to-end scripts in `test/` are not part of it.
+- **Check command:** `sh scripts/check.sh`, named at `repo.commands.check` in `i2c.yaml`. It runs the OpenSpec pin check, the OpenSpec config check, the generated-skills check, `go vet ./...` and `loom check` over every workflow folder under `workflows/`, and stops at the first failure. It runs no test. The `idea-to-code:commit` skill runs it before every commit that is not a tests commit, and a failure stops that commit. The code commit runs the test command as well.
+- **Test files:** the patterns at `repo.commands.test_files` in `i2c.yaml`. The test lock of the build and of verify uses them. A compile-only stub is not a test file.
 - **Generated Dagger code:** after a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, in `modules/choice`, in `modules/cve`, in `modules/tender` or in `modules/recall`, because a module's client for itself is one generation behind (`README.md`). The generated code goes into the same commit as the source change.
 - **One test on its own.** The test command takes no arguments and stops at the first failing tier, so it cannot show each new test's result. For the red check, run each new test on its own: `go test ./<pkg> -run <Name>`, `go test -tags integration ./<pkg> -run <Name>`, or `python3 -m unittest <module>.<Class>.<test>` from the suite's folder (`modules/research/tests`, `modules/tools/tests`, `modules/choice/tests`, `modules/cve/tests`, `modules/tender/tests`, `modules/role/tests`, `modules/snapshot/tests`, `modules/recall/tests` or `eval`). Add `-v` to a Go run to see a test that passes.
 - Test levels follow `docs/test-strategy.md`: unit tests for decisions, integration tests for boundaries. No test calls a model or the web.
@@ -83,73 +83,12 @@ The repo pins OpenSpec 2.1.1 in `tools/openspec/`. Install it once per clone wit
 
 ## Files that never go into a commit
 
-These rules sit outside the rules sections, because they name files that a clone may not have.
+These rules sit outside the rules of `i2c.yaml`, because they name files that a clone may not have.
 
 - Never stage a file under `eval/baseline/`, `eval/harness/`, `eval/loom/` or `eval/round/` unless the owner asks.
 - Never commit `HANDOFF.md`, a `.env` file, a key, or anything under `.loom/`.
 
-## Commit rules
-
-<!-- Conventional Commits 1.0.0 (owner, 2026-11-23). The types, the typing and the scopes are an agent draft that waits for the owner's approval. Form, Scope and Tests commit keep their defaults. -->
-
-- Types: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`, `revert`.
-- Subject: the description is imperative and in plain English, as the docs are written. Its first word is lowercase, and it ends with no period. The whole title is under 72 characters.
-- Body: write a body when the diff does not say why: the reason, the rule that the change follows, what was tried and rejected, or what the owner decided ("Decided by the owner."). Wrap lines at 72 characters. Use plain sentences or a short list, and do not restate the diff. A small, obvious change needs no body.
-- Read `docs/commits.md` before you pick a scope.
-- Code that `dagger generate -y` writes goes into the same commit as the source change that made it.
-- Commit only on a branch other than `main`.
-- Add files by path. Never use `git add -A` or `git add .`.
-- Outside a change built through the flow, commit only when the owner asks. For a docs change, the ask for the change is that ask (`## How work is done here`).
-
-## Release rules
-
-- Releases: no type cuts a release today. When a release tool comes, `feat`, `fix` and `perf` will cut releases. So pick the type by what the commit changes for a person who runs Loom, not by the kind of edit.
-- Typing:
-  - `feat`: new behaviour that a user of Loom or of a workflow can see: a command, a step, a gate answer, a module function, an eval tool.
-  - `fix`: behaviour that was wrong and is now right.
-  - `perf`: the same behaviour, faster or cheaper. Fewer model tokens count.
-  - `refactor`: the code changes, and the behaviour does not.
-  - `test`: only tests, test fixtures and compile-only stubs. Every tests commit, of a slice or of a fix round.
-  - `docs`: only docs: `docs/`, `README.md`, `AGENTS.md`, the ADRs, and the records of eval runs.
-  - `build`: the build and its pins: `go.mod`, `go.sum`, `dagger.toml`, `dagger.lock`, `tools/openspec/package.json` and `tools/openspec/package-lock.json`.
-  - `ci`: CI configuration.
-  - `chore`: anything else, such as `.gitignore`.
-  - `revert`: undoes an earlier commit. Its body names the hash of that commit.
-  - Code that `dagger generate -y` writes takes the type of the source change that made it.
-  - A commit that holds only `openspec/changes/<change name>/build-report.md` is `chore(openspec): record the build report of <change name>`, also after a fix round (agent default).
-  - The commit of the result gate is `chore(openspec): record the result gate of <change name>` (agent default).
-  - The archive commit is `docs(openspec): archive <change name>`.
-- Breaking footer: the commit that makes a breaking change ends its body with the `BREAKING CHANGE:` footer, which says what broke and how a user moves to the new form. The pull request body ends with the same footer, in its footer block.
-- Body traps: no body line starts with a word followed by `(`, such as `feat(`. A release tool reads such a line as the title of another commit.
-- A change is breaking when it breaks a public contract of Loom: an interface that another repo or a user consumes, a config key and a file format included. These are Loom's contracts today. The list gives examples and is not the whole set:
-  - the `loom` commands, their arguments and their output;
-  - the envelope that a step returns;
-  - the workflow manifest format (`loom.workflow/v1`) and legacy topology format;
-  - the schema of the store;
-  - a module function that another module or the kernel calls;
-  - the environment variables that `loom` reads: `LOOM_HOME`, `LOOM_WORKFLOWS`, `LOOM_PROXY_ADDR`, `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL` and `BRAVE_API_KEY`;
-  - the layout of the kernel's local state folder, the store and the artifacts in it.
-
 ## Text rules
 
 - Attribution: `Co-Authored-By: Claude <noreply@anthropic.com>`, required at the end of every commit message that an agent wrote.
-
-## Pull request rules
-
-- Style: plain English, as the docs of this repo are written: short sentences (at most 20 words in a step the reviewer must do, 25 elsewhere), one idea per sentence, active voice, simple tenses, one meaning per word, no idioms, no hedging (should, may, might, could, probably), no contractions, no em dashes or en dashes. Describe the change, not the author. Use Loom's own words, as `docs/` uses them.
-
-## Decision records
-
-- ADR folder: `docs/adr/`.
-- Cross-repo decisions: a decision that binds Loom and another repo is not written into this repo. Name it to the owner as an open next step. Never open an entry in an enhancements repo or an issue in a `.github` repo.
-- An ADR is named `NNNN-<slug>.md`, with the number after the highest one in `docs/adr/`. It follows the form of the newest ADR in `docs/adr/` (agent default). A number is never used again. The numbers 0002, 0003, 0004, 0013, 0014, 0016 and 0017 are gone: those records were no architectural decisions, and they moved to `docs/milestones/` and `docs/snapshots.md` on 2026-12-04, or were deleted.
-- A decision that is no architectural decision is no ADR. A change writes it into its `design.md`, and its behaviour into a spec. The `decisions.md` of a milestone folder holds such a decision that was an ADR until 2026-12-04, and one that no change holds (owner, 2026-12-04).
-- For a change, an ADR is written in explore, never in propose.
-- The rules of a milestone's test are one document with numbered points, in the folder of that milestone. It is no ADR, and `docs/adr/` never holds it. Its status line names which points are the owner's. The specs of the change that builds the test check the code against the document, so the document needs no part of its own for that (owner, 2026-12-02, and its place 2026-12-04).
-
-## Written standards
-
-<!-- The ten rules of docs/principles.md (owner, 2026-11-21); docs/test-strategy.md for tests (agent default). -->
-
-- `docs/principles.md`
-- `docs/test-strategy.md`
+- Mentions: no `@` before a word, code spans and fenced code included. Glue the `@` to a word or drop it. Search the text for `@` before it is sent.

@@ -1,6 +1,6 @@
 # Commits
 
-The commit rules of loom-engine are the sections `## Commit rules`, `## Release rules`, `## Text rules` and `## Pull request rules` of [`AGENTS.md`](../AGENTS.md). The `idea-to-code:commit` and `idea-to-code:pr` skills apply them. This file holds the scopes and some examples. Pull requests are squash-merged, so the title of a pull request becomes its one commit on `main`.
+The commit rules of loom-engine are the keys `repo.rules.commit`, `repo.rules.release` and `repo.rules.pull_request` of [`i2c.yaml`](../i2c.yaml), and the section `## Text rules` of [`AGENTS.md`](../AGENTS.md). The `idea-to-code:commit` and `idea-to-code:pr` skills apply them. This file holds the scopes and some examples. Pull requests are squash-merged, so the title of a pull request becomes its one commit on `main`.
 
 ## Scopes
 
@@ -24,7 +24,7 @@ The commit rules of loom-engine are the sections `## Commit rules`, `## Release 
 | `dagger` | `dagger.toml`, `dagger.lock` |
 | `openspec` | `openspec/` |
 | `scripts` | `scripts/`, except `scripts/kit/`: the test command, the check command and the OpenSpec PATH scripts |
-| `kit` | The files of the Idea to Code flow: `.claude/`, `.agents/`, `scripts/kit/`, `tools/openspec/`, `.envrc` |
+| `kit` | The files of the Idea to Code flow: `.claude/`, `.agents/`, `scripts/kit/`, `tools/openspec/`, `.envrc`, `i2c.yaml` |
 
 A `docs` commit takes the scope of the doc, such as `docs(adr)`, `docs(design)` or `docs(mvp)`, or the scope of the code that it documents.
 
