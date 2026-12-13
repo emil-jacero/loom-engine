@@ -228,3 +228,34 @@ Check command: sh scripts/check.sh, passed at 5f93ae6 and a843505
 
 - Answer: past | 6c1fc9fac5cd86c9b933ca198d72c81a54bfd916 | keep | title of 72 characters, where the rule asks for under 72 | 2026-12-13T12:10Z
 - Answer: past | 2c5317f120a8dc19535a583f68e011348440adba | keep | build report commit titled record the fix round, not record the build report | 2026-12-13T12:10Z
+
+## Fix round
+
+The third verify (Base: main) found one item, a commit title, and no critical issue or OpenSpec warning. Its lead 1 showed that main had moved during the run: bd294e5 removed the choice workflow, the eval scripts and their specs, and faa818b set that work commits directly on main.
+
+| Finding | Route | Outcome |
+| --- | --- | --- |
+| P7: c58c712, title of 74 characters, the exact title of the typing rule for this change name | Past commit | The owner kept it. |
+| Lead 1: main removed parts of this change, and a trial merge gave 92 conflicts | Owner | The owner chose to merge main into the branch, take every removal, and trim the change. Done in dccda8d. |
+
+The merge commit dccda8d:
+
+- takes every removal of main: `workflows/choice`, `eval/` and its tests, `cmd/loom/choice_workflow_integration_test.go`, `internal/kernel/choice_integration_test.go`, and the choice-decide scope of `dagger.toml`;
+- keeps this branch's side where git paired main's removal of the `modules/choice` generated code with this branch's new files under `test/modules/` and `workflows/cve/`;
+- ports main's edits: the recall test learns from the CVE workflow, the deep-research step modules cite `docs/milestones/1-mvp/questions.md`, and `docs/test-strategy.md` takes main's revision;
+- drops `eval/test_*.py` from `repo.commands.test_files` and the eval tier from `scripts/test.sh`;
+- trims the change folder: no delta for `choice-workflow` or `policy-rounds`; the requirement on the scripts keeps only the end-to-end scripts; the list of workflow folders has five; a note in the proposal, the design and the tasks; ledger entry q23 replaces q1.
+
+The merge edits test files (`cmd/loom/cve_workflow_integration_test.go`, `cmd/loom/recall_workflow_integration_test.go`, `cmd/loom/feedback_test.go`, `cmd/loom/repo_layout_test.go`) and deletes the choice tests. The test lock reads no merge commit, so this report names them. Each edit takes main's side or removes what main removed.
+
+The full test command and the check command passed on the merged tree.
+
+Questions put to the owner: how the branch takes in main, and P7.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+Check command: sh scripts/check.sh, passed at dccda8d
+
+### Answers
+
+- Answer: past | c58c7126e4b46debb3c78bc408dd1dfe86eedb66 | keep | title of 74 characters, the typing rule title for this change name | 2026-12-13T12:30Z
