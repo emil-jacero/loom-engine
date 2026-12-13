@@ -62,6 +62,8 @@ Splits workflows out of monolithic Python modules into declarative workflow fold
 
 **Done when** every workflow in the repo runs as a CUE-validated manifest folder under `workflows/` with standalone step modules, `loom check` passes on all of them in `scripts/check.sh`, and legacy `workflow()` loading is removed.
 
+**Closed on 2026-12-13, by the owner.** Both changes are archived, and the done-when held on that day. The five workflows under `workflows/` (`cve`, `deep-research`, `recall`, `stub` and `tender`) are manifest folders, `loom check` finds all five valid in `scripts/check.sh`, and `loom` refuses a module that has only a `workflow()` function. One gap stays open: a run's digest leaves out the modules that a step reaches through a Dagger client, such as `modules/tools` (`docs/program-design.md`). The owner put off its fix on 2026-12-13. It matters for milestone 4, which records what each run used.
+
 ## 4. Artifacts
 
 Shows that Loom knows every thing that a run takes in or gives out: what it is, where it is kept and where it came from.
