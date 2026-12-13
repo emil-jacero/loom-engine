@@ -1357,7 +1357,7 @@ def right_bin(id, name="small"):
 
 
 def bin_json(bin):
-    """The text of bin.json of a run that gave bin, in the form of the tender step (modules/tender)."""
+    """The text of bin.json of a run that gave bin, in the form of the tender step (workflows/tender)."""
     return json.dumps({"bins": [{"id": "bin", "bin": bin, "reason": "The notice fits this bin."}]})
 
 
@@ -1381,8 +1381,8 @@ class Loom:
       read, a record of kind answer, a key that a record does not hold, a target that is not
       bin.json of a run that stored one, a selector of an accept, and a correction that is not
       of the field bin of the item bin with one of the four bins as its value.
-    The distiller run of the recall workflow (slice S10), as cmd/loom and modules/recall answer:
-    - start modules/recall <workflow> --slot recall=<name> --prompt "<text>": makes a run of the
+    The distiller run of the recall workflow (slice S10), as cmd/loom and workflows/recall answer:
+    - start <recall workflow> <workflow> --slot recall=<name> --prompt "<text>": makes a run of the
       workflow recall, ready at its step distill, and prints its id. It refuses, as loom does, a
       question that names no workflow with a run in the store, a slot other than recall, and an
       empty or a second --prompt. The run binds the newest revision of <name> that counts: one
@@ -1402,7 +1402,7 @@ class Loom:
       approve or revise. approve delivers the run. revise makes it ready at distill again, and
       after the third draft it abandons the run: distill may run three times (max_visits). It
       prints "<run>: <status> at <state>". answers keeps each answer: home, run, answer, comment.
-    The slot of a start of modules/tender, as internal/kernel/slots.go binds it (spec
+    The slot of a start of the tender workflow, as internal/kernel/slots.go binds it (spec
     workflow-slots): --slot recall=<name> binds the newest revision of <name> in the store that
     counts, one that a delivered run made. When <name> has no revision, or none that counts, the
     start fails with the exit code 1 and the error of loom, and makes no run. refused keeps each
@@ -1413,9 +1413,9 @@ class Loom:
     loom answer fail with the exit code 1, once, before it is taken; its error names no run, so a
     test sees whether the script names the run itself.
     Any other command fails the test. answer(question, n) gives the end of the run of the n-th
-    start of modules/tender, counted from 0: (status, text of bin.json or None). stop_at = k
-    raises KeyboardInterrupt at the start after k starts of modules/tender, as a person who stops
-    the script, once. fail_start_at = k makes the start of modules/tender after k starts fail with
+    start of the tender workflow, counted from 0: (status, text of bin.json or None). stop_at = k
+    raises KeyboardInterrupt at the start after k starts of the tender workflow, as a person who stops
+    the script, once. fail_start_at = k makes the start of the tender workflow after k starts fail with
     the exit code 1, once, and make no run; failed_starts keeps the question of that start.
     fail_import_at = k makes the import after k imports fail with the exit code 1, once, and
     store nothing; its error names no run, and failed_imports keeps the run of that import.
@@ -1423,6 +1423,12 @@ class Loom:
     holds the ids of runs whose loom status <run> fails with the exit code 1, with an error that
     names no run and no status. A status "ready" from answer leaves the run ready after serve, as
     a run that did not end.
+
+    The stand-in tells the two workflows apart by the last part of the path that a start names:
+    recall for the recall workflow, and any other for the tender workflow. So it answers a start
+    of either folder, and each start keeps the path as given under "workflow" and its kind,
+    "recall" or "tender", under "kind": the tests of the path (change
+    migrate-workflows-to-manifests) read "workflow", and every other test reads "kind".
     """
 
     # The keys of a record in the record format (internal/kernel/feedback.go).
@@ -1464,7 +1470,7 @@ class Loom:
         return len(revisions)
 
     def slot_problem(self, home, slots):
-        """The error of loom start for the slots of a start of modules/tender, or None when each binds."""
+        """The error of loom start for the slots of a start of the tender workflow, or None when each binds."""
         for slot in slots:
             _, _, value = slot.partition("=")
             name, at, number = value.partition("@")
@@ -1596,7 +1602,7 @@ class Loom:
                 prompts.append(item[len("--prompt="):])
             else:
                 positional.append(item)
-        if positional[:1] == ["modules/recall"]:
+        if positional and pathlib.PurePosixPath(positional[0]).name == "recall":
             return self.start_recall(home, positional, slots, prompts, rest)
         if self.stop_at is not None and self.count == self.stop_at:
             self.stop_at = None
@@ -1609,13 +1615,13 @@ class Loom:
             return 1, "loom: start: the store is busy"
         problem = self.slot_problem(home, slots)
         if problem:
-            self.refused.append({"home": home, "workflow": positional[0], "question": positional[1],
+            self.refused.append({"home": home, "workflow": positional[0], "kind": "tender", "question": positional[1],
                                  "slots": slots, "prompts": prompts, "run": None, "args": rest})
             return 1, problem
         run = f"r-{len(self.runs) + 1:06x}"
         self.runs[run] = {"home": home, "status": "ready", "content": None, "question": positional[1],
                           "n": self.count}
-        self.starts.append({"home": home, "workflow": positional[0], "question": positional[1],
+        self.starts.append({"home": home, "workflow": positional[0], "kind": "tender", "question": positional[1],
                             "slots": slots, "prompts": prompts, "run": run, "args": rest})
         self.count += 1
         return 0, run
@@ -1671,7 +1677,7 @@ class Loom:
         self.runs[run] = {"home": home, "workflow": "recall", "status": "ready", "state": "distill", "content": None,
                           "question": positional[1], "slot": artifact, "bound": bound, "drafts": [],
                           "error": None, "recall": self.recall_starts}
-        self.starts.append({"home": home, "workflow": positional[0], "question": positional[1],
+        self.starts.append({"home": home, "workflow": positional[0], "kind": "recall", "question": positional[1],
                             "slots": slots, "prompts": prompts, "run": run, "args": rest})
         self.recall_starts += 1
         return 0, run
@@ -1862,12 +1868,12 @@ class Rounds(Script):
         self.loom.refused.clear()
 
     def assert_no_slot(self, count, home):
-        """count starts of modules/tender were tried since the last clear, each in home with no --slot.
+        """count starts of the tender workflow were tried since the last clear, each in home with no --slot.
 
         A start that loom refused counts as tried: the stand-in refuses a slot of lessons with no
         revision that counts, as the kernel does.
         """
-        tried = [s for s in self.loom.starts + self.loom.refused if s["workflow"] == "modules/tender"]
+        tried = [s for s in self.loom.starts + self.loom.refused if s["kind"] == "tender"]
         self.assertEqual([s["slots"] for s in tried], [[]] * count,
                          "a run starts with a --slot while no round closed as approved")
         for s in tried:
@@ -1877,15 +1883,15 @@ class Rounds(Script):
         return [json.loads(s["question"])["id"] for s in self.loom.starts]
 
     def tried(self):
-        """The starts of modules/tender since the last clear, those that loom made a run for and those it
+        """The starts of the tender workflow since the last clear, those that loom made a run for and those it
         refused: a start whose slot names an artifact with no revision that counts is refused, as the
         kernel refuses it, so a test of the slot looks at both."""
-        return [s for s in self.loom.starts + self.loom.refused if s["workflow"] == "modules/tender"]
+        return [s for s in self.loom.starts + self.loom.refused if s["kind"] == "tender"]
 
     def assert_names_no_policy(self, start, name):
         """No argument of the loom start start holds the name of the policy, but for the question of a run
-        of modules/tender: that holds the text of a notice, which may hold the word by chance."""
-        question = start["question"] if start["workflow"] == "modules/tender" else None
+        of the tender workflow: that holds the text of a notice, which may hold the word by chance."""
+        question = start["question"] if start["kind"] == "tender" else None
         for arg in start["args"]:
             if arg != question:
                 self.assertNotIn(name, arg, f"a loom start names the policy {name}: {start['args']}")
@@ -1939,14 +1945,18 @@ class ABatchIsAFixedPartOfTheFile(Rounds):
 
 
 class ARoundSortsOneTeachingBatchWithTheLessonsSoFar(Rounds):
+    # Scenario: Round 1 runs with no slot (spec policy-rounds of the change
+    # migrate-workflows-to-manifests): 150 runs with loom start workflows/tender.
     def test_round_1_runs_with_no_slot(self):
         self.ran("small", 1)
         self.assertEqual(len(self.loom.starts), BATCH)
         for s in self.loom.starts:
-            self.assertEqual(s["workflow"], "modules/tender")
+            self.assertEqual(s["workflow"], "workflows/tender")
             self.assertEqual(s["home"], self.store("small"))
             self.assertEqual(s["slots"], [], f"a run of round 1 starts with a slot: {s['args']}")
 
+    # Scenario: A later round binds the lessons. A guard test: the change
+    # migrate-workflows-to-manifests keeps its behaviour.
     def test_a_later_round_binds_the_lessons(self):
         # Round 1 is closed as approved, so a revision of the artifact lessons counts.
         self.closed_rounds("small", 1, [APPROVED])
@@ -1970,6 +1980,8 @@ class ARoundSortsOneTeachingBatchWithTheLessonsSoFar(Rounds):
             self.assertEqual(s["prompts"], [])
             self.assert_names_no_policy(s, "large")
 
+    # Scenario: A round waits for the round before it. A guard test: the change
+    # migrate-workflows-to-manifests keeps its behaviour.
     def test_a_round_waits_for_the_round_before_it(self):
         self.closed_rounds("small", 1)
         self.ran("small", 2)
@@ -1984,6 +1996,8 @@ class ARoundSortsOneTeachingBatchWithTheLessonsSoFar(Rounds):
     def test_round_2_waits_for_a_round_1_that_never_ran(self):
         self.assert_refused(self.round("small", 2), r"(?i)\bround\s*1\b")
 
+    # Scenario: Each policy has its own store. A guard test: the change
+    # migrate-workflows-to-manifests keeps its behaviour.
     def test_each_policy_has_its_own_store(self):
         self.ran("large", 1)
         self.assertEqual(len(self.loom.starts), BATCH)
@@ -2333,7 +2347,7 @@ class NoRunOutsideARoundGetsAFeedbackRecord(Corrections):
 # The tests of the distiller run of a round (slice S10). They fix these forms for the code and
 # for later slices:
 #
-# - The command is distill <policy> <n>. It starts one run with loom start modules/recall
+# - The command is distill <policy> <n>. It starts one run with loom start workflows/recall
 #   tender-sort --slot recall=lessons --prompt "<text>" in the store of the rounds of the
 #   policy, and serves it with loom serve --drain. The project artifact is lessons in the store
 #   of each policy, and no argument of the start holds the name of the policy (design A7). The text is one sentence that names the
@@ -2426,11 +2440,11 @@ class Distills(Corrections):
         self.loom.answers.clear()
 
     def recall_starts(self):
-        return [s for s in self.loom.starts if s["workflow"] == "modules/recall"]
+        return [s for s in self.loom.starts if s["kind"] == "recall"]
 
     def one_recall_start(self):
         starts = self.recall_starts()
-        self.assertEqual(len(starts), 1, f"not one start of modules/recall: {[s['args'] for s in starts]}")
+        self.assertEqual(len(starts), 1, f"not one start of the recall workflow: {[s['args'] for s in starts]}")
         return starts[0]
 
     def answered(self):
@@ -2455,12 +2469,16 @@ class Distills(Corrections):
 
 
 class TheDistillerRunOfARoundStatesTheSizeLimit(Distills):
+    # Scenario: The start names the limit (spec policy-rounds of the change
+    # migrate-workflows-to-manifests): loom start workflows/recall tender-sort --slot
+    # recall=lessons --prompt "<text>".
     def test_the_start_names_the_limit(self):
         # Precondition: the canned large policy has the limit of the scenario.
         self.assertEqual(policy.size_limit([policy.clause_text(c) for c in LIMIT_400]), LIMIT)
         self.taught("small", 1)
         self.distilled("small", 1)
         start = self.one_recall_start()
+        self.assertEqual(start["args"][:5], ["workflows/recall", "tender-sort", "--slot", LESSONS_SLOT, "--prompt"])
         self.assertEqual(start["home"], self.store("small"))
         self.assertEqual(start["question"], "tender-sort")
         self.assertEqual(start["slots"], [LESSONS_SLOT])
@@ -2521,6 +2539,8 @@ class TheDistillerRunOfARoundStatesTheSizeLimit(Distills):
         self.distilled("small", 1)
         self.one_recall_start()
 
+    # Scenario: A round with no correction needs no distiller run. A guard test: the change
+    # migrate-workflows-to-manifests keeps its behaviour.
     def test_a_round_with_no_correction_needs_no_distiller_run(self):
         self.distilled_rounds("small", 3)
         self.loom.answer = lambda question, n: ("delivered", bin_json(right_bin(notice_id(question))))
@@ -2977,7 +2997,7 @@ class TheFinalBatchRunsOnceWithNoLessonsAndOnceWithTheLastLessons(Finals):
         base = self.kind_store("small", "base")
         self.assertEqual(len(self.loom.starts), FINAL)
         for s in self.loom.starts:
-            self.assertEqual(s["workflow"], "modules/tender")
+            self.assertEqual(s["workflow"], "workflows/tender")
             self.assertEqual(s["home"], base)
             self.assertEqual(s["slots"], [], f"a run of the pass with no lessons starts with a slot: {s['args']}")
         self.assertEqual(self.started_ids(), self.ids(901, 1400))
@@ -2994,7 +3014,7 @@ class TheFinalBatchRunsOnceWithNoLessonsAndOnceWithTheLastLessons(Finals):
         tried = self.tried()
         self.assertEqual(len(tried), FINAL)
         for s in tried:
-            self.assertEqual(s["workflow"], "modules/tender")
+            self.assertEqual(s["workflow"], "workflows/tender")
             self.assertEqual(s["home"], self.store("small"))
             self.assertEqual(s["slots"], [LESSONS_SLOT], f"a run of the pass with lessons starts with {s['args']}")
         self.assertEqual(len(self.loom.starts), FINAL)
@@ -3233,7 +3253,7 @@ class TheTwinsRunWithNoLessonsAndWithTheLastLessons(Finals):
         tried = self.tried()
         self.assertEqual(len(tried), len(probes))
         for s in tried:
-            self.assertEqual(s["workflow"], "modules/tender")
+            self.assertEqual(s["workflow"], "workflows/tender")
             self.assertEqual(s["home"], home)
             self.assertEqual(s["slots"], slots, f"a twin starts with {s['args']}")
         self.assertEqual(len(self.loom.starts), len(probes))
@@ -3558,6 +3578,55 @@ def shaped(value, like):
 def ran(id, run, bin, no_answer_status="abandoned"):
     """A result of a run in a pass file: a run with a bin is delivered, one with none gave no answer."""
     return {"id": id, "run": run, "status": "delivered" if bin else no_answer_status, "bin": bin}
+
+
+class TheScriptStartsTheWorkflowFolders(Finals, Distills):
+    """Spec workflow-manifests of the change migrate-workflows-to-manifests, scenario "The eval scripts
+    build loom start commands for workflow folders": each loom start that policy.py builds names the
+    workflow folder workflows/tender or workflows/recall, and no path under modules/.
+
+    A start that loom refused counts too: the script built it. The question of a run of the tender
+    workflow holds the text of a notice, and is left out of the search for modules/.
+    """
+
+    FOLDERS = {"tender": "workflows/tender", "recall": "workflows/recall"}
+
+    def assert_folders(self, starts):
+        """Each start names the folder of its workflow, and no argument names a path under modules/."""
+        self.assertTrue(starts, "the command tried no loom start")
+        workflows = sorted({s["workflow"] for s in starts})
+        self.assertEqual(workflows, sorted({self.FOLDERS[s["kind"]] for s in starts}),
+                         f"the loom starts name {workflows}")
+        for s in starts:
+            question = s["question"] if s["kind"] == "tender" else None
+            under_modules = [a for a in s["args"] if a != question and "modules/" in a]
+            self.assertEqual(under_modules, [], f"a loom start names a path under modules/: {s['args'][:1]}")
+
+    def test_each_start_of_a_round_names_workflows_tender(self):
+        self.ran("small", 1)
+        self.assert_folders(self.loom.starts + self.loom.refused)
+        self.close("small", 1)
+        self.loom.starts.clear()
+        self.loom.refused.clear()
+        self.ran("small", 2)
+        self.assert_folders(self.loom.starts + self.loom.refused)
+
+    def test_the_start_of_the_distiller_run_names_workflows_recall(self):
+        self.taught("small", 1)
+        self.distilled("small", 1)
+        self.assert_folders([self.one_recall_start()])
+
+    def test_each_start_of_the_final_pass_and_of_the_probes_names_workflows_tender(self):
+        self.finished("small", "base")
+        self.assert_folders(self.loom.starts + self.loom.refused)
+        self.loom.starts.clear()
+        self.probed("small", "base")
+        self.assert_folders(self.loom.starts + self.loom.refused)
+
+    def test_each_start_of_the_final_pass_with_lessons_names_workflows_tender(self):
+        self.closed_rounds("small", 6)
+        self.finished("small", "recall")
+        self.assert_folders(self.tried())
 
 
 class Reports(Script):

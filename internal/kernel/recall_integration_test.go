@@ -14,12 +14,15 @@ import (
 	"time"
 )
 
-// This test is the boundary of the recall module with the engine: the step
-// distill of the real module reads, through the three snapshot tools, a
-// snapshot folder that the kernel's own code wrote (assumption A19 of the
-// change add-recall), and the model gives its reply as calls of the six
-// reply tools of the module (design V1). The replies are canned, so they say
-// nothing about the prompt (docs/test-strategy.md).
+// This test is the boundary of the step module distill of the workflow
+// folder workflows/recall with the engine: the step distill reads, through
+// the three snapshot tools, a snapshot folder that the kernel's own code
+// wrote (assumption A19 of the change add-recall), and the model gives its
+// reply as calls of the six reply tools of the module (design V1). The
+// kernel loads the folder as loom start does, and launches the step on the
+// local Dagger engine, which calls the function run of ./modules/distill
+// (change migrate-workflows-to-manifests, slice S3). The replies are canned,
+// so they say nothing about the prompt (docs/test-strategy.md).
 
 // learnFromTopology is the workflow to learn from: one gate, so that a run
 // of it waits and can hold a comment of a person.
@@ -164,7 +167,7 @@ func replyToolFaults(t *testing.T, r standInRequest) []string {
 // step returns the draft. Scenario of the requirement "The reply of the
 // distiller has a schema through the reply tools": the request holds the
 // schema of each reply tool.
-// Done when: the integration case launches distill of the real module with
+// Done when: the integration case launches distill of workflows/recall with
 // a folder that the kernel wrote, each request to the stand-in lists the
 // tools files, read and search, the six reply tools and no other, each of
 // the three tool results of the snapshot tools holds content of the folder,
@@ -230,15 +233,19 @@ func TestDistillReadsTheSnapshotFolderThatTheKernelWrote(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer proxy.Close()
-	module, err := filepath.Abs("../../modules/recall")
+	wfDir, err := filepath.Abs("../../workflows/recall")
 	if err != nil {
 		t.Fatal(err)
+	}
+	wf, err := LoadWorkflow(wfDir)
+	if err != nil {
+		t.Fatalf("the workflow folder workflows/recall does not load: %v", err)
 	}
 	runner := Dagger{Proxy: proxy}
-	recall, digest, err := runner.Workflow(ctx, module)
-	if err != nil {
+	if err := runner.SettleBuiltinTools(&wf.Topology); err != nil {
 		t.Fatal(err)
 	}
+	module, digest, recall := wf.Dir, wf.Digest, wf.Topology
 	slot, err := store.FillSlot(recall, "recall", "deep-research-lessons", 0)
 	if err != nil {
 		t.Fatal(err)
@@ -249,7 +256,7 @@ func TestDistillReadsTheSnapshotFolderThatTheKernelWrote(t *testing.T) {
 		t.Fatalf("the store froze no snapshot of deep-research: found %v, %v", found, err)
 	}
 	run := NewRun(NewRunID(), module, digest, recall, []byte(`{"question": "deep-research"}`))
-	run.Slots, run.Snapshot = bound, &frozen
+	run.Slots, run.Snapshot, run.Modules = bound, &frozen, wf.Modules
 	if err := store.CreateRun(run); err != nil {
 		t.Fatal(err)
 	}

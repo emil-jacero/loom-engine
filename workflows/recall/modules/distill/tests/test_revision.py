@@ -1,4 +1,4 @@
-"""Run with: python3 -m unittest discover -s modules/recall/tests
+"""Run with: python3 -m unittest discover -s workflows/recall/modules/distill/tests
 
 The next revision of the recall artifact and the id of each new lesson
 (spec lesson-distilling of the change add-recall, assumptions A6, A11 and
@@ -16,6 +16,11 @@ Each reply here passes reply.check against its earlier lessons and the
 records of the sample frozen file. The builder does not read the frozen
 file, so a reply deals only with the records that its test needs, and the
 check runs with no new record.
+
+The suite reads the step module distill of the workflow folder
+workflows/recall (change migrate-workflows-to-manifests). It finds the Python
+package of the module as the one folder under src that holds step.py, and it
+reads the shared package loom_role from modules/role.
 """
 
 import copy
@@ -24,14 +29,30 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src" / "recall"))
-sys.path.insert(0, str(Path(__file__).parents[2] / "role" / "src"))  # the shared package loom_role
+TESTS = Path(__file__).resolve().parent
+DISTILL = TESTS.parent  # workflows/recall/modules/distill
+ROOT = TESTS.parents[4]
 
-import earlier  # noqa: E402
-import revision  # noqa: E402
+
+def package_folder():
+    """Return the folder of the Python package of the step module distill: the one folder under src that holds step.py, or None."""
+    found = sorted((DISTILL / "src").glob("*/step.py"))
+    return found[0].parent if len(found) == 1 else None
+
+
+PACKAGE = package_folder()
+MISSING = f"the step module {DISTILL.relative_to(ROOT)} holds no Python package with step.py under src"
+
+sys.path.insert(0, str(ROOT / "modules" / "role" / "src"))  # the shared package loom_role
+if PACKAGE:
+    sys.path.insert(0, str(PACKAGE))
+    import earlier  # noqa: E402
+    import revision  # noqa: E402
+else:
+    earlier = revision = None
+
 from loom_role import lessons as role_lessons  # noqa: E402
 
-ROOT = Path(__file__).parents[3]
 FOLDER = ROOT / "internal" / "kernel" / "testdata" / "sample-snapshot"
 BUNDLE = json.loads((ROOT / "cmd" / "loom" / "testdata" / "sample-bundle.json").read_text())
 FROZEN = json.loads((FOLDER / "snapshot.json").read_text())
@@ -127,7 +148,14 @@ def records_set_aside(value):
     return [entry["record"] for entry in value["set_aside"]]
 
 
-class TheRecallArtifactHoldsLessonsLinksAndRecordsSetAside(unittest.TestCase):
+class DistillCase(unittest.TestCase):
+    """A test of the step module distill: it fails at once when the module is missing."""
+
+    def setUp(self):
+        self.assertIsNotNone(PACKAGE, MISSING)
+
+
+class TheRecallArtifactHoldsLessonsLinksAndRecordsSetAside(DistillCase):
     """Requirement: The recall artifact holds lessons, links and records set aside."""
 
     def test_a_revision_that_code_builds_holds_the_three_lists(self):
@@ -230,7 +258,7 @@ class TheRecallArtifactHoldsLessonsLinksAndRecordsSetAside(unittest.TestCase):
         self.assertEqual(role_lessons.lessons(bundle_with(text)), [LESSON_1_TEXT, LESSON_2_TEXT])
 
 
-class ALessonHoldsOnlyWhatItWasMadeWith(unittest.TestCase):
+class ALessonHoldsOnlyWhatItWasMadeWith(DistillCase):
     """Requirement: A lesson holds only what it was made with."""
 
     def test_a_new_lesson_holds_its_seven_fields(self):
@@ -251,7 +279,7 @@ class ALessonHoldsOnlyWhatItWasMadeWith(unittest.TestCase):
         self.assertEqual(sorted(lesson_of(value, "lesson-1")), sorted(FIELDS))
 
 
-class CodeBuildsTheNextRevisionFromTheDecisions(unittest.TestCase):
+class CodeBuildsTheNextRevisionFromTheDecisions(DistillCase):
     """Requirement: Code builds the next revision from the decisions."""
 
     def test_a_kept_lesson_is_the_same_in_both_revisions(self):
@@ -311,7 +339,7 @@ class CodeBuildsTheNextRevisionFromTheDecisions(unittest.TestCase):
         )
 
 
-class TheLinksAndTheRecordsSetAsideAreCarriedOn(unittest.TestCase):
+class TheLinksAndTheRecordsSetAsideAreCarriedOn(DistillCase):
     """Requirement: The links and the records set aside are carried on."""
 
     def test_a_new_link_stands_after_the_earlier_links(self):
@@ -368,7 +396,7 @@ def drop_3():
     return {"lesson": "lesson-3", "decision": "drop", "reason": DROP_REASON}
 
 
-class TheRecordsOfADroppedLessonAreSetAside(unittest.TestCase):
+class TheRecordsOfADroppedLessonAreSetAside(DistillCase):
     """Requirement: The records of a dropped lesson are set aside."""
 
     def test_the_records_of_a_dropped_lesson_are_set_aside(self):
@@ -404,7 +432,7 @@ def frozen_with_no_revision():
     return frozen
 
 
-class CodeGivesEachNewLessonAnIdThatWasNeverUsed(unittest.TestCase):
+class CodeGivesEachNewLessonAnIdThatWasNeverUsed(DistillCase):
     """Requirement: Code gives each new lesson an id that was never used."""
 
     def test_the_first_lesson_of_a_new_name_is_lesson_1(self):

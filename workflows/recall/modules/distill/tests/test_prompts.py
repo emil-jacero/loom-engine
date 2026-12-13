@@ -1,4 +1,4 @@
-"""Run with: python3 -m unittest discover -s modules/recall/tests
+"""Run with: python3 -m unittest discover -s workflows/recall/modules/distill/tests
 
 The prompt of the distiller (spec lesson-distilling of the change add-recall,
 assumption A13 of its design). No test needs Dagger, and no test calls a
@@ -20,6 +20,11 @@ The prompt marks its parts with tags, as the prompt of the choice module
 does: <new_records>, <revisions>, <words_of_the_person>, <earlier_draft> and
 <reviewer_comment>. A count stands as "<linked> of <reviewed>", as the
 scenarios write it.
+
+The suite reads the step module distill of the workflow folder
+workflows/recall (change migrate-workflows-to-manifests). It finds the Python
+package of the module as the one folder under src that holds step.py, and it
+reads the shared package loom_role from modules/role.
 """
 
 import copy
@@ -29,12 +34,27 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src" / "recall"))
-sys.path.insert(0, str(Path(__file__).parents[2] / "role" / "src"))  # the shared package loom_role
+TESTS = Path(__file__).resolve().parent
+DISTILL = TESTS.parent  # workflows/recall/modules/distill
+ROOT = TESTS.parents[4]
 
-import prompts  # noqa: E402
 
-ROOT = Path(__file__).parents[3]
+def package_folder():
+    """Return the folder of the Python package of the step module distill: the one folder under src that holds step.py, or None."""
+    found = sorted((DISTILL / "src").glob("*/step.py"))
+    return found[0].parent if len(found) == 1 else None
+
+
+PACKAGE = package_folder()
+MISSING = f"the step module {DISTILL.relative_to(ROOT)} holds no Python package with step.py under src"
+
+sys.path.insert(0, str(ROOT / "modules" / "role" / "src"))  # the shared package loom_role
+if PACKAGE:
+    sys.path.insert(0, str(PACKAGE))
+    import prompts  # noqa: E402
+else:
+    prompts = None
+
 FOLDER = ROOT / "internal" / "kernel" / "testdata" / "sample-snapshot"
 BUNDLE = json.loads((ROOT / "cmd" / "loom" / "testdata" / "sample-bundle.json").read_text())
 FROZEN = json.loads((FOLDER / "snapshot.json").read_text())
@@ -158,7 +178,14 @@ def has_id(text, record_id):
     return re.search(rf"(?<![\w-]){re.escape(record_id)}(?![\w-])", text) is not None
 
 
-class ThePromptOfTheDistillerHoldsTheSmallPartsWhole(unittest.TestCase):
+class DistillCase(unittest.TestCase):
+    """A test of the step module distill: it fails at once when the module is missing."""
+
+    def setUp(self):
+        self.assertIsNotNone(PACKAGE, MISSING)
+
+
+class ThePromptOfTheDistillerHoldsTheSmallPartsWhole(DistillCase):
     """Requirement: The prompt of the distiller holds the small parts whole."""
 
     def test_a_new_record_stands_in_the_prompt_with_the_input_of_its_run(self):
@@ -219,7 +246,7 @@ class ThePromptOfTheDistillerHoldsTheSmallPartsWhole(unittest.TestCase):
         self.assertNotRegex(prompt, r"lesson-[0-9]")  # no lesson to take a decision on
 
 
-class ThePromptHoldsTheTextOfASmallArtifact(unittest.TestCase):
+class ThePromptHoldsTheTextOfASmallArtifact(DistillCase):
     """Requirement: The prompt holds the text of a small artifact."""
 
     def test_a_small_artifact_stands_in_the_prompt(self):
@@ -256,7 +283,7 @@ class ThePromptHoldsTheTextOfASmallArtifact(unittest.TestCase):
         self.assertEqual(prompt.count("An air to water pump fits most small houses."), 1)
 
 
-class TheDistillerReadsThePromptOfThePerson(unittest.TestCase):
+class TheDistillerReadsThePromptOfThePerson(DistillCase):
     """Requirement: The distiller reads the prompt of the person."""
 
     def test_the_text_of_the_person_stands_in_the_prompt(self):
@@ -268,7 +295,7 @@ class TheDistillerReadsThePromptOfThePerson(unittest.TestCase):
         self.assertNotIn("<words_of_the_person>", prompt_of(first_bundle()))
 
 
-class AfterAReviseThePromptHoldsTheEarlierDraftAndTheComment(unittest.TestCase):
+class AfterAReviseThePromptHoldsTheEarlierDraftAndTheComment(DistillCase):
     """Requirement: After a revise the prompt holds the earlier draft and the comment."""
 
     def test_the_prompt_after_a_revise_holds_the_draft_and_the_comment(self):
@@ -291,7 +318,7 @@ class AfterAReviseThePromptHoldsTheEarlierDraftAndTheComment(unittest.TestCase):
         self.assertNotIn("lesson-5", prompt)
 
 
-class TheSampleFolderAndABundle(unittest.TestCase):
+class TheSampleFolderAndABundle(DistillCase):
     """Done when of slice S7: each new record with the input of its run, each earlier lesson with its count, the why of each revision."""
 
     def test_each_new_record_stands_with_the_input_and_the_journal_of_its_run(self):

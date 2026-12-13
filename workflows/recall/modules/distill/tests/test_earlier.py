@@ -1,4 +1,4 @@
-"""Run with: python3 -m unittest discover -s modules/recall/tests
+"""Run with: python3 -m unittest discover -s workflows/recall/modules/distill/tests
 
 The earlier lessons of the slot recall, the new records of a frozen file,
 and the count of each lesson (spec lesson-distilling of the change
@@ -14,6 +14,11 @@ slot recall binds revision 2 of the folder. A test that needs another case
 changes a copy of the frozen file, of a revision or of a file in memory.
 
 A count is read as Count(linked, reviewed): "1 of 3" is linked 1, reviewed 3.
+
+The suite reads the step module distill of the workflow folder
+workflows/recall (change migrate-workflows-to-manifests). It finds the Python
+package of the module as the one folder under src that holds step.py, and it
+reads the shared package loom_role from modules/role.
 """
 
 import copy
@@ -22,13 +27,28 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src" / "recall"))
-sys.path.insert(0, str(Path(__file__).parents[2] / "role" / "src"))  # the shared package loom_role
+TESTS = Path(__file__).resolve().parent
+DISTILL = TESTS.parent  # workflows/recall/modules/distill
+ROOT = TESTS.parents[4]
 
-import earlier  # noqa: E402
-from earlier import Count  # noqa: E402
 
-ROOT = Path(__file__).parents[3]
+def package_folder():
+    """Return the folder of the Python package of the step module distill: the one folder under src that holds step.py, or None."""
+    found = sorted((DISTILL / "src").glob("*/step.py"))
+    return found[0].parent if len(found) == 1 else None
+
+
+PACKAGE = package_folder()
+MISSING = f"the step module {DISTILL.relative_to(ROOT)} holds no Python package with step.py under src"
+
+sys.path.insert(0, str(ROOT / "modules" / "role" / "src"))  # the shared package loom_role
+if PACKAGE:
+    sys.path.insert(0, str(PACKAGE))
+    import earlier  # noqa: E402
+    from earlier import Count  # noqa: E402
+else:
+    earlier = Count = None
+
 FOLDER = ROOT / "internal" / "kernel" / "testdata" / "sample-snapshot"
 BUNDLE = json.loads((ROOT / "cmd" / "loom" / "testdata" / "sample-bundle.json").read_text())
 FROZEN = json.loads((FOLDER / "snapshot.json").read_text())
@@ -99,7 +119,14 @@ def counts(frozen, lessons, changed=None):
     return earlier.count(frozen, lessons, ARTIFACT, reader(changed))
 
 
-class TheDistillerReadsTheEarlierLessonsFromItsSlot(unittest.TestCase):
+class DistillCase(unittest.TestCase):
+    """A test of the step module distill: it fails at once when the module is missing."""
+
+    def setUp(self):
+        self.assertIsNotNone(PACKAGE, MISSING)
+
+
+class TheDistillerReadsTheEarlierLessonsFromItsSlot(DistillCase):
     """Requirement: The distiller reads the earlier lessons from its slot."""
 
     def test_a_new_name_gives_no_earlier_lesson(self):
@@ -135,7 +162,7 @@ class TheDistillerReadsTheEarlierLessonsFromItsSlot(unittest.TestCase):
         self.assertEqual(lessons["set_aside"], [])
 
 
-class TheDistillerRefusesEarlierLessonsThatItCannotRead(unittest.TestCase):
+class TheDistillerRefusesEarlierLessonsThatItCannotRead(DistillCase):
     """Requirement: The distiller refuses earlier lessons that it cannot read."""
 
     def test_content_that_is_not_json_is_refused(self):
@@ -197,7 +224,7 @@ class TheDistillerRefusesEarlierLessonsThatItCannotRead(unittest.TestCase):
         self.assertRegex(str(caught.exception), r"\bset_aside\b")
 
 
-class ANewRecordIsACommentOrACorrectionThatTheEarlierLessonsDoNotName(unittest.TestCase):
+class ANewRecordIsACommentOrACorrectionThatTheEarlierLessonsDoNotName(DistillCase):
     """Requirement: A new record is a comment or a correction that the earlier lessons do not name."""
 
     def test_with_no_earlier_lesson_every_comment_and_every_correction_is_new(self):
@@ -245,7 +272,7 @@ class ANewRecordIsACommentOrACorrectionThatTheEarlierLessonsDoNotName(unittest.T
         self.assertIn("f-7", new)
 
 
-class CodeCountsHowOftenALinkedRecordStillCame(unittest.TestCase):
+class CodeCountsHowOftenALinkedRecordStillCame(DistillCase):
     """Requirement: Code counts how often a linked record still came."""
 
     def test_a_linked_record_in_one_of_three_runs_gives_1_of_3(self):
@@ -295,7 +322,7 @@ class CodeCountsHowOftenALinkedRecordStillCame(unittest.TestCase):
         self.assertEqual(counts(FROZEN, read_from(value))["lesson-9"], Count(linked=0, reviewed=0))
 
 
-class ARunHadALessonWhenTheRevisionThatItBoundHoldsTheLesson(unittest.TestCase):
+class ARunHadALessonWhenTheRevisionThatItBoundHoldsTheLesson(DistillCase):
     """Requirement: A run had a lesson when the revision that it bound holds the lesson.
 
     Each case keeps one reviewed run, so the run had the lesson exactly when
@@ -341,10 +368,11 @@ class ARunHadALessonWhenTheRevisionThatItBoundHoldsTheLesson(unittest.TestCase):
         self.assertEqual(result, {"lesson-1": Count(linked=0, reviewed=1), "lesson-2": Count(linked=0, reviewed=1)})
 
 
-class TheSampleFolderAndABundle(unittest.TestCase):
+class TheSampleFolderAndABundle(DistillCase):
     """Done when of slice S4: the earlier lessons, the ids of the new records and the count of each lesson."""
 
     def setUp(self):
+        super().setUp()
         self.bundle = bundle_with(REVISION_2_TEXT)
 
     def test_the_earlier_lessons_hold_their_links_and_records_set_aside(self):

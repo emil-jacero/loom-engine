@@ -1,4 +1,4 @@
-"""Run with: python3 -m unittest discover -s modules/recall/tests
+"""Run with: python3 -m unittest discover -s workflows/recall/modules/distill/tests
 
 The review text of a draft of the lessons (spec lesson-distilling of the
 change add-recall, assumption A18 of its design). No test needs Dagger, and
@@ -26,6 +26,11 @@ a higher level. The records that the reply links stand under a heading with
 the word "linked", and those it sets aside under a heading with the words
 "set aside"; neither heading holds a lesson id. A count stands as
 "<linked> of <reviewed>", as the scenarios write it.
+
+The suite reads the step module distill of the workflow folder
+workflows/recall (change migrate-workflows-to-manifests). It finds the Python
+package of the module as the one folder under src that holds step.py, and it
+reads the shared package loom_role from modules/role.
 """
 
 import copy
@@ -35,16 +40,31 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src" / "recall"))
-sys.path.insert(0, str(Path(__file__).parents[2] / "role" / "src"))  # the shared package loom_role
+TESTS = Path(__file__).resolve().parent
+DISTILL = TESTS.parent  # workflows/recall/modules/distill
+ROOT = TESTS.parents[4]
 
-import earlier  # noqa: E402
-import reply as reply_check  # noqa: E402
-import revision  # noqa: E402
-import review  # noqa: E402
-from earlier import Count  # noqa: E402
 
-ROOT = Path(__file__).parents[3]
+def package_folder():
+    """Return the folder of the Python package of the step module distill: the one folder under src that holds step.py, or None."""
+    found = sorted((DISTILL / "src").glob("*/step.py"))
+    return found[0].parent if len(found) == 1 else None
+
+
+PACKAGE = package_folder()
+MISSING = f"the step module {DISTILL.relative_to(ROOT)} holds no Python package with step.py under src"
+
+sys.path.insert(0, str(ROOT / "modules" / "role" / "src"))  # the shared package loom_role
+if PACKAGE:
+    sys.path.insert(0, str(PACKAGE))
+    import earlier  # noqa: E402
+    import revision  # noqa: E402
+    import review  # noqa: E402
+    import reply as reply_check  # noqa: E402
+    from earlier import Count  # noqa: E402
+else:
+    earlier = revision = review = reply_check = Count = None
+
 FOLDER = ROOT / "internal" / "kernel" / "testdata" / "sample-snapshot"
 BUNDLE = json.loads((ROOT / "cmd" / "loom" / "testdata" / "sample-bundle.json").read_text())
 FROZEN = json.loads((FOLDER / "snapshot.json").read_text())
@@ -90,12 +110,16 @@ FULL_REPLY = {
     "links": [{"record": "f-10", "lesson": "lesson-1"}],
     "set_aside": [{"record": "f-15", "reason": F15_REASON}],
 }
-FULL_COUNTS = {
-    "lesson-1": Count(linked=1, reviewed=2),
-    "lesson-2": Count(linked=0, reviewed=4),
-    "lesson-3": Count(linked=0, reviewed=1),
-    "lesson-4": Count(linked=0, reviewed=0),
-}
+
+
+def full_counts():
+    """The count of each earlier lesson of revision 1 in the full case."""
+    return {
+        "lesson-1": Count(linked=1, reviewed=2),
+        "lesson-2": Count(linked=0, reviewed=4),
+        "lesson-3": Count(linked=0, reviewed=1),
+        "lesson-4": Count(linked=0, reviewed=0),
+    }
 
 
 def bundle_with(content, revision_number, digest):
@@ -130,7 +154,7 @@ def build(lessons, reply, ids, counts, revision_number=2, frozen=FROZEN):
 
 
 def full_text():
-    return build(read(REVISION_1_TEXT, 1, REVISION_1), FULL_REPLY, ["lesson-5"], FULL_COUNTS, revision_number=1)
+    return build(read(REVISION_1_TEXT, 1, REVISION_1), FULL_REPLY, ["lesson-5"], full_counts(), revision_number=1)
 
 
 def keep_both(links=(), set_aside=(), new_lessons=()):
@@ -198,10 +222,18 @@ def has_count(text, linked, reviewed):
     return re.search(rf"(?<!\d){linked} of {reviewed}(?!\d)", text) is not None
 
 
-class TheReviewTextShowsEachDecision(unittest.TestCase):
+class DistillCase(unittest.TestCase):
+    """A test of the step module distill: it fails at once when the module is missing."""
+
+    def setUp(self):
+        self.assertIsNotNone(PACKAGE, MISSING)
+
+
+class TheReviewTextShowsEachDecision(DistillCase):
     """Requirement: The review text shows each decision."""
 
     def setUp(self):
+        super().setUp()
         self.text = full_text()
 
     def test_a_new_lesson_is_shown_with_its_records(self):
@@ -254,7 +286,7 @@ class TheReviewTextShowsEachDecision(unittest.TestCase):
         self.assertRegex(text, re.compile(r"no earlier revision", re.IGNORECASE))
 
 
-class TheReviewTextShowsTheCountOfEachEarlierLesson(unittest.TestCase):
+class TheReviewTextShowsTheCountOfEachEarlierLesson(DistillCase):
     """Requirement: The review text shows the count of each earlier lesson."""
 
     def test_the_count_is_shown_as_two_numbers(self):
@@ -288,10 +320,11 @@ class TheReviewTextShowsTheCountOfEachEarlierLesson(unittest.TestCase):
         self.assertNotRegex(text, re.compile(r"\bfixed\b", re.IGNORECASE))
 
 
-class TheReviewTextListsWhatWasLinkedAndWhatWasSetAside(unittest.TestCase):
+class TheReviewTextListsWhatWasLinkedAndWhatWasSetAside(DistillCase):
     """Requirement: The review text lists what was linked and what was set aside."""
 
     def setUp(self):
+        super().setUp()
         self.text = full_text()
 
     def test_a_record_that_was_set_aside_is_listed_with_its_reason(self):
@@ -320,10 +353,11 @@ class TheReviewTextListsWhatWasLinkedAndWhatWasSetAside(unittest.TestCase):
         self.assertRegex(text, re.compile(r"no record was set aside", re.IGNORECASE))
 
 
-class TheReviewBuilderShowsTheWholeDraft(unittest.TestCase):
+class TheReviewBuilderShowsTheWholeDraft(DistillCase):
     """Done when of slice S8: each lesson with its decision, its reason, its records and its count, and each record linked or set aside."""
 
     def setUp(self):
+        super().setUp()
         self.text = full_text()
 
     def test_each_lesson_stands_with_its_decision_and_its_records(self):

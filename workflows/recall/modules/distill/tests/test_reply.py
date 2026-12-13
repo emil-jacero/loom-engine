@@ -1,4 +1,4 @@
-"""Run with: python3 -m unittest discover -s modules/recall/tests
+"""Run with: python3 -m unittest discover -s workflows/recall/modules/distill/tests
 
 The check of the reply of the distiller (spec lesson-distilling of the
 change add-recall, assumptions A10 and A12 of its design). No test needs
@@ -18,6 +18,11 @@ reply with its four lists and the errors of the check.
 
 An error names an id when the id stands in its text as a whole word: f-1
 does not name f-12.
+
+The suite reads the step module distill of the workflow folder
+workflows/recall (change migrate-workflows-to-manifests). It finds the Python
+package of the module as the one folder under src that holds step.py, and it
+reads the shared package loom_role from modules/role.
 """
 
 import copy
@@ -26,10 +31,26 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src" / "recall"))
+TESTS = Path(__file__).resolve().parent
+DISTILL = TESTS.parent  # workflows/recall/modules/distill
+ROOT = TESTS.parents[4]
 
-import reply  # noqa: E402
 
+def package_folder():
+    """Return the folder of the Python package of the step module distill: the one folder under src that holds step.py, or None."""
+    found = sorted((DISTILL / "src").glob("*/step.py"))
+    return found[0].parent if len(found) == 1 else None
+
+
+PACKAGE = package_folder()
+MISSING = f"the step module {DISTILL.relative_to(ROOT)} holds no Python package with step.py under src"
+
+sys.path.insert(0, str(ROOT / "modules" / "role" / "src"))  # the shared package loom_role
+if PACKAGE:
+    sys.path.insert(0, str(PACKAGE))
+    import reply  # noqa: E402
+else:
+    reply = None
 
 def lesson(lesson_id, records):
     return {
@@ -104,7 +125,14 @@ def read_calls(calls, earlier=EARLIER, frozen=FROZEN, new=NEW, draft=()):
 ASIDE = "It fits one result only."
 
 
-class Base(unittest.TestCase):
+class DistillCase(unittest.TestCase):
+    """A test of the step module distill: it fails at once when the module is missing."""
+
+    def setUp(self):
+        self.assertIsNotNone(PACKAGE, MISSING)
+
+
+class Base(DistillCase):
     def assert_refused(self, errors, *words):
         """Assert that one error names every word."""
         self.assertTrue(

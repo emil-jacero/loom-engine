@@ -1,4 +1,4 @@
-"""Run with: python3 -m unittest discover -s modules/recall/tests
+"""Run with: python3 -m unittest discover -s workflows/recall/modules/distill/tests
 
 The step distill (spec recall-workflow of the change add-recall, assumptions
 A14 to A17 of its design). No test needs Dagger, and no test calls a model.
@@ -18,8 +18,14 @@ they are f-10, f-12, f-15 and f-16. The highest id in use is lesson-4. The
 bundle is a copy of cmd/loom/testdata/sample-bundle.json, changed in memory
 to the bundle of a launch of distill. A test that needs another case
 changes a copy of a file in memory.
+
+The suite reads the step module distill of the workflow folder
+workflows/recall (change migrate-workflows-to-manifests). It finds the Python
+package of the module as the one folder under src that holds step.py, and it
+reads the shared package loom_role from modules/role.
 """
 
+import ast
 import copy
 import json
 import re
@@ -27,14 +33,29 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src" / "recall"))
-sys.path.insert(0, str(Path(__file__).parents[2] / "role" / "src"))  # the shared package loom_role
+TESTS = Path(__file__).resolve().parent
+DISTILL = TESTS.parent  # workflows/recall/modules/distill
+ROOT = TESTS.parents[4]
 
-import step  # noqa: E402
-from topology import TOPOLOGY  # noqa: E402
 
-ROOT = Path(__file__).parents[3]
+def package_folder():
+    """Return the folder of the Python package of the step module distill: the one folder under src that holds step.py, or None."""
+    found = sorted((DISTILL / "src").glob("*/step.py"))
+    return found[0].parent if len(found) == 1 else None
+
+
+PACKAGE = package_folder()
+MISSING = f"the step module {DISTILL.relative_to(ROOT)} holds no Python package with step.py under src"
+
+sys.path.insert(0, str(ROOT / "modules" / "role" / "src"))  # the shared package loom_role
+if PACKAGE:
+    sys.path.insert(0, str(PACKAGE))
+    import step  # noqa: E402
+else:
+    step = None
+
 FOLDER = ROOT / "internal" / "kernel" / "testdata" / "sample-snapshot"
+MANIFEST = ROOT / "workflows" / "recall" / "workflow.json"
 BUNDLE = json.loads((ROOT / "cmd" / "loom" / "testdata" / "sample-bundle.json").read_text())
 FROZEN = json.loads((FOLDER / "snapshot.json").read_text())
 
@@ -74,13 +95,14 @@ class SnapshotTools:
 
 
 class RecallModule:
-    """A stand-in for the recall module's client for itself: its functions, by the names that Dagger shows the model.
+    """A stand-in for the client of the step module distill for itself: its functions, by the names that Dagger shows the model.
 
-    The six reply tools are functions of the module, beside workflow and
-    distill, which are not for the model.
+    The six reply tools are functions of the module, beside run, which the
+    kernel calls and which is not for the model (spec recall-workflow of the
+    change migrate-workflows-to-manifests).
     """
 
-    functions = ("workflow", "distill", "keep", "change", "drop", "newLesson", "link", "setAside")
+    functions = ("run", "keep", "change", "drop", "newLesson", "link", "setAside")
 
 
 TOOL_OBJECT = SnapshotTools()
@@ -345,7 +367,42 @@ def with_set_aside(text, records):
     return json.dumps(value, indent=2) + "\n"
 
 
+def decorator_name(decorator):
+    """Return the name of a decorator, with or without its arguments: function for @function and @function(cache="never")."""
+    node = decorator.func if isinstance(decorator, ast.Call) else decorator
+    return node.attr if isinstance(node, ast.Attribute) else getattr(node, "id", None)
+
+
+def module_functions():
+    """Return the functions of the Dagger object of the step module distill, by their Python name.
+
+    They are the methods that carry the mark function, in the one class of
+    __init__.py that carries the mark object_type. The file is read, not
+    imported, so the test runs without Dagger.
+    """
+    tree = ast.parse((PACKAGE / "__init__.py").read_text())
+    objects = [n for n in tree.body if isinstance(n, ast.ClassDef) and any(decorator_name(d) == "object_type" for d in n.decorator_list)]
+    assert len(objects) == 1, f"__init__.py of the step module distill holds {len(objects)} classes marked object_type, not one"
+    return {
+        n.name: n
+        for n in objects[0].body
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(decorator_name(d) == "function" for d in n.decorator_list)
+    }
+
+
+def parameters(function):
+    """Return the parameters of a method after self, as (name, annotation, has a default)."""
+    args = function.args.args[1:]
+    defaults = [None] * (len(args) - len(function.args.defaults)) + list(function.args.defaults)
+    return [(a.arg, ast.unparse(a.annotation) if a.annotation else None, d is not None) for a, d in zip(args, defaults)]
+
+
 class StepCase(unittest.IsolatedAsyncioTestCase):
+    """A test of the step distill: it fails at once when the step module is missing."""
+
+    def setUp(self):
+        self.assertIsNotNone(PACKAGE, MISSING)
+
     def assertNoModelCall(self, chats):
         self.assertEqual(chats.asked(), 0, "the step asked the model")
 
@@ -365,6 +422,52 @@ class TheModelGetsTheSnapshotToolsAndTheReplyTools(StepCase):
     async def test_the_record_of_the_conversation_names_the_nine_tools(self):
         envelope, _ = await run(first_bundle(), GOOD)
         self.assertEqual([sorted(c["tools"]) for c in envelope["conversations"]], [TOOLS])
+
+
+class TheReplyOfTheDistillerHasASchemaThroughTheReplyTools(StepCase):
+    """Requirement: The reply of the distiller has a schema through the reply tools (spec recall-workflow
+    of the change migrate-workflows-to-manifests).
+
+    The module workflows/recall/modules/distill exposes run(bundle, folder),
+    hidden from the model, and the six reply tools. Python names the tools
+    new_lesson and set_aside; Dagger shows them to the model as newLesson and
+    setAside.
+    """
+
+    # The six reply tools by their Python names, each with its arguments in
+    # the order of the spec: (name, annotation, has a default).
+    TEXT, OPTIONAL = ("str", False), ("str", True)
+    REPLY_TOOLS = {
+        "keep": [("lesson", *TEXT)],
+        "change": [("lesson", *TEXT), ("reason", *TEXT), ("observed", *OPTIONAL), ("why", *OPTIONAL),
+                   ("scope", *OPTIONAL), ("text", *OPTIONAL), ("expects", *OPTIONAL)],
+        "drop": [("lesson", *TEXT), ("reason", *TEXT)],
+        "new_lesson": [("observed", *TEXT), ("why", *TEXT), ("scope", *TEXT), ("records", "list[str]", False),
+                       ("text", *TEXT), ("expects", *TEXT), ("id", *OPTIONAL)],
+        "link": [("record", *TEXT), ("lesson", *TEXT)],
+        "set_aside": [("record", *TEXT), ("reason", *TEXT)],
+    }
+
+    def test_the_module_exposes_run_and_the_six_reply_tools_and_no_other_function(self):
+        self.assertEqual(sorted(module_functions()), sorted(["run", *self.REPLY_TOOLS]))
+
+    def test_run_takes_the_bundle_and_the_folder(self):
+        run_function = module_functions().get("run")
+        self.assertIsNotNone(run_function, "the step module distill has no function run")
+        self.assertEqual([name for name, _, _ in parameters(run_function)], ["bundle", "folder"])
+
+    def test_each_reply_tool_takes_the_arguments_of_the_spec(self):
+        functions = module_functions()
+        for name, want in self.REPLY_TOOLS.items():
+            with self.subTest(tool=name):
+                self.assertIn(name, functions, f"the step module distill has no reply tool {name}")
+                self.assertEqual(parameters(functions[name]), want)
+
+    # The role hides run, so the model sees only the six reply tools of the module.
+    def test_the_functions_that_the_step_hides_leave_only_the_six_reply_tools(self):
+        hidden = tuple(step.NOT_TOOLS)
+        offered = [name for name in RecallModule.functions if name not in hidden]
+        self.assertEqual(sorted(offered), sorted(REPLY_TOOLS))
 
 
 class TheStepReadsTheReplyFromTheCalls(StepCase):
@@ -647,7 +750,9 @@ class TheStepReturnsTheLessonsAndAReviewText(StepCase):
 
     # Scenario: The page of the gate finds the review text.
     async def test_the_envelope_holds_the_input_of_the_page_of_the_gate(self):
-        gate = next(s for s in TOPOLOGY["steps"] if s["id"] == "review")
+        # The gate review of the manifest of the workflow folder.
+        self.assertTrue(MANIFEST.is_file(), f"the workflow folder workflows/recall has no manifest {MANIFEST.relative_to(ROOT)}")
+        gate =json.loads(MANIFEST.read_text())["steps"]["review"]
         inputs = next(m for m in gate["methods"] if m["kind"] == "annotate")["inputs"]
         envelope, _ = await run(first_bundle(), GOOD)
         self.assertEqual(envelope["outcome"], "done")
