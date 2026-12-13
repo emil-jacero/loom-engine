@@ -9,10 +9,6 @@ context: |
   step in a SQLite journal.
   The hard rules, the blind evaluation rule first, are in `AGENTS.md`. Read it before you act.
 
-  Checks before a commit: `sh scripts/check.sh`. It runs before every commit except a tests commit.
-  Tests: `sh scripts/test.sh`.
-  Test files: `cmd/**/*_test.go`, `internal/**/*_test.go`, `cmd/**/testdata/**`, `internal/**/testdata/**`, `modules/*/tests/test_*.py`, `eval/test_*.py`, `test/**`.
-
 rules:
   proposal:
     - "Say why the change exists, what it changes, and what is out of scope."
