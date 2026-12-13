@@ -58,7 +58,7 @@ Splits workflows out of monolithic Python modules into declarative workflow fold
 - Each `agent` step is a standalone Dagger module exposing the fixed entry function `run`. An optional `config` JSON object on a step passes unchanged into `bundle.config`.
 - `loom check <workflow>` validates a workflow folder with no store write and no Dagger call, and runs over every workflow under `workflows/` in `scripts/check.sh`.
 - At `loom start`, Loom resolves and pins local step modules and pinned remote Git refs (`@ref`), stores the combined digest in `module_digest`, and records per-step refs and digests in `loom.run.start`. Remote `agent` modules launch with `--allow-llm`.
-- Milestone 3 ships in two changes: `add-workflow-manifests` adds the manifest engine, `loom check`, and `workflows/stub/`; `migrate-workflows-to-manifests` migrates `deep-research`, `recall`, `choice`, `cve` and `tender` into `workflows/` and removes legacy `workflow()` loading.
+- Milestone 3 ships in two changes: `add-workflow-manifests` adds the manifest engine, `loom check`, and `workflows/stub/`; `migrate-workflows-to-manifests` migrated `deep-research`, `recall`, `choice`, `cve` and `tender` into `workflows/` and removed legacy `workflow()` loading.
 
 **Done when** every workflow in the repo runs as a CUE-validated manifest folder under `workflows/` with standalone step modules, `loom check` passes on all of them in `scripts/check.sh`, and legacy `workflow()` loading is removed.
 

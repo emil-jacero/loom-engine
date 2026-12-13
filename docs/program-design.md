@@ -22,14 +22,13 @@ loom-engine/
 │   ├── fake_test.go        # fake Runner, with kill points
 │   └── testdata/           # a stand-in for the dagger CLI, for tests without an engine
 ├── modules/
-│   ├── research/           # workflow module: scope, research, write, workflow
-│   │   ├── src/research/   # __init__.py (the steps), prompts.py, checks.py
-│   │   └── tests/          # checks.py and prompts.py, without Dagger
 │   ├── role/               # modules/role: the shared package loom_role, no Dagger module (ADR 0015)
 │   │   ├── src/loom_role/  # chat.py, role.py, lessons.py
 │   │   └── tests/          # role.py and lessons.py, without Dagger
-│   ├── tools/              # search, fetch
-│   └── stub/               # the same topology, canned envelopes
+│   └── tools/              # search, fetch
+├── workflows/              # one folder for each workflow: workflow.json and modules/<step>/
+│   └── deep-research/      # steps scope, research, write
+├── test/modules/           # helper modules of tests: stub-page, read-snapshot, probe
 ├── test/restart.sh         # end-to-end restart test
 ├── eval/
 └── docs/
@@ -119,7 +118,7 @@ Every step gets the same bundle. The kernel fills it from the store without know
 ## Python: signatures
 
 ```python
-# modules/research. Each step returns the envelope as a JSON string.
+# workflows/deep-research/modules/<step>. Each step returns the envelope as a JSON string.
 @function(cache="never")
 async def scope(self, bundle: dagger.File) -> str: ...     # output: angles (question, why)
 @function(cache="never")

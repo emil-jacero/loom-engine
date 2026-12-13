@@ -18,14 +18,14 @@ person ──▶ loom CLI ──▶ store (SQLite) ◀──▶ kernel loop ─�
 | Store | One SQLite file. `runs` holds where each run is, and `journal` holds what happened (ADR 0006). |
 | Artifact directory | One file per artifact, named by its SHA-256 digest. |
 | `dagger api call` | One subprocess per launch. It prints the step's envelope as JSON (ADR 0001). |
-| Workflow module | Python. `scope`, `research` and `write` each run one role on Dagger's agent loop and return an envelope. `workflow()` returns the topology. |
+| Workflow folder | `workflows/deep-research/`. Its manifest `workflow.json` holds the topology. Its step modules `scope`, `research` and `write`, in Python, each run one role on Dagger's agent loop through the function `run` and return an envelope. |
 | Tools module | Python. `search` and `fetch`, which a role's model calls as tools. |
 | Model provider | Anthropic's API. A role's model calls leave from the Dagger engine. |
 | Web search | The Brave Search API. `search` calls it, and a small model summarises the results (`docs/milestones/1-mvp/decisions.md`). `fetch` gets a page with a plain HTTP request. |
 
 ## One run, end to end
 
-1. **Start.** `loom start deep-research "<question>"` calls the module's `workflow()` and writes a `runs` row: a copy of the topology, the module digest, the question, state `scope` and status `ready`.
+1. **Start.** `loom start deep-research "<question>"` reads the manifest `workflow.json` of the workflow folder and writes a `runs` row: a copy of the topology, the module digest, the question, state `scope` and status `ready`.
 2. **Launch.** `loom serve` picks the run. It writes a start record, sets the status to `running`, and launches `scope` with the question.
 3. **Record.** `scope` returns an envelope with the outcome `done` and a plan. In one transaction the kernel writes the end record (outcome, output, conversation, token usage) and moves the run to the state `plan`. That state is a gate, so the status becomes `waiting`.
 4. **Wait.** Nothing runs. No process holds the run, so the kernel and the engine can stop and start again.

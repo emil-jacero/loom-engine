@@ -157,15 +157,15 @@ A workflow declares in its topology that it reads a snapshot:
 The question of a run of such a workflow is the name of the workflow to learn from:
 
 ```
-./loom start <module> "deep-research" --prompt "Look at the comments on sources first."
+./loom start <workflow> "deep-research" --prompt "Look at the comments on sources first."
 ./loom status <run>                         # names the workflow, the digest and the frozen file
 ```
 
-- The name is the `name` of a topology. `loom status` prints it in its WORKFLOW column.
+- The name is the `name` of a workflow manifest. `loom status` prints it in its WORKFLOW column.
 - Loom removes the spaces at the ends of the question. At least one run in the store has to have that name. Loom refuses any other question, names it, and creates no run.
 - The input of the run keeps the question as typed. The frozen file and the run start record hold the name with the spaces at its ends removed.
 - A workflow can learn from its own runs. The run that is created is not in its own snapshot.
-- Two modules that return the same workflow name count as one workflow. The stub and the research workflow are both named `deep-research`.
+- Two workflow folders with the same `name` count as one workflow. `workflows/stub` and `workflows/deep-research` are both named `deep-research`.
 - The text of `--prompt` is never read as a name.
 - For a workflow with no `snapshot` block, the question stays free text.
 

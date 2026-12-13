@@ -1,6 +1,6 @@
 # Workflow manifests are validated in-process with CUE
 
-Status: decided by the owner, 2026-12-02, in the explore of `workflow-manifests`. Milestone 3 in `docs/roadmap.md`. The first change that builds on it is `add-workflow-manifests`. That change is not planned yet.
+Status: decided by the owner, 2026-12-02, in the explore of `workflow-manifests`. Milestone 3 in `docs/roadmap.md`. The change `add-workflow-manifests` built the first part, and the change `migrate-workflows-to-manifests` migrated every workflow.
 
 **Context.** In milestone 3, a Loom workflow becomes a hand-written JSON manifest (`workflow.json`) whose steps point to Dagger modules. The owner wants every step kind, transition rule and manifest field defined in CUE schemas, so that the schema is easy to read, holds structural constraints and validates manifests directly. Today `go.mod` holds only `modernc.org/sqlite`, and principle 10 (`docs/principles.md`) requires a decision record for any new dependency. The decision binds `go.mod`, the `loom` binary, `internal/kernel` manifest loading, `loom check` and the `.cue` schema files. The drivers, in order, are: one source of truth for schema validation at both authoring time and runtime, single-binary portability with no extra CLI required at runtime, and keeping the dependency footprint bounded.
 

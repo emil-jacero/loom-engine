@@ -57,7 +57,7 @@ Loom checks the declaration when a run starts. Only an agent step names an argum
 For a workflow with a `snapshot` block, the question of a run has a fixed meaning. It is the name of the workflow to learn from.
 
 ```
-./loom start <module> "deep-research" --prompt "Look at the comments on sources first."
+./loom start <workflow> "deep-research" --prompt "Look at the comments on sources first."
 ```
 
 - At least one run in the store has to have that name. Loom refuses any other question and creates no run.
