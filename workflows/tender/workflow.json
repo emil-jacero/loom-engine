@@ -1,0 +1,32 @@
+{
+  "schema": "loom.workflow/v1",
+  "name": "tender-sort",
+  "entry": "sort",
+  "steps": {
+    "sort": {
+      "kind": "agent",
+      "module": "./modules/sort",
+      "on": {
+        "done": "deliver"
+      }
+    }
+  },
+  "feedback": {
+    "artifacts": {
+      "bin.json": {
+        "items": {
+          "path": "bins",
+          "key": "id",
+          "fields": {
+            "bin": ["alder", "birch", "cedar", "maple"]
+          }
+        }
+      }
+    }
+  },
+  "slots": {
+    "recall": {
+      "description": "The lessons of earlier runs: a JSON object with a list lessons. The role puts the text of each lesson into its prompt."
+    }
+  }
+}

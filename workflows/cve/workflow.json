@@ -1,0 +1,32 @@
+{
+  "schema": "loom.workflow/v1",
+  "name": "cve-severity",
+  "entry": "rate",
+  "steps": {
+    "rate": {
+      "kind": "agent",
+      "module": "./modules/rate",
+      "on": {
+        "done": "deliver"
+      }
+    }
+  },
+  "feedback": {
+    "artifacts": {
+      "rating.json": {
+        "items": {
+          "path": "ratings",
+          "key": "id",
+          "fields": {
+            "severity": ["low", "moderate", "important", "critical"]
+          }
+        }
+      }
+    }
+  },
+  "slots": {
+    "recall": {
+      "description": "The lessons of earlier runs: a JSON object with a list lessons. The role puts the text of each lesson into its prompt."
+    }
+  }
+}

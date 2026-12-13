@@ -33,7 +33,7 @@ full. It stops before any download when one of the files exists: once
 written, they are never written again. It calls no model.
 
 The command run makes a pass over one set: teach is the teaching file, and
-test-1 is the test file. It starts one run of the workflow in modules/cve for
+test-1 is the test file. It starts one run of the workflow folder workflows/cve for
 each case, one after the other, because the kernel serves one run at a time.
 The question of a run holds only the id, the title and the text of the case.
 The store of the runs is .loom/cve, and it is never committed. The script
@@ -126,7 +126,7 @@ SETS = {"teach": (TEACH_FILE, True), "test-1": (TEST_FILE, False)}
 
 # A pass: the store of its runs, the module of the workflow, and the artifact of the answer.
 HOME = REPO / ".loom" / "cve"
-MODULE = "modules/cve"
+MODULE = "workflows/cve"
 SLOT = "recall"
 RATING = "rating.json"
 DELIVERED = "delivered"

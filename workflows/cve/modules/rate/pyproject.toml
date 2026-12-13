@@ -1,0 +1,18 @@
+[project]
+name = "cve-rate"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = ["dagger-io", "dagger-clients-core", "dagger-clients-cve-rate", "loom-role"]
+
+[build-system]
+requires = ["uv_build>=0.8.4,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.workspace]
+members = ["sdk", "clients/core", "clients/cve-rate"]
+
+[tool.uv.sources]
+dagger-io = { workspace = true }
+dagger-clients-core = { workspace = true }
+dagger-clients-cve-rate = { workspace = true }
+loom-role = { path = "../../../../modules/role" }

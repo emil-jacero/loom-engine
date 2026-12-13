@@ -8,9 +8,9 @@
 
 ## 2. Move the cve and tender workflows to folders
 
-- [ ] 2.1 Write the tests: Python suites under `workflows/cve/modules/rate/tests` and `workflows/tender/modules/sort/tests`, `eval/test_cve.py` on `workflows/cve`, and `cmd/loom/cve_workflow_integration_test.go` and `cmd/loom/tender_workflow_integration_test.go` on the folders, covering the scenarios of S2.
-- [ ] 2.2 Create `workflows/cve/workflow.json` with the step module `workflows/cve/modules/rate`, and `workflows/tender/workflow.json` with the step module `workflows/tender/modules/sort` (each exposing `run` and `answer`, hiding `run`), add their scopes with self-clients to `dagger.toml`, and run `dagger generate -y` twice. Check that `loom check cve` and `loom check tender` pass.
-- [ ] 2.3 Point `eval/cve.py` at `workflows/cve`, discover both suites in `scripts/test.sh`, delete `modules/cve` and `modules/tender` and their scopes, and check that `sh scripts/test.sh` passes.
+- [x] 2.1 Write the tests: Python suites under `workflows/cve/modules/rate/tests` and `workflows/tender/modules/sort/tests`, `eval/test_cve.py` on `workflows/cve`, and `cmd/loom/cve_workflow_integration_test.go` and `cmd/loom/tender_workflow_integration_test.go` on the folders, covering the scenarios of S2.
+- [x] 2.2 Create `workflows/cve/workflow.json` with the step module `workflows/cve/modules/rate`, and `workflows/tender/workflow.json` with the step module `workflows/tender/modules/sort` (each exposing `run` and `answer`, hiding `run`), add their scopes with self-clients to `dagger.toml`, and run `dagger generate -y` twice. Check that `loom check cve` and `loom check tender` pass.
+- [x] 2.3 Point `eval/cve.py` at `workflows/cve`, discover both suites in `scripts/test.sh`, delete `modules/cve` and `modules/tender` and their scopes, and check that `sh scripts/test.sh` passes.
 
 ## 3. Move the recall workflow to a folder and point the policy script at the folders
 

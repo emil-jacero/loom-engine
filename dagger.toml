@@ -31,16 +31,6 @@ is-module = true
 name = "recall"
 clients = ["./modules/snapshot", "./modules/recall"]
 
-[sdks.python.scopes."modules/cve"]
-is-module = true
-name = "cve"
-clients = ["./modules/cve"]
-
-[sdks.python.scopes."modules/tender"]
-is-module = true
-name = "tender"
-clients = ["./modules/tender"]
-
 [sdks.python.scopes."workflows/stub/modules/scope"]
 is-module = true
 name = "stub-scope"
@@ -57,3 +47,13 @@ name = "stub-write"
 is-module = true
 name = "choice-decide"
 clients = ["./workflows/choice/modules/decide"]
+
+[sdks.python.scopes."workflows/cve/modules/rate"]
+is-module = true
+name = "cve-rate"
+clients = ["./workflows/cve/modules/rate"]
+
+[sdks.python.scopes."workflows/tender/modules/sort"]
+is-module = true
+name = "tender-sort"
+clients = ["./workflows/tender/modules/sort"]
