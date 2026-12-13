@@ -24,15 +24,15 @@ The kernel holds nothing that is specific to one of them.
 
 ## Two loops
 
-| | Fast loop | Slow loop |
+| | In loop | Out of loop |
 |---|---|---|
 | Changes | the context of a run | the workflow itself |
 | What that is | every input to a workflow: the question and the content of each slot | the topology, the role code, the role prompts, the list of slots |
 | Workflow version | stays the same | a new version |
 | Needs | a binding that the run records | a test |
-| When | milestone 2 | after v1, with the Lab |
+| When | milestone 2 | milestone 7, with the Lab |
 
-The owner's definition of the fast loop (2026-11-27): it adds new context from earlier feedback, with no rewrite of the workflow. Any context that is an input to a workflow belongs to it.
+The owner's definition of the in loop (2026-11-27, renamed 2026-12-13): it adds new context from earlier feedback, with no rewrite of the workflow. Any context that is an input to a workflow belongs to it.
 
 ## The parts
 
@@ -135,7 +135,7 @@ What the prototype showed (2026-11-27, Plannotator 0.28.32, Dagger v1.0.0-beta.2
 
 Plannotator is a new dependency, so principle 10 needs an ADR for it (open). Its licence is Apache-2.0.
 
-## The fast loop, step by step
+## The in loop, step by step
 
 1. People write feedback records.
 2. A derivation workflow starts. Its question names the workflow to learn from. The kernel freezes a snapshot of the feedback records and the run records of that workflow, and a step of the run reads the snapshot as a folder (`add-snapshots`, `docs/snapshots.md`). The run produces an artifact: a recall set, a set of examples, a proposed ADR or a calibration table.
@@ -145,15 +145,15 @@ Plannotator is a new dependency, so principle 10 needs an ADR for it (open). Its
 
 Roles declare the slots (`docs/design.md`). A role's prompt text is part of the workflow, unless the role declares a slot for it (assumed, question A).
 
-## The slow loop
+## The out of loop
 
-Feedback that keeps coming back across runs becomes a proposed change to the workflow. The workflow's author approves it, and it ships as a new version with a test. This comes after v1.
+Feedback that keeps coming back across runs becomes a proposed change to the workflow. The workflow's author approves it, and it ships as a new version with a test. This comes in milestone 7.
 
 ## The problem ledger
 
 Both loops have the same shape (owner, 2026-11-27): see a failure, name the problem, propose a change, predict what it fixes, try it, record what happened.
 
-The shape comes from the paper "Self-Improvement Memory Enables Continual Recursive Self-Improvement" (arXiv 2611.18856v1, Google Cloud AI, Google DeepMind and Penn State). The paper tested it for a loop that rewrites an agent's harness, with automatic scores. That is the slow loop here. Its use for the fast loop is an inference, not a finding of the paper.
+The shape comes from the paper "Self-Improvement Memory Enables Continual Recursive Self-Improvement" (arXiv 2611.18856v1, Google Cloud AI, Google DeepMind and Penn State). The paper tested it for a loop that rewrites an agent's harness, with automatic scores. That is the out of loop here. Its use for the in loop is an inference, not a finding of the paper.
 
 The two loops share one memory: a list of problems. Each problem holds every attempt to fix it.
 
@@ -161,15 +161,15 @@ The two loops share one memory: a list of problems. Each problem holds every att
 problem: "reports cite vendor blogs as evidence"        scope: sources
   records:   r-12, r-19 (repeats r-12), r-31 (repeats r-12)
 
-  attempt 1  fast  recall item bound to scope.recall    model X, workflow v3
+  attempt 1  in-loop      recall item bound to scope.recall    model X, workflow v3
              predicted: no repeat     observed: repeated in 2 of 4 runs
-  attempt 2  fast  two approved reports as examples     model X, workflow v3
+  attempt 2  in-loop      two approved reports as examples     model X, workflow v3
              predicted: no repeat     observed: repeated in 1 of 3 runs
-  attempt 3  slow  workflow v4 adds a source-check step  model X
+  attempt 3  out-of-loop  workflow v4 adds a source-check step  model X
              predicted: test passes   observed: passed, no repeat in 5 runs
 ```
 
-| | Fast loop | Slow loop |
+| | In loop | Out of loop |
 |---|---|---|
 | An attempt is | a slot bound to a new artifact | a new workflow version |
 | Proposed by | a derivation workflow | the author, a coding agent, later the Lab |
@@ -187,7 +187,7 @@ Five rules from the paper hold for both loops:
 Three more rules follow for Loom (assumed):
 
 - An outcome is a count, such as "repeated in 1 of 3 runs". It is never "fixed", because no repeat can also mean that nobody looked.
-- A problem that survives several fast attempts becomes a proposed change to the workflow. The number is open.
+- A problem that survives several in-loop attempts becomes a proposed change to the workflow. The number is open.
 - After a change of model or workflow version, the derivation workflow checks each inherited item again. Context that was tuned in one setting can make another setting worse.
 
 Grouping records into problems is a judgement. A person makes it with `repeats`, or a derivation workflow proposes it. The kernel only counts.
@@ -243,7 +243,7 @@ Neither needs a change to the kernel. Each one declares its scopes, its fields a
 
 ## Open points
 
-1. **Question A:** does anything outside declared slots belong to the fast loop? Assumed: no.
+1. **Question A:** does anything outside declared slots belong to the in loop? Assumed: no.
 2. **Question B:** what the first derivation workflow produces. The candidates are examples from approved runs, raw records chosen by rules, and a condensed recall set. The roadmap names the condensed set. The research found that condensed sets get worse over time.
 3. **The ADR for Plannotator** (principle 10).
 4. **The pass mark** of the experiment.
@@ -251,7 +251,7 @@ Neither needs a change to the kernel. Each one declares its scopes, its fields a
 6. **The test seams**, one per change.
 7. **The shared list of slot names** (`prompt-parts.md`).
 8. **The field that names the records of a derived item:** settled in `add-recall`. A lesson names its records in `records`, and a later link stands in `links`.
-9. **The number of failed fast attempts** that moves a problem to the slow loop.
+9. **The number of failed in-loop attempts** that moves a problem to the out of loop.
 10. **Feedback from models:** which change adds the first model reviewer, and when its records count as an outcome.
 
 ## Noted for later
@@ -260,5 +260,5 @@ The owner stated these on 2026-11-28, at the end of the explore of recall. None 
 
 1. **Feedback from any step** (owner). An agent writes a feedback record at any step of a workflow: an error that it detected, a compliance check that was wrong, a fact that was incorrect. The record says what happened and why, at the moment it happened. That is the raw material of the distiller, as each attempt is in the SIM paper. No step can write a record today: the envelope that a step returns has no place for one.
 2. **Recall, version 2** (owner). Recall gathers from several project artifacts: product design, architecture design, program design, taste, project scope, and any other data that is meant to change the outcome of a workflow. It presents a different part to each role. The spec writer gets one part, the code writer another, and the document writer a third. Version 1 does not block this: a workflow can declare several slots, and ADR 0011 leaves room for a step that names its own slots.
-3. **A slow loop without the Lab** (owner). An optimization workflow, run in Loom, is allowed to change any part of the workflow that it works on. It needs no system that runs many test runs for one change. The full Lab stays in the future. The agent's condition, not yet confirmed by the owner: each such change carries a prediction, the workflow's author approves it at a gate, later feedback is counted against the prediction, and the earlier version stays in reach.
+3. **An out-of-loop workflow without the Lab** (owner). An optimization workflow, run in Loom, is allowed to change any part of the workflow that it works on. It needs no system that runs many test runs for one change. The full Lab stays in the future. The agent's condition, not yet confirmed by the owner: each such change carries a prediction, the workflow's author approves it at a gate, later feedback is counted against the prediction, and the earlier version stays in reach.
 4. **The hand-over between the loops** (assumed). A lesson with no text for the roles says that context cannot fix what was observed. Such a lesson, or one whose complaint keeps coming back, is the input of the optimization workflow.

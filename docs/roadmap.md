@@ -2,10 +2,10 @@
 
 This file says in what order Loom is built. `docs/design.md` says what Loom is and why, and it defines the problems, components and terms named here.
 
-Each milestone builds on the one before it. v1 is all seven milestones, in two parts.
+Each milestone builds on the one before it. v1 is all nine milestones, in two parts.
 
-- **Part one, milestones 1 to 5: Loom for one person.** `loom-engine` runs on one machine, for one person and one project. No milestone of this part builds anything for a team or for the platform.
-- **Part two, milestones 6 and 7: the platform.** Several people work in one project, on loom-platform and loom-frontend. This part starts only when the owner says that part one is complete enough and works (owner, 2026-12-12).
+- **Part one, milestones 1 to 7: Loom for one person.** `loom-engine` runs on one machine, for one person and one project. No milestone of this part builds anything for a team or for the platform.
+- **Part two, milestones 8 and 9: the platform.** Several people work in one project, on loom-platform and loom-frontend. This part starts only when the owner says that part one is complete enough and works (owner, 2026-12-12).
 
 ## 1. MVP: one workflow that survives a wait
 
@@ -33,7 +33,7 @@ Shows that what people say about a result makes the next run better. It comes st
 - The feedback system, from the command line: a person comments on, rates and corrects an artifact, or one part of it (a line, a section, an item). Agreeing takes one command; disagreeing takes a reason.
 - Each workflow declares, per artifact type, which fields can be rated or corrected.
 - The feedback store keeps every record exactly as given.
-- Recall: a distillation workflow reads the feedback and writes lessons. It runs on a person's command, and only then (ADR 0012). The lessons are a project artifact with revisions, and a person can read and edit each revision. A run reads one revision through a slot, bound with a flag at its start (the spec `workflow-slots`). Hearsay takes over the distilling in milestone 6.
+- Recall: a distillation workflow reads the feedback and writes lessons. It runs on a person's command, and only then (ADR 0012). The lessons are a project artifact with revisions, and a person can read and edit each revision. A run reads one revision through a slot, bound with a flag at its start (the spec `workflow-slots`). Hearsay takes over the distilling in milestone 8.
 - The run manifest records which recall set and which slot contents each run used.
 - The CVE workflow, `cve-severity` (`docs/milestones/2-feedback/recall-test.md`): a run gets one CVE with its id, its title and its text, and rates it as low, moderate, important or critical. Its cases come from the Red Hat security data, and code picked them. 100 teaching cases became public in the first half of 2026, and 500 test cases from July to October 2026. Recall is tested on it, and deep research has no part in the test.
 
@@ -43,7 +43,7 @@ Shows that what people say about a result makes the next run better. It comes st
 
 A second test, the policy test, ran from 2026-12-08 to 2026-12-11 (`docs/milestones/2-feedback/policy-look-1/result.md`). An agent sorts public notices into four bins by a policy that it never sees. Each correction states the clause of the policy that decides the notice. On 500 new notices, runs without lessons got 134 right, and runs with the lessons got all 500 right. The test has no pass mark, and it is no part of the done-when.
 
-**Closed on 2026-12-12, by the owner, with one question open.** The done-when held on the CVE test. The owner said on that day that no test so far proves that feedback and recall work as the design claims: the results of the policy test are too good. Each correction of the policy test hands the rule over, so the score after one round of corrections was 96%, and the test could only end close to 100% or broken. It shows that a stated correction reaches the next run and that the agent follows it. It does not show how recall does when the feedback is sparse, wrong or silent on the rule. The tests go on in a later milestone, which is not chosen yet. `docs/milestones/2-feedback/README.md` lists what is left open.
+**Closed on 2026-12-12, by the owner, with one question open.** The done-when held on the CVE test. The owner said on that day that no test so far proves that feedback and recall work as the design claims: the results of the policy test are too good. Each correction of the policy test hands the rule over, so the score after one round of corrections was 96%, and the test could only end close to 100% or broken. It shows that a stated correction reaches the next run and that the agent follows it. It does not show how recall does when the feedback is sparse, wrong or silent on the rule. The tests go on in milestone 6 (`docs/milestones/6-recall-verification/`). `docs/milestones/2-feedback/README.md` lists what is left open.
 
 The experiment is the first Lab experiment, run by hand. The design of the feedback system is in `docs/research/loom-v1/feedback.md`.
 
@@ -103,7 +103,33 @@ Two measurements are taken as well. Neither has to come out one way, but both ha
 1. **Cost:** one routine step of a recorded run is forked onto a small open model, and its results are scored blind against the original. This is the first test of the problem "Every step pays frontier prices".
 2. **Agent loop:** the software factory's builder role, on Dagger's agent loop, and a coding-agent harness (Claude Code or Codex) fix the same seeded bug. People will compare the software factory with those harnesses. What follows from the result is in `docs/research/loom-v1/runners.md`.
 
-## 6. Teams
+## 6. Recall verification
+
+The records of this milestone are in `docs/milestones/6-recall-verification/`.
+
+Shows that feedback and recall work as designed, closing the open question from milestone 2 before part two starts.
+
+- Picks up the open points left at the close of milestone 2 (`docs/milestones/2-feedback/README.md`).
+- Runs automated experiments that test recall when feedback is sparse, noisy, skewed, changing or silent on the rule, and when the wanted answer goes against what the model does by itself.
+- Compares distilled lessons against simpler baselines (no recall, raw corrections and retrieved past corrections) and an oracle upper bound at matched total token cost (worker plus distiller), so each experiment separates what the distiller adds from the ceiling of the worker.
+- Separates automated mechanism verification (high N, covering rule induction, prior override and stale-rule cleanup) from human-feedback evaluation on the software factory from milestone 5. The experiment designs and their pass marks are open (`docs/milestones/6-recall-verification/verification-methods.md`).
+
+**Done when** the verification experiments decided for this milestone meet the pass marks set before their first runs.
+
+## 7. Self-improving workflows and the Lab
+
+The records of this milestone are in `docs/milestones/7-workflow-lab/`.
+
+Shows that workflows can hold both rigid and flexible paths, that Loom's out-of-loop learning system can rewrite workflows, skills, tools and prompts themselves, and that the Lab checks candidate changes offline before release. Loom focuses on the out-of-loop system for now (owner, 2026-12-13; terms in `GLOSSARY.md`). Design notes are in `docs/milestones/7-workflow-lab/design-notes.md`.
+
+- **Composable, flexible workflows (`workflow.json`):** keeps the outer graph deterministic and bounded (`max_visits`), while supporting non-rigid workflows (such as the software factory) through bounded in-step autonomy, explicit detour sub-workflows, and declarative step files (prompts, guardrails, skills and checker scripts) behind a shared generic agent runner.
+- **Out-of-loop workflow improvement:** uses an optimizer workflow to analyse decisions and feedback against reviewed runs and rewrite declarative workflow files without touching kernel code, validated by `loom check`. Keeps a full problem-attempt ledger (diagnosis, edit rationale, predicted outcome, observed outcome including failures, and model/version context) so later iterations do not oscillate.
+- **The Lab (local, one person):** replays recorded runs from the start or from a fork at a step, runs candidate changes to workflows, recall or context offline within a cost budget, and keeps the diagnosis set strictly separate from the held-out validation set.
+- **Release gating:** a winning workflow version reaches the workflow owner at a gate only when it beats the incumbent on held-out quality within the token and latency budget.
+
+**Done when** an optimizer workflow proposes a declarative workflow change from stored feedback and journals, the Lab scores it offline against a held-out replay set and cost budget, an ablation verifies the problem-attempt ledger against stateless or harness-only editing, and a winning version ships through a release gate.
+
+## 8. Teams
 
 Part two, the platform. It does not start before the owner says that part one is complete enough and works.
 
@@ -120,7 +146,7 @@ Shows that several people can work in one project.
 
 **Done when** two people in one project each get the part of a software factory run their profiles ask for (one approves only the plan, the other also reviews each vertical slice), an agent step uses a decision a person made in an earlier run, and two runs in one project execute in separate sandboxes with a shared warm cache.
 
-## 7. Automations and views
+## 9. Automations and views
 
 Part two, the platform.
 
@@ -136,7 +162,7 @@ Shows that Loom does routine work on its own and shows the results. Long-lived l
 
 ## After v1
 
-- **Lab:** experiments that improve any part of a run: the workflow, the recall process and the project's context. It replays recorded runs from the start, or forks them at a step with changed context and resumes, runs each variant several times, and scores the results against the feedback store. One experiment can test several changes at once, within a cost budget. A winning workflow change goes to the workflow's author at a gate and reaches a share of runs first. A winning recall or context change goes to the project owner.
+- **Cross-project Lab:** extends milestone 7's local Lab to select recorded runs across projects in loom-platform and roll a winning workflow version out to a share of runs first.
 - **Other runners:** Pi, or another harness, in a container behind the same step envelope, chosen per role. Extremely low priority; revisited only if Dagger's agent loop falls short. The design is in `docs/research/loom-v1/runners.md`.
 - **Model router:** part of loom-platform, between every role and the models. It sends each request to a model suited to the task, balances load across providers and the project's own models, and keeps each project within its budget. A role names a model, or what it needs from one, and the router picks.
 - **Chat:** a free-form session that uses Loom's tools and workflows.
