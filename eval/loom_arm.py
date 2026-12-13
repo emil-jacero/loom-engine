@@ -234,6 +234,8 @@ def main():
     parser.add_argument("--force", action="store_true", help="run again even if the report exists")
     parser.add_argument("--dry-run", action="store_true", help="print the first prompt, run nothing")
     args = parser.parse_args()
+    # loom runs in the store folder, so a relative folder must be resolved here, against the caller's folder.
+    args.module = args.module.resolve()
 
     template = (EVAL / "template.md").read_text().strip()
     if args.tuning:
@@ -253,7 +255,7 @@ def main():
         print(f"questions: {', '.join(todo)}\nstore: {home}\nreports: {outdir}")
         print(f"--- prompt for {label} ---\n{question}\n\n{template}")
         return
-    if args.module.resolve() == WORKFLOW.resolve() and (unset := [k for k in KEYS if not os.environ.get(k)]):
+    if args.module == WORKFLOW.resolve() and (unset := [k for k in KEYS if not os.environ.get(k)]):
         sys.exit(f"not set in the environment: {', '.join(unset)}")
     if not args.tuning and (dirty := git("status", "--porcelain", "--", *FROZEN)):
         sys.exit(f"a scored run needs a clean tree under modules/, workflows/, cmd/ and internal/:\n{dirty}")
