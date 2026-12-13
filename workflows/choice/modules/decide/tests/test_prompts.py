@@ -1,10 +1,15 @@
-"""Run with: python3 -m unittest discover -s modules/choice/tests
+"""Run with: python3 -m unittest discover -s workflows/choice/modules/decide/tests
 
 The role decide builds its prompt from the question object of the run and the
 lesson texts of the slot recall (spec choice-workflow of the change
 add-choice-workflow). The bundle is the sample bundle file of the kernel
 tests, cmd/loom/testdata/sample-bundle.json, with a question object as its
 question.
+
+The suite reads the step module decide of the workflow folder workflows/choice
+(change migrate-workflows-to-manifests). It finds the Python package of the
+module as the one folder under src that holds step.py, and it reads the shared
+package loom_role from modules/role.
 """
 
 import copy
@@ -14,12 +19,36 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src" / "choice"))
-sys.path.insert(0, str(Path(__file__).parents[2] / "role" / "src"))  # the shared package loom_role (design A2 of add-recall)
+TESTS = Path(__file__).resolve().parent
+DECIDE = TESTS.parent  # workflows/choice/modules/decide
+REPO = TESTS.parents[4]
 
-import prompts  # noqa: E402
 
-SAMPLE = json.loads((Path(__file__).parents[3] / "cmd" / "loom" / "testdata" / "sample-bundle.json").read_text())
+def package_folder():
+    """Return the folder of the Python package of the step module decide: the one folder under src that holds step.py, or None."""
+    found = sorted((DECIDE / "src").glob("*/step.py"))
+    return found[0].parent if len(found) == 1 else None
+
+
+PACKAGE = package_folder()
+MISSING = f"the step module {DECIDE.relative_to(REPO)} holds no Python package with step.py under src"
+
+sys.path.insert(0, str(REPO / "modules" / "role" / "src"))  # the shared package loom_role (design A2 of add-recall)
+if PACKAGE:
+    sys.path.insert(0, str(PACKAGE))
+    import prompts  # noqa: E402
+else:
+    prompts = None
+
+
+class DecideCase(unittest.TestCase):
+    """A test of the step module decide: it fails at once when the module is missing."""
+
+    def setUp(self):
+        self.assertIsNotNone(PACKAGE, MISSING)
+
+
+SAMPLE = json.loads((REPO / "cmd" / "loom" / "testdata" / "sample-bundle.json").read_text())
 
 QUESTION = "Where does the kernel keep the state of a run?"
 OPTIONS = {
@@ -74,7 +103,7 @@ def names_letter(message, letter):
     return re.search(rf"(?<![\w-]){letter}(?![\w-])", message) is not None
 
 
-class ARunTakesOneQuestionWithLetteredOptions(unittest.TestCase):
+class ARunTakesOneQuestionWithLetteredOptions(DecideCase):
     # Scenario: A question with three options is read.
     # Done when: the prompt builder returns a prompt with the question and each option under its letter.
     def test_the_prompt_holds_the_question_text(self):
@@ -109,7 +138,7 @@ class ARunTakesOneQuestionWithLetteredOptions(unittest.TestCase):
         self.assertEqual(prompts.decide(with_prompt), prompts.decide(plain))
 
 
-class TheRoleRefusesAQuestionThatItCannotRead(unittest.TestCase):
+class TheRoleRefusesAQuestionThatItCannotRead(DecideCase):
     def refused(self, question):
         with self.assertRaises(ValueError) as caught:
             prompts.decide(bundle_with(question, slots=False))
@@ -150,7 +179,7 @@ class TheRoleRefusesAQuestionThatItCannotRead(unittest.TestCase):
         self.assertIn("question", message)
 
 
-class TheRoleReadsTheTextsOfTheLessons(unittest.TestCase):
+class TheRoleReadsTheTextsOfTheLessons(DecideCase):
     # Scenario: The prompt holds the lesson texts in order.
     # Done when: the prompt builder returns a prompt with each lesson text for a bundle.
     def test_the_prompt_holds_both_texts_the_first_before_the_second(self):
@@ -197,7 +226,7 @@ class TheRoleReadsTheTextsOfTheLessons(unittest.TestCase):
         self.assertEqual(no_text, prompts.decide(bundle_with(slots=False)))
 
 
-class TheRoleRefusesLessonsThatItCannotRead(unittest.TestCase):
+class TheRoleRefusesLessonsThatItCannotRead(DecideCase):
     def refused(self, content):
         with self.assertRaises(ValueError) as caught:
             prompts.decide(bundle_with(content=content))

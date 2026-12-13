@@ -3,6 +3,7 @@
 package main
 
 import (
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -36,12 +37,13 @@ func statusLine(t *testing.T, id, word string) []string {
 // shows the workflow recall, the state distill, the slot recall with that
 // name and no revision, and the snapshot line with the named workflow.
 //
-// The workflow to learn from is the real choice workflow: one run of it is
-// started and never served. The store under LOOM_HOME is new, so no project
-// artifact has the name new-lessons.
+// The workflow to learn from is the real choice workflow, the folder
+// workflows/choice: one run of it is started and never served. The store
+// under LOOM_HOME is new, so no project artifact has the name new-lessons.
 func TestRecallWorkflowRunStartsWithANewNameForItsLessons(t *testing.T) {
 	realModulesEnv(t)
-	startChoiceRun(t)
+	t.Setenv("LOOM_WORKFLOWS", filepath.Join(choiceRepoRoot(t), "workflows"))
+	startChoiceRun(t, "choice")
 
 	id := startRun(t, "recall", "choice", "--slot", "recall=new-lessons")
 	if !strings.HasPrefix(id, "r-") {

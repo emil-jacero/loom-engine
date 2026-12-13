@@ -422,7 +422,7 @@ func TestFeedbackIsCheckedByTheTopologyTheRunStartedWith(t *testing.T) {
 }
 
 // choiceTopology declares the field choice on the items of answer.json, as
-// the choice workflow does (modules/choice/src/choice/__init__.py).
+// the choice workflow does (workflows/choice/workflow.json).
 const choiceTopology = `{
   "name": "choice",
   "steps": [{"id": "decide", "kind": "agent", "function": "decide"}],

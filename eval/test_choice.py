@@ -138,9 +138,20 @@ def result(id, letter, seen, status="delivered"):
 class TheStartOfARun(unittest.TestCase):
     """A run of the pass gets only the question and its options."""
 
+    # Spec workflow-manifests, scenario "The eval scripts build loom start commands for workflow
+    # folders", and spec choice-workflow: the workflow is the folder workflows/choice.
+    def test_a_run_starts_the_workflow_folder(self):
+        args = choice.start_args(WORDED)
+        self.assertEqual(args[:2], ["start", "workflows/choice"])
+
+    def test_a_run_names_no_path_under_modules(self):
+        for slot in (None, "recall=choice-lessons"):
+            with self.subTest(slot=slot):
+                args = choice.start_args(WORDED, slot=slot)
+                self.assertFalse([a for a in args if a.startswith("modules/") or "/modules/choice" in a], args)
+
     def test_the_question_of_a_run_holds_no_answer(self):
         args = choice.start_args(WORDED)
-        self.assertEqual(args[:2], ["start", "modules/choice"])
         question = json.loads(args[2])
         self.assertEqual(set(question), {"question", "options"})
         self.assertEqual(question["question"], "Which one?")
