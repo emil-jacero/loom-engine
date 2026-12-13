@@ -31,7 +31,7 @@ A workflow is a folder containing `workflow.json` and optional local step module
 
 ## The shared package of the roles
 
-`modules/role` holds the code that every role shares (ADR 0015). It is a plain Python package, `loom_role`, and no Dagger module, so `dagger.toml` does not list it. `chat.py` runs one conversation with a model on the Dagger engine. `role.py` checks a reply, sends a failed check back to the model once and builds the envelope of a step. `lessons.py` reads the lesson texts of the slot `recall` and builds the part of a prompt that holds them. `role.py` and `lessons.py` import nothing of the Dagger SDK, so their tests in `modules/role/tests` run with no engine. A module names the package in its own `pyproject.toml`: `loom-role` in its dependencies, and `loom-role = { path = "../role" }` under `[tool.uv.sources]`. No module holds a copy of this code.
+`modules/role` holds the code that every role shares (ADR 0015). It is a plain Python package, `loom_role`, and no Dagger module, so `dagger.toml` does not list it. `chat.py` runs one conversation with a model on the Dagger engine. `role.py` checks a reply, sends a failed check back to the model once and builds the envelope of a step. `lessons.py` reads the lesson texts of the slot `recall` and builds the part of a prompt that holds them. `role.py` and `lessons.py` import nothing of the Dagger SDK, so their tests in `modules/role/tests` run with no engine. A module names the package in its own `pyproject.toml`: `loom-role` in its dependencies, and `loom-role = { path = "../../../../modules/role" }` under `[tool.uv.sources]`. No module holds a copy of this code.
 
 ## The choice workflow
 
@@ -141,11 +141,18 @@ A workflow declares in its topology that it reads a snapshot:
 
 ```
 {
+  "schema": "loom.workflow/v1",
   "name": "read-records",
+  "entry": "read",
   "snapshot": {"description": "The feedback on the runs of one workflow."},
-  "steps": [
-    {"id": "read", "kind": "agent", "function": "read_snapshot", "snapshot": "records"}
-  ]
+  "steps": {
+    "read": {
+      "kind": "agent",
+      "module": "./modules/read",
+      "snapshot": "records",
+      "on": {"done": "deliver"}
+    }
+  }
 }
 ```
 

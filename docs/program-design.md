@@ -9,7 +9,7 @@ loom-engine/
 ├── go.mod                  # one dependency: modernc.org/sqlite (ADR 0006)
 ├── cmd/loom/main.go        # start, status, answer, serve
 ├── internal/kernel/
-│   ├── topology.go         # Topology, Step, Jump
+│   ├── topology.go         # Topology, Step
 │   ├── next.go             # Next(): no I/O
 │   ├── envelope.go         # Envelope, ParseEnvelope
 │   ├── loop.go             # Tick(): one launch for one run
@@ -37,23 +37,25 @@ loom-engine/
 ## Go: types and interfaces
 
 ```go
-type Topology struct { Name string; Steps []Step }
+type Topology struct { Schema, Name, Entry string; Steps []Step /* , Feedback, Slots, Snapshot */ }
 type Step struct {
     ID, Kind   string            // Kind: "agent" or "gate"
-    Function   string            // agent: the module function
+    Module     string            // agent: the Dagger module (a local path or a pinned Git reference); it runs the function run
     MaxVisits  int               // 0 means no limit
+    Config     json.RawMessage   // agent: a JSON object passed unchanged in bundle.config
     Secrets    map[string]string // agent: argument name -> environment variable
     BuiltinTools []string        // agent: Dagger's own tools for its model; absent means the default (ADR 0007)
+    Snapshot   string            // agent: the argument that takes the snapshot folder
     Answers    []string          // gate
-    ContinueOn string            // gate: the answer that goes on
-    Jumps      []Jump            // {On, To}: outcome or answer, step id
+    On         map[string]string // outcome or answer -> step id, "deliver" or "abandon"
+    Methods    []Method          // gate: how a person answers (optional)
 }
 
 type Outcome string // done, ask, escalate, limit, invalid
 type Status  string // ready, running, waiting, delivered, abandoned
 
 type Run struct {
-    ID, Workflow, Module, ModuleDigest string // Module: where the workflow module is
+    ID, Workflow, Module, ModuleDigest string // Module: the workflow folder
     Topology Topology           // copied at start
     Input    json.RawMessage    // the question
     State    string             // a step id
@@ -71,7 +73,7 @@ type Envelope struct{ /* the JSON below, field for field */ }
 type Store interface {
     CreateRun(Run) error
     Requeue() error                      // at startup: running -> ready
-    NextReady() (Run, bool, error)
+    NextReady(skip ...string) (Run, bool, error)
     Bundle(Run) ([]byte, error)          // the step's input, built from the store
     Begin(Run, bundle []byte) error      // start record, status running, Launches+1
     Retry(Run, reason string) error      // loom.retry record, status ready
@@ -79,8 +81,7 @@ type Store interface {
     Answer(runID, answer, comment string) error // answer record and Next(), together
 }
 type Runner interface {
-    Workflow(ctx context.Context, module string) (Topology, string, error) // topology, digest of the modules directory
-    Launch(ctx context.Context, module string, s Step, bundle []byte) ([]byte, error)
+    Launch(ctx context.Context, module string, s Step, bundle []byte, snapshotFolder string) ([]byte, error)
 }
 ```
 
@@ -118,18 +119,20 @@ Every step gets the same bundle. The kernel fills it from the store without know
 ## Python: signatures
 
 ```python
-# workflows/deep-research/modules/<step>. Each step returns the envelope as a JSON string.
+# workflows/deep-research/modules/<step>. Each step module exposes one function, run,
+# and returns the envelope as a JSON string.
+# scope:
 @function(cache="never")
-async def scope(self, bundle: dagger.File) -> str: ...     # output: angles (question, why)
+async def run(self, bundle: dagger.File) -> str: ...       # output: angles (question, why)
+# research:
 @function(cache="never")
-async def research(self, bundle: dagger.File, search_key: dagger.Secret,
+async def run(self, bundle: dagger.File, search_key: dagger.Secret,
                    search_url: str = "", private_hosts: bool = False) -> str: ...
                                                             # output: findings (angle, claim, url, quote, source), gaps, dropped
                                                             # search_url and private_hosts are for the tests
+# write:
 @function(cache="never")
-async def write(self, bundle: dagger.File) -> str: ...     # artifact: report.md. output: title, words, sources, shortened, unmatched_figures
-@function
-def workflow(self) -> str: ...                              # the topology JSON
+async def run(self, bundle: dagger.File) -> str: ...       # artifact: report.md. output: title, words, sources, shortened, unmatched_figures
 
 def check_plan(plan: dict) -> list[str]: ...                # the errors; empty means valid
 def check_findings(reply: dict) -> list[str]: ...           # the same for a researcher's reply (shape only)
@@ -201,7 +204,7 @@ The number in brackets is the principle a test checks.
 
 **Unit, Go**
 
-- `Next`: `done` goes to the next step or to `delivered`. A gate's `ContinueOn` goes on, and another answer follows its jump.
+- `Next`: `done` goes to the next step or to `delivered`. A gate's answer follows the `on` map of its step, and a result with no entry gives `abandoned`.
 - `Next`: a step past `MaxVisits` gives `limit`. `limit` or `invalid` with no jump gives `abandoned`.
 - A toy topology with step names of its own runs to `delivered` (7).
 - `ParseEnvelope` rejects bad JSON, an unknown outcome, and `done` without an output (2).

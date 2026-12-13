@@ -42,11 +42,18 @@ The topology gets a `snapshot` block with a description. Each step that reads th
 
 ```
 {
+  "schema": "loom.workflow/v1",
   "name": "read-records",
+  "entry": "read",
   "snapshot": {"description": "The feedback on the runs of one workflow."},
-  "steps": [
-    {"id": "read", "kind": "agent", "function": "read_snapshot", "snapshot": "records"}
-  ]
+  "steps": {
+    "read": {
+      "kind": "agent",
+      "module": "./modules/read",
+      "snapshot": "records",
+      "on": {"done": "deliver"}
+    }
+  }
 }
 ```
 

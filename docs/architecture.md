@@ -7,7 +7,7 @@ Status: approved by the owner, 2026-11-21. MVP step 2 in `docs/mvp.md`. This pag
 ```
 person ──▶ loom CLI ──▶ store (SQLite) ◀──▶ kernel loop ──▶ dagger api call ──▶ Dagger engine
                                                │                                 │
-                                               ▼                                 ├─ workflow module ──▶ model provider
+                                               ▼                                 ├─ step modules ─────▶ model provider
                                        artifact directory                        └─ tools module ─────▶ web search, web pages
 ```
 
@@ -18,7 +18,7 @@ person ──▶ loom CLI ──▶ store (SQLite) ◀──▶ kernel loop ─�
 | Store | One SQLite file. `runs` holds where each run is, and `journal` holds what happened (ADR 0006). |
 | Artifact directory | One file per artifact, named by its SHA-256 digest. |
 | `dagger api call` | One subprocess per launch. It prints the step's envelope as JSON (ADR 0001). |
-| Workflow folder | `workflows/deep-research/`. Its manifest `workflow.json` holds the topology. Its step modules `scope`, `research` and `write`, in Python, each run one role on Dagger's agent loop through the function `run` and return an envelope. |
+| Workflow | `workflows/deep-research/`. Its manifest `workflow.json` holds the topology. Its step modules `scope`, `research` and `write`, in Python, each run one role on Dagger's agent loop through the function `run` and return an envelope. |
 | Tools module | Python. `search` and `fetch`, which a role's model calls as tools. |
 | Model provider | Anthropic's API. A role's model calls leave from the Dagger engine. |
 | Web search | The Brave Search API. `search` calls it, and a small model summarises the results (`docs/milestones/1-mvp/decisions.md`). `fetch` gets a page with a plain HTTP request. |
