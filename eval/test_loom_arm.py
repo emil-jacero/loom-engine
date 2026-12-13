@@ -27,6 +27,7 @@ import loom_arm
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 FOLDER = REPO / "workflows" / "deep-research"
+STUB = REPO / "workflows" / "stub"  # a folder that a caller names with --module, relative to the repo root
 # A change under the workflow folder, as git status --porcelain prints it.
 CHANGED = " M workflows/deep-research/modules/write/src/deep_research_write/checks.py"
 
@@ -78,12 +79,17 @@ def no_process(*args, **kwargs):
 
 
 class LoomArmCase(unittest.TestCase):
-    def run_scored(self, stand_in):
-        """Run the scored round of question 1 with the stand-in, with no --module. Return the exit code and the output."""
+    def run_scored(self, stand_in, *extra, where=None):
+        """Run the scored round of question 1 with the stand-in. Return the exit code and the output.
+
+        extra goes after the script's own arguments, such as --module; with
+        none the script starts its default folder. where is the folder that
+        the caller runs the script from; with none it is the test's own.
+        """
         home, out = tempfile.TemporaryDirectory(), tempfile.TemporaryDirectory()
         self.addCleanup(home.cleanup)
         self.addCleanup(out.cleanup)
-        argv = ["loom_arm.py", "--only", "1", "--home", home.name, "--out", out.name]
+        argv = ["loom_arm.py", "--only", "1", "--home", home.name, "--out", out.name, *extra]
         keys = {"ANTHROPIC_API_KEY": "placeholder", "BRAVE_API_KEY": "placeholder"}
         printed = io.StringIO()
         with (
@@ -91,6 +97,7 @@ class LoomArmCase(unittest.TestCase):
             mock.patch.object(subprocess, "Popen", no_process),
             mock.patch.dict(os.environ, keys),
             mock.patch.object(sys, "argv", argv),
+            contextlib.chdir(where or os.getcwd()),
             contextlib.redirect_stdout(printed),
         ):
             # The environment of the test may hold LOOM_MODULES; the script must not add it.
@@ -119,6 +126,23 @@ class TheLoomArmStartsTheDeepResearchFolder(LoomArmCase):
         self.assertEqual(
             (where / workflow).resolve(), FOLDER.resolve(),
             f"loom start names the workflow {start['args'][2]!r}, run in {where}, want the folder {FOLDER}",
+        )
+
+    # A caller may name another folder with --module, relative to the folder
+    # it runs the script from. loom runs in the store folder, so the script
+    # must pass loom start that folder resolved against the caller's folder:
+    # --module workflows/stub, run from the repo root, starts the repo's
+    # workflows/stub, not a workflows/stub under the store.
+    def test_a_relative_module_folder_names_the_folder_under_the_callers_folder(self):
+        stand_in = StandIn()
+        self.run_scored(stand_in, "--module", "workflows/stub", where=REPO)
+        start = self.only_start(stand_in)
+        self.assertGreaterEqual(len(start["args"]), 3, f"loom start names no workflow: {start['args']}")
+        workflow = pathlib.Path(start["args"][2])
+        where = pathlib.Path(start["cwd"] or REPO)
+        self.assertEqual(
+            (where / workflow).resolve(), STUB.resolve(),
+            f"loom start names the workflow {start['args'][2]!r}, run in {where}, want the folder {STUB}",
         )
 
     # Scenario: the environment holds no LOOM_MODULES.
