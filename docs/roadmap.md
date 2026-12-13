@@ -4,7 +4,7 @@ This file says in what order Loom is built. `docs/design.md` says what Loom is a
 
 Each milestone builds on the one before it. v1 is all nine milestones, in two parts.
 
-- **Part one, milestones 1 to 7: Loom for one person.** `loom-engine` runs on one machine, for one person and one project. No milestone of this part builds anything for a team or for the platform.
+- **Part one, milestones 1 to 7: Loom for one person (the MVP target).** `loom-engine` runs on one machine, for one person and one project. Milestone 1 built the initial kernel MVP (completed 2026-11-26), and part one as a whole is the MVP target before platform and team features begin. No milestone of this part builds anything for a team or for the platform.
 - **Part two, milestones 8 and 9: the platform.** Several people work in one project, on loom-platform and loom-frontend. This part starts only when the owner says that part one is complete enough and works (owner, 2026-12-12).
 
 ## 1. MVP: one workflow that survives a wait
@@ -20,7 +20,7 @@ Shows that the kernel works and that a structured workflow beats free-form promp
 - The topology is written by hand as JSON. The workflow builder comes in milestone 5.
 - The journal records every transition and model response. The report and its raw sources are stored by digest in a local directory.
 
-**Done when** a run waits overnight at the plan gate, survives a restart of the kernel and the Dagger engine, and finishes. On 5 to 10 real questions, its reports also beat what one coding-agent prompt produces, judged blind against a pass mark set before the first run. The pass mark is strict enough that a workflow no better than the prompt would meet it about 1 time in 100: 9 wins of 10. On new questions, its reports are also judged against those of an existing deep-research harness (Claude Code's `/deep-research` workflow), because one prompt is a weak opponent. That comparison has to show parity, not a win. The rules are in `eval/questions.md`.
+**Done when** a run waits overnight at the plan gate, survives a restart of the kernel and the Dagger engine, and finishes. On 5 to 10 real questions, its reports also beat what one coding-agent prompt produces, judged blind against a pass mark set before the first run. The pass mark is strict enough that a workflow no better than the prompt would meet it about 1 time in 100: 9 wins of 10. On new questions, its reports are also judged against those of an existing deep-research harness (Claude Code's `/deep-research` workflow), because one prompt is a weak opponent. That comparison has to show parity, not a win. The rules are in `docs/milestones/1-mvp/questions.md`.
 
 The order of work is in `docs/mvp.md`.
 
@@ -45,7 +45,7 @@ A second test, the policy test, ran from 2026-12-08 to 2026-12-11 (`docs/milesto
 
 **Closed on 2026-12-12, by the owner, with one question open.** The done-when held on the CVE test. The owner said on that day that no test so far proves that feedback and recall work as the design claims: the results of the policy test are too good. Each correction of the policy test hands the rule over, so the score after one round of corrections was 96%, and the test could only end close to 100% or broken. It shows that a stated correction reaches the next run and that the agent follows it. It does not show how recall does when the feedback is sparse, wrong or silent on the rule. The tests go on in milestone 6 (`docs/milestones/6-recall-verification/`). `docs/milestones/2-feedback/README.md` lists what is left open.
 
-The experiment is the first Lab experiment, run by hand. The design of the feedback system is in `docs/research/loom-v1/feedback.md`.
+The experiment is the first Lab experiment, run by hand. The design of the feedback system is in `docs/loom-v1/feedback.md`.
 
 ## 3. Modular workflow manifests
 
@@ -58,7 +58,7 @@ Splits workflows out of monolithic Python modules into declarative workflow fold
 - Each `agent` step is a standalone Dagger module exposing the fixed entry function `run`. An optional `config` JSON object on a step passes unchanged into `bundle.config`.
 - `loom check <workflow>` validates a workflow folder with no store write and no Dagger call, and runs over every workflow under `workflows/` in `scripts/check.sh`.
 - At `loom start`, Loom resolves and pins local step modules and pinned remote Git refs (`@ref`), stores the combined digest in `module_digest`, and records per-step refs and digests in `loom.run.start`. Remote `agent` modules launch with `--allow-llm`.
-- Milestone 3 ships in two changes: `add-workflow-manifests` adds the manifest engine, `loom check`, and `workflows/stub/`; `migrate-workflows-to-manifests` migrates `deep-research`, `recall`, `choice`, `cve` and `tender` into `workflows/` and removes legacy `workflow()` loading.
+- Milestone 3 ships in two changes: `add-workflow-manifests` adds the manifest engine, `loom check`, and `workflows/stub/`; `migrate-workflows-to-manifests` migrates `deep-research`, `recall`, `cve` and `tender` into `workflows/` and removes legacy `workflow()` loading.
 
 **Done when** every workflow in the repo runs as a CUE-validated manifest folder under `workflows/` with standalone step modules, `loom check` passes on all of them in `scripts/check.sh`, and legacy `workflow()` loading is removed.
 
@@ -101,7 +101,7 @@ Shows that the kernel is general.
 Two measurements are taken as well. Neither has to come out one way, but both have to exist:
 
 1. **Cost:** one routine step of a recorded run is forked onto a small open model, and its results are scored blind against the original. This is the first test of the problem "Every step pays frontier prices".
-2. **Agent loop:** the software factory's builder role, on Dagger's agent loop, and a coding-agent harness (Claude Code or Codex) fix the same seeded bug. People will compare the software factory with those harnesses. What follows from the result is in `docs/research/loom-v1/runners.md`.
+2. **Agent loop:** the software factory's builder role, on Dagger's agent loop, and a coding-agent harness (Claude Code or Codex) fix the same seeded bug. People will compare the software factory with those harnesses. What follows from the result is in `docs/loom-v1/runners.md`.
 
 ## 6. Recall verification
 
@@ -138,7 +138,7 @@ Shows that several people can work in one project.
 - loom-platform on Kubernetes, with Postgres.
 - Each run gets its own Dagger engine, inside its own sandbox (a microVM or equivalent). The sandbox is the trust boundary, so runs in one project cannot reach each other. The engine is stopped while the run waits and its state is saved with the run.
 - A self-hosted remote cache per project, so a new engine starts warm.
-  - **To look into: Loom's own remote cache.** Dagger v1 has none that can be self-hosted (read in its source at `fcce0f8`, 2026-11-18). The engine has a client for Dagger Cloud's cache service (`engine/remotecache`), switched on by `_EXPERIMENTAL_DAGGER_REMOTE_CACHE_URL` and a Dagger Cloud engine token. The service is not in the repo. Its protocol is (`engine/remotecache/protocol`), so one route is a Loom service that speaks it. The protocol is experimental and can change with any release. Compare that route with a snapshot of one engine disk per project, from which each run's engine starts. A cold cache costs time, not correctness (`docs/research/dagger-substrate-sandboxing/report-engine-internals.md`).
+  - **To look into: Loom's own remote cache.** Dagger v1 has none that can be self-hosted (read in its source at `fcce0f8`, 2026-11-18). The engine has a client for Dagger Cloud's cache service (`engine/remotecache`), switched on by `_EXPERIMENTAL_DAGGER_REMOTE_CACHE_URL` and a Dagger Cloud engine token. The service is not in the repo. Its protocol is (`engine/remotecache/protocol`), so one route is a Loom service that speaks it. The protocol is experimental and can change with any release. Compare that route with a snapshot of one engine disk per project, from which each run's engine starts. A cold cache costs time, not correctness (`ai-platform/research/dagger-substrate-sandboxing/report-engine-internals.md`).
 - Projects, members and project roles. A gate goes to a project role.
 - Profiles: each person picks which optional gates they answer and which steps they take over, above the minimum the project sets. Gate cards in loom-frontend.
 - loom-frontend shows feedback on the artifact, next to the part it is about.
@@ -163,7 +163,7 @@ Shows that Loom does routine work on its own and shows the results. Long-lived l
 ## After v1
 
 - **Cross-project Lab:** extends milestone 7's local Lab to select recorded runs across projects in loom-platform and roll a winning workflow version out to a share of runs first.
-- **Other runners:** Pi, or another harness, in a container behind the same step envelope, chosen per role. Extremely low priority; revisited only if Dagger's agent loop falls short. The design is in `docs/research/loom-v1/runners.md`.
+- **Other runners:** Pi, or another harness, in a container behind the same step envelope, chosen per role. Extremely low priority; revisited only if Dagger's agent loop falls short. The design is in `docs/loom-v1/runners.md`.
 - **Model router:** part of loom-platform, between every role and the models. It sends each request to a model suited to the task, balances load across providers and the project's own models, and keeps each project within its budget. A role names a model, or what it needs from one, and the router picks.
 - **Chat:** a free-form session that uses Loom's tools and workflows.
 - Users designing their own view layouts.

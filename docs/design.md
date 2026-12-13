@@ -71,12 +71,12 @@ AI raises how fast software is produced far more than how fast it is checked. In
 
 - **Forward pressure** is everything that pushes output forward: the code, plans and documents produced per hour. AI raises it sharply. An agent writes in minutes what took a person a day, several agents run at once, and an automation needs nobody to start it.
 - **Back pressure** is everything that pushes back on output before it is accepted: a compiler, a test, a budget, a review, a critique of the design. The term comes from flow control, where a consumer that cannot keep up makes the producer slow down ([Reactive Manifesto](https://www.reactivemanifesto.org/glossary#Back-Pressure)). Here the consumer is whatever has to absorb the output: the test suite, the existing design, the reviewers, and the team's understanding of its own system. In AI coding the term mostly refers to the automated checks that make an agent correct itself: build systems, compilers, types, tests and linters ([Moss](https://banay.me/dont-waste-your-backpressure/); [Geoffrey Huntley](https://ghuntley.com/pressure/); [Lucas F. Costa](https://lucasfcosta.com/blog/backpressure-is-all-you-need/)). Loom uses it for the whole range, up to a person's judgement.
-- **Slop** is output that was accepted without being checked against what was wanted. It builds up whenever forward pressure is higher than back pressure. Dex Horthy's account is that the industry tried not reading code for six months, and it produced slop that had to be ripped out ([summary](https://rajrajhans.com/bookmarks/300/) of his talk ["Everything We Got Wrong About Research-Plan-Implement"](https://www.youtube.com/watch?v=YwZR6tc7qYg); `docs/research/software-factory-playbook/`).
+- **Slop** is output that was accepted without being checked against what was wanted. It builds up whenever forward pressure is higher than back pressure. Dex Horthy's account is that the industry tried not reading code for six months, and it produced slop that had to be ripped out ([summary](https://rajrajhans.com/bookmarks/300/) of his talk ["Everything We Got Wrong About Research-Plan-Implement"](https://www.youtube.com/watch?v=YwZR6tc7qYg); `ai-platform/research/software-factory-playbook/`).
 
 Loom does not try to produce less. It makes back pressure keep up, by five rules:
 
 1. **The cheapest check goes first.** A program decides before a classifier, and a classifier before a person. A person's attention is the scarcest resource, so it is not spent on what a machine can catch ([Moss](https://banay.me/dont-waste-your-backpressure/)). When machines produce more code than engineers can read closely, a person's approval becomes what one consultant calls "theater approval" ([IEEE Spectrum](https://spectrum.ieee.org/ai-code-review-software-engineers)). That approval is slop with a signature.
-2. **Early checks beat late ones.** A wrong plan costs one comment. A wrong pull request costs a rewrite. The software factory has gates at the plan and at each vertical slice, because checking a small slice and re-steering is far cheaper than reviewing 2,000 lines at the end (`docs/research/dex-horthy-four-layers.md`).
+2. **Early checks beat late ones.** A wrong plan costs one comment. A wrong pull request costs a rewrite. The software factory has gates at the plan and at each vertical slice, because checking a small slice and re-steering is far cheaper than reviewing 2,000 lines at the end (`ai-platform/research/software-factory-playbook/dex-horthy-four-layers.md`).
 3. **Production has a limit.** Budgets cap every model call and every loop. A loop that does not converge ends in `limit`. It does not keep producing.
 4. **What was checked is what ships.** An approved gate seals its artifacts, and a later step that requires the seal does not run if they have changed.
 5. **A check does not depend on who did the work.** A step that a person takes over gets the same checks as an agent's.
@@ -102,7 +102,7 @@ Each person sets their level in their profile and can change it. The project set
 
 ## Roadmap
 
-v1 is nine milestones, and each builds on the one before it. Milestones 1 to 7 build Loom for one person on one machine. Milestones 8 and 9 build the platform for teams, and they start only when the owner says that the first seven are complete enough and work. What each one contains, and when it is done, is in `docs/roadmap.md`.
+v1 is nine milestones, and each builds on the one before it. Milestones 1 to 7 build Loom for one person on one machine and form the MVP target. Milestones 8 and 9 build the platform for teams, and they start only when the owner says that the first seven are complete enough and work. What each one contains, and when it is done, is in `docs/roadmap.md`.
 
 1. **MVP:** shows that the kernel works and that a structured workflow beats free-form prompting.
 2. **Feedback:** shows that what people say about a result makes the next run better.
@@ -179,7 +179,7 @@ It renders runs (state, journal, playback), the gate cards a person answers and 
 
 ## Risks
 
-Found by comparing this design with the competition (`docs/research/agent-workflow-platforms/report.md`), 2026-11-19. Each one lists what reduces it.
+Found by comparing this design with the competition (`ai-platform/research/agent-workflow-platforms/report.md`), 2026-11-19. Each one lists what reduces it.
 
 1. **The scope is larger than one builder.** v1 is three workflows, a platform on Kubernetes, a sandbox per run, Hearsay, a frontend and views. `docs/mvp.md` estimates 8 days for milestone 1 alone. What no rival offers (gates routed to a project role in a free edition, feedback that changes the next run, involvement per person) is also what a funded team can add in a quarter.
    - *Reduces it:* build first what no rival has, and borrow the rest (traces, cost tracking, sandbox isolation). Proposed, not yet in the roadmap: inside milestone 8, build profiles and the gates routed to a project role first, and show them to a second team before the sandboxes and Hearsay.
@@ -187,14 +187,14 @@ Found by comparing this design with the competition (`docs/research/agent-workfl
    - *Reduces it:* research this group next. Lead with what a coding agent's vendor is least likely to offer: gates shared by a team, self-hosting, and improvement measured on recorded runs.
 3. **Feedback may not improve the next run, or the test may not show it.** It is the claim that matters most and has the least evidence. With 5 to 10 questions, a blind comparison detects only a large effect.
    - *Reduces it:* milestone 2 tests it straight after the MVP, against a pass mark set before the first run. Milestone 6 tests recall under realistic feedback and baselines before part two starts. If it fails, Loom's case rests on gates, involvement and self-hosting.
-4. **Nobody but the owner has asked for involvement levels.** That no rival offers them can mean nobody built them, or that nobody wants them. No product in the competitor research lets each person choose, but the research did not search for this directly and did not cover app builders (`docs/research/agent-workflow-platforms/report.md`).
+4. **Nobody but the owner has asked for involvement levels.** That no rival offers them can mean nobody built them, or that nobody wants them. No product in the competitor research lets each person choose, but the research did not search for this directly and did not cover app builders (`ai-platform/research/agent-workflow-platforms/report.md`).
    - *Reduces it:* ask two or three teams before milestone 8 builds profiles. Milestone 5 already tests the mechanism with one person.
-5. **Loom depends on Dagger features that are in beta or untested.** Dagger v1 is a beta (`docs/mvp.md`, "Known weak spots"). Nobody has compared its agent loop with an established harness. Milestone 8 assumes a self-hosted remote cache, and an engine that can be stopped and restored with its run. Dagger v1 has no remote cache that can be self-hosted (see the note under milestone 8 in `docs/roadmap.md`). The engine restore has been read in source but never run (`docs/research/dagger-substrate-sandboxing/report-engine-internals.md`).
-   - *Reduces it:* milestone 5 compares the agent loop with a coding-agent harness, and the step envelope stays runner-neutral (`docs/research/loom-v1/runners.md`). Test the cache and the engine restore in a spike before milestone 8 starts.
+5. **Loom depends on Dagger features that are in beta or untested.** Dagger v1 is a beta (`docs/mvp.md`, "Known weak spots"). Nobody has compared its agent loop with an established harness. Milestone 8 assumes a self-hosted remote cache, and an engine that can be stopped and restored with its run. Dagger v1 has no remote cache that can be self-hosted (see the note under milestone 8 in `docs/roadmap.md`). The engine restore has been read in source but never run (`ai-platform/research/dagger-substrate-sandboxing/report-engine-internals.md`).
+   - *Reduces it:* milestone 5 compares the agent loop with a coding-agent harness, and the step envelope stays runner-neutral (`docs/loom-v1/runners.md`). Test the cache and the engine restore in a spike before milestone 8 starts.
 
 ## Open questions
 
-The judge's review of kernel options (`docs/research/eval-questions/durable-kernel-options/report.md`) had to assume answers to these. They are product decisions, not MVP work.
+The judge's review of kernel options (`ai-platform/research/durable-kernel-options/report.md`) had to assume answers to these. They are product decisions, not MVP work.
 
 1. **Who operates Loom?** Assumed: a small team, with one person building the MVP.
 2. **Is Loom also offered as a hosted service, or only self-hosted?** It affects which licences a dependency may have (for example Restate's BSL).
