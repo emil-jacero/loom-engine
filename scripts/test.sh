@@ -17,7 +17,9 @@ echo "== Python unit tests"
 python3 -m unittest discover -s modules/research/tests
 python3 -m unittest discover -s modules/tools/tests
 python3 -m unittest discover -s modules/plannotator/tests
-python3 -m unittest discover -s modules/choice/tests
+for suite in workflows/*/modules/*/tests; do
+  [ -d "$suite" ] && python3 -m unittest discover -s "$suite"
+done
 python3 -m unittest discover -s modules/role/tests
 python3 -m unittest discover -s modules/snapshot/tests
 python3 -m unittest discover -s modules/recall/tests

@@ -35,7 +35,7 @@ _TARGET = _Target(name=NAME, ref=REF, pin=PIN)
 """The module that this client loads on first use."""
 
 
-class Choice(_Type):
+class ChoiceDecide(_Type):
 
     async def answer(self, choice: str, reason: str) -> str:
         """
@@ -58,9 +58,9 @@ class Choice(_Type):
             If the API returns an error.
         """
         if not (isinstance(choice, str)):
-            raise _type_error("Choice.answer", "choice", choice, "str")
+            raise _type_error("ChoiceDecide.answer", "choice", choice, "str")
         if not (isinstance(reason, str)):
-            raise _type_error("Choice.answer", "reason", reason, "str")
+            raise _type_error("ChoiceDecide.answer", "reason", reason, "str")
         _args = [
             _Arg("choice", choice),
             _Arg("reason", reason),
@@ -68,40 +68,8 @@ class Choice(_Type):
         _ctx = self._select("answer", _args)
         return await _ctx.execute(str)
 
-    async def decide(self, bundle: File) -> str:
-        """
-        Pick one option of the question of the run, and store it in
-        answer.json.
-
-        Parameters
-        ----------
-        bundle:
-            A file.
-
-        Returns
-        -------
-        str
-            The `String` scalar type represents textual data, represented as
-            UTF-8 character sequences. The String type is most often used by
-            GraphQL to represent free-form human-readable text.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        if not (isinstance(bundle, File)):
-            raise _type_error("Choice.decide", "bundle", bundle, "File")
-        _args = [
-            _Arg("bundle", bundle),
-        ]
-        _ctx = self._select("decide", _args)
-        return await _ctx.execute(str)
-
     async def id(self) -> str:
-        """A unique identifier for this Choice.
+        """A unique identifier for this ChoiceDecide.
 
         Note
         ----
@@ -128,9 +96,15 @@ class Choice(_Type):
         _ctx = self._select("id", _args)
         return await _ctx.execute(str)
 
-    async def workflow(self) -> str:
+    async def run(self, bundle: File) -> str:
         """
-        Return the topology as JSON.
+        Pick one option of the question of the run, and store it in
+        answer.json.
+
+        Parameters
+        ----------
+        bundle:
+            A file.
 
         Returns
         -------
@@ -146,17 +120,21 @@ class Choice(_Type):
         QueryError
             If the API returns an error.
         """
-        _args: list[_Arg] = []
-        _ctx = self._select("workflow", _args)
+        if not (isinstance(bundle, File)):
+            raise _type_error("ChoiceDecide.run", "bundle", bundle, "File")
+        _args = [
+            _Arg("bundle", bundle),
+        ]
+        _ctx = self._select("run", _args)
         return await _ctx.execute(str)
 
 
-def choice(*, session: _Session | None = None) -> Choice:
+def choice_decide(*, session: _Session | None = None) -> ChoiceDecide:
     _args: list[_Arg] = []
-    return _client_root(Choice, _TARGET, "choice", _args, session=session)
+    return _client_root(ChoiceDecide, _TARGET, "choiceDecide", _args, session=session)
 
 
 __all__ = [
-    "Choice",
-    "choice",
+    "ChoiceDecide",
+    "choice_decide",
 ]

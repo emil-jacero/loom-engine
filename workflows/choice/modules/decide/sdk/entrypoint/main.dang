@@ -2,12 +2,12 @@
 
 # Needs Dagger v1.0.0-beta.26 or later; older engines report a missing "naming" field.
 type Entrypoint implements ModuleEntrypoint {
-  let moduleName: String! = "choice"
+  let moduleName: String! = "choice-decide"
   let clientVersion: String! = "v1.0.0-beta.27"
 
   pub sources(workspace: Workspace!): Directory! {
     directory
-      .withDirectory(workspace.cwd + "/../role", workspace.directory("../role", exclude: ["**/.git", "**/.venv", "**/__pycache__"], gitignore: true))
+      .withDirectory(workspace.cwd + "/../../../../modules/role", workspace.directory("../../../../modules/role", exclude: ["**/.git", "**/.venv", "**/__pycache__"], gitignore: true))
       .withDirectory(workspace.cwd, workspace.directory(".", exclude: ["**/.git", "**/.venv", "**/__pycache__"], gitignore: true))
   }
 

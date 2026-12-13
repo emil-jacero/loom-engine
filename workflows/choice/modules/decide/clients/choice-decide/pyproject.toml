@@ -1,5 +1,5 @@
 [project]
-name = "dagger-clients-choice"
+name = "dagger-clients-choice-decide"
 version = "0.0.0"
 dependencies = ["dagger-io", "dagger-clients-core"]
 
@@ -8,7 +8,7 @@ requires = ["uv_build>=0.8.4,<0.14.0"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "dagger_clients.choice"
+module-name = "dagger_clients.choice_decide"
 
 [tool.dagger]
 generated = "client"

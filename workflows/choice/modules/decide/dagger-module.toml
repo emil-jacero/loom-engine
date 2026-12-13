@@ -1,4 +1,4 @@
-name = "choice"
+name = "choice-decide"
 
 [entrypoint]
 kind = "dang"

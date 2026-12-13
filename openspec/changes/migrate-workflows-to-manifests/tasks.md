@@ -2,9 +2,9 @@
 
 ## 1. Move the choice workflow to a folder
 
-- [ ] 1.1 Write the tests: a Python suite under `workflows/choice/modules/decide/tests` (moved from `modules/choice/tests` and pointed at the new module), `eval/test_choice.py` on the `loom start` argument `workflows/choice`, and `cmd/loom/choice_workflow_integration_test.go` on `workflows/choice`, covering the scenarios of S1.
-- [ ] 1.2 Create `workflows/choice/workflow.json` and the step module `workflows/choice/modules/decide` (exposing `run` and `answer`, hiding `run`, depending on `loom-role` by `../../../../modules/role`), add its scope with its self-client to `dagger.toml`, and run `dagger generate -y` twice. Check that `loom check choice` passes.
-- [ ] 1.3 Point `eval/choice.py` at `workflows/choice`, add `workflows/*/modules/*/tests/test_*.py` to `repo.commands.test_files` in `i2c.yaml` and discover the suite in `scripts/test.sh`, delete `modules/choice` and its `dagger.toml` scope, and check that `sh scripts/test.sh` passes.
+- [x] 1.1 Write the tests: a Python suite under `workflows/choice/modules/decide/tests` (moved from `modules/choice/tests` and pointed at the new module), `eval/test_choice.py` on the `loom start` argument `workflows/choice`, and `cmd/loom/choice_workflow_integration_test.go` on `workflows/choice`, covering the scenarios of S1.
+- [x] 1.2 Create `workflows/choice/workflow.json` and the step module `workflows/choice/modules/decide` (exposing `run` and `answer`, hiding `run`, depending on `loom-role` by `../../../../modules/role`), add its scope with its self-client to `dagger.toml`, and run `dagger generate -y` twice. Check that `loom check choice` passes.
+- [x] 1.3 Point `eval/choice.py` at `workflows/choice`, add `workflows/*/modules/*/tests/test_*.py` to `repo.commands.test_files` in `i2c.yaml` and discover the suite in `scripts/test.sh`, delete `modules/choice` and its `dagger.toml` scope, and check that `sh scripts/test.sh` passes.
 
 ## 2. Move the cve and tender workflows to folders
 

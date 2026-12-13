@@ -21,6 +21,7 @@ repo:
       - "cmd/**/testdata/**"
       - "internal/**/testdata/**"
       - "modules/*/tests/test_*.py"
+      - "workflows/*/modules/*/tests/test_*.py"
       - "eval/test_*.py"
       - "test/**"
   rules:

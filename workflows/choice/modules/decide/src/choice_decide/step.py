@@ -26,7 +26,7 @@ EFFORT = "high"
 MAX_STEPS = 2
 MAX_TOKENS = 16000  # for one reply, thinking included
 # The functions of the module that are not for the model, by the names that Dagger gives them.
-NOT_TOOLS = ("workflow", "decide")
+NOT_TOOLS = ("run",)
 
 
 def check_answer(arguments: object, letters: list[str]) -> list[str]:
@@ -104,7 +104,7 @@ async def decide(bundle: dict, new_chat, tools=None) -> str:
     new_chat(model, system, *, effort, max_steps, max_tokens, tools, hide,
     tool_names) returns the chat with the model, as chat.Chat does. tools is
     the object whose functions the model may call: the module's client for
-    itself. The model gets its function answer, and not workflow and decide.
+    itself. The model gets its function answer, and not run.
     A question or a slot content that the role cannot read ends the step as
     invalid, with no model call.
     """

@@ -6,7 +6,7 @@
     python3 eval/choice.py run <label> --slot recall=choice-lessons   # every run with that flag
     python3 eval/choice.py records <label>                            # store the feedback records of the pass
 
-A pass starts one run of the workflow in modules/choice for each question of
+A pass starts one run of the workflow folder workflows/choice for each question of
 eval/choice/questions.json, one after the other, because the kernel serves
 one run at a time. The question of a run holds only the question and its
 options. The run sees the options in an order that the id of the question
@@ -47,7 +47,7 @@ EVAL = pathlib.Path(__file__).resolve().parent
 REPO = EVAL.parent
 SET = EVAL / "choice" / "questions.json"
 HOME = REPO / ".loom" / "choice"
-MODULE = "modules/choice"
+MODULE = "workflows/choice"
 SLOT = "recall"
 ANSWER = "answer.json"
 DELIVERED = "delivered"
