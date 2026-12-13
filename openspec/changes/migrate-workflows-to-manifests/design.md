@@ -7,7 +7,7 @@ On 2026-12-13, during verify, main removed the choice workflow, the eval scripts
 
 ## Context
 
-See `proposal.md` for the reasons and the scope. The change `add-workflow-manifests` is built and archived. It added the `loom.workflow/v1` manifest, its CUE schema, `loom check`, the dispatch of each agent step to the function `run` of its own module, and `workflows/stub/`. It kept legacy `workflow()` loading, so that `modules/{research,recall,choice,cve,tender,stub}` still run, and `LOOM_MODULES` still names their root.
+See `proposal.md` for the reasons and the scope. The change `add-workflow-manifests` is built and archived. It added the `loom.workflow/v1` manifest, its CUE schema, `loom check`, the dispatch of each agent step to the function `run` of its own module, and `workflows/stub/`. It kept legacy `workflow()` loading, so that `modules/{research,recall,cve,tender,stub}` still run, and `LOOM_MODULES` still names their root.
 
 This plan was first written on 2026-12-02. The refine of 2026-12-13 adds three things that came after it: the tender workflow and its policy script, the main spec `workflow-manifests` that now states the legacy behaviour, and the move of the test file patterns into `i2c.yaml`.
 
@@ -15,10 +15,10 @@ This plan was first written on 2026-12-02. The refine of 2026-12-13 adds three t
 
 **Goals:**
 
-- Move `choice`, `cve`, `tender`, `recall` and `deep-research` into `workflows/<name>/` folders, each step a standalone Dagger module that exposes `run`.
+- Move `cve`, `tender`, `recall` and `deep-research` into `workflows/<name>/` folders, each step a standalone Dagger module that exposes `run`.
 - Move the stub test helpers to `test/modules/`.
 - Remove legacy loading: list topologies, `workflow()` launches, `LOOM_MODULES`, and the old modules.
-- Point the eval scripts, the end-to-end scripts, the test command and the docs at the folders.
+- Point the end-to-end scripts, the test command and the docs at the folders.
 
 **Non-Goals:**
 
@@ -49,7 +49,7 @@ The decisions of this change are in `decisions.md`.
 
 ## Risks / Trade-offs
 
-- **Self-clients one generation behind.** The step modules of `choice`, `cve`, `tender` and `recall` call themselves. `dagger generate -y` runs twice after each change of their function list, as `AGENTS.md` says.
+- **Self-clients one generation behind.** The step modules of `cve`, `tender` and `recall` call themselves. `dagger generate -y` runs twice after each change of their function list, as `AGENTS.md` says.
 - **Breaking removal.** Legacy loading goes only in the last slice, after every workflow runs from its folder. The pull request carries `!` and a `BREAKING CHANGE:` footer.
 - **Old stores.** A store under `.loom/` may hold runs of a legacy module. `loom serve` does not launch them, and the change does not check what other commands show for them.
 
@@ -60,7 +60,7 @@ Settled at Architecture design.
 | Part | Its tests go through | Catches | Misses | Outside systems |
 | --- | --- | --- | --- | --- |
 | Migrated workflow folders | A Python `unittest` suite in each step module, and a Go integration test that runs the folder with `loom` on the local Dagger engine | The manifest loads, each step module builds and runs, the envelope and the artifacts | The answers of a real model | Dagger: the real local engine. The model API: the stand-in server of the integration tests |
-| Eval scripts | The unit tests in `eval/test_*.py` on the `loom start` command, the environment and the clean-tree list that each script builds | The workflow folder and the arguments that each script passes | A real run, which costs money and needs the owner's word | None: no run starts |
+| Eval scripts | None now: main removed the eval scripts and their tests (bd294e5), so no test goes through this seam | Nothing | Everything: no script builds a `loom start` command any more | None |
 | Legacy removal | Go unit tests in `cmd/loom` and `internal/kernel` | Each refusal and its message, and that a stored legacy run is not launched | Nothing that a real engine adds, since a refusal calls no Dagger | None |
 | Stub test helpers | The Go integration tests of review pages and snapshots, pointed at `test/modules/` | Each helper module builds and serves or answers as before | Nothing new, since the helpers keep their code | Dagger: the real local engine |
 | Specs in manifest wording | The existing Go tests of feedback fields, slots, gate methods and snapshots, run on manifest workflows | Each block still works when a manifest declares it | Nothing that the code changes, since the kernel reads these blocks from manifests already | Dagger: the real local engine where a test launches a step |
@@ -71,20 +71,13 @@ Settled at Program design.
 
 ### Migrated workflow folders
 
-- Folders: `workflows/choice`, `workflows/cve`, `workflows/tender`, `workflows/recall`, `workflows/deep-research`.
-- Manifest names: `choice`, `cve-severity`, `tender-sort`, `recall`, `deep-research`. Stored runs and the question of a recall run use these names.
-- Step modules: `workflows/choice/modules/decide`, `workflows/cve/modules/rate`, `workflows/tender/modules/sort`, `workflows/recall/modules/distill`, `workflows/deep-research/modules/{scope,research,write}`.
+- Folders: `workflows/cve`, `workflows/tender`, `workflows/recall`, `workflows/deep-research`.
+- Manifest names: `cve-severity`, `tender-sort`, `recall`, `deep-research`. Stored runs and the question of a recall run use these names.
+- Step modules: `workflows/cve/modules/rate`, `workflows/tender/modules/sort`, `workflows/recall/modules/distill`, `workflows/deep-research/modules/{scope,research,write}`.
 - Each step module exposes `run(bundle)` and returns the step envelope. `distill` takes `run(bundle, folder)`, where `folder` is the snapshot. `research` takes the secret `search_key`.
-- The modules with a model tool (`decide`, `rate`, `sort`, `distill`) hide `run` from the model. The tool names stay: `answer`, and the six reply tools of `distill`.
+- The modules with a model tool (`rate`, `sort`, `distill`) hide `run` from the model. The tool names stay: `answer`, and the six reply tools of `distill`.
 - Commands: `loom check <folder or short name>`, `loom start <folder or short name> "<question>" [--slot ...] [--prompt ...]`.
 - Hidden: the prompts, the checks, the lesson reading and the reply parsing inside each module.
-
-### Eval scripts
-
-- Commands: unchanged. `eval/choice.py`, `eval/cve.py`, `eval/policy.py` and `eval/loom_arm.py` keep their subcommands, options and exit codes.
-- The `loom start` argument that each builds: `workflows/choice`, `workflows/cve`, `workflows/tender`, `workflows/recall`, `workflows/deep-research`.
-- `eval/loom_arm.py` sets no `LOOM_MODULES`, and its clean-tree list holds `workflows`.
-- Hidden: how each script builds the command.
 
 ### Legacy removal
 
@@ -117,10 +110,10 @@ none
 
 ### Changed
 
-- How a workflow is started: search `loom start modules/`, `modules/choice`, `modules/cve`, `modules/tender`, `modules/recall`, `modules/research` and `modules/stub` in `README.md`, `AGENTS.md`, `docs/` (outside the records of past milestones) and the usage text of `cmd/loom/main.go`.
+- How a workflow is started: search `loom start modules/`, `modules/cve`, `modules/tender`, `modules/recall`, `modules/research` and `modules/stub` in `README.md`, `AGENTS.md`, `docs/` (outside the records of past milestones) and the usage text of `cmd/loom/main.go`.
 - Which modules regenerate twice: search `Run it twice` in `AGENTS.md` and `README.md`.
 - Where the Python suites live: search `modules/research/tests` and `One test on its own` in `AGENTS.md`.
-- The scopes of commits: the rows `research`, `choice`, `stub`, `recall`, `cve` and `tender` of `docs/commits.md`.
+- The scopes of commits: the rows `research`, `stub`, `recall`, `cve` and `tender` of `docs/commits.md`.
 - The state of milestone 3: search `not planned yet` in `docs/milestones/3-workflow-manifests/README.md` and ADR 0019.
 - The stub for prototype checks: search `legacy \`modules/stub\`` in `AGENTS.md`.
 
@@ -136,6 +129,7 @@ none
 ## Slices
 
 ### S1: Move the choice workflow to a folder
+After the build, main removed the choice workflow (bd294e5), so this slice no longer applies to the tree.
 Delivers: All scenarios of "The choice workflow declares one step, its answer and its slot" and of "The model answers through a tool with a schema" (`choice-workflow`).
 Seam: Migrated workflow folders; Eval scripts
 Depends on: none
@@ -150,6 +144,7 @@ Done when: `loom check cve` and `loom check tender` pass, the Python suites of `
 Evidence: `evidence/01-nested-role-path/README.md`, outside tool: a step module four folders deep loads `loom_role`.
 
 ### S3: Move the recall workflow to a folder and point the policy script at the folders
+After the build, main removed the policy script (bd294e5), so its part of this slice no longer applies to the tree.
 Delivers: All scenarios of the modified requirements of `recall-workflow` and of `policy-rounds`, and "The eval scripts build loom start commands for workflow folders" (`workflow-manifests`).
 Seam: Migrated workflow folders; Eval scripts
 Depends on: S2
@@ -167,5 +162,5 @@ Evidence: `evidence/01-nested-role-path/README.md`, outside tool: a step module 
 Delivers: All scenarios of the modified requirements of `review-pages`, `snapshots`, `feedback-fields`, `workflow-slots` and `gate-methods`; all scenarios of the modified and added requirements of `workflow-manifests` that no earlier slice delivers.
 Seam: Legacy removal; Stub test helpers; Specs in manifest wording
 Depends on: S4
-Done when: `modules/stub`, `LOOM_MODULES` and every legacy path are gone, `sh scripts/check.sh` runs `loom check` on the six workflow folders, and `sh scripts/test.sh`, `sh test/restart.sh` and `sh test/stop.sh` pass.
+Done when: `modules/stub`, `LOOM_MODULES` and every legacy path are gone, `sh scripts/check.sh` runs `loom check` on the five workflow folders, and `sh scripts/test.sh`, `sh test/restart.sh` and `sh test/stop.sh` pass.
 Evidence: none
