@@ -55,7 +55,7 @@ Both policies use the same batches.
 
 The command round sorts teaching batch n for one policy. It builds loom into
 the store of the rounds of the policy, .loom/policy/<policy>/rounds, which is
-never committed. It starts one run of the workflow in modules/tender for each
+never committed. It starts one run of the workflow folder workflows/tender for each
 notice of the batch, one after the other, and serves it with loom serve
 --drain. The question of a run holds only the id, the title, the text and the
 fields of the notice: no right bin, no name of a policy and no clause. Round 1
@@ -91,7 +91,7 @@ and it names how many notices have no run. It refuses the final batch: no
 run outside a teaching round gets a feedback record. It calls no model.
 
 The command distill starts the distiller run of round n, once its records are
-stored: one run of the recall workflow in modules/recall on the workflow
+stored: one run of the recall workflow folder workflows/recall on the workflow
 tender-sort, in the store of the rounds, with --slot recall=lessons and a
 --prompt of one sentence that names the size limit of the lessons in words and
 nothing of the policy. The project artifact of the lessons is lessons in the
@@ -205,7 +205,7 @@ BATCH = 150
 
 # The workflow of a run, the slot of the lessons and the name of the project artifact that a
 # run binds to it after an approved round (design A7), the artifact of the bin, and the statuses of loom that a round reads.
-MODULE = "modules/tender"
+MODULE = "workflows/tender"
 WORKFLOW = "tender-sort"
 SLOT = "recall"
 LESSONS = "lessons"
@@ -216,7 +216,7 @@ UNFINISHED = ("ready", "running")
 # The distiller run of a round: the recall workflow, its step that writes a draft, the most
 # drafts of a run (max_visits of distill), the statuses of loom that distill reads, and the
 # closed marks of a round.
-RECALL = "modules/recall"
+RECALL = "workflows/recall"
 DRAFT_STEP = "distill"
 MAX_DRAFTS = 3
 WAITING = "waiting"

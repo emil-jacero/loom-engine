@@ -26,7 +26,7 @@ The experiment tests whether recall makes the next run better (`docs/milestones/
 1. One run tries the wiring: `python3 eval/cve.py run teach-0 --set teach --only <one id>`.
 2. The teaching pass with no recall: `python3 eval/cve.py run teach-0 --set teach` goes on with the other 99 cases. It gives the first rate through the role, and the time of a run.
 3. The records of that pass: `python3 eval/cve.py records teach-0`.
-4. One distiller run on the workflow `cve-severity`, with a slot for the lessons, in the store of the passes: `LOOM_HOME=.loom/cve .loom/cve/loom start modules/recall cve-severity --slot recall=<name>` from the root of the repo. The owner reviews and approves the lessons.
+4. One distiller run on the workflow `cve-severity`, with a slot for the lessons, in the store of the passes: `LOOM_HOME=.loom/cve .loom/cve/loom start recall cve-severity --slot recall=<name>` from the root of the repo. The owner reviews and approves the lessons.
 5. Two more teaching passes: `python3 eval/cve.py run teach-1 --set teach`, and `python3 eval/cve.py run teach-2 --set teach --slot recall=<name>` at the approved revision. Then `python3 eval/cve.py corrected teach-0 teach-1 teach-2` counts the first half of the done-when.
 6. Two test passes: `python3 eval/cve.py run test-0 --set test-1`, and `python3 eval/cve.py run test-1 --set test-1 --slot recall=<name>` at the same revision.
 7. The verdict: `python3 eval/cve.py verdict test-0 test-1`. The result is written down with the number of the look.

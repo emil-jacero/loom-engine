@@ -1,4 +1,4 @@
-name = "recall"
+name = "recall-distill"
 
 [entrypoint]
 kind = "dang"

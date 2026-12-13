@@ -211,10 +211,10 @@ The limits of one call: `files` lists at most 300 files, `read` returns at most 
 
 ## The recall workflow
 
-`modules/recall` holds the workflow `recall` (ADR 0012). A run distills the feedback on the runs of one workflow into lessons, which the roles of that workflow read through their slot `recall`. A person starts a run on command:
+`workflows/recall` holds the workflow `recall` (ADR 0012): its manifest `workflow.json` and its step module `modules/distill`. A run distills the feedback on the runs of one workflow into lessons, which the roles of that workflow read through their slot `recall`. A person starts a run on command:
 
 ```
-./loom start modules/recall <workflow> --slot recall=<project artifact> --prompt "<text>"
+./loom start recall <workflow> --slot recall=<project artifact> --prompt "<text>"
 ```
 
 - The question names the workflow to learn from, as for any workflow that reads a snapshot. The module names no workflow of its own choice.
@@ -264,10 +264,10 @@ The page listens on a random port on every network interface, not only on the lo
 | Level | Command | Needs |
 |---|---|---|
 | Unit | `go test ./...` | Go |
-| Unit, Python | `python3 -m unittest discover -s modules/research/tests`, the same for `modules/tools/tests`, `modules/plannotator/tests`, `workflows/choice/modules/decide/tests`, `workflows/cve/modules/rate/tests`, `workflows/tender/modules/sort/tests`, `modules/role/tests`, `modules/snapshot/tests` and `modules/recall/tests`, and the `test_*.py` files of `eval`, from that folder, for the eval scripts | Python 3 |
+| Unit, Python | `python3 -m unittest discover -s modules/research/tests`, the same for `modules/tools/tests`, `modules/plannotator/tests`, `workflows/choice/modules/decide/tests`, `workflows/cve/modules/rate/tests`, `workflows/tender/modules/sort/tests`, `modules/role/tests`, `modules/snapshot/tests` and `workflows/recall/modules/distill/tests`, and the `test_*.py` files of `eval`, from that folder, for the eval scripts | Python 3 |
 | Integration | `go test -tags integration ./...` | A local Dagger engine |
 | End to end | `sh test/restart.sh` and `sh test/stop.sh` | Dagger and Docker |
 
 ## Dagger
 
-The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. Both shared modules under `modules/` and workflow step modules under `workflows/<name>/modules/<step>/` are scopes in `dagger.toml`. After a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, in `workflows/choice/modules/decide`, in `workflows/cve/modules/rate`, in `workflows/tender/modules/sort` or in `modules/recall`. Each of the five binds its own functions as tools, and a module's client for itself is one generation behind.
+The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. Both shared modules under `modules/` and workflow step modules under `workflows/<name>/modules/<step>/` are scopes in `dagger.toml`. After a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, in `workflows/choice/modules/decide`, in `workflows/cve/modules/rate`, in `workflows/tender/modules/sort` or in `workflows/recall/modules/distill`. Each of the five binds its own functions as tools, and a module's client for itself is one generation behind.

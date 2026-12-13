@@ -1,5 +1,5 @@
 [project]
-name = "dagger-clients-recall"
+name = "dagger-clients-recall-distill"
 version = "0.0.0"
 dependencies = ["dagger-io", "dagger-clients-core"]
 
@@ -8,7 +8,7 @@ requires = ["uv_build>=0.8.4,<0.14.0"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "dagger_clients.recall"
+module-name = "dagger_clients.recall_distill"
 
 [tool.dagger]
 generated = "client"

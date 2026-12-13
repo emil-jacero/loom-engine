@@ -36,7 +36,7 @@ _TARGET = _Target(name=NAME, ref=REF, pin=PIN)
 """The module that this client loads on first use."""
 
 
-class Recall(_Type):
+class RecallDistill(_Type):
 
     async def change(self, lesson: str, reason: str, *, observed: str = '', why: str = '', scope: str = '', text: str = '', expects: str = '',) -> str:
         """
@@ -60,19 +60,19 @@ class Recall(_Type):
             If the API returns an error.
         """
         if not (isinstance(lesson, str)):
-            raise _type_error("Recall.change", "lesson", lesson, "str")
+            raise _type_error("RecallDistill.change", "lesson", lesson, "str")
         if not (isinstance(reason, str)):
-            raise _type_error("Recall.change", "reason", reason, "str")
+            raise _type_error("RecallDistill.change", "reason", reason, "str")
         if not (isinstance(observed, str)):
-            raise _type_error("Recall.change", "observed", observed, "str")
+            raise _type_error("RecallDistill.change", "observed", observed, "str")
         if not (isinstance(why, str)):
-            raise _type_error("Recall.change", "why", why, "str")
+            raise _type_error("RecallDistill.change", "why", why, "str")
         if not (isinstance(scope, str)):
-            raise _type_error("Recall.change", "scope", scope, "str")
+            raise _type_error("RecallDistill.change", "scope", scope, "str")
         if not (isinstance(text, str)):
-            raise _type_error("Recall.change", "text", text, "str")
+            raise _type_error("RecallDistill.change", "text", text, "str")
         if not (isinstance(expects, str)):
-            raise _type_error("Recall.change", "expects", expects, "str")
+            raise _type_error("RecallDistill.change", "expects", expects, "str")
         _args = [
             _Arg("lesson", lesson),
             _Arg("reason", reason),
@@ -83,43 +83,6 @@ class Recall(_Type):
             _Arg("expects", expects, ''),
         ]
         _ctx = self._select("change", _args)
-        return await _ctx.execute(str)
-
-    async def distill(self, bundle: File, folder: Directory) -> str:
-        """
-        Distill the feedback of the snapshot folder into the next revision of
-        the lessons.
-
-        Parameters
-        ----------
-        bundle:
-            A file.
-        folder:
-            A directory.
-
-        Returns
-        -------
-        str
-            The `String` scalar type represents textual data, represented as
-            UTF-8 character sequences. The String type is most often used by
-            GraphQL to represent free-form human-readable text.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        if not (isinstance(bundle, File)):
-            raise _type_error("Recall.distill", "bundle", bundle, "File")
-        if not (isinstance(folder, Directory)):
-            raise _type_error("Recall.distill", "folder", folder, "Directory")
-        _args = [
-            _Arg("bundle", bundle),
-            _Arg("folder", folder),
-        ]
-        _ctx = self._select("distill", _args)
         return await _ctx.execute(str)
 
     async def drop(self, lesson: str, reason: str) -> str:
@@ -142,9 +105,9 @@ class Recall(_Type):
             If the API returns an error.
         """
         if not (isinstance(lesson, str)):
-            raise _type_error("Recall.drop", "lesson", lesson, "str")
+            raise _type_error("RecallDistill.drop", "lesson", lesson, "str")
         if not (isinstance(reason, str)):
-            raise _type_error("Recall.drop", "reason", reason, "str")
+            raise _type_error("RecallDistill.drop", "reason", reason, "str")
         _args = [
             _Arg("lesson", lesson),
             _Arg("reason", reason),
@@ -153,7 +116,7 @@ class Recall(_Type):
         return await _ctx.execute(str)
 
     async def id(self) -> str:
-        """A unique identifier for this Recall.
+        """A unique identifier for this RecallDistill.
 
         Note
         ----
@@ -200,7 +163,7 @@ class Recall(_Type):
             If the API returns an error.
         """
         if not (isinstance(lesson, str)):
-            raise _type_error("Recall.keep", "lesson", lesson, "str")
+            raise _type_error("RecallDistill.keep", "lesson", lesson, "str")
         _args = [
             _Arg("lesson", lesson),
         ]
@@ -228,9 +191,9 @@ class Recall(_Type):
             If the API returns an error.
         """
         if not (isinstance(record, str)):
-            raise _type_error("Recall.link", "record", record, "str")
+            raise _type_error("RecallDistill.link", "record", record, "str")
         if not (isinstance(lesson, str)):
-            raise _type_error("Recall.link", "lesson", lesson, "str")
+            raise _type_error("RecallDistill.link", "lesson", lesson, "str")
         _args = [
             _Arg("record", record),
             _Arg("lesson", lesson),
@@ -264,19 +227,19 @@ class Recall(_Type):
             If the API returns an error.
         """
         if not (isinstance(observed, str)):
-            raise _type_error("Recall.new_lesson", "observed", observed, "str")
+            raise _type_error("RecallDistill.new_lesson", "observed", observed, "str")
         if not (isinstance(why, str)):
-            raise _type_error("Recall.new_lesson", "why", why, "str")
+            raise _type_error("RecallDistill.new_lesson", "why", why, "str")
         if not (isinstance(scope, str)):
-            raise _type_error("Recall.new_lesson", "scope", scope, "str")
+            raise _type_error("RecallDistill.new_lesson", "scope", scope, "str")
         if not (isinstance(records, list) and all(isinstance(_v0, str) for _v0 in records)):
-            raise _type_error("Recall.new_lesson", "records", records, "list[str]")
+            raise _type_error("RecallDistill.new_lesson", "records", records, "list[str]")
         if not (isinstance(text, str)):
-            raise _type_error("Recall.new_lesson", "text", text, "str")
+            raise _type_error("RecallDistill.new_lesson", "text", text, "str")
         if not (isinstance(expects, str)):
-            raise _type_error("Recall.new_lesson", "expects", expects, "str")
+            raise _type_error("RecallDistill.new_lesson", "expects", expects, "str")
         if not (isinstance(id, str)):
-            raise _type_error("Recall.new_lesson", "id", id, "str")
+            raise _type_error("RecallDistill.new_lesson", "id", id, "str")
         _args = [
             _Arg("observed", observed),
             _Arg("why", why),
@@ -287,6 +250,43 @@ class Recall(_Type):
             _Arg("id", id, ''),
         ]
         _ctx = self._select("newLesson", _args)
+        return await _ctx.execute(str)
+
+    async def run(self, bundle: File, folder: Directory) -> str:
+        """
+        Distill the feedback of the snapshot folder into the next revision of
+        the lessons.
+
+        Parameters
+        ----------
+        bundle:
+            A file.
+        folder:
+            A directory.
+
+        Returns
+        -------
+        str
+            The `String` scalar type represents textual data, represented as
+            UTF-8 character sequences. The String type is most often used by
+            GraphQL to represent free-form human-readable text.
+
+        Raises
+        ------
+        ExecuteTimeoutError
+            If the time to execute the query exceeds the configured timeout.
+        QueryError
+            If the API returns an error.
+        """
+        if not (isinstance(bundle, File)):
+            raise _type_error("RecallDistill.run", "bundle", bundle, "File")
+        if not (isinstance(folder, Directory)):
+            raise _type_error("RecallDistill.run", "folder", folder, "Directory")
+        _args = [
+            _Arg("bundle", bundle),
+            _Arg("folder", folder),
+        ]
+        _ctx = self._select("run", _args)
         return await _ctx.execute(str)
 
     async def set_aside(self, record: str, reason: str) -> str:
@@ -310,9 +310,9 @@ class Recall(_Type):
             If the API returns an error.
         """
         if not (isinstance(record, str)):
-            raise _type_error("Recall.set_aside", "record", record, "str")
+            raise _type_error("RecallDistill.set_aside", "record", record, "str")
         if not (isinstance(reason, str)):
-            raise _type_error("Recall.set_aside", "reason", reason, "str")
+            raise _type_error("RecallDistill.set_aside", "reason", reason, "str")
         _args = [
             _Arg("record", record),
             _Arg("reason", reason),
@@ -320,35 +320,13 @@ class Recall(_Type):
         _ctx = self._select("setAside", _args)
         return await _ctx.execute(str)
 
-    async def workflow(self) -> str:
-        """
-        Return the topology as JSON.
 
-        Returns
-        -------
-        str
-            The `String` scalar type represents textual data, represented as
-            UTF-8 character sequences. The String type is most often used by
-            GraphQL to represent free-form human-readable text.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("workflow", _args)
-        return await _ctx.execute(str)
-
-
-def recall(*, session: _Session | None = None) -> Recall:
+def recall_distill(*, session: _Session | None = None) -> RecallDistill:
     _args: list[_Arg] = []
-    return _client_root(Recall, _TARGET, "recall", _args, session=session)
+    return _client_root(RecallDistill, _TARGET, "recallDistill", _args, session=session)
 
 
 __all__ = [
-    "Recall",
-    "recall",
+    "RecallDistill",
+    "recall_distill",
 ]

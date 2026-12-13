@@ -3,7 +3,7 @@
 type ModuleTypes {
   pub all: [TypeDef!]! {
     [
-      typeDef.withObject("Recall")
+      typeDef.withObject("RecallDistill")
         .withFunction(
           function("change", typeDef.withKind(TypeDefKind.STRING_KIND))
             .withDescription("Change an earlier lesson. lesson is the id of the earlier lesson, and reason says why you change it. Give the new value of one or more of observed, why, scope, text and expects, and leave out each one that stays as it is. The lesson keeps its id and its records.")
@@ -14,13 +14,6 @@ type ModuleTypes {
             .withArg("scope", typeDef.withKind(TypeDefKind.STRING_KIND), defaultValue: ("\"\"" :: Dagger.JSON!))
             .withArg("text", typeDef.withKind(TypeDefKind.STRING_KIND), defaultValue: ("\"\"" :: Dagger.JSON!))
             .withArg("expects", typeDef.withKind(TypeDefKind.STRING_KIND), defaultValue: ("\"\"" :: Dagger.JSON!))
-        )
-        .withFunction(
-          function("distill", typeDef.withKind(TypeDefKind.STRING_KIND))
-            .withDescription("Distill the feedback of the snapshot folder into the next revision of the lessons.")
-            .withCachePolicy(FunctionCachePolicy.NEVER)
-            .withArg("bundle", typeDef.withObject("File"), description: "A file.")
-            .withArg("folder", typeDef.withObject("Directory"), description: "A directory.")
         )
         .withFunction(
           function("drop", typeDef.withKind(TypeDefKind.STRING_KIND))
@@ -51,17 +44,20 @@ type ModuleTypes {
             .withArg("id", typeDef.withKind(TypeDefKind.STRING_KIND), defaultValue: ("\"\"" :: Dagger.JSON!))
         )
         .withFunction(
+          function("run", typeDef.withKind(TypeDefKind.STRING_KIND))
+            .withDescription("Distill the feedback of the snapshot folder into the next revision of the lessons.")
+            .withCachePolicy(FunctionCachePolicy.NEVER)
+            .withArg("bundle", typeDef.withObject("File"), description: "A file.")
+            .withArg("folder", typeDef.withObject("Directory"), description: "A directory.")
+        )
+        .withFunction(
           function("set_aside", typeDef.withKind(TypeDefKind.STRING_KIND))
             .withDescription("Set a record aside, so that no lesson is made of it. record is the id of a record of the frozen file, and reason says why, for example that the record fits one result only.")
             .withArg("record", typeDef.withKind(TypeDefKind.STRING_KIND))
             .withArg("reason", typeDef.withKind(TypeDefKind.STRING_KIND))
         )
-        .withFunction(
-          function("workflow", typeDef.withKind(TypeDefKind.STRING_KIND))
-            .withDescription("Return the topology as JSON.")
-        )
         .withConstructor(
-          function("", typeDef.withObject("Recall"))
+          function("", typeDef.withObject("RecallDistill"))
         ),
     ]
   }

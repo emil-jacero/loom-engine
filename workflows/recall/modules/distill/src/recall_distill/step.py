@@ -45,9 +45,9 @@ WRAP_UP = (
 )
 # The functions of the snapshot tools, which the model may call.
 TOOLS = ("files", "read", "search")
-# The functions of the recall module that are not for the model, by the names that Dagger gives them.
+# The functions of the step module distill that are not for the model, by the names that Dagger gives them.
 # Its other functions are the six reply tools (reply.TOOLS).
-NOT_TOOLS = ("workflow", "distill")
+NOT_TOOLS = ("run",)
 SLOT = "recall"
 SLOT_FLAG = "--slot recall=<project artifact>"
 
@@ -59,8 +59,7 @@ async def distill(bundle: dict, read_file: Callable[[str], str], new_chat, tools
     makes the chat with the model, as chat.Chat does. tools is the object of
     the snapshot tools, and the model may call each of its functions.
     reply_tools is the object that holds the six reply tools: the module's
-    client for itself. The model may call each of its functions but workflow
-    and distill.
+    client for itself. The model may call each of its functions but run.
     """
     slot = (bundle.get("slots") or {}).get(SLOT)
     if not isinstance(slot, dict) or not isinstance(slot.get("artifact"), str) or not slot["artifact"]:

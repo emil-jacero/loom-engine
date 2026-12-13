@@ -1,0 +1,45 @@
+{
+  "schema": "loom.workflow/v1",
+  "name": "recall",
+  "entry": "distill",
+  "snapshot": {
+    "description": "The feedback records, the runs and the journals of the workflow that the question names."
+  },
+  "steps": {
+    "distill": {
+      "kind": "agent",
+      "module": "./modules/distill",
+      "snapshot": "folder",
+      "max_visits": 3,
+      "on": {
+        "done": "review"
+      }
+    },
+    "review": {
+      "kind": "gate",
+      "answers": ["approve", "revise"],
+      "methods": [
+        {"kind": "command"},
+        {
+          "kind": "annotate",
+          "module": "../../modules/plannotator",
+          "inputs": ["review.md"],
+          "results": {
+            "approve": "approve",
+            "feedback": "revise"
+          }
+        }
+      ],
+      "on": {
+        "approve": "deliver",
+        "revise": "distill"
+      }
+    }
+  },
+  "slots": {
+    "recall": {
+      "description": "The lessons of one workflow: a JSON object with the lists lessons, links and set_aside. The run reads the bound revision as the earlier lessons, and writes the next revision.",
+      "write": true
+    }
+  }
+}

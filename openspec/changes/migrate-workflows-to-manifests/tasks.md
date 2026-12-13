@@ -14,9 +14,9 @@
 
 ## 3. Move the recall workflow to a folder and point the policy script at the folders
 
-- [ ] 3.1 Write the tests: a Python suite under `workflows/recall/modules/distill/tests`, `eval/test_policy.py` on the `loom start` arguments `workflows/tender` and `workflows/recall`, and `cmd/loom/recall_workflow_integration_test.go` and `internal/kernel/recall_integration_test.go` on `workflows/recall`, covering the scenarios of S3.
-- [ ] 3.2 Create `workflows/recall/workflow.json` (entry `distill`, `max_visits: 3`, gate `review` with `../../modules/plannotator`) and the step module `workflows/recall/modules/distill` (exposing `run(bundle, folder)` and the six reply tools, hiding `run`, with the clients `modules/snapshot` and itself), add its scope to `dagger.toml`, and run `dagger generate -y` twice. Check that `loom check recall` passes.
-- [ ] 3.3 Point `eval/policy.py` at `workflows/tender` and `workflows/recall`, discover the suite in `scripts/test.sh`, delete `modules/recall` and its scope, and check that `sh scripts/test.sh` passes.
+- [x] 3.1 Write the tests: a Python suite under `workflows/recall/modules/distill/tests`, `eval/test_policy.py` on the `loom start` arguments `workflows/tender` and `workflows/recall`, and `cmd/loom/recall_workflow_integration_test.go` and `internal/kernel/recall_integration_test.go` on `workflows/recall`, covering the scenarios of S3.
+- [x] 3.2 Create `workflows/recall/workflow.json` (entry `distill`, `max_visits: 3`, gate `review` with `../../modules/plannotator`) and the step module `workflows/recall/modules/distill` (exposing `run(bundle, folder)` and the six reply tools, hiding `run`, with the clients `modules/snapshot` and itself), add its scope to `dagger.toml`, and run `dagger generate -y` twice. Check that `loom check recall` passes.
+- [x] 3.3 Point `eval/policy.py` at `workflows/tender` and `workflows/recall`, discover the suite in `scripts/test.sh`, delete `modules/recall` and its scope, and check that `sh scripts/test.sh` passes.
 
 ## 4. Split deep-research into three step modules
 

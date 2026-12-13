@@ -26,11 +26,6 @@ name = "plannotator"
 is-module = true
 name = "snapshot"
 
-[sdks.python.scopes."modules/recall"]
-is-module = true
-name = "recall"
-clients = ["./modules/snapshot", "./modules/recall"]
-
 [sdks.python.scopes."workflows/stub/modules/scope"]
 is-module = true
 name = "stub-scope"
@@ -57,3 +52,8 @@ clients = ["./workflows/cve/modules/rate"]
 is-module = true
 name = "tender-sort"
 clients = ["./workflows/tender/modules/sort"]
+
+[sdks.python.scopes."workflows/recall/modules/distill"]
+is-module = true
+name = "recall-distill"
+clients = ["./modules/snapshot", "./workflows/recall/modules/distill"]

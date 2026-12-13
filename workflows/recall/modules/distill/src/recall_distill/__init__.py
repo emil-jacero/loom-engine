@@ -1,7 +1,7 @@
-"""The recall workflow module: it distills the feedback of one workflow into lessons (ADR 0012).
+"""The step module distill of the recall workflow: it distills the feedback of one workflow into lessons (ADR 0012).
 
-A person starts a run with `loom start modules/recall <workflow> --slot
-recall=<project artifact>`. The question names the workflow to learn from,
+The workflow is the folder workflows/recall. A person starts a run with
+`loom start recall <workflow> --slot recall=<project artifact>`. The question names the workflow to learn from,
 and the kernel hands the step its snapshot folder. The step distill reads
 the earlier lessons through the slot recall and writes the next revision.
 
@@ -12,12 +12,14 @@ add-recall). A reply tool changes nothing: the step reads the arguments from
 the calls of the conversation and checks the reply whole.
 
 The step itself stands in the plain file step.py, so that its tests run
-without Dagger. The Dagger function distill wires it to the engine: it reads
+without Dagger. The Dagger function run wires it to the engine: it reads
 the bundle, copies the snapshot folder into the module's own file system
 through the Dagger API, so that the step reads one file at a time by its
 path, and gives the chat two tool objects: the snapshot tools of
 modules/snapshot over the same folder, and the module's client for itself,
-which holds the reply tools. The topology stands in topology.py. After a
+which holds the reply tools. The kernel calls run and the role hides it from
+the model (step.NOT_TOOLS). The topology is the manifest
+workflows/recall/workflow.json. After a
 change of the function list, run `dagger generate -y` twice: the list that
 Dagger reads is generated, and the module's client for itself is one
 generation behind.
@@ -33,12 +35,11 @@ from pathlib import Path
 
 from dagger import function, object_type
 from dagger_clients.core import Directory, File
-from dagger_clients.recall import recall as this_module
+from dagger_clients.recall_distill import recall_distill as this_module
 from dagger_clients.snapshot import snapshot
 from loom_role.chat import Chat
 
 from . import step
-from .topology import TOPOLOGY
 
 # What each reply tool answers. The step reads the arguments from the model's
 # call, and checks them there with the whole reply: one call cannot know the
@@ -66,12 +67,7 @@ def reader(top: Path) -> Callable[[str], str]:
 
 
 @object_type
-class Recall:
-    @function
-    def workflow(self) -> str:
-        """Return the topology as JSON."""
-        return json.dumps(TOPOLOGY)
-
+class RecallDistill:
     @function
     def keep(self, lesson: str) -> str:
         """Keep an earlier lesson as it is. lesson is the id of the earlier lesson."""
@@ -121,7 +117,7 @@ class Recall:
         return RECEIVED
 
     @function(cache="never")
-    async def distill(self, bundle: File, folder: Directory) -> str:
+    async def run(self, bundle: File, folder: Directory) -> str:
         """Distill the feedback of the snapshot folder into the next revision of the lessons."""
         data = json.loads(await bundle.contents())
         with tempfile.TemporaryDirectory() as top:
