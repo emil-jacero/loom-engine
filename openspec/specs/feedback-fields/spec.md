@@ -11,7 +11,7 @@ How a workflow declares what a person can rate and correct on its artifacts, and
 The topology SHALL take an optional `feedback` block. The block names the scopes of the workflow, each with a description that says what the scope means. For each artifact name it names the ratings, each with a scale and a pass mark or as thumbs, and the items and fields that a person can correct, each field with its allowed values. The kernel MUST refuse a topology whose `feedback` block is not well formed, when the run starts.
 
 #### Scenario: A well-formed block starts a run
-- **WHEN** a module returns a topology whose `feedback` block names scopes with their descriptions, a rating with a scale of 1 to 5 and a pass mark of 4, and a thumbs rating
+- **WHEN** a workflow manifest declares a `feedback` block that names scopes with their descriptions, a rating with a scale of 1 to 5 and a pass mark of 4, and a thumbs rating
 - **THEN** `loom start` creates the run
 
 #### Scenario: A scope with no description is refused
@@ -31,15 +31,15 @@ The topology SHALL take an optional `feedback` block. The block names the scopes
 - **THEN** `loom start` fails, names the field, and creates no run
 
 #### Scenario: A topology with no block still starts
-- **WHEN** a module returns a topology with no `feedback` block
+- **WHEN** a workflow manifest declares no `feedback` block
 - **THEN** `loom start` creates the run
 
 ### Requirement: A run is checked by the fields that it started with
 
-The kernel SHALL check a feedback record against the topology that the run holds, not against the module as it is now.
+The kernel SHALL check a feedback record against the topology that the run holds, not against the workflow manifest as it is now.
 
 #### Scenario: A later change to the module does not reach an old run
-- **WHEN** a run started while its workflow declared the rating `overall`, and the module no longer declares it
+- **WHEN** a run started while its workflow declared the rating `overall`, and the workflow manifest no longer declares it
 - **THEN** a rating of `overall` on that run's artifact is accepted
 
 ### Requirement: A person sees the feedback fields of a run

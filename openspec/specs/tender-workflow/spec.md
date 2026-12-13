@@ -8,10 +8,10 @@ What the workflow `tender-sort` takes and returns, what it declares for feedback
 
 ### Requirement: The tender workflow declares one step, its bin and its slot
 
-The module `modules/tender` SHALL return a topology named `tender-sort` with one step of the kind agent and no gate. The topology SHALL declare the artifact `bin.json` with one field, `bin`, that a person corrects to one of the values `alder`, `birch`, `cedar` and `maple`. It SHALL declare the slot `recall` with a description.
+The workflow folder `workflows/tender/` SHALL hold `workflow.json` (`loom.workflow/v1`) named `tender-sort`, with `"entry": "sort"`, one `agent` step `sort` on the module `./modules/sort` with `"on": {"done": "deliver"}`, and no gate. The manifest SHALL declare the artifact `bin.json` with one field, `bin`, that a person corrects to one of the values `alder`, `birch`, `cedar` and `maple`. It SHALL declare the slot `recall` with a description.
 
 #### Scenario: A run of the tender workflow starts
-- **WHEN** a person runs `loom start modules/tender "<question>"` on a local Dagger engine
+- **WHEN** a person runs `loom start workflows/tender "<question>"` (or `loom start tender "<question>"`) on a local Dagger engine
 - **THEN** the run is created, and `loom status` shows it with the workflow `tender-sort`
 
 #### Scenario: The field of the bin is listed

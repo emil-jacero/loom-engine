@@ -11,11 +11,11 @@ How a workflow declares its slots, how a run binds a slot to a project artifact 
 The topology SHALL take an optional `slots` block. The block names the slots of the workflow, once for the whole workflow. Each slot has a description that says what it is for, and a slot is marked with `write` when a step of the workflow writes revisions through it. A slot name holds lowercase letters, digits and hyphens, starts with a letter or a digit, and has at most 64 characters. The kernel SHALL check the block when a run is started, and SHALL refuse a topology whose block is malformed.
 
 #### Scenario: A workflow with a declared slot starts
-- **WHEN** a module returns a topology whose `slots` block names the slot `recall` with a description
+- **WHEN** a workflow manifest declares a `slots` block that names the slot `recall` with a description
 - **THEN** `loom start` creates the run
 
 #### Scenario: A workflow with no slots block starts
-- **WHEN** a module returns a topology with no `slots` block
+- **WHEN** a workflow manifest declares no `slots` block
 - **THEN** `loom start` creates the run, and the workflow declares no slot
 
 #### Scenario: A slot that is marked as written is taken

@@ -43,7 +43,7 @@ How a person opens a page in the browser to answer a gate or to give feedback on
 - **THEN** the command fails, names the artifact, and starts no page
 
 #### Scenario: A module that is not there is refused
-- **WHEN** the page of a gate names a module that is not in the modules folder
+- **WHEN** the page of a gate names a module that is no longer at its pinned path
 - **THEN** the command fails, names the module, and the run still waits
 
 ### Requirement: A page hands in its result with a token
@@ -84,10 +84,10 @@ The kernel SHALL stop a page when its result is saved, and when the command that
 
 ### Requirement: The kernel starts a page through Dagger
 
-The kernel SHALL start a page as the function of a module that the method names, hand it the artifact as a file, and take its result through a listener on the person's own machine. This holds for every module that keeps the contract of the kind `annotate`.
+The kernel SHALL start a page as the `annotate` function (or declared `function`) of the resolved module that the method names, hand it the artifact as a file, and take its result through a local listener. The standalone test module `test/modules/stub-page` SHALL implement this contract with no external page program.
 
 #### Scenario: A page function of a module returns its result
-- **WHEN** a toy gate names the stand-in page function of the stub module, a person runs `loom open <run>`, and the stand-in page sends its canned result
+- **WHEN** a manifest gate names `test/modules/stub-page` as its `annotate` method, a person runs `loom open <run>`, and the stand-in page sends its canned result
 - **THEN** the run moves on, `loom feedback list <run>` shows the records of the canned result, and the page's address no longer answers
 
 ### Requirement: A person reviews an artifact of a run on a page

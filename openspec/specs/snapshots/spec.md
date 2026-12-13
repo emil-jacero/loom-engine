@@ -11,11 +11,11 @@ How a workflow declares that it reads a snapshot, how the question of its run na
 The topology SHALL take an optional `snapshot` block with a description. An agent step that reads the snapshot SHALL name, in its field `snapshot`, the argument of its function that takes the folder. An argument name holds lowercase letters, digits and underscores, starts with a letter, and has at most 64 characters. The kernel SHALL check the block and the field when a run is started, and SHALL refuse a topology that breaks a rule.
 
 #### Scenario: A workflow with a snapshot block starts
-- **WHEN** a module returns a topology with a `snapshot` block that has a description, and a step that names the argument `records`, and the question names a workflow that has a run
+- **WHEN** a workflow manifest declares a `snapshot` block that has a description, and a step that names the argument `records`, and the question names a workflow that has a run
 - **THEN** `loom start` creates the run
 
 #### Scenario: A workflow with no snapshot block starts as before
-- **WHEN** a module returns a topology with no `snapshot` block
+- **WHEN** a workflow manifest declares no `snapshot` block
 - **THEN** `loom start` creates the run, with any question
 
 #### Scenario: A block with no description is refused
@@ -176,8 +176,8 @@ The folder SHALL hold one file `artifacts/<digest>` with the content of each art
 
 ### Requirement: A real Dagger call hands the folder to a module function
 
-`loom` SHALL hand the snapshot folder to a function of a real module through Dagger. The stub module SHALL have a function that takes a snapshot folder, reads the frozen file in it, and returns the name of the workflow and the ids of the feedback records that the file lists. That function SHALL call no model.
+`loom` SHALL hand the snapshot folder to `run` on a real step module through Dagger. The standalone test module `test/modules/read-snapshot` SHALL expose `run(bundle, records)` to read `snapshot.json` and return the workflow name and feedback record ids, calling no model.
 
 #### Scenario: A function of the stub module reads the frozen file on a local Dagger engine
-- **WHEN** a run with a snapshot that lists one feedback record launches a step on a local Dagger engine, and the step is the snapshot function of the real stub module
+- **WHEN** a run with a snapshot that lists one feedback record launches a manifest step pointing to `test/modules/read-snapshot` on a local Dagger engine
 - **THEN** the run is delivered, and the output of the step names the workflow and the id of that record
