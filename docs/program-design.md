@@ -157,7 +157,7 @@ class Tools:
     async def fetch_record(self, url: str) -> str: ...      # for the step: the page as it came, and as text
 ```
 
-A run's digest covers every module that the workflow folder pins, and each local dependency of those modules, not only the workflow manifest. A step also runs the code and the prompts of the modules it uses: the summary prompt of `search` is in `modules/tools`. So the digest of the scored round shows that all of them were frozen (`docs/milestones/1-mvp/judging.md`).
+A run's digest covers the workflow manifest, every module folder that the workflow pins, and each local path dependency of those modules (`[tool.uv.sources]` in their `pyproject.toml`). A step also runs the code and the prompts of the modules it reaches through a Dagger client. The summary prompt of `search` is in `modules/tools`, and `research` reaches it through a client. Such a module is not in the digest today, so an edit to `modules/tools` leaves the digest unchanged. The scored round of milestone 1 ran under the old layout, where the digest covered every module in the modules folder. So the digest of that round shows that `modules/tools` was frozen too (`docs/milestones/1-mvp/judging.md`).
 
 A step runs its role with a turn and token budget. A budget that runs out gives `limit`. A failed check goes back to the model once, and a second failure gives `invalid`.
 
