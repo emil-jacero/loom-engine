@@ -1,0 +1,9 @@
+$ sh test/restart.sh  (2026-12-13T11:47:05Z, at 9a503d4)
+restart test: PASS (r-dd999c delivered after a restart of the kernel and the engine)
+exit 0
+
+$ sh test/stop.sh  (2026-12-13T11:47:17Z)
+stop test: TERM: the launch ended 0 s after the kernel (exit 0), the run is ready
+stop test: KILL: the launch ended 1 s after the kernel (exit 137), the run is running
+stop test: PASS
+exit 0
