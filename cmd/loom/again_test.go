@@ -167,7 +167,7 @@ func TestReviewHandsTheNextPageTheMarkedComments(t *testing.T) {
 // marked comment that loom review stored on report.md.
 func TestOpenHandsThePageTheMarkedComments(t *testing.T) {
 	topology := strings.Replace(pageTopology(pageMethods),
-		`"report.md": {}`, `"report.md": {"methods": [`+artifactPageFor("fakepage")+`]}`, 1)
+		`"report.md": {}`, `"report.md": {"methods": [`+artifactPageFor("./modules/fakepage")+`]}`, 1)
 	w := servedPageWorld(t, topology, posts(result("feedback", "one remark",
 		pageComment("report.md", "omega nine", "this passage is gone"))))
 	w.stillWaits(t)
@@ -188,7 +188,7 @@ func TestOpenHandsThePageTheMarkedComments(t *testing.T) {
 // notes.md is not handed to the page of report.md.
 func TestReviewHandsOnlyTheMarkedCommentsOfTheSameArtifact(t *testing.T) {
 	topology := strings.Replace(reviewTopology(reviewMethods),
-		`"notes.md": {}`, `"notes.md": {"methods": [`+artifactPageFor("fakepage")+`]}`, 1)
+		`"notes.md": {}`, `"notes.md": {"methods": [`+artifactPageFor("./modules/fakepage")+`]}`, 1)
 	w := deliveredWorld(t, topology, posts(result("feedback", "one remark",
 		pageComment("notes.md", "omega nine", "gone from the notes"))))
 	reviewSucceeds(t, w.run, "notes.md")

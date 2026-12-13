@@ -7,11 +7,11 @@ import (
 
 // slotsTopology wraps a slots block in a minimal valid topology.
 func slotsTopology(block string) []byte {
-	return []byte(`{"name":"toy","steps":[{"id":"a","kind":"agent","function":"f"}],"slots":` + block + `}`)
+	return manifestOf(`{"id":"a","kind":"agent","module":"./modules/f"}`, `"slots":`+block)
 }
 
-func TestParseTopologyReadsADeclaredSlot(t *testing.T) {
-	topo, err := ParseTopology(slotsTopology(`{"recall":{"description":"Lessons from feedback on earlier runs."}}`))
+func TestParseManifestReadsADeclaredSlot(t *testing.T) {
+	topo, err := ParseManifest(slotsTopology(`{"recall":{"description":"Lessons from feedback on earlier runs."}}`))
 	if err != nil {
 		t.Fatalf("refused a well-formed slots block: %v", err)
 	}
@@ -31,9 +31,8 @@ func TestParseTopologyReadsADeclaredSlot(t *testing.T) {
 }
 
 // Guard: a topology with no slots block parses as before and declares no slot.
-func TestParseTopologyAcceptsNoSlotsBlock(t *testing.T) {
-	src := `{"name":"toy","steps":[{"id":"a","kind":"agent","function":"f"}]}`
-	topo, err := ParseTopology([]byte(src))
+func TestParseManifestAcceptsNoSlotsBlock(t *testing.T) {
+	topo, err := ParseManifest(manifestOf(`{"id":"a","kind":"agent","module":"./modules/f"}`))
 	if err != nil {
 		t.Fatalf("refused a topology with no slots block: %v", err)
 	}
@@ -42,9 +41,9 @@ func TestParseTopologyAcceptsNoSlotsBlock(t *testing.T) {
 	}
 }
 
-func TestParseTopologyReadsASlotMarkedAsWritten(t *testing.T) {
+func TestParseManifestReadsASlotMarkedAsWritten(t *testing.T) {
 	block := `{"recall":{"description":"Lessons from feedback on earlier runs.","write":true},"notes":{"description":"Notes that a step reads.","write":false}}`
-	topo, err := ParseTopology(slotsTopology(block))
+	topo, err := ParseManifest(slotsTopology(block))
 	if err != nil {
 		t.Fatalf("refused a slot marked as written: %v", err)
 	}
@@ -58,7 +57,7 @@ func TestParseTopologyReadsASlotMarkedAsWritten(t *testing.T) {
 
 func refusesSlots(t *testing.T, block, slot string) {
 	t.Helper()
-	topo, err := ParseTopology(slotsTopology(block))
+	topo, err := ParseManifest(slotsTopology(block))
 	if err == nil {
 		t.Fatalf("accepted %s", block)
 	}
@@ -70,30 +69,30 @@ func refusesSlots(t *testing.T, block, slot string) {
 	}
 }
 
-func TestParseTopologyRefusesASlotWithNoDescription(t *testing.T) {
+func TestParseManifestRefusesASlotWithNoDescription(t *testing.T) {
 	refusesSlots(t, `{"recall":{"description":""}}`, "recall")
 }
 
-func TestParseTopologyRefusesASlotWithABlankDescription(t *testing.T) {
+func TestParseManifestRefusesASlotWithABlankDescription(t *testing.T) {
 	refusesSlots(t, `{"recall":{"description":"   "}}`, "recall")
 }
 
-func TestParseTopologyRefusesASlotWithNoDescriptionField(t *testing.T) {
+func TestParseManifestRefusesASlotWithNoDescriptionField(t *testing.T) {
 	refusesSlots(t, `{"recall":{"write":true}}`, "recall")
 }
 
-func TestParseTopologyRefusesASlotNameThatBreaksTheRule(t *testing.T) {
+func TestParseManifestRefusesASlotNameThatBreaksTheRule(t *testing.T) {
 	refusesSlots(t, `{"Recall Set":{"description":"Lessons from feedback on earlier runs."}}`, "Recall Set")
 }
 
 // The name rule of the spec: lowercase letters, digits and hyphens, a letter
 // or a digit first, at most 64 characters.
-func TestParseTopologySlotNameRule(t *testing.T) {
+func TestParseManifestSlotNameRule(t *testing.T) {
 	long64 := "a" + strings.Repeat("b", 63)
 	long65 := "a" + strings.Repeat("b", 64)
 	for _, name := range []string{"recall", "team-lessons", "1st-set", "a", "r2-d2", long64} {
 		block := `{"` + name + `":{"description":"A slot."}}`
-		if _, err := ParseTopology(slotsTopology(block)); err != nil {
+		if _, err := ParseManifest(slotsTopology(block)); err != nil {
 			t.Errorf("refused the slot name %q, which keeps the rule: %v", name, err)
 		}
 	}

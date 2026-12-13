@@ -2,40 +2,98 @@ package kernel
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"testing"
 )
 
-// research is the MVP's topology. The kernel's own code never names it.
+// research is the MVP's topology, as a workflow manifest. The kernel's own
+// code never names it. Each agent step names a module of its own, and the
+// fake runner answers by the last part of that module's path.
 const research = `{
+  "schema": "loom.workflow/v1",
   "name": "deep-research",
-  "steps": [
-    {"id": "scope", "kind": "agent", "function": "scope", "max_visits": 3},
-    {"id": "plan", "kind": "gate", "answers": ["approve", "revise"], "continue_on": "approve",
-     "jumps": [{"on": "revise", "to": "scope"}]},
-    {"id": "research", "kind": "agent", "function": "research"},
-    {"id": "write", "kind": "agent", "function": "write"}
-  ]
+  "entry": "scope",
+  "steps": {
+    "scope": {"kind": "agent", "module": "./modules/scope", "max_visits": 3, "on": {"done": "plan"}},
+    "plan": {"kind": "gate", "answers": ["approve", "revise"], "on": {"approve": "research", "revise": "scope"}},
+    "research": {"kind": "agent", "module": "./modules/research", "on": {"done": "write"}},
+    "write": {"kind": "agent", "module": "./modules/write", "on": {"done": "deliver"}}
+  }
 }`
 
-// toy has step names of its own, to show the kernel knows no workflow.
+// toy has step names of its own, to show the kernel knows no workflow. Its
+// modules have names other than its steps.
 const toy = `{
+  "schema": "loom.workflow/v1",
   "name": "toy",
-  "steps": [
-    {"id": "alpha", "kind": "agent", "function": "first"},
-    {"id": "check", "kind": "gate", "answers": ["yes", "no"], "continue_on": "yes"},
-    {"id": "omega", "kind": "agent", "function": "last"}
-  ]
+  "entry": "alpha",
+  "steps": {
+    "alpha": {"kind": "agent", "module": "./modules/first", "on": {"done": "check"}},
+    "check": {"kind": "gate", "answers": ["yes", "no"], "on": {"yes": "omega"}},
+    "omega": {"kind": "agent", "module": "./modules/last", "on": {"done": "deliver"}}
+  }
 }`
 
+// topology reads a workflow manifest. Every topology of these tests is a
+// manifest: the kernel refuses the legacy list of steps.
 func topology(t *testing.T, src string) Topology {
 	t.Helper()
-	top, err := ParseTopology([]byte(src))
+	top, err := ParseManifest([]byte(src))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return top
+}
+
+// manifestOf builds a workflow manifest named toy from its steps and from
+// the other members of its top level, such as a snapshot block. steps is a
+// comma-separated list of JSON objects that each hold the "id" of the step.
+// The first step is the entry. A step with no "on" goes on to the next step,
+// an agent step on done and a gate on its first answer, and the last step
+// goes on to deliver.
+func manifestOf(steps string, members ...string) []byte {
+	var list []map[string]any
+	if err := json.Unmarshal([]byte("["+steps+"]"), &list); err != nil {
+		panic("manifestOf: bad steps: " + err.Error())
+	}
+	m := map[string]any{"schema": SchemaV1, "name": "toy"}
+	byID := map[string]any{}
+	for i, s := range list {
+		id, _ := s["id"].(string)
+		if i == 0 {
+			m["entry"] = id
+		}
+		if _, ok := s["on"]; !ok {
+			next := TerminalDeliver
+			if i+1 < len(list) {
+				next, _ = list[i+1]["id"].(string)
+			}
+			key := string(Done)
+			if answers, _ := s["answers"].([]any); s["kind"] == KindGate && len(answers) > 0 {
+				key, _ = answers[0].(string)
+			}
+			s["on"] = map[string]any{key: next}
+		}
+		delete(s, "id")
+		byID[id] = s
+	}
+	m["steps"] = byID
+	for _, member := range members {
+		var extra map[string]any
+		if err := json.Unmarshal([]byte("{"+member+"}"), &extra); err != nil {
+			panic("manifestOf: bad member: " + err.Error())
+		}
+		for k, v := range extra {
+			m[k] = v
+		}
+	}
+	out, err := json.Marshal(m)
+	if err != nil {
+		panic(err)
+	}
+	return out
 }
 
 // reply is what one launch returns.
@@ -48,32 +106,33 @@ func ok(output string) reply { return reply{out: `{"outcome": "done", "output": 
 
 var crash = reply{err: errors.New("exit status 1")}
 
-// fakeRunner returns canned replies, one per launch of a function. The last
-// reply of a function repeats.
+// fakeRunner returns canned replies, one per launch of a module, by the last
+// part of the module's path. The last reply of a module repeats. It
+// implements Launch only: the embedded Runner is nil.
 type fakeRunner struct {
+	Runner
 	top     Topology
 	replies map[string][]reply
 	calls   []call
 }
 
+// call is one launch: the module, by the last part of its path, and the
+// bundle it was handed.
 type call struct {
 	function string
 	bundle   string
 }
 
-func (f *fakeRunner) Workflow(context.Context, string) (Topology, string, error) {
-	return f.top, "digest", nil
-}
-
 func (f *fakeRunner) Launch(_ context.Context, _ string, s Step, bundle []byte, _ string) ([]byte, error) {
-	f.calls = append(f.calls, call{s.Function, string(bundle)})
-	queue := f.replies[s.Function]
+	name := filepath.Base(s.Module)
+	f.calls = append(f.calls, call{name, string(bundle)})
+	queue := f.replies[name]
 	if len(queue) == 0 {
-		return nil, errors.New("fake runner: no reply for " + s.Function)
+		return nil, errors.New("fake runner: no reply for " + name)
 	}
 	r := queue[0]
 	if len(queue) > 1 {
-		f.replies[s.Function] = queue[1:]
+		f.replies[name] = queue[1:]
 	}
 	return []byte(r.out), r.err
 }

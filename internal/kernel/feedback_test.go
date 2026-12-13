@@ -6,7 +6,8 @@ import (
 	"testing"
 )
 
-const feedbackToy = `{"name":"toy","steps":[{"id":"write","kind":"agent","function":"f"},{"id":"plan","kind":"gate","answers":["approve"],"continue_on":"approve"}],
+const feedbackToy = `{"schema":"loom.workflow/v1","name":"toy","entry":"write",
+"steps":{"write":{"kind":"agent","module":"./modules/f","on":{"done":"plan"}},"plan":{"kind":"gate","answers":["approve"],"on":{"approve":"deliver"}}},
 "feedback":{"scopes":{"sources":"Which sources.","style":"How it is written.","coverage":"What it covers."},
 "artifacts":{"report.md":{"ratings":{"overall":{"scale":[1,5],"pass":4},"useful":"thumbs"}},
 "data.json":{"items":{"path":"advisories","key":"id","fields":{"severity":["LOW","MEDIUM","HIGH","CRITICAL"]}}}}}}`

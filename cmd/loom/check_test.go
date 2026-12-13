@@ -310,7 +310,6 @@ func TestStartAndServeManifestWorkflowRunsPerStepModulesWithConfig(t *testing.T)
 
 	t.Setenv("LOOM_HOME", home)
 	t.Setenv("LOOM_WORKFLOWS", workflowsDir)
-	t.Setenv("LOOM_MODULES", t.TempDir()) // empty: must resolve from LOOM_WORKFLOWS, not LOOM_MODULES
 	t.Setenv("LOOM_DAGGER", fakeDagger)
 	t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
 
@@ -415,7 +414,6 @@ func TestStartAndServeManifestWorkflowRunsPerStepModulesWithConfig(t *testing.T)
 		t.Chdir(root)
 		t.Setenv("LOOM_HOME", t.TempDir())
 		t.Setenv("LOOM_WORKFLOWS", "")
-		t.Setenv("LOOM_MODULES", t.TempDir())
 		t.Setenv("LOOM_DAGGER", fakeDagger)
 		t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
 
@@ -443,7 +441,6 @@ func TestStartAndServeManifestWorkflowRunsPerStepModulesWithConfig(t *testing.T)
 		brokenHome := t.TempDir()
 		t.Setenv("LOOM_HOME", brokenHome)
 		t.Setenv("LOOM_WORKFLOWS", t.TempDir())
-		t.Setenv("LOOM_MODULES", t.TempDir())
 
 		var out bytes.Buffer
 		err := run(context.Background(), []string{"start", brokenDir, "why?"}, &out)
@@ -522,7 +519,6 @@ func TestOpenManifestWorkflowUsesResolvedAnnotateModuleWithoutAllowLLM(t *testin
 
 		t.Setenv("LOOM_HOME", t.TempDir())
 		t.Setenv("LOOM_WORKFLOWS", filepath.Join(root, "workflows"))
-		t.Setenv("LOOM_MODULES", t.TempDir()) // unrelated empty dir: open must use resolved path
 		t.Setenv("LOOM_DAGGER", bin)
 		t.Setenv(fakeScriptEnv, script)
 		t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
@@ -594,7 +590,6 @@ func TestOpenManifestWorkflowUsesResolvedAnnotateModuleWithoutAllowLLM(t *testin
 
 		t.Setenv("LOOM_HOME", t.TempDir())
 		t.Setenv("LOOM_WORKFLOWS", filepath.Join(root, "workflows"))
-		t.Setenv("LOOM_MODULES", t.TempDir())
 		t.Setenv("LOOM_DAGGER", bin)
 		t.Setenv(fakeScriptEnv, script)
 		t.Setenv(remotePageRefEnv, remoteRef)
@@ -669,7 +664,6 @@ func TestReviewManifestWorkflowUsesResolvedAnnotateModuleWithoutAllowLLM(t *test
 
 		t.Setenv("LOOM_HOME", t.TempDir())
 		t.Setenv("LOOM_WORKFLOWS", filepath.Join(root, "workflows"))
-		t.Setenv("LOOM_MODULES", t.TempDir()) // unrelated empty dir: review must use resolved path
 		t.Setenv("LOOM_DAGGER", bin)
 		t.Setenv(fakeScriptEnv, script)
 		t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
@@ -733,7 +727,6 @@ func TestReviewManifestWorkflowUsesResolvedAnnotateModuleWithoutAllowLLM(t *test
 
 		t.Setenv("LOOM_HOME", t.TempDir())
 		t.Setenv("LOOM_WORKFLOWS", filepath.Join(root, "workflows"))
-		t.Setenv("LOOM_MODULES", t.TempDir())
 		t.Setenv("LOOM_DAGGER", bin)
 		t.Setenv(fakeScriptEnv, script)
 		t.Setenv(remotePageRefEnv, remoteRef)
@@ -761,52 +754,6 @@ func TestReviewManifestWorkflowUsesResolvedAnnotateModuleWithoutAllowLLM(t *test
 			t.Errorf("dagger args = %q, want -m %s annotate", calls[0].DaggerArgs, remoteRef)
 		}
 	})
-}
-
-// Guard — Done when: legacy workflow() fallback in loom start when <arg> is not
-// a workflow folder.
-func TestStartFallsBackToLegacyModuleWhenNoWorkflowFolderExists(t *testing.T) {
-	fakeDagger, err := filepath.Abs("../../internal/kernel/testdata/fake-dagger.sh")
-	if err != nil {
-		t.Fatal(err)
-	}
-	modulesDir := t.TempDir()
-	legacyMod := filepath.Join(modulesDir, "legacy-toy")
-	writeTestFile(t, filepath.Join(legacyMod, "workflow.json"), `{
-		"name": "legacy-toy",
-		"steps": [
-			{"id": "scope", "kind": "agent", "function": "scope"},
-			{"id": "write", "kind": "agent", "function": "write"}
-		]
-	}`)
-	writeTestFile(t, filepath.Join(legacyMod, "scope.json"), `{"outcome": "done", "output": {"ok": true}}`)
-	writeTestFile(t, filepath.Join(legacyMod, "write.json"), `{"outcome": "done", "output": {"title": "Legacy"}}`)
-
-	t.Setenv("LOOM_HOME", t.TempDir())
-	t.Setenv("LOOM_WORKFLOWS", t.TempDir()) // empty: no workflow folder for legacy-toy
-	t.Setenv("LOOM_MODULES", modulesDir)
-	t.Setenv("LOOM_DAGGER", fakeDagger)
-	t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
-
-	id := strings.TrimSpace(loom(t, "start", "legacy-toy", "why?"))
-	loom(t, "serve", "--drain")
-
-	if got := loom(t, "status", id); !strings.Contains(got, "delivered") {
-		t.Fatalf("legacy fallback run did not deliver:\n%s", got)
-	}
-	logBytes, err := os.ReadFile(filepath.Join(legacyMod, "calls.log"))
-	if err != nil {
-		t.Fatalf("read legacy calls.log: %v", err)
-	}
-	var funcs []string
-	for _, line := range strings.Split(strings.TrimSpace(string(logBytes)), "\n") {
-		fn, _, _ := strings.Cut(line, " ")
-		funcs = append(funcs, fn)
-	}
-	wantFuncs := []string{"workflow", "scope", "write"}
-	if !slices.Equal(funcs, wantFuncs) {
-		t.Errorf("legacy module calls = %v, want %v", funcs, wantFuncs)
-	}
 }
 
 // ADR 0007 (Decided 3 and 4): Starting a manifest workflow applies the Dagger
@@ -849,7 +796,6 @@ func TestStartManifestSettlesBuiltinTools(t *testing.T) {
 	}`)
 
 	t.Setenv("LOOM_WORKFLOWS", t.TempDir())
-	t.Setenv("LOOM_MODULES", t.TempDir())
 	noDagger := filepath.Join(t.TempDir(), "dagger-must-not-run")
 
 	t.Run("applies_default_and_preserves_explicit_lists", func(t *testing.T) {

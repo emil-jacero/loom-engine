@@ -15,16 +15,18 @@ import (
 // writes through a slot can wait at the gate, be delivered after approve,
 // or be abandoned after reject.
 const writesTopology = `{
+  "schema": "loom.workflow/v1",
   "name": "writes",
+  "entry": "scope",
   "slots": {
     "recall": {"description": "The lessons that a run reads and writes.", "write": true},
     "reference": {"description": "A text that a run only reads."}
   },
-  "steps": [
-    {"id": "scope", "kind": "agent", "function": "scope"},
-    {"id": "plan", "kind": "gate", "answers": ["approve", "reject"], "continue_on": "approve"},
-    {"id": "write", "kind": "agent", "function": "write"}
-  ]
+  "steps": {
+    "scope": {"kind": "agent", "module": "./modules/scope", "on": {"done": "plan"}},
+    "plan": {"kind": "gate", "answers": ["approve", "reject"], "on": {"approve": "write"}},
+    "write": {"kind": "agent", "module": "./modules/write", "on": {"done": "deliver"}}
+  }
 }`
 
 // writtenWhy is the why of the artifact that the step writes through a slot.
@@ -36,9 +38,9 @@ func throughSlot(slot string) string {
 	return envelope(art{name: "lessons.json", content: thirdTeamLessons, why: writtenWhy, slot: slot})
 }
 
-// writesEnv sets up the module of writesTopology. Every launch of scope
-// returns this envelope, and write returns done. It returns the folder of
-// the module.
+// writesEnv sets up the workflow folder of writesTopology. Every launch of
+// scope returns this envelope, and write returns done. It returns the
+// workflow folder.
 func writesEnv(t *testing.T, scope string) string {
 	t.Helper()
 	module, _ := moduleEnv(t, writesTopology, map[string]string{"scope.json": scope, "write.json": done})

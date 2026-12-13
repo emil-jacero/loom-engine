@@ -20,28 +20,30 @@ import (
 // notesText is a second artifact of the run, which no page shows.
 const notesText = "# Notes\n\ndelta five.\n"
 
-// pageMethodFor is a page of the fake page module at the gate review, in the
-// form of assumption A13.
+// pageMethodFor is a page of a module at the gate review, in the form of
+// assumption A13. module is the module reference as the manifest names it.
 func pageMethodFor(module, input string) string {
 	return `{"kind": "annotate", "module": "` + module + `", "function": "page",
 		"inputs": ["` + input + `"], "results": {"approve": "approve", "feedback": "revise"}}`
 }
 
 // The gate lists the command line, the page of the fake page module, and a
-// second page whose module is not there. loom open uses the first page.
-var pageMethods = commandMethod + ", " + pageMethodFor("fakepage", "report.md") + ", " + pageMethodFor("nopage", "report.md")
+// second page on the module nopage. loom open uses the first page.
+var pageMethods = commandMethod + ", " + pageMethodFor("./modules/fakepage", "report.md") + ", " + pageMethodFor("./modules/nopage", "report.md")
 
 // pageTopology writes report.md and notes.md, then waits at the gate review
 // with the methods given.
 func pageTopology(methods string) string {
 	return `{
+  "schema": "loom.workflow/v1",
   "name": "review-flow",
-  "steps": [
-    {"id": "write", "kind": "agent", "function": "write"},
-    {"id": "review", "kind": "gate", "answers": ["approve", "revise"], "continue_on": "approve",
-     "jumps": [{"on": "revise", "to": "write"}], "methods": [` + methods + `]},
-    {"id": "publish", "kind": "agent", "function": "publish"}
-  ],
+  "entry": "write",
+  "steps": {
+    "write": {"kind": "agent", "module": "./modules/write", "max_visits": 3, "on": {"done": "review"}},
+    "review": {"kind": "gate", "answers": ["approve", "revise"], "on": {"approve": "publish", "revise": "write"},
+     "methods": [` + methods + `]},
+    "publish": {"kind": "agent", "module": "./modules/publish", "on": {"done": "deliver"}}
+  },
   "feedback": {
     "scopes": {"style": "How the report is written and laid out."},
     "artifacts": {"report.md": {}, "notes.md": {}}
@@ -67,49 +69,26 @@ func newPageWorld(t *testing.T, methods, posts string) pageWorld {
 }
 
 // servedPageWorld starts a run of the topology, which writes report.md and
-// notes.md, and serves it until no step is ready. The fake page module
-// sends the posts given, a JSON list of pagePost, when a command starts it.
+// notes.md, and serves it until no step is ready. The workflow folder holds
+// the fake page module fakepage, which sends the posts given, a JSON list of
+// pagePost, when a command starts it, and the module nopage, which is no
+// page.
 func servedPageWorld(t *testing.T, topology, posts string) pageWorld {
 	t.Helper()
-	bin, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	script, err := filepath.Abs("../../internal/kernel/testdata/fake-dagger.sh")
-	if err != nil {
-		t.Fatal(err)
-	}
-	modules := t.TempDir()
-	module := filepath.Join(modules, "stub")
-	page := filepath.Join(modules, "fakepage")
-	for _, dir := range []string{module, page} {
-		if err := os.Mkdir(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
+	root := pageWorkflowsEnv(t)
 	write := `{"outcome": "done", "output": {"title": "T"}, "artifacts": [
 		{"name": "report.md", "why": "The stand-in returns it.", "media_type": "text/markdown", "content": ` + jsonString(reportText) + `},
 		{"name": "notes.md", "why": "The stand-in returns it.", "media_type": "text/markdown", "content": ` + jsonString(notesText) + `}]}`
-	files := map[string]string{
-		filepath.Join(module, "workflow.json"): topology,
-		filepath.Join(module, "write.json"):    write,
-		filepath.Join(module, "publish.json"):  `{"outcome": "done", "output": {"title": "T"}}`,
-		filepath.Join(page, "page.json"):       `{"posts": ` + posts + `}`,
-	}
-	for path, content := range files {
-		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	t.Setenv("LOOM_HOME", t.TempDir())
-	t.Setenv("LOOM_MODULES", modules)
-	t.Setenv("LOOM_DAGGER", bin)
-	t.Setenv(fakeScriptEnv, script)
-	t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
+	writeFakeWorkflow(t, filepath.Join(root, "stub"), topology, fakeModules{
+		"write":    {"run.json": write},
+		"publish":  {"run.json": `{"outcome": "done", "output": {"title": "T"}}`},
+		"fakepage": {"page.json": `{"posts": ` + posts + `}`},
+		"nopage":   {},
+	})
 
 	id := strings.TrimSpace(loom(t, "start", "stub", "why is the sky blue?"))
 	loom(t, "serve", "--drain")
-	return pageWorld{gateWorld: gateWorld{run: id}, page: page}
+	return pageWorld{gateWorld: gateWorld{run: id}, page: moduleOf(root, "stub", "fakepage")}
 }
 
 func (w pageWorld) calls(t *testing.T) []pageCall {
@@ -353,16 +332,20 @@ func TestOpenGateWithNoPageIsRefused(t *testing.T) {
 
 // Scenario: An input that no step delivered is refused.
 func TestOpenInputThatNoStepDeliveredIsRefused(t *testing.T) {
-	w := newPageWorld(t, pageMethodFor("fakepage", "plan.md"), posts(result("approve", "")))
+	w := newPageWorld(t, pageMethodFor("./modules/fakepage", "plan.md"), posts(result("approve", "")))
 	got := openFails(t, w.run)
 	mustContain(t, "the error", got, "plan.md")
 	w.noPageStarted(t)
 	w.stillWaits(t)
 }
 
-// Scenario: A module that is not there is refused.
+// Scenario: A module that is not there is refused. loom start pins the
+// modules of a workflow folder, so the module nopage goes after the start.
 func TestOpenModuleThatIsNotThereIsRefused(t *testing.T) {
-	w := newPageWorld(t, pageMethodFor("nopage", "report.md"), posts(result("approve", "")))
+	w := newPageWorld(t, pageMethodFor("./modules/nopage", "report.md"), posts(result("approve", "")))
+	if err := os.RemoveAll(filepath.Join(filepath.Dir(w.page), "nopage")); err != nil {
+		t.Fatal(err)
+	}
 	got := openFails(t, w.run)
 	mustContain(t, "the error", got, "nopage")
 	w.noPageStarted(t)

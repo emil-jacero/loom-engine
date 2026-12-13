@@ -15,8 +15,7 @@ import (
 )
 
 // stubManifestEnv configures LOOM_WORKFLOWS to point at the repository's
-// workflows/ directory and leaves LOOM_MODULES empty so stub resolves from
-// workflows/stub/ rather than falling back to legacy modules/stub/.
+// workflows/ directory, so stub resolves to workflows/stub/.
 func stubManifestEnv(t *testing.T) (home, workflowsDir string) {
 	t.Helper()
 	workflowsDir, err := filepath.Abs("../../workflows")
@@ -26,7 +25,6 @@ func stubManifestEnv(t *testing.T) (home, workflowsDir string) {
 	home = t.TempDir()
 	t.Setenv("LOOM_HOME", home)
 	t.Setenv("LOOM_WORKFLOWS", workflowsDir)
-	t.Setenv("LOOM_MODULES", t.TempDir())
 	t.Setenv("LOOM_DAGGER", "dagger")
 	t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
@@ -83,7 +81,7 @@ func TestStubManifestPassesCheckAndDeliversAcrossThreeStepModules(t *testing.T) 
 
 	// 2. workflows/stub/ holds workflow.json and three standalone Dagger step
 	// modules (scope, research, write), plus the plan gate, recall slot, and
-	// feedback block matching modules/stub.
+	// feedback block of the deep-research workflow.
 	for _, stepName := range []string{"scope", "research", "write"} {
 		tomlPath := filepath.Join(stubDir, "modules", stepName, "dagger-module.toml")
 		if info, err := os.Stat(tomlPath); err != nil || info.IsDir() {
@@ -285,7 +283,6 @@ func TestStubManifestPassesStepConfigThroughBundleConfig(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("LOOM_HOME", home)
 	t.Setenv("LOOM_WORKFLOWS", workflowsDir)
-	t.Setenv("LOOM_MODULES", t.TempDir())
 	t.Setenv("LOOM_DAGGER", "dagger")
 	t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")

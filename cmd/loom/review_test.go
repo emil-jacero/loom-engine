@@ -14,34 +14,36 @@ import (
 // review is answered on the command line, and publish ends the run.
 
 // artifactPageFor is a page of a module on an artifact, in the form of
-// assumption A13: no inputs and no results.
+// assumption A13: no inputs and no results. module is the module reference
+// as the manifest names it.
 func artifactPageFor(module string) string {
 	return `{"kind": "annotate", "module": "` + module + `", "function": "page"}`
 }
 
 // reviewMethods lists the command line, the page of the fake page module,
-// and a second page whose module is not there. loom review uses the first
+// and a second page on the module nopage. loom review uses the first
 // page.
-var reviewMethods = commandMethod + ", " + artifactPageFor("fakepage") + ", " + artifactPageFor("nopage")
+var reviewMethods = commandMethod + ", " + artifactPageFor("./modules/fakepage") + ", " + artifactPageFor("./modules/nopage")
 
 // reviewTopology is pageTopology with a gate that has no list, and with the
 // methods given on report.md. notes.md has no list. plan.md has a page, and
 // no step delivers it.
 func reviewTopology(reportMethods string) string {
 	return `{
+  "schema": "loom.workflow/v1",
   "name": "review-flow",
-  "steps": [
-    {"id": "write", "kind": "agent", "function": "write"},
-    {"id": "review", "kind": "gate", "answers": ["approve", "revise"], "continue_on": "approve",
-     "jumps": [{"on": "revise", "to": "write"}]},
-    {"id": "publish", "kind": "agent", "function": "publish"}
-  ],
+  "entry": "write",
+  "steps": {
+    "write": {"kind": "agent", "module": "./modules/write", "max_visits": 3, "on": {"done": "review"}},
+    "review": {"kind": "gate", "answers": ["approve", "revise"], "on": {"approve": "publish", "revise": "write"}},
+    "publish": {"kind": "agent", "module": "./modules/publish", "on": {"done": "deliver"}}
+  },
   "feedback": {
     "scopes": {"style": "How the report is written and laid out."},
     "artifacts": {
       "report.md": {"methods": [` + reportMethods + `]},
       "notes.md": {},
-      "plan.md": {"methods": [` + artifactPageFor("fakepage") + `]}
+      "plan.md": {"methods": [` + artifactPageFor("./modules/fakepage") + `]}
     }
   }
 }`

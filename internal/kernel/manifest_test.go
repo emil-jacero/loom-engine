@@ -2,6 +2,8 @@ package kernel
 
 import (
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -866,34 +868,49 @@ func TestNextManifestMaxVisitsRoutesThroughLimit(t *testing.T) {
 	})
 }
 
-// Guard: Scenario: A legacy array topology still advances as before.
-func TestNextLegacyTopologyAdvancesAsBefore(t *testing.T) {
-	top := topology(t, research)
+// legacyTopology is the list form of the steps that a module's workflow()
+// returned before workflow manifests: no schema, and steps as a list.
+const legacyTopology = `{
+  "name": "deep-research",
+  "steps": [
+    {"id": "scope", "kind": "agent", "function": "scope", "max_visits": 3},
+    {"id": "plan", "kind": "gate", "answers": ["approve", "revise"], "continue_on": "approve",
+     "jumps": [{"on": "revise", "to": "scope"}]},
+    {"id": "research", "kind": "agent", "function": "research"},
+    {"id": "write", "kind": "agent", "function": "write"}
+  ]
+}`
 
-	state, status, visits := Next(top, "", nil, "")
-	if state != "scope" || status != Ready {
-		t.Fatalf("start: got %s at %s, want ready at scope", status, state)
+// mustNameTheLegacyForm fails the test unless err is a refusal that names
+// the legacy form of the topology.
+func mustNameTheLegacyForm(t *testing.T, err error) {
+	t.Helper()
+	if err == nil {
+		t.Fatal("the legacy list of steps was taken, want a refusal")
 	}
-	state, status, visits = Next(top, state, visits, "done")
-	if state != "plan" || status != Waiting {
-		t.Fatalf("after scope: got %s at %s, want waiting at plan", status, state)
+	if !strings.Contains(strings.ToLower(err.Error()), "legacy") {
+		t.Errorf("the error %q does not name the legacy form", err)
 	}
-	state, status, visits = Next(top, state, visits, "revise")
-	if state != "scope" || status != Ready {
-		t.Fatalf("on revise jump: got %s at %s, want ready at scope", status, state)
+}
+
+// Scenario: A legacy array topology is refused.
+func TestParseManifestRefusesALegacyArrayTopology(t *testing.T) {
+	top, err := ParseManifest([]byte(legacyTopology))
+	mustNameTheLegacyForm(t, err)
+	if top.Name != "" || len(top.Steps) != 0 {
+		t.Errorf("returned a topology with the error: %+v", top)
 	}
-	state, status, visits = Next(top, "plan", visits, "approve")
-	if state != "research" || status != Ready {
-		t.Fatalf("on continue_on approve: got %s at %s, want ready at research", status, state)
+}
+
+// Scenario: A legacy array topology is refused, when a folder holds it as
+// its workflow.json.
+func TestLoadWorkflowRefusesALegacyArrayTopology(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "workflow.json"), []byte(legacyTopology), 0o644); err != nil {
+		t.Fatal(err)
 	}
-	state, status, visits = Next(top, state, visits, "done")
-	if state != "write" || status != Ready {
-		t.Fatalf("after research: got %s at %s, want ready at write", status, state)
-	}
-	state, status, _ = Next(top, state, visits, "done")
-	if state != "write" || status != Delivered {
-		t.Fatalf("after write: got %s at %s, want delivered at write", status, state)
-	}
+	_, err := LoadWorkflow(dir)
+	mustNameTheLegacyForm(t, err)
 }
 
 // ADR 0007 (Decided 4): Dagger's own tools start with an upper-case letter.

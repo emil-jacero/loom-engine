@@ -17,12 +17,13 @@ import (
 // scopes, the ratings overall (1 to 5, pass mark 4) and useful (thumbs) on
 // report.md, and a correctable severity on the items of advisories.json.
 const feedbackTopology = `{
+  "schema": "loom.workflow/v1",
   "name": "deep-research",
-  "steps": [
-    {"id": "plan", "kind": "gate", "answers": ["approve", "revise"], "continue_on": "approve",
-     "jumps": [{"on": "revise", "to": "plan"}]},
-    {"id": "write", "kind": "agent", "function": "write"}
-  ],
+  "entry": "plan",
+  "steps": {
+    "plan": {"kind": "gate", "answers": ["approve", "revise"], "max_visits": 10, "on": {"approve": "write", "revise": "plan"}},
+    "write": {"kind": "agent", "module": "./modules/write", "on": {"done": "deliver"}}
+  },
   "feedback": {
     "scopes": {
       "sources": "Which sources the report uses, and how it cites them.",
@@ -43,52 +44,36 @@ const reportText = "# Report\n\nalpha one.\nbeta two.\ngamma three.\nbeta four.\
 const advisoriesText = `{"advisories": [{"id": "CVE-2026-1234", "severity": "HIGH"}]}`
 
 // feedbackWorld is a delivered run on a real SQLite file under LOOM_HOME.
+// workflow is the folder of its workflow.
 type feedbackWorld struct {
-	run    string
-	module string
+	run      string
+	workflow string
 }
 
 // newFeedbackWorld starts the run through the commands, and drives it to
 // delivered. The stand-in for dagger answers from files, so no engine runs.
 func newFeedbackWorld(t *testing.T) feedbackWorld {
 	t.Helper()
-	module := feedbackEnv(t)
+	workflow := feedbackEnv(t)
 	id := startedWaiting(t)
 	loom(t, "answer", id, "approve")
 	loom(t, "serve", "--drain")
 	if got := loom(t, "status", id); !strings.Contains(got, "delivered") {
 		t.Fatalf("the run is not delivered:\n%s", got)
 	}
-	return feedbackWorld{run: id, module: module}
+	return feedbackWorld{run: id, workflow: workflow}
 }
 
-// feedbackEnv sets up the stub module and the environment, and returns the
-// module folder.
+// feedbackEnv sets up the workflow folder stub and the environment, and
+// returns the workflow folder.
 func feedbackEnv(t *testing.T) string {
 	t.Helper()
-	bin, err := filepath.Abs("../../internal/kernel/testdata/fake-dagger.sh")
-	if err != nil {
-		t.Fatal(err)
-	}
-	modules := t.TempDir()
-	module := filepath.Join(modules, "stub")
-	if err := os.Mkdir(module, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	workflow := filepath.Join(fakeWorkflowsEnv(t), "stub")
 	write := `{"outcome": "done", "output": {"title": "T"}, "artifacts": [
 		{"name": "report.md", "why": "The stand-in returns it.", "media_type": "text/markdown", "content": ` + jsonString(reportText) + `},
 		{"name": "advisories.json", "why": "The stand-in returns it.", "media_type": "application/json", "content": ` + jsonString(advisoriesText) + `}]}`
-	for name, content := range map[string]string{"workflow.json": feedbackTopology, "write.json": write} {
-		if err := os.WriteFile(filepath.Join(module, name), []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	t.Setenv("LOOM_HOME", t.TempDir())
-	t.Setenv("LOOM_MODULES", modules)
-	t.Setenv("LOOM_DAGGER", bin)
-	t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
-
-	return module
+	writeFakeWorkflow(t, workflow, feedbackTopology, fakeModules{"write": {"run.json": write}})
+	return workflow
 }
 
 // startedWaiting starts a run and serves it to its waiting gate. Nobody
@@ -409,14 +394,11 @@ func TestFeedbackImportOfACommentOnAGateIsStored(t *testing.T) {
 
 func TestFeedbackIsCheckedByTheTopologyTheRunStartedWith(t *testing.T) {
 	w := newFeedbackWorld(t)
-	// The module no longer declares any rating.
-	bare := `{"name": "deep-research", "steps": [
-		{"id": "plan", "kind": "gate", "answers": ["approve", "revise"], "continue_on": "approve",
-		 "jumps": [{"on": "revise", "to": "plan"}]},
-		{"id": "write", "kind": "agent", "function": "write"}]}`
-	if err := os.WriteFile(filepath.Join(w.module, "workflow.json"), []byte(bare), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	// The workflow no longer declares any rating.
+	bare := `{"schema": "loom.workflow/v1", "name": "deep-research", "entry": "plan", "steps": {
+		"plan": {"kind": "gate", "answers": ["approve", "revise"], "max_visits": 10, "on": {"approve": "write", "revise": "plan"}},
+		"write": {"kind": "agent", "module": "./modules/write", "on": {"done": "deliver"}}}}`
+	writeTestFile(t, filepath.Join(w.workflow, "workflow.json"), bare)
 	id := recordID(t, loom(t, "feedback", "rate", w.run, "report.md", "overall", "4"))
 	mustContain(t, "the list", loom(t, "feedback", "list", w.run), id, "overall")
 }
@@ -424,8 +406,10 @@ func TestFeedbackIsCheckedByTheTopologyTheRunStartedWith(t *testing.T) {
 // choiceTopology declares the field choice on the items of answer.json, as
 // the choice workflow does (workflows/choice/workflow.json).
 const choiceTopology = `{
+  "schema": "loom.workflow/v1",
   "name": "choice",
-  "steps": [{"id": "decide", "kind": "agent", "function": "decide"}],
+  "entry": "decide",
+  "steps": {"decide": {"kind": "agent", "module": "./modules/decide", "on": {"done": "deliver"}}},
   "feedback": {"artifacts": {"answer.json": {"items": {"path": "answers", "key": "id",
     "fields": {"choice": ["a", "b", "c", "d"]}}}}}
 }`
@@ -436,14 +420,10 @@ const choiceAnswerText = `{"answers": [{"id": "choice", "choice": "a", "reason":
 // the eval script writes and its tests share, so the kernel and the script
 // agree on its form.
 func TestFeedbackImportOfTheSharedChoiceRecordsIsStored(t *testing.T) {
-	module := feedbackEnv(t)
+	workflow := feedbackEnv(t)
 	decide := `{"outcome": "done", "output": {"title": "T"}, "artifacts": [
 		{"name": "answer.json", "why": "The stand-in returns it.", "media_type": "application/json", "content": ` + jsonString(choiceAnswerText) + `}]}`
-	for name, content := range map[string]string{"workflow.json": choiceTopology, "decide.json": decide} {
-		if err := os.WriteFile(filepath.Join(module, name), []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
+	writeFakeWorkflow(t, workflow, choiceTopology, fakeModules{"decide": {"run.json": decide}})
 	runID := strings.TrimSpace(loom(t, "start", "stub", "which option?"))
 	loom(t, "serve", "--drain")
 	if got := loom(t, "status", runID); !strings.Contains(got, "delivered") {
@@ -471,8 +451,10 @@ func TestFeedbackImportOfTheSharedChoiceRecordsIsStored(t *testing.T) {
 // CVE workflow does (workflows/cve/workflow.json, design A4 of the change
 // cve-recall-test).
 const cveTopology = `{
+  "schema": "loom.workflow/v1",
   "name": "cve-severity",
-  "steps": [{"id": "rate", "kind": "agent", "function": "rate"}],
+  "entry": "rate",
+  "steps": {"rate": {"kind": "agent", "module": "./modules/rate", "on": {"done": "deliver"}}},
   "feedback": {"artifacts": {"rating.json": {"items": {"path": "ratings", "key": "id",
     "fields": {"severity": ["low", "moderate", "important", "critical"]}}}}}
 }`
@@ -483,14 +465,10 @@ const cveRatingText = `{"ratings": [{"id": "rating", "severity": "moderate", "re
 // the CVE eval script writes and its tests share, so the kernel and the
 // script agree on its form.
 func TestFeedbackImportOfTheSharedCVERecordsIsStored(t *testing.T) {
-	module := feedbackEnv(t)
+	workflow := feedbackEnv(t)
 	rate := `{"outcome": "done", "output": {"title": "T"}, "artifacts": [
 		{"name": "rating.json", "why": "The stand-in returns it.", "media_type": "application/json", "content": ` + jsonString(cveRatingText) + `}]}`
-	for name, content := range map[string]string{"workflow.json": cveTopology, "rate.json": rate} {
-		if err := os.WriteFile(filepath.Join(module, name), []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
+	writeFakeWorkflow(t, workflow, cveTopology, fakeModules{"rate": {"run.json": rate}})
 	runID := strings.TrimSpace(loom(t, "start", "stub", "how severe is this CVE?"))
 	loom(t, "serve", "--drain")
 	if got := loom(t, "status", runID); !strings.Contains(got, "delivered") {

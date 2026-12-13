@@ -803,7 +803,7 @@ func TestCreateRunRecordsPinnedModulesInRunStart(t *testing.T) {
 	}
 }
 
-// Guard: a legacy run with no pinned modules omits "modules" from loom.run.start.
+// Guard: a run with no pinned modules omits "modules" from loom.run.start.
 func TestCreateRunOmitsModulesWhenEmpty(t *testing.T) {
 	top := topology(t, toy)
 	store := openTestSQLite(t)
@@ -818,7 +818,7 @@ func TestCreateRunOmitsModulesWhenEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, hasModules := rawBody["modules"]; hasModules {
-		t.Errorf("legacy run start body unexpectedly has \"modules\": %s", start.Body)
+		t.Errorf("run start body unexpectedly has \"modules\": %s", start.Body)
 	}
 }
 

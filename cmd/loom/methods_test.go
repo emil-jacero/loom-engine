@@ -11,12 +11,13 @@ import (
 	"github.com/emil-jacero/loom-engine/internal/kernel"
 )
 
-// The methods of the toy topology, in the form of assumption A13.
+// The methods of the toy topology, in the form of assumption A13. The page
+// module is the module plannotator of the workflow folder.
 const (
 	commandMethod  = `{"kind": "command"}`
-	gatePageMethod = `{"kind": "annotate", "module": "plannotator", "function": "annotate",
+	gatePageMethod = `{"kind": "annotate", "module": "./modules/plannotator", "function": "annotate",
 		"inputs": ["report.md"], "results": {"approve": "approve", "feedback": "revise"}}`
-	artifactPageMethod = `{"kind": "annotate", "module": "plannotator", "function": "annotate"}`
+	artifactPageMethod = `{"kind": "annotate", "module": "./modules/plannotator", "function": "annotate"}`
 )
 
 // methodsTopology is the topology of answerTopology, with a list of methods
@@ -31,13 +32,14 @@ func methodsTopology(gateMethods, artifactMethods string) string {
 		artifact = `"methods": [` + artifactMethods + `]`
 	}
 	return `{
+  "schema": "loom.workflow/v1",
   "name": "review-flow",
-  "steps": [
-    {"id": "write", "kind": "agent", "function": "write"},
-    {"id": "review", "kind": "gate", "answers": ["approve", "revise"], "continue_on": "approve",
-     "jumps": [{"on": "revise", "to": "write"}]` + gate + `},
-    {"id": "publish", "kind": "agent", "function": "publish"}
-  ],
+  "entry": "write",
+  "steps": {
+    "write": {"kind": "agent", "module": "./modules/write", "max_visits": 3, "on": {"done": "review"}},
+    "review": {"kind": "gate", "answers": ["approve", "revise"], "on": {"approve": "publish", "revise": "write"}` + gate + `},
+    "publish": {"kind": "agent", "module": "./modules/publish", "on": {"done": "deliver"}}
+  },
   "feedback": {
     "scopes": {"style": "How the report is written and laid out."},
     "artifacts": {"report.md": {` + artifact + `}}
@@ -50,31 +52,14 @@ func methodsTopology(gateMethods, artifactMethods string) string {
 // under LOOM_HOME, and the stand-in for dagger answers from files.
 func newMethodsWorld(t *testing.T, topology string) gateWorld {
 	t.Helper()
-	bin, err := filepath.Abs("../../internal/kernel/testdata/fake-dagger.sh")
-	if err != nil {
-		t.Fatal(err)
-	}
-	modules := t.TempDir()
-	module := filepath.Join(modules, "stub")
-	if err := os.Mkdir(module, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	root := fakeWorkflowsEnv(t)
 	write := `{"outcome": "done", "output": {"title": "T"}, "artifacts": [
 		{"name": "report.md", "why": "The stand-in returns it.", "media_type": "text/markdown", "content": ` + jsonString(reportText) + `}]}`
-	files := map[string]string{
-		"workflow.json": topology,
-		"write.json":    write,
-		"publish.json":  `{"outcome": "done", "output": {"title": "T"}}`,
-	}
-	for name, content := range files {
-		if err := os.WriteFile(filepath.Join(module, name), []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	t.Setenv("LOOM_HOME", t.TempDir())
-	t.Setenv("LOOM_MODULES", modules)
-	t.Setenv("LOOM_DAGGER", bin)
-	t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
+	writeFakeWorkflow(t, filepath.Join(root, "stub"), topology, fakeModules{
+		"write":       {"run.json": write},
+		"publish":     {"run.json": `{"outcome": "done", "output": {"title": "T"}}`},
+		"plannotator": {},
+	})
 
 	id := strings.TrimSpace(loom(t, "start", "stub", "why is the sky blue?"))
 	loom(t, "serve", "--drain")

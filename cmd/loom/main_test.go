@@ -10,14 +10,15 @@ import (
 )
 
 const topology = `{
+  "schema": "loom.workflow/v1",
   "name": "deep-research",
-  "steps": [
-    {"id": "scope", "kind": "agent", "function": "scope", "max_visits": 3},
-    {"id": "plan", "kind": "gate", "answers": ["approve", "revise"], "continue_on": "approve",
-     "jumps": [{"on": "revise", "to": "scope"}]},
-    {"id": "research", "kind": "agent", "function": "research"},
-    {"id": "write", "kind": "agent", "function": "write"}
-  ]
+  "entry": "scope",
+  "steps": {
+    "scope": {"kind": "agent", "module": "./modules/scope", "max_visits": 3, "on": {"done": "plan"}},
+    "plan": {"kind": "gate", "answers": ["approve", "revise"], "on": {"approve": "research", "revise": "scope"}},
+    "research": {"kind": "agent", "module": "./modules/research", "on": {"done": "write"}},
+    "write": {"kind": "agent", "module": "./modules/write", "on": {"done": "deliver"}}
+  }
 }`
 
 // loom runs one command as the binary would, and returns what it printed.
@@ -33,30 +34,13 @@ func loom(t *testing.T, args ...string) string {
 // The four commands deliver a canned report through a subprocess. A stand-in
 // for the dagger CLI answers from files, so the test needs no engine.
 func TestTheCommandsDeliverAReport(t *testing.T) {
-	bin, err := filepath.Abs("../../internal/kernel/testdata/fake-dagger.sh")
-	if err != nil {
-		t.Fatal(err)
-	}
-	modules := t.TempDir()
-	module := filepath.Join(modules, "stub")
-	if err := os.Mkdir(module, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for name, content := range map[string]string{
-		"workflow.json": topology,
-		"scope.json":    `{"outcome": "done", "output": {"angles": [{"question": "what?", "why": "because"}]}}`,
-		"research.json": `{"outcome": "done", "output": {"findings": []}}`,
-		"write.json": `{"outcome": "done", "output": {"title": "T"},
-			"artifacts": [{"name": "report.md", "why": "The stand-in returns it.", "media_type": "text/markdown", "content": "# The canned report\n"}]}`,
-	} {
-		if err := os.WriteFile(filepath.Join(module, name), []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	t.Setenv("LOOM_HOME", t.TempDir())
-	t.Setenv("LOOM_MODULES", modules)
-	t.Setenv("LOOM_DAGGER", bin)
-	t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
+	root := fakeWorkflowsEnv(t)
+	writeFakeWorkflow(t, filepath.Join(root, "stub"), topology, fakeModules{
+		"scope":    {"run.json": `{"outcome": "done", "output": {"angles": [{"question": "what?", "why": "because"}]}}`},
+		"research": {"run.json": `{"outcome": "done", "output": {"findings": []}}`},
+		"write": {"run.json": `{"outcome": "done", "output": {"title": "T"},
+			"artifacts": [{"name": "report.md", "why": "The stand-in returns it.", "media_type": "text/markdown", "content": "# The canned report\n"}]}`},
+	})
 
 	id := strings.TrimSpace(loom(t, "start", "stub", "why is the sky blue?"))
 	loom(t, "serve", "--drain")
@@ -88,7 +72,7 @@ func TestTheCommandsDeliverAReport(t *testing.T) {
 		t.Errorf("the list does not show the run:\n%s", list)
 	}
 
-	seen, err := os.ReadFile(filepath.Join(module, "bundle-scope.json"))
+	seen, err := os.ReadFile(filepath.Join(moduleOf(root, "stub", "scope"), "bundle-run.json"))
 	if err != nil || !strings.Contains(string(seen), `"comment":"narrower"`) {
 		t.Errorf("the second scope launch did not get the comment: %s (err %v)", seen, err)
 	}

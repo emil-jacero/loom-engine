@@ -199,21 +199,4 @@ func TestBundleOmitsConfigWhenStepHasNone(t *testing.T) {
 		t.Errorf("bundle for step with no config unexpectedly has \"config\": %s", rawCfg)
 	}
 
-	// Legacy topology step also omits "config".
-	legacyTop := topology(t, toy)
-	legacyRun := NewRun(NewRunID(), "/abs/modules/toy", "digest", legacyTop, []byte(`{"question":"why?"}`))
-	if err := store.CreateRun(legacyRun); err != nil {
-		t.Fatalf("CreateRun(legacy) failed: %v", err)
-	}
-	legacyBundle, err := store.Bundle(legacyRun)
-	if err != nil {
-		t.Fatalf("Bundle(legacy) failed: %v", err)
-	}
-	var legacyFields map[string]json.RawMessage
-	if err := json.Unmarshal(legacyBundle, &legacyFields); err != nil {
-		t.Fatalf("unmarshal legacy bundle: %v", err)
-	}
-	if rawCfg, hasConfig := legacyFields["config"]; hasConfig {
-		t.Errorf("bundle for legacy step unexpectedly has \"config\": %s", rawCfg)
-	}
 }

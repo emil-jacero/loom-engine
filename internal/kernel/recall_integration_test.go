@@ -26,8 +26,8 @@ import (
 
 // learnFromTopology is the workflow to learn from: one gate, so that a run
 // of it waits and can hold a comment of a person.
-const learnFromTopology = `{"name": "deep-research", "steps": [
-	{"id": "plan", "kind": "gate", "answers": ["approve", "revise"], "continue_on": "approve"}]}`
+const learnFromTopology = `{"schema": "loom.workflow/v1", "name": "deep-research", "entry": "plan", "steps": {
+	"plan": {"kind": "gate", "answers": ["approve", "revise"], "on": {"approve": "deliver"}}}}`
 
 // toolResults returns the text of each tool result in the messages of a
 // request, in their order.
@@ -191,11 +191,11 @@ func TestDistillReadsTheSnapshotFolderThatTheKernelWrote(t *testing.T) {
 	defer store.Close()
 
 	// The run to learn from, and its one comment.
-	topo, err := ParseTopology([]byte(learnFromTopology))
+	topo, err := ParseManifest([]byte(learnFromTopology))
 	if err != nil {
 		t.Fatal(err)
 	}
-	from := NewRun(NewRunID(), "modules/toy", "0a", topo, []byte(`{"question": "why is the sky blue?"}`))
+	from := NewRun(NewRunID(), "workflows/toy", "0a", topo, []byte(`{"question": "why is the sky blue?"}`))
 	if err := store.CreateRun(from); err != nil {
 		t.Fatal(err)
 	}

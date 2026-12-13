@@ -213,8 +213,7 @@ func TestRecallWorkflowStepDistillHasALimitOfThreeVisits(t *testing.T) {
 // The workflow to learn from is the real choice workflow, the folder
 // workflows/choice: one run of it is started and never served. The store
 // under LOOM_HOME is new, so no project artifact has the name new-lessons.
-// LOOM_MODULES is an empty folder, so the name recall can only resolve to
-// workflows/recall.
+// The name recall resolves to workflows/recall.
 func TestRecallWorkflowRunStartsWithANewNameForItsLessons(t *testing.T) {
 	for _, workflow := range []string{"recall", "workflows/recall"} {
 		t.Run(strings.ReplaceAll(workflow, "/", "_"), func(t *testing.T) {

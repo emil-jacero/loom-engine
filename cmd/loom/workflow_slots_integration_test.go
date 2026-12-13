@@ -29,7 +29,7 @@ func checkRecallSlot(t *testing.T, workflow string) {
 // Done when: loom start of the stub workflow with --slot recall=<project
 // artifact> creates the run, and loom status <run> names the slot.
 func TestWorkflowStubRunTakesTheSlotRecall(t *testing.T) {
-	realModulesEnv(t)
+	workflowFoldersEnv(t)
 	checkRecallSlot(t, "stub")
 }
 
@@ -39,8 +39,7 @@ func TestWorkflowStubRunTakesTheSlotRecall(t *testing.T) {
 // slot.
 //
 // The workflow is the folder workflows/deep-research (change
-// migrate-workflows-to-manifests, slice S4). LOOM_MODULES is an empty
-// folder, so the name deep-research can only resolve to that folder.
+// migrate-workflows-to-manifests, slice S4).
 func TestWorkflowResearchRunTakesTheSlotRecall(t *testing.T) {
 	workflowFoldersEnv(t)
 	checkRecallSlot(t, "deep-research")

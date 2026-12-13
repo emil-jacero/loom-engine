@@ -11,29 +11,37 @@ import (
 	"time"
 )
 
-// These tests call a real `dagger api call` on the stub module. They need a
+// These tests call a real `dagger api call` on the workflow folder
+// workflows/stub and on the test modules under test/modules. They need a
 // local Dagger engine: go test -tags integration ./...
 
-func stubModule(t *testing.T) string {
+// repoPath returns the absolute path of a folder of the repo.
+func repoPath(t *testing.T, rel string) string {
 	t.Helper()
-	module, err := filepath.Abs("../../modules/stub")
+	path, err := filepath.Abs(filepath.Join("../..", rel))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return module
+	return path
 }
 
+// Scenario: workflows/stub passes loom check and delivers a run across three
+// step modules. The kernel loads the folder as loom start does, and each of
+// scope, research and write runs as its own Dagger module.
+// Guard: the kernel runs workflows/stub today; the test moves off modules/stub.
 func TestDaggerRunsTheStubToDelivered(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	runner, module := Dagger{}, stubModule(t)
-
-	top, digest, err := runner.Workflow(ctx, module)
+	runner := Dagger{}
+	wf, err := LoadWorkflow(repoPath(t, "workflows/stub"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if top.Name != "deep-research" || len(top.Steps) != 4 || len(digest) != 64 {
-		t.Fatalf("got %q with %d steps and digest %q", top.Name, len(top.Steps), digest)
+	if err := runner.SettleBuiltinTools(&wf.Topology); err != nil {
+		t.Fatal(err)
+	}
+	if wf.Topology.Name != "deep-research" || len(wf.Topology.Steps) != 4 || len(wf.Digest) != 64 {
+		t.Fatalf("got %q with %d steps and digest %q", wf.Topology.Name, len(wf.Topology.Steps), wf.Digest)
 	}
 
 	dir := t.TempDir()
@@ -44,7 +52,8 @@ func TestDaggerRunsTheStubToDelivered(t *testing.T) {
 	defer store.Close()
 	k := &Kernel{Store: store, Runner: runner, Artifacts: Artifacts{Dir: filepath.Join(dir, "artifacts")}, Timeout: 2 * time.Minute}
 
-	r := NewRun(NewRunID(), module, digest, top, []byte(`{"question": "Why is the sky blue?"}`))
+	r := NewRun(NewRunID(), wf.Dir, wf.Digest, wf.Topology, []byte(`{"question": "Why is the sky blue?"}`))
+	r.Modules = wf.Modules
 	if err := store.CreateRun(r); err != nil {
 		t.Fatal(err)
 	}
@@ -77,19 +86,23 @@ func TestDaggerRunsTheStubToDelivered(t *testing.T) {
 	}
 }
 
-// A function that does not exist is a failed launch, with Dagger's own error.
+// A module with no function run is a failed launch, with Dagger's own
+// error. The page module test/modules/stub-page has the function annotate
+// and no function run.
+// Guard: a failed call is a failed launch today.
 func TestDaggerReportsAFailedCall(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	_, err := Dagger{}.Launch(ctx, stubModule(t), Step{Function: "no-such-function"}, []byte(`{}`), "")
+	step := Step{ID: "page", Kind: KindAgent, Module: repoPath(t, "test/modules/stub-page")}
+	_, err := Dagger{}.Launch(ctx, step.Module, step, []byte(`{}`), "")
 	if err == nil {
 		t.Fatal("a call to a missing function returned no error")
 	}
 }
 
-// probe launches the stub's probe function, which asks the model one
-// question. The model is a stand-in, and the engine reaches it only through
-// the proxy on the Docker bridge.
+// probe launches the function run of the test module test/modules/probe,
+// which asks the model one question. The model is a stand-in, and the engine
+// reaches it only through the proxy on the Docker bridge.
 func probe(t *testing.T, builtin []string, replies ...standInReply) (*modelStandIn, Envelope, error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
@@ -102,8 +115,8 @@ func probe(t *testing.T, builtin []string, replies ...standInReply) (*modelStand
 	}
 	defer proxy.Close()
 
-	step := Step{Function: "probe", BuiltinTools: builtin}
-	out, err := Dagger{Proxy: proxy}.Launch(ctx, stubModule(t), step, []byte(`{"input": {"question": "hi"}}`), "")
+	step := Step{ID: "probe", Kind: KindAgent, Module: repoPath(t, "test/modules/probe"), BuiltinTools: builtin}
+	out, err := Dagger{Proxy: proxy}.Launch(ctx, step.Module, step, []byte(`{"input": {"question": "hi"}}`), "")
 	if err != nil {
 		return model, Envelope{}, err
 	}

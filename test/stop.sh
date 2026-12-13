@@ -4,8 +4,8 @@
 # and the test asserts that the `dagger api call` subprocess, its helper
 # processes and the step's function in the Dagger engine have all ended. It
 # runs once with SIGTERM and once with SIGKILL, which the kernel cannot catch.
-# It uses the stub module, so it calls no model. It needs go, dagger and
-# docker, and an engine that no other session is using.
+# It runs the workflow folder workflows/stub, whose steps call no model. It
+# needs go, dagger and docker, and an engine that no other session is using.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -13,6 +13,10 @@ fail() {
 	echo "stop test: FAIL: $*" >&2
 	exit 1
 }
+
+# The test runs on the workflow folder only: the legacy module is gone.
+[ -f workflows/stub/workflow.json ] || fail "no workflow folder workflows/stub"
+[ ! -e modules/stub ] || fail "modules/stub still exists; the test runs on workflows/stub only"
 
 serve=
 work=$(mktemp -d)
@@ -43,7 +47,7 @@ stopped_by() {
 	sig=$1 want=$2
 	export LOOM_HOME="$work/home-$sig"
 	before=$(steps)
-	id=$("$loom" start stub "sleep 300")
+	id=$("$loom" start workflows/stub "sleep 300")
 	"$loom" serve &
 	serve=$!
 

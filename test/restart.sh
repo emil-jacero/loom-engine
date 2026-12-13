@@ -1,8 +1,8 @@
 #!/bin/sh
 # The end-to-end restart test (docs/test-strategy.md): a run waits at its
 # gate, the kernel and the Dagger engine stop, both start again, and the run
-# is delivered with one unbroken journal. It uses the stub module, so it calls
-# no model. It needs go, dagger and docker.
+# is delivered with one unbroken journal. It runs the workflow folder
+# workflows/stub, whose steps call no model. It needs go, dagger and docker.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -11,13 +11,17 @@ fail() {
 	exit 1
 }
 
+# The test runs on the workflow folder only: the legacy module is gone.
+[ -f workflows/stub/workflow.json ] || fail "no workflow folder workflows/stub"
+[ ! -e modules/stub ] || fail "modules/stub still exists; the test runs on workflows/stub only"
+
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 go build -o "$work/loom" ./cmd/loom
 loom="$work/loom"
 export LOOM_HOME="$work/home" DAGGER_NO_NAG=1
 
-id=$("$loom" start stub "Does a run survive a restart?")
+id=$("$loom" start workflows/stub "Does a run survive a restart?")
 "$loom" serve --drain # the kernel runs scope, finds nothing ready and stops
 "$loom" status "$id" | grep -q '^status    waiting$' || fail "the run does not wait at the gate"
 

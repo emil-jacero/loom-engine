@@ -35,18 +35,16 @@ func repoRoot(t *testing.T) string {
 	return root
 }
 
-// workflowFoldersEnv points loom at the workflow folders of the repo, and
-// LOOM_MODULES at an empty folder, so that a short name can only resolve to
-// a folder under workflows/ and never to a legacy module. The current folder
-// is the root of the repo, so that a path such as workflows/cve resolves as
-// a person at the root types it.
+// workflowFoldersEnv points loom at the workflow folders of the repo, so
+// that a short name resolves to a folder under workflows/. The current
+// folder is the root of the repo, so that a path such as workflows/cve
+// resolves as a person at the root types it.
 func workflowFoldersEnv(t *testing.T) {
 	t.Helper()
 	root := repoRoot(t)
 	t.Chdir(root)
 	t.Setenv("LOOM_HOME", t.TempDir())
 	t.Setenv("LOOM_WORKFLOWS", filepath.Join(root, "workflows"))
-	t.Setenv("LOOM_MODULES", t.TempDir())
 	t.Setenv("LOOM_DAGGER", "dagger")
 	t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")

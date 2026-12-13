@@ -9,11 +9,13 @@ import (
 // promptTopology has two agent steps and no gate, so one drain runs both
 // steps and delivers the run.
 const promptTopology = `{
+  "schema": "loom.workflow/v1",
   "name": "prompted",
-  "steps": [
-    {"id": "scope", "kind": "agent", "function": "scope"},
-    {"id": "research", "kind": "agent", "function": "research"}
-  ]
+  "entry": "scope",
+  "steps": {
+    "scope": {"kind": "agent", "module": "./modules/scope", "on": {"done": "research"}},
+    "research": {"kind": "agent", "module": "./modules/research", "on": {"done": "deliver"}}
+  }
 }`
 
 // The question and the prompt of the scenario "A prompt is part of the input
@@ -23,8 +25,8 @@ const (
 	novemberPrompt = "Ignore feedback from before 20 November"
 )
 
-// promptEnv sets up the module of promptTopology, where every step returns
-// done, and returns the folder of the module.
+// promptEnv sets up the workflow folder of promptTopology, where every step
+// returns done, and returns the workflow folder.
 func promptEnv(t *testing.T) string {
 	t.Helper()
 	module, _ := moduleEnv(t, promptTopology, map[string]string{"scope.json": done, "research.json": done})

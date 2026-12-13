@@ -14,11 +14,10 @@ import (
 	"github.com/emil-jacero/loom-engine/internal/kernel"
 )
 
-// The three stand-in modules of the snapshot tests. The folder of each
-// module has another name than its workflow: the question of a run with a
-// snapshot names a workflow by the name of its topology, which loom status
-// prints in its WORKFLOW column, and never by the folder of a module
-// (assumption A2).
+// The three stand-in workflow folders of the snapshot tests. Each folder has
+// another name than its workflow: the question of a run with a snapshot
+// names a workflow by the name in its manifest, which loom status prints in
+// its WORKFLOW column, and never by its folder (assumption A2).
 const (
 	researchModule = "research" // the workflow deep-research, to learn from
 	learnModule    = "learn"    // the workflow recall, which reads a snapshot
@@ -29,13 +28,15 @@ const (
 // recall, so a run of it can be started with a slot. The step scope returns
 // plan.md before the gate, and the step write returns report.md after it.
 const researchTopology = `{
+  "schema": "loom.workflow/v1",
   "name": "deep-research",
+  "entry": "scope",
   "slots": {"recall": {"description": "The lessons from feedback on earlier runs."}},
-  "steps": [
-    {"id": "scope", "kind": "agent", "function": "scope"},
-    {"id": "plan", "kind": "gate", "answers": ["approve", "reject"], "continue_on": "approve"},
-    {"id": "write", "kind": "agent", "function": "write"}
-  ]
+  "steps": {
+    "scope": {"kind": "agent", "module": "./modules/scope", "on": {"done": "plan"}},
+    "plan": {"kind": "gate", "answers": ["approve", "reject"], "on": {"approve": "write"}},
+    "write": {"kind": "agent", "module": "./modules/write", "on": {"done": "deliver"}}
+  }
 }`
 
 // learnTopology is the stand-in workflow with a snapshot block. Its step
@@ -43,24 +44,28 @@ const researchTopology = `{
 // through the slot lessons, which has write. A run of it waits at the gate
 // check after that step.
 const learnTopology = `{
+  "schema": "loom.workflow/v1",
   "name": "recall",
+  "entry": "distill",
   "snapshot": {"description": "The feedback on the runs of one workflow."},
   "slots": {"lessons": {"description": "The lessons that a run reads and writes.", "write": true}},
-  "steps": [
-    {"id": "distill", "kind": "agent", "function": "distill", "snapshot": "records"},
-    {"id": "check", "kind": "gate", "answers": ["approve", "reject"], "continue_on": "approve"},
-    {"id": "publish", "kind": "agent", "function": "publish"}
-  ]
+  "steps": {
+    "distill": {"kind": "agent", "module": "./modules/distill", "snapshot": "records", "on": {"done": "check"}},
+    "check": {"kind": "gate", "answers": ["approve", "reject"], "on": {"approve": "publish"}},
+    "publish": {"kind": "agent", "module": "./modules/publish", "on": {"done": "deliver"}}
+  }
 }`
 
 // scanTopology is a workflow that the snapshot tests never learn from.
 const scanTopology = `{
+  "schema": "loom.workflow/v1",
   "name": "advisories",
-  "steps": [
-    {"id": "scope", "kind": "agent", "function": "scope"},
-    {"id": "plan", "kind": "gate", "answers": ["approve", "reject"], "continue_on": "approve"},
-    {"id": "write", "kind": "agent", "function": "write"}
-  ]
+  "entry": "scope",
+  "steps": {
+    "scope": {"kind": "agent", "module": "./modules/scope", "on": {"done": "plan"}},
+    "plan": {"kind": "gate", "answers": ["approve", "reject"], "on": {"approve": "write"}},
+    "write": {"kind": "agent", "module": "./modules/write", "on": {"done": "deliver"}}
+  }
 }`
 
 const (
@@ -70,43 +75,29 @@ const (
 	noWorkflowQuestion = "what did people say?"
 )
 
-// snapshotWorld is the environment of a snapshot test: three modules that
-// answer from files through the stand-in for dagger, a real SQLite file and
-// a real artifact folder under LOOM_HOME.
+// snapshotWorld is the environment of a snapshot test: three workflow
+// folders whose step modules answer from files through the stand-in for
+// dagger, a real SQLite file and a real artifact folder under LOOM_HOME.
 type snapshotWorld struct {
-	modules   string // the folder of the modules, which the digest of a run covers
+	workflows string // the folder of the workflow folders, LOOM_WORKFLOWS
 	artifacts string // the artifact folder
 }
 
 func snapshotEnv(t *testing.T) snapshotWorld {
 	t.Helper()
-	bin, err := filepath.Abs("../../internal/kernel/testdata/fake-dagger.sh")
-	if err != nil {
-		t.Fatal(err)
-	}
+	w := snapshotWorld{workflows: fakeWorkflowsEnv(t)}
+	w.artifacts = filepath.Join(os.Getenv("LOOM_HOME"), "artifacts")
 	report := envelope(art{name: "report.md", content: snapshotReport, why: "The report was written from the plan."})
-	modules := t.TempDir()
-	for module, files := range map[string]map[string]string{
+	for workflow, files := range map[string]map[string]string{
 		researchModule: {"workflow.json": researchTopology, "scope.json": plan(firstPlan, firstWhy), "write.json": report},
 		learnModule:    {"workflow.json": learnTopology, "distill.json": throughSlot("lessons"), "publish.json": done},
 		scanModule:     {"workflow.json": scanTopology, "scope.json": plan(firstPlan, firstWhy), "write.json": report},
 	} {
-		dir := filepath.Join(modules, module)
-		if err := os.Mkdir(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
 		for name, content := range files {
-			if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
-				t.Fatal(err)
-			}
+			w.setFile(t, workflow, name, content)
 		}
 	}
-	home := t.TempDir()
-	t.Setenv("LOOM_HOME", home)
-	t.Setenv("LOOM_MODULES", modules)
-	t.Setenv("LOOM_DAGGER", bin)
-	t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
-	return snapshotWorld{modules: modules, artifacts: filepath.Join(home, "artifacts")}
+	return w
 }
 
 // atGate starts a run and serves it to its gate. The arguments are those of
@@ -592,18 +583,19 @@ func TestSnapshotRecordThatArrivesLaterIsNotInTheFile(t *testing.T) {
 
 // Scenario: A listed run names what it was started with. The run of
 // deep-research binds its slot recall to revision 2 of team-lessons, and is
-// delivered. The digest of a run covers the folder of the modules as it is
-// when loom start reads the workflow, and nothing changes that folder
-// between that read and the end of loom start, so the test takes the digest
-// of the folder right after the command.
+// delivered. The digest of a run is the digest of its workflow folder as
+// loom start pins it, and nothing changes that folder between that read and
+// the end of loom start, so the test pins the folder right after the
+// command.
 func TestSnapshotListedRunNamesWhatItWasStartedWith(t *testing.T) {
 	w := snapshotEnv(t)
 	teamLessons(t)
 	listed := startRun(t, researchModule, "--slot", "recall=team-lessons@2", skyQuestion)
-	moduleDigest, err := kernel.DirDigest(w.modules)
+	pinned, err := kernel.LoadWorkflow(filepath.Join(w.workflows, researchModule))
 	if err != nil {
 		t.Fatal(err)
 	}
+	moduleDigest := pinned.Digest
 	loom(t, "serve", "--drain")
 	deliver(t, listed)
 	end := lastJournalNumber(t, listed)

@@ -8,14 +8,14 @@ import (
 
 // feedbackTopology wraps a feedback block in a minimal valid topology.
 func feedbackTopology(block string) []byte {
-	return []byte(`{"name":"toy","steps":[{"id":"a","kind":"agent","function":"f"}],"feedback":` + block + `}`)
+	return manifestOf(`{"id":"a","kind":"agent","module":"./modules/f"}`, `"feedback":`+block)
 }
 
 const goodScopes = `"scopes":{"sources":"Which sources the report uses.","style":"How the report is written."}`
 
-func TestParseTopologyReadsAWellFormedFeedbackBlock(t *testing.T) {
+func TestParseManifestReadsAWellFormedFeedbackBlock(t *testing.T) {
 	block := `{` + goodScopes + `,"artifacts":{"report.md":{"ratings":{"overall":{"scale":[1,5],"pass":4},"useful":"thumbs"}},"data.json":{"items":{"path":"advisories","key":"id","fields":{"severity":["LOW","HIGH"]}}}}}`
-	topo, err := ParseTopology(feedbackTopology(block))
+	topo, err := ParseManifest(feedbackTopology(block))
 	if err != nil {
 		t.Fatalf("refused a well-formed block: %v", err)
 	}
@@ -37,16 +37,15 @@ func TestParseTopologyReadsAWellFormedFeedbackBlock(t *testing.T) {
 }
 
 // Guard: a topology with no block starts as before.
-func TestParseTopologyAcceptsNoFeedbackBlock(t *testing.T) {
-	src := `{"name":"toy","steps":[{"id":"a","kind":"agent","function":"f"}]}`
-	if _, err := ParseTopology([]byte(src)); err != nil {
+func TestParseManifestAcceptsNoFeedbackBlock(t *testing.T) {
+	if _, err := ParseManifest(manifestOf(`{"id":"a","kind":"agent","module":"./modules/f"}`)); err != nil {
 		t.Errorf("refused a topology with no feedback block: %v", err)
 	}
 }
 
 func refuses(t *testing.T, block, part string) {
 	t.Helper()
-	topo, err := ParseTopology(feedbackTopology(block))
+	topo, err := ParseManifest(feedbackTopology(block))
 	if err == nil {
 		t.Fatalf("accepted %s", block)
 	}
@@ -58,18 +57,18 @@ func refuses(t *testing.T, block, part string) {
 	}
 }
 
-func TestParseTopologyRefusesAScopeWithNoDescription(t *testing.T) {
+func TestParseManifestRefusesAScopeWithNoDescription(t *testing.T) {
 	refuses(t, `{"scopes":{"style":"How it is written.","sources":""}}`, "sources")
 }
 
-func TestParseTopologyRefusesAPassMarkOutsideItsScale(t *testing.T) {
+func TestParseManifestRefusesAPassMarkOutsideItsScale(t *testing.T) {
 	refuses(t, `{`+goodScopes+`,"artifacts":{"report.md":{"ratings":{"overall":{"scale":[1,5],"pass":7}}}}}`, "overall")
 }
 
-func TestParseTopologyRefusesARatingThatIsNeitherAScaleNorThumbs(t *testing.T) {
+func TestParseManifestRefusesARatingThatIsNeitherAScaleNorThumbs(t *testing.T) {
 	refuses(t, `{`+goodScopes+`,"artifacts":{"report.md":{"ratings":{"quality":"stars"}}}}`, "quality")
 }
 
-func TestParseTopologyRefusesACorrectableFieldWithNoAllowedValue(t *testing.T) {
+func TestParseManifestRefusesACorrectableFieldWithNoAllowedValue(t *testing.T) {
 	refuses(t, `{`+goodScopes+`,"artifacts":{"data.json":{"items":{"path":"advisories","key":"id","fields":{"severity":[]}}}}}`, "severity")
 }

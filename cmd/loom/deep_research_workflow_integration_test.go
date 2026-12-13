@@ -296,9 +296,8 @@ func TestDeepResearchWorkflowManifestDeclaresTheFeedbackOfTheReportAndTheSlotRec
 // workflow. loom start deep-research "Why is the sky blue?", and loom start
 // workflows/deep-research with the same question, each create the run with
 // the workflow deep-research at the state scope, with no Dagger call during
-// the start: LOOM_DAGGER names a program that does not exist, and
-// LOOM_MODULES is an empty folder, so the name can only resolve to the
-// folder workflows/deep-research.
+// the start: LOOM_DAGGER names a program that does not exist. The name
+// resolves to the folder workflows/deep-research.
 func TestDeepResearchWorkflowRunStartsAtScopeWithNoDaggerCall(t *testing.T) {
 	for _, workflow := range []string{"deep-research", "workflows/deep-research"} {
 		t.Run(strings.ReplaceAll(workflow, "/", "_"), func(t *testing.T) {

@@ -13,13 +13,13 @@ import (
 
 // gateTopology puts a gate after an agent step named "scope".
 func gateTopology(gate string) []byte {
-	return []byte(`{"name":"toy","steps":[{"id":"scope","kind":"agent","function":"f"},` + gate + `]}`)
+	return manifestOf(`{"id":"scope","kind":"agent","module":"./modules/f","max_visits":3},` + gate)
 }
 
 // planGate is the gate of A13 with the given list of methods.
 func planGate(methods string) string {
-	return `{"id":"plan","kind":"gate","answers":["approve","revise"],"continue_on":"approve",` +
-		`"jumps":[{"on":"revise","to":"scope"}],"methods":` + methods + `}`
+	return `{"id":"plan","kind":"gate","answers":["approve","revise"],` +
+		`"on":{"approve":"deliver","revise":"scope"},"methods":` + methods + `}`
 }
 
 const goodGateMethods = `[{"kind":"command"},` +
@@ -51,7 +51,7 @@ func generic(t *testing.T, src string) any {
 
 func refusesTopology(t *testing.T, src []byte, part string) {
 	t.Helper()
-	topo, err := ParseTopology(src)
+	topo, err := ParseManifest(src)
 	if err == nil {
 		t.Fatalf("accepted %s", src)
 	}
@@ -63,8 +63,8 @@ func refusesTopology(t *testing.T, src []byte, part string) {
 	}
 }
 
-func TestParseTopologyReadsTheMethodsOfAGate(t *testing.T) {
-	topo, err := ParseTopology(gateTopology(planGate(goodGateMethods)))
+func TestParseManifestReadsTheMethodsOfAGate(t *testing.T) {
+	topo, err := ParseManifest(gateTopology(planGate(goodGateMethods)))
 	if err != nil {
 		t.Fatalf("refused a well-formed list: %v", err)
 	}
@@ -72,78 +72,93 @@ func TestParseTopologyReadsTheMethodsOfAGate(t *testing.T) {
 	if len(steps) != 2 {
 		t.Fatalf("read %d steps, want 2", len(steps))
 	}
-	gate, _ := steps[1].(map[string]any)
+	var gate map[string]any
+	for _, s := range steps {
+		if step, _ := s.(map[string]any); step["id"] == "plan" {
+			gate = step
+		}
+	}
 	if got, want := gate["methods"], generic(t, goodGateMethods); !reflect.DeepEqual(got, want) {
 		t.Errorf("methods of the gate read as %v, want %v", got, want)
 	}
 }
 
 // Guard: a gate with no list of methods starts as before.
-func TestParseTopologyAcceptsAGateWithNoMethods(t *testing.T) {
-	gate := `{"id":"plan","kind":"gate","answers":["approve","revise"],"continue_on":"approve","jumps":[{"on":"revise","to":"scope"}]}`
-	if _, err := ParseTopology(gateTopology(gate)); err != nil {
+func TestParseManifestAcceptsAGateWithNoMethods(t *testing.T) {
+	gate := `{"id":"plan","kind":"gate","answers":["approve","revise"],"on":{"approve":"deliver","revise":"scope"}}`
+	if _, err := ParseManifest(gateTopology(gate)); err != nil {
 		t.Errorf("refused a gate with no list of methods: %v", err)
 	}
 }
 
-func TestParseTopologyRefusesAnUnknownKindOfMethod(t *testing.T) {
+func TestParseManifestRefusesAnUnknownKindOfMethod(t *testing.T) {
 	refusesTopology(t, gateTopology(planGate(`[{"kind":"form"}]`)), "form")
 }
 
-func TestParseTopologyRefusesAnEmptyListOfMethods(t *testing.T) {
+func TestParseManifestRefusesAnEmptyListOfMethods(t *testing.T) {
 	refusesTopology(t, gateTopology(planGate(`[]`)), "plan")
 }
 
-func TestParseTopologyRefusesAPageWithNoModule(t *testing.T) {
+func TestParseManifestRefusesAPageWithNoModule(t *testing.T) {
 	methods := `[{"kind":"annotate","function":"annotate","inputs":["plan.md"],"results":{"approve":"approve","feedback":"revise"}}]`
 	refusesTopology(t, gateTopology(planGate(methods)), "module")
 }
 
-func TestParseTopologyRefusesAResultThatMapsToAnUndeclaredAnswer(t *testing.T) {
+func TestParseManifestRefusesAResultThatMapsToAnUndeclaredAnswer(t *testing.T) {
 	methods := `[{"kind":"annotate","module":"plannotator","function":"annotate","inputs":["plan.md"],"results":{"approve":"approve","feedback":"reject"}}]`
 	refusesTopology(t, gateTopology(planGate(methods)), "reject")
 }
 
-func TestParseTopologyRefusesAPageWithTwoInputs(t *testing.T) {
+// Scenario: A page with two inputs is refused: the error says that a page
+// takes one input.
+// A workflow manifest is the only form of a topology once the legacy list
+// goes, so the error of the manifest check must say what the scenario says.
+// The schema check alone reports only the field that breaks it.
+func TestParseManifestRefusesAPageWithTwoInputs(t *testing.T) {
 	methods := `[{"kind":"annotate","module":"plannotator","function":"annotate","inputs":["plan.md","notes.md"],"results":{"approve":"approve","feedback":"revise"}}]`
 	refusesTopology(t, gateTopology(planGate(methods)), "one input")
 }
 
-// Scenario: A command method that names a module is refused.
-func TestParseTopologyRefusesACommandMethodThatNamesAModule(t *testing.T) {
+// Scenario: A command method that names a module is refused: the error says
+// that the method command names no module.
+// A workflow manifest is the only form of a topology once the legacy list
+// goes, so the error of the manifest check must say what the scenario says.
+// The schema check alone reports only the field that breaks it.
+func TestParseManifestRefusesACommandMethodThatNamesAModule(t *testing.T) {
 	refusesTopology(t, gateTopology(planGate(`[{"kind":"command","module":"plannotator"}]`)), "names no module")
 }
 
-// Scenario: A page input with no name is refused.
-func TestParseTopologyRefusesAPageInputWithNoName(t *testing.T) {
+// Scenario: A page input with no name is refused: the error says that the
+// input has no name.
+// A workflow manifest is the only form of a topology once the legacy list
+// goes, so the error of the manifest check must say what the scenario says.
+// The schema check alone reports only the field that breaks it.
+func TestParseManifestRefusesAPageInputWithNoName(t *testing.T) {
 	methods := `[{"kind":"annotate","module":"plannotator","function":"annotate","inputs":[""],"results":{"approve":"approve","feedback":"revise"}}]`
 	refusesTopology(t, gateTopology(planGate(methods)), "no name")
 }
 
 // Scenario: A page result with an unknown key is refused.
-func TestParseTopologyRefusesAPageResultWithAnUnknownKey(t *testing.T) {
+func TestParseManifestRefusesAPageResultWithAnUnknownKey(t *testing.T) {
 	methods := `[{"kind":"annotate","module":"plannotator","function":"annotate","inputs":["plan.md"],"results":{"approve":"approve","feedback":"revise","later":"revise"}}]`
 	refusesTopology(t, gateTopology(planGate(methods)), "later")
 }
 
-func TestParseTopologyRefusesAListOfMethodsOnAnAgentStep(t *testing.T) {
-	src := `{"name":"toy","steps":[{"id":"gather","kind":"agent","function":"f","methods":[{"kind":"command"}]}]}`
-	refusesTopology(t, []byte(src), "gather")
+func TestParseManifestRefusesAListOfMethodsOnAnAgentStep(t *testing.T) {
+	src := manifestOf(`{"id":"gather","kind":"agent","module":"./modules/f","methods":[{"kind":"command"}]}`)
+	refusesTopology(t, src, "gather")
 }
 
-// The rules of A14 that no scenario names, for the Done when line of S1.
+// The rules of A14 that no scenario names, for the Done when line of S1. A
+// page with no function is no longer refused: a workflow manifest defaults
+// it to annotate (TestParseManifestDefaultsGateAnnotateFunction).
 
-func TestParseTopologyRefusesAPageWithNoFunction(t *testing.T) {
-	methods := `[{"kind":"annotate","module":"plannotator","inputs":["plan.md"],"results":{"approve":"approve","feedback":"revise"}}]`
-	refusesTopology(t, gateTopology(planGate(methods)), "function")
-}
-
-func TestParseTopologyRefusesAPageAtAGateWithNoResultForFeedback(t *testing.T) {
+func TestParseManifestRefusesAPageAtAGateWithNoResultForFeedback(t *testing.T) {
 	methods := `[{"kind":"annotate","module":"plannotator","function":"annotate","inputs":["plan.md"],"results":{"approve":"approve"}}]`
 	refusesTopology(t, gateTopology(planGate(methods)), "feedback")
 }
 
-func TestParseTopologyRefusesTheCommandLineListedTwice(t *testing.T) {
+func TestParseManifestRefusesTheCommandLineListedTwice(t *testing.T) {
 	refusesTopology(t, gateTopology(planGate(`[{"kind":"command"},{"kind":"command"}]`)), "command")
 }
 
@@ -151,9 +166,9 @@ func TestParseTopologyRefusesTheCommandLineListedTwice(t *testing.T) {
 
 const goodArtifactMethods = `[{"kind":"command"},{"kind":"annotate","module":"plannotator","function":"annotate"}]`
 
-func TestParseTopologyReadsTheMethodsOfAnArtifact(t *testing.T) {
+func TestParseManifestReadsTheMethodsOfAnArtifact(t *testing.T) {
 	block := `{"artifacts":{"report.md":{"ratings":{"overall":{"scale":[1,5],"pass":4},"useful":"thumbs"},"methods":` + goodArtifactMethods + `}}}`
-	topo, err := ParseTopology(feedbackTopology(block))
+	topo, err := ParseManifest(feedbackTopology(block))
 	if err != nil {
 		t.Fatalf("refused a well-formed list: %v", err)
 	}
@@ -168,12 +183,12 @@ func TestParseTopologyReadsTheMethodsOfAnArtifact(t *testing.T) {
 	}
 }
 
-func TestParseTopologyRefusesAResultOnTheMethodOfAnArtifact(t *testing.T) {
+func TestParseManifestRefusesAResultOnTheMethodOfAnArtifact(t *testing.T) {
 	block := `{"artifacts":{"report.md":{"methods":[{"kind":"annotate","module":"plannotator","function":"annotate","results":{"approve":"approve"}}]}}}`
 	refusesTopology(t, feedbackTopology(block), "report.md")
 }
 
-func TestParseTopologyRefusesAnInputOnTheMethodOfAnArtifact(t *testing.T) {
+func TestParseManifestRefusesAnInputOnTheMethodOfAnArtifact(t *testing.T) {
 	block := `{"artifacts":{"report.md":{"methods":[{"kind":"annotate","module":"plannotator","function":"annotate","inputs":["report.md"]}]}}}`
 	refusesTopology(t, feedbackTopology(block), "report.md")
 }

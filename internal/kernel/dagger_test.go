@@ -14,7 +14,8 @@ import (
 	"time"
 )
 
-// fakeModule is a directory the stand-in CLI answers from.
+// fakeModule is a directory the stand-in CLI answers from. A manifest step
+// on it calls the function run, so the stand-in answers from run.json.
 func fakeModule(t *testing.T, files map[string]string) (Dagger, string) {
 	t.Helper()
 	bin, err := filepath.Abs("testdata/fake-dagger.sh")
@@ -31,25 +32,25 @@ func fakeModule(t *testing.T, files map[string]string) (Dagger, string) {
 }
 
 func TestLaunchPassesTheBundleAsAFile(t *testing.T) {
-	d, module := fakeModule(t, map[string]string{"scope.json": `{"outcome": "done", "output": {}}`})
+	d, module := fakeModule(t, map[string]string{"run.json": `{"outcome": "done", "output": {}}`})
 	bundle := `{"run": "r-1", "padding": "` + strings.Repeat("x", 200_000) + `"}` // more than one argument can hold
 
-	out, err := d.Launch(context.Background(), module, Step{Function: "scope"}, []byte(bundle), "")
+	out, err := d.Launch(context.Background(), module, Step{ID: "scope", Kind: KindAgent, Module: module}, []byte(bundle), "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ParseEnvelope(out); err != nil {
 		t.Errorf("the output does not parse: %v", err)
 	}
-	seen, err := os.ReadFile(filepath.Join(module, "bundle-scope.json"))
+	seen, err := os.ReadFile(filepath.Join(module, "bundle-run.json"))
 	if err != nil || string(seen) != bundle {
 		t.Errorf("the function saw %d bytes (err %v), want the %d bytes of the bundle", len(seen), err, len(bundle))
 	}
 }
 
 func TestLaunchNamesSecretsByTheirEnvironmentVariable(t *testing.T) {
-	d, module := fakeModule(t, map[string]string{"research.json": `{"outcome": "limit"}`})
-	step := Step{Function: "research", Secrets: map[string]string{"search_key": "BRAVE_API_KEY"}}
+	d, module := fakeModule(t, map[string]string{"run.json": `{"outcome": "limit"}`})
+	step := Step{ID: "research", Kind: KindAgent, Module: module, Secrets: map[string]string{"search_key": "BRAVE_API_KEY"}}
 	if _, err := d.Launch(context.Background(), module, step, []byte(`{}`), ""); err != nil {
 		t.Fatal(err)
 	}
@@ -63,8 +64,8 @@ func TestLaunchNamesSecretsByTheirEnvironmentVariable(t *testing.T) {
 }
 
 func TestANonZeroExitIsAFailedLaunch(t *testing.T) {
-	d, module := fakeModule(t, nil)
-	_, err := d.Launch(context.Background(), module, Step{Function: "fail"}, []byte(`{}`), "")
+	d, module := fakeModule(t, map[string]string{"run.fail": ""})
+	_, err := d.Launch(context.Background(), module, Step{ID: "scope", Kind: KindAgent, Module: module}, []byte(`{}`), "")
 	if err == nil || !strings.Contains(err.Error(), "boom") {
 		t.Errorf("err is %v, want an error that holds the text on stderr", err)
 	}
@@ -72,12 +73,12 @@ func TestANonZeroExitIsAFailedLaunch(t *testing.T) {
 
 // A step must not outlive its launch: a timeout ends the whole process group.
 func TestATimeoutEndsTheProcessGroup(t *testing.T) {
-	d, module := fakeModule(t, nil)
+	d, module := fakeModule(t, map[string]string{"run.hang": ""})
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
 
 	start := time.Now()
-	_, err := d.Launch(ctx, module, Step{Function: "hang"}, []byte(`{}`), "")
+	_, err := d.Launch(ctx, module, Step{ID: "scope", Kind: KindAgent, Module: module}, []byte(`{}`), "")
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err is %v, want the deadline", err)
 	}
@@ -100,63 +101,6 @@ func TestATimeoutEndsTheProcessGroup(t *testing.T) {
 			t.Fatalf("the step's child process %d outlived the launch", pid)
 		}
 		time.Sleep(20 * time.Millisecond)
-	}
-}
-
-func TestWorkflowReturnsTheTopologyAndADigest(t *testing.T) {
-	d, module := fakeModule(t, map[string]string{"workflow.json": toy})
-	top, digest, err := d.Workflow(context.Background(), module)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if top.Name != "toy" || len(top.Steps) != 3 || len(digest) != 64 {
-		t.Errorf("got %q with %d steps and digest %q", top.Name, len(top.Steps), digest)
-	}
-}
-
-func TestTheDigestCoversEveryModuleInTheModulesDirectory(t *testing.T) {
-	modules, outside := t.TempDir(), t.TempDir()
-	write := func(name, content string) {
-		t.Helper()
-		path := filepath.Join(modules, name)
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	research := filepath.Join(modules, "research")
-	digest := func(d Dagger) string {
-		t.Helper()
-		digest, err := DirDigest(d.digestDir(research))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return digest
-	}
-	write("research/prompts.py", "a")
-	write("tools/prompt.py", "a")
-
-	// Without Modules the digest is the workflow module's own.
-	alone := digest(Dagger{})
-	// With it, a change in a module that the workflow uses shows.
-	all := digest(Dagger{Modules: modules})
-	write("tools/prompt.py", "b")
-	if digest(Dagger{}) != alone {
-		t.Errorf("another module changed the digest of a module that stands alone")
-	}
-	if digest(Dagger{Modules: modules}) == all || all == alone {
-		t.Errorf("a change in another module did not change the digest")
-	}
-
-	// A workflow module outside Modules, and Modules itself, keep their own.
-	d := Dagger{Modules: modules}
-	if got := d.digestDir(outside); got != outside {
-		t.Errorf("a module outside Modules is digested as %s", got)
-	}
-	if got := d.digestDir(modules); got != modules {
-		t.Errorf("Modules itself is digested as %s", got)
 	}
 }
 
@@ -200,13 +144,13 @@ func TestALaunchSendsItsModelCallsToTheProxyOnly(t *testing.T) {
 	t.Setenv("ANTHROPIC_BASE_URL", "http://elsewhere.example")
 	t.Setenv("OPENAI_API_KEY", "another-provider")
 	t.Setenv("GEMINI_MODEL", "another-model")
-	runner, module := fakeModule(t, map[string]string{"scope.json": `{"outcome": "done", "output": {}}`})
+	runner, module := fakeModule(t, map[string]string{"run.json": `{"outcome": "done", "output": {}}`})
 	runner.Proxy = startProxy(t, "http://127.0.0.1:1")
 
-	if _, err := runner.Launch(context.Background(), module, Step{Function: "scope"}, []byte(`{}`), ""); err != nil {
+	if _, err := runner.Launch(context.Background(), module, Step{ID: "scope", Kind: KindAgent, Module: module}, []byte(`{}`), ""); err != nil {
 		t.Fatal(err)
 	}
-	env, err := os.ReadFile(filepath.Join(module, "env-scope.txt"))
+	env, err := os.ReadFile(filepath.Join(module, "env-run.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +162,7 @@ func TestALaunchSendsItsModelCallsToTheProxyOnly(t *testing.T) {
 
 	// Dagger reads a .env in its working directory, which would go past the
 	// proxy. So the launch does not run where the kernel runs.
-	cwd, err := os.ReadFile(filepath.Join(module, "cwd-scope.txt"))
+	cwd, err := os.ReadFile(filepath.Join(module, "cwd-run.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,30 +176,25 @@ func TestWithoutAProxyALaunchGetsNoModelKey(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "the-key")
 	t.Setenv("ANTHROPIC_AUTH_TOKEN", "a-token")
 	t.Setenv("OPENROUTER_API_KEY", "another-provider")
-	runner, module := fakeModule(t, map[string]string{"workflow.json": `{"name": "w", "steps": [{"id": "a", "kind": "agent", "function": "a"}]}`, "a.json": `{}`})
+	runner, module := fakeModule(t, map[string]string{"run.json": `{}`})
 
-	if _, _, err := runner.Workflow(context.Background(), module); err != nil {
-		t.Fatal(err)
-	}
-	runner.Launch(context.Background(), module, Step{Function: "a"}, []byte(`{}`), "") //nolint:errcheck // only its environment matters
-	for _, name := range []string{"env-workflow.txt", "env-a.txt"} {
-		if env, err := os.ReadFile(filepath.Join(module, name)); err != nil || strings.TrimSpace(string(env)) != "" {
-			t.Fatalf("%s: a call without the proxy got model settings %q (error %v)", name, env, err)
-		}
+	runner.Launch(context.Background(), module, Step{ID: "a", Kind: KindAgent, Module: module}, []byte(`{}`), "") //nolint:errcheck // only its environment matters
+	if env, err := os.ReadFile(filepath.Join(module, "env-run.txt")); err != nil || strings.TrimSpace(string(env)) != "" {
+		t.Fatalf("a call without the proxy got model settings %q (error %v)", env, err)
 	}
 }
 
-func TestWorkflowSettlesEachStepsBuiltinTools(t *testing.T) {
-	topology := `{"name": "w", "steps": [
-		{"id": "default", "kind": "agent", "function": "f"},
-		{"id": "none", "kind": "agent", "function": "f", "builtin_tools": []},
-		{"id": "own", "kind": "agent", "function": "f", "builtin_tools": ["ReadTrace"]},
-		{"id": "gate", "kind": "gate", "answers": ["ok"], "continue_on": "ok"}]}`
-	runner, module := fakeModule(t, map[string]string{"workflow.json": topology})
-	runner.BuiltinTools = []string{"ReadLogs"}
-
-	top, _, err := runner.Workflow(context.Background(), module)
-	if err != nil {
+// The default list of tools is settled when a run starts, and the settled
+// list is what the run stores.
+func TestSettleBuiltinToolsSettlesEachStepsBuiltinTools(t *testing.T) {
+	manifest := `{"schema": "loom.workflow/v1", "name": "w", "entry": "default", "steps": {
+		"default": {"kind": "agent", "module": "./modules/f", "on": {"done": "none"}},
+		"none": {"kind": "agent", "module": "./modules/f", "builtin_tools": [], "on": {"done": "own"}},
+		"own": {"kind": "agent", "module": "./modules/f", "builtin_tools": ["ReadTrace"], "on": {"done": "gate"}},
+		"gate": {"kind": "gate", "answers": ["ok"], "on": {"ok": "deliver"}}}}`
+	top := topology(t, manifest)
+	runner := Dagger{BuiltinTools: []string{"ReadLogs"}}
+	if err := runner.SettleBuiltinTools(&top); err != nil {
 		t.Fatal(err)
 	}
 	want := map[string][]string{"default": {"ReadLogs"}, "none": {}, "own": {"ReadTrace"}, "gate": nil}
@@ -270,8 +209,8 @@ func TestWorkflowSettlesEachStepsBuiltinTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := ParseTopology(stored)
-	if err != nil {
+	var again Topology
+	if err := json.Unmarshal(stored, &again); err != nil {
 		t.Fatal(err)
 	}
 	for _, s := range again.Steps {
@@ -280,9 +219,9 @@ func TestWorkflowSettlesEachStepsBuiltinTools(t *testing.T) {
 		}
 	}
 
-	bad := strings.Replace(topology, "ReadTrace", "readTrace", 1)
-	runner, module = fakeModule(t, map[string]string{"workflow.json": bad})
-	if _, _, err := runner.Workflow(context.Background(), module); err == nil || !strings.Contains(err.Error(), "readTrace") {
+	bad := topology(t, manifest)
+	bad.Steps[slices.IndexFunc(bad.Steps, func(s Step) bool { return s.ID == "own" })].BuiltinTools = []string{"readTrace"}
+	if err := runner.SettleBuiltinTools(&bad); err == nil || !strings.Contains(err.Error(), "readTrace") {
 		t.Fatalf("a name that is not a tool of Dagger's own gave the error %v", err)
 	}
 }

@@ -1,15 +1,16 @@
 package main
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
 const noFeedbackTopology = `{
+  "schema": "loom.workflow/v1",
   "name": "plain",
-  "steps": [{"id": "write", "kind": "agent", "function": "write"}]
+  "entry": "write",
+  "steps": {"write": {"kind": "agent", "module": "./modules/write", "on": {"done": "deliver"}}}
 }`
 
 var fieldScopes = [][2]string{
@@ -70,29 +71,16 @@ func checkFieldsOutput(t *testing.T, what, got string) {
 	}
 }
 
-// fieldsEnv sets up a fake-dagger module "stub" that returns topology.
-func fieldsEnv(t *testing.T, topology string) {
+// fieldsEnv sets up the workflow folder stub, with the manifest given, for
+// the stand-in for dagger.
+func fieldsEnv(t *testing.T, manifest string) {
 	t.Helper()
-	bin, err := filepath.Abs("../../internal/kernel/testdata/fake-dagger.sh")
-	if err != nil {
-		t.Fatal(err)
-	}
-	modules := t.TempDir()
-	module := filepath.Join(modules, "stub")
-	if err := os.Mkdir(module, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(module, "workflow.json"), []byte(topology), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("LOOM_HOME", t.TempDir())
-	t.Setenv("LOOM_MODULES", modules)
-	t.Setenv("LOOM_DAGGER", bin)
-	t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
+	root := fakeWorkflowsEnv(t)
+	writeFakeWorkflow(t, filepath.Join(root, "stub"), manifest, fakeModules{"write": {}})
 }
 
-// No real workflow module lacks a feedback block after S6, so this scenario
-// runs on a fake-dagger toy topology. See the report for the open conflict.
+// No real workflow folder lacks a feedback block, so this scenario runs on a
+// workflow folder of the test.
 func TestFeedbackFieldsOfARunWithNoBlockSaySo(t *testing.T) {
 	fieldsEnv(t, noFeedbackTopology)
 	id := strings.TrimSpace(loom(t, "start", "stub", "why is the sky blue?"))

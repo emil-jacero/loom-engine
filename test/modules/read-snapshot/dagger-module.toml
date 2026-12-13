@@ -1,0 +1,5 @@
+name = "read-snapshot"
+
+[entrypoint]
+kind = "dang"
+source = "./sdk/entrypoint"

@@ -5,7 +5,6 @@ package main
 import (
 	"context"
 	"net/http"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -20,48 +19,30 @@ var pageAddress = regexp.MustCompile(`page: http://(127\.0\.0\.1:\d+)`)
 // Done when: the integration test gets the stand-in page's result through
 // Dagger.
 //
-// The toy workflow module lies outside the modules folder and answers from
-// files, through the stand-in for dagger. Its gate names the stand-in page
-// function of the real stub module, which the stand-in hands to the real
-// dagger on a local engine, with the kernel's own arguments. The test asks
-// the stand-in page to send a canned result with POST /send (assumption of
-// this test, for A24). The page adds its token and posts the result to the
+// The workflow folder of the test answers its steps from files, through the
+// stand-in for dagger. Its gate names the test module test/modules/stub-page
+// as its annotate method, with no function, so the page is the function
+// annotate of that module. The stand-in hands the page to the real dagger
+// on a local engine, with the kernel's own arguments. The test asks the
+// stand-in page to send a canned result with POST /send (assumption of this
+// test, for A24). The page adds its token and posts the result to the
 // kernel's listener. No step calls a model.
 func TestOpenAPageFunctionOfAModuleReturnsItsResult(t *testing.T) {
-	bin, err := os.Executable()
+	root := pageWorkflowsEnv(t)
+	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
+	stubPage, err := filepath.Abs("../../test/modules/stub-page")
 	if err != nil {
 		t.Fatal(err)
 	}
-	script, err := filepath.Abs("../../internal/kernel/testdata/fake-dagger.sh")
-	if err != nil {
-		t.Fatal(err)
-	}
-	modules, err := filepath.Abs("../../modules")
-	if err != nil {
-		t.Fatal(err)
-	}
-	toy := filepath.Join(t.TempDir(), "toy")
-	if err := os.Mkdir(toy, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	page := `{"kind": "annotate", "module": "` + stubPage + `", "inputs": ["report.md"],
+		"results": {"approve": "approve", "feedback": "revise"}}`
+	toy := filepath.Join(root, "toy")
 	write := `{"outcome": "done", "output": {"title": "T"}, "artifacts": [
 		{"name": "report.md", "why": "The stand-in returns it.", "media_type": "text/markdown", "content": ` + jsonString(reportText) + `}]}`
-	files := map[string]string{
-		"workflow.json": pageTopology(commandMethod + ", " + pageMethodFor("stub", "report.md")),
-		"write.json":    write,
-		"publish.json":  `{"outcome": "done", "output": {"title": "T"}}`,
-	}
-	for name, content := range files {
-		if err := os.WriteFile(filepath.Join(toy, name), []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	t.Setenv("LOOM_HOME", t.TempDir())
-	t.Setenv("LOOM_MODULES", modules)
-	t.Setenv("LOOM_DAGGER", bin)
-	t.Setenv(fakeScriptEnv, script)
-	t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
-	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
+	writeFakeWorkflow(t, toy, pageTopology(commandMethod+", "+page), fakeModules{
+		"write":   {"run.json": write},
+		"publish": {"run.json": `{"outcome": "done", "output": {"title": "T"}}`},
+	})
 
 	id := strings.TrimSpace(loom(t, "start", toy, "why is the sky blue?"))
 	loom(t, "serve", "--drain")

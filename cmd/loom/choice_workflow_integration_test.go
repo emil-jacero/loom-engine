@@ -35,18 +35,16 @@ func choiceRepoRoot(t *testing.T) string {
 	return root
 }
 
-// choiceWorkflowEnv points loom at the workflow folders of the repo, and
-// LOOM_MODULES at an empty folder, so that the name choice can only resolve
-// to workflows/choice and never to a legacy module. The current folder is
-// the root of the repo, so that the path workflows/choice resolves as a
-// person at the root types it.
+// choiceWorkflowEnv points loom at the workflow folders of the repo, so that
+// the name choice resolves to workflows/choice. The current folder is the
+// root of the repo, so that the path workflows/choice resolves as a person
+// at the root types it.
 func choiceWorkflowEnv(t *testing.T) {
 	t.Helper()
 	root := choiceRepoRoot(t)
 	t.Chdir(root)
 	t.Setenv("LOOM_HOME", t.TempDir())
 	t.Setenv("LOOM_WORKFLOWS", filepath.Join(root, "workflows"))
-	t.Setenv("LOOM_MODULES", t.TempDir())
 	t.Setenv("LOOM_DAGGER", "dagger")
 	t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")

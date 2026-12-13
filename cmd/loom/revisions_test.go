@@ -12,13 +12,14 @@ import (
 // revisionsTopology has a step that writes plan.md, a gate that can send the
 // run back to it, and a step that writes a report and two sources.
 const revisionsTopology = `{
+  "schema": "loom.workflow/v1",
   "name": "revisions",
-  "steps": [
-    {"id": "scope", "kind": "agent", "function": "scope", "max_visits": 3},
-    {"id": "plan", "kind": "gate", "answers": ["approve", "revise"], "continue_on": "approve",
-     "jumps": [{"on": "revise", "to": "scope"}]},
-    {"id": "write", "kind": "agent", "function": "write"}
-  ]
+  "entry": "scope",
+  "steps": {
+    "scope": {"kind": "agent", "module": "./modules/scope", "max_visits": 3, "on": {"done": "plan"}},
+    "plan": {"kind": "gate", "answers": ["approve", "revise"], "on": {"approve": "write", "revise": "scope"}},
+    "write": {"kind": "agent", "module": "./modules/write", "on": {"done": "deliver"}}
+  }
 }`
 
 const (
@@ -28,43 +29,50 @@ const (
 	secondWhy  = "The plan was revised after the answer revise at the gate: narrower."
 )
 
-// revisionsEnv sets up a module that answers from files, with the stand-in
-// for dagger, a real SQLite file and a real artifact folder under LOOM_HOME.
-// Each file is named FUNCTION.json, or FUNCTION.N.json for the Nth call of
-// FUNCTION only. It returns the folder of the artifacts.
+// revisionsEnv sets up a workflow folder whose modules answer from files,
+// with the stand-in for dagger, a real SQLite file and a real artifact
+// folder under LOOM_HOME. Each file is named MODULE.json, or MODULE.N.json
+// for the Nth call of the step module MODULE only. It returns the folder of
+// the artifacts.
 func revisionsEnv(t *testing.T, files map[string]string) string {
 	t.Helper()
 	_, artifacts := moduleEnv(t, revisionsTopology, files)
 	return artifacts
 }
 
-// moduleEnv sets up the module stub with this topology and these files, as
-// revisionsEnv does. It returns the folder of the module, where the stand-in
-// keeps the bundle of each function as bundle-FUNCTION.json, and the folder
-// of the artifacts.
-func moduleEnv(t *testing.T, topology string, files map[string]string) (module, artifacts string) {
+// moduleEnv sets up the workflow folder stub with this manifest and these
+// files, as revisionsEnv does: MODULE.json is the run.json of the step
+// module MODULE, and MODULE.N.json its run.N.json. Each step module that
+// the manifest names gets a folder, also one with no file. It returns the
+// workflow folder, where keptBundle reads the bundle that the stand-in kept
+// for each step module, and the folder of the artifacts.
+func moduleEnv(t *testing.T, manifest string, files map[string]string) (workflow, artifacts string) {
 	t.Helper()
-	bin, err := filepath.Abs("../../internal/kernel/testdata/fake-dagger.sh")
-	if err != nil {
-		t.Fatal(err)
+	root := fakeWorkflowsEnv(t)
+	workflow = filepath.Join(root, "stub")
+	modules := fakeModules{}
+	var m struct {
+		Steps map[string]struct {
+			Module string `json:"module"`
+		} `json:"steps"`
 	}
-	modules := t.TempDir()
-	module = filepath.Join(modules, "stub")
-	if err := os.Mkdir(module, 0o755); err != nil {
-		t.Fatal(err)
+	if err := json.Unmarshal([]byte(manifest), &m); err != nil {
+		t.Fatalf("the manifest of the test is no JSON: %v", err)
 	}
-	files["workflow.json"] = topology
-	for name, content := range files {
-		if err := os.WriteFile(filepath.Join(module, name), []byte(content), 0o644); err != nil {
-			t.Fatal(err)
+	for _, s := range m.Steps {
+		if s.Module != "" {
+			modules[filepath.Base(s.Module)] = map[string]string{}
 		}
 	}
-	home := t.TempDir()
-	t.Setenv("LOOM_HOME", home)
-	t.Setenv("LOOM_MODULES", modules)
-	t.Setenv("LOOM_DAGGER", bin)
-	t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
-	return module, filepath.Join(home, "artifacts")
+	for name, content := range files {
+		module, rest, _ := strings.Cut(name, ".")
+		if modules[module] == nil {
+			modules[module] = map[string]string{}
+		}
+		modules[module]["run."+rest] = content
+	}
+	writeFakeWorkflow(t, workflow, manifest, modules)
+	return workflow, filepath.Join(os.Getenv("LOOM_HOME"), "artifacts")
 }
 
 // art is one artifact of an envelope. With noWhy, the envelope holds no

@@ -268,33 +268,3 @@ func TestDaggerOpenPageNeverPassesAllowLLM(t *testing.T) {
 		}
 	})
 }
-
-// Guard — Requirement: For a legacy run loaded via workflow(), the runner SHALL
-// continue invoking step.Function on run.Module without --allow-llm.
-func TestDaggerLaunchLegacyStepInvokesStepFunctionOnRunModule(t *testing.T) {
-	runModule := t.TempDir()
-	bundle := []byte(`{"run":"r-legacy"}`)
-	step := Step{ID: "scope", Kind: KindAgent, Function: "scope_step"}
-
-	d, argsFile, bundleFile := recordingDagger(t, `{"outcome": "done", "output": {}}`)
-	out, err := d.Launch(context.Background(), runModule, step, bundle, "")
-	if err != nil {
-		t.Fatalf("Launch(legacy step) failed: %v", err)
-	}
-	if _, err := ParseEnvelope(out); err != nil {
-		t.Fatalf("output did not parse as envelope: %v", err)
-	}
-
-	argv := readRecordedArgs(t, argsFile)
-	if hasAllowLLMFlag(argv) {
-		t.Errorf("legacy step passed --allow-llm: %q", argv)
-	}
-	wantPrefix := []string{"api", "call", "--silent", "-m", runModule, "scope-step", "--bundle"}
-	if len(argv) != len(wantPrefix)+1 || !slices.Equal(argv[:len(wantPrefix)], wantPrefix) {
-		t.Errorf("argv = %q, want %q followed by bundle path", argv, wantPrefix)
-	}
-	seenBundle, err := os.ReadFile(bundleFile)
-	if err != nil || string(seenBundle) != string(bundle) {
-		t.Errorf("bundle seen = %q (err %v), want %q", seenBundle, err, bundle)
-	}
-}

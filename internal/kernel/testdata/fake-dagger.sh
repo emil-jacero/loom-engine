@@ -6,6 +6,9 @@
 # of FUNCTION, counted from 1, so a step can return another envelope when it
 # runs again.
 #
+# The function fail, or a file FUNCTION.fail, makes the call fail with "boom"
+# on stderr. The function hang, or a file FUNCTION.hang, makes it hang.
+#
 # It keeps what the last call of FUNCTION was handed, in MODULE:
 #   bundle-FUNCTION.json     the file after --bundle;
 #   folder-FUNCTION/ARGUMENT a copy of each folder that the call was handed.
@@ -51,7 +54,17 @@ if [ -n "$bundle" ]; then
 	cp "$bundle" "$module/bundle-$function.json"
 fi
 
-case "$function" in
+# A file FUNCTION.fail or FUNCTION.hang in MODULE makes the call fail or
+# hang as the function fail or hang does. A manifest step always calls run,
+# so a test of a manifest step asks for a failure this way.
+mode=$function
+if [ -f "$module/$function.fail" ]; then
+	mode=fail
+elif [ -f "$module/$function.hang" ]; then
+	mode=hang
+fi
+
+case "$mode" in
 fail)
 	echo "boom" >&2
 	exit 3

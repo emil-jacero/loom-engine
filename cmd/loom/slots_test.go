@@ -14,14 +14,16 @@ import (
 // run, with a gate before the last one, so a run can wait while a person
 // adds a revision.
 const slotsTopology = `{
+  "schema": "loom.workflow/v1",
   "name": "bound",
+  "entry": "scope",
   "slots": {"recall": {"description": "The lessons from feedback on earlier runs."}},
-  "steps": [
-    {"id": "scope", "kind": "agent", "function": "scope"},
-    {"id": "research", "kind": "agent", "function": "research"},
-    {"id": "plan", "kind": "gate", "answers": ["approve"], "continue_on": "approve"},
-    {"id": "write", "kind": "agent", "function": "write"}
-  ]
+  "steps": {
+    "scope": {"kind": "agent", "module": "./modules/scope", "on": {"done": "research"}},
+    "research": {"kind": "agent", "module": "./modules/research", "on": {"done": "plan"}},
+    "plan": {"kind": "gate", "answers": ["approve"], "on": {"approve": "write"}},
+    "write": {"kind": "agent", "module": "./modules/write", "on": {"done": "deliver"}}
+  }
 }`
 
 // The texts of the revisions of the project artifact team-lessons. Revision
@@ -61,8 +63,8 @@ func secondTeamLessons(t *testing.T) string {
 // done is an envelope of the stand-in with no artifact.
 const done = `{"outcome": "done", "output": {"angles": []}, "artifacts": []}`
 
-// slotsEnv sets up the module of slotsTopology, where every step returns
-// done, and returns the folder of the module.
+// slotsEnv sets up the workflow folder of slotsTopology, where every step
+// returns done, and returns the workflow folder.
 func slotsEnv(t *testing.T) string {
 	t.Helper()
 	module, _ := moduleEnv(t, slotsTopology, map[string]string{"scope.json": done, "research.json": done, "write.json": done})
@@ -85,13 +87,13 @@ func teamLessons(t *testing.T) {
 	listOf(t, "team-lessons", 2)
 }
 
-// keptBundle reads the bundle that the stand-in kept for the last call of a
-// function.
-func keptBundle(t *testing.T, module, function string) map[string]any {
+// keptBundle reads the bundle that the stand-in kept for the last call of
+// the step module of a workflow folder.
+func keptBundle(t *testing.T, workflow, module string) map[string]any {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(module, "bundle-"+function+".json"))
+	b, err := os.ReadFile(filepath.Join(workflow, "modules", module, "bundle-run.json"))
 	if err != nil {
-		t.Fatalf("the stand-in kept no bundle of %s: %v", function, err)
+		t.Fatalf("the stand-in kept no bundle of %s: %v", module, err)
 	}
 	var bundle map[string]any
 	if err := json.Unmarshal(b, &bundle); err != nil {

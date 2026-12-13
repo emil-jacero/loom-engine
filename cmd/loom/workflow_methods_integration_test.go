@@ -7,17 +7,17 @@ import (
 	"testing"
 )
 
-// These tests run the real workflow modules on a local Dagger engine. The
+// These tests run the real workflow folders on a local Dagger engine. The
 // stub calls no model, so a run of it may be served up to its plan gate. A
 // run of the deep-research workflow is only started, as in
 // feedback_fields_integration_test.go: its first step calls a model.
 
-// stubRunAtPlanGate starts a run of the real stub module and serves it until
-// it waits at the gate plan. It returns the output of loom status.
+// stubRunAtPlanGate starts a run of the workflow folder workflows/stub and
+// serves it until it waits at the gate plan. It returns the output of loom
+// status.
 func stubRunAtPlanGate(t *testing.T) string {
 	t.Helper()
-	realModulesEnv(t)
-	t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
+	workflowFoldersEnv(t)
 	id := strings.TrimSpace(loom(t, "start", "stub", "why is the sky blue?"))
 	loom(t, "serve", "--drain")
 	got := loom(t, "status", id)
@@ -85,7 +85,7 @@ func TestWorkflowStubRunListsItsPlan(t *testing.T) {
 
 // Scenario: A run of the stub workflow shows the methods of its report.
 func TestWorkflowStubReportShowsItsMethods(t *testing.T) {
-	realModulesEnv(t)
+	workflowFoldersEnv(t)
 	checkReportMethods(t, "stub")
 }
 
@@ -93,8 +93,7 @@ func TestWorkflowStubReportShowsItsMethods(t *testing.T) {
 // report.
 //
 // The workflow is the folder workflows/deep-research (change
-// migrate-workflows-to-manifests, slice S4). LOOM_MODULES is an empty
-// folder, so the name deep-research can only resolve to that folder.
+// migrate-workflows-to-manifests, slice S4).
 func TestWorkflowResearchReportShowsItsMethods(t *testing.T) {
 	workflowFoldersEnv(t)
 	checkReportMethods(t, "deep-research")

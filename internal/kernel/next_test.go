@@ -15,16 +15,16 @@ func TestNext(t *testing.T) {
 		wantState  string
 		wantStatus Status
 	}{
-		{"a run starts at the first step", "", nil, "", "scope", Ready},
-		{"done goes to the next step", "research", nil, "done", "write", Ready},
+		{"a run starts at entry", "", nil, "", "scope", Ready},
+		{"done follows its on edge", "research", nil, "done", "write", Ready},
 		{"done before a gate waits", "scope", nil, "done", "plan", Waiting},
-		{"done at the last step delivers", "write", nil, "done", "write", Delivered},
-		{"the continue answer goes on", "plan", nil, "approve", "research", Ready},
-		{"another answer follows its jump", "plan", map[string]int{"scope": 1}, "revise", "scope", Ready},
+		{"done mapped to deliver delivers", "write", nil, "done", "write", Delivered},
+		{"an answer follows its on edge", "plan", nil, "approve", "research", Ready},
+		{"another answer follows its own edge", "plan", map[string]int{"scope": 1}, "revise", "scope", Ready},
 		{"the third visit is still allowed", "plan", map[string]int{"scope": 2}, "revise", "scope", Ready},
 		{"a visit past max_visits gives limit, which abandons", "plan", map[string]int{"scope": 3}, "revise", "scope", Abandoned},
-		{"limit with no jump abandons", "research", nil, "limit", "research", Abandoned},
-		{"invalid with no jump abandons", "scope", nil, "invalid", "scope", Abandoned},
+		{"limit with no edge abandons", "research", nil, "limit", "research", Abandoned},
+		{"invalid with no edge abandons", "scope", nil, "invalid", "scope", Abandoned},
 		{"an answer the gate does not have abandons", "plan", nil, "maybe", "plan", Abandoned},
 		{"an unknown state abandons", "nowhere", nil, "done", "nowhere", Abandoned},
 	}
@@ -53,12 +53,12 @@ func TestNextCountsVisits(t *testing.T) {
 	}
 }
 
-func TestNextFollowsAJumpOutOfALimit(t *testing.T) {
-	top := topology(t, `{"name": "loop", "steps": [
-		{"id": "try", "kind": "agent", "function": "try", "max_visits": 1,
-		 "jumps": [{"on": "invalid", "to": "try"}, {"on": "limit", "to": "give-up"}]},
-		{"id": "give-up", "kind": "agent", "function": "report"}
-	]}`)
+func TestNextFollowsALimitEdgeOutOfALimit(t *testing.T) {
+	top := topology(t, `{"schema": "loom.workflow/v1", "name": "loop", "entry": "try", "steps": {
+		"try": {"kind": "agent", "module": "./modules/try", "max_visits": 1,
+		 "on": {"invalid": "try", "limit": "give-up"}},
+		"give-up": {"kind": "agent", "module": "./modules/report", "on": {"done": "deliver"}}
+	}}`)
 	state, status, _ := Next(top, "try", map[string]int{"try": 1}, "invalid")
 	if state != "give-up" || status != Ready {
 		t.Errorf("got %s at %s, want ready at give-up", status, state)

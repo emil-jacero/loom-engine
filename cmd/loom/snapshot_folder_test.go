@@ -19,25 +19,27 @@ import (
 
 // The tests of the snapshot folder: what the function of a step is handed
 // beside the bundle (assumptions A7 and A8). They use the environment of the
-// snapshot tests. The stand-in for dagger keeps a copy of each folder that a
-// call is handed, as <module>/folder-<function>/<argument>, and a call that
-// is handed no folder leaves no folder-<function> (assumption A12).
+// snapshot tests. Each step calls the function run of its own step module.
+// The stand-in for dagger keeps a copy of each folder that a call is handed,
+// as <step module>/folder-run/<argument>, and a call that is handed no
+// folder leaves no folder-run (assumption A12).
 
-// relearnModule holds the workflow recall-again. It reads a snapshot as the
-// workflow recall does, and the answer revise at its gate sends the run back
-// to the step distill, so one run launches that step twice.
+// relearnModule is the workflow folder of recall-again. It reads a snapshot
+// as the workflow recall does, and the answer revise at its gate sends the
+// run back to the step distill, so one run launches that step twice.
 const relearnModule = "relearn"
 
 const relearnTopology = `{
+  "schema": "loom.workflow/v1",
   "name": "recall-again",
+  "entry": "distill",
   "snapshot": {"description": "The feedback on the runs of one workflow."},
   "slots": {"lessons": {"description": "The lessons that a run reads."}},
-  "steps": [
-    {"id": "distill", "kind": "agent", "function": "distill", "snapshot": "records"},
-    {"id": "check", "kind": "gate", "answers": ["approve", "revise"], "continue_on": "approve",
-     "jumps": [{"on": "revise", "to": "distill"}]},
-    {"id": "publish", "kind": "agent", "function": "publish"}
-  ]
+  "steps": {
+    "distill": {"kind": "agent", "module": "./modules/distill", "snapshot": "records", "max_visits": 3, "on": {"done": "check"}},
+    "check": {"kind": "gate", "answers": ["approve", "revise"], "on": {"approve": "publish", "revise": "distill"}},
+    "publish": {"kind": "agent", "module": "./modules/publish", "on": {"done": "deliver"}}
+  }
 }`
 
 // conversationReply is what the model said in the conversation of the
@@ -61,21 +63,23 @@ func conversationEnvelope() string {
 // points at is left out".
 const sourcePage = "<html><body>Rayleigh scattering, in one page.</body></html>\n"
 
-// setFile writes one file of a stand-in module: its topology, or what a
-// function returns from then on.
-func (w snapshotWorld) setFile(t *testing.T, module, name, content string) {
+// setFile writes one file of a stand-in workflow folder: its manifest, as
+// workflow.json, or what a step module returns from then on, as MODULE.json
+// for every call of the step module MODULE, or MODULE.N.json for its Nth
+// call.
+func (w snapshotWorld) setFile(t *testing.T, workflow, name, content string) {
 	t.Helper()
-	dir := filepath.Join(w.modules, module)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
+	dir := filepath.Join(w.workflows, workflow)
+	if name == "workflow.json" {
+		writeTestFile(t, filepath.Join(dir, name), content)
+		return
 	}
-	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	module, rest, _ := strings.Cut(name, ".")
+	writeFakeModule(t, filepath.Join(dir, "modules", module), map[string]string{"run." + rest: content})
 }
 
-// addRelearn adds the module of relearnTopology, where every step returns
-// done.
+// addRelearn adds the workflow folder of relearnTopology, where every step
+// returns done.
 func (w snapshotWorld) addRelearn(t *testing.T) {
 	t.Helper()
 	for name, content := range map[string]string{"workflow.json": relearnTopology, "distill.json": done, "publish.json": done} {
@@ -83,29 +87,30 @@ func (w snapshotWorld) addRelearn(t *testing.T) {
 	}
 }
 
-// calls returns the calls of a function of a module that the stand-in
-// logged, oldest first: each is the function and then its arguments.
-func (w snapshotWorld) calls(t *testing.T, module, function string) [][]string {
+// calls returns the calls of the step module of a workflow folder that the
+// stand-in logged, oldest first: each is the function run and then its
+// arguments.
+func (w snapshotWorld) calls(t *testing.T, workflow, module string) [][]string {
 	t.Helper()
-	log, err := os.ReadFile(filepath.Join(w.modules, module, "calls.log"))
+	log, err := os.ReadFile(filepath.Join(moduleOf(w.workflows, workflow, module), "calls.log"))
 	if err != nil {
 		t.Fatalf("the stand-in logged no call of the module %s: %v", module, err)
 	}
 	var calls [][]string
 	for line := range strings.SplitSeq(string(log), "\n") {
-		if f := strings.Fields(line); len(f) > 0 && f[0] == function {
+		if f := strings.Fields(line); len(f) > 0 && f[0] == "run" {
 			calls = append(calls, f)
 		}
 	}
 	return calls
 }
 
-// handedFolders returns the arguments under which the last call of a
-// function was handed a folder, by name sorted. It is empty for a call that
-// was handed no folder.
-func (w snapshotWorld) handedFolders(t *testing.T, module, function string) []string {
+// handedFolders returns the arguments under which the last call of the step
+// module of a workflow folder was handed a folder, by name sorted. It is
+// empty for a call that was handed no folder.
+func (w snapshotWorld) handedFolders(t *testing.T, workflow, module string) []string {
 	t.Helper()
-	entries, err := os.ReadDir(filepath.Join(w.modules, module, "folder-"+function))
+	entries, err := os.ReadDir(filepath.Join(moduleOf(w.workflows, workflow, module), "folder-run"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -129,12 +134,12 @@ type handedFolder map[string]string
 // no file. A link in the folder is an error: the function of a step runs in
 // a container, which gets the folder and not what a link points at
 // (assumption A8: the kernel copies each file).
-func (w snapshotWorld) folderOf(t *testing.T, module, function, argument string) handedFolder {
+func (w snapshotWorld) folderOf(t *testing.T, workflow, function, argument string) handedFolder {
 	t.Helper()
-	if got := w.handedFolders(t, module, function); !slices.Equal(got, []string{argument}) {
+	if got := w.handedFolders(t, workflow, function); !slices.Equal(got, []string{argument}) {
 		t.Fatalf("the last call of %s was handed a folder under the arguments %q, want one folder, under %s", function, got, argument)
 	}
-	root := filepath.Join(w.modules, module, "folder-"+function, argument)
+	root := filepath.Join(moduleOf(w.workflows, workflow, function), "folder-run", argument)
 	folder := handedFolder{}
 	err := filepath.WalkDir(root, func(path string, e fs.DirEntry, err error) error {
 		if err != nil || e.IsDir() {
@@ -397,7 +402,7 @@ func TestSnapshotFolderStepWithNoArgumentGetsTheBundleOnly(t *testing.T) {
 	w.frozen(t, id)
 	deliver(t, id)
 
-	bundle := keptBundle(t, filepath.Join(w.modules, learnModule), "publish")
+	bundle := keptBundle(t, filepath.Join(w.workflows, learnModule), "publish")
 	if bundle["run"] != id || bundle["step"] != "publish" {
 		t.Errorf("the bundle of publish names the run %#v and the step %#v, want %s and publish", bundle["run"], bundle["step"], id)
 	}
@@ -409,7 +414,7 @@ func TestSnapshotFolderStepWithNoArgumentGetsTheBundleOnly(t *testing.T) {
 		t.Fatalf("the stand-in logged %d calls of publish, want 1: %q", len(calls), calls)
 	}
 	if call := calls[0]; len(call) != 3 || call[1] != "--bundle" {
-		t.Errorf("the call of publish is %q, want the function, --bundle and the file of the bundle, and nothing else", call)
+		t.Errorf("the call of publish is %q, want the function run, --bundle and the file of the bundle, and nothing else", call)
 	}
 }
 
