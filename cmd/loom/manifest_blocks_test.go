@@ -119,6 +119,29 @@ func TestStartOfAManifestWithAGateWithNoMethodsCreatesTheRun(t *testing.T) {
 	startsARun(t, "plain", "why is the sky blue?")
 }
 
+// Scenario (gate-methods): An unknown kind is refused. loom start fails,
+// names the kind, and creates no run.
+// Guard of the sentence of the requirement "A workflow declares the methods
+// of a gate": "The kernel MUST refuse a topology whose list is not well
+// formed, when the run starts."
+func TestStartOfAManifestWithAGateThatListsAnUnknownKindCreatesNoRun(t *testing.T) {
+	const manifest = `{
+  "schema": "loom.workflow/v1",
+  "name": "plain",
+  "entry": "write",
+  "steps": {
+    "write": {"kind": "agent", "module": "./modules/write", "on": {"done": "check"}},
+    "check": {"kind": "gate", "answers": ["approve", "revise"], "methods": [{"kind": "form"}], "on": {"approve": "deliver"}}
+  }
+}`
+	root := fakeWorkflowsEnv(t)
+	t.Setenv("LOOM_DAGGER", filepath.Join(t.TempDir(), "dagger-must-not-run"))
+	writeFakeWorkflow(t, filepath.Join(root, "plain"), manifest, fakeModules{"write": {}})
+	got := loomFails(t, "start", "plain", "why is the sky blue?")
+	mustContain(t, "the error", got, `"form"`)
+	mustCreateNoRun(t)
+}
+
 // Scenario (snapshots): A workflow with a snapshot block starts. A workflow
 // manifest declares a snapshot block with a description and a step that
 // names the argument records, and the question names a workflow that has a

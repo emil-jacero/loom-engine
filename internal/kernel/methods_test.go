@@ -188,6 +188,15 @@ func TestParseManifestRefusesAResultOnTheMethodOfAnArtifact(t *testing.T) {
 	refusesTopology(t, feedbackTopology(block), "report.md")
 }
 
+// Guard of the sentence of the requirement "A workflow declares the methods
+// of an artifact" (spec gate-methods): "A method of the kind annotate on an
+// artifact names a module and an optional function". The function may be
+// left out, the module may not.
+func TestParseManifestRefusesAPageOfAnArtifactWithNoModule(t *testing.T) {
+	block := `{"artifacts":{"report.md":{"methods":[{"kind":"annotate","function":"annotate"}]}}}`
+	refusesTopology(t, feedbackTopology(block), "no module")
+}
+
 func TestParseManifestRefusesAnInputOnTheMethodOfAnArtifact(t *testing.T) {
 	block := `{"artifacts":{"report.md":{"methods":[{"kind":"annotate","module":"plannotator","function":"annotate","inputs":["report.md"]}]}}}`
 	refusesTopology(t, feedbackTopology(block), "report.md")

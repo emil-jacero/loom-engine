@@ -40,7 +40,7 @@ The workflow folder `workflows/recall/` SHALL hold `workflow.json` (`loom.workfl
 
 ### Requirement: The reply of the distiller has a schema through the reply tools
 
-The module `workflows/recall/modules/distill` SHALL expose `run(bundle, folder)` (hidden from the model) and six reply tools: `keep(lesson)`, `change(lesson, reason, observed, why, scope, text, expects)`, `drop(lesson, reason)`, `newLesson(observed, why, scope, records, text, expects, id)`, `link(record, lesson)` and `setAside(record, reason)`.
+The module `workflows/recall/modules/distill` SHALL expose `run(bundle, folder)` (hidden from the model) and six reply tools: `keep(lesson)`, `change(lesson, reason, observed, why, scope, text, expects)`, `drop(lesson, reason)`, `newLesson(observed, why, scope, records, text, expects, id)`, `link(record, lesson)` and `setAside(record, reason)`. `records` SHALL be a list of texts, and every other argument a text. Only `id` and the five texts of `change` after its reason SHALL be optional.
 
 #### Scenario: The request holds the schema of each reply tool
 - **WHEN** step `distill` of `workflows/recall` is launched on a local Dagger engine, with the stand-in for the model API
