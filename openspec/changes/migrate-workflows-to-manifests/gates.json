@@ -3,9 +3,9 @@
     "outcome": "reviewed",
     "source": "criteria",
     "criteria": ["assumption", "contract"],
-    "reason": "The plan includes four program-design assumptions (c1 to c4) and makes a breaking public-contract change removing legacy workflow() loading, legacy array topologies, and monolithic modules/{research,recall,choice,cve,stub}, with deltas on choice-workflow, cve-workflow, recall-workflow, snapshots, and review-pages.",
+    "reason": "The refined plan rests on choices of the agent with doubts: the role package path for modules with a self-client, the folder and manifest names, the cut, the spec rewording and the refusal of stored legacy runs. It breaks a public contract: loom start takes only workflow folders and LOOM_MODULES is no longer read.",
     "result": "approve",
     "comments": [],
-    "datetime": "2026-12-02T21:24:23Z"
+    "datetime": "2026-12-13T09:49:41Z"
   }
 }
