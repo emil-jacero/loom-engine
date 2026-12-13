@@ -1,26 +1,33 @@
 # Tasks
 
-## 1. Migrate `choice` and `cve` workflows and eval scripts
+## 1. Move the choice workflow to a folder
 
-- [ ] 1.1 Add Python unit tests under `workflows/choice/modules/decide/tests` and `workflows/cve/modules/rate/tests` and update `eval/test_choice.py`, `eval/test_cve.py`, `cmd/loom/choice_workflow_integration_test.go`, and `cmd/loom/cve_workflow_integration_test.go` covering all modified scenarios of `choice-workflow` and `cve-workflow` and the `eval/choice.py` and `eval/cve.py` scenarios of `Eval and end-to-end scripts target workflow folders`.
-- [ ] 1.2 Create `workflows/choice/workflow.json`, `workflows/choice/modules/decide/` (exposing `run` and `answer`, hiding `run`), `workflows/cve/workflow.json`, and `workflows/cve/modules/rate/` (exposing `run` and `answer`, hiding `run`), update `dagger.toml`, and run `dagger generate -y` twice for both self-client modules; verify `loom check choice` and `loom check cve` pass.
-- [ ] 1.3 Update `eval/choice.py`, `eval/cve.py`, `scripts/test.sh`, and `openspec/config.yaml` (`Test files:` adding `workflows/*/modules/*/tests/test_*.py`), delete `modules/choice` and `modules/cve`, and verify `sh scripts/test.sh` passes.
+- [ ] 1.1 Write the tests: a Python suite under `workflows/choice/modules/decide/tests` (moved from `modules/choice/tests` and pointed at the new module), `eval/test_choice.py` on the `loom start` argument `workflows/choice`, and `cmd/loom/choice_workflow_integration_test.go` on `workflows/choice`, covering the scenarios of S1.
+- [ ] 1.2 Create `workflows/choice/workflow.json` and the step module `workflows/choice/modules/decide` (exposing `run` and `answer`, hiding `run`, depending on `loom-role` by `../../../../modules/role`), add its scope with its self-client to `dagger.toml`, and run `dagger generate -y` twice. Check that `loom check choice` passes.
+- [ ] 1.3 Point `eval/choice.py` at `workflows/choice`, add `workflows/*/modules/*/tests/test_*.py` to `repo.commands.test_files` in `i2c.yaml` and discover the suite in `scripts/test.sh`, delete `modules/choice` and its `dagger.toml` scope, and check that `sh scripts/test.sh` passes.
 
-## 2. Migrate `recall` workflow
+## 2. Move the cve and tender workflows to folders
 
-- [ ] 2.1 Add Python unit tests under `workflows/recall/modules/distill/tests` and update `cmd/loom/recall_workflow_integration_test.go` and `internal/kernel/recall_integration_test.go` covering all modified scenarios of `recall-workflow`.
-- [ ] 2.2 Create `workflows/recall/workflow.json` (using `entry`, `on`, `max_visits: 3`, and `../../modules/plannotator`) and `workflows/recall/modules/distill/` (exposing `run(bundle, folder)` and the six reply tools, hiding `run`), update `dagger.toml`, and run `dagger generate -y` twice for the self-client module; verify `loom check recall` passes.
-- [ ] 2.3 Update `scripts/test.sh`, delete `modules/recall`, and verify `sh scripts/test.sh` passes.
+- [ ] 2.1 Write the tests: Python suites under `workflows/cve/modules/rate/tests` and `workflows/tender/modules/sort/tests`, `eval/test_cve.py` on `workflows/cve`, and `cmd/loom/cve_workflow_integration_test.go` and `cmd/loom/tender_workflow_integration_test.go` on the folders, covering the scenarios of S2.
+- [ ] 2.2 Create `workflows/cve/workflow.json` with the step module `workflows/cve/modules/rate`, and `workflows/tender/workflow.json` with the step module `workflows/tender/modules/sort` (each exposing `run` and `answer`, hiding `run`), add their scopes with self-clients to `dagger.toml`, and run `dagger generate -y` twice. Check that `loom check cve` and `loom check tender` pass.
+- [ ] 2.3 Point `eval/cve.py` at `workflows/cve`, discover both suites in `scripts/test.sh`, delete `modules/cve` and `modules/tender` and their scopes, and check that `sh scripts/test.sh` passes.
 
-## 3. Migrate and split `deep-research` into `scope`, `research`, and `write` step modules
+## 3. Move the recall workflow to a folder and point the policy script at the folders
 
-- [ ] 3.1 Add Python unit tests under `workflows/deep-research/modules/scope/tests`, `workflows/deep-research/modules/research/tests`, and `workflows/deep-research/modules/write/tests` and update `internal/kernel/research_integration_test.go`, `cmd/loom/workflow_slots_integration_test.go`, and `cmd/loom/workflow_methods_integration_test.go` covering all scenarios of `Deep research runs as a manifest folder split across three step modules`.
-- [ ] 3.2 Create `workflows/deep-research/workflow.json` and the three standalone Dagger modules `workflows/deep-research/modules/scope`, `workflows/deep-research/modules/research` (with `modules/tools` client), and `workflows/deep-research/modules/write` (each exposing `run`), update `dagger.toml`, and run `dagger generate -y`; verify `loom check deep-research` passes.
-- [ ] 3.3 Update `eval/loom_arm.py` (clean-tree check including `workflows/`), update `scripts/test.sh`, delete `modules/research`, and verify `sh scripts/test.sh` passes.
+- [ ] 3.1 Write the tests: a Python suite under `workflows/recall/modules/distill/tests`, `eval/test_policy.py` on the `loom start` arguments `workflows/tender` and `workflows/recall`, and `cmd/loom/recall_workflow_integration_test.go` and `internal/kernel/recall_integration_test.go` on `workflows/recall`, covering the scenarios of S3.
+- [ ] 3.2 Create `workflows/recall/workflow.json` (entry `distill`, `max_visits: 3`, gate `review` with `../../modules/plannotator`) and the step module `workflows/recall/modules/distill` (exposing `run(bundle, folder)` and the six reply tools, hiding `run`, with the clients `modules/snapshot` and itself), add its scope to `dagger.toml`, and run `dagger generate -y` twice. Check that `loom check recall` passes.
+- [ ] 3.3 Point `eval/policy.py` at `workflows/tender` and `workflows/recall`, discover the suite in `scripts/test.sh`, delete `modules/recall` and its scope, and check that `sh scripts/test.sh` passes.
 
-## 4. Relocate `stub` test helpers, remove legacy `workflow()` loading, and finish Milestone 3 cleanup
+## 4. Split deep-research into three step modules
 
-- [ ] 4.1 Add Go unit tests in `internal/kernel` and `cmd/loom` covering all scenarios of `Legacy workflow() loading and monolithic workflow modules are removed`, and update `cmd/loom/open_integration_test.go`, `cmd/loom/snapshot_integration_test.go`, and `internal/kernel/integration_test.go` covering the modified scenarios of `snapshots` and `review-pages`.
-- [ ] 4.2 Create standalone Dagger test helper modules `test/modules/stub-page` (exposing `annotate`), `test/modules/read-snapshot` (exposing `run`), and `test/modules/probe` (exposing `run`), register their scopes in `dagger.toml`, and run `dagger generate -y`.
-- [ ] 4.3 Remove legacy `workflow()` loading (`Runner.Workflow`, legacy `ParseTopology` array parsing, `ContinueOn`/`Jumps`/`Function` legacy branches in `Next()` and `Dagger.Launch`, and legacy fallback in `cmd/loom/main.go`, `open.go`, `review.go`), delete `modules/stub` and its `dagger.toml` scope, and update `test/restart.sh`, `test/stop.sh`, `README.md`, `AGENTS.md`, and `docs/commits.md`.
-- [ ] 4.4 Run `sh scripts/check.sh`, `sh scripts/test.sh`, `sh test/restart.sh`, and `sh test/stop.sh` and verify all checks, unit tests, integration tests, and end-to-end tests pass.
+- [ ] 4.1 Write the tests: Python suites under `workflows/deep-research/modules/{scope,research,write}/tests` (moved from `modules/research/tests`), a test of `eval/loom_arm.py` on its start command, its environment and its clean-tree list, and `internal/kernel/research_integration_test.go`, `cmd/loom/workflow_slots_integration_test.go` and `cmd/loom/workflow_methods_integration_test.go` on `workflows/deep-research`, covering the scenarios of S4.
+- [ ] 4.2 Create `workflows/deep-research/workflow.json` and the step modules `scope`, `research` (with the client `modules/tools`) and `write`, each exposing `run`, keep the small URL helper in both `research` and `write`, add their scopes to `dagger.toml`, and run `dagger generate -y`. Check that `loom check deep-research` passes.
+- [ ] 4.3 Point `eval/loom_arm.py` at `workflows/deep-research`, drop `LOOM_MODULES` from its environment and add `workflows` to its clean-tree list, discover the suites in `scripts/test.sh`, delete `modules/research` and its scope, and check that `sh scripts/test.sh` passes.
+
+## 5. Move the stub helpers, remove legacy loading and correct the specs
+
+- [ ] 5.1 Write the tests: Go unit tests in `internal/kernel` and `cmd/loom` for each refusal (a folder with no `workflow.json`, a short name that only `LOOM_MODULES` would find, a list topology, a stored legacy run under `loom serve`), and point `cmd/loom/open_integration_test.go`, `cmd/loom/snapshot_integration_test.go`, `internal/kernel/integration_test.go` and the tests of feedback fields, slots and gate methods at `workflows/stub` and `test/modules/`, covering the scenarios of S5.
+- [ ] 5.2 Create the test modules `test/modules/stub-page` (exposing `annotate`), `test/modules/read-snapshot` (exposing `run`) and `test/modules/probe` (exposing `run`), add their scopes to `dagger.toml`, and run `dagger generate -y`.
+- [ ] 5.3 Remove legacy loading: the list form of the topology, the legacy branches of `Next()` and of the Dagger runner, `Runner.Workflow`, `LOOM_MODULES`, and the legacy fallback of `start`, `open` and `review` in `cmd/loom`. Make `loom serve` skip a stored legacy run with an error. Delete `modules/stub` and its scope.
+- [ ] 5.4 Point `test/restart.sh` and `test/stop.sh` at `workflows/stub`, and update `README.md`, `AGENTS.md`, `docs/commits.md`, the usage text of `cmd/loom/main.go`, the list of contracts in `i2c.yaml`, `docs/milestones/3-workflow-manifests/README.md` and ADR 0019, as the Docs section of the design says.
+- [ ] 5.5 Run `sh scripts/check.sh`, `sh scripts/test.sh`, `sh test/restart.sh` and `sh test/stop.sh`, and check that each passes.

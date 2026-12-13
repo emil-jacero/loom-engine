@@ -2,52 +2,51 @@
 
 ## Why
 
-Change 1 of milestone 3 (`add-workflow-manifests`) introduces the `loom.workflow/v1` JSON manifest, embedded CUE schema validation, per-step Dagger `run` dispatch, `loom check`, and `workflows/stub/`, while temporarily keeping legacy `workflow()` loading so existing workflow integration tests stay green. To finish milestone 3 (ADR 0018, ADR 0019), every remaining workflow on `main` (`choice`, `cve`, `recall`, and `deep-research`) must migrate into a publishable `workflows/<name>/` folder with standalone per-step Dagger modules exposing `run`, and the temporary legacy `workflow()` path and old monolithic workflow modules must be removed.
+Milestone 3 of `docs/roadmap.md` makes every workflow a folder with a `loom.workflow/v1` manifest whose steps are standalone Dagger modules (ADR 0018, ADR 0019). The first change, `add-workflow-manifests`, built the manifest engine, `loom check` and `workflows/stub/`, and it kept legacy `workflow()` loading so that the old modules still run. Five workflows still live as single Python modules under `modules/`: `choice`, `cve`, `tender`, `recall` and `deep-research` (in `modules/research`). This change moves them into workflow folders and removes the legacy path, which ends milestone 3.
 
 ## What Changes
 
-- **Migrate `choice` and `cve` to workflow folders.** Move `modules/choice` to `workflows/choice/` (`workflow.json` + `workflows/choice/modules/decide/` exposing `run` and hiding only `run` from model tools) and `modules/cve` to `workflows/cve/` (`workflow.json` + `workflows/cve/modules/rate/` exposing `run` and hiding only `run`). Update `eval/choice.py`, `eval/cve.py`, and their unit and integration tests to target `workflows/choice` and `workflows/cve`.
-- **Migrate `recall` to a workflow folder.** Move `modules/recall` to `workflows/recall/` (`workflow.json` + `workflows/recall/modules/distill/` exposing `run`, hiding only `run`, keeping the six reply tools and `modules/snapshot` client, and pointing its `review` gate `annotate` method at `../../modules/plannotator`).
-- **Migrate and split `deep-research` into three step modules.** Move `modules/research` into `workflows/deep-research/` (`workflow.json` + standalone `workflows/deep-research/modules/{scope,research,write}/`, each exposing `run`, isolating `modules/tools` to `research` alone, and sharing small pure-Python helpers cleanly). Update `eval/loom_arm.py` dirty-tree checks to include `workflows/`.
-- **Relocate `stub` test helpers into standalone Dagger test modules.** Move `modules/stub`'s extra test functions (`page`, `read_snapshot`, `probe`) into standalone Dagger test helper modules under `test/modules/{stub-page,read-snapshot,probe}/` (with `read-snapshot` and `probe` exposing `run`, and `stub-page` exposing `annotate`).
-- **BREAKING: Remove legacy `workflow()` loading, legacy array topologies, and old monolithic workflow modules.** Delete `modules/{research,recall,choice,cve,stub}/`, remove `Runner.Workflow` / `ParseTopology` legacy array parsing, legacy `ContinueOn`/`Jumps`/`Function` branches in `Next()` and `Dagger.Launch`, and legacy fallback in `cmd/loom/main.go`, `open.go`, and `review.go`. `loom start` accepts only workflow folders holding `workflow.json`.
-- **Update repo tooling and docs.** Update `dagger.toml`, `scripts/test.sh`, `openspec/config.yaml` (`Test files:` pattern for `workflows/*/modules/*/tests/test_*.py`), `test/restart.sh`, `test/stop.sh`, `README.md`, `AGENTS.md`, and `docs/commits.md`.
+- **Move `choice`, `cve` and `tender` to workflow folders.** Each gets `workflows/<name>/workflow.json` and one step module (`decide`, `rate`, `sort`) that exposes `run` and hides it from the model. The manifests keep the names `choice`, `cve-severity` and `tender-sort`, so stored runs and lessons still match.
+- **Move `recall` to `workflows/recall/`,** with the step module `distill`, its six reply tools and its snapshot client.
+- **Split `deep-research` into three step modules,** `scope`, `research` and `write`, under `workflows/deep-research/`. Only `research` depends on `modules/tools`.
+- **Move the stub test helpers** (`page`, `read_snapshot`, `probe`) to `test/modules/`.
+- **Point the eval scripts and the end-to-end scripts at the folders:** `eval/choice.py`, `eval/cve.py`, `eval/policy.py`, `eval/loom_arm.py`, `test/restart.sh` and `test/stop.sh`.
+- **BREAKING: remove legacy loading.** `loom start` takes only a workflow folder. `loom` no longer reads `LOOM_MODULES`. The kernel refuses a topology whose steps are a list, and `loom serve` does not launch a stored run of that form. The modules `modules/{research,recall,choice,cve,tender,stub}` are deleted.
+- **Correct the specs** whose scenarios start with a module that returns a topology, and the specs that name module paths.
+- **Update the repo tooling and docs:** `dagger.toml`, `scripts/test.sh`, the test file patterns in `i2c.yaml`, `README.md`, `AGENTS.md`, `docs/commits.md` and the records of milestone 3.
 
 Out of scope:
 
-- Building `add-workflow-manifests` itself (this change builds after `add-workflow-manifests` merges to `main`).
-- Executing `process` steps or nested `workflow` / child runs (milestone 4).
-- Extracting generic config-driven agent modules (ADR 0019 promotes an agent to root `modules/` only once two workflows share identical logic).
-- OCI distribution, offline workflow bundling, or typed workflow builders.
+- Changing any prompt, check, model or pass mark of a workflow. The move keeps their behaviour.
+- The step kinds `process` and `workflow` (milestone 5).
+- A generic agent module shared by several workflows (ADR 0019 promotes one only when two workflows share it).
+- OCI distribution or offline bundles of workflow folders.
 - Real model calls or paid eval passes.
 
 ## User stories
 
-- As a workflow author, I want `deep-research`, `recall`, `choice`, and `cve` to live in `workflows/<name>/` folders with hand-written `workflow.json` manifests, so that every workflow uses one consistent modular format.
-- As a workflow author, I want `deep-research`'s `scope`, `research`, and `write` steps to be separate Dagger modules, so that only `research` pulls in web search and fetch tools.
-- As an operator, I want `loom check` in `scripts/check.sh` to validate every real workflow in the repository, so that broken manifests fail before commit.
-- As a developer running eval passes, I want `eval/choice.py`, `eval/cve.py`, and `eval/loom_arm.py` to run against `workflows/*`, so that milestone 2 and 3 eval workflows work with the new layout.
-- As a maintainer, I want legacy `workflow()` loading and monolithic `modules/{research,recall,choice,cve,stub}` removed, so that the kernel has only one manifest path to maintain.
+- As a workflow author, I want every workflow to be a folder with a `workflow.json`, so that all workflows use one format.
+- As a workflow author, I want the steps of `deep-research` to be separate modules, so that only `research` pulls in web search and fetch.
+- As the owner, I want `loom check` in `scripts/check.sh` to cover every workflow, so that a broken manifest fails before a commit.
+- As the owner, I want the eval scripts to start the workflow folders, so that later eval passes run on the new layout.
+- As a maintainer, I want legacy `workflow()` loading gone, so that the kernel has one path to keep.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `legacy-workflow-removal`: Complete migration of `deep-research` into `workflows/deep-research/` (split into `scope`, `research`, and `write` step modules), relocation of test helper modules under `test/modules/`, update of eval scripts and end-to-end scripts, and breaking removal of legacy `workflow()` module loading, legacy array topologies, and monolithic `modules/{research,recall,choice,cve,stub}`.
+- `deep-research-workflow`: the deep-research workflow as a folder with three step modules.
 
 ### Modified Capabilities
 
-- `choice-workflow`: Moves from `modules/choice` returning a topology via `workflow()` to `workflows/choice/workflow.json` and `workflows/choice/modules/decide` exposing `run` (hiding only `run` from model tools).
-- `cve-workflow`: Moves from `modules/cve` returning a topology via `workflow()` to `workflows/cve/workflow.json` and `workflows/cve/modules/rate` exposing `run` (hiding only `run` from model tools).
-- `recall-workflow`: Moves from `modules/recall` returning a topology via `workflow()` to `workflows/recall/workflow.json` (using `entry` and `on` transitions) and `workflows/recall/modules/distill` exposing `run` (hiding only `run` alongside its six reply tools).
-- `snapshots`: Moves the stub snapshot reader function from `modules/stub` to the standalone test module `test/modules/read-snapshot` exposing `run`.
-- `review-pages`: Moves the stand-in page function from `modules/stub` to the standalone test module `test/modules/stub-page` exposing `annotate`.
+- `workflow-manifests`: legacy topologies and `workflow()` runs stop working; `loom start` takes only folders; every workflow of the repo is a folder; the eval and end-to-end scripts start folders.
+- `choice-workflow`, `cve-workflow`, `tender-workflow`, `recall-workflow`: each workflow is declared by its folder and its step module.
+- `policy-rounds`: the policy script starts `workflows/tender` and `workflows/recall`.
+- `review-pages`, `snapshots`: the test helpers live in `test/modules/`; a snapshot block is declared by a manifest.
+- `feedback-fields`, `workflow-slots`, `gate-methods`: their blocks are declared by a manifest.
 
 ## Impact
 
-- **Order:** Builds after `add-workflow-manifests` merges to `main`.
-- **Breaking:** **BREAKING** removal of legacy `workflow()` loading, legacy array topology JSON, `LOOM_MODULES` fallback in `loom start`/`open`/`review`, and monolithic `modules/{research,recall,choice,cve,stub}`. Pull request title carries `!` and `BREAKING CHANGE:` footer.
-- **Workflows:** Adds `workflows/choice/`, `workflows/cve/`, `workflows/recall/`, `workflows/deep-research/` (split into `scope`, `research`, `write`), and `test/modules/{stub-page,read-snapshot,probe}/`. Removes `modules/{choice,cve,recall,research,stub}/`. Keeps root shared modules `modules/{tools,snapshot,plannotator,role}/`.
-- **Code:** `internal/kernel/` (deletes legacy array topology/transition/launch code), `cmd/loom/` (deletes legacy fallback in `start`/`open`/`review`), `eval/{choice.py,cve.py,loom_arm.py}`, `dagger.toml`, `scripts/test.sh`, `openspec/config.yaml`, `test/{restart.sh,stop.sh}`.
-- **Dependencies:** No new dependency.
-- **Tests:** Plain Python unit tests inside each migrated step module (`workflows/*/modules/*/tests`) and `eval/test_*.py`, plus Go integration tests (`-tags integration`) against all migrated workflows and `test/modules/*`, plus Go unit tests verifying legacy refusal.
+- Code: `internal/kernel` (topology parsing, `Next`, the Dagger runner), `cmd/loom` (`start`, `serve`, `open`, `review`), every workflow module, `eval/`, `test/`.
+- Contracts: the `loom start` argument, the `LOOM_MODULES` variable and the legacy topology format end. This is a breaking change.
+- No new dependency.

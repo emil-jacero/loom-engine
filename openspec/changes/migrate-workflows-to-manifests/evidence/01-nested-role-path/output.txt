@@ -1,0 +1,10 @@
+== dagger generate -y
+== TRACE ==  ✔ PASSED
+dagger generate -y  22.8s
+
+== GENERATORS ==  ✔ 1 passed
+✔ dag://?generator=python-sdk/generate 21.8s OK
+== the mount of loom-role in the entrypoint
+10:      .withDirectory(workspace.cwd + "/../../../../modules/role", workspace.directory("../../../../modules/role", exclude: ["**/.git", "**/.venv", "**/__pycache__"], gitignore: true))
+== dagger api call --silent -m ./workflows/w/modules/s role
+loom_roleexit 0
