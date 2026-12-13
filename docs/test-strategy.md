@@ -22,4 +22,4 @@ Status: approved by the owner, 2026-11-22. MVP step 2 in `docs/mvp.md`. What is 
 - **Prompt regression tests.** They come with the Lab, after v1.
 - **Tests that call real models in CI.** They cost money and their results are unstable.
 - **Load tests.**
-- **A check of the hand-written topology at `loom start`.** Deferred by the owner on 2026-11-17 (`docs/mvp.md`, known weak spots). A typo in a jump target fails only when that path runs.
+- **A check of the hand-written topology at `loom start`.** Deferred by the owner on 2026-11-17 (`docs/mvp.md`, known weak spots). Milestone 3 closed it: every workflow is a `loom.workflow/v1` manifest, and `loom start` and `loom check` refuse a transition to an unknown step.
