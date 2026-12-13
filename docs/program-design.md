@@ -203,7 +203,7 @@ The number in brackets is the principle a test checks.
 
 **Unit, Go**
 
-- `Next`: `done` goes to the next step or to `delivered`. A gate's answer follows the `on` map of its step, and a result with no entry gives `abandoned`.
+- `Next`: a step's result, `done` too, follows the `on` map of that step to the next step, to `delivered` or to `abandoned`. A gate's answer follows the `on` map the same way. A result with no entry gives `abandoned`.
 - `Next`: a step past `MaxVisits` gives `limit`. `limit` or `invalid` with no `on` entry for that outcome gives `abandoned`.
 - A toy topology with step names of its own runs to `delivered` (7).
 - `ParseEnvelope` rejects bad JSON, an unknown outcome, and `done` without an output (2).
