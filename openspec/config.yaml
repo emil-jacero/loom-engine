@@ -30,8 +30,7 @@ rules:
     - "The delta spec is the only place for the change's behaviour. Never write behaviour into
       `docs/program-design.md` or `docs/architecture.md`: they keep structure only."
     - "Until the rewrite of `docs/program-design.md`, a new test is not listed in its Test
-      expectations. The delta spec's scenarios stand for the change's tests. This overrides
-      that line of `docs/test-strategy.md`."
+      expectations. The delta spec's scenarios stand for the change's tests (`docs/test-strategy.md`)."
     - "Write no scenario about the quality of model output, such as a good report. It varies
       and is judged, not tested (`docs/test-strategy.md`)."
 
@@ -88,16 +87,12 @@ operations:
       - "When this guidance is read inside OpenSpec's apply skill, build nothing: load
         `idea-to-code:build` (or name `/idea-to-code:build <change>`) and stop that skill's task
         loop."
-      - "Commit only on the working branch, never on the default branch. Apply pushes nothing
-        and opens no pull request."
+      - "Work commits directly on `main` (owner, 2026-12-13). Apply pushes nothing."
       # Loom's own apply rules:
-      - "Start the build only on `main`, or on a branch cut from `main` that holds no commit
-        outside `main` and the change. When the run starts on another branch, such as
-        `move-eval-research`, stop and tell the owner (the blind evaluation rule of `AGENTS.md`)."
       - "Tests follow `docs/test-strategy.md`. No test calls a model or the web: the stub module
         and the fake runner stand in for both."
   archive:
     guidance:
       # Flow: the archive.
       # Who starts the archive is open in the flow. Loom's answer is in `AGENTS.md`, step 5.
-      - "The archive commit goes into the change's own pull request."
+      - "The archive commit goes directly on `main` after the result gate."
