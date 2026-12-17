@@ -1,4 +1,4 @@
-version: 4
+version: 7
 # Choices of loom-engine for the idea-to-code flow. Every key is listed in CONFIG.md of the setup skill.
 
 global:
