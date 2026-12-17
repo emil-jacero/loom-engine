@@ -1,0 +1,2022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Loom Feedback, Recall &amp; Distill System</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+:root {
+  --bg: #f3f6f9;
+  --surface: #ffffff;
+  --surface-alt: #f8fafc;
+  --fg: #14202b;
+  --muted: #4f6072;
+  --line: #c6d1db;
+  --line-soft: #e1e8ef;
+  --arrow: #5b6c7d;
+  --lm: #1f4f8f;
+  --lm-soft: #e3ecf8;
+  --dg: #7b3a87;
+  --dg-soft: #f4e7f6;
+  --rc: #0b6a65;
+  --rc-soft: #ddf2f0;
+  --hm: #9a5008;
+  --hm-soft: #fbefdf;
+  --ok: #1f6b3a;
+  --ok-soft: #e2f2e7;
+  --warn: #8f3b12;
+  --warn-soft: #fbe9e0;
+  --code: #e8edf2;
+  --code-block: #121c26;
+  --code-fg: #e5ecf2;
+  --display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --radius: 8px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e151c;
+    --surface: #151f29;
+    --surface-alt: #1a2633;
+    --fg: #e5ecf2;
+    --muted: #94a5b6;
+    --line: #2c3a48;
+    --line-soft: #222e3a;
+    --arrow: #8da0b3;
+    --lm: #82b2f2;
+    --lm-soft: #13233a;
+    --dg: #d79de2;
+    --dg-soft: #2a1a2f;
+    --rc: #4cc3b9;
+    --rc-soft: #0f2829;
+    --hm: #f0a64a;
+    --hm-soft: #2a2011;
+    --ok: #74cf93;
+    --ok-soft: #12271a;
+    --warn: #f1a37a;
+    --warn-soft: #2b1812;
+    --code: #1c2834;
+    --code-block: #0b1117;
+    --code-fg: #e5ecf2;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #0e151c;
+  --surface: #151f29;
+  --surface-alt: #1a2633;
+  --fg: #e5ecf2;
+  --muted: #94a5b6;
+  --line: #2c3a48;
+  --line-soft: #222e3a;
+  --arrow: #8da0b3;
+  --lm: #82b2f2;
+  --lm-soft: #13233a;
+  --dg: #d79de2;
+  --dg-soft: #2a1a2f;
+  --rc: #4cc3b9;
+  --rc-soft: #0f2829;
+  --hm: #f0a64a;
+  --hm-soft: #2a2011;
+  --ok: #74cf93;
+  --ok-soft: #12271a;
+  --warn: #f1a37a;
+  --warn-soft: #2b1812;
+  --code: #1c2834;
+  --code-block: #0b1117;
+  --code-fg: #e5ecf2;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 15.5px/1.68 var(--sans);
+}
+
+.wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 24px 88px;
+}
+
+/* Header */
+header.top {
+  padding: 44px 0 28px;
+  border-bottom: 1px solid var(--line);
+}
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+header.top h1 {
+  font: 700 clamp(2rem, 4.6vw, 3rem)/1.08 var(--display);
+  letter-spacing: -0.025em;
+  margin: 0 0 14px;
+  text-wrap: balance;
+}
+header.top h1 .c-lm { color: var(--lm); }
+header.top h1 .c-rc { color: var(--rc); }
+header.top h1 .c-dg { color: var(--dg); }
+header.top .subtitle {
+  max-width: 74ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 1.06rem;
+}
+.theme-btn {
+  flex-shrink: 0;
+  font: 500 12.5px var(--mono);
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 14px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+.theme-btn:hover { color: var(--fg); border-color: var(--fg); }
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+  font: 400 12px var(--mono);
+  color: var(--muted);
+}
+.meta span {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 11px;
+  background: var(--surface);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  margin-top: 16px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.legend-item { display: inline-flex; align-items: center; gap: 7px; }
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1.5px solid currentColor;
+  display: inline-block;
+}
+.sw-lm { color: var(--lm); background: var(--lm-soft); }
+.sw-dg { color: var(--dg); background: var(--dg-soft); }
+.sw-rc { color: var(--rc); background: var(--rc-soft); }
+.sw-hm { color: var(--hm); background: var(--hm-soft); }
+.sw-ok { color: var(--ok); background: var(--ok-soft); }
+.sw-warn { color: var(--warn); background: var(--warn-soft); }
+
+/* Sticky Nav */
+nav.toc {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  margin: 0 -24px;
+  padding: 0 24px;
+}
+nav.toc ul {
+  display: flex;
+  gap: 4px 22px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: thin;
+}
+nav.toc a {
+  display: block;
+  padding: 12px 0;
+  font: 500 13px var(--sans);
+  color: var(--muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+nav.toc a:hover, nav.toc a.active {
+  color: var(--fg);
+  border-bottom-color: var(--lm);
+}
+
+/* Typography */
+section {
+  padding-top: 56px;
+  scroll-margin-top: 54px;
+}
+.eyebrow {
+  font: 600 11.5px var(--mono);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 6px;
+}
+h2 {
+  font: 700 clamp(1.55rem, 3.2vw, 2.05rem)/1.15 var(--display);
+  letter-spacing: -0.015em;
+  margin: 0 0 14px;
+  text-wrap: balance;
+}
+h3 {
+  font: 600 1.24rem/1.28 var(--display);
+  margin: 38px 0 10px;
+  text-wrap: balance;
+}
+h4 {
+  font: 600 0.82rem/1.3 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 22px 0 8px;
+}
+p { margin: 0 0 14px; max-width: 78ch; }
+ul.t, ol.t { margin: 0 0 16px; padding-left: 1.3rem; max-width: 78ch; }
+ul.t li, ol.t li { margin-bottom: 7px; }
+code {
+  font: 400 0.85em var(--mono);
+  background: var(--code);
+  padding: 1.5px 5px;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+pre {
+  margin: 14px 0 20px;
+  padding: 16px 18px;
+  background: var(--code-block);
+  color: var(--code-fg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow-x: auto;
+  font: 400 12.8px/1.55 var(--mono);
+}
+pre code { background: none; padding: 0; font-size: inherit; color: inherit; }
+a { color: var(--lm); text-underline-offset: 3px; }
+
+/* Tags / Badges */
+.badge {
+  display: inline-block;
+  font: 500 11px var(--mono);
+  padding: 2px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+.b-lm { color: var(--lm); background: var(--lm-soft); }
+.b-dg { color: var(--dg); background: var(--dg-soft); }
+.b-rc { color: var(--rc); background: var(--rc-soft); }
+.b-hm { color: var(--hm); background: var(--hm-soft); }
+.b-ok { color: var(--ok); background: var(--ok-soft); }
+.b-warn { color: var(--warn); background: var(--warn-soft); }
+
+/* Cards & Grids */
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  margin: 18px 0 24px;
+}
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  margin: 18px 0 24px;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  min-width: 0;
+}
+.card h4 { margin-top: 0; }
+.card p:last-child, .card ul:last-child { margin-bottom: 0; }
+.card.accent-lm { border-top: 3px solid var(--lm); }
+.card.accent-dg { border-top: 3px solid var(--dg); }
+.card.accent-rc { border-top: 3px solid var(--rc); }
+.card.accent-hm { border-top: 3px solid var(--hm); }
+.card.accent-ok { border-top: 3px solid var(--ok); }
+.card.accent-warn { border-top: 3px solid var(--warn); }
+
+/* Callouts */
+.callout {
+  margin: 18px 0 22px;
+  padding: 14px 18px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--lm);
+  background: var(--surface);
+  max-width: 82ch;
+}
+.callout.warn { border-left-color: var(--warn); background: var(--warn-soft); }
+.callout.rc { border-left-color: var(--rc); background: var(--rc-soft); }
+.callout.ok { border-left-color: var(--ok); background: var(--ok-soft); }
+.callout p:last-child { margin-bottom: 0; }
+
+/* Figures & SVGs */
+figure {
+  margin: 22px 0 30px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+figure .scroll { overflow-x: auto; }
+figure svg {
+  display: block;
+  width: 100%;
+  min-width: 720px;
+  height: auto;
+}
+figure svg.wide { min-width: 860px; }
+figcaption {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 0.87rem;
+  color: var(--muted);
+  max-width: 90ch;
+}
+
+/* SVG diagram classes */
+.dg text { fill: var(--fg); font: 500 12px var(--sans); }
+.dg .title { font: 700 13.5px var(--display); }
+.dg .h { font: 600 12.5px var(--display); }
+.dg .sub { fill: var(--muted); font: 400 11px var(--sans); }
+.dg .m { fill: var(--muted); font: 400 10.5px var(--mono); }
+.dg .cd { fill: var(--fg); font: 500 11px var(--mono); }
+.dg .hl { fill: var(--lm); }
+.dg .hd { fill: var(--dg); }
+.dg .hr { fill: var(--rc); }
+.dg .hh { fill: var(--hm); }
+.dg .hok { fill: var(--ok); }
+.dg .hw { fill: var(--warn); }
+
+.dg .lmb { fill: var(--lm-soft); stroke: var(--lm); stroke-width: 1.4; }
+.dg .dgb { fill: var(--dg-soft); stroke: var(--dg); stroke-width: 1.4; }
+.dg .rcb { fill: var(--rc-soft); stroke: var(--rc); stroke-width: 1.4; }
+.dg .hmb { fill: var(--hm-soft); stroke: var(--hm); stroke-width: 1.4; }
+.dg .okb { fill: var(--ok-soft); stroke: var(--ok); stroke-width: 1.4; }
+.dg .warnb { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.4; }
+.dg .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.3; }
+.dg .box-alt { fill: var(--surface-alt); stroke: var(--line); stroke-width: 1.2; }
+.dg .zone-lm { fill: none; stroke: var(--lm); stroke-width: 1.4; stroke-dasharray: 6 4; }
+.dg .zone-dg { fill: none; stroke: var(--dg); stroke-width: 1.4; stroke-dasharray: 6 4; }
+.dg .zone-rc { fill: none; stroke: var(--rc); stroke-width: 1.4; stroke-dasharray: 6 4; }
+.dg .zone-hm { fill: none; stroke: var(--hm); stroke-width: 1.4; stroke-dasharray: 6 4; }
+
+.dg .ln { stroke: var(--arrow); stroke-width: 1.5; fill: none; marker-end: url(#ar); }
+.dg .ln-lm { stroke: var(--lm); stroke-width: 1.6; fill: none; marker-end: url(#ar-lm); }
+.dg .ln-dg { stroke: var(--dg); stroke-width: 1.6; fill: none; marker-end: url(#ar-dg); }
+.dg .ln-rc { stroke: var(--rc); stroke-width: 1.6; fill: none; marker-end: url(#ar-rc); }
+.dg .ln-hm { stroke: var(--hm); stroke-width: 1.6; fill: none; marker-end: url(#ar-hm); }
+.dg .ln-ok { stroke: var(--ok); stroke-width: 1.6; fill: none; marker-end: url(#ar-ok); }
+.dg .ln-warn { stroke: var(--warn); stroke-width: 1.6; fill: none; marker-end: url(#ar-warn); }
+.dg .lnd { stroke: var(--arrow); stroke-width: 1.4; fill: none; stroke-dasharray: 5 4; marker-end: url(#ar); }
+.dg .lifeline { stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 4 4; }
+
+/* Tables */
+.tbl {
+  overflow-x: auto;
+  margin: 14px 0 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 640px;
+  font-size: 0.9rem;
+}
+th, td {
+  text-align: left;
+  vertical-align: top;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line-soft);
+}
+th {
+  font: 600 11.5px var(--mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--line);
+}
+tr:last-child td { border-bottom: 0; }
+td.key { font-weight: 600; white-space: nowrap; }
+td.mono { font: 400 12.2px/1.5 var(--mono); }
+
+/* Interactive Filter Pills */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 12px;
+}
+.filter-btn {
+  font: 500 12px var(--mono);
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+.filter-btn:hover { color: var(--fg); border-color: var(--fg); }
+.filter-btn.active {
+  background: var(--lm);
+  color: #ffffff;
+  border-color: var(--lm);
+}
+:root[data-theme="dark"] .filter-btn.active { color: #0e151c; }
+
+/* Tabs */
+.tabs {
+  margin: 18px 0 26px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.tab-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--line);
+}
+.tab-btn {
+  font: 500 12.5px var(--mono);
+  padding: 10px 16px;
+  border: 0;
+  border-right: 1px solid var(--line-soft);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.tab-btn:hover { color: var(--fg); }
+.tab-btn.active {
+  background: var(--surface);
+  color: var(--lm);
+  box-shadow: inset 0 -2px 0 var(--lm);
+}
+.tab-panel { display: none; padding: 18px 20px; }
+.tab-panel.active { display: block; }
+.tab-panel pre:last-child, .tab-panel p:last-child, .tab-panel .tbl:last-child { margin-bottom: 0; }
+
+/* Component Section Header */
+.comp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  margin: 46px 0 16px;
+  border-bottom: 2px solid var(--line);
+}
+.comp-head h3 { margin: 0; font-size: 1.35rem; }
+.comp-files {
+  font: 400 12px var(--mono);
+  color: var(--muted);
+}
+
+/* Phase divider */
+.phase-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 12px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 4px 10px;
+  border-radius: 5px;
+  margin: 28px 0 8px;
+}
+
+/* Stats strip */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 12px;
+  margin: 16px 0 22px;
+}
+.stat {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+.stat .val {
+  font: 700 1.6rem/1.1 var(--display);
+  color: var(--fg);
+}
+.stat .lbl {
+  font: 500 11.5px var(--mono);
+  color: var(--muted);
+  margin-top: 5px;
+}
+
+footer {
+  margin-top: 64px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+footer ul { padding-left: 1.2rem; }
+footer li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+
+<!-- Shared SVG Arrowhead Definitions -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--arrow)"/>
+    </marker>
+    <marker id="ar-lm" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--lm)"/>
+    </marker>
+    <marker id="ar-dg" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--dg)"/>
+    </marker>
+    <marker id="ar-rc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--rc)"/>
+    </marker>
+    <marker id="ar-hm" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--hm)"/>
+    </marker>
+    <marker id="ar-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--ok)"/>
+    </marker>
+    <marker id="ar-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--warn)"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="wrap">
+<header class="top">
+  <div class="top-bar">
+    <div>
+      <h1>Loom <span class="c-lm">Feedback</span>, <span class="c-dg">Distill</span> &amp; <span class="c-rc">Recall</span></h1>
+      <p class="subtitle">How human reactions to workflow outputs are captured in an append-only store, frozen into snapshots, distilled by a workflow into versioned lessons behind a human gate, and injected into future runs through slots without changing workflow code.</p>
+    </div>
+    <button class="theme-btn" id="themeBtn" type="button">Theme: Auto</button>
+  </div>
+  <div class="meta">
+    <span>Repo: loom-engine/</span>
+    <span>Kernel: Go + SQLite (WAL)</span>
+    <span>Steps &amp; Tools: Python Dagger Modules</span>
+    <span>ADRs 0008–0012, 0015, 0018–0019</span>
+  </div>
+  <div class="legend">
+    <span class="legend-item"><i class="swatch sw-lm"></i> Go Kernel &amp; CLI</span>
+    <span class="legend-item"><i class="swatch sw-dg"></i> Dagger Step / Tool Modules</span>
+    <span class="legend-item"><i class="swatch sw-rc"></i> Recall Artifact, Slots &amp; loom_role</span>
+    <span class="legend-item"><i class="swatch sw-hm"></i> Human &amp; Plannotator UI</span>
+    <span class="legend-item"><i class="swatch sw-ok"></i> Verified / Approved</span>
+    <span class="legend-item"><i class="swatch sw-warn"></i> Refused / Marked / Guard</span>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Table of contents">
+  <ul>
+    <li><a href="#high-level">1. High-Level Overview</a></li>
+    <li><a href="#code-map">2. Where the Code Lives</a></li>
+    <li><a href="#deep-dive">3. End-to-End Deep Dive</a></li>
+    <li><a href="#comp-feedback">4A. Feedback Store</a></li>
+    <li><a href="#comp-plannotator">4B. Gates &amp; Plannotator</a></li>
+    <li><a href="#comp-slots">4C. Revisions &amp; Slots</a></li>
+    <li><a href="#comp-snapshot">4D. Snapshots &amp; Tools</a></li>
+    <li><a href="#comp-distill">4E. Recall / Distill Engine</a></li>
+    <li><a href="#comp-consumers">4F. Role Package &amp; Consumers</a></li>
+    <li><a href="#evidence">5. Empirical Results</a></li>
+  </ul>
+</nav>
+
+<!-- ====================================================================== -->
+<!-- SECTION 1: HIGH-LEVEL OVERVIEW                                         -->
+<!-- ====================================================================== -->
+<section id="high-level">
+  <p class="eyebrow">Part 1 — Big Picture</p>
+  <h2>High-level architecture: how the loop closes</h2>
+  <p>Loom's feedback system solves one core problem: <strong>what a person says about a run's output changes future runs, without anyone rewriting the workflow.</strong> Loom calls this the <strong>in loop</strong>. It separates three concerns cleanly across code and models:</p>
+  <ul class="t">
+    <li><strong>Feedback</strong> is raw human (or future model) testimony attached to an immutable artifact passage, JSON item field, or gate. The Go kernel validates every record against the run's topology and appends it to SQLite.</li>
+    <li><strong>Distill</strong> is an ordinary Loom workflow (<code>workflows/recall</code>) that a person starts on command. The kernel freezes a read-only <strong>snapshot</strong> of the target workflow's runs, journals, and feedback, and hands it as a folder to the <code>distill</code> agent step. The model reads the evidence and submits structured lesson decisions; deterministic Python builds the next revision of <code>lessons.json</code> and waits at a human review gate.</li>
+    <li><strong>Recall</strong> is the mechanism that feeds approved lessons back into later runs. Once the distiller run is approved and <code>delivered</code>, its new revision of the project artifact counts as current. Future runs of the target workflow bind it via <code>--slot recall=&lt;name&gt;</code>, and each role injects only the clean lesson texts into its prompt.</li>
+  </ul>
+
+  <figure>
+    <div class="scroll">
+      <svg class="dg wide" viewBox="0 0 980 465" role="img" aria-label="End-to-end closed loop of Loom feedback, snapshot freeze, distill workflow, human gate, and recall slot injection">
+        <!-- Background Zones -->
+        <rect x="14" y="14" width="952" height="106" rx="8" class="zone-hm"/>
+        <text x="28" y="34" class="m hh">HUMAN LAYER — Commands, Browser Annotation (Plannotator), Explicit Approval</text>
+
+        <rect x="14" y="138" width="952" height="148" rx="8" class="zone-lm"/>
+        <text x="28" y="158" class="m hl">GO KERNEL &amp; SQLITE STORE (internal/kernel/, cmd/loom/) — Never calls a model · Owns time, validation &amp; immutability</text>
+
+        <rect x="14" y="304" width="952" height="148" rx="8" class="zone-dg"/>
+        <text x="28" y="324" class="m hd">DAGGER EXECUTION LAYER (Python modules) — Isolated containers · Pure Python logic + LLM loops</text>
+
+        <!-- Human Nodes -->
+        <rect x="34" y="48" width="210" height="58" rx="6" class="hmb"/>
+        <text x="48" y="69" class="h">1. Give Feedback</text>
+        <text x="48" y="85" class="m">loom feedback / answer /</text>
+        <text x="48" y="99" class="m">loom open / loom review</text>
+
+        <rect x="292" y="48" width="210" height="58" rx="6" class="hmb"/>
+        <text x="306" y="69" class="h">2. Trigger Distillation</text>
+        <text x="306" y="85" class="m">loom start recall &lt;wf&gt;</text>
+        <text x="306" y="99" class="m">--slot recall=lessons</text>
+
+        <rect x="550" y="48" width="180" height="58" rx="6" class="okb"/>
+        <text x="564" y="69" class="h">4. Approve Draft</text>
+        <text x="564" y="85" class="m">loom open &lt;recall-run&gt;</text>
+        <text x="564" y="99" class="m">review.md → approve</text>
+
+        <rect x="760" y="48" width="190" height="58" rx="6" class="hmb"/>
+        <text x="774" y="69" class="h">5. Start Next Run</text>
+        <text x="774" y="85" class="m">loom start &lt;wf&gt; "&lt;q&gt;"</text>
+        <text x="774" y="99" class="m">--slot recall=lessons</text>
+
+        <!-- Kernel Nodes -->
+        <rect x="34" y="174" width="210" height="96" rx="6" class="lmb"/>
+        <text x="48" y="195" class="h">Feedback Store</text>
+        <text x="48" y="212" class="m">SQLite table: feedback</text>
+        <text x="48" y="227" class="sub">Validate against topology,</text>
+        <text x="48" y="242" class="sub">selectors, scopes &amp; methods.</text>
+        <text x="48" y="257" class="m">Append-only (f-1, f-2, …)</text>
+
+        <rect x="292" y="174" width="210" height="96" rx="6" class="lmb"/>
+        <text x="306" y="195" class="h">Snapshot Freezer</text>
+        <text x="306" y="212" class="m">store.Freeze() → SHA-256</text>
+        <text x="306" y="227" class="sub">1 atomic tx: runs + feedback</text>
+        <text x="306" y="242" class="sub">+ bound artifact revisions.</text>
+        <text x="306" y="257" class="m">Writes temp snapshot/ dir</text>
+
+        <rect x="550" y="174" width="180" height="96" rx="6" class="rcb"/>
+        <text x="564" y="195" class="h">Project Artifact</text>
+        <text x="564" y="212" class="m">SQLite table: revisions</text>
+        <text x="564" y="227" class="sub">lessons.json rev N+1</text>
+        <text x="564" y="242" class="sub">Draft while waiting;</text>
+        <text x="564" y="257" class="m">Counts once delivered</text>
+
+        <rect x="760" y="174" width="190" height="96" rx="6" class="lmb"/>
+        <text x="774" y="195" class="h">Slot Resolver &amp; Bundle</text>
+        <text x="774" y="212" class="m">NewestThatCounts()</text>
+        <text x="774" y="227" class="sub">Pins (name, rev, digest)</text>
+        <text x="774" y="242" class="sub">in loom.run.start; embeds</text>
+        <text x="774" y="257" class="m">content in bundle.json</text>
+
+        <!-- Dagger Nodes -->
+        <rect x="34" y="340" width="210" height="96" rx="6" class="hmb"/>
+        <text x="48" y="361" class="h">Plannotator Service</text>
+        <text x="48" y="378" class="m">modules/plannotator/</text>
+        <text x="48" y="393" class="sub">Serves artifact in browser,</text>
+        <text x="48" y="408" class="sub">parses comments, POSTs to</text>
+        <text x="48" y="423" class="m">127.0.0.1/result + token</text>
+
+        <rect x="292" y="340" width="438" height="96" rx="6" class="dgb"/>
+        <text x="308" y="361" class="h">3. Distill Agent Step (workflows/recall/modules/distill/)</text>
+        <text x="308" y="378" class="m">Opus 5.5 (high) · 3 snapshot read tools + 6 reply tools</text>
+        <text x="308" y="394" class="sub">Reads snapshot/ + earlier lessons + code-computed outcome counts.</text>
+        <text x="308" y="409" class="sub">Emits keep / change / drop / newLesson / link / setAside calls.</text>
+        <text x="308" y="424" class="m">Python checks whole reply → builds lessons.json + review.md</text>
+
+        <rect x="760" y="340" width="190" height="96" rx="6" class="rcb"/>
+        <text x="774" y="361" class="h">Consumer Agent Step</text>
+        <text x="774" y="378" class="m">research · cve · tender</text>
+        <text x="774" y="394" class="sub">loom_role.lessons extracts</text>
+        <text x="774" y="409" class="sub">only lesson.text lines into</text>
+        <text x="774" y="424" class="m">&lt;lessons&gt;…&lt;/lessons&gt;</text>
+
+        <!-- Connecting Arrows -->
+        <!-- Human 1 -> Feedback Store -->
+        <path d="M 139 106 L 139 172" class="ln-hm"/>
+        <!-- Plannotator <-> Feedback Store -->
+        <path d="M 105 270 L 105 338" class="ln"/>
+        <path d="M 172 338 L 172 272" class="ln-hm"/>
+        <text x="178" y="297" class="m">records</text>
+
+        <!-- Feedback Store -> Snapshot Freezer -->
+        <path d="M 244 222 L 290 222" class="ln-lm"/>
+        <!-- Human 2 -> Snapshot Freezer -->
+        <path d="M 397 106 L 397 172" class="ln-hm"/>
+
+        <!-- Snapshot Freezer -> Distill Agent -->
+        <path d="M 397 270 L 397 338" class="ln-lm"/>
+        <text x="404" y="297" class="m">bundle + --folder</text>
+
+        <!-- Distill Agent -> Project Artifact (lessons.json draft + review.md) -->
+        <path d="M 640 340 L 640 272" class="ln-dg"/>
+        <text x="647" y="297" class="m">slot write</text>
+
+        <!-- Project Artifact <-> Human 4 (Gate) -->
+        <path d="M 615 174 L 615 108" class="ln"/>
+        <path d="M 665 108 L 665 172" class="ln-ok"/>
+        <text x="671" y="132" class="m hok">deliver</text>
+
+        <!-- Project Artifact -> Slot Resolver -->
+        <path d="M 730 222 L 758 222" class="ln-rc"/>
+        <!-- Human 5 -> Slot Resolver -->
+        <path d="M 855 106 L 855 172" class="ln-hm"/>
+
+        <!-- Slot Resolver -> Consumer Agent -->
+        <path d="M 855 270 L 855 338" class="ln-rc"/>
+        <text x="862" y="297" class="m">bundle.slots</text>
+
+        <!-- Feedback loop return arrow (Consumer output -> Human 1) -->
+        <path d="M 950 388 L 964 388 L 964 456 L 20 456 L 20 77 L 32 77" class="lnd"/>
+        <text x="360" y="451" class="m">new run output &amp; artifacts → reviewed in next cycle</text>
+      </svg>
+    </div>
+    <figcaption><strong>Figure 1 — The closed in-loop architecture.</strong> Every persistent write goes through the Go kernel (blue). Every LLM call and browser UI runs in isolated Dagger containers (plum / amber). Recall lessons cross runs exclusively as immutable SHA-256 revisions bound through named slots (teal).</figcaption>
+  </figure>
+
+  <h3>Core design invariants</h3>
+  <div class="grid-3">
+    <div class="card accent-lm">
+      <h4>1. Kernel calls no LLM</h4>
+      <p>Following Principle 1 &amp; 7, the Go kernel never calls a model and never mentions <code>recall</code>, <code>lessons</code>, or any workflow name. It stores feedback, freezes generic snapshots, resolves slots, and enforces envelopes.</p>
+    </div>
+    <div class="card accent-hm">
+      <h4>2. Human in the driver's seat</h4>
+      <p>No background cron rebuilds lessons in silence (ADR 0012). A person explicitly runs <code>loom start recall</code>, reviews <code>review.md</code> at a gate, and approves before the new revision counts for future runs.</p>
+    </div>
+    <div class="card accent-dg">
+      <h4>3. Code owns mutation &amp; math</h4>
+      <p>The distiller model never rewrites kept lessons from scratch (preventing drift) and never computes whether a lesson worked. Deterministic Python applies patch decisions, assigns IDs, and counts outcomes.</p>
+    </div>
+    <div class="card accent-rc">
+      <h4>4. Frozen past, never live tables</h4>
+      <p>A learning workflow never queries SQLite (ADR 0008). At <code>loom start</code>, the kernel freezes a content-addressed <code>snapshot.json</code> so every step and retry sees identical history.</p>
+    </div>
+    <div class="card accent-ok">
+      <h4>5. Immutable files, append-only rows</h4>
+      <p>Artifacts live in <code>.loom/artifacts/&lt;sha256&gt;</code> with <code>0444</code> permissions and atomic hard-linking. Feedback rows and artifact revisions are strictly append-only; selectors never drift.</p>
+    </div>
+    <div class="card accent-warn">
+      <h4>6. Clean prompt isolation</h4>
+      <p>While <code>lessons.json</code> tracks evidence, causes, predictions, links, and set-aside records, consumer roles receive <em>only</em> the distilled <code>text</code> strings via <code>loom_role.lessons</code>.</p>
+    </div>
+  </div>
+
+  <h3>Two loops: what is built today vs. later</h3>
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr><th>Dimension</th><th>In Loop — Recall (Built in Milestone 2)</th><th>Out of Loop — Workflow Improvement (Planned, Milestone 7 / Lab)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="key">What changes</td><td>Run context passed through declared slots (<code>lessons.json</code>)</td><td>The workflow itself: topology, role code, system prompts, tools, budgets</td></tr>
+        <tr><td class="key">Workflow version</td><td>Unchanged (same <code>module_digest</code>)</td><td>Ships as a new workflow version with regression tests</td></tr>
+        <tr><td class="key">Mechanism</td><td><code>feedback</code> → <code>snapshot</code> → <code>workflows/recall</code> → <code>--slot recall</code></td><td>Replay &amp; fork experiments in the Lab scored against stored feedback</td></tr>
+        <tr><td class="key">Who approves</td><td>Project owner at the <code>review</code> gate (or direct <code>loom artifact edit</code>)</td><td>Workflow author at a gate after passing experiment criteria</td></tr>
+        <tr><td class="key">Limitation</td><td>Cannot fix structural gaps (missing step, wrong tool, insufficient budget)</td><td>Slower turnaround; requires eval runs and version rollout</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ====================================================================== -->
+<!-- SECTION 2: WHERE THE CODE LIVES                                        -->
+<!-- ====================================================================== -->
+<section id="code-map">
+  <p class="eyebrow">Part 2 — Codebase Map</p>
+  <h2>Where the code lives</h2>
+  <p>All live implementation lives inside <code>loom-engine/</code>, split cleanly across four top-level directories: the CLI entrypoints in <code>cmd/loom/</code>, the Go kernel in <code>internal/kernel/</code>, shared Python packages &amp; Dagger tool/UI modules in <code>modules/</code>, and workflow folders in <code>workflows/</code>.</p>
+
+  <div class="callout warn">
+    <p><strong>Repo layout note:</strong> Folders like <code>loom-engine/modules/recall/</code>, <code>modules/cve/</code>, <code>modules/research/</code>, and <code>modules/tender/</code> contain only leftover untracked <code>__pycache__</code> artifacts from before ADR 0019 moved workflows into self-contained folders. All active workflow code lives under <code>loom-engine/workflows/&lt;name&gt;/</code>.</p>
+  </div>
+
+  <figure>
+    <div class="scroll">
+      <svg class="dg wide" viewBox="0 0 980 420" role="img" aria-label="Directory and dependency architecture of the feedback, recall, and distill codebase in loom-engine">
+        <!-- Column 1: CLI -->
+        <rect x="14" y="16" width="215" height="388" rx="8" class="lmb"/>
+        <text x="28" y="38" class="title hl">cmd/loom/</text>
+        <text x="28" y="54" class="m">Go CLI commands</text>
+
+        <rect x="26" y="68" width="191" height="48" rx="5" class="box"/>
+        <text x="36" y="87" class="cd">main.go</text>
+        <text x="36" y="103" class="sub">start (--slot/prompt), answer</text>
+
+        <rect x="26" y="124" width="191" height="48" rx="5" class="box"/>
+        <text x="36" y="143" class="cd">feedback.go</text>
+        <text x="36" y="159" class="sub">comment, rate, correct, import</text>
+
+        <rect x="26" y="180" width="191" height="42" rx="5" class="box"/>
+        <text x="36" y="198" class="cd">feedback_fields.go</text>
+        <text x="36" y="213" class="sub">inspect declared scopes/fields</text>
+
+        <rect x="26" y="230" width="191" height="48" rx="5" class="box"/>
+        <text x="36" y="249" class="cd">open.go &amp; review.go</text>
+        <text x="36" y="265" class="sub">gate &amp; artifact page flows</text>
+
+        <rect x="26" y="286" width="191" height="48" rx="5" class="box"/>
+        <text x="36" y="305" class="cd">artifact.go</text>
+        <text x="36" y="321" class="sub">show / list / edit -m "&lt;why&gt;"</text>
+
+        <rect x="26" y="346" width="191" height="44" rx="5" class="box-alt"/>
+        <text x="36" y="365" class="m">Integration tests: *_test.go</text>
+        <text x="36" y="380" class="m">recall_workflow_integration…</text>
+
+        <!-- Column 2: Kernel -->
+        <rect x="255" y="16" width="232" height="388" rx="8" class="lmb"/>
+        <text x="269" y="38" class="title hl">internal/kernel/</text>
+        <text x="269" y="54" class="m">Go core engine (workflow-agnostic)</text>
+
+        <rect x="267" y="68" width="208" height="46" rx="5" class="box"/>
+        <text x="277" y="87" class="cd">sqlite.go &amp; store.go</text>
+        <text x="277" y="103" class="sub">4 tables, Bundle, Finish, Answer</text>
+
+        <rect x="267" y="122" width="208" height="46" rx="5" class="box"/>
+        <text x="277" y="141" class="cd">feedback.go &amp; feedbackstore.go</text>
+        <text x="277" y="157" class="sub">CheckRecord, CheckPageRecord, f-N</text>
+
+        <rect x="267" y="176" width="208" height="46" rx="5" class="box"/>
+        <text x="277" y="195" class="cd">slots.go &amp; artifacts.go</text>
+        <text x="277" y="211" class="sub">FillSlot, NewestThatCounts</text>
+
+        <rect x="267" y="230" width="208" height="46" rx="5" class="box"/>
+        <text x="277" y="249" class="cd">snapshot.go</text>
+        <text x="277" y="265" class="sub">Freeze(), WriteSnapshotFolder()</text>
+
+        <rect x="267" y="284" width="208" height="46" rx="5" class="box"/>
+        <text x="277" y="303" class="cd">page.go, loop.go, dagger.go</text>
+        <text x="277" y="319" class="sub">OpenPage, Tick, dagger api call</text>
+
+        <rect x="267" y="338" width="208" height="52" rx="5" class="box"/>
+        <text x="277" y="357" class="cd">topology.go, manifest.go</text>
+        <text x="277" y="373" class="cd">schema/workflow.cue</text>
+
+        <!-- Column 3: Shared Modules -->
+        <rect x="513" y="16" width="212" height="388" rx="8" class="rcb"/>
+        <text x="527" y="38" class="title hr">modules/</text>
+        <text x="527" y="54" class="m">Shared Python &amp; Dagger</text>
+
+        <rect x="525" y="68" width="188" height="96" rx="5" class="box"/>
+        <text x="535" y="88" class="cd hh">plannotator/</text>
+        <text x="535" y="105" class="m">__init__.py (Dagger Service)</text>
+        <text x="535" y="121" class="m">serve.py (lifecycle + POST)</text>
+        <text x="535" y="137" class="m">review.py (parser + quotes)</text>
+        <text x="535" y="153" class="sub">Pinned v0.28.32 + SHA-256</text>
+
+        <rect x="525" y="176" width="188" height="92" rx="5" class="box"/>
+        <text x="535" y="196" class="cd hd">snapshot/</text>
+        <text x="535" y="213" class="m">__init__.py (Dagger Tools)</text>
+        <text x="535" y="229" class="m">folder.py (pure Python)</text>
+        <text x="535" y="245" class="sub">files(), read(), search()</text>
+        <text x="535" y="260" class="sub">48 KiB-safe budgeted reads</text>
+
+        <rect x="525" y="280" width="188" height="110" rx="5" class="box"/>
+        <text x="535" y="300" class="cd hr">role/ (loom_role)</text>
+        <text x="535" y="317" class="m">lessons.py (lessons_section)</text>
+        <text x="535" y="333" class="m">role.py (checked, envelope)</text>
+        <text x="535" y="349" class="m">chat.py (Dagger LLM loop)</text>
+        <text x="535" y="365" class="sub">Plain Python pkg (ADR 0015)</text>
+        <text x="535" y="380" class="sub">Imported by every role</text>
+
+        <!-- Column 4: Workflows -->
+        <rect x="751" y="16" width="215" height="388" rx="8" class="dgb"/>
+        <text x="765" y="38" class="title hd">workflows/</text>
+        <text x="765" y="54" class="m">Manifests + step modules</text>
+
+        <rect x="763" y="68" width="191" height="178" rx="5" class="box"/>
+        <text x="773" y="88" class="cd hd">recall/ (Producer)</text>
+        <text x="773" y="104" class="m">workflow.json (distill→gate)</text>
+        <text x="773" y="120" class="m">modules/distill/src/…</text>
+        <text x="773" y="136" class="m">· __init__.py (reply tools)</text>
+        <text x="773" y="151" class="m">· step.py &amp; prompts.py</text>
+        <text x="773" y="166" class="m">· earlier.py (new + count)</text>
+        <text x="773" y="181" class="m">· reply.py (validation)</text>
+        <text x="773" y="196" class="m">· revision.py (merge + IDs)</text>
+        <text x="773" y="211" class="m">· review.py (review.md)</text>
+        <text x="773" y="232" class="sub">Writes slot: recall (write)</text>
+
+        <rect x="763" y="258" width="191" height="132" rx="5" class="box"/>
+        <text x="773" y="278" class="cd hr">Consumers (slot: recall)</text>
+        <text x="773" y="297" class="m">deep-research/</text>
+        <text x="773" y="311" class="sub">scope, research, write + UI</text>
+        <text x="773" y="330" class="m">cve/ (cve-severity)</text>
+        <text x="773" y="344" class="sub">rate → rating.json (severity)</text>
+        <text x="773" y="363" class="m">tender/ (tender-sort)</text>
+        <text x="773" y="377" class="sub">sort → bin.json (bin)</text>
+
+        <!-- Dependency arrows between columns -->
+        <path d="M 229 145 L 253 145" class="ln-lm"/>
+        <path d="M 487 118 L 511 118" class="ln-hm"/>
+        <path d="M 487 220 L 511 220" class="ln-dg"/>
+        <path d="M 725 220 L 749 165" class="ln-dg"/>
+        <path d="M 725 325 L 749 325" class="ln-rc"/>
+        <path d="M 725 305 L 749 205" class="ln-rc"/>
+      </svg>
+    </div>
+    <figcaption><strong>Figure 2 — Codebase layout and module dependencies inside <code>loom-engine/</code>.</strong> Pure domain logic in Python (<code>folder.py</code>, <code>review.py</code>, <code>lessons.py</code>, <code>role.py</code>, and all of <code>recall_distill/*.py</code> except <code>__init__.py</code>) imports nothing from the Dagger SDK so unit tests run directly under plain <code>python3</code> without a Dagger engine.</figcaption>
+  </figure>
+
+  <h3>Interactive component &amp; file index</h3>
+  <div class="filter-bar" id="codeFilters" role="group" aria-label="Filter files by subsystem">
+    <button class="filter-btn active" data-cat="all" type="button">All (27)</button>
+    <button class="filter-btn" data-cat="feedback" type="button">Feedback Capture</button>
+    <button class="filter-btn" data-cat="ui" type="button">Gates &amp; Plannotator</button>
+    <button class="filter-btn" data-cat="slots" type="button">Revisions &amp; Slots</button>
+    <button class="filter-btn" data-cat="snapshot" type="button">Snapshots &amp; Tools</button>
+    <button class="filter-btn" data-cat="distill" type="button">Distill Engine</button>
+    <button class="filter-btn" data-cat="recall" type="button">Recall Consumers</button>
+  </div>
+  <div class="tbl">
+    <table id="codeTable">
+      <thead>
+        <tr><th>Subsystem</th><th>Path (under <code>loom-engine/</code>)</th><th>Key Symbols</th><th>Responsibility</th></tr>
+      </thead>
+      <tbody>
+        <tr data-cat="feedback"><td><span class="badge b-lm">Feedback</span></td><td class="mono">internal/kernel/feedback.go</td><td class="mono">CheckRecord, CheckPageRecord, checkQuote, checkItem, checkRating, checkCorrection</td><td>Pure validation of feedback records against a run's topology and artifact bytes; sets <code>failed</code> on page quote faults.</td></tr>
+        <tr data-cat="feedback"><td><span class="badge b-lm">Feedback</span></td><td class="mono">internal/kernel/feedbackstore.go</td><td class="mono">AddFeedback, insertFeedback, Feedback</td><td>Append-only inserts into SQLite <code>feedback</code> table (<code>f-&lt;seq&gt;</code>), atomic verification of <code>repeats</code> references.</td></tr>
+        <tr data-cat="feedback"><td><span class="badge b-lm">Feedback</span></td><td class="mono">internal/kernel/sqlite.go</td><td class="mono">schema, OpenSQLite, Answer, AnswerFromPage, Bundle, Finish</td><td>SQLite schema (<code>runs</code>, <code>journal</code>, <code>feedback</code>, <code>revisions</code>); single-transaction gate answer + feedback persistence.</td></tr>
+        <tr data-cat="feedback"><td><span class="badge b-lm">Feedback</span></td><td class="mono">cmd/loom/feedback.go</td><td class="mono">feedbackOne, feedbackImport, feedbackList, loadRecordFile, checkedRow</td><td>CLI commands <code>loom feedback comment|rate|correct|accept|import|list</code> and shared row-validation helper.</td></tr>
+        <tr data-cat="feedback"><td><span class="badge b-lm">Feedback</span></td><td class="mono">cmd/loom/feedback_fields.go</td><td class="mono">feedbackFields</td><td>Prints declared scopes, artifact methods, ratings, and correctable JSON item fields for a run.</td></tr>
+        <tr data-cat="feedback"><td><span class="badge b-lm">Feedback</span></td><td class="mono">internal/kernel/topology.go<br>internal/kernel/schema/workflow.cue</td><td class="mono">Feedback, Slots, Snapshot, Method, #Workflow</td><td>CUE schema and Go structural validation for <code>feedback</code>, <code>slots</code>, <code>snapshot</code>, and gate/artifact <code>methods</code>.</td></tr>
+
+        <tr data-cat="ui"><td><span class="badge b-hm">Review UI</span></td><td class="mono">internal/kernel/page.go</td><td class="mono">OpenPage, pageListener, Page.Result, Page.Close</td><td>Starts loopback <code>/result</code> callback HTTP server with 32-byte random token, launches Dagger page service, cleans up process group.</td></tr>
+        <tr data-cat="ui"><td><span class="badge b-hm">Review UI</span></td><td class="mono">cmd/loom/open.go</td><td class="mono">open, startPage, handedComments, waitPage, pageRow, printMarked</td><td>Runs <code>loom open &lt;run&gt;</code> at a waiting gate, maps page decision to gate answer, handles marked-comment repair display.</td></tr>
+        <tr data-cat="ui"><td><span class="badge b-hm">Review UI</span></td><td class="mono">cmd/loom/review.go</td><td class="mono">review</td><td>Runs <code>loom review &lt;run&gt; &lt;artifact&gt;</code> on any run status without mutating the run or journal; maps approve → <code>accept</code>.</td></tr>
+        <tr data-cat="ui"><td><span class="badge b-hm">Review UI</span></td><td class="mono">modules/plannotator/src/plannotator/__init__.py</td><td class="mono">Plannotator.annotate, VERSION, SHA256</td><td>Dagger module serving pinned Plannotator v0.28.32 (verified by SHA-256) on port 8080 inside <code>python:3.14-slim</code>.</td></tr>
+        <tr data-cat="ui"><td><span class="badge b-hm">Review UI</span></td><td class="mono">modules/plannotator/src/plannotator/serve.py</td><td class="mono">run, show_again, post_comments, post</td><td>Container entrypoint: launches Plannotator, preloads unrepaired marked comments via <code>/api/external-annotations</code>, POSTs result to kernel.</td></tr>
+        <tr data-cat="ui"><td><span class="badge b-hm">Review UI</span></td><td class="mono">modules/plannotator/src/plannotator/review.py</td><td class="mono">page_result, feedback_records, selector, tolerant_search, with_context, shown_comments</td><td>Pure Python parser turning Plannotator Markdown into feedback records; strips Markdown for quote matching &amp; disambiguates with prefix/suffix.</td></tr>
+
+        <tr data-cat="slots"><td><span class="badge b-rc">Slots</span></td><td class="mono">internal/kernel/slots.go</td><td class="mono">FillSlot, NewestThatCounts, CheckSlotWrites, FilledSlots</td><td>Resolves <code>--slot</code> bindings at run start, enforces "person or delivered run" visibility, validates step slot writes in envelopes.</td></tr>
+        <tr data-cat="slots"><td><span class="badge b-rc">Slots</span></td><td class="mono">internal/kernel/artifacts.go<br>internal/kernel/envelope.go</td><td class="mono">Artifacts.Put, PutAll, ParseEnvelope</td><td>Content-addressed immutable <code>0444</code> files under <code>.loom/artifacts/&lt;sha256&gt;</code>; requires non-empty <code>why</code> on every step artifact.</td></tr>
+        <tr data-cat="slots"><td><span class="badge b-rc">Slots</span></td><td class="mono">cmd/loom/artifact.go<br>cmd/loom/main.go</td><td class="mono">editArtifact, showRevision, listRevisions, fillSlots</td><td>CLI commands <code>loom artifact edit|show|list</code> and <code>loom start --slot / --prompt</code> flag parsing.</td></tr>
+
+        <tr data-cat="snapshot"><td><span class="badge b-lm">Snapshot</span></td><td class="mono">internal/kernel/snapshot.go</td><td class="mono">Freeze, frozenFile, WriteSnapshotFolder, FrozenSnapshot</td><td>Freezes deterministic <code>FrozenFile</code> JSON at run start; materializes <code>snapshot.json</code>, truncated <code>journals/*.jsonl</code>, and referenced <code>artifacts/*</code> at launch.</td></tr>
+        <tr data-cat="snapshot"><td><span class="badge b-lm">Snapshot</span></td><td class="mono">internal/kernel/loop.go<br>internal/kernel/dagger.go</td><td class="mono">Kernel.Tick, snapshotFolder, Dagger.Launch</td><td>Creates and tears down temp snapshot folder per step launch; passes <code>--&lt;arg&gt; &lt;abs-path&gt;</code> alongside <code>--bundle</code> to Dagger.</td></tr>
+        <tr data-cat="snapshot"><td><span class="badge b-dg">Snapshot</span></td><td class="mono">modules/snapshot/src/snapshot/__init__.py<br>modules/snapshot/src/snapshot/folder.py</td><td class="mono">Snapshot.files, Snapshot.read, Snapshot.search, inside</td><td>Generic Dagger tool module exposing paginated, byte-capped file listing, chunked reading, and case-insensitive search over any folder.</td></tr>
+
+        <tr data-cat="distill"><td><span class="badge b-dg">Distill</span></td><td class="mono">workflows/recall/workflow.json</td><td class="mono">steps: distill → review, slots: recall (write:true)</td><td>Workflow manifest declaring snapshot intake, <code>distill</code> agent (max 3 visits), <code>review</code> gate (Plannotator + CLI), and writable <code>recall</code> slot.</td></tr>
+        <tr data-cat="distill"><td><span class="badge b-dg">Distill</span></td><td class="mono">workflows/recall/modules/distill/src/recall_distill/__init__.py</td><td class="mono">RecallDistill.run, keep, change, drop, new_lesson, link, set_aside</td><td>Dagger boundary: exports snapshot folder to temp dir, binds snapshot tools + self reply tools to Chat.</td></tr>
+        <tr data-cat="distill"><td><span class="badge b-dg">Distill</span></td><td class="mono">workflows/recall/modules/distill/src/recall_distill/step.py</td><td class="mono">distill, _reply_calls, _lessons_why</td><td>Orchestrates pre-flight checks, Opus 5.5 conversation, 1-retry check loop, artifact/output creation, and code-written revision whys.</td></tr>
+        <tr data-cat="distill"><td><span class="badge b-dg">Distill</span></td><td class="mono">workflows/recall/modules/distill/src/recall_distill/prompts.py</td><td class="mono">SYSTEM, distill, _lessons, _revisions, _new_records, _artifacts</td><td>Constructs distiller prompt with earlier lessons + counts, revision history, new records, inline small artifacts (≤4,000 chars), and revise context.</td></tr>
+        <tr data-cat="distill"><td><span class="badge b-dg">Distill</span></td><td class="mono">workflows/recall/modules/distill/src/recall_distill/earlier.py</td><td class="mono">earlier_lessons, new_records, count, Count</td><td>Parses earlier recall revision, identifies unhandled comments/corrections, and computes outcome counts <code>Count(linked, reviewed)</code>.</td></tr>
+        <tr data-cat="distill"><td><span class="badge b-dg">Distill</span></td><td class="mono">workflows/recall/modules/distill/src/recall_distill/reply.py</td><td class="mono">read_calls, check</td><td>Collects reply tool calls into 4 lists and enforces exact 1-per-lesson decisions, valid record refs, no dropped-lesson links, and full new-record coverage.</td></tr>
+        <tr data-cat="distill"><td><span class="badge b-dg">Distill</span></td><td class="mono">workflows/recall/modules/distill/src/recall_distill/revision.py<br>workflows/recall/modules/distill/src/recall_distill/review.py</td><td class="mono">new_ids, highest, next_revision, review_text</td><td>Deterministically merges decisions into next <code>lessons.json</code>, assigns globally unique <code>lesson-&lt;n&gt;</code> IDs across history, and renders <code>review.md</code>.</td></tr>
+
+        <tr data-cat="recall"><td><span class="badge b-rc">Recall</span></td><td class="mono">modules/role/src/loom_role/lessons.py<br>role.py, chat.py</td><td class="mono">lessons, lessons_section, checked, envelope, Chat</td><td>Shared role package: extracts only <code>lesson.text</code> strings into <code>&lt;lessons&gt;</code> prompt XML; manages Dagger LLM stepping &amp; 1-retry check loop.</td></tr>
+        <tr data-cat="recall"><td><span class="badge b-rc">Recall</span></td><td class="mono">workflows/{deep-research,cve,tender}/</td><td class="mono">workflow.json + prompts.py</td><td>Real workflows declaring <code>feedback</code> schemas and read-only <code>recall</code> slots, calling <code>lessons_section(bundle)</code> in every prompt.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ====================================================================== -->
+<!-- SECTION 3: END-TO-END DEEP DIVE                                        -->
+<!-- ====================================================================== -->
+<section id="deep-dive">
+  <p class="eyebrow">Part 3 — Lifecycle Deep Dive</p>
+  <h2>End-to-end deep dive: tracing one feedback cycle</h2>
+  <p>To see how the pieces interlock, trace a single correction from the moment a human reacts to a run's artifact until that lesson alters the prompt of a future run.</p>
+
+  <span class="phase-tag b-lm">Phase 1 — Declare &amp; Record Feedback</span>
+  <p>Every workflow declares its feedback contract in <code>workflow.json</code> (validated at <code>loom check</code> and <code>loom start</code> against the embedded CUE schema <code>internal/kernel/schema/workflow.cue</code>). The topology copy is frozen onto the run row in SQLite so later edits to <code>workflow.json</code> never invalidate feedback on older runs.</p>
+  <p>A person records feedback through three unified entrances — all producing the exact same JSON record shape:</p>
+  <ul class="t">
+    <li><strong>Single CLI record:</strong> <code>loom feedback comment | rate | correct | accept &lt;run&gt; &lt;artifact&gt; [flags]</code></li>
+    <li><strong>Batch JSON / Gate CLI:</strong> <code>loom feedback import &lt;run&gt; review.json</code> or <code>loom answer &lt;run&gt; revise --feedback review.json</code> (all-or-nothing transaction)</li>
+    <li><strong>Browser review page:</strong> <code>loom open &lt;run&gt;</code> (at a waiting gate) or <code>loom review &lt;run&gt; &lt;artifact&gt;</code> (on any run status, without altering run state or journal)</li>
+  </ul>
+
+  <figure>
+    <div class="scroll">
+      <svg class="dg wide" viewBox="0 0 980 350" role="img" aria-label="SQLite database schema and content-addressed artifact store relationships">
+        <!-- SQLite Container -->
+        <rect x="14" y="14" width="710" height="322" rx="8" class="zone-lm"/>
+        <text x="28" y="34" class="m hl">SQLITE STORE (.loom/loom.db) — WAL mode · synchronous=FULL · _txlock=immediate · MaxOpenConns=1</text>
+
+        <!-- Table: runs -->
+        <rect x="28" y="48" width="208" height="272" rx="6" class="box"/>
+        <rect x="28" y="48" width="208" height="30" rx="6" class="lmb"/>
+        <text x="40" y="68" class="h hl">runs</text>
+        <text x="172" y="68" class="m">PK: id</text>
+        <text x="40" y="96" class="cd">id TEXT PRIMARY KEY</text>
+        <text x="40" y="114" class="m">workflow TEXT</text>
+        <text x="40" y="130" class="m">module, module_digest</text>
+        <text x="40" y="146" class="m">topology TEXT (frozen JSON)</text>
+        <text x="40" y="162" class="m">input TEXT ({question,prompt})</text>
+        <text x="40" y="178" class="m">state TEXT (current step)</text>
+        <text x="40" y="194" class="cd hl">status TEXT</text>
+        <text x="46" y="209" class="sub">ready | running | waiting</text>
+        <text x="46" y="223" class="sub">delivered | abandoned</text>
+        <text x="40" y="241" class="m">visits TEXT (JSON map)</text>
+        <text x="40" y="257" class="m">launches INTEGER (0..2)</text>
+        <text x="40" y="273" class="m">created, updated TEXT</text>
+        <text x="40" y="304" class="sub">Holds "where the run is"</text>
+
+        <!-- Table: journal -->
+        <rect x="262" y="48" width="212" height="128" rx="6" class="box"/>
+        <rect x="262" y="48" width="212" height="30" rx="6" class="lmb"/>
+        <text x="274" y="68" class="h hl">journal</text>
+        <text x="374" y="68" class="m">idx(run_id,seq)</text>
+        <text x="274" y="95" class="cd">seq INTEGER PK</text>
+        <text x="274" y="111" class="m">run_id, time, event, step</text>
+        <text x="274" y="127" class="m">attrs TEXT (snapshot, outcome…)</text>
+        <text x="274" y="143" class="m">body TEXT (slots, convos, arts)</text>
+        <text x="274" y="164" class="sub">Append-only · cut at journal_end</text>
+
+        <!-- Table: feedback -->
+        <rect x="262" y="190" width="212" height="130" rx="6" class="box"/>
+        <rect x="262" y="190" width="212" height="30" rx="6" class="hmb"/>
+        <text x="274" y="210" class="h hh">feedback</text>
+        <text x="402" y="210" class="m">id: f-&lt;seq&gt;</text>
+        <text x="274" y="236" class="cd">seq PK · id UNIQUE</text>
+        <text x="274" y="252" class="m">run, step, artifact_digest</text>
+        <text x="274" y="268" class="m">selector, kind, scope, value</text>
+        <text x="274" y="284" class="m">reason, repeats, author</text>
+        <text x="274" y="300" class="cd hw">failed TEXT DEFAULT ''</text>
+        <text x="274" y="314" class="sub">Never updated or deleted</text>
+
+        <!-- Table: revisions -->
+        <rect x="498" y="48" width="212" height="272" rx="6" class="box"/>
+        <rect x="498" y="48" width="212" height="30" rx="6" class="rcb"/>
+        <text x="510" y="68" class="h hr">revisions</text>
+        <text x="615" y="68" class="m">UQ(art,num)</text>
+        <text x="510" y="96" class="cd">seq INTEGER PK</text>
+        <text x="510" y="114" class="cd hr">artifact TEXT</text>
+        <text x="516" y="130" class="sub">run: "&lt;run&gt;/&lt;name&gt;"</text>
+        <text x="516" y="145" class="sub">project: "&lt;name&gt;" (no /)</text>
+        <text x="510" y="164" class="m">number INTEGER (1, 2, 3…)</text>
+        <text x="510" y="180" class="cd">digest TEXT (SHA-256)</text>
+        <text x="510" y="196" class="m">media_type TEXT</text>
+        <text x="510" y="212" class="m">maker: 'run' | 'person'</text>
+        <text x="510" y="228" class="m">run, step (when maker='run')</text>
+        <text x="510" y="244" class="cd">why TEXT (required!)</text>
+        <text x="510" y="260" class="m">time TEXT (RFC3339Nano)</text>
+        <text x="510" y="288" class="sub">Counts if maker='person'</text>
+        <text x="510" y="303" class="sub">OR joined runs.status='delivered'</text>
+
+        <!-- Filesystem Artifacts -->
+        <rect x="748" y="14" width="218" height="322" rx="8" class="zone-rc"/>
+        <text x="762" y="34" class="m hr">ARTIFACT DIRECTORY</text>
+        <text x="762" y="49" class="m">.loom/artifacts/</text>
+
+        <rect x="762" y="66" width="190" height="58" rx="6" class="box"/>
+        <text x="774" y="86" class="cd">&lt;sha256-of-report&gt;</text>
+        <text x="774" y="102" class="sub">Run artifacts (plan.md,</text>
+        <text x="774" y="116" class="sub">report.md, rating.json…)</text>
+
+        <rect x="762" y="140" width="190" height="58" rx="6" class="rcb"/>
+        <text x="774" y="160" class="cd hr">&lt;sha256-of-lessons&gt;</text>
+        <text x="774" y="176" class="sub">Project artifact revisions</text>
+        <text x="774" y="190" class="m">lessons.json (rev 1, 2, …)</text>
+
+        <rect x="762" y="214" width="190" height="58" rx="6" class="lmb"/>
+        <text x="774" y="234" class="cd hl">&lt;sha256-of-snapshot&gt;</text>
+        <text x="774" y="250" class="sub">Frozen snapshot.json</text>
+        <text x="774" y="264" class="sub">Referenced by run.start</text>
+
+        <rect x="762" y="286" width="190" height="36" rx="5" class="okb"/>
+        <text x="772" y="308" class="m hok">chmod 0444 · os.Link once</text>
+
+        <!-- Relations -->
+        <path d="M 236 108 L 260 108" class="ln"/>
+        <path d="M 236 250 L 260 250" class="ln"/>
+        <path d="M 474 252 L 490 252 L 490 330 L 736 330 L 736 95 L 760 95" class="ln-hm"/>
+        <path d="M 710 176 L 760 176" class="ln-rc"/>
+        <path d="M 474 127 L 486 127 L 486 38 L 738 38 L 738 243 L 760 243" class="lnd"/>
+      </svg>
+    </div>
+    <figcaption><strong>Figure 3 — Storage schema across SQLite and content-addressed files.</strong> Every feedback record points either to a gate <code>(run, step)</code> with empty <code>artifact_digest</code> or to an immutable artifact digest. Snapshots store no extra SQLite table — only one SHA-256 JSON file pointed to from <code>journal.attrs.snapshot</code> on the <code>loom.run.start</code> row.</figcaption>
+  </figure>
+
+  <span class="phase-tag b-lm">Phase 2 — Freeze the Past into a Snapshot</span>
+  <p>When a person runs <code>loom start recall cve-severity --slot recall=cve-lessons --prompt "Focus on moderate vs important."</code>, the kernel detects that <code>workflows/recall/workflow.json</code> declares a <code>snapshot</code> block. Because of this declaration, the positional argument <code>"cve-severity"</code> is treated as the <em>workflow name to learn from</em> (not free text).</p>
+  <p>Before creating the run, <code>store.Freeze()</code> opens a single SQLite transaction and snapshots three things at that exact instant: (1) every run of <code>cve-severity</code> in any status, capturing each run's <code>slots</code> and its highest journal sequence number <code>journal_end</code>; (2) every feedback row belonging to those runs in store order; and (3) every revision of every project artifact bound by the new distiller run (here, all revisions of <code>cve-lessons</code> with their makers and <code>why</code>s). Crucially, the JSON holds no wall-clock freeze timestamp, so freezing identical state twice yields the exact same SHA-256 digest.</p>
+
+  <figure>
+    <div class="scroll">
+      <svg class="dg wide" viewBox="0 0 980 390" role="img" aria-label="Sequence diagram of snapshot freeze at loom start and folder materialization at loom serve launch">
+        <!-- Lifelines -->
+        <rect x="20" y="16" width="120" height="36" rx="6" class="hmb"/>
+        <text x="80" y="39" text-anchor="middle" class="h">loom start</text>
+        <line x1="80" y1="52" x2="80" y2="375" class="lifeline"/>
+
+        <rect x="195" y="16" width="130" height="36" rx="6" class="lmb"/>
+        <text x="260" y="39" text-anchor="middle" class="h">SQLite Store</text>
+        <line x1="260" y1="52" x2="260" y2="375" class="lifeline"/>
+
+        <rect x="380" y="16" width="140" height="36" rx="6" class="rcb"/>
+        <text x="450" y="39" text-anchor="middle" class="h">.loom/artifacts/</text>
+        <line x1="450" y1="52" x2="450" y2="375" class="lifeline"/>
+
+        <rect x="575" y="16" width="140" height="36" rx="6" class="lmb"/>
+        <text x="645" y="39" text-anchor="middle" class="h">loom serve (Tick)</text>
+        <line x1="645" y1="52" x2="645" y2="375" class="lifeline"/>
+
+        <rect x="780" y="16" width="180" height="36" rx="6" class="dgb"/>
+        <text x="870" y="39" text-anchor="middle" class="h">Dagger (distill.run)</text>
+        <line x1="870" y1="52" x2="870" y2="375" class="lifeline"/>
+
+        <!-- Step 1: FillSlot -->
+        <path d="M 80 76 L 258 76" class="ln-lm"/>
+        <text x="92" y="70" class="cd">1. FillSlot(recall=cve-lessons)</text>
+        <path d="M 260 98 L 82 98" class="lnd"/>
+        <text x="92" y="93" class="m">NewestThatCounts → {rev, digest} (or empty if write:true)</text>
+
+        <!-- Step 2: Freeze -->
+        <path d="M 80 124 L 258 124" class="ln-lm"/>
+        <text x="92" y="118" class="cd">2. Freeze("cve-severity", bound) [1 SQLite tx]</text>
+        <path d="M 260 144 L 448 144" class="ln-rc"/>
+        <text x="272" y="138" class="m">Put(FrozenFile JSON) → sha256 digest</text>
+
+        <!-- Step 3: CreateRun -->
+        <path d="M 80 170 L 258 170" class="ln-lm"/>
+        <text x="92" y="164" class="cd">3. CreateRun(r) [slots + SnapshotRef in loom.run.start]</text>
+
+        <!-- Time separator -->
+        <rect x="20" y="188" width="940" height="24" rx="4" class="warnb"/>
+        <text x="490" y="204" text-anchor="middle" class="m hw">--- Later: new feedback or run events may arrive in SQLite; they are INVISIBLE to this run ---</text>
+
+        <!-- Step 4: NextReady + Bundle -->
+        <path d="M 645 234 L 262 234" class="ln-lm"/>
+        <text x="355" y="228" class="cd">4. NextReady() + Bundle(r) [reads bound slot file]</text>
+
+        <!-- Step 5: WriteSnapshotFolder -->
+        <path d="M 645 266 L 452 266" class="ln-rc"/>
+        <text x="462" y="260" class="cd">5. Read frozen file + copy referenced artifacts</text>
+        <path d="M 645 292 L 262 292" class="ln-lm"/>
+        <text x="320" y="286" class="m">Write journals/&lt;run&gt;.jsonl WHERE seq &lt;= journal_end</text>
+
+        <!-- Step 6: Begin + Launch -->
+        <path d="M 645 322 L 868 322" class="ln-dg"/>
+        <text x="652" y="316" class="cd">6. Begin() → dagger run --bundle --folder</text>
+
+        <!-- Step 7: Return & Cleanup -->
+        <path d="M 870 352 L 647 352" class="ln-ok"/>
+        <text x="652" y="346" class="m hok">7. Envelope → Finish() · RemoveAll(tmp)</text>
+      </svg>
+    </div>
+    <figcaption><strong>Figure 4 — Snapshot freeze vs. launch-time folder materialization.</strong> Only the compact <code>snapshot.json</code> index is copied at run creation. Journals (up to <code>journal_end</code>) and referenced artifacts are materialized into a temporary folder on each launch and deleted immediately after, guaranteeing retry determinism without duplicating megabytes of immutable data.</figcaption>
+  </figure>
+
+  <span class="phase-tag b-dg">Phase 3 — Distill Execution &amp; Structured Reply Tools</span>
+  <p>Inside Dagger, <code>workflows/recall/modules/distill</code> runs <code>step.distill()</code>. Before paying for any LLM call, Python checks three pre-flight guards: (1) the <code>recall</code> slot is bound, (2) <code>snapshot.json</code> and any earlier <code>lessons.json</code> parse cleanly, and (3) at least one <code>comment</code> or <code>correction</code> in <code>snapshot.json</code> is <strong>new</strong> (not yet named in any earlier lesson's <code>records</code>, in <code>links</code>, or in <code>set_aside</code>). If nothing is new, the step exits <code>invalid</code> immediately at zero token cost.</p>
+  <p>When new records exist, the distiller builds a structured prompt containing:</p>
+  <ul class="t">
+    <li>The target workflow name and optional <code>--prompt</code> text inside <code>&lt;words_of_the_person&gt;</code></li>
+    <li>Every earlier lesson <em>in full</em> alongside its deterministic outcome count: <em>"a linked record came in X of Y reviewed runs that had the lesson"</em></li>
+    <li>The complete revision history of the project artifact (including human <code>loom artifact edit</code> messages so the distiller sees why a person removed or altered a lesson)</li>
+    <li>Every new record with its run input and journal file path (<code>journals/&lt;run&gt;.jsonl</code>)</li>
+    <li>Referenced artifact texts inline if ≤ <code>4,000</code> characters, or path + character count when larger</li>
+    <li>On a <code>revise</code> loop-back: <code>&lt;earlier_draft&gt;</code> and <code>&lt;reviewer_comment&gt;</code></li>
+  </ul>
+  <p>The model (<code>claude-opus-5-5</code>, reasoning effort <code>high</code>, 40-step budget, 32,000 max tokens, wrap-up warning at 4 steps remaining) gets <strong>exactly 9 tools</strong>: 3 read tools from <code>modules/snapshot</code> (<code>files</code>, <code>read</code>, <code>search</code>) to inspect long artifacts or full run conversations, and 6 reply tools exposed by <code>RecallDistill</code> itself (<code>keep</code>, <code>change</code>, <code>drop</code>, <code>newLesson</code>, <code>link</code>, <code>setAside</code>). Each reply tool is a schema-enforced stub returning <code>RECEIVED</code>; when the model finishes its turn, <code>step.py</code> extracts all non-errored tool calls from <code>chat.messages()</code> and validates the entire reply holistically in <code>reply.py</code>. If anything fails, <code>loom_role.role.checked</code> returns all errors to the model for one retry (only calls after the retry count).</p>
+  <p>Once valid, pure Python code in <code>revision.py</code> constructs the next <code>lessons.json</code>, scans every historical revision to allocate monotonically increasing <code>lesson-&lt;n&gt;</code> IDs, recomputes outcome counts with the draft's new links, and renders a human-readable <code>review.md</code>. The envelope returns <code>lessons.json</code> tagged with <code>"slot": "recall"</code> and <code>review.md</code> as a run artifact.</p>
+
+  <span class="phase-tag b-ok">Phase 4 — Human Review Gate &amp; Approval</span>
+  <p>When the kernel's <code>Finish()</code> saves the <code>distill</code> envelope, it inserts <code>lessons.json</code> as revision <code>N+1</code> of the bound project artifact and moves the run to the <code>review</code> gate (<code>status: waiting</code>). <strong>Because the run is not yet delivered, revision N+1 is a draft</strong> — any other workflow starting with <code>--slot recall=&lt;name&gt;</code> ignores it and continues binding revision <code>N</code>.</p>
+  <p>The human reviews <code>review.md</code> either in the browser via <code>loom open &lt;run&gt;</code> (Plannotator) or via <code>loom answer &lt;run&gt; approve|revise</code>:</p>
+  <ul class="t">
+    <li><strong><code>approve</code>:</strong> Transitions to <code>deliver</code> (<code>status: delivered</code>). Revision <code>N+1</code> now satisfies <code>NewestThatCounts</code> and becomes active for all subsequent runs.</li>
+    <li><strong><code>revise</code>:</strong> Transitions back to <code>distill</code> (capped at <code>max_visits: 3</code>). The distiller runs again from the <em>same</em> frozen snapshot and earlier lessons, sees its earlier draft and the reviewer's comment, keeps draft lesson IDs stable, and emits revision <code>N+2</code>.</li>
+  </ul>
+
+  <span class="phase-tag b-rc">Phase 5 — Recall Injection into Consumer Runs</span>
+  <p>On the next run of the target workflow — e.g. <code>loom start cve "…" --slot recall=cve-lessons</code> — the kernel resolves <code>cve-lessons</code> to revision <code>N+1</code>, pins <code>{artifact, revision, digest}</code> in <code>loom.run.start</code>, and places the full file string in <code>bundle.slots.recall.content</code>. Inside the consumer role's Python prompt builder, <code>loom_role.lessons.lessons_section(bundle)</code> parses the JSON and strips away every metadata field except <code>lesson.text</code>.</p>
+
+  <figure>
+    <div class="scroll">
+      <svg class="dg wide" viewBox="0 0 980 285" role="img" aria-label="Information visibility funnel comparing what the distiller and reviewer see versus what the consumer agent sees">
+        <!-- Left: Full lessons.json -->
+        <rect x="16" y="18" width="330" height="250" rx="8" class="rcb"/>
+        <text x="32" y="42" class="title hr">lessons.json (Project Artifact)</text>
+        <text x="32" y="59" class="m">Stored in .loom/artifacts/&lt;digest&gt;</text>
+
+        <rect x="30" y="72" width="302" height="114" rx="5" class="box"/>
+        <text x="42" y="90" class="cd">lessons[]:</text>
+        <text x="52" y="107" class="m">id: "lesson-3"</text>
+        <text x="52" y="122" class="m">observed, why, scope, expects</text>
+        <text x="52" y="137" class="m">records: ["f-12", "f-19"]</text>
+        <rect x="46" y="146" width="274" height="30" rx="4" class="okb"/>
+        <text x="54" y="165" class="cd hok">text: "Rate app-lib DoS moderate…"</text>
+
+        <rect x="30" y="194" width="146" height="62" rx="5" class="box"/>
+        <text x="42" y="213" class="cd">links[]:</text>
+        <text x="42" y="229" class="m">{record, lesson}</text>
+        <text x="42" y="244" class="sub">Outcome tracking</text>
+
+        <rect x="186" y="194" width="146" height="62" rx="5" class="box"/>
+        <text x="198" y="213" class="cd">set_aside[]:</text>
+        <text x="198" y="229" class="m">{record, reason}</text>
+        <text x="198" y="244" class="sub">One-off / dropped</text>
+
+        <!-- Top Right: Distiller & Reviewer -->
+        <rect x="415" y="18" width="548" height="112" rx="8" class="dgb"/>
+        <text x="432" y="42" class="title hd">What the Distiller &amp; Human Reviewer See</text>
+        <text x="432" y="61" class="sub">Full JSON of every lesson, links, set_aside, revision log &amp; Count(linked, reviewed)</text>
+        <rect x="432" y="74" width="514" height="44" rx="5" class="box"/>
+        <text x="444" y="92" class="m">Purpose: causal diagnosis, audit trail, preventing drift across revisions,</text>
+        <text x="444" y="108" class="m">deciding keep / change / drop, and checking whether complaints still recur.</text>
+
+        <!-- Bottom Right: Consumer Role -->
+        <rect x="415" y="152" width="548" height="116" rx="8" class="okb"/>
+        <text x="432" y="176" class="title hok">What Consumer Roles See (via loom_role.lessons.lessons_section)</text>
+        <rect x="432" y="188" width="514" height="68" rx="5" class="box"/>
+        <text x="444" y="206" class="cd">&lt;lessons&gt;</text>
+        <text x="444" y="221" class="m">These are lessons from feedback on earlier runs. Check that a lesson fits…</text>
+        <text x="444" y="236" class="cd hok">- Rate local DoS in app libs moderate…</text>
+        <text x="444" y="250" class="cd">&lt;/lessons&gt;   (zero IDs, zero counts, zero raw feedback, zero set_aside)</text>
+
+        <!-- Arrows -->
+        <path d="M 346 88 L 413 74" class="ln-dg"/>
+        <text x="352" y="72" class="m hd">whole</text>
+        <path d="M 320 161 L 376 161 L 376 212 L 413 212" class="ln-ok"/>
+        <text x="350" y="228" class="m hok">.text only</text>
+      </svg>
+    </div>
+    <figcaption><strong>Figure 5 — Information asymmetry by design.</strong> The recall artifact carries rich scientific-method metadata (<code>observed</code>, <code>why</code>, <code>records</code>, <code>expects</code>) for the distiller and human reviewer, while <code>loom_role.lessons</code> projects only clean bulleted <code>text</code> lines into consumer prompts so working agents stay focused and unbiased.</figcaption>
+  </figure>
+</section>
+
+<!-- ====================================================================== -->
+<!-- SECTION 4: DETAILED COMPONENT BREAKDOWN                                -->
+<!-- ====================================================================== -->
+<section id="components">
+  <p class="eyebrow">Part 4 — Component-by-Component Reference</p>
+  <h2>Each component in detail</h2>
+
+  <!-- ==================================================================== -->
+  <!-- COMPONENT 4A: FEEDBACK STORE & VALIDATOR                             -->
+  <!-- ==================================================================== -->
+  <div id="comp-feedback" class="comp-head">
+    <h3>4A. Feedback Store &amp; Pure Validator</h3>
+    <span class="comp-files">internal/kernel/feedback.go · feedbackstore.go · sqlite.go · cmd/loom/feedback.go · feedback_fields.go</span>
+  </div>
+  <p>Loom enforces a single canonical record schema (ADR 0008) across all five kinds of feedback and all entry points. Validation is split cleanly between pure domain logic (<code>CheckRecord</code> / <code>CheckPageRecord</code>, zero I/O) and transactional persistence (<code>AddFeedback</code> / <code>Answer</code>).</p>
+
+  <figure>
+    <div class="scroll">
+      <svg class="dg wide" viewBox="0 0 980 390" role="img" aria-label="Feedback ingestion, validation, and atomic SQLite storage pipeline">
+        <!-- Entrances -->
+        <rect x="16" y="20" width="175" height="68" rx="6" class="hmb"/>
+        <text x="28" y="40" class="h">CLI Single Record</text>
+        <text x="28" y="56" class="m">loom feedback comment</text>
+        <text x="28" y="71" class="m">| rate | correct | accept</text>
+
+        <rect x="16" y="106" width="175" height="68" rx="6" class="hmb"/>
+        <text x="28" y="126" class="h">Batch / Gate File</text>
+        <text x="28" y="142" class="m">loom feedback import</text>
+        <text x="28" y="157" class="m">loom answer --feedback</text>
+
+        <rect x="16" y="218" width="175" height="74" rx="6" class="hmb"/>
+        <text x="28" y="238" class="h">Review Page</text>
+        <text x="28" y="254" class="m">loom open &lt;run&gt;</text>
+        <text x="28" y="269" class="m">loom review &lt;run&gt; &lt;art&gt;</text>
+        <text x="28" y="284" class="sub">comment records only</text>
+
+        <!-- Step 1: Resolve Target & Method -->
+        <rect x="218" y="40" width="184" height="132" rx="6" class="lmb"/>
+        <text x="228" y="61" class="h hl">1. Resolve &amp; Method Gate</text>
+        <text x="228" y="80" class="sub">• Lookup by name or</text>
+        <text x="236" y="95" class="m">sha256:&lt;digest&gt;</text>
+        <text x="228" y="113" class="sub">• Check AllowsMethod():</text>
+        <text x="236" y="128" class="sub">no list → command only</text>
+        <text x="236" y="143" class="sub">list → allow entry kind</text>
+        <text x="228" y="161" class="sub">• Reject pre-set failed</text>
+
+        <!-- Step 2: Pure CheckRecord / CheckPageRecord -->
+        <rect x="424" y="20" width="286" height="236" rx="6" class="lmb"/>
+        <text x="436" y="42" class="h hl">2. Pure Check (feedback.go)</text>
+        <text x="436" y="61" class="cd">Kind: comment | rating | correction</text>
+        <text x="436" y="75" class="cd">      | accept | answer</text>
+        <text x="436" y="93" class="cd">Author: person | model(role,model,run)</text>
+        <text x="436" y="110" class="sub">Scope (if set): declared in topology</text>
+        <line x1="436" y1="119" x2="698" y2="119" stroke="var(--line)"/>
+        <text x="436" y="136" class="h">Selectors (artifact targets):</text>
+        <text x="436" y="152" class="sub">• Quote: overlapping match count == 1</text>
+        <text x="436" y="168" class="sub">• Item: JSON (UseNumber) path→key + field</text>
+        <line x1="436" y1="177" x2="698" y2="177" stroke="var(--line)"/>
+        <text x="436" y="194" class="h">Kind-specific contracts:</text>
+        <text x="436" y="210" class="sub">• rating: whole art; reason if down/&lt;pass</text>
+        <text x="436" y="226" class="sub">• correction: selector+reason+allowed val</text>
+        <text x="436" y="242" class="sub">• accept: whole artifact, null value</text>
+
+        <!-- Page Quote Fault Branch -->
+        <rect x="424" y="280" width="286" height="90" rx="6" class="warnb"/>
+        <text x="436" y="301" class="h hw">Page Exception: CheckPageRecord</text>
+        <text x="436" y="319" class="sub">If page comment fails ONLY quote check</text>
+        <text x="436" y="334" class="sub">(0 or &gt;1 matches), keep record &amp; set</text>
+        <text x="436" y="350" class="cd hw">row.Failed = fault.reason</text>
+        <text x="436" y="364" class="sub">so human never loses review text.</text>
+
+        <!-- Step 3: Atomic SQLite Tx -->
+        <rect x="738" y="40" width="228" height="216" rx="6" class="okb"/>
+        <text x="750" y="61" class="h hok">3. Atomic SQLite Tx</text>
+        <text x="750" y="81" class="sub">All rows in one transaction:</text>
+        <text x="750" y="100" class="sub">• Verify every repeats ID exists</text>
+        <text x="758" y="115" class="m">SELECT COUNT(*) WHERE id=?</text>
+        <text x="750" y="134" class="sub">• Assign sequential ID:</text>
+        <text x="758" y="149" class="cd">id = fmt.Sprintf("f-%d", seq)</text>
+        <text x="750" y="168" class="sub">• Gate answer also writes:</text>
+        <text x="758" y="183" class="m">gate.answer + FeedbackAnswer</text>
+        <text x="758" y="198" class="m">+ runs state move (Next)</text>
+        <text x="750" y="220" class="sub">Any error rolls back all rows.</text>
+        <text x="750" y="238" class="m hok">Returns IDs: f-1, f-2, …</text>
+
+        <!-- Refusal Box -->
+        <rect x="738" y="280" width="228" height="90" rx="6" class="box"/>
+        <text x="750" y="301" class="h hw">Strict Refusal</text>
+        <text x="750" y="319" class="sub">Bad JSON, unknown fields, missing</text>
+        <text x="750" y="334" class="sub">reason, bad selector (CLI), or bad</text>
+        <text x="750" y="349" class="sub">repeats → RefusedRow{Index, Err};</text>
+        <text x="750" y="364" class="cd">0 rows saved.</text>
+
+        <!-- Arrows -->
+        <path d="M 191 54 L 216 82" class="ln-hm"/>
+        <path d="M 191 140 L 216 118" class="ln-hm"/>
+        <path d="M 191 255 L 204 255 L 204 148 L 216 148" class="ln-hm"/>
+        <path d="M 402 106 L 422 106" class="ln-lm"/>
+        <path d="M 567 256 L 567 278" class="ln-warn"/>
+        <text x="574" y="271" class="m hw">page quoteFault</text>
+        <path d="M 710 126 L 736 126" class="ln-ok"/>
+        <path d="M 710 325 L 724 325 L 724 180 L 736 180" class="ln-warn"/>
+        <path d="M 710 220 L 728 220 L 728 310 L 736 310" class="lnd"/>
+      </svg>
+    </div>
+    <figcaption><strong>Figure 6 — Feedback validation and transactional persistence pipeline.</strong> CLI entries use strict <code>CheckRecord</code>; browser pages use <code>CheckPageRecord</code> so an unmatched quote is marked instead of discarded. Notice how <code>store.Answer()</code> commits the journal event, the synthetic <code>FeedbackAnswer</code> row, every attached feedback row, and the run state transition inside one atomic SQLite transaction.</figcaption>
+  </figure>
+
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr><th>Kind</th><th>Allowed Target</th><th>Selector</th><th><code>value</code> Shape</th><th>Reason Required?</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="key"><code>comment</code></td><td>Artifact or Gate</td><td>Optional (whole, quote, or item+field)</td><td>Non-empty string</td><td>No (the comment text is the reason)</td></tr>
+        <tr><td class="key"><code>rating</code></td><td>Artifact only</td><td>Forbidden (whole artifact)</td><td><code>{"rating":"&lt;name&gt;","value": n | "up" | "down"}</code></td><td>Yes, when <code>"down"</code> or <code>n &lt; pass</code></td></tr>
+        <tr><td class="key"><code>correction</code></td><td>Artifact only</td><td><strong>Required</strong> (quote, or item+field)</td><td>String (must be in declared allowed list for item+field)</td><td><strong>Always</strong></td></tr>
+        <tr><td class="key"><code>accept</code></td><td>Artifact only</td><td>Forbidden (whole artifact)</td><td>Must be omitted / <code>null</code></td><td>No (one click to agree)</td></tr>
+        <tr><td class="key"><code>answer</code></td><td>Gate only</td><td>None</td><td>One of gate's declared <code>answers</code></td><td>Optional (carries gate <code>--comment</code>)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p><strong>Subtle implementation details:</strong></p>
+  <ul class="t">
+    <li><strong>JSON numeric ID safety:</strong> <code>checkItem()</code> decodes JSON artifacts using <code>dec.UseNumber()</code> so numeric keys of 7+ digits (such as procurement notice IDs) stay exact decimal strings instead of turning into <code>1.2345678e+07</code>.</li>
+    <li><strong>Overlapping quote detection:</strong> <code>countOverlapping()</code> scans byte-by-byte rather than using <code>strings.Count</code>, so overlapping repeats like <code>"aba"</code> in <code>"ababa"</code> are properly caught as ambiguous and require <code>prefix</code> or <code>suffix</code>.</li>
+    <li><strong>Self-referencing batches:</strong> In <code>insertFeedback()</code>, <code>repeats</code> is checked against SQLite inside the active transaction after earlier rows in the same batch are inserted — meaning record #2 in an imported file can legally reference record #1 if its ID is known, and any missing ID rolls back the entire batch.</li>
+    <li><strong>Model-authored feedback ready:</strong> <code>Author</code> already supports <code>{"kind": "model", "role": "...", "model": "...", "run": "..."}</code> so future automated reviewers can write predictions into the same table without changing its schema.</li>
+  </ul>
+
+  <!-- ==================================================================== -->
+  <!-- COMPONENT 4B: GATES & PLANNOTATOR REVIEW PAGE                        -->
+  <!-- ==================================================================== -->
+  <div id="comp-plannotator" class="comp-head">
+    <h3>4B. Gate Methods &amp; Plannotator Review Page</h3>
+    <span class="comp-files">internal/kernel/page.go · cmd/loom/open.go · cmd/loom/review.go · modules/plannotator/</span>
+  </div>
+  <p>Gates and artifacts declare which review <code>methods</code> they permit (ADR 0009): <code>command</code> (CLI) and/or <code>annotate</code> (a browser page served by a Dagger module). The Go kernel never mentions Plannotator by name (ADR 0010); any Dagger module honoring the <code>annotate</code> function signature and <code>/result</code> JSON contract can drop right in.</p>
+
+  <figure>
+    <div class="scroll">
+      <svg class="dg wide" viewBox="0 0 980 395" role="img" aria-label="Plannotator container architecture, loopback token callback, quote matching, and marked-comment repair loop">
+        <!-- Host side -->
+        <rect x="14" y="16" width="446" height="364" rx="8" class="zone-lm"/>
+        <text x="28" y="36" class="m hl">HOST PROCESS — loom open &lt;run&gt; / loom review &lt;run&gt; &lt;artifact&gt;</text>
+
+        <rect x="30" y="52" width="198" height="84" rx="6" class="lmb"/>
+        <text x="42" y="72" class="h hl">pageListener (page.go)</text>
+        <text x="42" y="89" class="m">127.0.0.1:&lt;port&gt;/result</text>
+        <text x="42" y="105" class="sub">32-byte crypto/rand token</text>
+        <text x="42" y="121" class="sub">In-memory · 1 shot (409 after)</text>
+
+        <rect x="246" y="52" width="198" height="84" rx="6" class="lmb"/>
+        <text x="258" y="72" class="h hl">Dagger.OpenPage()</text>
+        <text x="258" y="89" class="m">dagger api call … up</text>
+        <text x="258" y="105" class="m">--ports &lt;free&gt;:8080</text>
+        <text x="258" y="121" class="sub">No LLM key · own pgid</text>
+
+        <rect x="30" y="164" width="414" height="88" rx="6" class="hmb"/>
+        <text x="42" y="184" class="h hh">Human Browser (http://127.0.0.1:&lt;host-port&gt;)</text>
+        <text x="42" y="201" class="sub">Reads rendered Markdown, highlights text to comment or delete,</text>
+        <text x="42" y="216" class="sub">sees preloaded [f-&lt;id&gt;] notes, clicks Approve or Feedback.</text>
+        <text x="42" y="238" class="m hw">ADR 0010: port listens on 0.0.0.0 (trusted network only)</text>
+
+        <rect x="30" y="274" width="414" height="92" rx="6" class="okb"/>
+        <text x="42" y="294" class="h hok">Save &amp; Teardown (open.go / review.go)</text>
+        <text x="42" y="311" class="sub">• CheckPageRecord(): quoteFault → kept with failed mark</text>
+        <text x="42" y="326" class="sub">• open: map via method.results → AnswerFromPage() (1 tx)</text>
+        <text x="42" y="341" class="sub">• review: approve prepends accept → AddFeedback()</text>
+        <text x="42" y="357" class="m">• page.Close() SIGKILLs pgid; prints loom review cmd</text>
+
+        <!-- Container side -->
+        <rect x="492" y="16" width="474" height="364" rx="8" class="zone-dg"/>
+        <text x="506" y="36" class="m hd">DAGGER SERVICE CONTAINER (modules/plannotator/, python:3.14-slim)</text>
+
+        <rect x="510" y="52" width="438" height="62" rx="6" class="box"/>
+        <text x="522" y="72" class="h">Build-Time Pin Verification</text>
+        <text x="522" y="89" class="m">plannotator-linux-x64 v0.28.32 (linux/amd64 only)</text>
+        <text x="522" y="104" class="sub">serve.py check verifies SHA-256 against hardcoded pin.</text>
+
+        <rect x="510" y="130" width="438" height="104" rx="6" class="dgb"/>
+        <text x="522" y="150" class="h hd">serve.py (Container Entrypoint)</text>
+        <text x="522" y="168" class="m">1. Popen: plannotator annotate &lt;file&gt; --gate --json</text>
+        <text x="522" y="185" class="sub">2. If --comments: wait for :8080, POST /api/external-annotations</text>
+        <text x="522" y="201" class="sub">   as GLOBAL_COMMENT items prefixed "[f-12] &lt;quote&gt; &lt;text&gt;"</text>
+        <text x="522" y="218" class="sub">3. On exit: parse result → POST {token, result, records}</text>
+
+        <rect x="510" y="250" width="438" height="116" rx="6" class="rcb"/>
+        <text x="522" y="270" class="h hr">review.py (Pure Python Markdown Parser)</text>
+        <text x="522" y="288" class="sub">• Decisions: approved→approve, annotated→feedback, dismissed→none</text>
+        <text x="522" y="304" class="sub">• Splits # sections &amp; ## N. items (skipping fenced code)</text>
+        <text x="522" y="320" class="sub">• Quotes: exact match in line range → else tolerant_search()</text>
+        <text x="522" y="336" class="sub">  (strip Markdown + spaces) → with_context() min prefix/suffix</text>
+        <text x="522" y="354" class="cd">• [f-&lt;id&gt;] on selection → strip tag &amp; set repeats:"f-&lt;id&gt;"</text>
+
+        <!-- Arrows -->
+        <path d="M 444 94 L 508 94" class="ln-lm"/>
+        <text x="450" y="86" class="m">args + file</text>
+        <path d="M 444 202 L 508 182" class="ln-hm"/>
+        <text x="454" y="182" class="m">HTTP :8080</text>
+        <path d="M 510 154 L 474 154 L 474 30 L 127 30 L 127 50" class="ln-dg"/>
+        <text x="275" y="25" class="m hd">POST http://callback:&lt;port&gt;/result + token (5 retries)</text>
+        <path d="M 127 136 L 127 154 L 22 154 L 22 318 L 28 318" class="ln-ok"/>
+        <path d="M 729 234 L 729 248" class="ln-rc"/>
+      </svg>
+    </div>
+    <figcaption><strong>Figure 7 — Review page execution and marked-comment repair loop.</strong> The kernel binds a one-shot loopback callback listener with a 256-bit random token checked via <code>subtle.ConstantTimeCompare</code>, forwards Plannotator via Dagger's <code>up</code> command, and guarantees via <code>Setpgid</code> + <code>Pdeathsig</code> that the review page never outlives the CLI command.</figcaption>
+  </figure>
+
+  <div class="callout rc">
+    <p><strong>How marked-comment repair works:</strong> Because a browser highlights rendered HTML while the artifact on disk is raw Markdown, a cross-paragraph selection might fail both exact and <code>tolerant_search()</code> matching. Instead of throwing away the user's review, <code>CheckPageRecord</code> saves the comment with <code>failed="quote ... is not in the artifact"</code>. On the next <code>loom review &lt;run&gt; &lt;artifact&gt;</code>, <code>handedComments()</code> gathers every marked comment not yet named in another row's <code>repeats</code>, passes them via <code>--comments</code>, and Plannotator preloads them with <code>[f-&lt;id&gt;]</code>. When the user re-attaches the comment to a clean passage, <code>review.py</code> strips <code>[f-&lt;id&gt;]</code> and emits <code>"repeats": "f-&lt;id&gt;"</code> — repairing the anchor while preserving full append-only history!</p>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- COMPONENT 4C: PROJECT ARTIFACTS, REVISIONS & SLOTS                   -->
+  <!-- ==================================================================== -->
+  <div id="comp-slots" class="comp-head">
+    <h3>4C. Project Artifacts, Revisions &amp; Slots</h3>
+    <span class="comp-files">internal/kernel/artifacts.go · slots.go · sqlite.go · envelope.go · cmd/loom/artifact.go</span>
+  </div>
+  <p>ADR 0011 unified all artifacts under a single revisioned model. Every artifact has a project-unique name and an append-only sequence of numbered revisions (<code>1, 2, 3…</code>). Each revision stores its SHA-256 digest, media type, maker (<code>person</code> or <code>&lt;run&gt;/&lt;step&gt;</code>), timestamp, and a mandatory <code>why</code>.</p>
+  <ul class="t">
+    <li><strong>Namespace separation:</strong> Run artifacts are named <code>&lt;run&gt;/&lt;name&gt;</code> (e.g. <code>r-3fa91c/plan.md</code>). Project artifacts follow <code>[a-z0-9][a-z0-9-]{0,63}</code> with no <code>/</code>, so the two namespaces can never collide.</li>
+    <li><strong>Slot declaration &amp; binding:</strong> Workflows declare slots in <code>workflow.json</code> (<code>slots: {recall: {description, write?}}</code>). Runs bind slots at creation via <code>--slot recall=cve-lessons</code> (default: newest revision that counts) or <code>--slot recall=cve-lessons@3</code> (explicit revision, even a draft).</li>
+    <li><strong>Writable slots:</strong> A slot with <code>"write": true</code> (like <code>recall</code> in <code>workflows/recall</code>) may bind a brand-new project artifact name that has zero revisions yet (recorded as <code>Revision: 0, Digest: ""</code>). A step writes the next revision by setting <code>"slot": "recall"</code> on an artifact in its envelope, guarded by <code>CheckSlotWrites()</code>.</li>
+    <li><strong>Human edits:</strong> <code>loom artifact edit &lt;name&gt; -m "&lt;why&gt;"</code> opens the newest counting revision in <code>$EDITOR</code> (invoked via <code>sh -c</code> like git) and saves any non-empty, valid UTF-8 change as a new <code>maker=person</code> revision.</li>
+  </ul>
+
+  <figure>
+    <div class="scroll">
+      <svg class="dg wide" viewBox="0 0 980 275" role="img" aria-label="Revision timeline of a project artifact showing which revisions count for default slot binding">
+        <!-- Axis line -->
+        <line x1="40" y1="138" x2="940" y2="138" stroke="var(--line)" stroke-width="2.5"/>
+
+        <!-- Rev 1 -->
+        <circle cx="110" cy="138" r="10" class="okb"/>
+        <text x="110" y="142" text-anchor="middle" class="cd hok">1</text>
+        <rect x="36" y="20" width="148" height="92" rx="6" class="okb"/>
+        <text x="48" y="40" class="h hok">rev 1 — COUNTS</text>
+        <text x="48" y="57" class="m">maker: r-101/distill</text>
+        <text x="48" y="73" class="m">run status: delivered</text>
+        <text x="48" y="90" class="sub">Approved at gate</text>
+        <text x="48" y="104" class="sub">why: "Distilled 49…"</text>
+        <line x1="110" y1="112" x2="110" y2="128" stroke="var(--ok)" stroke-width="1.5"/>
+
+        <!-- Rev 2 -->
+        <circle cx="295" cy="138" r="10" class="okb"/>
+        <text x="295" y="142" text-anchor="middle" class="cd hok">2</text>
+        <rect x="220" y="164" width="150" height="92" rx="6" class="hmb"/>
+        <text x="232" y="184" class="h hh">rev 2 — COUNTS</text>
+        <text x="232" y="201" class="m">maker: person</text>
+        <text x="232" y="217" class="m">loom artifact edit</text>
+        <text x="232" y="234" class="sub">Person edits always</text>
+        <text x="232" y="248" class="sub">count immediately</text>
+        <line x1="295" y1="148" x2="295" y2="164" stroke="var(--hm)" stroke-width="1.5"/>
+
+        <!-- Rev 3 -->
+        <circle cx="485" cy="138" r="10" class="warnb"/>
+        <text x="485" y="142" text-anchor="middle" class="cd hw">3</text>
+        <rect x="408" y="20" width="154" height="92" rx="6" class="warnb"/>
+        <text x="420" y="40" class="h hw">rev 3 — DRAFT</text>
+        <text x="420" y="57" class="m">maker: r-202/distill</text>
+        <text x="420" y="73" class="m">run status: waiting</text>
+        <text x="420" y="90" class="sub">Invisible to default</text>
+        <text x="420" y="104" class="sub">binding; needs @3</text>
+        <line x1="485" y1="112" x2="485" y2="128" stroke="var(--warn)" stroke-width="1.5"/>
+
+        <!-- Rev 4 -->
+        <circle cx="675" cy="138" r="10" class="box"/>
+        <text x="675" y="142" text-anchor="middle" class="cd">4</text>
+        <rect x="598" y="164" width="154" height="92" rx="6" class="box"/>
+        <text x="610" y="184" class="h hw">rev 4 — ABANDONED</text>
+        <text x="610" y="201" class="m">maker: r-303/distill</text>
+        <text x="610" y="217" class="m">run status: abandoned</text>
+        <text x="610" y="234" class="sub">Hit max_visits=3;</text>
+        <text x="610" y="248" class="sub">never counts by default</text>
+        <line x1="675" y1="148" x2="675" y2="164" stroke="var(--line)" stroke-width="1.5"/>
+
+        <!-- Rev 5 -->
+        <circle cx="865" cy="138" r="10" class="okb"/>
+        <text x="865" y="142" text-anchor="middle" class="cd hok">5</text>
+        <rect x="782" y="20" width="166" height="92" rx="6" class="okb"/>
+        <text x="794" y="40" class="h hok">rev 5 — COUNTS ★</text>
+        <text x="794" y="57" class="m">maker: r-202/distill</text>
+        <text x="794" y="73" class="m">status: delivered</text>
+        <text x="794" y="90" class="sub">Revised &amp; approved;</text>
+        <text x="794" y="104" class="cd hok">NewestThatCounts()</text>
+        <line x1="865" y1="112" x2="865" y2="128" stroke="var(--ok)" stroke-width="1.5"/>
+
+        <!-- Query callout -->
+        <rect x="768" y="172" width="194" height="76" rx="6" class="lmb"/>
+        <text x="780" y="191" class="cd hl">NewestThatCounts()</text>
+        <text x="780" y="208" class="m">WHERE artifact = ?</text>
+        <text x="780" y="222" class="m">AND (maker = 'person'</text>
+        <text x="780" y="236" class="m">  OR r.status = 'delivered')</text>
+      </svg>
+    </div>
+    <figcaption><strong>Figure 8 — Draft vs. counting revisions in <code>revisions</code>.</strong> A distiller run writes revision 3 while waiting at its gate, and after a <code>revise</code> loop writes revision 5. Only once <code>r-202</code> reaches <code>delivered</code> does <code>NewestThatCounts()</code> advance from rev 2 to rev 5. All five revisions remain permanently readable and appear in future snapshots' <code>revisions</code> log.</figcaption>
+  </figure>
+
+  <!-- ==================================================================== -->
+  <!-- COMPONENT 4D: SNAPSHOTS & SNAPSHOT TOOLS                             -->
+  <!-- ==================================================================== -->
+  <div id="comp-snapshot" class="comp-head">
+    <h3>4D. Snapshots &amp; Snapshot Tools</h3>
+    <span class="comp-files">internal/kernel/snapshot.go · loop.go · dagger.go · modules/snapshot/</span>
+  </div>
+  <p>A research run's journal is ~1.65 MB; 18 runs exceed 27 MB — far too large to stuff into <code>bundle.json</code>. Instead, the kernel hands learning steps a read-only directory argument via Dagger's <code>Directory</code> type, and <code>modules/snapshot</code> gives the LLM three generic, byte-bounded read tools over that directory.</p>
+
+  <figure>
+    <div class="scroll">
+      <svg class="dg wide" viewBox="0 0 980 345" role="img" aria-label="Snapshot folder structure and the three budgeted snapshot tools">
+        <!-- Left: Snapshot Folder -->
+        <rect x="14" y="16" width="452" height="314" rx="8" class="lmb"/>
+        <text x="28" y="40" class="title hl">Snapshot Folder (/tmp/loom-launch-*/snapshot/)</text>
+        <text x="28" y="57" class="m">Built from run.start.attrs.snapshot per launch; deleted after</text>
+
+        <rect x="28" y="70" width="424" height="118" rx="6" class="box"/>
+        <text x="40" y="90" class="cd hl">snapshot.json (the immutable FrozenFile)</text>
+        <text x="48" y="109" class="m">workflow: "cve-severity"</text>
+        <text x="48" y="125" class="m">runs[]: {id, status, digest, input, slots, journal_end}</text>
+        <text x="48" y="141" class="m">feedback[]: {id, time, run, step, target, kind, value…}</text>
+        <text x="48" y="157" class="m">revisions: {&lt;art&gt;: [{revision, digest, maker, why}]}</text>
+        <text x="48" y="176" class="sub">No freeze timestamp → deterministic SHA-256 deduplication.</text>
+
+        <rect x="28" y="198" width="206" height="118" rx="6" class="box"/>
+        <text x="40" y="218" class="cd">journals/</text>
+        <text x="48" y="236" class="m">r-3fa910.jsonl</text>
+        <text x="48" y="252" class="m">r-5b2c47.jsonl …</text>
+        <text x="40" y="272" class="sub">1 JSON event per line,</text>
+        <text x="40" y="287" class="sub">truncated at seq &lt;=</text>
+        <text x="40" y="302" class="cd">run.journal_end</text>
+
+        <rect x="246" y="198" width="206" height="118" rx="6" class="box"/>
+        <text x="258" y="218" class="cd">artifacts/</text>
+        <text x="266" y="236" class="m">&lt;64-hex-sha256&gt; …</text>
+        <text x="258" y="256" class="sub">ONLY digests cited by</text>
+        <text x="258" y="271" class="sub">listed feedback[] OR</text>
+        <text x="258" y="286" class="sub">listed revisions[].</text>
+        <text x="258" y="302" class="m">Others omitted</text>
+
+        <!-- Right: Snapshot Tools -->
+        <rect x="498" y="16" width="468" height="314" rx="8" class="dgb"/>
+        <text x="514" y="40" class="title hd">Snapshot Tools (modules/snapshot/src/snapshot/)</text>
+        <text x="514" y="57" class="m">Workflow-agnostic · Never raises · Under Dagger 48 KiB cap</text>
+
+        <rect x="514" y="72" width="436" height="72" rx="6" class="box"/>
+        <text x="526" y="92" class="cd hd">files(start: int = 0) → str</text>
+        <text x="526" y="109" class="sub">Lists up to 300 sorted files as "&lt;bytes&gt; &lt;path&gt;".</text>
+        <text x="526" y="125" class="m">Cap: 300 files / 44,000 B · prints next start cursor</text>
+
+        <rect x="514" y="154" width="436" height="76" rx="6" class="box"/>
+        <text x="526" y="174" class="cd hd">read(path: str, start: int = 0) → str</text>
+        <text x="526" y="191" class="sub">Returns chunk from char offset start + total length.</text>
+        <text x="526" y="207" class="m">Cap: 20,000 chars &amp; 40,000 B · blocks "/…" &amp; "../…"</text>
+
+        <rect x="514" y="240" width="436" height="76" rx="6" class="box"/>
+        <text x="526" y="260" class="cd hd">search(text: str, path: str = "", start: int = 0) → str</text>
+        <text x="526" y="277" class="sub">Case-insensitive literal search (file, subfolder, or all).</text>
+        <text x="526" y="293" class="m">Cap: 50 places · ±80 chars (800 B/place) · offset for read()</text>
+
+        <!-- Bridge Arrow -->
+        <path d="M 466 173 L 496 173" class="ln-dg"/>
+        <text x="470" y="164" class="m">Dir</text>
+      </svg>
+    </div>
+    <figcaption><strong>Figure 9 — Snapshot folder layout and budgeted read tools.</strong> Because Dagger silently truncates tool outputs over 48 KiB, <code>folder.py</code> enforces strict character and UTF-8 byte caps (40,000 B for <code>read</code>, 44,000 B for <code>files</code>/<code>search</code>) and emits explicit pagination instructions so the model can safely read arbitrarily large journals.</figcaption>
+  </figure>
+
+  <p><strong>Security &amp; isolation details:</strong> Both the Go materializer (<code>checkFileName()</code> in <code>snapshot.go</code>) and the Python tools (<code>inside()</code> in <code>folder.py</code>, <code>reader()</code> in <code>recall_distill/__init__.py</code>) reject absolute paths and <code>..</code> traversal. In addition, every artifact in the folder is copied as a standalone regular file (not a symlink) because Dagger copies the directory tree into a Linux container.</p>
+
+  <!-- ==================================================================== -->
+  <!-- COMPONENT 4E: RECALL / DISTILL ENGINE                                -->
+  <!-- ==================================================================== -->
+  <div id="comp-distill" class="comp-head">
+    <h3>4E. The Recall / Distill Workflow Engine</h3>
+    <span class="comp-files">workflows/recall/workflow.json · workflows/recall/modules/distill/src/recall_distill/*.py</span>
+  </div>
+  <p>The recall workflow has just two states — agent step <code>distill</code> (<code>max_visits: 3</code>) and gate <code>review</code> — yet inside <code>recall_distill</code> sits a carefully engineered separation between <em>LLM judgment</em> and <em>deterministic code invariants</em>.</p>
+
+  <figure>
+    <div class="scroll">
+      <svg class="dg wide" viewBox="0 0 980 420" role="img" aria-label="Internal 7-stage pipeline of recall_distill and the distill-review workflow state machine">
+        <!-- Top: Workflow state machine -->
+        <rect x="14" y="14" width="952" height="84" rx="8" class="zone-dg"/>
+        <text x="28" y="33" class="m hd">WORKFLOW TOPOLOGY (workflows/recall/workflow.json) — slots.recall: write=true · snapshot: "folder"</text>
+
+        <rect x="34" y="45" width="120" height="40" rx="6" class="lmb"/>
+        <text x="94" y="70" text-anchor="middle" class="cd">entry: distill</text>
+
+        <rect x="200" y="45" width="180" height="40" rx="6" class="dgb"/>
+        <text x="290" y="63" text-anchor="middle" class="h hd">distill (agent)</text>
+        <text x="290" y="78" text-anchor="middle" class="m">max_visits: 3</text>
+
+        <rect x="440" y="45" width="210" height="40" rx="6" class="hmb"/>
+        <text x="545" y="63" text-anchor="middle" class="h hh">review (gate)</text>
+        <text x="545" y="78" text-anchor="middle" class="m">CLI | Plannotator (review.md)</text>
+
+        <rect x="720" y="45" width="105" height="40" rx="6" class="okb"/>
+        <text x="772" y="70" text-anchor="middle" class="h hok">deliver</text>
+
+        <rect x="850" y="45" width="100" height="40" rx="6" class="warnb"/>
+        <text x="900" y="70" text-anchor="middle" class="h hw">abandon</text>
+
+        <path d="M 154 65 L 198 65" class="ln"/>
+        <path d="M 380 65 L 438 65" class="ln-dg"/>
+        <text x="392" y="59" class="m">done</text>
+        <path d="M 650 65 L 718 65" class="ln-ok"/>
+        <text x="662" y="59" class="m hok">approve</text>
+        <path d="M 545 85 L 545 94 L 290 94 L 290 87" class="ln-hm"/>
+        <text x="392" y="92" class="m hh">revise</text>
+        <path d="M 290 45 L 290 36 L 900 36 L 900 43" class="lnd"/>
+        <text x="580" y="33" class="m hw">invalid / limit (or visit &gt; 3)</text>
+
+        <!-- Bottom: Internal pipeline of recall_distill -->
+        <rect x="14" y="114" width="952" height="292" rx="8" class="box-alt"/>
+        <text x="28" y="135" class="title hd">Inside recall_distill — 6-Stage Execution Pipeline</text>
+
+        <!-- Stage 1 -->
+        <rect x="28" y="150" width="176" height="114" rx="6" class="box"/>
+        <text x="40" y="170" class="h">1. Pre-Flight Guards</text>
+        <text x="40" y="186" class="m">step.py + earlier.py</text>
+        <text x="40" y="204" class="sub">• Slot recall bound?</text>
+        <text x="40" y="219" class="sub">• snapshot.json valid?</text>
+        <text x="40" y="234" class="sub">• new_records() non-empty?</text>
+        <text x="40" y="252" class="m hw">Fail → invalid ($0 cost)</text>
+
+        <!-- Stage 2 -->
+        <rect x="224" y="150" width="176" height="114" rx="6" class="box"/>
+        <text x="236" y="170" class="h">2. Prompt Assembly</text>
+        <text x="236" y="186" class="m">prompts.py</text>
+        <text x="236" y="204" class="sub">• Earlier lessons + counts</text>
+        <text x="236" y="219" class="sub">• Artifact revisions &amp; whys</text>
+        <text x="236" y="234" class="sub">• New records + ≤4KB arts</text>
+        <text x="236" y="252" class="sub">• Revise: draft + comment</text>
+
+        <!-- Stage 3 -->
+        <rect x="420" y="150" width="234" height="114" rx="6" class="dgb"/>
+        <text x="432" y="170" class="h hd">3. Opus 5.5 Agent Loop</text>
+        <text x="432" y="186" class="m">effort=high · 40 steps · 32K tok</text>
+        <text x="432" y="204" class="sub">Reads: files(), read(), search()</text>
+        <text x="432" y="220" class="sub">Replies via 6 schema tools:</text>
+        <text x="432" y="236" class="cd">keep, change, drop,</text>
+        <text x="432" y="251" class="cd">newLesson, link, setAside</text>
+
+        <!-- Stage 4 -->
+        <rect x="674" y="150" width="276" height="114" rx="6" class="warnb"/>
+        <text x="686" y="170" class="h hw">4. Whole-Reply Check (1 Retry)</text>
+        <text x="686" y="186" class="m">reply.py + role.checked()</text>
+        <text x="686" y="204" class="sub">• Slice messages[seen:] non-errored calls</text>
+        <text x="686" y="219" class="sub">• Exactly 1 decision per earlier lesson</text>
+        <text x="686" y="234" class="sub">• Every record ID exists in snapshot.json</text>
+        <text x="686" y="249" class="sub">• 100% coverage of new comments/corrections</text>
+
+        <!-- Stage 5 -->
+        <rect x="28" y="286" width="445" height="106" rx="6" class="rcb"/>
+        <text x="40" y="306" class="h hr">5. Pure Revision Merge &amp; ID Allocation (revision.py)</text>
+        <text x="40" y="325" class="sub">• Scans all historical revisions (JSON + regex) for max lesson-&lt;n&gt;</text>
+        <text x="40" y="341" class="sub">• Kept lessons copied verbatim; changed lessons patch fields</text>
+        <text x="40" y="357" class="sub">• Dropped records &amp; links migrate to set_aside w/ drop reason</text>
+        <text x="40" y="373" class="sub">• Unknown top-level keys preserved · Draft IDs kept on revise</text>
+
+        <!-- Stage 6 -->
+        <rect x="502" y="286" width="448" height="106" rx="6" class="okb"/>
+        <text x="514" y="306" class="h hok">6. Outcome Recount, Review Doc &amp; Envelope (review.py, step.py)</text>
+        <text x="514" y="325" class="sub">• Recomputes Count(linked, reviewed) with draft's new links</text>
+        <text x="514" y="341" class="sub">• Renders review.md (new/changed/dropped, links, newly set-aside, kept)</text>
+        <text x="514" y="357" class="sub">• Emits lessons.json (slot:"recall") + review.md with code-generated whys</text>
+        <text x="514" y="373" class="m hok">• Stores output.reply &amp; output.highest in journal for revise cycles</text>
+
+        <!-- Pipeline arrows -->
+        <path d="M 204 207 L 222 207" class="ln"/>
+        <path d="M 400 207 L 418 207" class="ln"/>
+        <path d="M 654 207 L 672 207" class="ln-dg"/>
+        <!-- Retry loop back from Stage 4 to Stage 3 -->
+        <path d="M 812 150 L 812 140 L 537 140 L 537 148" class="ln-warn"/>
+        <text x="642" y="137" class="m hw">errors → 1 retry (reset seen)</text>
+        <!-- Stage 4 down to Stage 5 -->
+        <path d="M 812 264 L 812 275 L 250 275 L 250 284" class="ln-rc"/>
+        <!-- Stage 5 to Stage 6 -->
+        <path d="M 473 339 L 500 339" class="ln-ok"/>
+      </svg>
+    </div>
+    <figcaption><strong>Figure 10 — The <code>recall</code> workflow topology and internal 6-stage pipeline of <code>recall_distill</code>.</strong> Using tool calls for the reply gives each entry an automatic JSON Schema from Dagger while letting Python validate cross-call invariants (completeness, no conflicting set-aside + lesson use, no links to dropped lessons) as a single transaction.</figcaption>
+  </figure>
+
+  <!-- Interactive Tabs for Distill Contracts -->
+  <div class="tabs" data-tabs="distill">
+    <div class="tab-list" role="tablist">
+      <button class="tab-btn active" data-tab="tools" type="button">6 Reply Tools &amp; Rules</button>
+      <button class="tab-btn" data-tab="schema" type="button">lessons.json Shape</button>
+      <button class="tab-btn" data-tab="counting" type="button">Outcome Counting Math</button>
+      <button class="tab-btn" data-tab="reviewmd" type="button">review.md Structure</button>
+    </div>
+
+    <div class="tab-panel active" data-panel="tools">
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Reply Tool</th><th>Arguments</th><th>Strict Checks in <code>reply.py</code></th></tr></thead>
+          <tbody>
+            <tr><td class="key"><code>keep</code></td><td class="mono">lesson</td><td>Must name an earlier lesson ID; exactly one decision per earlier lesson across <code>keep/change/drop</code>.</td></tr>
+            <tr><td class="key"><code>change</code></td><td class="mono">lesson, reason, [observed, why, scope, text, expects]</td><td>Requires non-empty <code>reason</code> and at least one of the 5 editable fields; keeps original <code>id</code> and <code>records</code>.</td></tr>
+            <tr><td class="key"><code>drop</code></td><td class="mono">lesson, reason</td><td>Requires non-empty <code>reason</code>. Any link to a dropped lesson is refused; its records migrate to <code>set_aside</code>.</td></tr>
+            <tr><td class="key"><code>newLesson</code></td><td class="mono">observed, why, scope, records[], text, expects, [id]</td><td>All 5 text fields non-empty; <code>records</code> has ≥1 ID from <code>snapshot.json</code>; <code>id</code> allowed ONLY on revise to preserve earlier draft's ID.</td></tr>
+            <tr><td class="key"><code>link</code></td><td class="mono">record, lesson</td><td><code>record</code> must exist in <code>snapshot.json</code>; <code>lesson</code> must be a non-dropped earlier lesson.</td></tr>
+            <tr><td class="key"><code>setAside</code></td><td class="mono">record, reason</td><td><code>record</code> must exist in <code>snapshot.json</code> with non-empty <code>reason</code>; cannot simultaneously appear in <code>newLesson</code> or <code>link</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>Full-coverage rule:</strong> Every <em>new</em> <code>comment</code> or <code>correction</code> in <code>snapshot.json</code> must appear in at least one <code>newLesson</code>, <code>link</code>, or <code>setAside</code> call. Ratings, accepts, and gate answers are never "new", though the model may optionally cite an accept as supporting evidence for praise.</p>
+    </div>
+
+    <div class="tab-panel" data-panel="schema">
+<pre><code>{
+  "lessons": [
+    {
+      "id": "lesson-1",
+      "observed": "Agent rated 11 moderate CVEs in app libraries as important.",
+      "why": "Model treated any DoS in an unauthenticated parser as important.",
+      "scope": "severity",
+      "records": ["f-12", "f-19", "f-24"],
+      "text": "Rate DoS flaws in application-level libraries moderate unless...",
+      "expects": "Fewer moderate-to-important over-ratings on library CVEs."
+    }
+  ],
+  "links": [
+    { "record": "f-61", "lesson": "lesson-1" }
+  ],
+  "set_aside": [
+    { "record": "f-33", "reason": "Product-specific mitigation; applies only to this CVE." },
+    { "record": "f-04", "reason": "Superseded by lesson-2", "lesson": "lesson-0" }
+  ]
+}</code></pre>
+      <p>Notice the last <code>set_aside</code> entry: when a lesson is dropped, <code>revision.next_revision()</code> automatically moves all of its unreferenced <code>records</code> and earlier <code>links</code> into <code>set_aside</code> tagged with <code>"lesson": "&lt;dropped-id&gt;"</code> so they do not resurface as unhandled "new" records on the next distillation run. If a future distiller promotes a previously set-aside record into a new lesson or link, <code>next_revision()</code> removes it from <code>set_aside</code>.</p>
+    </div>
+
+    <div class="tab-panel" data-panel="counting">
+      <p>Implemented purely in Python in <code>earlier.count(frozen, earlier, artifact, read_file)</code>. No model ever writes an outcome count, and no count is persisted in <code>lessons.json</code> — it is recomputed fresh from the frozen snapshot every time.</p>
+      <ol class="t">
+        <li><strong>Which runs are "reviewed"?</strong> Any run in <code>snapshot.json</code> that has at least one feedback record of kind <code>comment</code>, <code>correction</code>, <code>accept</code>, or <code>rating</code> (<code>REVIEW_KINDS</code>). Gate <code>answer</code> rows alone do not mark a run as reviewed.</li>
+        <li><strong>Which reviewed runs "had" lesson L?</strong> For each reviewed run, inspect its bound <code>slots</code>. For every slot pointing to the same project artifact name (<code>slot.artifact == artifact</code>) with a non-empty <code>digest</code>, read <code>artifacts/&lt;digest&gt;</code> from the snapshot folder and extract the set of lesson IDs present in that exact historical revision.</li>
+        <li><strong>Which of those runs got a linked record?</strong> Take all records tied to lesson <code>L</code> (both <code>lesson.records</code> and entries in <code>links</code> pointing to <code>L</code>), map each record ID to its run ID, and intersect with the set of reviewed runs that had <code>L</code>. Two linked records in the same run count once.</li>
+        <li><strong>Result:</strong> <code>Count(linked=len(runs &amp; with_link), reviewed=len(runs))</code> — rendered as <em>"a linked record came in 1 of 4 reviewed runs that had the lesson"</em>, and never as the word <code>"fixed"</code> (because 0 repeats can also mean nobody noticed).</li>
+      </ol>
+    </div>
+
+    <div class="tab-panel" data-panel="reviewmd">
+      <p><code>review.py</code> renders <code>review.md</code> as the artifact shown to the human at the <code>review</code> gate (via Plannotator or terminal). Sections appear in review-priority order:</p>
+      <ol class="t">
+        <li><strong>Header summary:</strong> Target workflow, starting revision number, and counts of new, changed, dropped, and kept lessons.</li>
+        <li><strong>New, changed and dropped lessons:</strong> Each gets an H3 heading (<code>### lesson-3: changed</code>). Changed lessons print both <em>as it was</em> and <em>as it is</em> for every modified field, plus the drop/change reason, outcome count, and inline summaries of every cited and linked record.</li>
+        <li><strong>Records linked to an earlier lesson:</strong> Shows newly linked feedback records with their kind, value, and reason.</li>
+        <li><strong>Records set aside:</strong> Lists every record newly set aside in this draft (separating explicit <code>setAside</code> calls from records cascaded by a dropped lesson) plus a count of older records staying set aside.</li>
+        <li><strong>Kept lessons:</strong> Shown last with their unchanged text, outcome counts, and records.</li>
+      </ol>
+      <p>All free text from people or models passes through <code>_escape()</code> so leading <code>#</code>, <code>===</code>, or <code>---</code> lines cannot spoof Markdown section headings in Plannotator.</p>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- COMPONENT 4F: SHARED ROLE PACKAGE & CONSUMER WORKFLOWS               -->
+  <!-- ==================================================================== -->
+  <div id="comp-consumers" class="comp-head">
+    <h3>4F. Shared Role Package (<code>loom_role</code>) &amp; Consumer Workflows</h3>
+    <span class="comp-files">modules/role/src/loom_role/ · workflows/deep-research/ · workflows/cve/ · workflows/tender/</span>
+  </div>
+  <p>Per ADR 0015, every workflow role imports one plain Python package — <code>modules/role</code> (<code>loom_role</code>) — via uv local path dependency rather than duplicating boilerplate. It provides three building blocks:</p>
+  <ul class="t">
+    <li><strong><code>lessons.py</code>:</strong> <code>lessons(bundle)</code> validates and extracts non-empty stripped <code>lesson["text"]</code> entries from <code>bundle["slots"]["recall"]["content"]</code> (returning <code>[]</code> cleanly when the slot is unbound or empty). <code>lessons_section(bundle)</code> wraps them in a <code>&lt;lessons&gt;</code> XML block instructing the role to verify each lesson fits the current task.</li>
+    <li><strong><code>role.py</code>:</strong> <code>checked(chat, prompt, read, final=None)</code> runs deterministic validation on model output and automatically sends failures back for exactly 1 retry before returning outcome <code>invalid</code> (Principle 8). <code>envelope(...)</code> serializes the runner-neutral step envelope JSON.</li>
+    <li><strong><code>chat.py</code>:</strong> Steps Dagger's <code>llm.step()</code> manually so conversations are preserved even on budget exhaustion (<code>limit</code>), injects <code>wrap_up</code> when <code>reserve</code> steps remain, and automatically doubles <code>max_tokens</code> once if a reply hits token cutoff.</li>
+  </ul>
+
+  <figure>
+    <div class="scroll">
+      <svg class="dg wide" viewBox="0 0 980 300" role="img" aria-label="How three real consumer workflows wire feedback declarations, slots, and loom_role">
+        <!-- Center top: loom_role -->
+        <rect x="290" y="14" width="400" height="72" rx="8" class="rcb"/>
+        <text x="490" y="38" text-anchor="middle" class="title hr">modules/role (loom_role)</text>
+        <text x="490" y="56" text-anchor="middle" class="m">lessons.py · role.py · chat.py</text>
+        <text x="490" y="73" text-anchor="middle" class="sub">Shared across all roles &amp; distill (zero copies)</text>
+
+        <!-- Workflow 1: deep-research -->
+        <rect x="16" y="124" width="302" height="162" rx="8" class="box"/>
+        <rect x="16" y="124" width="302" height="32" rx="8" class="dgb"/>
+        <text x="30" y="145" class="h hd">workflows/deep-research</text>
+        <text x="30" y="174" class="m">Steps: scope → plan(gate) → research → write</text>
+        <text x="30" y="193" class="sub">• All 3 agent roles append lessons_section()</text>
+        <text x="30" y="210" class="sub">• Feedback scopes: sources, style, coverage</text>
+        <text x="30" y="227" class="sub">• plan gate &amp; report.md: CLI + Plannotator</text>
+        <text x="30" y="244" class="sub">• report.md ratings: overall(1–5, pass 4),</text>
+        <text x="38" y="259" class="sub">useful (thumbs)</text>
+        <text x="30" y="276" class="m hr">slot: recall (read-only)</text>
+
+        <!-- Workflow 2: cve -->
+        <rect x="339" y="124" width="302" height="162" rx="8" class="box"/>
+        <rect x="339" y="124" width="302" height="32" rx="8" class="dgb"/>
+        <text x="353" y="145" class="h hd">workflows/cve  (cve-severity)</text>
+        <text x="353" y="174" class="m">Step: rate (Sonnet 5.5, effort=high)</text>
+        <text x="353" y="193" class="sub">• Single tool: answer(severity, reason)</text>
+        <text x="353" y="210" class="sub">• Artifact: rating.json (items at "ratings",</text>
+        <text x="361" y="225" class="sub">key "id")</text>
+        <text x="353" y="242" class="sub">• Correctable field: severity ∈</text>
+        <text x="361" y="257" class="m">[low, moderate, important, critical]</text>
+        <text x="353" y="276" class="m hr">slot: recall (read-only)</text>
+
+        <!-- Workflow 3: tender -->
+        <rect x="662" y="124" width="302" height="162" rx="8" class="box"/>
+        <rect x="662" y="124" width="302" height="32" rx="8" class="dgb"/>
+        <text x="676" y="145" class="h hd">workflows/tender  (tender-sort)</text>
+        <text x="676" y="174" class="m">Step: sort (Haiku 5.5, effort=high)</text>
+        <text x="676" y="193" class="sub">• Single tool: answer(bin, reason)</text>
+        <text x="676" y="210" class="sub">• Artifact: bin.json (items at "bins",</text>
+        <text x="684" y="225" class="sub">key "id")</text>
+        <text x="676" y="242" class="sub">• Correctable field: bin ∈</text>
+        <text x="684" y="257" class="m">[alder, birch, cedar, maple]</text>
+        <text x="676" y="276" class="m hr">slot: recall (read-only)</text>
+
+        <!-- Arrows -->
+        <path d="M 380 86 L 167 122" class="ln-rc"/>
+        <path d="M 490 86 L 490 122" class="ln-rc"/>
+        <path d="M 600 86 L 813 122" class="ln-rc"/>
+      </svg>
+    </div>
+    <figcaption><strong>Figure 11 — Consumer workflows wired to the feedback and recall system.</strong> Every consumer declares its own domain-specific feedback rules and a read-only <code>recall</code> slot in <code>workflow.json</code>, while zero workflow-specific code exists in the Go kernel.</figcaption>
+  </figure>
+</section>
+
+<!-- ====================================================================== -->
+<!-- SECTION 5: EMPIRICAL EVIDENCE & OPEN QUESTIONS                         -->
+<!-- ====================================================================== -->
+<section id="evidence">
+  <p class="eyebrow">Part 5 — Validation in Practice</p>
+  <h2>Milestone 2 test results &amp; known open limits</h2>
+  <p>Before closing Milestone 2 on 2026-12-12, the feedback, distillation, and recall pipeline was evaluated end-to-end on two real datasets — Red Hat CVE severity triage (<code>cve-look-1</code>) and EU TED public procurement policy sorting (<code>policy-look-1</code>).</p>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="val" style="color:var(--ok)">213 → 263 / 500</div>
+      <div class="lbl">CVE test matches (78 wins vs 28 losses; p ≈ 6×10⁻⁷)</div>
+    </div>
+    <div class="stat">
+      <div class="val" style="color:var(--ok)">47 / 49</div>
+      <div class="lbl">Corrected CVE teach cases fixed (vs 0/49 without recall)</div>
+    </div>
+    <div class="stat">
+      <div class="val" style="color:var(--rc)">134 → 500 / 500</div>
+      <div class="lbl">Large policy final batch (366 wins, 0 losses, 182 words)</div>
+    </div>
+    <div class="stat">
+      <div class="val" style="color:var(--lm)">50 / 50</div>
+      <div class="lbl">Twin-notice policy probes right with recall (vs 1/50 without)</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card accent-ok">
+      <h4>What Milestone 2 confirmed</h4>
+      <ul class="t">
+        <li>Corrections recorded in SQLite flow cleanly through snapshot freeze, Opus distillation, human gate approval, and slot binding into later runs.</li>
+        <li>In the policy test, the distiller deduced the hidden priority order of 10 clauses solely from multi-clause conflict corrections across 3 revisions, staying concise (182 words) and even flagging an unobserved clause pair in revision 2.</li>
+        <li>In the CVE test, revision 2 fixed 11 regressions caused by revision 1 on teaching cases and achieved +10 percentage points on 500 unseen CVEs.</li>
+      </ul>
+    </div>
+    <div class="card accent-warn">
+      <h4>Open questions carried to Milestone 6</h4>
+      <ul class="t">
+        <li><strong>Distiller value vs. raw corrections:</strong> No baseline pass has yet compared distilled lessons against feeding raw corrections directly into context.</li>
+        <li><strong>Unstated rules:</strong> Policy corrections stated each clause explicitly; testing with fact-only or reasonless corrections remains open.</li>
+        <li><strong>Over-correction / class imbalance:</strong> On CVEs, recall boosted <code>moderate</code> accuracy (60.5% → 88.2%) while causing 28 regressions, mostly pulling <code>important</code> flaws down to <code>moderate</code>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <h4>Primary sources inspected in <code>loom-engine/</code></h4>
+  <ul>
+    <li><strong>Go Kernel &amp; CLI:</strong> <code>internal/kernel/{sqlite,store,feedback,feedbackstore,slots,artifacts,snapshot,page,loop,envelope,dagger,topology,manifest,next}.go</code>, <code>internal/kernel/schema/workflow.cue</code>, <code>cmd/loom/{main,feedback,feedback_fields,open,review,artifact}.go</code></li>
+    <li><strong>Python Modules:</strong> <code>modules/plannotator/src/plannotator/{__init__,serve,review}.py</code>, <code>modules/snapshot/src/snapshot/{__init__,folder}.py</code>, <code>modules/role/src/loom_role/{lessons,role,chat}.py</code></li>
+    <li><strong>Workflows:</strong> <code>workflows/recall/{workflow.json,modules/distill/src/recall_distill/*.py}</code>, <code>workflows/{deep-research,cve,tender}/workflow.json</code> and role prompts</li>
+    <li><strong>Architecture &amp; Evidence:</strong> <code>GLOSSARY.md</code>, <code>docs/principles.md</code>, <code>docs/snapshots.md</code>, <code>docs/adr/0008..0012</code>, <code>docs/loom-v1/feedback-architecture.md</code>, <code>docs/milestones/2-feedback/{README,decisions,cve-look-1/result,policy-look-1/result}.md</code></li>
+  </ul>
+</footer>
+</div>
+
+<script>
+(function () {
+  // Theme toggle (Auto -> Dark -> Light)
+  const root = document.documentElement;
+  const btn = document.getElementById("themeBtn");
+  const modes = ["auto", "dark", "light"];
+  let idx = 0;
+  function applyTheme() {
+    const mode = modes[idx];
+    if (mode === "auto") {
+      root.removeAttribute("data-theme");
+      btn.textContent = "Theme: Auto";
+    } else {
+      root.setAttribute("data-theme", mode);
+      btn.textContent = "Theme: " + (mode === "dark" ? "Dark" : "Light");
+    }
+  }
+  btn.addEventListener("click", function () {
+    idx = (idx + 1) % modes.length;
+    applyTheme();
+  });
+
+  // Code map category filter
+  const filters = document.getElementById("codeFilters");
+  const rows = Array.from(document.querySelectorAll("#codeTable tbody tr"));
+  if (filters) {
+    filters.addEventListener("click", function (e) {
+      const target = e.target.closest(".filter-btn");
+      if (!target) return;
+      const cat = target.getAttribute("data-cat");
+      filters.querySelectorAll(".filter-btn").forEach(function (b) {
+        b.classList.toggle("active", b === target);
+      });
+      rows.forEach(function (tr) {
+        tr.style.display = (cat === "all" || tr.getAttribute("data-cat") === cat) ? "" : "none";
+      });
+    });
+  }
+
+  // Tabs
+  document.querySelectorAll(".tabs").forEach(function (group) {
+    const tabBtns = Array.from(group.querySelectorAll(".tab-btn"));
+    const panels = Array.from(group.querySelectorAll(".tab-panel"));
+    group.addEventListener("click", function (e) {
+      const t = e.target.closest(".tab-btn");
+      if (!t) return;
+      const id = t.getAttribute("data-tab");
+      tabBtns.forEach(function (b) { b.classList.toggle("active", b === t); });
+      panels.forEach(function (p) { p.classList.toggle("active", p.getAttribute("data-panel") === id); });
+    });
+  });
+
+  // Active TOC highlight on scroll
+  const tocLinks = Array.from(document.querySelectorAll("nav.toc a"));
+  const sections = tocLinks
+    .map(function (a) { return document.querySelector(a.getAttribute("href")); })
+    .filter(Boolean);
+  if ("IntersectionObserver" in window && sections.length) {
+    const obs = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        const id = "#" + entry.target.id;
+        tocLinks.forEach(function (a) {
+          a.classList.toggle("active", a.getAttribute("href") === id);
+        });
+      });
+    }, { rootMargin: "-15% 0px -70% 0px" });
+    sections.forEach(function (s) { obs.observe(s); });
+  }
+})();
+</script>
+</body>
+</html>
