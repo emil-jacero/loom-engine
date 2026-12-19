@@ -7,7 +7,25 @@ Each milestone builds on the one before it. v1 is all nine milestones, in two pa
 - **Part one, milestones 1 to 7: Loom for one person (the MVP target).** `loom-engine` runs on one machine, for one person and one project. Milestone 1 built the initial kernel MVP (completed 2026-11-26), and part one as a whole is the MVP target before platform and team features begin. No milestone of this part builds anything for a team or for the platform.
 - **Part two, milestones 8 and 9: the platform.** Several people work in one project, on loom-platform and loom-frontend. This part starts only when the owner says that part one is complete enough and works (owner, 2026-12-12).
 
+Each milestone starts with a short form, for a reader who is new to Loom: a `Status:` line and the fields **Shows**, **Brings**, **Done when** and, when it is closed, **What happened**. The site of the Loom design (`loom-design`) makes its roadmap page from the short form, so keep the form of these lines. `Status:` is `open`, `started` with a date, or `closed` with a date. The detail under the short form is for the people who build Loom. Where the two differ, the detail holds.
+
 ## 1. MVP: one workflow that survives a wait
+
+Status: closed 2026-11-26
+
+**Shows:** A workflow with fixed steps gives better results than one free prompt, and a run survives a long wait.
+
+**Brings:**
+
+- The core of the engine, on one machine, for one person.
+- One workflow, deep research. It scopes a question, asks a person to approve the plan, researches in parallel, and writes a report.
+- A record of everything that a run did.
+
+**Done when:** A run waits overnight for a person, survives a restart, and finishes. On real questions its reports beat the reports of one prompt, judged blind. The pass mark, 9 wins of 10, was set before the first run.
+
+**What happened:** A run waited overnight for a person, survived a restart, and finished. In the blind round, Loom won 8 of the 10 questions. That is one short of the pass mark, and the round stays on record as missed. Against the existing research tool, Loom met its mark. The owner closed the milestone to reach the next one sooner.
+
+### Detail of milestone 1
 
 The records of this milestone are in `docs/milestones/1-mvp/`.
 
@@ -25,6 +43,22 @@ Shows that the kernel works and that a structured workflow beats free-form promp
 The order of work is in `docs/mvp.md`.
 
 ## 2. Feedback
+
+Status: closed 2026-12-12
+
+**Shows:** What people say about a result makes the next run better.
+
+**Brings:**
+
+- A person comments on, rates and corrects a result, or one part of it.
+- Loom keeps every piece of feedback exactly as given.
+- A workflow reads the feedback and writes lessons from it. Later runs read the lessons.
+
+**Done when:** A correction of one answer changes the next answer. On a test, runs with lessons are right more often than runs without, against a pass mark set before the first run.
+
+**What happened:** The test was to rate 500 security flaws by severity. Runs with lessons were right on 263, and runs without on 213. One question is open: how lessons do when the feedback is sparse or wrong. Milestone 6 takes it up.
+
+### Detail of milestone 2
 
 The records of this milestone are in `docs/milestones/2-feedback/`.
 
@@ -49,6 +83,23 @@ The experiment is the first Lab experiment, run by hand. The design of the feedb
 
 ## 3. Modular workflow manifests
 
+Status: closed 2026-12-13
+
+**Shows:** A workflow can be described in one file that lists its steps, with each step as a small program of its own.
+
+**Brings:**
+
+- A workflow is a folder: one file that lists the steps and their order, and the code of each step.
+- The engine checks that file before a run. Every step must be reachable, and every loop must have a limit.
+- One command checks a workflow without running it.
+- A run records which version of each step it used.
+
+**Done when:** Every workflow of the engine is such a folder, all of them pass the check, and the old way to load a workflow is removed.
+
+**What happened:** All five workflows of the engine are folders, and all pass the check. One gap is open: the record of a run leaves out some shared code that a step uses.
+
+### Detail of milestone 3
+
 The records of this milestone are in `docs/milestones/3-workflow-manifests/`.
 
 Splits workflows out of monolithic Python modules into declarative workflow folders and standalone per-step Dagger modules (ADR 0018, ADR 0019).
@@ -65,6 +116,21 @@ Splits workflows out of monolithic Python modules into declarative workflow fold
 **Closed on 2026-12-13, by the owner.** Both changes are archived, and the done-when held on that day. The five workflows under `workflows/` (`cve`, `deep-research`, `recall`, `stub` and `tender`) are manifest folders, `loom check` finds all five valid in `scripts/check.sh`, and `loom` refuses a module that has only a `workflow()` function. One gap stays open: a run's digest leaves out the modules that a step reaches through a Dagger client, such as `modules/tools` (`docs/program-design.md`). The owner put off its fix on 2026-12-13. It matters for milestone 4, which records what each run used.
 
 ## 4. Artifacts
+
+Status: open
+
+**Shows:** Loom knows every thing that a run takes in or gives out: what it is, where it is kept and where it came from.
+
+**Brings:**
+
+- Every such thing is an artifact, with facts about it: when it was added, by whom, and in which run.
+- Every artifact has revisions. A person or a run chooses which revision to use.
+- Each artifact has one address, the same for all its revisions.
+- Four places to keep things: a local file, a web address, a git commit and a container registry.
+
+**Done when:** Everything that a workflow takes in or gives out is an artifact. A person lists the artifacts of a run and starts a run on a chosen revision. One set of commands reads all four places.
+
+### Detail of milestone 4
 
 Shows that Loom knows every thing that a run takes in or gives out: what it is, where it is kept and where it came from.
 
@@ -87,6 +153,21 @@ Milestone 2 gave every artifact a name and a list of revisions (ADR 0011). Its c
 
 ## 5. Second workflow
 
+Status: open
+
+**Shows:** The engine is general: a second, different workflow runs on it, and the engine has no code written for either.
+
+**Brings:**
+
+- The software factory, a workflow that takes a feature to a signed pull request.
+- A tool that builds the description of a workflow, so that nobody writes it by hand.
+- Playback: rewind a run to any point, change an input, and go on from there.
+- A person chooses how much of a run they take part in.
+
+**Done when:** Both workflows run on one engine. One person runs the software factory twice, once approving only the plan and once reviewing each part too, with no change to the workflow. Two things are measured as well: what a routine step costs on a small open model, and how the builder of the factory compares with a coding agent on the same bug.
+
+### Detail of milestone 5
+
 Shows that the kernel is general.
 
 - The software factory (feature to signed PR) runs on the same kernel.
@@ -107,6 +188,20 @@ Two measurements are taken as well. Neither has to come out one way, but both ha
 
 ## 6. Recall verification
 
+Status: open
+
+**Shows:** Feedback and lessons work as designed, also when the feedback is poor. It closes the open question of milestone 2.
+
+**Brings:**
+
+- Tests of lessons when the feedback is sparse, noisy, one-sided, changing or silent on the rule.
+- A comparison with simpler ways at the same cost: no lessons, the raw corrections, and a search in past corrections.
+- Tests by machine in large numbers, kept apart from tests with feedback from people.
+
+**Done when:** The experiments chosen for this milestone meet pass marks that were set before their first runs.
+
+### Detail of milestone 6
+
 The records of this milestone are in `docs/milestones/6-recall-verification/`.
 
 Shows that feedback and recall work as designed, closing the open question from milestone 2 before part two starts.
@@ -120,6 +215,21 @@ Shows that feedback and recall work as designed, closing the open question from 
 
 ## 7. Self-improving workflows and the Lab
 
+Status: open
+
+**Shows:** Loom can improve its own workflows, and the Lab checks each change before it is released.
+
+**Brings:**
+
+- Workflows with fixed and free parts. The order of the steps stays fixed and bounded, and a step has freedom inside it.
+- A workflow that reads feedback and past runs, and proposes a change to the prompts, skills and tools of another workflow.
+- The Lab. It replays recorded runs with the change, within a cost budget, and scores the change on runs it was not tuned on.
+- A change reaches the owner of a workflow only when it beats the version in use.
+
+**Done when:** A workflow proposes a change from stored feedback, the Lab scores it, and a winning version is released after a person approves it. A test also shows whether a record of earlier attempts helps.
+
+### Detail of milestone 7
+
 The records of this milestone are in `docs/milestones/7-workflow-lab/`.
 
 Shows that workflows can hold both rigid and flexible paths, that Loom's out-of-loop learning system can rewrite workflows, skills, tools and prompts themselves, and that the Lab checks candidate changes offline before release. Loom focuses on the out-of-loop system for now (owner, 2026-12-13; terms in `GLOSSARY.md`). Design notes are in `docs/milestones/7-workflow-lab/design-notes.md`.
@@ -132,6 +242,22 @@ Shows that workflows can hold both rigid and flexible paths, that Loom's out-of-
 **Done when** an optimizer workflow proposes a declarative workflow change from stored feedback and journals, the Lab scores it offline against a held-out replay set and cost budget, an ablation verifies the problem-attempt ledger against stateless or harness-only editing, and a winning version ships through a release gate.
 
 ## 8. Teams
+
+Status: open
+
+**Shows:** Several people can work in one project.
+
+**Brings:**
+
+- Loom runs on a cluster, not on one machine.
+- Each run is shut in a sandbox of its own, so runs cannot reach each other.
+- Projects, members and roles. A question for a person goes to a role.
+- Each person chooses which questions they answer and which steps they take over.
+- Decisions that people make are kept, and later runs get them.
+
+**Done when:** Two people in one project each get the part of a run that they asked for. A step uses a decision that a person made in an earlier run. Two runs execute in separate sandboxes.
+
+### Detail of milestone 8
 
 Part two, the platform. It does not start before the owner says that part one is complete enough and works.
 
@@ -149,6 +275,21 @@ Shows that several people can work in one project.
 **Done when** two people in one project each get the part of a software factory run their profiles ask for (one approves only the plan, the other also reviews each vertical slice), an agent step uses a decision a person made in an earlier run, and two runs in one project execute in separate sandboxes with a shared warm cache.
 
 ## 9. Automations and views
+
+Status: open
+
+**Shows:** Loom does routine work on its own and shows the results.
+
+**Brings:**
+
+- Automations: a workflow starts by itself, on a timer or when something happens.
+- Views: screens that show what the runs produced.
+- The cost of each run, and a budget for each project.
+- A third workflow, which scores security advisories as they arrive.
+
+**Done when:** That workflow scores each advisory as it arrives and stays within its budget. Its results appear in a view. Later runs use the corrections that people made.
+
+### Detail of milestone 9
 
 Part two, the platform.
 
