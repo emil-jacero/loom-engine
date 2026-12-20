@@ -2,7 +2,7 @@
 
 The roadmap describes this milestone in "2. Feedback" (`docs/roadmap.md`).
 
-**Status:** closed by the owner on 2026-12-12. The done-when of the roadmap held on look 1 of the recall test. One question stays open, and "Left open at the close" below holds it. The tests go on in milestone 6 (`docs/milestones/6-recall-verification/`).
+**Status:** closed by the owner on 2026-12-12. The done-when of the roadmap held on look 1 of the recall test. One question stays open, and "Left open at the close" below holds it. The tests go on in milestone 8 (`docs/milestones/8-recall-verification/`).
 
 - **The rules of the recall test:** `recall-test.md`. The test runs on CVEs that the Red Hat security data judges.
 - **The rules of the policy test:** `policy-test.md`. The test sorts public notices of TED by a policy that the agent never sees.
@@ -25,5 +25,5 @@ The owner closed the milestone on 2026-12-12 with these points open. None of the
   - a third experiment: a task whose wanted answer goes against what the model does by itself, with corrections that do not state the rule. The owner asked for it on 2026-12-08, and it has no design.
 - **A pass that shows what the distiller adds.** No pass gave the agent the raw corrections in place of the lessons. So no number says whether the lessons beat a plain list of corrections.
 - **The rest of the small policy.** Its rounds 3 to 6, its final batch and its probes did not run. They need about 1,600 runs.
-- **The old policy runner could not tell a failed sign-in from a wrong answer.** Two rounds of look 1 had to run a second time because of it (`policy-look-1/result.md`). The next eval runner in milestone 6 must treat auth failures separately.
+- **The old policy runner could not tell a failed sign-in from a wrong answer.** Two rounds of look 1 had to run a second time because of it (`policy-look-1/result.md`). The next eval runner in milestone 8 must treat auth failures separately.
 - **The important CVEs.** With recall, the role of the CVE workflow still rates most of the important test cases as moderate (`cve-look-1/result.md`).

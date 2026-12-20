@@ -45,7 +45,7 @@ Anna and Ben are members of one project. Anna holds the project role architect. 
 7. The run ends in a signed pull request. It holds what Anna and Ben approved, because an approved gate seals its artifacts.
 8. A week later, a colleague starts a run for another feature. Its builder role has Ben's correction in its context, through recall.
 
-Nobody watched a session, and nobody reviewed 2,000 lines at the end. Milestone 8 shows a run like this one (`docs/roadmap.md`).
+Nobody watched a session, and nobody reviewed 2,000 lines at the end. Milestone 12 shows a run like this one (`docs/roadmap.md`).
 
 ### What starts a run
 
@@ -102,7 +102,7 @@ Each person sets their level in their profile and can change it. The project set
 
 ## Roadmap
 
-v1 is nine milestones, and each builds on the one before it. Milestones 1 to 7 build Loom for one person on one machine and form the MVP target. Milestones 8 and 9 build the platform for teams, and they start only when the owner says that the first seven are complete enough and work. What each one contains, and when it is done, is in `docs/roadmap.md`.
+v1 is twelve milestones, and each builds on the one before it. Milestones 1 to 9 build Loom for one person on one machine and form the MVP target. Milestones 10 to 12 build the platform, and they start only when the owner says that the first nine are complete enough and work. What each one contains, and when it is done, is in `docs/roadmap.md`.
 
 1. **MVP:** shows that the kernel works and that a structured workflow beats free-form prompting.
 2. **Feedback:** shows that what people say about a result makes the next run better.
@@ -168,7 +168,7 @@ The component in the cluster that runs loom-engine for many projects, collects t
 - **Catalog:** every versioned Source, Template and Workflow.
 - **Automations:** workflows run on a schedule or on an event.
 - **Triggers:** schedules, webhooks and platform events. A trigger starts a run, and the kernel advances it.
-- **Lab (cross-project, after v1):** extends milestone 7's local Lab across projects. It selects recorded runs by workflow and version across projects, replays them from the start or from a fork at any step with one or more changes, repeats each variant, and scores the results against the feedback store.
+- **Lab (cross-project, after v1):** extends milestone 9's local Lab across projects. It selects recorded runs by workflow and version across projects, replays them from the start or from a fork at any step with one or more changes, repeats each variant, and scores the results against the feedback store.
 - **Cost:** every run records tokens and cost, and each project has a budget.
 
 ### loom-frontend
@@ -182,15 +182,15 @@ It renders runs (state, journal, playback), the gate cards a person answers and 
 Found by comparing this design with the competition (`ai-platform/research/agent-workflow-platforms/report.md`), 2026-11-19. Each one lists what reduces it.
 
 1. **The scope is larger than one builder.** v1 is three workflows, a platform on Kubernetes, a sandbox per run, Hearsay, a frontend and views. `docs/mvp.md` estimates 8 days for milestone 1 alone. What no rival offers (gates routed to a project role in a free edition, feedback that changes the next run, involvement per person) is also what a funded team can add in a quarter.
-   - *Reduces it:* build first what no rival has, and borrow the rest (traces, cost tracking, sandbox isolation). Proposed, not yet in the roadmap: inside milestone 8, build profiles and the gates routed to a project role first, and show them to a second team before the sandboxes and Hearsay.
+   - *Reduces it:* build first what no rival has, and borrow the rest (traces, cost tracking, sandbox isolation). Proposed, not yet in the roadmap: inside milestone 12, build profiles and the gates routed to a project role first, and show them to a second team before the sandboxes and Hearsay.
 2. **Coding agents are gaining what Loom offers.** The problems "Routine work has no structure", "Nothing improves the loop" and "Every step pays frontier prices" are weaker than when they were first written. Claude Code, for one, now has scripted multi-agent workflows, scheduled runs, memory kept from corrections and a model per sub-agent. The competitor research did not cover these features. The two team problems still hold.
    - *Reduces it:* research this group next. Lead with what a coding agent's vendor is least likely to offer: gates shared by a team, self-hosting, and improvement measured on recorded runs.
 3. **Feedback may not improve the next run, or the test may not show it.** It is the claim that matters most and has the least evidence. With 5 to 10 questions, a blind comparison detects only a large effect.
-   - *Reduces it:* milestone 2 tests it straight after the MVP, against a pass mark set before the first run. Milestone 6 tests recall under realistic feedback and baselines before part two starts. If it fails, Loom's case rests on gates, involvement and self-hosting.
+   - *Reduces it:* milestone 2 tests it straight after the MVP, against a pass mark set before the first run. Milestone 8 tests recall under realistic feedback and baselines before part two starts. If it fails, Loom's case rests on gates, involvement and self-hosting.
 4. **Nobody but the owner has asked for involvement levels.** That no rival offers them can mean nobody built them, or that nobody wants them. No product in the competitor research lets each person choose, but the research did not search for this directly and did not cover app builders (`ai-platform/research/agent-workflow-platforms/report.md`).
-   - *Reduces it:* ask two or three teams before milestone 8 builds profiles. Milestone 5 already tests the mechanism with one person.
-5. **Loom depends on Dagger features that are in beta or untested.** Dagger v1 is a beta (`docs/mvp.md`, "Known weak spots"). Nobody has compared its agent loop with an established harness. Milestone 8 assumes a self-hosted remote cache, and an engine that can be stopped and restored with its run. Dagger v1 has no remote cache that can be self-hosted (see the note under milestone 8 in `docs/roadmap.md`). The engine restore has been read in source but never run (`ai-platform/research/dagger-substrate-sandboxing/report-engine-internals.md`).
-   - *Reduces it:* milestone 5 compares the agent loop with a coding-agent harness, and the step envelope stays runner-neutral (`docs/loom-v1/runners.md`). Test the cache and the engine restore in a spike before milestone 8 starts.
+   - *Reduces it:* ask two or three teams before milestone 12 builds profiles. Milestone 6 already tests the mechanism with one person.
+5. **Loom depends on Dagger features that are in beta or untested.** Dagger v1 is a beta (`docs/mvp.md`, "Known weak spots"). Nobody has compared its agent loop with an established harness. Milestone 12 assumes a self-hosted remote cache, and an engine that can be stopped and restored with its run. Dagger v1 has no remote cache that can be self-hosted (see the note under milestone 12 in `docs/roadmap.md`). The engine restore has been read in source but never run (`ai-platform/research/dagger-substrate-sandboxing/report-engine-internals.md`).
+   - *Reduces it:* milestone 6 compares the agent loop with a coding-agent harness, and the step envelope stays runner-neutral (`docs/loom-v1/runners.md`). Test the cache and the engine restore in a spike before milestone 12 starts.
 
 ## Open questions
 
@@ -198,8 +198,8 @@ The judge's review of kernel options (`ai-platform/research/durable-kernel-optio
 
 1. **Who operates Loom?** Assumed: a small team, with one person building the MVP.
 2. **Is Loom also offered as a hosted service, or only self-hosted?** It affects which licences a dependency may have (for example Restate's BSL).
-3. **Does the kernel ever run as several replicas?** Assumed: one kernel process through milestone 9. Restarts lose nothing, because waits hold no session.
+3. **Does the kernel ever run as several replicas?** Assumed: one kernel process through milestone 12. Restarts lose nothing, because waits hold no session.
 4. **What happens when nobody answers a gate, or a person never finishes a step they took over?** No gate or taken-over step has a deadline, reminder or escalation, and "never answered" has no closed outcome.
 5. **When several people ask for the same optional gate, who decides?** The first answer (as in Copilot Studio), or every one of them?
-6. **Which milestone shows the two ends of involvement?** Milestone 5 tests two levels in between: approve the plan, and review each slice. No milestone runs the software factory with a person who only brings the idea, or with a person who takes over every build step and asks for a critique. Nothing yet measures whether back pressure lowers slop (the problem "Work is produced faster than it is checked").
+6. **Which milestone shows the two ends of involvement?** Milestone 6 tests two levels in between: approve the plan, and review each slice. No milestone runs the software factory with a person who only brings the idea, or with a person who takes over every build step and asks for a critique. Nothing yet measures whether back pressure lowers slop (the problem "Work is produced faster than it is checked").
 

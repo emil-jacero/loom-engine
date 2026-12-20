@@ -25,4 +25,4 @@ Status: decided by the owner, 2026-12-02, in the explore of `workflow-manifests`
 
 ## Review when
 
-Dagger adds native OCI module loading or changes `dagger api call -m` / `--allow-llm` semantics, milestone 5 adds `process` or nested `workflow` step kinds, or per-step Dagger module generation becomes a bottleneck across many workflows.
+Dagger adds native OCI module loading or changes `dagger api call -m` / `--allow-llm` semantics, milestone 6 adds `process` or nested `workflow` step kinds, or per-step Dagger module generation becomes a bottleneck across many workflows.

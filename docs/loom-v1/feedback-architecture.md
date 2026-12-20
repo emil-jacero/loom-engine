@@ -30,7 +30,7 @@ The kernel holds nothing that is specific to one of them.
 | What that is | every input to a workflow: the question and the content of each slot | the topology, the role code, the role prompts, the list of slots |
 | Workflow version | stays the same | a new version |
 | Needs | a binding that the run records | a test |
-| When | milestone 2 | milestone 7, with the Lab |
+| When | milestone 2 | milestone 9, with the Lab |
 
 The owner's definition of the in loop (2026-11-27, renamed 2026-12-13): it adds new context from earlier feedback, with no rewrite of the workflow. Any context that is an input to a workflow belongs to it.
 
@@ -147,7 +147,7 @@ Roles declare the slots (`docs/design.md`). A role's prompt text is part of the 
 
 ## The out of loop
 
-Feedback that keeps coming back across runs becomes a proposed change to the workflow. The workflow's author approves it, and it ships as a new version with a test. This comes in milestone 7.
+Feedback that keeps coming back across runs becomes a proposed change to the workflow. The workflow's author approves it, and it ships as a new version with a test. This comes in milestone 9.
 
 ## The problem ledger
 

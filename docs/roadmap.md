@@ -2,10 +2,13 @@
 
 This file says in what order Loom is built. `docs/design.md` says what Loom is and why, and it defines the problems, components and terms named here.
 
-Each milestone builds on the one before it. v1 is all nine milestones, in two parts.
+Each milestone builds on the one before it. v1 is twelve milestones, in two parts. A third part has no milestone yet.
 
-- **Part one, milestones 1 to 7: Loom for one person (the MVP target).** `loom-engine` runs on one machine, for one person and one project. Milestone 1 built the initial kernel MVP (completed 2026-11-26), and part one as a whole is the MVP target before platform and team features begin. No milestone of this part builds anything for a team or for the platform.
-- **Part two, milestones 8 and 9: the platform.** Several people work in one project, on loom-platform and loom-frontend. This part starts only when the owner says that part one is complete enough and works (owner, 2026-12-12).
+- **Part one, milestones 1 to 9: Loom for one person (the MVP target).** `loom-engine` runs on one machine, for one person and one project. Milestone 1 built the initial kernel MVP (completed 2026-11-26), and part one as a whole is the MVP target before platform and team features begin. No milestone of this part builds anything for a team or for the platform.
+- **Part two, milestones 10 to 12: the platform.** A program can drive the engine, Loom does routine work on its own for one person, and then several people work in one project. This part starts only when the owner says that part one is complete enough and works (owner, 2026-12-12).
+- **Part three: the Software Factory.** A product that is built on the engine. It has no milestone yet.
+
+The order and the numbers of milestones 5 to 12 were set anew on 2026-12-20 (owner). Before that day the roadmap had nine milestones: the second workflow was 5, recall verification 6, the Lab 7, teams 8, and automations and views 9. An archived change or an older record that names one of those numbers means the old one.
 
 Each milestone starts with a short form, for a reader who is new to Loom: a `Status:` line and the fields **Shows**, **Brings**, **Done when** and, when it is closed, **What happened**. The site of the Loom design (`loom-design`) makes its roadmap page from the short form, so keep the form of these lines. `Status:` is `open`, `started` with a date, or `closed` with a date. The detail under the short form is for the people who build Loom. Where the two differ, the detail holds.
 
@@ -35,7 +38,7 @@ Shows that the kernel works and that a structured workflow beats free-form promp
 - One workflow, deep research: scope the question, a plan gate, research the angles in parallel inside one step, write the report. A revised plan loops back to scope.
 - One person answers the gate from the command line.
 - Every step ends in one of the closed outcomes, and budgets cap every model call and the revise loop.
-- The topology is written by hand as JSON. The workflow builder comes in milestone 5.
+- The topology is written by hand as JSON.
 - The journal records every transition and model response. The report and its raw sources are stored by digest in a local directory.
 
 **Done when** a run waits overnight at the plan gate, survives a restart of the kernel and the Dagger engine, and finishes. On 5 to 10 real questions, its reports also beat what one coding-agent prompt produces, judged blind against a pass mark set before the first run. The pass mark is strict enough that a workflow no better than the prompt would meet it about 1 time in 100: 9 wins of 10. On new questions, its reports are also judged against those of an existing deep-research harness (Claude Code's `/deep-research` workflow), because one prompt is a weak opponent. That comparison has to show parity, not a win. The rules are in `docs/milestones/1-mvp/questions.md`.
@@ -56,7 +59,7 @@ Status: closed 2026-12-12
 
 **Done when:** A correction of one answer changes the next answer. On a test, runs with lessons are right more often than runs without, against a pass mark set before the first run.
 
-**What happened:** The test was to rate 500 security flaws by severity. Runs with lessons were right on 263, and runs without on 213. One question is open: how lessons do when the feedback is sparse or wrong. Milestone 6 takes it up.
+**What happened:** The test was to rate 500 security flaws by severity. Runs with lessons were right on 263, and runs without on 213. One question is open: how lessons do when the feedback is sparse or wrong. Milestone 8 takes it up.
 
 ### Detail of milestone 2
 
@@ -67,7 +70,7 @@ Shows that what people say about a result makes the next run better. It comes st
 - The feedback system, from the command line: a person comments on, rates and corrects an artifact, or one part of it (a line, a section, an item). Agreeing takes one command; disagreeing takes a reason.
 - Each workflow declares, per artifact type, which fields can be rated or corrected.
 - The feedback store keeps every record exactly as given.
-- Recall: a distillation workflow reads the feedback and writes lessons. It runs on a person's command, and only then (ADR 0012). The lessons are a project artifact with revisions, and a person can read and edit each revision. A run reads one revision through a slot, bound with a flag at its start (the spec `workflow-slots`). Hearsay takes over the distilling in milestone 8.
+- Recall: a distillation workflow reads the feedback and writes lessons. It runs on a person's command, and only then (ADR 0012). The lessons are a project artifact with revisions, and a person can read and edit each revision. A run reads one revision through a slot, bound with a flag at its start (the spec `workflow-slots`). Hearsay takes over the distilling in milestone 12.
 - The run manifest records which recall set and which slot contents each run used.
 - The CVE workflow, `cve-severity` (`docs/milestones/2-feedback/recall-test.md`): a run gets one CVE with its id, its title and its text, and rates it as low, moderate, important or critical. Its cases come from the Red Hat security data, and code picked them. 100 teaching cases became public in the first half of 2026, and 500 test cases from July to October 2026. Recall is tested on it, and deep research has no part in the test.
 
@@ -77,7 +80,7 @@ Shows that what people say about a result makes the next run better. It comes st
 
 A second test, the policy test, ran from 2026-12-08 to 2026-12-11 (`docs/milestones/2-feedback/policy-look-1/result.md`). An agent sorts public notices into four bins by a policy that it never sees. Each correction states the clause of the policy that decides the notice. On 500 new notices, runs without lessons got 134 right, and runs with the lessons got all 500 right. The test has no pass mark, and it is no part of the done-when.
 
-**Closed on 2026-12-12, by the owner, with one question open.** The done-when held on the CVE test. The owner said on that day that no test so far proves that feedback and recall work as the design claims: the results of the policy test are too good. Each correction of the policy test hands the rule over, so the score after one round of corrections was 96%, and the test could only end close to 100% or broken. It shows that a stated correction reaches the next run and that the agent follows it. It does not show how recall does when the feedback is sparse, wrong or silent on the rule. The tests go on in milestone 6 (`docs/milestones/6-recall-verification/`). `docs/milestones/2-feedback/README.md` lists what is left open.
+**Closed on 2026-12-12, by the owner, with one question open.** The done-when held on the CVE test. The owner said on that day that no test so far proves that feedback and recall work as the design claims: the results of the policy test are too good. Each correction of the policy test hands the rule over, so the score after one round of corrections was 96%, and the test could only end close to 100% or broken. It shows that a stated correction reaches the next run and that the agent follows it. It does not show how recall does when the feedback is sparse, wrong or silent on the rule. The tests go on in milestone 8 (`docs/milestones/8-recall-verification/`). `docs/milestones/2-feedback/README.md` lists what is left open.
 
 The experiment is the first Lab experiment, run by hand. The design of the feedback system is in `docs/loom-v1/feedback.md`.
 
@@ -127,8 +130,9 @@ Status: open
 - Every artifact has revisions. A person or a run chooses which revision to use.
 - Each artifact has one address, the same for all its revisions.
 - Four places to keep things: a local file, a web address, a git commit and a container registry.
+- Every step says what it takes in and what it gives out.
 
-**Done when:** Everything that a workflow takes in or gives out is an artifact. A person lists the artifacts of a run and starts a run on a chosen revision. One set of commands reads all four places.
+**Done when:** Everything that a workflow takes in or gives out is an artifact, and every step says what it takes in and what it gives out. A person lists the artifacts of a run and starts a run on a chosen revision. One set of commands reads all four places.
 
 ### Detail of milestone 4
 
@@ -147,11 +151,41 @@ Milestone 2 gave every artifact a name and a list of revisions (ADR 0011). Its c
   - **Git commit.**
   - **OCI:** any OCI artifact, such as a container image, a CUE module, an OPM module or an ORAS artifact.
 - Two storage kinds come later. **S3**, general blob storage, comes with the platform in part two. **Web server**, which launches and hosts a working item such as the git commit of a frontend or a pull request, comes much later.
-- **To settle in the first change:** what a revision holds when the thing lives outside Loom and changes there, such as a URL, a tag or a branch. An artifact never changes (principle 9), and a gate seals what it approved.
+- **To settle in the first change:** what a revision holds when the thing lives outside Loom and changes there, such as a URL, a tag or a branch. An artifact never changes (principle 9), and a gate seals what it approved. The design of the Integration Platform gives one answer, the capture: a copy of what was read, with where it came from and when ([artifacts](https://github.com/emil-jacero/loom-design/blob/main/docs/artifacts.md) in `loom-design`).
+- Every step says what it takes in and what it gives out (owner, 2026-12-20). Today a step gets the output of every earlier step and the last answer of a gate, and reads a part of it. A step that declares its inputs has clear boundaries, and milestone 7 builds the identity of a step on them. **To settle in the first change:** whether a step gets only what it declares.
 
-**Done when** every thing that a run of each workflow in the repo takes in or gives out is an artifact with a URL, its facts and its revisions; a person lists the artifacts of a run and starts a run on a chosen revision of one; and one set of commands reads an artifact of each of the four storage kinds.
+**Done when** every thing that a run of each workflow in the repo takes in or gives out is an artifact with a URL, its facts and its revisions; every step of each workflow in the repo declares what it takes in and what it gives out; a person lists the artifacts of a run and starts a run on a chosen revision of one; and one set of commands reads an artifact of each of the four storage kinds.
 
-## 5. Second workflow
+## 5. Gateway and secrets
+
+Status: open
+
+**Shows:** A step reaches the outside without holding a key, and every outside call is on record.
+
+**Brings:**
+
+- The gateway: one door for every call that a step makes to the outside. It adds the credential and records the call.
+- Secrets as a part of the engine. A workflow names a secret by reference, and a step never holds its value.
+- A list, for each workflow, of the outside hosts that its steps may call.
+
+**Done when:** A step calls an outside service through the gateway, with a credential that the step never saw. The call is in the record of the run. A call to a host that the workflow did not name is refused.
+
+### Detail of milestone 5
+
+Shows that a step reaches the outside without holding a key, and that every outside call is on record. It comes before the second workflow, because a pull request is the first thing that a workflow writes to the outside.
+
+The design of this milestone is not made. The research note [Secrets and the gateway](https://github.com/emil-jacero/loom-design/blob/main/research/secrets-and-gateway.md) in `loom-design` lists what to find out and try first.
+
+- Secrets are a part of the engine, and they start from what Dagger gives (owner, 2026-12-20). Dagger reads a secret from a provider at the moment of a call, and keeps the value out of its logs and its cache. Today a step names a secret in its manifest as an argument and an environment variable, and the kernel passes it to the module as a Dagger secret.
+- Dagger delivers a secret and does not manage it. It has no rule for who may use which secret and no record of use. A module that gets a secret can read its plain text. The engine adds what is missing.
+- The gateway stands between a step and the outside. A step sends its call with no credential, and the gateway adds it. A call to a host that the workflow did not name is refused.
+- The gateway records every outside call. Playback in milestone 7 needs this record, so that a replay never acts on the outside world.
+- The kernel already runs a proxy in front of the model API, which knows which step is calling (ADR 0007). **To settle in the first change:** whether the gateway grows from that proxy or takes its place.
+- **To find out first:** whether a Dagger container can be stopped from reaching a host directly. Without this, the gateway cannot be enforced on one machine.
+
+**Done when** a step of a workflow in the repo calls an outside service through the gateway with a credential that the step never held, the call is in the journal of the run, and a call to a host that the workflow did not name is refused.
+
+## 6. Second workflow
 
 Status: open
 
@@ -159,34 +193,65 @@ Status: open
 
 **Brings:**
 
-- The software factory, a workflow that takes a feature to a signed pull request.
-- A tool that builds the description of a workflow, so that nobody writes it by hand.
-- Playback: rewind a run to any point, change an input, and go on from there.
+- A software workflow, "feature to pull request". It takes a feature to a signed pull request. It is the first workflow of the Software Factory.
+- Two new kinds of step, which both workflows need: a plain program, and a workflow inside a workflow.
+- Reuse: the new workflow takes parts of the workflows that exist.
 - A person chooses how much of a run they take part in.
 
-**Done when:** Both workflows run on one engine. One person runs the software factory twice, once approving only the plan and once reviewing each part too, with no change to the workflow. Two things are measured as well: what a routine step costs on a small open model, and how the builder of the factory compares with a coding agent on the same bug.
+**Done when:** Both workflows run on one engine. One person runs the software workflow twice, once approving only the plan and once reviewing each part too, with no change to the workflow. One thing is measured as well: how the builder of the software workflow compares with a coding agent on the same bug.
 
-### Detail of milestone 5
+### Detail of milestone 6
 
 Shows that the kernel is general.
 
-- The software factory (feature to signed PR) runs on the same kernel.
+- The software workflow, "feature to pull request" (feature to signed PR), runs on the same kernel. Earlier texts call it "the software factory". The Software Factory is now the name of a product that is built on the engine, and this workflow is its first.
 - What both workflows need becomes a loom-engine primitive: `process` and nested `workflow` step kinds, child runs, seals and classifier deciders.
-- A typed workflow builder replaces hand-written manifests. It is designed from both workflows and produces the same `workflow.json` format.
+- The workflow format grows only by what this milestone needs (owner, 2026-12-20). A nested `workflow` step is the first step to reuse: one workflow takes a part of another. The inside of an agent step stays code until milestone 9.
+- No tool builds a manifest for a person. The typed workflow builder that was planned here is dropped (owner, 2026-12-20): a manifest is written by hand or exported from CUE, and the kernel checks it against its schema.
 - The kernel calls Dagger through the Go SDK. It replaces the MVP's `dagger api call` subprocess (ADR 0001).
-- Playback rewinds the workspace to any tool call, and can fork a run at a step and resume it with changed inputs.
-- Programs declare side effects, and calls to external tools are recorded, so a replay never acts on the outside world.
 - Workflows declare optional gates and steps a person can take over. Locally, the one person picks them when starting a run.
-- The software factory declares its feedback fields, so a correction to a plan or a slice reaches its next run through recall.
+- The software workflow declares its feedback fields, so a correction to a plan or a slice reaches its next run through recall.
 
-**Done when** both workflows run on one kernel that contains no code specific to either, and one person runs the software factory at two levels of involvement (approve the plan only, and also review each vertical slice) without changing the workflow.
+**Done when** both workflows run on one kernel that contains no code specific to either, and one person runs the software workflow at two levels of involvement (approve the plan only, and also review each vertical slice) without changing the workflow.
 
-Two measurements are taken as well. Neither has to come out one way, but both have to exist:
+One measurement is taken as well. It does not have to come out one way, but it has to exist:
 
-1. **Cost:** one routine step of a recorded run is forked onto a small open model, and its results are scored blind against the original. This is the first test of the problem "Every step pays frontier prices".
-2. **Agent loop:** the software factory's builder role, on Dagger's agent loop, and a coding-agent harness (Claude Code or Codex) fix the same seeded bug. People will compare the software factory with those harnesses. What follows from the result is in `docs/loom-v1/runners.md`.
+- **Agent loop:** the builder role of the software workflow, on Dagger's agent loop, and a coding-agent harness (Claude Code or Codex) fix the same seeded bug. People will compare the software workflow with those harnesses. What follows from the result is in `docs/loom-v1/runners.md`.
 
-## 6. Recall verification
+## 7. Playback
+
+Status: open
+
+**Shows:** A run can be started again from any point, with a changed input, and without acting on the outside world a second time.
+
+**Brings:**
+
+- An identity for every visit of a step, made from what the step is and what it took in. With it, the record of a run is a graph without loops.
+- Playback: rewind a run to any point, change an input, and go on from there.
+- A replay uses what the record kept: the answers of the models, and what the outside showed. It calls nothing a second time.
+
+**Done when:** A person rewinds a finished run to a step, changes an input, and the run goes on from there. The steps before that point are not run again, and no outside call is made twice. One thing is measured as well: what a routine step costs on a small open model.
+
+### Detail of milestone 7
+
+Shows that a run can be started again from any point. The Lab of milestone 9 is built on this.
+
+The research note [A workflow as a graph without loops](https://github.com/emil-jacero/loom-design/blob/main/research/workflow-as-a-graph.md) in `loom-design` holds the reading and the prototype behind this milestone.
+
+- Each visit of a step gets an identity: a digest of the step, the version of its code, and what it took in. The step declares what it takes in since milestone 4. The description of a workflow stays as it is, with its capped loops. Only the record of a run becomes a graph (owner, 2026-12-20).
+- The id of the run stays out of the identity, so that a step of one run can be the same node as a step of another.
+- An answer of a person at a gate is a node of its own. The identity of a step holds which answer it follows. Without this, two passes of a loop that got the same answer and wrote the same thing would be one node.
+- Playback rewinds the workspace to any tool call, and can fork a run at a step and resume it with changed inputs.
+- Programs declare side effects, and calls to external tools are recorded through the gateway of milestone 5, so a replay never acts on the outside world.
+- **To settle in the first change:** what happens to the things that a step reads and that nobody gave it. A prototype found the date of today, a model, the web and a secret. The date can become an input that the kernel gives. The answers of a model and what the web showed are results, and the journal already keeps them.
+
+**Done when** a person rewinds a finished run to a step and resumes it with a changed input, the steps before that point are not run again, and the resumed run makes no outside call that the first run already made.
+
+One measurement is taken as well. It does not have to come out one way, but it has to exist:
+
+- **Cost:** one routine step of a recorded run is forked onto a small open model, and its results are scored blind against the original. This is the first test of the problem "Every step pays frontier prices".
+
+## 8. Recall verification
 
 Status: open
 
@@ -200,20 +265,20 @@ Status: open
 
 **Done when:** The experiments chosen for this milestone meet pass marks that were set before their first runs.
 
-### Detail of milestone 6
+### Detail of milestone 8
 
-The records of this milestone are in `docs/milestones/6-recall-verification/`.
+The records of this milestone are in `docs/milestones/8-recall-verification/`.
 
 Shows that feedback and recall work as designed, closing the open question from milestone 2 before part two starts.
 
 - Picks up the open points left at the close of milestone 2 (`docs/milestones/2-feedback/README.md`).
 - Runs automated experiments that test recall when feedback is sparse, noisy, skewed, changing or silent on the rule, and when the wanted answer goes against what the model does by itself.
 - Compares distilled lessons against simpler baselines (no recall, raw corrections and retrieved past corrections) and an oracle upper bound at matched total token cost (worker plus distiller), so each experiment separates what the distiller adds from the ceiling of the worker.
-- Separates automated mechanism verification (high N, covering rule induction, prior override and stale-rule cleanup) from human-feedback evaluation on the software factory from milestone 5. The experiment designs and their pass marks are open (`docs/milestones/6-recall-verification/verification-methods.md`).
+- Separates automated mechanism verification (high N, covering rule induction, prior override and stale-rule cleanup) from human-feedback evaluation on the software workflow from milestone 6. The experiment designs and their pass marks are open (`docs/milestones/8-recall-verification/verification-methods.md`).
 
 **Done when** the verification experiments decided for this milestone meet the pass marks set before their first runs.
 
-## 7. Self-improving workflows and the Lab
+## 9. Self-improving workflows and the Lab
 
 Status: open
 
@@ -228,20 +293,80 @@ Status: open
 
 **Done when:** A workflow proposes a change from stored feedback, the Lab scores it, and a winning version is released after a person approves it. A test also shows whether a record of earlier attempts helps.
 
-### Detail of milestone 7
+### Detail of milestone 9
 
-The records of this milestone are in `docs/milestones/7-workflow-lab/`.
+The records of this milestone are in `docs/milestones/9-workflow-lab/`.
 
-Shows that workflows can hold both rigid and flexible paths, that Loom's out-of-loop learning system can rewrite workflows, skills, tools and prompts themselves, and that the Lab checks candidate changes offline before release. Loom focuses on the out-of-loop system for now (owner, 2026-12-13; terms in `GLOSSARY.md`). Design notes are in `docs/milestones/7-workflow-lab/design-notes.md`.
+Shows that workflows can hold both rigid and flexible paths, that Loom's out-of-loop learning system can rewrite workflows, skills, tools and prompts themselves, and that the Lab checks candidate changes offline before release. Loom focuses on the out-of-loop system for now (owner, 2026-12-13; terms in `GLOSSARY.md`). Design notes are in `docs/milestones/9-workflow-lab/design-notes.md`.
 
-- **Composable, flexible workflows (`workflow.json`):** keeps the outer graph deterministic and bounded (`max_visits`), while supporting non-rigid workflows (such as the software factory) through bounded in-step autonomy, explicit detour sub-workflows, and declarative step files (prompts, guardrails, skills and checker scripts) behind a shared generic agent runner.
+- **Composable, flexible workflows (`workflow.json`):** keeps the outer graph deterministic and bounded (`max_visits`), while supporting non-rigid workflows (such as the software workflow) through bounded in-step autonomy, explicit detour sub-workflows, and declarative step files (prompts, guardrails, skills and checker scripts) behind a shared generic agent runner.
 - **Out-of-loop workflow improvement:** uses an optimizer workflow to analyse decisions and feedback against reviewed runs and rewrite declarative workflow files without touching kernel code, validated by `loom check`. Keeps a full problem-attempt ledger (diagnosis, edit rationale, predicted outcome, observed outcome including failures, and model/version context) so later iterations do not oscillate.
-- **The Lab (local, one person):** replays recorded runs from the start or from a fork at a step, runs candidate changes to workflows, recall or context offline within a cost budget, and keeps the diagnosis set strictly separate from the held-out validation set.
+- **The Lab (local, one person):** replays recorded runs from the start or from a fork at a step, with the playback of milestone 7. It runs candidate changes to workflows, recall or context offline within a cost budget, and keeps the diagnosis set strictly separate from the held-out validation set.
 - **Release gating:** a winning workflow version reaches the workflow owner at a gate only when it beats the incumbent on held-out quality within the token and latency budget.
 
 **Done when** an optimizer workflow proposes a declarative workflow change from stored feedback and journals, the Lab scores it offline against a held-out replay set and cost budget, an ablation verifies the problem-attempt ledger against stateless or harness-only editing, and a winning version ships through a release gate.
 
-## 8. Teams
+## 10. The engine can be called
+
+Status: open
+
+**Shows:** A program other than the `loom` command can drive the engine.
+
+**Brings:**
+
+- A way for another program to start a run, read an artifact and answer a gate.
+- News: the engine tells when a run changes state, when a gate opens and when a revision is written.
+
+**Done when:** A small program starts a run, is told when its gate opens, answers the gate, and reads the artifact that the run wrote. It never reads the store of the engine.
+
+### Detail of milestone 10
+
+Part two, the platform. It does not start before the owner says that part one is complete enough and works.
+
+Shows that a program can drive the engine. In part one the engine is a command that one person runs, and nothing needs more. The Platform service of milestone 11 is a program, and it cannot exist without a way in.
+
+The needs are listed in [What the Integration Platform asks of the engine](https://github.com/emil-jacero/loom-design/blob/main/docs/engine-needs.md) in `loom-design`.
+
+- A way for another program to call the engine: to start a run with given inputs, to read a revision of an artifact, and to pass on an answer to a gate.
+- News: the engine tells a program that listens when a run changes state, a gate opens or a revision is written. No program has to read the store to find out.
+- **To settle in the first change:** the form of the way in, and whether the engine stays a command with a service beside it or becomes one service.
+
+**Done when** a program that is not `loom` starts a run, is told when the gate of the run opens, answers the gate, and reads the artifact that the run wrote, with no read of the store.
+
+## 11. Automations and the Pane
+
+Status: open
+
+**Shows:** Loom does routine work on its own and shows the results, for one person.
+
+**Brings:**
+
+- The Platform service: the one program that is always on.
+- Automations: a workflow starts by itself, on a timer or when something happens outside.
+- The Pane: the screen that shows what the runs produced, next to live data from outside.
+- The cost of each run, and a budget for each project.
+- A third workflow, which scores security advisories as they arrive.
+
+**Done when:** That workflow scores each advisory as it arrives and stays within its budget. Its results appear in a view on the Pane. Later runs use the corrections that the person made.
+
+### Detail of milestone 11
+
+Part two, the platform.
+
+Shows that Loom does routine work on its own and shows the results. It is built for one person first: nothing in it needs a team (owner, 2026-12-20). Long-lived looping agents live outside `loom-engine`, in a separate system.
+
+The design is in `loom-design`: [automation](https://github.com/emil-jacero/loom-design/blob/main/docs/automation.md), [the Pane](https://github.com/emil-jacero/loom-design/blob/main/docs/pane.md), [the Platform service](https://github.com/emil-jacero/loom-design/blob/main/docs/platform-service.md) and [artifacts](https://github.com/emil-jacero/loom-design/blob/main/docs/artifacts.md). It is a design at a high level, and its [research list](https://github.com/emil-jacero/loom-design/blob/main/research/topics.md) holds what must be found out first: whether the work outside a run is built in plain Go or as Dagger calls, and how an automation is built and kept.
+
+- The Platform service keeps time and listens for the triggers, fetches for the live data sources, serves the Pane, and tells a person that a gate is open. Triggers live outside the engine.
+- An automation starts a run of a workflow version when one of its triggers fires: a schedule trigger or an event trigger.
+- The Pane shows views. A view holds panels, a panel holds cards, and a card shows one revision of an artifact through a template. Live data from outside is shown as it is now, and it is no artifact.
+- Cost per run and a budget per project.
+- A third workflow, CVE triage, started by an automation. It takes in advisories as they arrive, scores each one, and keeps them in order in a view.
+- Corrections to an advisory's severity go through the feedback system, each with its reason.
+
+**Done when** CVE triage runs as an automation that scores each advisory as it arrives and stays within its project budget, its scored advisories appear in a view on the Pane, and later runs use the corrections the person made to earlier scores.
+
+## 12. Teams
 
 Status: open
 
@@ -257,57 +382,32 @@ Status: open
 
 **Done when:** Two people in one project each get the part of a run that they asked for. A step uses a decision that a person made in an earlier run. Two runs execute in separate sandboxes.
 
-### Detail of milestone 8
+### Detail of milestone 12
 
-Part two, the platform. It does not start before the owner says that part one is complete enough and works.
+Part two, the platform.
 
-Shows that several people can work in one project.
+Shows that several people can work in one project. Most of this detail was written before the design of the Integration Platform, so it will change.
 
-- loom-platform on Kubernetes, with Postgres.
+- The engine and the Platform service run on Kubernetes, with Postgres.
 - Each run gets its own Dagger engine, inside its own sandbox (a microVM or equivalent). The sandbox is the trust boundary, so runs in one project cannot reach each other. The engine is stopped while the run waits and its state is saved with the run.
 - A self-hosted remote cache per project, so a new engine starts warm.
   - **To look into: Loom's own remote cache.** Dagger v1 has none that can be self-hosted (read in its source at `fcce0f8`, 2026-11-18). The engine has a client for Dagger Cloud's cache service (`engine/remotecache`), switched on by `_EXPERIMENTAL_DAGGER_REMOTE_CACHE_URL` and a Dagger Cloud engine token. The service is not in the repo. Its protocol is (`engine/remotecache/protocol`), so one route is a Loom service that speaks it. The protocol is experimental and can change with any release. Compare that route with a snapshot of one engine disk per project, from which each run's engine starts. A cold cache costs time, not correctness (`ai-platform/research/dagger-substrate-sandboxing/report-engine-internals.md`).
 - Projects, members and project roles. A gate goes to a project role.
-- Profiles: each person picks which optional gates they answer and which steps they take over, above the minimum the project sets. Gate cards in loom-frontend.
-- loom-frontend shows feedback on the artifact, next to the part it is about.
+- Profiles: each person picks which optional gates they answer and which steps they take over, above the minimum the project sets. Gate cards on the Pane.
+- The Pane shows feedback on the artifact, next to the part it is about.
 - Hearsay records gate verdicts as decisions, supplies context for the next turn, and takes over condensing feedback into recall.
 
-**Done when** two people in one project each get the part of a software factory run their profiles ask for (one approves only the plan, the other also reviews each vertical slice), an agent step uses a decision a person made in an earlier run, and two runs in one project execute in separate sandboxes with a shared warm cache.
+**Done when** two people in one project each get the part of a run of the software workflow that their profiles ask for (one approves only the plan, the other also reviews each vertical slice), an agent step uses a decision a person made in an earlier run, and two runs in one project execute in separate sandboxes with a shared warm cache.
 
-## 9. Automations and views
+## Part three: the Software Factory
 
-Status: open
-
-**Shows:** Loom does routine work on its own and shows the results.
-
-**Brings:**
-
-- Automations: a workflow starts by itself, on a timer or when something happens.
-- Views: screens that show what the runs produced.
-- The cost of each run, and a budget for each project.
-- A third workflow, which scores security advisories as they arrive.
-
-**Done when:** That workflow scores each advisory as it arrives and stays within its budget. Its results appear in a view. Later runs use the corrections that people made.
-
-### Detail of milestone 9
-
-Part two, the platform.
-
-Shows that Loom does routine work on its own and shows the results. Long-lived looping agents live outside `loom-engine`, in a separate system.
-
-- Catalog, Sources, Triggers and Automations.
-- Views, filled by workflow runs and programs from templates.
-- Cost per run and a budget per project.
-- A third workflow, CVE triage, triggered by an automation. It takes in advisories from a Source as they arrive, scores each one, and keeps them in order in a view.
-- Corrections to an advisory's severity go through the feedback system, each with its reason.
-
-**Done when** CVE triage runs as an automation that scores each advisory as it arrives and stays within its project budget, its scored advisories appear in a view, and later runs use the corrections people made to earlier scores.
+The Software Factory is a product that is built on the engine. It takes an idea to merged code, with agents that do the work and people who decide. It has no milestone yet. Its first ideas are in [The Software Factory: first ideas](https://github.com/emil-jacero/loom-design/blob/main/docs/software-factory.md) in `loom-design`, and its first workflow runs on the engine in milestone 6.
 
 ## After v1
 
-- **Cross-project Lab:** extends milestone 7's local Lab to select recorded runs across projects in loom-platform and roll a winning workflow version out to a share of runs first.
+- **Cross-project Lab:** extends milestone 9's local Lab to select recorded runs across projects, and to roll a winning workflow version out to a share of runs first.
 - **Other runners:** Pi, or another harness, in a container behind the same step envelope, chosen per role. Extremely low priority; revisited only if Dagger's agent loop falls short. The design is in `docs/loom-v1/runners.md`.
-- **Model router:** part of loom-platform, between every role and the models. It sends each request to a model suited to the task, balances load across providers and the project's own models, and keeps each project within its budget. A role names a model, or what it needs from one, and the router picks.
+- **Model router:** between every role and the models. It sends each request to a model suited to the task, balances load across providers and the project's own models, and keeps each project within its budget. A role names a model, or what it needs from one, and the router picks.
 - **Chat:** a free-form session that uses Loom's tools and workflows.
-- Users designing their own view layouts.
+- People designing their own view layouts.
 - The BI platform.

@@ -9,7 +9,7 @@ People react to what a run produces. They comment on a paragraph of a research r
 It has two loops:
 
 - **Recall, the in loop (v1).** A project's feedback goes back into the context of that project's next runs.
-- **Workflow improvement, the out of loop (milestone 7).** Feedback that recurs across runs becomes a proposed change to the workflow, which the workflow's author approves.
+- **Workflow improvement, the out of loop (milestone 9).** Feedback that recurs across runs becomes a proposed change to the workflow, which the workflow's author approves.
 
 The **Lab** is the experiment engine both loops use. It tests workflow changes for the out of loop, and tunes the recall process and the project's context for the in loop.
 
@@ -119,7 +119,7 @@ The Lab runs experiments on recorded runs and scores them against the feedback s
 
 ### Several changes at once
 
-One experiment can vary several things, but the cost multiplies: 4 changes, each on or off, make 16 variants, and 5 repeats on 20 recorded runs is 1,600 runs. Experiments therefore test a chosen subset of the combinations or drop losing variants early, and each experiment has a cost budget (milestone 5 tracks cost).
+One experiment can vary several things, but the cost multiplies: 4 changes, each on or off, make 16 variants, and 5 repeats on 20 recorded runs is 1,600 runs. Experiments therefore test a chosen subset of the combinations or drop losing variants early, and each experiment has a cost budget (milestone 11 tracks cost).
 
 ### Replays never act on the outside world
 
@@ -159,7 +159,7 @@ The two loops connect through promotion. When the same recall statement appears 
 
 ## Open questions
 
-1. **Is recall per project or per person?** One member may want long reports and another short ones. Profiles (milestone 4) are a candidate home for personal preferences.
+1. **Is recall per project or per person?** One member may want long reports and another short ones. Profiles (milestone 12) are a candidate home for personal preferences.
 2. **Who may delete a recall statement:** its author, the project owner, or anyone?
 3. **Should the MVP store its evaluation judgments as feedback records?** The blind choices from evaluation steps 1 and 7 of `docs/mvp.md` would be the first data in this format, at almost no cost.
 

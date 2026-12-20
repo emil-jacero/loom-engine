@@ -26,11 +26,11 @@ In continual learning, in-context memory (MemPrompt, ExpeL, ACE), and interactiv
 
 Two points matter most for Loom. First, the **oracle arm** prevents both failure modes of milestone 2 at once. It separates the worker's execution ceiling (`100% - Oracle`) from the distiller's learning gap (`Oracle - Recall`), so a task on messy prose where the oracle scores around 88% cannot look ambiguously broken or trivially solved. Second, **raw-buffer and top-k retrieval baselines** test the open risk recorded in `docs/research/feedback-loops/report.md` (where raw episodes matched or beat LLM consolidation in `Useful Memories Become Faulty`). Without those baselines, a gain over zero-shot does not prove that the distiller itself adds value.
 
-For generative workflows such as deep research or the software factory in milestone 5, ML research pairs these automated benchmarks with a small **human edit-distance** check (how much a reviewer must edit a draft, as in PRELUDE) or a **blind pairwise win-rate** comparison.
+For generative workflows such as deep research or the software factory in milestone 6, ML research pairs these automated benchmarks with a small **human edit-distance** check (how much a reviewer must edit a draft, as in PRELUDE) or a **blind pairwise win-rate** comparison.
 
 ## Proposed next experiment: counter-prior contextual triage
 
-One automated experiment design answers the open points in `docs/milestones/2-feedback/README.md` together and aligns directly with contextual CVE triage in milestone 9 (`docs/roadmap.md`).
+One automated experiment design answers the open points in `docs/milestones/2-feedback/README.md` together and aligns directly with contextual CVE triage in milestone 11 (`docs/roadmap.md`).
 
 ### 1. Task and ground truth
 
@@ -97,4 +97,4 @@ Before building a full custom dataset, existing open-source benchmarks cover par
 Proving both the recall mechanism and real-world software-factory value takes two separate experiments:
 
 - **Experiment 1 (automated, high N):** Proves rule induction, prior override, noise/sparsity handling, stale-rule cleanup, and distiller margin over raw corrections and top-k retrieval under matched token budgets. Candidates are counter-prior contextual triage, wrapped `MemoryAgentBench` / `PRELUDE` splits, or a hidden-charter coding/review harness judged by deterministic AST and lint checks.
-- **Experiment 2 (human feedback on the software factory, small N):** Runs after Experiment 1 passes and milestone 5 builds the software factory. Measures whether real human comments reduce gate revise loops, lower human edit distance on plans and diffs, or win blind pairwise comparisons against runs without recall.
+- **Experiment 2 (human feedback on the software factory, small N):** Runs after Experiment 1 passes and milestone 6 builds the software factory. Measures whether real human comments reduce gate revise loops, lower human edit distance on plans and diffs, or win blind pairwise comparisons against runs without recall.

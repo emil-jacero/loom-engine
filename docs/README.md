@@ -1,11 +1,11 @@
 # Docs
 
 - `design.md`: what Loom v1 is and why. The source of truth.
-- `roadmap.md`: the nine milestones of v1, what each contains and when it is done, and what comes after v1. Part one (milestones 1 to 7) is the single-user MVP target before part two (platform and team features).
+- `roadmap.md`: the twelve milestones of v1, what each contains and when it is done, and what comes after v1. Part one (milestones 1 to 9) is the single-user MVP target before part two (platform and team features).
 - `mvp.md`: the initial kernel MVP plan for milestone 1, its steps and the ADRs.
 - `principles.md`: the rules every diff is checked against, and how a reviewer spots a violation. Approved 2026-11-21.
 - `architecture.md`: the components of milestone 1, one run traced end to end, and where the keys live. Approved 2026-11-21.
-- `test-strategy.md`: what is tested at which level, when it runs, and what the single-user MVP (milestones 1 to 7) leaves out. Revised 2026-12-13.
+- `test-strategy.md`: what is tested at which level, when it runs, and what the single-user MVP (milestones 1 to 9) leaves out. Revised 2026-12-13.
 - `program-design.md`: the file tree, the types and signatures, the envelope, one loop tick, and one line per test. Approved 2026-11-22.
 - `adr/`: one record for each architectural decision. The numbers have gaps: the records that were no architectural decisions moved to `milestones/` and to `snapshots.md` on 2026-12-04, and a number is never used again.
 - `milestones/`: one folder for each milestone of the roadmap that has files. Each holds a `README.md` with links, the decisions of the milestone that are no ADRs (`decisions.md`), the rules of its tests and its recorded results.

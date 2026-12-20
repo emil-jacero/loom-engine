@@ -35,7 +35,7 @@ Design and software docs are versioned: a software doc is fresh when it matches 
 | Design: architecture, program design, decisions | git is the source of truth. Hearsay indexes decisions with `file@commit#section` pointers | Hearsay decisions, structured | Slot: selected sections, current decisions only |
 | Reference: research reports, software docs | Library: a catalogue and full-text index over the artifact store | Final reports and doc snapshots only | On demand by tool, with its as-of date or version |
 | Derivations: code graph, embeddings, indexes | Cache keyed to a commit | Rebuildable | Fetched at read time |
-| Live: feeds, status | Sources (milestone 9) | No | In a view, or fetched at read time |
+| Live: feeds, status | Sources (milestone 11) | No | In a view, or fetched at read time |
 
 ## Rules
 
@@ -71,8 +71,8 @@ The loop that gathers and distils design ends in git, not in a database.
 ## Roadmap placement (proposed)
 
 - **MVP:** nothing new. Reports and raw sources are already stored by digest, and the journal records when each report was made.
-- **Milestone 5:** the architecture slot, filled from git by section, and the version-pinned docs tool. The software factory needs both.
-- **Milestone 8:** the Library, alongside Hearsay.
+- **Milestone 6:** the architecture slot, filled from git by section, and the version-pinned docs tool. The software factory needs both.
+- **Milestone 12:** the Library, alongside Hearsay.
 
 ## Decisions
 
