@@ -480,6 +480,13 @@ const conversation = `{"model":"claude-opus-5-5","system":"You are the scope ste
 // conversation inline. It returns a kernel on store that runs it.
 func stepWithACall(t *testing.T, store *SQLite, upstream string) (*Kernel, Run) {
 	t.Helper()
+	return stepWithACallThrough(t, store, store, upstream)
+}
+
+// stepWithACallThrough is stepWithACall with a proxy that records the
+// step's model calls in calls, a journal that may refuse a write.
+func stepWithACallThrough(t *testing.T, store *SQLite, calls CallJournal, upstream string) (*Kernel, Run) {
+	t.Helper()
 	bin, err := filepath.Abs("testdata/fake-dagger.sh")
 	if err != nil {
 		t.Fatal(err)
@@ -505,7 +512,7 @@ func stepWithACall(t *testing.T, store *SQLite, upstream string) (*Kernel, Run) 
 		t.Fatal(err)
 	}
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
-	p, err := StartModelProxy("127.0.0.1:0", upstream, store)
+	p, err := StartModelProxy("127.0.0.1:0", upstream, calls)
 	if err != nil {
 		t.Fatal(err)
 	}
