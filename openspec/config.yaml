@@ -73,7 +73,7 @@ rules:
       fails: the build's red check decides that."
     # Loom's own task rule:
     - "A section that changes a Dagger module's source has a task to run `dagger generate -y`.
-      Run it twice when the function list of `modules/tools` changes (`README.md`, Dagger)."
+      Run it twice when the function list of `modules/tools` changes (`docs/reference.md`, Dagger)."
 
 operations:
   apply:
