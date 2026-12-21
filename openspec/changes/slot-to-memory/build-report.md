@@ -314,3 +314,16 @@ Check command: sh scripts/check.sh
 ### Answers
 
 - Answer: past | 5db9f49f87c9824da87a8f0fbb7c7dcfea95ea55 | keep | F54 commit body with an at sign glued to no word | 2026-12-21T20:03:46Z
+
+## Fix round
+
+Verify run 1, round 4, after pass 4 (Base: 577fad7), started by the owner's answer after the third round.
+
+| Finding | Check | Route | Outcome |
+| --- | --- | --- | --- |
+| F61 | code_review | owner, then fix | fixed: the note of pass 3 in findings.yaml says "revision forms written as flags", with no at sign glued to nothing (this commit) |
+
+Questions put to the owner: one, F61 (Fix it).
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+Check command: sh scripts/check.sh

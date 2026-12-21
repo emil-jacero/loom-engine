@@ -179,7 +179,7 @@ passes:
   - six past records, each answered (F48 to F53)
   - '15/15 tasks; validate --strict passes; 13 delta specs: every REMOVED baseline
     matches its ADDED copy with the word swaps undone (wording only: filled to bound,
-    name rule split out, @ forms written as flags), every living spec requirement
+    name rule split out, revision forms written as flags), every living spec requirement
     that says slot is in a delta, the S6 stored-topology reader now has a requirement
     and five scenarios with tests, design Risks names three readers; no code path
     still delivers slots, --slot or the field slot except the refusals and the three
@@ -187,6 +187,70 @@ passes:
     the prompt as it is'' covered by the pinned no-memory prompts of test_prompts.py;
     0 critical, 0 warning'
   - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
+- number: 4
+  kind: scoped
+  base: 577fad7
+  rules: openspec/verify.md
+  from: 348b50f9e586e81eb043a0b38523e73d588ce979
+  to: e77f95f33e73740382fbb2e1ca1e105255468a12
+  at: '2026-12-21T20:03:56Z'
+  ran:
+  - smell
+  - decisions
+  - unasked
+  - docs
+  - verify_rules
+  - openspec
+  - test
+  - check
+  - code_review
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  notes:
+  - The diff of pass 4 touches no code and no test file (only openspec/changes/slot-to-memory/build-report.md
+    and findings.yaml); nothing to judge.
+  - The scoped diff (e77f95f) touches only build-report.md and findings.yaml, the
+    records of fix round 3; no code, spec or doc that a decision of decisions.md binds
+    changed, so no departure.
+  - The diff of 348b50f..e77f95f touches only build-report.md and findings.yaml, records
+    of the flow that add no behaviour
+  - Scoped diff 348b50f..e77f95f touches only openspec/changes/slot-to-memory/build-report.md
+    and findings.yaml (fix round 3 record); no living doc and no command, flag, key,
+    file or behaviour changed, so no doc is made false; the docs of the Changed and
+    Retired lists stand as pass 3 read them
+  - 'Scoped diff 348b50f..e77f95f touches only build-report.md and findings.yaml (fix
+    round 3 record). Check 3: proposal and specs unchanged in scope, all five user
+    stories still covered by workflow-memory requirements; rule 1: i2c.yaml test_files
+    unchanged, every pattern has a slash and none starts with **; rule 2: the diff
+    adds no behaviour, and the proposal has a User stories list; rule 3 left to the
+    mechanical checks, which run the test command'
+  - 'Scoped diff 348b50f..e77f95f holds only the fix-round record (build-report.md,
+    findings.yaml): no change to proposal, specs, design, tasks or code since pass
+    3, which found 0 critical, 0 warning; 15/15 tasks; validate --strict passes; 0
+    critical, 0 warning'
+  - sh scripts/test.sh passed
+  - sh scripts/check.sh passed
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
+  - no OFFENCE, no UNCOMMITTED, no ANSWERED, no IGNORED RECORD
+  - 'docs tool exit 1, 786 hits, all exempt: docs/loom-v1 research and its path (docs/design.md:193,
+    docs/roadmap.md, docs/program-design.md:253), ADRs and milestones, docs/mvp.md,
+    records of other changes (artifact-model, journal-replay), generated Python slots=True,
+    code and docs that refuse or read old records (manifest.go, sqlite.go, memory.go,
+    earlier.py, docs/reference.md 91-92 and 163)'
+  - no link to removed line; design.md Removed is none
+  - 101 added or renamed tests with a new body; each has a Scenario line before its
+    first statement; TestArtifactEditOpensTheNewestRevisionThatCounts moved from slotwrite_test.go
+    to memorywrite_test.go with the same body, so it is no added test
+  - each added test has a Fails when line, and no two share one
+  - the diff changes no dependency file; design.md Libraries says none
+  - seven past records; the six of a546616, 27dad6d, 5d85301, 2e416dc, c530416 and
+    0613a11 were recorded in pass 3 (F48 to F53) and are not recorded again; 5db9f49
+    recorded now
 findings:
 - id: F1
   pass: 1
@@ -1083,6 +1147,34 @@ findings:
     (F31); the owner answered keep in build-report.md Answers.'
   where: null
   introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F61
+  pass: 4
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md ## Text rules, Mentions: no [at sign] before a word, code spans
+    and fenced code included; glue the [at sign] to a word or drop it'
+  why: The notes of pass 3 in the committed findings.yaml write the form of a revision
+    as an at sign followed by a space and the word forms, an at sign glued to no word,
+    the same form that F22, F33 and F54 named as a breach of the Mentions rule.
+  where: openspec/changes/slot-to-memory/findings.yaml:182
+  introduced_by: e77f95f
+  type: docs
+  route: fix
+  outcome: fixed
+  debt: null
+- id: F62
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit 5db9f49 writes an at sign glued to no word in its body (F54); the owner
+    kept it, past record in build-report.md.
+  where: null
+  introduced_by: 5db9f49f87c9824da87a8f0fbb7c7dcfea95ea55
   type: null
   route: null
   outcome: null
