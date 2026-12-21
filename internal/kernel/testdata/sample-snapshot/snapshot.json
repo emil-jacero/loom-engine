@@ -9,7 +9,7 @@
         "question": "Which heat pump suits a small house?"
       },
       "created": "2026-11-29T19:16:25.549047588Z",
-      "slots": {},
+      "memory": {},
       "journal_end": 9
     },
     {
@@ -20,7 +20,7 @@
         "question": "Is a heat pump worth it in a cold climate?"
       },
       "created": "2026-11-29T19:16:25.566063523Z",
-      "slots": {
+      "memory": {
         "recall": {
           "artifact": "team-lessons",
           "revision": 1,
@@ -37,7 +37,7 @@
         "question": "Which heat pump is quiet enough for a terraced house?"
       },
       "created": "2026-11-29T19:16:25.577990373Z",
-      "slots": {
+      "memory": {
         "recall": {
           "artifact": "team-lessons",
           "revision": 2,
@@ -54,7 +54,7 @@
         "question": "What does a heat pump cost to run in a year?"
       },
       "created": "2026-11-29T19:16:25.591681709Z",
-      "slots": {
+      "memory": {
         "recall": {
           "artifact": "style-lessons",
           "revision": 1,
@@ -71,7 +71,7 @@
         "question": "Does a heat pump need a new radiator?"
       },
       "created": "2026-11-29T19:16:25.600092409Z",
-      "slots": {
+      "memory": {
         "recall": {
           "artifact": "team-lessons",
           "revision": 2,
@@ -88,7 +88,7 @@
         "question": "How long does a heat pump last?"
       },
       "created": "2026-11-29T19:16:25.607712282Z",
-      "slots": {
+      "memory": {
         "recall": {
           "artifact": "team-lessons",
           "revision": 2,

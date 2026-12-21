@@ -349,19 +349,28 @@ class CodeCountsHowOftenALinkedRecordStillCame(DistillCase):
         self.assertEqual(counts(FROZEN, read_from(value))["lesson-9"], Count(linked=0, reviewed=0))
 
 
-class ARunHadALessonWhenTheRevisionThatItBoundHoldsTheLesson(DistillCase):
-    """Requirement: A run had a lesson when the revision that it bound holds the lesson.
+class ARunHadALessonWhenTheRevisionOfItsMemoryHoldsTheLesson(DistillCase):
+    """Requirement: A run had a lesson when the revision of its memory holds the lesson.
+
+    The sample frozen file lists each run with its bound memory under the key
+    memory.
 
     Each case keeps one reviewed run, so the run had the lesson exactly when
     the count of the lesson has reviewed 1.
     """
 
     def test_a_run_that_bound_a_revision_with_the_lesson_had_it(self):
+        # Scenario: A run that bound a revision with the lesson had it
+        # Fails when: the count does not read the memory of a run of the
+        # frozen file under the key memory, so r-7d4e02 did not have lesson-1.
         # r-7d4e02 bound revision 2, which holds lesson-1.
         frozen = frozen_with(runs={"r-7d4e02"}, feedback=set(feedback_of("r-7d4e02")))
         self.assertEqual(counts(frozen, read_from(revision_2()))["lesson-1"], Count(linked=0, reviewed=1))
 
     def test_a_run_that_bound_a_revision_before_the_lesson_did_not_have_it(self):
+        # Scenario: A run that bound a revision before the lesson did not have it
+        # Fails when: r-5b2c47, which bound revision 1 under the key memory,
+        # had lesson-5, or did not have lesson-1 of revision 1.
         # r-5b2c47 bound revision 1. The earlier lessons hold lesson-5 too, which revision 1 does not hold.
         frozen = frozen_with(runs={"r-5b2c47"}, feedback=set(feedback_of("r-5b2c47")))
         value = revision_2()
@@ -376,13 +385,20 @@ class ARunHadALessonWhenTheRevisionThatItBoundHoldsTheLesson(DistillCase):
         lessons = earlier.earlier_lessons(bundle_with(REVISION_1_TEXT, revision=1, digest=REVISION_1))
         self.assertEqual(counts(frozen, lessons)["lesson-3"], Count(linked=0, reviewed=0))
 
-    def test_a_run_that_bound_no_slot_did_not_have_the_lesson(self):
-        # r-3fa910 bound no slot. Its records f-2 and f-3 are in the records of lesson-1.
+    def test_a_run_that_bound_no_memory_did_not_have_the_lesson(self):
+        # Scenario: A run that bound no memory did not have the lesson
+        # Fails when: a run listed with an empty memory had a lesson.
+        # Guard: a run with no memory has no lesson whichever key is read.
+        # r-3fa910 bound no memory. Its records f-2 and f-3 are in the records of lesson-1.
         frozen = frozen_with(runs={"r-3fa910"}, feedback=set(feedback_of("r-3fa910")))
         result = counts(frozen, read_from(revision_2()))
         self.assertEqual(result, {"lesson-1": Count(linked=0, reviewed=0), "lesson-2": Count(linked=0, reviewed=0)})
 
     def test_a_run_that_bound_another_project_artifact_did_not_have_the_lesson(self):
+        # Scenario: A run that bound another project artifact did not have the lesson
+        # Fails when: a run that bound style-lessons had lesson-1, which a
+        # revision of style-lessons holds.
+        # Guard: this run has no lesson whichever key is read.
         # r-8c61f5 bound style-lessons. Its revision is given a file here that holds an id lesson-1.
         frozen = frozen_with(runs={"r-8c61f5"}, feedback=set(feedback_of("r-8c61f5")))
         style = json.dumps({"lessons": [{"id": "lesson-1", "text": "Keep the report short."}]})
@@ -390,9 +406,84 @@ class ARunHadALessonWhenTheRevisionThatItBoundHoldsTheLesson(DistillCase):
         self.assertEqual(result["lesson-1"], Count(linked=0, reviewed=0))
 
     def test_a_revision_that_cannot_be_read_holds_no_lesson(self):
+        # Scenario: A revision that cannot be read holds no lesson
+        # Fails when: a revision that is not JSON stops the count, gives a
+        # lesson, or the runs that bound revision 2 under the key memory are
+        # not counted.
         # The file of revision 1, which r-5b2c47 bound, is not JSON here.
         result = counts(FROZEN, read_from(revision_2()), {f"artifacts/{REVISION_1}": "Name the source of each claim."})
         self.assertEqual(result, {"lesson-1": Count(linked=0, reviewed=1), "lesson-2": Count(linked=0, reviewed=1)})
+
+
+class ARunMadeBeforeTheRenameKeepsItsBoundMemory(DistillCase):
+    """Requirement: A run made before the rename keeps its bound memory.
+
+    A frozen file of a snapshot made before the rename lists each run with
+    its bound memory under the key slots. Each case keeps the one reviewed
+    run r-7d4e02 and gives it the keys memory and slots of the case. The
+    earlier lessons are revision 1 of team-lessons, which holds lesson-1 to
+    lesson-4; revision 2 holds lesson-1 and lesson-2. No record of r-7d4e02
+    is linked to a lesson of revision 1, so a run that had a lesson counts
+    0 of 1, and a lesson that it did not have counts 0 of 0.
+    """
+
+    HAD_REVISION_2 = {
+        "lesson-1": Count(linked=0, reviewed=1),
+        "lesson-2": Count(linked=0, reviewed=1),
+        "lesson-3": Count(linked=0, reviewed=0),
+        "lesson-4": Count(linked=0, reviewed=0),
+    }
+    HAD_NONE = {
+        "lesson-1": Count(linked=0, reviewed=0),
+        "lesson-2": Count(linked=0, reviewed=0),
+        "lesson-3": Count(linked=0, reviewed=0),
+        "lesson-4": Count(linked=0, reviewed=0),
+    }
+    REVISION_1_BOUND = {"recall": {"artifact": ARTIFACT, "revision": 1, "digest": REVISION_1}}
+    REVISION_2_BOUND = {"recall": {"artifact": ARTIFACT, "revision": 2, "digest": REVISION_2}}
+
+    def count_with(self, **keys):
+        """Return the count of the lessons of revision 1 when r-7d4e02 holds only these keys of its bound memory."""
+        frozen = frozen_with(runs={"r-7d4e02"}, feedback=set(feedback_of("r-7d4e02")))
+        run = frozen["runs"][0]
+        run.pop("memory", None)
+        run.pop("slots", None)
+        run.update(keys)
+        lessons = earlier.earlier_lessons(bundle_with(REVISION_1_TEXT, revision=1, digest=REVISION_1))
+        return counts(frozen, lessons)
+
+    def test_a_run_under_memory_is_counted(self):
+        # Scenario: The recall step reads an old frozen file
+        # Fails when: the count does not read the key memory of a run of the
+        # frozen file, so a run that bound revision 2 had no lesson.
+        self.assertEqual(self.count_with(memory=self.REVISION_2_BOUND), self.HAD_REVISION_2)
+
+    def test_a_run_under_slots_is_counted_as_one_under_memory(self):
+        # Scenario: The recall step reads an old frozen file
+        # Fails when: the count reads only the key memory, so a run of an old
+        # frozen file that bound revision 2 under slots had no lesson.
+        # Guard: the count read slots before the rename, and must still read it.
+        self.assertEqual(self.count_with(slots=self.REVISION_2_BOUND), self.HAD_REVISION_2)
+
+    def test_a_run_with_both_keys_is_counted_by_memory(self):
+        # Scenario: The recall step reads an old frozen file
+        # Fails when: the count reads slots although the run holds memory, or
+        # merges the two keys, so the run had lesson-3 of revision 1.
+        self.assertEqual(
+            self.count_with(memory=self.REVISION_2_BOUND, slots=self.REVISION_1_BOUND), self.HAD_REVISION_2
+        )
+
+    def test_a_run_with_an_empty_memory_and_slots_is_counted_by_the_empty_memory(self):
+        # Scenario: The recall step reads an old frozen file
+        # Fails when: the count reads slots although the run holds the key
+        # memory, empty, so the run had the lessons of revision 2.
+        self.assertEqual(self.count_with(memory={}, slots=self.REVISION_2_BOUND), self.HAD_NONE)
+
+    def test_a_run_with_neither_key_had_no_lesson(self):
+        # Scenario: The recall step reads an old frozen file
+        # Fails when: a run with neither key had a lesson, or the count fails.
+        # Guard: a run with no bound memory has no lesson whichever key is read.
+        self.assertEqual(self.count_with(), self.HAD_NONE)
 
 
 class TheSampleFolderAndABundle(DistillCase):

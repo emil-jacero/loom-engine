@@ -582,12 +582,15 @@ func TestSnapshotRecordThatArrivesLaterIsNotInTheFile(t *testing.T) {
 }
 
 // Scenario: A listed run names what it was started with. The run of
-// deep-research binds its slot recall to revision 2 of team-lessons, and is
-// delivered. The digest of a run is the digest of its workflow folder as
+// deep-research binds its memory recall to revision 2 of team-lessons, and
+// is delivered. The digest of a run is the digest of its workflow folder as
 // loom start pins it, and nothing changes that folder between that read and
 // the end of loom start, so the test pins the folder right after the
 // command.
 func TestSnapshotListedRunNamesWhatItWasStartedWith(t *testing.T) {
+	// Scenario: A listed run names what it was started with
+	// Fails when: the frozen file lists the delivered run with its bound
+	// memory under the key slots, or under no key memory.
 	w := snapshotEnv(t)
 	teamLessons(t)
 	listed := startRun(t, researchModule, "--memory", "recall=team-lessons@2", skyQuestion)
@@ -611,7 +614,7 @@ func TestSnapshotListedRunNamesWhatItWasStartedWith(t *testing.T) {
 		"status":        "delivered",
 		"module_digest": moduleDigest,
 		"input":         map[string]any{"question": skyQuestion},
-		"slots": map[string]any{
+		"memory": map[string]any{
 			"recall": map[string]any{"artifact": "team-lessons", "revision": float64(2), "digest": secondTeamLessonsDigest},
 		},
 		"journal_end": end,
@@ -625,6 +628,10 @@ func TestSnapshotListedRunNamesWhatItWasStartedWith(t *testing.T) {
 // it: the number of its last record is then neither the count of its
 // records nor the number of the last record of the store.
 func TestSnapshotRunThatHasNotEndedIsListed(t *testing.T) {
+	// Scenario: A run that has not ended is listed
+	// Fails when: the frozen file leaves out a run that waits at a gate, or
+	// lists it with another status or another number of its last record.
+	// Guard: the rename does not touch the status or the journal number.
 	w := snapshotEnv(t)
 	atGate(t, scanModule, advisoriesQuery)
 	waiting := atGate(t, researchModule, skyQuestion)
@@ -641,9 +648,14 @@ func TestSnapshotRunThatHasNotEndedIsListed(t *testing.T) {
 }
 
 // Scenario: The revisions of a bound project artifact are listed. A person
-// made the two revisions of team-lessons, and the new run binds its slot
+// made the two revisions of team-lessons, and the new run binds its memory
 // lessons to that project artifact.
 func TestSnapshotRevisionsOfABoundProjectArtifactAreListed(t *testing.T) {
+	// Scenario: The revisions of a bound project artifact are listed
+	// Fails when: the frozen file lists fewer than the two revisions of the
+	// project artifact that the new run bound through --memory, or a
+	// revision without its number, digest, maker or why.
+	// Guard: the rename does not touch the list of revisions.
 	w := snapshotEnv(t)
 	teamLessons(t)
 	startRun(t, researchModule, skyQuestion)
@@ -657,11 +669,15 @@ func TestSnapshotRevisionsOfABoundProjectArtifactAreListed(t *testing.T) {
 }
 
 // Scenario: A draft of a run that has not ended is listed. An earlier run
-// of recall binds its slot lessons to team-lessons, its step distill writes
-// revision 3 through that slot, and the run waits at its gate. The new run
+// of recall binds its memory lessons to team-lessons, its step distill
+// writes revision 3 through that memory, and the run waits at its gate. The new run
 // binds the same project artifact, at revision 2, the newest that counts.
 // Its frozen file lists revision 3 with the earlier run as its maker.
 func TestSnapshotDraftOfARunThatHasNotEndedIsListed(t *testing.T) {
+	// Scenario: A draft of a run that has not ended is listed
+	// Fails when: the frozen file leaves out revision 3, which a waiting run
+	// wrote through a memory, or names another maker for it.
+	// Guard: the rename does not touch the list of revisions.
 	w := snapshotEnv(t)
 	teamLessons(t)
 	atGate(t, researchModule, skyQuestion)
@@ -677,9 +693,13 @@ func TestSnapshotDraftOfARunThatHasNotEndedIsListed(t *testing.T) {
 }
 
 // Scenario: A project artifact with no revision is listed with none. The
-// slot lessons has write, and new-lessons has no revision. The frozen file
+// memory lessons has write, and new-lessons has no revision. The frozen file
 // names new-lessons with a list that is empty, and not with null.
 func TestSnapshotProjectArtifactWithNoRevisionIsListedWithNone(t *testing.T) {
+	// Scenario: A project artifact with no revision is listed with none
+	// Fails when: the frozen file does not name new-lessons, which the new
+	// run bound to a memory with write, or names it with revisions.
+	// Guard: the rename does not touch the list of revisions.
 	w := snapshotEnv(t)
 	startRun(t, researchModule, skyQuestion)
 	id := startRun(t, learnModule, "--memory", "lessons=new-lessons", "deep-research")
