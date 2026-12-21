@@ -24,7 +24,7 @@ Before the kernel passes a model call of a step on to the model API, it SHALL wr
 
 ### Requirement: The kernel records the reply of a model call
 
-When the reply of a model call has ended, or the call has failed, the kernel SHALL write a journal entry with the event `loom.model_call.end` and the call id of its start entry. It SHALL hold the HTTP status, the request id, the stop reason, the usage, the duration, and the digest and size of the reply body. Its content SHALL be three lists: thinking, text and tool calls. A streamed reply and a JSON reply SHALL give the same entry.
+When the reply of a model call has ended, or the call has failed, the kernel SHALL write a journal entry with the event `loom.model_call.end` and the call id of its start entry. It SHALL hold the model, the HTTP status, the request id, the stop reason, the usage, the duration, and the digest and size of the reply body. Its content SHALL be three lists: thinking, text and tool calls. A streamed reply and a JSON reply SHALL give the same entry.
 
 #### Scenario: Thinking is kept apart from the answer
 - **WHEN** the reply holds a thinking block, a text block and a tool call
