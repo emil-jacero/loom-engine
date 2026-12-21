@@ -19,6 +19,6 @@ The owner decided on 2026-12-21 that the milestone is built as four changes, one
 - **ADR:** 0024, "The address of an artifact is the scheme loom and its name", in `docs/adr/0024-the-address-of-an-artifact-is-the-scheme-loom-and-its-name.md`.
 - **Roadmap:** "4. Artifacts" in `docs/roadmap.md`.
 - **Changes:**
-  - `artifact-model`, in `openspec/changes/artifact-model/`. Its spec is `artifact-revisions`.
+  - `artifact-model`, under `openspec/changes/archive/`. Its spec is `artifact-revisions`.
   - The other three changes are not started.
 - **Glossary:** the terms Fact, Capture, Storage kind and Pointer are in `GLOSSARY.md`.
