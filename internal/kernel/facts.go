@@ -57,3 +57,9 @@ func CheckFacts(facts map[string]string) error {
 func Address(name string) string {
 	return "loom:" + name
 }
+
+// ParseArtifactRef reads what a person typed: a name or an address, each
+// with or without the number of a revision after @. The revision is 0 when none is given.
+func ParseArtifactRef(text string) (name string, revision int, err error) {
+	panic("not implemented")
+}
