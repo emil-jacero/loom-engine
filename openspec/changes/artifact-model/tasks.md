@@ -8,7 +8,7 @@
 
 ## 2. An old store keeps every revision
 
-- [ ] 2.1 Write the tests: a store test in `internal/kernel` that builds a database with the schema of before this change, fills it with three revisions of two artifacts and opens it, and a command test in `cmd/loom` on such a store, covering the scenarios of S2. Check that `sh scripts/test.sh` passes.
+- [x] 2.1 Write the tests: a store test in `internal/kernel` that builds a database with the schema of before this change, fills it with three revisions of two artifacts and opens it, and a command test in `cmd/loom` on such a store, covering the scenarios of S2. Check that `sh scripts/test.sh` passes.
 
 ## 3. The rules of a fact and of an add
 
