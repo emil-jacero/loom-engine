@@ -246,3 +246,7 @@ The page listens on a random port on every network interface, not only on the lo
 ## Dagger
 
 The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. Both shared modules under `modules/` and workflow step modules under `workflows/<name>/modules/<step>/` are scopes in `dagger.toml`. After a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, in `workflows/cve/modules/rate`, in `workflows/tender/modules/sort` or in `workflows/recall/modules/distill`. Each of the four binds its own functions as tools, and a module's client for itself is one generation behind.
+
+## Licence
+
+Apache License 2.0. See [`LICENSE`](LICENSE).
