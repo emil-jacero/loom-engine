@@ -25,11 +25,12 @@ type Envelope struct {
 // of the project artifact that the run bound to that memory, and not one of
 // the run's own artifact. CheckMemoryWrites checks the memory.
 type Artifact struct {
-	Name      string `json:"name"`
-	MediaType string `json:"media_type"`
-	Content   string `json:"content"`
-	Why       string `json:"why"`
-	Memory    string `json:"memory,omitempty"`
+	Name      string            `json:"name"`
+	MediaType string            `json:"media_type"`
+	Content   string            `json:"content"`
+	Why       string            `json:"why"`
+	Memory    string            `json:"memory,omitempty"`
+	Facts     map[string]string `json:"-"` // stub of slice S5: not read yet
 }
 
 // ParseEnvelope checks what a launch printed. An error means the launch
