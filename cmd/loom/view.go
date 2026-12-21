@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"flag"
@@ -8,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
@@ -23,8 +25,9 @@ const viewUsage = "usage: loom view [--addr <host:port>]"
 
 // serveView serves the viewer until ctx ends: loom view. It prints the URL
 // of the page once it listens. On an --addr that is not a loopback address
-// it makes a new random token, and the URL holds it as ?token=.
-func serveView(ctx context.Context, store *kernel.SQLite, args []string, out io.Writer) error {
+// it makes a new random token, and the URL holds it as ?token=. The Start of
+// the viewer queues a run through start, with runner, as loom start does.
+func serveView(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("view", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	addr := fs.String("addr", viewAddr, "the address to listen on, as host:port")
@@ -45,7 +48,10 @@ func serveView(ctx context.Context, store *kernel.SQLite, args []string, out io.
 		return fmt.Errorf("view: cannot listen on %s: %w", *addr, err)
 	}
 	srv := &http.Server{
-		Handler:           view.Server{Store: store, Workflows: env("LOOM_WORKFLOWS", "workflows"), Addr: *addr, Token: token}.Handler(),
+		Handler: view.Server{
+			Store: store, Workflows: env("LOOM_WORKFLOWS", "workflows"), Addr: *addr, Token: token,
+			Start: viewStart(store, runner),
+		}.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		// Each request lives in ctx, so that the stream of a live run ends
 		// when loom view stops, and Shutdown waits for no stream.
@@ -67,4 +73,30 @@ func serveView(ctx context.Context, store *kernel.SQLite, args []string, out io.
 		srv.Close()
 	}
 	return nil
+}
+
+// viewStart gives the Start of the viewer: it calls start with the
+// arguments of loom start, so that a start from the viewer is checked and
+// created as one on the command line, and refused with the same error. A
+// --memory comes for each memory value, and a --prompt only for a prompt
+// that is not empty; the prompt goes in unchanged, so start's own check
+// refuses one of only spaces. Each flag holds its value after =, and -- comes
+// before the workflow and the question, so that no value is read as a flag.
+// start only creates the run: loom serve runs it.
+func viewStart(store *kernel.SQLite, runner kernel.Runner) func(context.Context, view.StartRequest) (string, error) {
+	return func(ctx context.Context, req view.StartRequest) (string, error) {
+		args := make([]string, 0, len(req.Memory)+4)
+		for _, m := range req.Memory {
+			args = append(args, "--memory="+m)
+		}
+		if req.Prompt != "" {
+			args = append(args, "--prompt="+req.Prompt)
+		}
+		args = append(args, "--", req.Workflow, req.Question)
+		var out bytes.Buffer
+		if err := start(ctx, store, runner, args, &out); err != nil {
+			return "", err
+		}
+		return strings.TrimSpace(out.String()), nil
+	}
 }

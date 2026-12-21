@@ -8,7 +8,9 @@
 // order of the journal; the page only times the steps. The sizes of the
 // panels, the hidden panels and the view of the lanes live in memory only.
 // The workflow list reads api/workflows, and the workflow drawing draws the
-// shapes and lines that api/workflows/{name}/drawing has placed.
+// shapes and lines that api/workflows/{name}/drawing has placed. The Start
+// screen sends a start to POST api/runs, which queues the run as loom start
+// does; the new run opens, and a refusal shows the message of loom start.
 
 const $ = (id) => document.getElementById(id);
 
@@ -270,6 +272,7 @@ function drawHead(doc) {
   $("run-workflow").textContent = r.workflow;
   $("run-status").textContent = r.status;
   $("run-status").className = "st " + r.status;
+  $("run-wait").hidden = r.status !== "ready";
   $("run-question").textContent = (r.input && r.input.question) || "";
   $("run-duration").textContent = duration(ms(r.updated) - ms(r.started)) || "0 ms";
   let tokens = 0;
@@ -591,7 +594,9 @@ function drawFeed(doc) {
     r.append(hd);
     feed.append(r);
   }
-  if (doc.steps.length === 0) feed.append(el("p", "note", "The journal holds no step yet."));
+  if (doc.steps.length === 0 && doc.run.status === "ready") {
+    feed.append(el("p", "note queued", "The run is queued: it waits for loom serve, which runs it. Nothing runs and nothing is spent until then."));
+  } else if (doc.steps.length === 0) feed.append(el("p", "note", "The journal holds no step yet."));
 }
 
 // --- The detail panel ---
@@ -870,16 +875,18 @@ async function route() {
   $("run").hidden = sc.name !== "run";
   $("wflist").hidden = sc.name !== "workflows";
   $("wfview").hidden = sc.name !== "workflow";
+  $("startview").hidden = sc.name !== "start";
   markNav(sc.name);
   unfollow();
   pause();
   replay.at = null;
   replay.ask++;
-  if (sc.name === "workflows" || sc.name === "workflow") {
+  if (sc.name === "workflows" || sc.name === "workflow" || sc.name === "start") {
     stopList();
     view.doc = null;
     view.whole = null;
     if (sc.name === "workflows") await drawWorkflows();
+    else if (sc.name === "start") await openStart();
     else await openDrawing(sc.id);
     return;
   }
@@ -909,10 +916,11 @@ async function route() {
 
 // screen gives the screen of the address: the run list at #, a run at
 // #run=<id>, the workflow list at #workflows, and the drawing of a
-// workflow at #workflow=<name>.
+// workflow at #workflow=<name>, and the Start screen at #start.
 function screen() {
   const h = location.hash;
   if (h === "#workflows") return { name: "workflows", id: "" };
+  if (h === "#start") return { name: "start", id: "" };
   const wf = h.match(/^#workflow=(.+)$/);
   if (wf) return { name: "workflow", id: decodeURIComponent(wf[1]) };
   const id = selected();
@@ -921,7 +929,8 @@ function screen() {
 
 function markNav(name) {
   const onWorkflows = name === "workflows" || name === "workflow";
-  for (const [id, on] of [["nav-runs", !onWorkflows], ["nav-workflows", onWorkflows]]) {
+  const onStart = name === "start";
+  for (const [id, on] of [["nav-runs", !onWorkflows && !onStart], ["nav-workflows", onWorkflows], ["nav-start", onStart]]) {
     if (on) $(id).setAttribute("aria-current", "page");
     else $(id).removeAttribute("aria-current");
   }
@@ -1532,6 +1541,171 @@ document.addEventListener("click", () => {
 });
 
 applyLayout();
+
+// --- The Start screen ---
+
+// The Start screen lists the workflows of api/workflows to pick from, takes
+// the question, the prompt and the memory values, and sends them to POST
+// api/runs as they are: the server checks them as loom start does. The
+// memory that the picked workflow declares comes from its drawing. On 201
+// the new run opens; on 400 the message of loom start shows, as text.
+
+// startForm is what the Start screen holds: the picked workflow, the memory it
+// declares, and whether a start is on its way.
+const startForm = { pick: "", declared: [], sending: false, ask: 0 };
+
+// shellWord quotes a word for the command line, when it needs it.
+function shellWord(w) {
+  return /^[A-Za-z0-9_@%+=:,./-]+$/.test(w) ? w : "'" + w.replace(/'/g, "'\\''") + "'";
+}
+
+// memoryValues gives the memory values of the form, in order, without
+// the rows left empty.
+function memoryValues() {
+  return [...document.querySelectorAll("#start-mem input")].map((i) => i.value).filter((v) => v !== "");
+}
+
+// startRequest gives the JSON object of the form, as POST api/runs takes
+// it. The texts go as they are typed: loom start checks them.
+function startRequest() {
+  return { workflow: startForm.pick, question: $("start-q").value, prompt: $("start-p").value, memory: memoryValues() };
+}
+
+// drawCommand shows the loom start line that the form stands for.
+function drawCommand() {
+  const r = startRequest();
+  const lines = [`loom start ${shellWord(r.workflow || "<workflow>")} ${r.question === "" ? '""' : shellWord(r.question)}`];
+  for (const m of r.memory) lines.push(`  --memory ${shellWord(m)}`);
+  if (r.prompt !== "") lines.push(`  --prompt ${shellWord(r.prompt)}`);
+  $("start-cmd").textContent = lines.join(" \\\n");
+  $("start-memnone").hidden = document.querySelectorAll("#start-mem .memrow").length > 0;
+}
+
+// memoryRow adds a row for one memory value to the form.
+function memoryRow(value) {
+  const row = el("div", "memrow");
+  const input = el("input");
+  input.type = "text";
+  input.value = value;
+  input.spellcheck = false;
+  input.setAttribute("aria-label", "A memory value, <name>=<artifact>[@<revision>]");
+  input.placeholder = `${startForm.declared.length ? startForm.declared[0].name : "recall"}=<artifact>[@<revision>]`;
+  input.addEventListener("input", drawCommand);
+  const drop = el("button", "btn small", "Remove");
+  drop.type = "button";
+  drop.addEventListener("click", () => {
+    row.remove();
+    drawCommand();
+  });
+  row.append(input, drop);
+  $("start-mem").append(row);
+  drawCommand();
+  return input;
+}
+
+// drawDeclared says which memory the picked workflow declares, from its
+// drawing: the memory of each agent step.
+async function drawDeclared() {
+  const ask = ++startForm.ask;
+  const name = startForm.pick;
+  $("start-drawlink").href = name ? "#workflow=" + encodeURIComponent(name) : "#workflows";
+  $("start-memdecl").textContent = "";
+  startForm.declared = [];
+  if (!name) return;
+  let d;
+  try {
+    d = await getJSON("api/workflows/" + encodeURIComponent(name) + "/drawing");
+  } catch {
+    return; // a workflow that does not load is not offered
+  }
+  if (ask !== startForm.ask) return;
+  const seen = new Map();
+  for (const n of d.nodes) for (const m of n.memory || []) seen.set(m.name, seen.get(m.name) || !!m.write);
+  startForm.declared = [...seen].map(([n, write]) => ({ name: n, write }));
+  const box = $("start-memdecl");
+  if (!startForm.declared.length) {
+    box.textContent = `The workflow ${name} declares no memory.`;
+    return;
+  }
+  box.append(`The workflow ${name} declares the memory `);
+  startForm.declared.forEach((m, i) => {
+    if (i > 0) box.append(i === startForm.declared.length - 1 ? " and " : ", ");
+    box.append(el("code", "", m.name), m.write ? " (read, and written by the run)" : " (read)");
+  });
+  box.append(".");
+}
+
+// drawPick lists the workflows to pick from. A folder that does not load
+// is shown with its error, and cannot be picked.
+async function drawPick() {
+  const rows = await getJSON("api/workflows");
+  if (screen().name !== "start") return;
+  const loads = rows.filter((r) => !r.error).map((r) => r.name);
+  if (!loads.includes(startForm.pick)) startForm.pick = loads[0] || "";
+  $("start-wfpick").replaceChildren(
+    ...rows.map((r) => {
+      const label = el("label");
+      const input = el("input");
+      input.type = "radio";
+      input.name = "workflow";
+      input.value = r.name;
+      input.checked = r.name === startForm.pick;
+      input.disabled = !!r.error;
+      input.addEventListener("change", () => {
+        startForm.pick = r.name;
+        drawDeclared().catch(showError);
+        drawCommand();
+      });
+      label.append(input, el("b", "", r.name));
+      if (r.error) label.append(el("small", "bad", "does not load: " + r.error));
+      else label.append(el("small", "", "loads"));
+      return label;
+    }),
+  );
+  $("start-wfempty").hidden = rows.length > 0;
+  await drawDeclared();
+  drawCommand();
+}
+
+async function openStart() {
+  $("start-refused").hidden = true;
+  await drawPick();
+}
+
+// sendStart sends the form to POST api/runs once, and opens the new run, or
+// shows the message that loom start gave.
+async function sendStart(ev) {
+  ev.preventDefault();
+  if (startForm.sending) return;
+  startForm.sending = true;
+  $("start-go").disabled = true;
+  $("start-refused").hidden = true;
+  try {
+    const resp = await fetch("api/runs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(startRequest()),
+    });
+    if (resp.status === 201) {
+      const { id } = await resp.json();
+      location.hash = "#run=" + encodeURIComponent(id);
+      return;
+    }
+    const text = (await resp.text()).trim();
+    $("start-msg").textContent = resp.status === 400 ? text : `${resp.status}: ${text}`;
+    $("start-refused").hidden = false;
+  } catch (err) {
+    showError(err);
+  } finally {
+    startForm.sending = false;
+    $("start-go").disabled = false;
+  }
+}
+
+$("startform").addEventListener("submit", sendStart);
+$("start-q").addEventListener("input", drawCommand);
+$("start-p").addEventListener("input", drawCommand);
+$("start-memadd").addEventListener("click", () => memoryRow("").focus());
 
 window.addEventListener("hashchange", () => route().catch(showError));
 route().catch(showError);

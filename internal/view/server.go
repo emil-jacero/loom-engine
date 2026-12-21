@@ -6,7 +6,9 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
+	"mime"
 	"net"
 	"net/http"
 	"os"
@@ -22,7 +24,8 @@ import (
 var pageFiles embed.FS
 
 // Server serves the page and its HTTP API from the store and the workflow
-// folders. It only reads the store and the workflow folders.
+// folders. It only reads them: the one write, POST /api/runs, goes through
+// Start, which queues a run as loom start does.
 type Server struct {
 	Store     *kernel.SQLite
 	Workflows string // the folder of LOOM_WORKFLOWS
@@ -73,6 +76,7 @@ func (s Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.FileServerFS(page))
 	mux.HandleFunc("GET /api/runs", s.runs)
+	mux.HandleFunc("POST /api/runs", s.start)
 	mux.HandleFunc("GET /api/runs/{id}", s.runDoc)
 	mux.HandleFunc("GET /api/runs/{id}/stream", s.stream)
 	mux.HandleFunc("GET /api/bodies/{digest}", s.body)
@@ -160,6 +164,44 @@ func (s Server) runs(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	writeJSON(w, rows)
+}
+
+// startBodyLimit is the largest body of POST /api/runs that the viewer reads.
+const startBodyLimit = 1 << 20
+
+// start queues a run: POST /api/runs. The body is one JSON object of a
+// StartRequest, sent as application/json; any other body is answered with
+// 400 and reaches no Start. Start is called once, and its error is answered
+// with 400 and its message alone. A queued run is answered with 201 and
+// {id}. The route only queues: it never begins or launches the run.
+func (s Server) start(w http.ResponseWriter, r *http.Request) {
+	if s.Start == nil {
+		http.Error(w, "this viewer queues no run", http.StatusNotImplemented)
+		return
+	}
+	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
+		http.Error(w, "the body of a start is a JSON object, sent as application/json", http.StatusBadRequest)
+		return
+	}
+	var req StartRequest
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, startBodyLimit))
+	if err := dec.Decode(&req); err != nil {
+		http.Error(w, "the body of a start is not a JSON object of workflow, question, prompt and a list memory: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		http.Error(w, "the body of a start holds more than one JSON object", http.StatusBadRequest)
+		return
+	}
+	id, err := s.Start(r.Context(), req)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(map[string]string{"id": id}) //nolint:errcheck // the page has gone away
 }
 
 // runDoc answers the view document of one run. With ?at=<seq> it answers

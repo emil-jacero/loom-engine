@@ -134,7 +134,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	case "serve":
 		return serve(ctx, store, runner, artifacts, rest)
 	case "view":
-		return serveView(ctx, store, rest, out)
+		return serveView(ctx, store, runner, rest, out)
 	case "feedback":
 		return feedback(store, rest, out)
 	case "artifact":

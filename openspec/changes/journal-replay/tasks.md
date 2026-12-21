@@ -47,8 +47,8 @@ The scenarios on panels are proven by `verify-checklist.md`, not by a test.
 
 This section waits until the rename of slot to memory has landed on `main`.
 
-- [ ] 9.1 Write the tests: viewer server tests for `POST /api/runs` with a run that is queued, a start that `loom start` refuses, and a run that stays ready with no `loom serve`, covering the scenarios of S9.
-- [ ] 9.2 Give the server a `Start` function from `cmd/loom` that calls `start()` with the same arguments as the command line, add `POST /api/runs`, and add the Start screen. Check that `sh scripts/test.sh` passes.
+- [x] 9.1 Write the tests: viewer server tests for `POST /api/runs` with a run that is queued, a start that `loom start` refuses, and a run that stays ready with no `loom serve`, covering the scenarios of S9.
+- [x] 9.2 Give the server a `Start` function from `cmd/loom` that calls `start()` with the same arguments as the command line, add `POST /api/runs`, and add the Start screen. Check that `sh scripts/test.sh` passes.
 
 ## 10. Snapshots hold the call entries
 

@@ -14,6 +14,7 @@
   <nav class="tabs" aria-label="Screens">
     <a id="nav-runs" href="#">Runs</a>
     <a id="nav-workflows" href="#workflows">Workflows</a>
+    <a id="nav-start" href="#start">Start a run</a>
   </nav>
 </header>
 <p id="error" class="error" hidden></p>
@@ -39,6 +40,7 @@
     <h1 id="run-id"></h1>
     <span id="run-workflow" class="wf"></span>
     <span id="run-status" class="st"></span>
+    <span id="run-wait" class="waitmark" hidden title="A ready run is queued. loom serve runs it; until then nothing runs and nothing is spent.">waits for <code>loom serve</code></span>
     <span id="run-live" class="livemark" hidden title="The page follows the journal of this run."><i></i>live</span>
     <span id="run-question" class="q"></span>
     <span class="stats">
@@ -121,6 +123,59 @@
   <div class="wfcols">
     <section id="wfdraw" aria-label="The workflow drawing"></section>
     <aside id="wfdetail" aria-label="Detail"></aside>
+  </div>
+</main>
+
+<main id="startview" class="layout" hidden>
+  <div class="head">
+    <h1 id="start-title">Start a run</h1>
+    <p>Pick a workflow, ask the question, choose its memory. The run is queued, and <code>loom serve</code> runs it.</p>
+  </div>
+  <div class="startgrid">
+    <form id="startform" class="startcol" novalidate aria-labelledby="start-title">
+      <section class="panel">
+        <fieldset>
+          <legend class="lbl">Workflow</legend>
+          <p class="hint">The workflow folders under LOOM_WORKFLOWS. <a id="start-drawlink" href="#workflows">See the drawing of this workflow</a>.</p>
+          <div id="start-wfpick" class="wfpick"></div>
+          <p id="start-wfempty" class="empty" hidden>No folder under LOOM_WORKFLOWS holds a workflow.json.</p>
+        </fieldset>
+      </section>
+      <section class="panel">
+        <label class="lbl" for="start-q">Question</label>
+        <p class="hint">Every step receives it in the input of the run. For a workflow that reads a snapshot, the question is the name of the workflow to learn from, as the run list shows it.</p>
+        <textarea id="start-q" class="q"></textarea>
+        <label class="lbl gap" for="start-p">Prompt <span class="opt">(optional)</span></label>
+        <p class="hint">A text of yours, beside the question. Every step receives it. This is <code>--prompt</code>; leave it empty for none.</p>
+        <textarea id="start-p" class="p"></textarea>
+      </section>
+      <section class="panel">
+        <header><h2 id="start-mem-title">Memory</h2><span class="sname">--memory</span></header>
+        <p class="hint">Each value binds a memory of the workflow to a revision of a project artifact, as <code>&lt;name&gt;=&lt;artifact&gt;[@&lt;revision&gt;]</code>. With no revision it binds the newest that counts: one made by a person, or by a delivered run. A memory with no value is empty.</p>
+        <p id="start-memdecl" class="memdecl"></p>
+        <div id="start-mem" class="memrows" aria-labelledby="start-mem-title"></div>
+        <p id="start-memnone" class="hint">No memory value: every memory of the run is empty.</p>
+        <button id="start-memadd" class="btn small" type="button">Add a memory value</button>
+      </section>
+    </form>
+    <div class="startcol">
+      <section class="cost" role="note">
+        <b>This costs money.</b> A run calls models from the moment <code>loom serve</code> picks it up, and every step pays for its calls.
+        <ul><li>Loom records tokens, not prices, so the page cannot show a sum of money.</li></ul>
+      </section>
+      <section class="panel">
+        <header><h2>The same, as a command</h2></header>
+        <div class="cmd"><pre id="start-cmd"></pre></div>
+        <div class="go">
+          <button id="start-go" class="btn pri" type="submit" form="startform">Start the run</button>
+          <span class="meta">The run is created as <code>ready</code>. Nothing runs yet.</span>
+        </div>
+        <div id="start-refused" class="refused" role="alert" hidden>
+          <b>loom start refused the run</b>
+          <pre id="start-msg"></pre>
+        </div>
+      </section>
+    </div>
   </div>
 </main>
 </body>
