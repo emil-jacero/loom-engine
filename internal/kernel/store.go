@@ -104,6 +104,14 @@ type Revision struct {
 	Run, Step string // the maker, when it is a run
 	Why       string
 	Time      string // RFC 3339
+	// Facts holds the facts that a step or a person set, by name.
+	Facts map[string]string
+}
+
+// AllFacts returns the facts of the kernel, read from the fields of the
+// revision, together with Facts.
+func (v Revision) AllFacts() map[string]string {
+	panic("not implemented")
 }
 
 // MakerName names the maker of the revision in one word: person, or

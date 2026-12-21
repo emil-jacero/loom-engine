@@ -591,8 +591,9 @@ func revisions(q interface {
 
 // AddPersonRevision adds the next revision of a project artifact, made by a
 // person, with the digest of content already stored. It returns the
-// revision. A name with no revision gets revision 1.
-func (s *SQLite) AddPersonRevision(artifact, digest, mediaType, why string) (Revision, error) {
+// revision. A name with no revision gets revision 1. The facts are not
+// written yet: that is the work of slice S1 of artifact-model.
+func (s *SQLite) AddPersonRevision(artifact, digest, mediaType, why string, facts map[string]string) (Revision, error) {
 	v := Revision{Artifact: artifact, Digest: digest, MediaType: mediaType, Maker: MakerPerson, Why: why}
 	err := s.tx(func(tx *sql.Tx, now string) error {
 		var last int
