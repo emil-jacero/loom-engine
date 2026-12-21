@@ -46,25 +46,45 @@ code, .mono { font-family: var(--font-mono); font-size: .9em; }
 .brand svg { width: 16px; height: 16px; fill: none; stroke: var(--surface); stroke-width: 2; stroke-linecap: round; }
 .crumb { color: var(--muted); }
 
-.layout { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px; }
-.layout .panel { max-width: 760px; }
-.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 16px 18px 18px; min-width: 0; }
-.panel > header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
-.panel h2 { margin: 0; font-size: 16px; font-weight: 600; }
-.panel header span { color: var(--muted); font-size: 13px; }
+/* The run list screen: a head, then one table row per run. */
+.layout { flex: 1; min-height: 0; overflow: auto; padding: 22px 28px 40px; }
+.head { max-width: 1380px; margin: 0 auto 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; }
+.head h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.01em; }
+.head p { margin: 0; color: var(--ink-2); }
+.head .livemark { margin-left: auto; align-self: center; }
+.tablebox { max-width: 1380px; margin: 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+#runtable { min-width: 900px; }
+#runtable tbody tr { cursor: pointer; }
+#runtable tbody tr:hover td { background: var(--sunk); }
+#runtable tbody tr.fresh td { background: var(--ip-tint); transition: background .6s; }
+td a.id { font-family: var(--font-mono); font-size: 13px; text-decoration: none; }
+td.wfcell { font-weight: 500; }
+td.now b { font-weight: 500; }
+td.now small { display: block; color: var(--muted); font-size: 12px; }
+td.now .ask { display: block; width: fit-content; margin-top: 3px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--loop-line); background: var(--loop-tint); color: var(--loop); font-size: 12px; font-weight: 600; }
+td.now .why { color: var(--crit); font-size: 12px; }
+td.time { color: var(--muted); white-space: nowrap; }
+.empty { margin: 0; padding: 18px; color: var(--muted); }
 
-.runlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.runlist a { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 7px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; }
-.runlist a:hover { background: var(--sunk); }
-.runlist a[aria-current] { background: var(--ip-tint); color: var(--ip-ink); }
-.runlist .id { font-family: var(--font-mono); font-weight: 600; }
-.runlist .meta { grid-column: 1 / -1; }
+/* The mark of a page that follows the store: the run list while it reads
+   the list again, the run screen while it follows a live run. */
+.livemark { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--ip); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ip-ink); }
+.livemark i { width: 7px; height: 7px; border-radius: 50%; background: var(--ip); animation: pulse 1.4s ease-in-out infinite; }
+.livemark.off { border-color: var(--line); color: var(--muted); }
+.livemark.off i { background: var(--muted); animation: none; }
+@media (prefers-reduced-motion: reduce) { .livemark i, .st.running::before { animation: none; } }
 
 /* A run status: the five names of the kernel. */
 .st { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .st.ready { background: var(--low-tint); color: var(--low); }
+.st.ready::before { background: transparent; border: 1.5px dashed currentColor; width: 6px; height: 6px; }
 .st.running { background: var(--ip-tint); color: var(--ip-ink); }
+.st.running::before { animation: pulse 1.4s ease-in-out infinite; }
 .st.waiting { background: var(--loop-tint); color: var(--loop); }
 .st.delivered { background: var(--en-tint); color: var(--en); }
 .st.abandoned { background: var(--crit-tint); color: var(--crit); }

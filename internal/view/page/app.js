@@ -1,7 +1,9 @@
 // The page of loom view. It only draws: the server folds the journal into
 // the view document, and the page shows it. Every text from the store goes
 // in as text, never as markup. The raw request and reply of a call load
-// from api/bodies/{digest} only when a person asks for them.
+// from api/bodies/{digest} only when a person asks for them. The run list
+// reads api/runs again every two seconds; the run screen of a run that has
+// not ended follows api/runs/{id}/stream until the event end.
 
 const $ = (id) => document.getElementById(id);
 
@@ -94,27 +96,129 @@ function visitCalls(s) {
 
 // --- The run list ---
 
+// listEvery is how often the run list reads the store again.
+const listEvery = 2000;
+
+// list is the state of the run list screen: its timer, and the ids it
+// showed last, so that a new run stands out once.
+const list = { timer: 0, reading: false, seen: null };
+
+// day gives a time of the store in UTC, as 21 Dec 10:39:05.
+function day(t) {
+  const d = new Date(ms(t));
+  if (Number.isNaN(d.getTime())) return "";
+  const mon = d.toLocaleString("en-GB", { month: "short", timeZone: "UTC" });
+  const hms = [d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()].map((n) => String(n).padStart(2, "0")).join(":");
+  return `${d.getUTCDate()} ${mon} ${hms}`;
+}
+
+// nowCell says where a run is: its current step, and what it waits for.
+function nowCell(r) {
+  const td = el("td", "now");
+  switch (r.status) {
+    case "ready":
+      td.append(el("b", "", r.state), el("small", "", "waits for loom serve"));
+      break;
+    case "running":
+      td.append(el("b", "", r.state), el("small", "", "running"));
+      break;
+    case "waiting": {
+      td.append(el("b", "", r.state));
+      const ask = el("span", "ask", "waits for you");
+      ask.title = `loom answer ${r.id} <answer>, or loom open ${r.id}`;
+      td.append(ask);
+      break;
+    }
+    case "abandoned":
+      td.append(el("span", "why", `ended at ${r.state}`));
+      break;
+    default:
+      td.append(el("small", "", `last step ${r.state}`));
+  }
+  return td;
+}
+
+// runTime gives how long a run took, or has run so far: none for a run
+// that waits for its first launch.
+function runTime(r) {
+  if (r.status === "ready") return "";
+  return duration((ended(r.status) ? ms(r.updated) : Date.now()) - ms(r.started));
+}
+
+function runRow(r, fresh) {
+  const href = "#run=" + encodeURIComponent(r.id);
+  const tr = el("tr", fresh ? "fresh" : "");
+  const id = el("a", "id", r.id);
+  id.href = href;
+  const cell = (cls, child) => {
+    const td = el("td", cls);
+    td.append(child);
+    return td;
+  };
+  const started = cell("time", day(r.started));
+  started.title = r.started;
+  const updated = cell("time", day(r.updated));
+  updated.title = r.updated;
+  const st = el("span", "st " + r.status, r.status);
+  tr.append(
+    cell("", id),
+    cell("wfcell", r.workflow),
+    cell("", st),
+    nowCell(r),
+    started,
+    updated,
+    cell("num", runTime(r)),
+  );
+  tr.addEventListener("click", (ev) => {
+    if (ev.target.closest("a")) return;
+    location.hash = href;
+  });
+  return tr;
+}
+
 async function drawRuns() {
   const runs = await getJSON("api/runs");
-  const list = $("runs");
-  list.replaceChildren();
+  const body = $("runs");
+  body.replaceChildren(...runs.map((r) => runRow(r, list.seen !== null && !list.seen.has(r.id))));
+  list.seen = new Set(runs.map((r) => r.id));
   $("runs-empty").hidden = runs.length > 0;
-  for (const r of runs) {
-    const a = el("a");
-    a.href = "#run=" + encodeURIComponent(r.id);
-    a.append(el("span", "id", r.id), el("span", "st " + r.status, r.status), el("span", "meta", `${r.workflow} at ${r.state}`));
-    const li = el("li");
-    li.append(a);
-    list.append(li);
+  $("runtable").hidden = runs.length === 0;
+}
+
+// readRuns reads the run list once, and shows an error of the read until
+// the next read works.
+async function readRuns() {
+  if (list.reading) return;
+  list.reading = true;
+  try {
+    await drawRuns();
+    $("error").hidden = true;
+    $("runs-read").classList.remove("off");
+  } catch (err) {
+    showError(err);
+    $("runs-read").classList.add("off");
+  } finally {
+    list.reading = false;
   }
+}
+
+function followList() {
+  if (list.timer) return;
+  list.timer = setInterval(readRuns, listEvery);
+}
+
+function stopList() {
+  clearInterval(list.timer);
+  list.timer = 0;
+  list.seen = null;
 }
 
 // --- The run screen ---
 
 // view is what the run screen shows: the document, the step visit and the
-// call that a person picked, the tab of the detail panel and the bodies
-// that a person has opened.
-const view = { doc: null, visit: -1, call: null, tab: "step", raw: "", bodies: new Map() };
+// call that a person picked, the tab of the detail panel, the bodies that
+// a person has opened, and the stream of a run that has not ended.
+const view = { doc: null, visit: -1, call: null, tab: "step", raw: "", bodies: new Map(), stream: null };
 
 // stepState gives the state of a step visit for its dot: done, failed,
 // waiting, running or none.
@@ -580,23 +684,92 @@ $("tab-call").addEventListener("click", () => {
   drawDetail();
 });
 
+// --- Following a live run ---
+
+// ended reports whether a run of the status has ended.
+function ended(status) {
+  return status === "delivered" || status === "abandoned";
+}
+
+// show draws a document of the run on the screen. A later document of the
+// same run keeps what a person picked, the folds they opened and where
+// each column was scrolled; a column scrolled to its end stays at its end,
+// so that a new call comes into sight.
+function show(doc) {
+  const same = view.doc && view.doc.run.id === doc.run.id;
+  if (!same) Object.assign(view, { visit: -1, call: null, tab: "step", raw: "" });
+  const cols = ["feed", "tree", "lanes", "detail"].map((id) => {
+    const e = $(id);
+    return { e, top: e.scrollTop, end: e.scrollTop + e.clientHeight >= e.scrollHeight - 4 };
+  });
+  const open = new Set();
+  if (same) for (const d of document.querySelectorAll("#feed .row.call[data-call] details[open]")) open.add(d.closest(".row").dataset.call);
+  view.doc = doc;
+  drawHead(doc);
+  redraw();
+  for (const d of document.querySelectorAll("#feed .row.call[data-call] details")) {
+    if (open.has(d.closest(".row").dataset.call)) d.open = true;
+  }
+  if (same) for (const c of cols) c.e.scrollTop = c.end && c.e.id === "feed" ? c.e.scrollHeight : c.top;
+  $("run-live").hidden = !view.stream;
+}
+
+// follow opens the stream of a run that has not ended. Each event doc
+// draws the run again; the event end closes the stream, and the page
+// follows the run no more.
+function follow(id) {
+  unfollow();
+  const es = new EventSource("api/runs/" + encodeURIComponent(id) + "/stream");
+  view.stream = es;
+  $("run-live").hidden = false;
+  $("run-live").classList.remove("off");
+  es.addEventListener("doc", (ev) => {
+    if (view.stream !== es) return;
+    try {
+      show(JSON.parse(ev.data));
+    } catch (err) {
+      showError(err);
+    }
+  });
+  es.addEventListener("end", () => {
+    if (view.stream !== es) return;
+    unfollow();
+  });
+  // The browser opens a stream that broke again by itself; until it
+  // does, the mark shows that the page does not follow.
+  es.addEventListener("error", () => {
+    if (view.stream !== es) return;
+    if (es.readyState === EventSource.CLOSED) unfollow();
+    else $("run-live").classList.add("off");
+  });
+  es.addEventListener("open", () => {
+    if (view.stream === es) $("run-live").classList.remove("off");
+  });
+}
+
+function unfollow() {
+  if (view.stream) view.stream.close();
+  view.stream = null;
+  $("run-live").hidden = true;
+}
+
 async function route() {
   const id = selected();
   $("error").hidden = true;
   $("list").hidden = id !== "";
   $("run").hidden = id === "";
+  unfollow();
   if (!id) {
     view.doc = null;
-    await drawRuns();
+    followList();
+    await readRuns();
     return;
   }
+  stopList();
   const doc = await getJSON("api/runs/" + encodeURIComponent(id));
-  if (!view.doc || view.doc.run.id !== doc.run.id) {
-    Object.assign(view, { visit: -1, call: null, tab: "step", raw: "" });
-  }
-  view.doc = doc;
-  drawHead(doc);
-  redraw();
+  if (selected() !== id) return; // the person went elsewhere meanwhile
+  show(doc);
+  if (!ended(doc.run.status)) follow(id);
 }
 
 window.addEventListener("hashchange", () => route().catch(showError));

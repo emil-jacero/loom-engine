@@ -47,6 +47,9 @@ func serveView(ctx context.Context, store *kernel.SQLite, args []string, out io.
 	srv := &http.Server{
 		Handler:           view.Server{Store: store, Workflows: env("LOOM_WORKFLOWS", "workflows"), Addr: *addr, Token: token}.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
+		// Each request lives in ctx, so that the stream of a live run ends
+		// when loom view stops, and Shutdown waits for no stream.
+		BaseContext: func(net.Listener) context.Context { return ctx },
 	}
 	served := make(chan error, 1)
 	go func() { served <- srv.Serve(ln) }()

@@ -56,6 +56,11 @@ type Run struct {
 	// when a manifest workflow run starts. It is set when the run is created,
 	// and CreateRun writes it into the run start record when non-empty.
 	Modules map[string]PinnedModule
+	// Created and Updated are the times, in RFC 3339, that the store wrote
+	// when it created the row and when it last changed it. A read of a run
+	// sets them; CreateRun ignores them and writes the time of the store.
+	Created string
+	Updated string
 }
 
 // NewRun returns a run that has entered the first step of its topology.

@@ -28,8 +28,8 @@
 
 ## 6. Live runs and the run list
 
-- [ ] 6.1 Write the tests: viewer server tests for the run list with running and ended runs and a new run, and for `GET /api/runs/{id}/stream` with a new entry and the end of the run, covering the scenarios of S6.
-- [ ] 6.2 Add the stream on a 250 ms tail of the journal, and the run list screen that re-reads the list every two seconds. Check that `sh scripts/test.sh` passes.
+- [x] 6.1 Write the tests: viewer server tests for the run list with running and ended runs and a new run, and for `GET /api/runs/{id}/stream` with a new entry and the end of the run, covering the scenarios of S6.
+- [x] 6.2 Add the stream on a 250 ms tail of the journal, and the run list screen that re-reads the list every two seconds. Check that `sh scripts/test.sh` passes.
 
 ## 7. Replay and panels
 

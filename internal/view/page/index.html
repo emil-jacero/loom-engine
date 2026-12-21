@@ -15,11 +15,18 @@
 <p id="error" class="error" hidden></p>
 
 <main id="list" class="layout">
-  <section class="panel runs" aria-labelledby="runs-title">
-    <header><h2 id="runs-title">Runs</h2><span>newest first</span></header>
-    <ul id="runs" class="runlist"></ul>
-    <p id="runs-empty" class="muted" hidden>The store holds no run.</p>
-  </section>
+  <div class="head">
+    <h1 id="runs-title">Runs</h1>
+    <p>Running and earlier runs of this store, the newest first.</p>
+    <span id="runs-read" class="livemark" title="The list reads the store again every two seconds."><i></i>live</span>
+  </div>
+  <div class="tablebox">
+    <table id="runtable" aria-labelledby="runs-title">
+      <thead><tr><th>Run</th><th>Workflow</th><th>Status</th><th>Now</th><th>Started (UTC)</th><th>Last change (UTC)</th><th class="num">Duration</th></tr></thead>
+      <tbody id="runs"></tbody>
+    </table>
+    <p id="runs-empty" class="empty" hidden>The store holds no run.</p>
+  </div>
 </main>
 
 <main id="run" class="runview" hidden>
@@ -28,6 +35,7 @@
     <h1 id="run-id"></h1>
     <span id="run-workflow" class="wf"></span>
     <span id="run-status" class="st"></span>
+    <span id="run-live" class="livemark" hidden title="The page follows the journal of this run."><i></i>live</span>
     <span id="run-question" class="q"></span>
     <span class="stats">
       <span>Duration <b id="run-duration"></b></span>

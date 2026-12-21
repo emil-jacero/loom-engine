@@ -40,6 +40,8 @@ type RunRow struct {
 	Workflow string `json:"workflow"`
 	Status   string `json:"status"`
 	State    string `json:"state"`
+	Started  string `json:"started"` // RFC 3339: when the run was created
+	Updated  string `json:"updated"` // RFC 3339: when its runs row last changed
 }
 
 // Handler returns the handler of the page and its API.
@@ -52,6 +54,7 @@ func (s Server) Handler() http.Handler {
 	mux.Handle("GET /", http.FileServerFS(page))
 	mux.HandleFunc("GET /api/runs", s.runs)
 	mux.HandleFunc("GET /api/runs/{id}", s.runDoc)
+	mux.HandleFunc("GET /api/runs/{id}/stream", s.stream)
 	mux.HandleFunc("GET /api/bodies/{digest}", s.body)
 	return s.guard(mux)
 }
@@ -118,7 +121,9 @@ func IsLoopback(addr string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// runs answers the run list, the newest first.
+// runs answers the run list, the newest first: in the reverse of the order
+// the store created the runs. It reads the store on each request, so a run
+// started since the last read is in the next.
 func (s Server) runs(w http.ResponseWriter, r *http.Request) {
 	runs, err := s.Store.List()
 	if err != nil {
@@ -127,7 +132,10 @@ func (s Server) runs(w http.ResponseWriter, r *http.Request) {
 	}
 	rows := make([]RunRow, 0, len(runs))
 	for _, run := range slices.Backward(runs) {
-		rows = append(rows, RunRow{ID: run.ID, Workflow: run.Workflow, Status: string(run.Status), State: run.State})
+		rows = append(rows, RunRow{
+			ID: run.ID, Workflow: run.Workflow, Status: string(run.Status), State: run.State,
+			Started: run.Created, Updated: run.Updated,
+		})
 	}
 	writeJSON(w, rows)
 }

@@ -80,6 +80,10 @@ CREATE TABLE IF NOT EXISTS bodies (
 
 const runColumns = `id, workflow, module, module_digest, topology, input, state, status, visits, launches`
 
+// runRead is what a read of a run takes from its row: runColumns, and the
+// times the store wrote, which CreateRun sets itself.
+const runRead = runColumns + `, created, updated`
+
 // SQLite is the Store on one SQLite file.
 type SQLite struct {
 	db  *sql.DB
@@ -209,7 +213,7 @@ func scanRun(row scanner) (Run, error) {
 	var r Run
 	var topology, input, visits string
 	err := row.Scan(&r.ID, &r.Workflow, &r.Module, &r.ModuleDigest, &topology, &input,
-		&r.State, &r.Status, &visits, &r.Launches)
+		&r.State, &r.Status, &visits, &r.Launches, &r.Created, &r.Updated)
 	if err != nil {
 		return Run{}, err
 	}
@@ -292,7 +296,7 @@ func (s *SQLite) Requeue() error {
 }
 
 func (s *SQLite) NextReady(skip ...string) (Run, bool, error) {
-	query := `SELECT ` + runColumns + ` FROM runs WHERE status = ?`
+	query := `SELECT ` + runRead + ` FROM runs WHERE status = ?`
 	args := []any{Ready}
 	if len(skip) > 0 {
 		query += ` AND id NOT IN (?` + strings.Repeat(`, ?`, len(skip)-1) + `)`
@@ -320,7 +324,7 @@ func (s *SQLite) NextReady(skip ...string) (Run, bool, error) {
 
 // Get returns one run.
 func (s *SQLite) Get(id string) (Run, bool, error) {
-	row := s.db.QueryRow(`SELECT `+runColumns+` FROM runs WHERE id = ?`, id)
+	row := s.db.QueryRow(`SELECT `+runRead+` FROM runs WHERE id = ?`, id)
 	r, err := scanRun(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Run{}, false, nil
@@ -330,7 +334,7 @@ func (s *SQLite) Get(id string) (Run, bool, error) {
 
 // List returns every run, oldest first.
 func (s *SQLite) List() ([]Run, error) {
-	rows, err := s.db.Query(`SELECT ` + runColumns + ` FROM runs ORDER BY rowid`)
+	rows, err := s.db.Query(`SELECT ` + runRead + ` FROM runs ORDER BY rowid`)
 	if err != nil {
 		return nil, err
 	}
@@ -348,7 +352,14 @@ func (s *SQLite) List() ([]Run, error) {
 
 // Journal returns a run's records in order.
 func (s *SQLite) Journal(runID string) ([]Entry, error) {
-	rows, err := s.db.Query(`SELECT seq, run_id, time, event, step, attrs, body FROM journal WHERE run_id = ? ORDER BY seq`, runID)
+	return s.JournalAfter(runID, 0)
+}
+
+// JournalAfter returns a run's records whose seq is greater than after, in
+// order: the records written since a reader last read up to after. The
+// viewer tails the journal of a live run with it.
+func (s *SQLite) JournalAfter(runID string, after int64) ([]Entry, error) {
+	rows, err := s.db.Query(`SELECT seq, run_id, time, event, step, attrs, body FROM journal WHERE run_id = ? AND seq > ? ORDER BY seq`, runID, after)
 	if err != nil {
 		return nil, err
 	}
@@ -666,7 +677,7 @@ func (s *SQLite) answer(runID, method, answer, comment string, rows []FeedbackRo
 		return nil
 	}
 	err := s.tx(func(tx *sql.Tx, now string) error {
-		r, err := scanRun(tx.QueryRow(`SELECT `+runColumns+` FROM runs WHERE id = ?`, runID))
+		r, err := scanRun(tx.QueryRow(`SELECT `+runRead+` FROM runs WHERE id = ?`, runID))
 		if errors.Is(err, sql.ErrNoRows) {
 			return fmt.Errorf("run %s: not found", runID)
 		}
