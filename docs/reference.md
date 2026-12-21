@@ -1,0 +1,256 @@
+# Reference
+
+Status: reference, 2026-12-21. This page holds the detail that the repo `README.md` leaves out: the commands, the files and the fields of what is built today. Its sections were in `README.md` until that day.
+
+The exact behaviour of each feature, with its scenarios, is in `openspec/specs/`. Where this page and a spec differ, the spec holds.
+
+## Runs and gates
+
+- `loom start <workflow> "<question>"` creates a run and prints its id. `<workflow>` names a workflow folder, as "Workflow manifests" says.
+- `loom serve` runs the kernel loop. It launches the step of each run that is ready, records the result and picks the next step. `--drain` stops it when no run is ready. `--poll` sets how often it looks for a ready run (default `1s`). `--timeout` sets the time limit of one launch (default `30m`).
+- `loom status` lists the runs. `loom status <run>` shows one run: its status, the step it is at, the answers and the methods of the gate at which it waits, the file of each artifact, the journal, and the output of the last step.
+- `loom answer <run> <answer>` answers the gate at which a run waits. `--comment "<text>"` adds a comment to the answer, and the step that runs next receives it.
+- `loom help` prints every command and every environment variable.
+
+A run has one of five statuses:
+
+- `ready`: a step waits for the kernel.
+- `running`: a launch is open.
+- `waiting`: a gate waits for an answer. A waiting run holds no process, so `loom serve` and the Dagger engine can stop and start again.
+- `delivered`: the run reached its end.
+- `abandoned`: a step ended with no way on.
+
+The store (`loom.db`) and the artifacts (`artifacts/`) are in `.loom/`. `LOOM_HOME` names another folder.
+
+## Workflow manifests
+
+A workflow is a folder containing `workflow.json` and optional local step modules (ADR 0018, ADR 0019). `loom check <workflow>` and `loom start <workflow>` resolve `<workflow>` as a folder path or as a short name under `LOOM_WORKFLOWS` (default `workflows`).
+
+- `workflow.json` declares `"schema": "loom.workflow/v1"`, `"name"`, `"entry"`, and a `"steps"` map. Each step maps outcomes or gate answers in `"on"` to another step id, `"deliver"`, or `"abandon"`.
+- The kernel validates every manifest in-process against the embedded CUE schema (`internal/kernel/schema/workflow.cue`), then checks the graph (`entry` exists, all targets exist, all steps are reachable from `entry`, and every cycle has a step with `max_visits > 0`).
+- Each `agent` step names `"module"` (a local path relative to the workflow folder containing `dagger-module.toml`, or a pinned remote Git reference with `@ref`) and runs the fixed entry function `run`. An optional `"config"` JSON object on a step passes unchanged into `bundle.config`.
+- `loom check <workflow>` runs schema, graph, and module reference checks with no store write and no Dagger call. `sh scripts/check.sh` runs it over every folder under `workflows/`.
+- `loom start` pins every referenced module upfront, stores the combined digest in `module_digest`, and records per-step resolved refs and digests in `loom.run.start`. The digest leaves out a module that a step reaches through a Dagger client, such as `modules/tools` (`docs/program-design.md`). `loom serve` passes `--allow-llm` only for remote Git `agent` modules, never for local modules or `annotate` pages.
+
+## Methods and pages
+
+A workflow lists the methods through which a person answers a gate or gives feedback on an artifact (ADR 0009). The method `command` is the command line. A method of the kind `annotate` is a page in the browser, served by a module function. `loom status <run>` prints the methods of the gate at which the run waits. `loom feedback fields <run>` prints the methods of each artifact. A gate or an artifact with no list takes the command line only. Loom refuses a method that the list does not name.
+
+The stub and the research workflow list both methods for the gate `plan` and for `report.md`. Their plan step delivers the plan as the artifact `plan.md`. The page is Plannotator, in `modules/plannotator` (ADR 0010).
+
+- `loom open <run>` opens the page of the gate at which the run waits. It prints the page's address. It saves the answer and the comments that the page hands in.
+- `loom review <run> <artifact>` opens the page of an artifact of a run. It stores the comments that the page hands in. An approve also stores an accept. It changes nothing in the run.
+- Both commands run until the page hands in its result, and then they stop the page. Ctrl-C stops the page and saves nothing.
+- A comment whose quote Loom does not find in the artifact is stored and marked as failed. The command prints it, with the `loom review` command that shows it again on the page.
+
+The page listens on a random port on every network interface, not only on the loopback address. Dagger cannot limit a forwarded port. While a page is open, a person on the same network who finds the port can read the artifact and answer in your place. Open a page only on a trusted network.
+
+## Feedback
+
+A person can leave feedback on a run. Loom stores each record with the run (ADR 0008).
+
+- `loom feedback comment <run> <artifact> "<text>"` stores a comment.
+- `loom feedback rate <run> <artifact> <rating> <value>` stores a rating.
+- `loom feedback correct <run> <artifact> "<new value>"` stores a correction.
+- `loom feedback accept <run> <artifact>` stores an accept.
+- `loom feedback list <run>` lists the records of a run.
+- `loom feedback import <run> <file>` stores a file of records. Loom stores all of them or none.
+- `loom feedback fields <run>` lists the scopes, ratings and correctable fields that the workflow declares.
+- `loom answer <run> <answer> --feedback <file>` saves a gate answer and the records of the file together.
+
+## Artifacts and revisions
+
+An artifact has a name that is unique in the project, and a list of revisions (ADR 0011). A revision never changes. It records its content, who made it, when, and why. The list only grows.
+
+- A run's own artifact is named `<run>/<name>`, such as `<run>/plan.md`. Each artifact that a step returns adds the next revision of it, also when the content is the same. Inside its run, the short name still finds the newest delivery.
+- A project artifact is shared across runs. Its name holds lowercase letters, digits and hyphens, starts with a letter or a digit, and has at most 64 characters.
+- Each artifact in the envelope of a step has a field `why`, a text that says why this revision was written. An artifact with no `why`, or with an empty one, makes the envelope invalid, and the launch fails.
+
+A person reads and edits revisions with `loom artifact`:
+
+- `loom artifact show <name>[@<revision>]` prints the content of a revision, the newest by default. It takes a project artifact and a run's own artifact.
+- `loom artifact list <name>` lists the revisions of an artifact, oldest first, each with its number, maker, time, why and digest.
+- `loom artifact list` with no name lists the project artifacts, each with the number of its newest revision.
+- `loom artifact edit <name> -m "<why>"` opens the newest revision that counts of a project artifact in `EDITOR`. A changed file that is not empty becomes the next revision, made by `person`, with the given why. A new name starts with an empty file. The command refuses a run's own artifact: a run writes its own artifacts.
+
+## Slots
+
+A workflow declares its slots in the `slots` block of its manifest. Each slot has a description, and a slot that a step writes through is marked with `write`. A run binds a slot to a project artifact when it starts:
+
+```
+./loom artifact edit team-lessons -m "The first lessons."
+./loom start workflows/deep-research "<question>" --slot recall=team-lessons
+./loom status <run>                         # names the slot, the revision and its digest
+```
+
+- `--slot <slot>=<name>` binds the newest revision that counts. A revision counts when a person made it, or when the run that wrote it is delivered. `--slot <slot>=<name>@<revision>` binds that revision, whoever made it.
+- The run keeps that revision to its end. Every step receives its content in the field `slots` of the bundle, also when a newer revision is added meanwhile.
+- Loom refuses a slot that the workflow does not declare, a slot named twice, a run's own artifact, and a name or a revision that does not exist. A slot with `write` also takes a name with no revision yet.
+- A step writes the next revision of the bound project artifact when an artifact in its envelope names the slot in its field `slot`.
+
+Every workflow in the repo declares the slot `recall`. Only the recall workflow marks it with `write`. Its content is a JSON object with a list `lessons`. Each role of the research, CVE and tender workflows puts the `text` of each lesson into its prompt. The stub makes no use of the content.
+
+## The prompt of a run
+
+`loom start` takes the flag `--prompt "<text>"`, before or after the question. It adds a text of the person to the input of the run, beside the question:
+
+```
+./loom start workflows/deep-research "<question>" --prompt "Use primary sources where they exist."
+```
+
+- The input of the run is then `{"question": "<question>", "prompt": "<text>"}`. Every step receives the input in its bundle. With no flag, the input has no field `prompt`.
+- Loom stores and passes the text unchanged. It does not read it.
+- Loom refuses an empty text, a text that holds only spaces, a text that is not valid UTF-8, and a second `--prompt`. It then creates no run.
+- The flag works for every workflow. The roles of the stub and of the research workflow do not read the text yet.
+
+## Snapshots
+
+A workflow that learns from feedback never reads the feedback table (ADR 0008). It reads a snapshot (`docs/snapshots.md`). A snapshot is a frozen copy of the feedback and the run records of one workflow. Loom makes it when the run starts, and the run records what was frozen.
+
+`docs/snapshots.md` says why Loom has snapshots and how they work, stage by stage. This section holds the commands and the fields.
+
+A workflow declares in its manifest that it reads a snapshot:
+
+```
+{
+  "schema": "loom.workflow/v1",
+  "name": "read-records",
+  "entry": "read",
+  "snapshot": {"description": "The feedback on the runs of one workflow."},
+  "steps": {
+    "read": {
+      "kind": "agent",
+      "module": "./modules/read",
+      "snapshot": "records",
+      "on": {"done": "deliver"}
+    }
+  }
+}
+```
+
+- The `snapshot` block has one field, `description`. It is a text that is not empty.
+- A step that reads the snapshot names, in its field `snapshot`, the argument of its function that takes the snapshot folder. Only an agent step names one.
+- The name of the argument holds lowercase letters, digits and underscores, starts with a letter, and has at most 64 characters. It is not `bundle`, and it is not a name in the `secrets` of the same step.
+- Loom refuses a step that names an argument in a manifest with no `snapshot` block. A block that no step reads is allowed.
+
+The question of a run of such a workflow is the name of the workflow to learn from:
+
+```
+./loom start <workflow> "deep-research" --prompt "Look at the comments on sources first."
+./loom status <run>                         # names the workflow, the digest and the frozen file
+```
+
+- The name is the `name` of a workflow manifest. `loom status` prints it in its WORKFLOW column.
+- Loom removes the spaces at the ends of the question. At least one run in the store has to have that name. Loom refuses any other question, names it, and creates no run.
+- The input of the run keeps the question as typed. The frozen file and the run start record hold the name with the spaces at its ends removed.
+- A workflow can learn from its own runs. The run that is created is not in its own snapshot.
+- Two workflow folders with the same `name` count as one workflow. `workflows/stub` and `workflows/deep-research` are both named `deep-research`.
+- The text of `--prompt` is never read as a name.
+- For a workflow with no `snapshot` block, the question stays free text.
+
+When the run is created, Loom writes one file, the frozen file, and stores it under its digest in the artifact folder. The frozen file never changes. A feedback record that a person adds later is not in it. The run start record names the workflow and the digest, in the field `snapshot` of its attributes. `loom status <run>` prints one line for them:
+
+```
+snapshot  <workflow>, digest <digest>: <artifact folder>/<digest>
+```
+
+The frozen file is one JSON object with four fields:
+
+- `workflow` is the name of the workflow to learn from.
+- `runs` lists every run of that workflow, in any status, in the order of creation. Each entry holds `id`, `status`, `module_digest`, `input`, `created`, `slots` and `journal_end`. `slots` is an object by slot name. For each slot that the run bound, it holds the `artifact`, the `revision` and the `digest`. `journal_end` is the number of the last journal record of that run when the snapshot was frozen.
+- `feedback` lists the feedback records of those runs, in the order of the store. Each entry is the record in the JSON format of a feedback record, with its `id`, its `time`, and the `run` and the `step` that it belongs to. A record on an artifact names it in `target.artifact` as `sha256:<digest>`. A record on a gate names the run and the gate in its target. A record that Loom marked as failed keeps its mark.
+- `revisions` is an object by the name of each project artifact that the new run bound to a slot. Each value lists every revision of that project artifact, whoever made it. Each entry holds `revision`, `digest`, `maker`, `time` and `why`. `maker` is `person` or `<run>/<step>`. A slot with `write` that is bound to a new name gives that name with an empty list. A run that bound no slot gets an empty object.
+
+The frozen file holds no time of its own. So two runs that freeze the same content name the same digest, and the artifact folder holds the frozen file once.
+
+A step that names a snapshot argument receives the snapshot as a folder, beside the bundle:
+
+```
+snapshot.json             the frozen file
+journals/<run id>.jsonl   the journal of one listed run
+artifacts/<digest>        the content of one artifact
+```
+
+- `journals` holds one file for each listed run. Each line is one JSON object with `seq`, `time`, `event`, `step`, `attrs` and `body`. The lines are in the order of the journal, and they end at the record that `journal_end` names.
+- `artifacts` holds one file for each artifact that a listed feedback record points at, and one for each listed revision. `<digest>` is the name of that file in the artifact folder, with no `sha256:` before it. An artifact that no listed record and no listed revision points at is not in the folder, also when a listed journal names it.
+- Loom writes the folder again for each launch of such a step, and removes it after the launch. It builds the folder from the run start record, so every launch of a run gets the same content.
+- Loom passes the folder as `--<argument> <absolute folder>`, with each underscore of the argument written as a hyphen. The function takes an argument of the Dagger type `Directory`.
+- A step that names no snapshot argument gets the bundle only.
+- Loom reads no journal body and no artifact content. It passes them unchanged.
+
+The manifest of the stub has no `snapshot` block. `test/modules/read-snapshot` has the function `run`, which takes the bundle and the folder as `records`. It reads `snapshot.json` and returns the name of the workflow and the ids of the feedback records. It calls no model. No step of the stub names it. An integration test calls it through a workflow of its own.
+
+`modules/snapshot` holds the tools through which a model reads a snapshot folder (the spec `snapshot-tools`). Its object `Snapshot` holds one field, `folder`, of the type `Directory`. The tools know no workflow and no journal format, so they read any folder the same way. They have three functions:
+
+- `files(start)` lists the files of the folder and of its sub-folders, sorted by path. Each line gives the size of one file in bytes and its path from the top of the folder. The result says how many files the folder holds.
+- `read(path, start)` returns the text of one file from the character `start` on. The first lines name the path, which characters the result holds and how many characters the file has. A path that is no file of the folder, or that leaves the folder, gives a text that says that the folder holds no such file.
+- `search(text, path, start)` finds a plain text, with no pattern language and no regard to case. Each line gives one place: the path, the position in characters and up to 80 characters on each side, on one line. `read` takes the position as its start. `path` names one file, or a folder whose files are searched. An empty text gives a text that says that a search needs a text.
+
+The limits of one call: `files` lists at most 300 files, `read` returns at most 20,000 characters and 40,000 bytes, and `search` gives at most 50 places. A result that stops at a limit names the start of the next call. Each result stays under 48,000 bytes, because Dagger cuts a longer tool result. No function fails on a wrong path or an empty text. The functions are plain Python in `folder.py`, which imports nothing of Dagger, so their tests in `modules/snapshot/tests` run with no engine.
+
+## The recall workflow
+
+`workflows/recall` holds the workflow `recall` (ADR 0012): its manifest `workflow.json` and its step module `modules/distill`. A run distills the feedback on the runs of one workflow into lessons, which the roles of that workflow read through their slot `recall`. A person starts a run on command:
+
+```
+./loom start recall <workflow> --slot recall=<project artifact> --prompt "<text>"
+```
+
+- The question names the workflow to learn from, as for any workflow that reads a snapshot. The module names no workflow of its own choice.
+- `--slot recall=<project artifact>` binds the earlier lessons. A name with no revision yet starts with no lesson. `--prompt` is optional: its words go into the prompt of the distiller.
+- The step `distill` reads the snapshot folder and the earlier lessons. Its model, Opus 5.5 at the effort `high`, reads the folder with the three tools of `modules/snapshot`. It has at most 40 model calls.
+- The model gives its reply with six reply tools, which are functions of the recall module: `keep`, `change`, `drop`, `newLesson`, `link` and `setAside`. One call gives one entry of the reply, so each entry has a JSON Schema. A call changes nothing. The step reads the calls from the conversation. The model gets these nine tools and no other.
+- Code checks the reply whole. A failed reply goes back to the model once. Then only the calls after the second request count. A second failure ends the step as `invalid`.
+- The step returns `lessons.json` through the slot `recall`, as the next revision of the project artifact, and `review.md`, the review text. Code writes the why of each.
+- The run then waits at the gate `review`. A person answers `approve` or `revise`, on the command line or on the Plannotator page that shows `review.md`. `approve` delivers the run, and its revision counts for later runs. `revise` runs `distill` again with the comment, from the same earlier lessons. A run writes at most three drafts.
+
+The recall artifact is one JSON object with three lists:
+
+- `lessons`: each lesson has an `id` of the form `lesson-<n>`, `observed`, `why`, `scope`, `records`, `text` and `expects`. A role of the workflow reads only the `text`. Code gives each new lesson an id that no revision used.
+- `links`: each entry links a `record` to a `lesson`.
+- `set_aside`: each entry names a `record` and the `reason` why it fits no lesson.
+
+A new record is a comment or a correction of the frozen file that no lesson, no link and no entry of `set_aside` names. The reply gives one of three decisions for each earlier lesson: `keep`, `change` with a reason, or `drop` with a reason. It puts each new record in one of three ways: in a new lesson, in a link to an earlier lesson, or in `set_aside` with a reason. The records of a dropped lesson are set aside with the reason of the drop.
+
+The count of a lesson is two numbers: of the reviewed runs that had the lesson, in how many a linked record still came. Code computes it from the frozen file each time, and no file stores it. The prompt and the review text show it.
+
+A run ends as `invalid` before any model call when it bound no slot, when the earlier lessons are not a recall artifact that the step can read, or when no comment and no correction is new. Such a run is abandoned. `loom status <run>` shows the error.
+
+## The CVE workflow
+
+`workflows/cve` holds the workflow `cve-severity`: its manifest `workflow.json` and its step module `modules/rate` (`docs/milestones/2-feedback/recall-test.md`). A run gets one CVE as one JSON object: `{"id": "...", "title": "...", "text": "..."}`. The role reads no other field of the object. Its one step, `rate`, gives the CVE a severity on the four-point scale of Red Hat: `low`, `moderate`, `important` or `critical`. The step offers the model one tool, `answer(severity, reason)`, and the model answers with one call of it. Code checks the answer. It takes a severity in any letter case and stores it in lowercase. A failed reply goes back to the model once, and a second failure ends the step as `invalid`. A first answer that passes costs one model call. The model is `claude-sonnet-5-5` at the effort `high`. The step returns `rating.json` with one item, the severity and a reason. The workflow has no gate and no web search. The workflow declares the severity as the field `severity` that a person corrects, and it reads lessons through the slot `recall`. Its tests are in `workflows/cve/modules/rate/tests`. The look 1 results and dataset details are in `docs/milestones/2-feedback/cve-look-1/`.
+
+## The tender workflow
+
+`workflows/tender` holds the workflow `tender-sort`: its manifest `workflow.json` and its step module `modules/sort` (`docs/milestones/2-feedback/policy-test.md`). A run gets one public procurement notice as one JSON object: `{"id": "...", "title": "...", "text": "...", "fields": {...}}`. Each value of `fields` is a text, a number or null. The role reads no other key of the object. Its prompt shows a field with no value as `none`. Its one step, `sort`, puts the notice into one of four bins: `alder`, `birch`, `cedar` or `maple`. The names of the bins say nothing about the notices. A fixed rule decides the bin, and the agent knows the rule only through its lessons. The step offers the model one tool, `answer(bin, reason)`, and the model answers with one call of it. Code checks the answer. It takes a bin in any letter case and stores it in lowercase. A failed reply goes back to the model once, with what is wrong and the names of the four bins. A second failure ends the step as `invalid`. A first answer that passes costs one model call. The model is `claude-haiku-5-5` at the effort `high`. The step returns `bin.json` with one item, the bin and a reason. The workflow has no gate and no web search. The workflow declares the bin as the field `bin` that a person corrects, and it reads lessons through the slot `recall`. Its tests are in `workflows/tender/modules/sort/tests`. The look 1 results and dataset details are in `docs/milestones/2-feedback/policy-look-1/`.
+
+## The shared package of the roles
+
+`modules/role` holds the code that every role shares (ADR 0015). It is a plain Python package, `loom_role`, and no Dagger module, so `dagger.toml` does not list it. `chat.py` runs one conversation with a model on the Dagger engine. `role.py` checks a reply, sends a failed check back to the model once and builds the envelope of a step. `lessons.py` reads the lesson texts of the slot `recall` and builds the part of a prompt that holds them. `role.py` and `lessons.py` import nothing of the Dagger SDK, so their tests in `modules/role/tests` run with no engine. A module names the package in its own `pyproject.toml`: `loom-role` in its dependencies, and `loom-role = { path = "../../../../modules/role" }` under `[tool.uv.sources]`. No module holds a copy of this code.
+
+## Model calls
+
+`loom serve` runs a proxy between the Dagger engine and the Anthropic API (ADR 0007). It takes Dagger's own tools out of every model call, except the ones that a step names in `builtin_tools` in the manifest.
+
+- The model key is `ANTHROPIC_API_KEY` in the environment of `loom serve`. A `.env` file is not read.
+- The proxy listens on the Docker bridge address. `LOOM_PROXY_ADDR` sets another address that the engine can reach.
+- `ANTHROPIC_BASE_URL` in the environment of `loom serve` is where the proxy sends the calls. The default is the Anthropic API.
+- The `research` step searches with Brave Search. Its key is `BRAVE_API_KEY` in the environment of `loom serve`.
+- `LOOM_DAGGER` names the `dagger` binary that Loom calls. The default is `dagger` on the PATH.
+
+## Tests
+
+`sh scripts/test.sh` runs the unit tests and the integration tests in one go. It needs a running Dagger engine and calls no model. `sh scripts/check.sh` runs the static checks: the OpenSpec pin, the OpenSpec config, the generated skills, `go vet ./...` and `loom check` over every folder under `workflows/`. It runs no test. The levels, one by one:
+
+| Level | Command | Needs |
+|---|---|---|
+| Unit | `go test ./...` | Go |
+| Unit, Python | `python3 -m unittest discover -s modules/tools/tests`, the same for `workflows/deep-research/modules/scope/tests`, `workflows/deep-research/modules/research/tests`, `workflows/deep-research/modules/write/tests`, `modules/plannotator/tests`, `workflows/cve/modules/rate/tests`, `workflows/tender/modules/sort/tests`, `modules/role/tests`, `modules/snapshot/tests` and `workflows/recall/modules/distill/tests` | Python 3 |
+| Integration | `go test -tags integration ./...` | A local Dagger engine |
+| End to end | `sh test/restart.sh` and `sh test/stop.sh` | Dagger and Docker |
+
+`workflows/stub/` holds the research workflow with canned steps, in three step modules (`scope`, `research` and `write`). It calls no model, and the tests run on it. The helper modules of the tests are in `test/modules/`: `stub-page`, `read-snapshot` and `probe`.
+
+## Dagger
+
+The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. Both shared modules under `modules/` and workflow step modules under `workflows/<name>/modules/<step>/` are scopes in `dagger.toml`. After a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, in `workflows/cve/modules/rate`, in `workflows/tender/modules/sort` or in `workflows/recall/modules/distill`. Each of the four binds its own functions as tools, and a module's client for itself is one generation behind.

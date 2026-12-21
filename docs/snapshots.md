@@ -1,6 +1,6 @@
 # Snapshots
 
-Status: reference, 2026-11-29. It describes what the change `add-snapshots` built. ADR 0008 holds the decision that a workflow reads a snapshot and never the feedback table. The other decisions are on this page, in "What was decided, and what was rejected". The exact behaviour is in `openspec/specs/snapshots/spec.md`. The command examples and the full list of fields are in "Snapshots" in `README.md`.
+Status: reference, 2026-11-29. It describes what the change `add-snapshots` built. ADR 0008 holds the decision that a workflow reads a snapshot and never the feedback table. The other decisions are on this page, in "What was decided, and what was rejected". The exact behaviour is in `openspec/specs/snapshots/spec.md`. The command examples and the full list of fields are in "Snapshots" in `docs/reference.md`.
 
 This page says what a snapshot is, why Loom has it and how it works, from the start of a run to the launch of a step.
 
@@ -156,7 +156,7 @@ Review these decisions when a run has to learn from more than one workflow, an a
 
 ## Where to read more
 
-- `README.md`, "Snapshots" and "The prompt of a run": the commands, every field of the frozen file and every rule of the folder.
+- `docs/reference.md`, "Snapshots" and "The prompt of a run": the commands, every field of the frozen file and every rule of the folder.
 - `openspec/specs/snapshots/spec.md` and `openspec/specs/start-prompt/spec.md`: the requirements and their scenarios.
 - `docs/adr/0008-feedback-is-one-append-only-store-of-records.md`: why a workflow never reads the feedback table.
 - `GLOSSARY.md`: the words Snapshot, Revision, Project artifact, Slot and Lesson.
