@@ -94,7 +94,11 @@ func TestTheViewerServesARunWithItsCall(t *testing.T) {
 	// Scenario: A delivered run is shown whole
 	// Fails when: GET /api/runs/{id} does not answer the view document of the run, or leaves out its step, its launch, its model call, or the thinking or the text of that call
 	store, id := deliveredWithACall(t)
-	srv := httptest.NewServer(view.Server{Store: store, Workflows: t.TempDir()}.Handler())
+	// The guard serves only the Host it listens on: the server learns the
+	// address of the test listener before it starts.
+	srv := httptest.NewUnstartedServer(nil)
+	srv.Config.Handler = view.Server{Store: store, Workflows: t.TempDir(), Addr: srv.Listener.Addr().String()}.Handler()
+	srv.Start()
 	t.Cleanup(srv.Close)
 
 	resp, err := http.Get(srv.URL + "/api/runs/" + id)

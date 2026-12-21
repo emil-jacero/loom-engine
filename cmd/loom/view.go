@@ -33,7 +33,7 @@ func serveView(ctx context.Context, store *kernel.SQLite, args []string, out io.
 		return fmt.Errorf("view: cannot listen on %s: %w", viewAddr, err)
 	}
 	srv := &http.Server{
-		Handler:           view.Server{Store: store, Workflows: env("LOOM_WORKFLOWS", "workflows")}.Handler(),
+		Handler:           view.Server{Store: store, Workflows: env("LOOM_WORKFLOWS", "workflows"), Addr: viewAddr}.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	served := make(chan error, 1)

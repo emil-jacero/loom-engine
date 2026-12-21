@@ -18,6 +18,15 @@ var pageFiles embed.FS
 type Server struct {
 	Store     *kernel.SQLite
 	Workflows string // the folder of LOOM_WORKFLOWS
+	// Addr is the address the viewer listens on, as host:port. On a
+	// loopback address the guard refuses a request whose Host is not Addr,
+	// or whose Origin is not the page's own, with 403. Not implemented yet
+	// (S2 stub).
+	Addr string
+	// Token, when it is not empty, is the token that every request carries
+	// in ?token= or in the cookie loom_view; a request with neither gets
+	// 401. Not implemented yet (S2 stub).
+	Token string
 }
 
 // RunRow is one run of the run list.
