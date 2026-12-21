@@ -6,8 +6,11 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -17,17 +20,28 @@ import (
 )
 
 const artifactUsage = `usage:
+  loom artifact add <name> <file> -m "<why>" [--fact <name>=<value>]... [--media-type <type>]
+  loom artifact facts <name|address>[@<revision>]
   loom artifact edit <name> -m "<why>"
-  loom artifact show <name>[@<revision>]
-  loom artifact list [<name>]`
+  loom artifact show <name|address>[@<revision>]
+  loom artifact list [<name|address>]
+  loom artifact list --run <run>`
 
-// artifact runs the commands on the revisions of an artifact. edit takes a
-// project artifact only. show and list <name> take a project artifact or a
-// run's own artifact, <run>/<name>. list with no name prints the project
-// artifacts.
+// artifact runs the commands on the revisions of an artifact. add and edit
+// take a project artifact only. facts prints the facts of the newest
+// revision of a project artifact, or of the revision after the @. show,
+// facts and list take a name or an address, loom:<name>, and show and list
+// take a project artifact or a run's own artifact, <run>/<name>. list with no name prints the project
+// artifacts. list --run <run> prints what the run took in and what it wrote.
 func artifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) error {
 	if len(args) >= 1 && args[0] == "edit" {
 		return editArtifact(store, artifacts, args[1:], out)
+	}
+	if len(args) >= 1 && args[0] == "add" {
+		return addArtifact(store, artifacts, args[1:], out)
+	}
+	if len(args) >= 1 && args[0] == "list" && slices.Contains(args[1:], "--run") {
+		return listRunArtifacts(store, args[1:], out)
 	}
 	if len(args) == 1 && args[0] == "list" {
 		return listProjectArtifacts(store, out)
@@ -38,6 +52,8 @@ func artifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, o
 	switch args[0] {
 	case "show":
 		return showRevision(store, artifacts, args[1], out)
+	case "facts":
+		return showFacts(store, args[1], out)
 	case "list":
 		return listRevisions(store, args[1], out)
 	default:
@@ -45,28 +61,64 @@ func artifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, o
 	}
 }
 
+// showFacts runs loom artifact facts. It prints the address, the revision
+// and then each fact of the revision, sorted by name, so the facts of the
+// kernel, which start with loom., come first. The revision is the one after
+// the last @, or the newest one.
+func showFacts(store *kernel.SQLite, arg string, out io.Writer) error {
+	name, rev, err := pickRevision(store, arg)
+	if err != nil {
+		return err
+	}
+	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
+	fmt.Fprintf(w, "address\t%s\n", kernel.Address(name))
+	fmt.Fprintf(w, "revision\t%d\n", rev.Number)
+	all := rev.AllFacts()
+	for _, fact := range slices.Sorted(maps.Keys(all)) {
+		fmt.Fprintf(w, "%s\t%s\n", fact, all[fact])
+	}
+	return w.Flush()
+}
+
+// pickRevision reads <name>[@<number>] or an address, through
+// kernel.ParseArtifactRef: the revision after the last @, or the newest
+// one. An @ that is not followed by digits only is part of the name. It
+// fails for a refused address, for an artifact with no revision and for a
+// number that is no revision.
+func pickRevision(store *kernel.SQLite, arg string) (string, kernel.Revision, error) {
+	name, number, err := kernel.ParseArtifactRef(arg)
+	var zero *kernel.RevisionZeroError
+	if errors.As(err, &zero) {
+		// There is no revision 0: say what the newest is, as before.
+		revs, rerr := revisionsOf(store, zero.Name)
+		if rerr != nil {
+			return "", kernel.Revision{}, rerr
+		}
+		return "", kernel.Revision{}, fmt.Errorf("artifact %s: no revision 0 (the newest is %d)", zero.Name, len(revs))
+	}
+	if err != nil {
+		return "", kernel.Revision{}, err
+	}
+	revs, err := revisionsOf(store, name)
+	if err != nil {
+		return "", kernel.Revision{}, err
+	}
+	if number > len(revs) {
+		return "", kernel.Revision{}, fmt.Errorf("artifact %s: no revision %d (the newest is %d)", name, number, len(revs))
+	}
+	if number > 0 {
+		return name, revs[number-1], nil
+	}
+	return name, revs[len(revs)-1], nil
+}
+
 // showRevision prints the content of one revision and nothing else: the
 // revision after the last @, or the newest one. An @ that is not followed by
 // digits only is part of the name.
 func showRevision(store *kernel.SQLite, artifacts kernel.Artifacts, arg string, out io.Writer) error {
-	name, number := arg, -1
-	if i := strings.LastIndex(arg, "@"); i >= 0 && isDigits(arg[i+1:]) {
-		n, err := strconv.Atoi(arg[i+1:])
-		if err != nil {
-			return fmt.Errorf("artifact %s: no revision %s", arg[:i], arg[i+1:])
-		}
-		name, number = arg[:i], n
-	}
-	revs, err := revisionsOf(store, name)
+	name, rev, err := pickRevision(store, arg)
 	if err != nil {
 		return err
-	}
-	rev := revs[len(revs)-1]
-	if number >= 0 {
-		if number < 1 || number > len(revs) {
-			return fmt.Errorf("artifact %s: no revision %d (the newest is %d)", name, number, len(revs))
-		}
-		rev = revs[number-1]
 	}
 	content, err := os.ReadFile(artifacts.Path(rev.Digest))
 	if err != nil {
@@ -76,8 +128,23 @@ func showRevision(store *kernel.SQLite, artifacts kernel.Artifacts, arg string, 
 	return err
 }
 
-// listRevisions prints each revision of an artifact, oldest first.
-func listRevisions(store *kernel.SQLite, name string, out io.Writer) error {
+// listRevisions prints each revision of an artifact, oldest first. The
+// argument is a name, taken as it is, or an address, read through
+// kernel.ParseArtifactRef. An address takes no revision: list prints them all.
+func listRevisions(store *kernel.SQLite, arg string, out io.Writer) error {
+	name := arg
+	if strings.HasPrefix(arg, "loom:") {
+		var number int
+		var err error
+		name, number, err = kernel.ParseArtifactRef(arg)
+		var zero *kernel.RevisionZeroError
+		if number != 0 || errors.As(err, &zero) {
+			return fmt.Errorf("artifact list %s: list takes no revision, it prints them all", arg)
+		}
+		if err != nil {
+			return err
+		}
+	}
 	revs, err := revisionsOf(store, name)
 	if err != nil {
 		return err
@@ -116,7 +183,8 @@ const editMediaType = "text/plain; charset=utf-8"
 // editArtifact runs loom artifact edit <name> -m <why>. It writes the newest
 // revision that counts of a project artifact to a temporary file, or an
 // empty file for a name with no revision that counts, starts the editor that EDITOR names with the file
-// as the last argument, and waits. Saved content that is not empty and that
+// as the last argument, and waits. A newest revision that is not text in
+// UTF-8 is refused before the editor starts. Saved content that is not empty and that
 // differs is the next revision, made by a person, with the why. The why, the
 // name and EDITOR are checked before the editor starts.
 func editArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) error {
@@ -134,7 +202,7 @@ func editArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []strin
 	if strings.TrimSpace(*why) == "" {
 		return fmt.Errorf("artifact edit %s: give the why of the edit with -m \"<why>\"", name)
 	}
-	if err := checkEditName(store, name); err != nil {
+	if err := checkEditName(store, "edit", name); err != nil {
 		return err
 	}
 	editor := os.Getenv("EDITOR")
@@ -150,6 +218,9 @@ func editArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []strin
 	if found {
 		if before, err = os.ReadFile(artifacts.Path(newest.Digest)); err != nil {
 			return fmt.Errorf("artifact %s@%d: %w", name, newest.Number, err)
+		}
+		if !utf8.Valid(before) {
+			return fmt.Errorf("artifact edit %s: revision %d is not text in UTF-8, so the editor is not started and no revision is added", name, newest.Number)
 		}
 	}
 	path, err := writeEditFile(name, before)
@@ -184,7 +255,7 @@ func editArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []strin
 		keep = true
 		return fmt.Errorf("artifact edit %s: %w; the saved file is kept at %s", name, err, path)
 	}
-	rev, err := store.AddPersonRevision(name, digest, editMediaType, *why)
+	rev, err := store.AddPersonRevision(name, digest, editMediaType, *why, nil)
 	if err != nil {
 		keep = true
 		return fmt.Errorf("artifact edit %s: %w; the saved file is kept at %s", name, err, path)
@@ -193,15 +264,15 @@ func editArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []strin
 	return nil
 }
 
-// checkEditName refuses a name that is not the name of a project artifact.
+// checkEditName, with the word of the command, refuses a name that is not the name of a project artifact.
 // A run's own artifact, <run>/<name>, gets its own message: only its run
 // writes it.
-func checkEditName(store *kernel.SQLite, name string) error {
+func checkEditName(store *kernel.SQLite, command, name string) error {
 	if runID, _, ok := strings.Cut(name, "/"); ok {
 		if _, found, err := store.Get(runID); err != nil {
 			return err
 		} else if found {
-			return fmt.Errorf("artifact edit %s: this is an artifact of the run %s, and a run writes its own artifacts; edit takes a project artifact", name, runID)
+			return fmt.Errorf("artifact %s %s: this is an artifact of the run %s, and a run writes its own artifacts; %s takes a project artifact", command, name, runID, command)
 		}
 	}
 	return kernel.CheckProjectArtifactName(name)
@@ -253,4 +324,206 @@ func listProjectArtifacts(store *kernel.SQLite, out io.Writer) error {
 		fmt.Fprintf(w, "%s\t%d\t%s\n", v.Artifact, v.Number, v.Time)
 	}
 	return w.Flush()
+}
+
+// listRunArtifacts runs loom artifact list --run <run>. It prints a header
+// line, then one line for each revision that the run took in when it started,
+// then one line for each revision that a step of the run wrote, in the order
+// of the writes. A line holds the address, the number, in or out, the step or
+// a hyphen, and the media type. A run that took in nothing and wrote nothing
+// gets the line no artifact. A name beside --run is refused.
+func listRunArtifacts(store *kernel.SQLite, args []string, out io.Writer) error {
+	var runID string
+	var names []string
+	for i := 0; i < len(args); i++ {
+		if args[i] != "--run" {
+			names = append(names, args[i])
+			continue
+		}
+		if i+1 >= len(args) {
+			return fmt.Errorf("artifact list: --run needs a run\n%s", artifactUsage)
+		}
+		i++
+		runID = args[i]
+	}
+	if len(names) > 0 {
+		return fmt.Errorf("artifact list: --run takes no name, but %q is given\n%s", names[0], artifactUsage)
+	}
+	r, ok, err := store.Get(runID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("run %s: not found", runID)
+	}
+	entries, err := store.Journal(r.ID)
+	if err != nil {
+		return err
+	}
+	bound, err := kernel.ReadBoundMemory(entries)
+	if err != nil {
+		return err
+	}
+	type line struct {
+		address, number, way, step, mediaType string
+	}
+	var lines []line
+	// What the run took in: each memory that was bound to a revision when the
+	// run started, once for each revision. A memory bound to a name with no
+	// revision took in nothing.
+	seen := map[string]bool{}
+	for _, name := range slices.Sorted(maps.Keys(bound)) {
+		m := bound[name]
+		if m.Empty() {
+			continue
+		}
+		key := fmt.Sprintf("%s@%d", m.Artifact, m.Revision)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		revs, err := store.Revisions(m.Artifact)
+		if err != nil {
+			return err
+		}
+		if m.Revision < 1 || m.Revision > len(revs) {
+			return fmt.Errorf("run %s: the memory %s took in %s, which has no revision %d", r.ID, name, m.Artifact, m.Revision)
+		}
+		lines = append(lines, line{kernel.Address(m.Artifact), strconv.Itoa(m.Revision), "in", "-", revs[m.Revision-1].MediaType})
+	}
+	wrote, err := store.RunRevisions(r.ID)
+	if err != nil {
+		return err
+	}
+	for _, v := range wrote {
+		lines = append(lines, line{kernel.Address(v.Artifact), strconv.Itoa(v.Number), "out", v.Step, v.MediaType})
+	}
+	if len(lines) == 0 {
+		_, err := fmt.Fprintln(out, "no artifact")
+		return err
+	}
+	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(w, "ARTIFACT\tREVISION\tWAY\tSTEP\tMEDIA TYPE")
+	for _, l := range lines {
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", l.address, l.number, l.way, l.step, l.mediaType)
+	}
+	return w.Flush()
+}
+
+// defaultMediaType is the media type of a file with an ending that the list
+// of endingMediaTypes does not hold.
+const defaultMediaType = "application/octet-stream"
+
+// endingMediaTypes maps the ending of a file name, in lowercase letters and
+// with no dot, to its media type. The list is the same on every machine.
+var endingMediaTypes = map[string]string{
+	"md":   "text/markdown",
+	"txt":  "text/plain; charset=utf-8",
+	"json": "application/json",
+	"html": "text/html",
+	"csv":  "text/csv",
+	"yaml": "application/yaml",
+	"yml":  "application/yaml",
+	"pdf":  "application/pdf",
+	"png":  "image/png",
+	"jpg":  "image/jpeg",
+	"jpeg": "image/jpeg",
+}
+
+// mediaTypeOfFile returns the media type that the ending of the file name
+// gives.
+func mediaTypeOfFile(path string) string {
+	ending := strings.ToLower(strings.TrimPrefix(filepath.Ext(path), "."))
+	if mediaType, ok := endingMediaTypes[ending]; ok {
+		return mediaType
+	}
+	return defaultMediaType
+}
+
+// factFlags collects each --fact <name>=<value>.
+type factFlags map[string]string
+
+func (f factFlags) String() string { return "" }
+
+func (f factFlags) Set(text string) error {
+	name, value, ok := strings.Cut(text, "=")
+	if !ok {
+		return fmt.Errorf("the fact %q is written as <name>=<value>, with an equals sign", text)
+	}
+	if _, given := f[name]; given {
+		return fmt.Errorf("the fact %q is given twice", name)
+	}
+	f[name] = value
+	return nil
+}
+
+// addArtifact runs loom artifact add <name> <file> -m <why>. It adds the
+// bytes of the file as the next revision of the project artifact, made by a
+// person, with the facts of --fact and the media type of --media-type, or
+// of the ending of the file name. It prints the address and the number of
+// the revision. When the content, the media type and the facts equal those
+// of the newest revision, it adds nothing and says so. Every refusal comes
+// before the first write.
+func addArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("artifact add", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	why := fs.String("m", "", "")
+	mediaType := fs.String("media-type", "", "")
+	facts := factFlags{}
+	fs.Var(facts, "fact", "")
+	pos, err := parseInterspersed(fs, args)
+	if err != nil {
+		return fmt.Errorf("artifact add: %w\n%s", err, artifactUsage)
+	}
+	if len(pos) != 2 {
+		return fmt.Errorf("artifact add: wrong number of arguments\n%s", artifactUsage)
+	}
+	name, path := pos[0], pos[1]
+	if strings.TrimSpace(*why) == "" {
+		return fmt.Errorf("artifact add %s: give the why of the add with -m \"<why>\"", name)
+	}
+	if err := checkEditName(store, "add", name); err != nil {
+		return err
+	}
+	if err := kernel.CheckFacts(facts); err != nil {
+		return fmt.Errorf("artifact add %s: %w", name, err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("artifact add %s: %w", name, err)
+	}
+	if info.IsDir() {
+		return fmt.Errorf("artifact add %s: %s is a folder, and add takes a file", name, path)
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("artifact add %s: %w", name, err)
+	}
+	if len(content) == 0 {
+		return fmt.Errorf("artifact add %s: the file %s is empty", name, path)
+	}
+	if *mediaType == "" {
+		*mediaType = mediaTypeOfFile(path)
+	}
+	revs, err := store.Revisions(name)
+	if err != nil {
+		return fmt.Errorf("artifact add %s: %w", name, err)
+	}
+	digest, err := artifacts.Put(content)
+	if err != nil {
+		return fmt.Errorf("artifact add %s: %w", name, err)
+	}
+	if n := len(revs); n > 0 {
+		newest := revs[n-1]
+		if newest.Digest == digest && newest.MediaType == *mediaType && maps.Equal(newest.Facts, map[string]string(facts)) {
+			_, err := fmt.Fprintf(out, "artifact %s: nothing changed, so no revision is added\n", name)
+			return err
+		}
+	}
+	rev, err := store.AddPersonRevision(name, digest, *mediaType, *why, facts)
+	if err != nil {
+		return fmt.Errorf("artifact add %s: %w", name, err)
+	}
+	fmt.Fprintf(out, "%s@%d\n", kernel.Address(rev.Artifact), rev.Number)
+	return nil
 }

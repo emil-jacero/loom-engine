@@ -74,7 +74,7 @@ The name of a fact that a step or a person sets SHALL hold lowercase letters, di
 
 ### Requirement: An add sets a media type
 
-`--media-type <type>` of `loom artifact add` SHALL set the media type of the revision. Without it, the media type SHALL come from the ending of the file name, by a list that is the same on every machine: `md`, `txt`, `json`, `html`, `csv`, `yaml`, `yml`, `pdf`, `png`, `jpg` and `jpeg`. Any other ending SHALL give `application/octet-stream`.
+`--media-type <type>` of `loom artifact add` SHALL set the media type of the revision. Without it, the media type SHALL come from the ending of the file name, by a list that is the same on every machine: `md`, `txt`, `json`, `html`, `csv`, `yaml`, `yml`, `pdf`, `png`, `jpg` and `jpeg`. The ending SHALL be read with no regard to the case of its letters, so `MD` gives what `md` gives. Any other ending SHALL give `application/octet-stream`.
 
 #### Scenario: The media type comes from the ending
 - **WHEN** a person adds the file `advisory.json` with no `--media-type`
@@ -91,6 +91,10 @@ The name of a fact that a step or a person sets SHALL hold lowercase letters, di
 #### Scenario: Each known ending has its media type
 - **WHEN** a person adds files with the endings `md`, `txt`, `json`, `html`, `csv`, `yaml`, `yml`, `pdf`, `png`, `jpg` and `jpeg`, each with no `--media-type`
 - **THEN** their media types are `text/markdown`, `text/plain; charset=utf-8`, `application/json`, `text/html`, `text/csv`, `application/yaml`, `application/yaml`, `application/pdf`, `image/png`, `image/jpeg` and `image/jpeg`
+
+#### Scenario: An ending in capital letters has the same media type
+- **WHEN** a person adds the file `NOTES.MD` with no `--media-type`
+- **THEN** the fact `loom.media_type` of the revision is `text/markdown`
 
 ### Requirement: An add that cannot be made adds no revision
 

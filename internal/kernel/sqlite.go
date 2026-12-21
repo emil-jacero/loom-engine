@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -71,6 +72,18 @@ CREATE TABLE IF NOT EXISTS revisions (
 	time       TEXT NOT NULL,
 	UNIQUE (artifact, number)
 );
+CREATE TABLE IF NOT EXISTS facts (
+	artifact TEXT NOT NULL,
+	number   INTEGER NOT NULL,
+	name     TEXT NOT NULL,
+	value    TEXT NOT NULL,
+	PRIMARY KEY (artifact, number, name)
+);
+CREATE TABLE IF NOT EXISTS bodies (
+	digest TEXT PRIMARY KEY,
+	size   INTEGER NOT NULL,
+	data   BLOB NOT NULL
+);
 `
 
 const runColumns = `id, workflow, module, module_digest, topology, input, state, status, visits, launches`
@@ -96,7 +109,10 @@ var _ Store = (*SQLite)(nil)
 // store that was made before the feedback table had the column failed gets
 // it, empty for every record that is there. A store that was made before
 // the table of revisions gets it, empty: an artifact of a run that ended
-// before then has no revision.
+// before then has no revision. A store that was made before the table of
+// bodies gets it, empty: a run that ended before then has no model call
+// entries. A store that was made before the table of facts gets it, empty:
+// a revision that was written before then has only the facts of the kernel.
 func OpenSQLite(path string) (*SQLite, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -520,7 +536,7 @@ func (s *SQLite) Finish(r Run, rec Record, state string, status Status, visits m
 }
 
 // addRevisions adds one revision for each artifact of a step, in the
-// transaction of the step's end record: of the run's own artifact
+// transaction of the step's end record, with the facts that the step set: of the run's own artifact
 // <run>/<name>, or, for an artifact that names a memory in its field memory,
 // of the project artifact that the run bound to that memory (assumption A16
 // of add-project-artifacts). It returns the refs with their revision
@@ -547,6 +563,12 @@ func addRevisions(tx *sql.Tx, now string, r Run, arts []ArtifactRef) ([]Artifact
 			name, a.Revision, a.Digest, a.MediaType, MakerRun, r.ID, r.State, a.Why, now)
 		if err != nil {
 			return nil, err
+		}
+		for _, fname := range slices.Sorted(maps.Keys(a.Facts)) {
+			if _, err := tx.Exec(`INSERT INTO facts (artifact, number, name, value) VALUES (?, ?, ?, ?)`,
+				name, a.Revision, fname, a.Facts[fname]); err != nil {
+				return nil, err
+			}
 		}
 		refs = append(refs, a)
 	}
@@ -579,13 +601,50 @@ func revisions(q interface {
 		}
 		revs = append(revs, v)
 	}
-	return revs, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	for i := range revs {
+		facts, err := factsOf(q, revs[i].Artifact, revs[i].Number)
+		if err != nil {
+			return nil, err
+		}
+		revs[i].Facts = facts
+	}
+	return revs, nil
+}
+
+// factsOf reads the facts that a step or a person set on one revision. A
+// revision with none gets nil.
+func factsOf(q interface {
+	Query(query string, args ...any) (*sql.Rows, error)
+}, artifact string, number int) (map[string]string, error) {
+	rows, err := q.Query(`SELECT name, value FROM facts WHERE artifact = ? AND number = ?`, artifact, number)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var facts map[string]string
+	for rows.Next() {
+		var name, value string
+		if err := rows.Scan(&name, &value); err != nil {
+			return nil, err
+		}
+		if facts == nil {
+			facts = map[string]string{}
+		}
+		facts[name] = value
+	}
+	return facts, rows.Err()
 }
 
 // AddPersonRevision adds the next revision of a project artifact, made by a
 // person, with the digest of content already stored. It returns the
-// revision. A name with no revision gets revision 1.
-func (s *SQLite) AddPersonRevision(artifact, digest, mediaType, why string) (Revision, error) {
+// revision. A name with no revision gets revision 1. The facts are the ones
+// that the person set, and they are written with the revision in one
+// transaction.
+func (s *SQLite) AddPersonRevision(artifact, digest, mediaType, why string, facts map[string]string) (Revision, error) {
 	v := Revision{Artifact: artifact, Digest: digest, MediaType: mediaType, Maker: MakerPerson, Why: why}
 	err := s.tx(func(tx *sql.Tx, now string) error {
 		var last int
@@ -596,12 +655,58 @@ func (s *SQLite) AddPersonRevision(artifact, digest, mediaType, why string) (Rev
 		_, err := tx.Exec(`INSERT INTO revisions (artifact, number, digest, media_type, maker, run, step, why, time)
 			VALUES (?, ?, ?, ?, ?, '', '', ?, ?)`,
 			artifact, v.Number, digest, mediaType, MakerPerson, why, now)
-		return err
+		if err != nil {
+			return err
+		}
+		for name, value := range facts {
+			if _, err := tx.Exec(`INSERT INTO facts (artifact, number, name, value) VALUES (?, ?, ?, ?)`,
+				artifact, v.Number, name, value); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return Revision{}, err
 	}
+	if len(facts) > 0 {
+		v.Facts = maps.Clone(facts)
+	}
 	return v, nil
+}
+
+// RunRevisions returns each revision that a step of the run wrote, in the
+// order of the writes, with its facts. It holds the run's own artifacts and
+// the revisions of project artifacts that the run wrote, and no revision that
+// a person or another run wrote. A run that wrote nothing gets none.
+func (s *SQLite) RunRevisions(runID string) ([]Revision, error) {
+	rows, err := s.db.Query(`SELECT artifact, number, digest, media_type, maker, run, step, why, time
+		FROM revisions WHERE run = ? ORDER BY seq`, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var revs []Revision
+	for rows.Next() {
+		var v Revision
+		err := rows.Scan(&v.Artifact, &v.Number, &v.Digest, &v.MediaType, &v.Maker, &v.Run, &v.Step, &v.Why, &v.Time)
+		if err != nil {
+			return nil, err
+		}
+		revs = append(revs, v)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	for i := range revs {
+		facts, err := factsOf(s.db, revs[i].Artifact, revs[i].Number)
+		if err != nil {
+			return nil, err
+		}
+		revs[i].Facts = facts
+	}
+	return revs, nil
 }
 
 // ProjectArtifacts returns the newest revision of each project artifact, by

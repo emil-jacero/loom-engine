@@ -1,0 +1,89 @@
+/* The colours and fonts of the Loom design: spruce green for the engine,
+   lake blue as the accent, cloudberry amber for what waits on a person. */
+:root {
+  color-scheme: light;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --ground: #f4eee3; --surface: #fffcf5; --sunk: #f8f3e9;
+  --ink: #2a231b; --ink-2: #51463a; --muted: #6f6355; --line: #ddd0bc;
+  --en: #2f5b45; --en-tint: #e5ece1;
+  --ip: #22667a; --ip-tint: #e2edef; --ip-ink: #1b5262;
+  --loop: #8a5205; --loop-tint: #fcefd3;
+  --note: #5d4a78; --note-tint: #efe8f4;
+  --crit: #8e2a1c; --crit-tint: #f6ddd6;
+  --low: #51463a; --low-tint: #ece5d8;
+  --shadow: 0 1px 2px rgba(70, 45, 20, .07), 0 2px 8px rgba(70, 45, 20, .05);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --ground: #16120e; --surface: #221c16; --sunk: #1b1611;
+    --ink: #f0e7d9; --ink-2: #cfc1ad; --muted: #a89a87; --line: #463a2e;
+    --en: #8cc3a0; --en-tint: #16231b;
+    --ip: #80c3d3; --ip-tint: #12232a; --ip-ink: #9fd4e1;
+    --loop: #f2b75c; --loop-tint: #2c2010;
+    --note: #c9b3e6; --note-tint: #241c2e;
+    --crit: #f1a596; --crit-tint: #3a1a14;
+    --low: #cfc1ad; --low-tint: #2c251d;
+    --shadow: none;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--ground); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
+a { color: var(--ip-ink); }
+code, .mono { font-family: var(--font-mono); font-size: .9em; }
+:focus-visible { outline: 2px solid var(--ip); outline-offset: 2px; }
+.muted { color: var(--muted); }
+.meta { font-size: 12px; color: var(--muted); }
+
+.bar { position: sticky; top: 0; z-index: 8; display: flex; align-items: center; gap: 16px; min-height: 56px; padding: 8px 20px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; font-size: 17px; color: var(--ink); text-decoration: none; }
+.brand i { width: 26px; height: 26px; border-radius: 7px; background: var(--en); display: inline-grid; place-items: center; }
+.brand svg { width: 16px; height: 16px; fill: none; stroke: var(--surface); stroke-width: 2; stroke-linecap: round; }
+.crumb { color: var(--muted); }
+
+.layout { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 16px; padding: 16px 20px; align-items: start; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 16px 18px 18px; min-width: 0; }
+.panel > header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+.panel h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.panel header span { color: var(--muted); font-size: 13px; }
+
+.runlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.runlist a { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 7px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; }
+.runlist a:hover { background: var(--sunk); }
+.runlist a[aria-current] { background: var(--ip-tint); color: var(--ip-ink); }
+.runlist .id { font-family: var(--font-mono); font-weight: 600; }
+.runlist .meta { grid-column: 1 / -1; }
+
+/* A run status: the five names of the kernel. */
+.st { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.st.ready { background: var(--low-tint); color: var(--low); }
+.st.running { background: var(--ip-tint); color: var(--ip-ink); }
+.st.waiting { background: var(--loop-tint); color: var(--loop); }
+.st.delivered { background: var(--en-tint); color: var(--en); }
+.st.abandoned { background: var(--crit-tint); color: var(--crit); }
+
+.runhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.runhead h1 { margin: 0; font-size: 19px; font-weight: 600; font-family: var(--font-mono); }
+.runhead .q { flex: 1 1 100%; font-size: 14px; color: var(--ink-2); }
+
+.steps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
+.step > h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 15px; }
+.step .kind { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.launch { margin: 0 0 8px 14px; padding-left: 12px; border-left: 3px solid var(--line); }
+.launch.failed { border-left-color: var(--crit); }
+.launch > .meta b { color: var(--ink-2); }
+.calls { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.call { padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--sunk); }
+.call .head { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--ink-2); }
+.call .head .id { font-family: var(--font-mono); font-weight: 600; color: var(--ink); }
+.call details { margin-top: 8px; }
+.call summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--note); }
+.call .thinking { margin: 6px 0 0; padding: 8px 10px; border-radius: 7px; background: var(--note-tint); color: var(--note); white-space: pre-wrap; font-size: 13.5px; }
+.call .text { margin: 8px 0 0; white-space: pre-wrap; }
+.call .tool { margin: 8px 0 0; padding: 6px 10px; border-radius: 7px; background: var(--ip-tint); color: var(--ip-ink); font-family: var(--font-mono); font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.error { color: var(--crit); }

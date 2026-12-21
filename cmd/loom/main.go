@@ -1,6 +1,6 @@
 // Command loom checks workflow folders, starts runs, shows them, answers their
 // gates on the command line or on a page, reads the revisions of artifacts,
-// and runs the kernel loop.
+// runs the kernel loop, and serves the viewer of the runs.
 package main
 
 import (
@@ -62,6 +62,12 @@ const usage = `usage:
   loom feedback import <run> <file>    store a file of records, all or none
   loom feedback fields <run>           list the fields the workflow declares
 ` + feedbackFlagsUsage + `
+  loom artifact add <name> <file> -m "<why>" [--fact <name>=<value>]...
+                                       add a file as the next revision
+                                       of a project artifact, and print its
+                                       address and number
+  loom artifact facts <name>           print the address, the revision
+                                       and the facts of the newest revision
   loom artifact edit <name> -m "<why>"  open the newest revision that
                                        counts of a project artifact in
                                        EDITOR, and save
@@ -70,8 +76,15 @@ const usage = `usage:
                                        the newest by default
   loom artifact list [<name>]          list the revisions of an artifact,
                                        or with no name the project artifacts.
-                                       A run's own artifact is <run>/<name>
+                                       A run's own artifact is <run>/<name>.
+                                       Show, list and facts take an address,
+                                       loom:<name>, where they take a name
+  loom artifact list --run <run>       list what a run took in when it
+                                       started and each revision it wrote
   loom serve [--drain] [--poll 1s] [--timeout 30m]
+  loom view                            serve the viewer of the runs of
+                                       LOOM_HOME on http://127.0.0.1:7420/,
+                                       until it is stopped
 
 environment:
   LOOM_HOME       where loom.db and artifacts/ are (default .loom)
@@ -126,6 +139,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return review(ctx, store, runner, rest, out)
 	case "serve":
 		return serve(ctx, store, runner, artifacts, rest)
+	case "view":
+		return serveView(ctx, store, rest, out)
 	case "feedback":
 		return feedback(store, rest, out)
 	case "artifact":
@@ -257,7 +272,8 @@ func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args
 		}
 	}
 	module, digest, topology, pinned := wf.Dir, wf.Digest, wf.Topology, wf.Modules
-	bound, err := bindMemory(store, topology, memory)
+	artifacts := kernel.Artifacts{Dir: filepath.Join(env("LOOM_HOME", ".loom"), "artifacts")}
+	bound, err := bindMemory(store, artifacts, topology, memory)
 	if err != nil {
 		return err
 	}
@@ -295,8 +311,10 @@ func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args
 // that counts. A memory with write takes a name with no revision that
 // counts, and then holds no revision. A memory named twice is refused.
 // An @ that is not followed by digits only is part of the name, which the
-// name rule then refuses.
-func bindMemory(store *kernel.SQLite, t kernel.Topology, values []string) (map[string]kernel.BoundMemory, error) {
+// name rule then refuses. A bound revision must be text in UTF-8, whatever
+// its media type or file name says, because a step can read only text for
+// now: a revision that is not text is refused, and no run is created.
+func bindMemory(store *kernel.SQLite, artifacts kernel.Artifacts, t kernel.Topology, values []string) (map[string]kernel.BoundMemory, error) {
 	if len(values) == 0 {
 		return nil, nil
 	}
@@ -320,6 +338,15 @@ func bindMemory(store *kernel.SQLite, t kernel.Topology, values []string) (map[s
 		m, err := store.BindMemory(t, memory, name, revision)
 		if err != nil {
 			return nil, err
+		}
+		if !m.Empty() {
+			content, err := os.ReadFile(artifacts.Path(m.Digest))
+			if err != nil {
+				return nil, fmt.Errorf("memory %s: the project artifact %s@%d: %w", memory, m.Artifact, m.Revision, err)
+			}
+			if !utf8.Valid(content) {
+				return nil, fmt.Errorf("start: memory %s: revision %d of the project artifact %s is not text in UTF-8, and a step can read only text for now; name a revision that is text with %s@<revision>", memory, m.Revision, m.Artifact, m.Artifact)
+			}
 		}
 		bound[memory] = m
 	}
@@ -505,8 +532,9 @@ func serve(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, arti
 		return err
 	}
 	// Every model call of a step goes through the proxy, which sets the
-	// step's tool list (ADR 0007).
-	proxy, err := kernel.StartModelProxy(os.Getenv("LOOM_PROXY_ADDR"), os.Getenv("ANTHROPIC_BASE_URL"))
+	// step's tool list (ADR 0007) and records the call in the store's
+	// journal (ADR 0021).
+	proxy, err := kernel.StartModelProxy(os.Getenv("LOOM_PROXY_ADDR"), os.Getenv("ANTHROPIC_BASE_URL"), store)
 	if err != nil {
 		return err
 	}

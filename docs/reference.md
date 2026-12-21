@@ -65,13 +65,28 @@ An artifact has a name that is unique in the project, and a list of revisions (A
 - A run's own artifact is named `<run>/<name>`, such as `<run>/plan.md`. Each artifact that a step returns adds the next revision of it, also when the content is the same. Inside its run, the short name still finds the newest delivery.
 - A project artifact is shared across runs. Its name holds lowercase letters, digits and hyphens, starts with a letter or a digit, and has at most 64 characters.
 - Each artifact in the envelope of a step has a field `why`, a text that says why this revision was written. An artifact with no `why`, or with an empty one, makes the envelope invalid, and the launch fails.
+- Each artifact in the envelope of a step may hold `facts`, an object that maps the name of each fact to its value as text. An artifact with no `facts` is valid. A fact that breaks the rules below, or a value that is no text, makes the envelope invalid, and the launch fails.
+
+A revision has facts: named values that are fixed when the revision is written. Nothing changes, adds or deletes a fact of a written revision.
+
+- The kernel sets `loom.digest`, `loom.maker`, `loom.media_type`, `loom.time` and `loom.why` on every revision. It also sets `loom.run` and `loom.step` on a revision that a step returned.
+- A step or a person may set more facts. A name holds lowercase letters, digits, dots, hyphens and underscores, starts with a letter and has at most 64 characters. It must not start with `loom.`, because those names belong to the kernel. A value is text of one line, not empty, with at most 1000 characters.
+- The stub workflow sets the fact `workflow` with the value `stub` on `report.md`.
+- A store that an earlier Loom made opens as it is. Its revisions keep their number, digest, maker, time and why, and show the facts of the kernel only.
+
+An artifact has one address: `loom:` and its name, such as `loom:team-lessons` or `loom:<run>/report.md` (ADR 0024). Each character of the name other than a letter, a digit, a hyphen, a dot, an underscore, a tilde and a slash is written in the percent form of a URI, so the artifact `my plan.md` of a run has the address `loom:<run>/my%20plan.md`. The address is the same for every revision. A number after `@` picks a revision, as in `loom:team-lessons@2`. `loom artifact show`, `loom artifact list` and `loom artifact facts` take an address where they take a name.
 
 A person reads and edits revisions with `loom artifact`:
 
 - `loom artifact show <name>[@<revision>]` prints the content of a revision, the newest by default. It takes a project artifact and a run's own artifact.
 - `loom artifact list <name>` lists the revisions of an artifact, oldest first, each with its number, maker, time, why and digest.
 - `loom artifact list` with no name lists the project artifacts, each with the number of its newest revision.
+- `loom artifact add <name> <file> -m "<why>" [--fact <name>=<value>]... [--media-type <type>]` adds the file as the next revision of a project artifact, made by `person`, and prints the address with the number, such as `loom:notes@1`. It takes any file, text or not, and stores a copy under its digest, so a later change of the file changes no revision. `--fact` sets a fact and may be given more than once. Without `--media-type`, the type comes from the ending of the file name: `md`, `txt`, `json`, `html`, `csv`, `yaml`, `yml`, `pdf`, `png`, `jpg` and `jpeg` have a type, and any other ending gives `application/octet-stream`. The command fails, and adds no revision, for a missing why, a name that is no project artifact, a missing, empty or folder path, and a fact that breaks a rule or is given twice. When the content, the media type and the facts equal those of the newest revision, it says that nothing changed.
+- `loom artifact facts <name|address>[@<revision>]` prints the address, the number of the revision, and each fact with its name and value, one on a line, sorted by name. With no revision it prints the newest.
+- `loom artifact list --run <run>` prints one line for each revision that the run took in when it started, and then one for each revision that a step of the run wrote. A line holds the address, the number, `in` or `out`, the step (a hyphen for `in`) and the media type. It takes no name beside `--run`.
 - `loom artifact edit <name> -m "<why>"` opens the newest revision that counts of a project artifact in `EDITOR`. A changed file that is not empty becomes the next revision, made by `person`, with the given why. A new name starts with an empty file. The command refuses a run's own artifact: a run writes its own artifacts.
+
+A person can add any file, but a run takes in only text in UTF-8 from a project artifact for now. A `loom start` that binds a revision that is not text fails, names the artifact and the revision, and creates no run. `loom artifact edit` refuses such a revision too.
 
 ## Memory
 

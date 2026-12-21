@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -23,12 +24,14 @@ import (
 // (ADR 0007). Dagger adds tools of its own to every model call and has no
 // option that leaves them out. The proxy takes them out of each request,
 // except the ones the step's topology names, and it does not pass on a reply
-// that calls one of the others.
+// that calls one of the others. It records each model call in the journal:
+// an entry before the call goes out, and one after its reply (ADR 0021).
 type ModelProxy struct {
 	upstream *url.URL
 	client   *http.Client
 	listener net.Listener
 	server   *http.Server
+	calls    CallJournal // nil records nothing
 
 	mu       sync.Mutex
 	launches map[string]*ProxyLaunch
@@ -39,10 +42,11 @@ type ModelProxy struct {
 type ProxyLaunch struct {
 	URL string // the value of ANTHROPIC_BASE_URL for the launch
 
-	proxy   *ModelProxy
-	token   string
-	keep    map[string]bool
-	refused string // the first tool the model called without leave
+	proxy     *ModelProxy
+	token     string
+	run, step string // where the launch's calls are recorded
+	keep      map[string]bool
+	refused   string // the first tool the model called without leave
 }
 
 const (
@@ -54,8 +58,8 @@ const (
 // StartModelProxy listens on an address that the Dagger engine can reach and
 // passes calls on to upstream. An empty listen address means the Docker
 // bridge, where a local engine runs. An empty upstream means the Anthropic
-// API.
-func StartModelProxy(listen, upstream string) (*ModelProxy, error) {
+// API. calls is where the proxy records each model call; nil records none.
+func StartModelProxy(listen, upstream string, calls CallJournal) (*ModelProxy, error) {
 	if upstream == "" {
 		upstream = defaultUpstream
 	}
@@ -78,6 +82,7 @@ func StartModelProxy(listen, upstream string) (*ModelProxy, error) {
 		upstream: up,
 		client:   &http.Client{}, // no time limit: a reply can stream for minutes
 		listener: ln,
+		calls:    calls,
 		launches: map[string]*ProxyLaunch{},
 	}
 	p.server = &http.Server{Handler: p, ReadHeaderTimeout: 30 * time.Second}
@@ -89,13 +94,14 @@ func StartModelProxy(listen, upstream string) (*ModelProxy, error) {
 func (p *ModelProxy) Close() error { return p.server.Close() }
 
 // Open gives a launch its own address. builtin names the tools of Dagger's
-// own that the launch's model may see and call.
-func (p *ModelProxy) Open(builtin []string) (*ProxyLaunch, error) {
+// own that the launch's model may see and call. run and step name the run
+// and the step whose journal records the launch's model calls.
+func (p *ModelProxy) Open(builtin []string, run, step string) (*ProxyLaunch, error) {
 	raw := make([]byte, 16)
 	if _, err := rand.Read(raw); err != nil {
 		return nil, err
 	}
-	l := &ProxyLaunch{proxy: p, token: hex.EncodeToString(raw), keep: map[string]bool{}}
+	l := &ProxyLaunch{proxy: p, token: hex.EncodeToString(raw), run: run, step: step, keep: map[string]bool{}}
 	for _, name := range builtin {
 		l.keep[name] = true
 	}
@@ -153,6 +159,14 @@ func (p *ModelProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadRequest, "invalid_request_error", "loom: the request is not a Messages API call: "+err.Error())
 		return
 	}
+	// The call is on record before it goes out, with the body as it goes
+	// out. A call that cannot be recorded does not go out.
+	call, err := p.recordStart(l, body)
+	if err != nil {
+		apiError(w, http.StatusInternalServerError, "api_error", "loom: the model call could not be recorded: "+err.Error())
+		return
+	}
+	started := time.Now()
 
 	out, err := http.NewRequestWithContext(r.Context(), http.MethodPost, p.upstream.JoinPath(path).String(), bytes.NewReader(body))
 	if err != nil {
@@ -190,6 +204,90 @@ func (p *ModelProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(resp.StatusCode)
 	w.Write(reply) //nolint:errcheck // the engine has gone away
+	if call != "" && resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		p.recordEnd(l, call, resp, reply, started)
+	}
+}
+
+// recordStart writes the start entry of a model call with its request body,
+// and returns the id of the call. With no journal it records nothing and
+// returns "".
+func (p *ModelProxy) recordStart(l *ProxyLaunch, body []byte) (string, error) {
+	if p.calls == nil {
+		return "", nil
+	}
+	var head struct {
+		Model  string `json:"model"`
+		Stream bool   `json:"stream"`
+	}
+	json.Unmarshal(body, &head) //nolint:errcheck // filterTools has read it
+	// A new id is drawn when the run already has a call of the drawn id.
+	const draws = 8
+	var err error
+	for range draws {
+		start := ModelCallStart{Run: l.run, Step: l.step, Call: newCallID(), Model: head.Model, Stream: head.Stream}
+		if err = p.calls.CallStart(start, body); err == nil {
+			return start.Call, nil
+		}
+		if !errors.Is(err, ErrCallTaken) {
+			return "", err
+		}
+	}
+	return "", err
+}
+
+// recordEnd writes the end entry of a model call whose JSON reply has been
+// passed on, with the reply body as the step got it.
+func (p *ModelProxy) recordEnd(l *ProxyLaunch, call string, resp *http.Response, reply []byte, started time.Time) {
+	end := readReply(reply)
+	end.Run, end.Step, end.Call = l.run, l.step, call
+	end.Status = CallOK
+	end.HTTPStatus = resp.StatusCode
+	end.RequestID = resp.Header.Get("request-id")
+	end.DurationMS = time.Since(started).Milliseconds()
+	if err := p.calls.CallEnd(end, reply); err != nil {
+		fmt.Fprintf(os.Stderr, "loom: model proxy: the end of model call %s of run %s could not be recorded: %v\n", call, l.run, err)
+	}
+}
+
+// newCallID returns a short random id such as c-3fa91c.
+func newCallID() string {
+	b := make([]byte, 3)
+	rand.Read(b) // never fails (crypto/rand)
+	return "c-" + hex.EncodeToString(b)
+}
+
+// readReply puts the content of a JSON reply into thinking, text and tool
+// calls, with its stop reason and usage.
+func readReply(reply []byte) ModelCallEnd {
+	var m struct {
+		Content []struct {
+			Type     string          `json:"type"`
+			Thinking string          `json:"thinking"`
+			Text     string          `json:"text"`
+			ID       string          `json:"id"`
+			Name     string          `json:"name"`
+			Input    json.RawMessage `json:"input"`
+		} `json:"content"`
+		StopReason string          `json:"stop_reason"`
+		Usage      json.RawMessage `json:"usage"`
+	}
+	var end ModelCallEnd
+	if json.Unmarshal(reply, &m) != nil {
+		return end
+	}
+	end.StopReason, end.Usage = m.StopReason, m.Usage
+	for _, b := range m.Content {
+		switch b.Type {
+		case "thinking":
+			end.Thinking = append(end.Thinking, Thinking{Text: b.Thinking})
+		case "text":
+			end.Text = append(end.Text, b.Text)
+		case "tool_use":
+			end.ToolCalls = append(end.ToolCalls, ToolCall{ID: b.ID, Name: b.Name, Input: b.Input})
+		}
+	}
+	return end
 }
 
 // stream passes a streamed reply on, one event at a time. An event that

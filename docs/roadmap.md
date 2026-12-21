@@ -120,7 +120,7 @@ Splits workflows out of monolithic Python modules into declarative workflow fold
 
 ## 4. Artifacts
 
-Status: open
+Status: started 2026-12-21
 
 **Shows:** Loom knows every thing that a run takes in or gives out: what it is, where it is kept and where it came from.
 
@@ -129,10 +129,10 @@ Status: open
 - Every such thing is an artifact, with facts about it: when it was added, by whom, and in which run.
 - Every artifact has revisions. A person or a run chooses which revision to use.
 - Each artifact has one address, the same for all its revisions.
-- Four places to keep things: a local file, a web address, a git commit and a container registry.
+- Three storage kinds and one kind of capture: a local file, a git commit and a container registry keep things, and a web address is the source of a capture, a copy of what was read.
 - Every step says what it takes in and what it gives out.
 
-**Done when:** Everything that a workflow takes in or gives out is an artifact, and every step says what it takes in and what it gives out. A person lists the artifacts of a run and starts a run on a chosen revision. One set of commands reads all four places.
+**Done when:** Everything that a workflow takes in or gives out is an artifact, and every step says what it takes in and what it gives out. A person lists the artifacts of a run and starts a run on a chosen revision. One set of commands reads all four kinds.
 
 ### Detail of milestone 4
 
@@ -141,20 +141,20 @@ Shows that Loom knows every thing that a run takes in or gives out: what it is, 
 Milestone 2 gave every artifact a name and a list of revisions (ADR 0011). Its content is a file in one local directory, and only what a step returns is an artifact. This milestone makes the artifact system general.
 
 - The artifact system stands in front of the places where things are kept. It keeps track of each thing and of the facts about it. A storage kind keeps the thing itself.
-- Every thing outside a workflow that a run names is an artifact, whether the run takes it in or gives it out. The system leaves no such thing out.
+- Every input and every output of a step is an artifact, whether the run takes it in or gives it out. The system leaves nothing out of what a step hands over: its data and its files. A secret, the config of a step, the outcome, the error and the counts are no artifacts.
 - Each artifact records facts about itself: when it was added, who or what added it, in which run or session, and more. The set of facts is open, so a storage kind or a workflow adds its own.
 - Every artifact has revisions. Loom tracks each revision, and a person or a run chooses which revision to use.
-- Each artifact has one URL. The URL differs from artifact to artifact, and it is the same for every revision of one artifact.
+- Each artifact has one address, the scheme `loom` and its name, such as `loom:team-lessons` (ADR 0024). It is the same for every revision of one artifact.
 - The storage kinds of this milestone:
-  - **Local file:** anything that a local filesystem holds. It is built first.
-  - **URL:** a thing at an outside address.
-  - **Git commit.**
-  - **OCI:** any OCI artifact, such as a container image, a CUE module, an OPM module or an ORAS artifact.
+  - **Local file:** anything that a local filesystem holds. A person adds a file, and Loom keeps a copy of it in its own store. It is built first.
+  - **URL:** no storage kind of its own. A web address is the source of a capture: Loom copies what it read, and the revision records where it came from and when.
+  - **Git commit:** a pointer. Loom keeps the repository and the commit, not a copy.
+  - **OCI:** a pointer. It names any OCI artifact, such as a container image, a CUE module, an OPM module or an ORAS artifact.
 - Two storage kinds come later. **S3**, general blob storage, comes with the platform in part two. **Web server**, which launches and hosts a working item such as the git commit of a frontend or a pull request, comes much later.
-- **To settle in the first change:** what a revision holds when the thing lives outside Loom and changes there, such as a URL, a tag or a branch. An artifact never changes (principle 9), and a gate seals what it approved. The design of the Integration Platform gives one answer, the capture: a copy of what was read, with where it came from and when ([artifacts](https://github.com/emil-jacero/loom-design/blob/main/docs/artifacts.md) in `loom-design`).
-- Every step says what it takes in and what it gives out (owner, 2026-12-20). Today a step gets the output of every earlier step and the last answer of a gate, and reads a part of it. A step that declares its inputs has clear boundaries, and milestone 7 builds the identity of a step on them. **To settle in the first change:** whether a step gets only what it declares.
+- **Settled (owner, 2026-12-21):** when a thing lives outside Loom and changes there, a revision holds a copy of what was read for a web address, with where it came from and when. A git commit and an OCI artifact are pointers, because each has a content id that cannot change. An artifact never changes (principle 9), and a gate seals what it approved. The decisions are in `docs/milestones/4-artifacts/decisions.md`.
+- Every step says what it takes in and what it gives out (owner, 2026-12-20). Today a step gets the output of every earlier step and the last answer of a gate, and reads a part of it. A step that declares its inputs has clear boundaries, and milestone 7 builds the identity of a step on them. **Settled (owner, 2026-12-21):** a step gets only what it declares.
 
-**Done when** every thing that a run of each workflow in the repo takes in or gives out is an artifact with a URL, its facts and its revisions; every step of each workflow in the repo declares what it takes in and what it gives out; a person lists the artifacts of a run and starts a run on a chosen revision of one; and one set of commands reads an artifact of each of the four storage kinds.
+**Done when** every thing that a run of each workflow in the repo takes in or gives out is an artifact with an address, its facts and its revisions; every step of each workflow in the repo declares what it takes in and what it gives out; a person lists the artifacts of a run and starts a run on a chosen revision of one; and one set of commands reads an artifact of each of the four kinds: a local file, a web address, a git commit and an OCI artifact.
 
 ## 5. Gateway and secrets
 
