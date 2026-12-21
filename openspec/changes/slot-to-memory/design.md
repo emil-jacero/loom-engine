@@ -157,3 +157,11 @@ Seam: Docs and glossary
 Depends on: S1
 Done when: no living doc says slot for this concept, and the glossary holds Memory with slot under Avoid.
 Evidence: none
+
+### S6: Old topology keeps its memory
+
+Delivers: the corrected behaviour: a run stored before the rename, whose topology in the runs table and the run start record holds the key `slots`, reads its declared memory from `slots` when the topology has no key `memory`, so a waiting run of that kind goes on and its step may write its memory.
+Seam: Store and bundle
+Depends on: S1
+Done when: a recall run created before the rename, still waiting, with its stored topology holding `"slots":{"recall":{...,"write":true}}`, launches distill after its gate is answered, and `lessons.json` is taken and not refused with "names the slot recall, which the workflow recall does not declare".
+Evidence: none

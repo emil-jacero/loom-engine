@@ -25,3 +25,7 @@
 
 - [ ] 5.1 Change slot to memory in `README.md`, `docs/README.md`, `docs/reference.md`, `docs/snapshots.md`, `docs/program-design.md`, `docs/roadmap.md` and `docs/test-strategy.md`.
 - [ ] 5.2 Reword slot in `docs/design.md` and `docs/data.md`: memory where it means this concept, and other words where it means a place in a page layout.
+
+## 6. Old topology keeps its memory
+
+- [ ] 6.1 Make a stored topology with the key `slots` and no key `memory` read as the declared memory, write only `memory`, and cover it with a store test of a waiting run made before the rename whose step writes its memory.
