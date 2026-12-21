@@ -12,7 +12,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -48,6 +47,9 @@ type ProxyLaunch struct {
 	run, step string // where the launch's calls are recorded
 	keep      map[string]bool
 	refused   string // the first tool the model called without leave
+
+	calls      sync.WaitGroup // the launch's calls that are passing through
+	unrecorded error          // the first end entry that could not be written
 }
 
 const (
@@ -114,12 +116,24 @@ func (p *ModelProxy) Open(builtin []string, run, step string) (*ProxyLaunch, err
 }
 
 // Close ends the launch's address. It returns the tool that the model called
-// without leave, or "" when there was none.
+// without leave, or "" when there was none. Calls that are still passing
+// through go on to their end; Unrecorded waits for them.
 func (l *ProxyLaunch) Close() string {
 	l.proxy.mu.Lock()
 	defer l.proxy.mu.Unlock()
 	delete(l.proxy.launches, l.token)
 	return l.refused
+}
+
+// Unrecorded waits for the launch's calls that are still passing through,
+// and returns an error that names the first call whose end entry could not
+// be written, or nil when each was written. Call it after Close, so no new
+// call of the launch starts.
+func (l *ProxyLaunch) Unrecorded() error {
+	l.calls.Wait()
+	l.proxy.mu.Lock()
+	defer l.proxy.mu.Unlock()
+	return l.unrecorded
 }
 
 func (l *ProxyLaunch) refuse(tool string) {
@@ -139,6 +153,12 @@ func (p *ModelProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	token, path, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/launch/"), "/")
 	p.mu.Lock()
 	l := p.launches[token]
+	if l != nil {
+		// Under the lock, so the call is counted before Close can end the
+		// launch and Unrecorded can wait for it.
+		l.calls.Add(1)
+		defer l.calls.Done()
+	}
 	p.mu.Unlock()
 	if l == nil || !strings.HasPrefix(r.URL.Path, "/launch/") {
 		apiError(w, http.StatusForbidden, "permission_error", "loom: this address belongs to no running step")
@@ -255,7 +275,9 @@ func (p *ModelProxy) recordStart(l *ProxyLaunch, body []byte) (string, error) {
 
 // recordEnd writes the end entry of a model call, however the call ended,
 // with the reply body as it arrived from the model API (nil when none
-// arrived). With no journal, call is "" and it records nothing.
+// arrived). An end entry that cannot be written marks the launch failed,
+// so the kernel launches the step again. With no journal, call is "" and it
+// records nothing.
 func (p *ModelProxy) recordEnd(l *ProxyLaunch, call string, started time.Time, end ModelCallEnd, reply []byte) {
 	if call == "" {
 		return
@@ -263,7 +285,11 @@ func (p *ModelProxy) recordEnd(l *ProxyLaunch, call string, started time.Time, e
 	end.Run, end.Step, end.Call = l.run, l.step, call
 	end.DurationMS = time.Since(started).Milliseconds()
 	if err := p.calls.CallEnd(end, reply); err != nil {
-		fmt.Fprintf(os.Stderr, "loom: model proxy: the end of model call %s of run %s could not be recorded: %v\n", call, l.run, err)
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if l.unrecorded == nil {
+			l.unrecorded = fmt.Errorf("the end entry of model call %s could not be written: %w", call, err)
+		}
 	}
 }
 

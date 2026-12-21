@@ -127,7 +127,15 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 		// what the model meant. The launch has failed whatever it printed.
 		return nil, fmt.Errorf("dagger api call %s: %s", fn, refusal(tool))
 	}
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	if err := launch.Unrecorded(); err != nil {
+		// A model call of the launch is not on record, so the launch has
+		// failed whatever it printed, and the kernel launches it again.
+		return nil, fmt.Errorf("dagger api call %s: %w", fn, err)
+	}
+	return out, nil
 }
 
 // otherProviders are the variables that route Dagger's model calls to a

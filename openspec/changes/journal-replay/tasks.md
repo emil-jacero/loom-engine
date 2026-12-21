@@ -18,8 +18,8 @@
 
 ## 4. Writes that fail
 
-- [ ] 4.1 Write the tests: proxy tests with a store that refuses the start entry and one that refuses the end entry, covering the scenarios of S4.
-- [ ] 4.2 Answer an API error and send nothing when the start entry fails; mark the launch failed when the end entry fails, and return the error from `Dagger.Launch`. Check that `sh scripts/test.sh` passes.
+- [x] 4.1 Write the tests: proxy tests with a store that refuses the start entry and one that refuses the end entry, covering the scenarios of S4.
+- [x] 4.2 Answer an API error and send nothing when the start entry fails; mark the launch failed when the end entry fails, and return the error from `Dagger.Launch`. Check that `sh scripts/test.sh` passes.
 
 ## 5. The whole run
 
