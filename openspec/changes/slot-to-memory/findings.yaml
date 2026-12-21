@@ -55,6 +55,69 @@ passes:
   - 101 tests counted as added (new, or renamed or moved with a new body)
   - the diff changes no dependency file; Libraries is none
   - build-report.md at HEAD holds no record of the kind past
+- number: 2
+  kind: full
+  base: 577fad7
+  rules: openspec/verify.md
+  from: 577fad7f1a3abdb045186772c75466cc1bbcc245
+  to: 2e993f77bdf053e9615083070009b37f72cff052
+  at: '2026-12-21T19:42:45Z'
+  ran:
+  - test
+  - verify_rules
+  - check
+  - test_lock
+  - decisions
+  - docs
+  - unasked
+  - retired_name
+  - removed_link
+  - smell
+  - code_review
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - openspec
+  notes:
+  - 'User-story check: all five stories of the proposal covered by workflow-memory
+    requirements; proposal has User stories (rule 2); i2c.yaml unchanged (rule 1);
+    test command left to the mechanical check (rule 3).'
+  - 'Code follows every decision: Go names, three old-key readers with fallback, refusals
+    naming both words, Python MEMORY and flag text, living docs and glossary, retire_capabilities.'
+  - 'Every living doc reads true against the code: README, docs/README, reference,
+    snapshots, program-design, roadmap, test-strategy, design, data, GLOSSARY; remaining
+    slot hits are the refusal and old-record lines of reference.md, the Avoid line
+    of GLOSSARY, docs/mvp.md (dated plan) and records; main specs wait for the archive.'
+  - Every behaviour of the diff (memory key, flag, bundle and envelope field, end
+    record, three old-word refusals, three slots fallbacks incl. stored topology of
+    S6, frozen file key, docs) is asked by a delta spec, a slice or a task
+  - '786 hits, none kept as a finding: 770 ''slots'' hits are Python dataclass slots=True
+    in generated Dagger SDK and client code, research under docs/loom-v1, milestone
+    records (docs/milestones, docs/mvp.md), records of other changes (artifact-model,
+    journal-replay evidence), docs that name the refusal and read of old records (docs/reference.md:91-92,163),
+    and code that reads old records or refuses the old key (internal/kernel/manifest.go,
+    memory.go, sqlite.go, recall_distill/earlier.py); 16 ''docs/loom-v1'' hits come
+    from the tool reading the kept path in the Retired line as a retired name'
+  - no link to a removed target
+  - Full diff 577fad7..2e993f7 reviewed; the pass-1 smell leads F4 to F14 still hold
+    at HEAD and are not recorded again; the fix round changed only comments of tests;
+    no CWE Top 25 weakness (SQL is parameterized, artifact names are checked before
+    any path, the old-key readers only decode JSON).
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
+  - '101 tests added or renamed with a new body; each has a Scenario: line before
+    its first statement; 26 tests with no Scenario line are tests from before the
+    change that the rename edited'
+  - 'each added test has a Fails when: line; shared Fails when lines join only tests
+    from before the change (the renamed tender test test_content_that_is_not_json_is_refused_with_an_error_that_names_the_memory
+    shares its line with pre-change tests only)'
+  - the diff changes no dependency file; design.md Libraries says none
+  - '14/14 tasks; validate --strict passes; 13 delta specs compared to baselines with
+    the word swaps undone, all faithful (wording only: filled to bound, name rule
+    split out); 112 of 113 scenarios named by a test, ''An empty memory leaves the
+    prompt as it is'' covered by the pinned no-memory prompts of test_prompts.py;
+    no living spec says slot outside a touched requirement; 2 warnings (S6 stored-topology
+    reader has no requirement or scenario; design Risks says two readers), no critical'
 findings:
 - id: F1
   pass: 1
@@ -385,11 +448,11 @@ findings:
   pass: 1
   check: code_review
   kind: finding
-  cites: 'AGENTS.md ## Text rules, Mentions: "no @ before a word, code spans and fenced
-    code included. Glue the @ to a word or drop it."'
-  why: The delta spec writes `@3` with the @ standing before a token and glued to
-    no word, which the text rule forbids also in code spans (the line is copied from
-    the main spec workflow-slots).
+  cites: 'AGENTS.md ## Text rules, Mentions: "no [at sign] before a word, code spans
+    and fenced code included. Glue the [at sign] to a word or drop it."'
+  why: The delta spec writes the revision 3 form as an at sign and the number 3 alone
+    in a code span, the at sign glued to no word, which the text rule forbids also
+    in code spans (the line is copied from the main spec workflow-slots).
   where: openspec/changes/slot-to-memory/specs/workflow-memory/spec.md:106
   introduced_by: 6a3aa49
   type: docs
@@ -471,4 +534,278 @@ findings:
   type: null
   route: test-first
   outcome: fixed
+  debt: null
+- id: F28
+  pass: 2
+  check: docs
+  kind: lead
+  cites: null
+  why: ADR 0011 says the spec workflow-slots holds the behaviour of slots, but the
+    archive of this change retires that main spec (retire_capabilities), so the pointer
+    leads nowhere after Ship; the owner kept the word slot in records, yet a dead
+    path is not the word of its day, so a short note naming workflow-memory as its
+    successor may help (the same pointer is in docs/adr/0012 line 10 and docs/milestones/2-feedback/decisions.md
+    line 26 and withdrawn-plans.md line 33).
+  where: docs/adr/0011-every-artifact-has-a-name-and-a-list-of-revisions.md:3
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: D13
+- id: F29
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Primitive Obsession: the named type "type Slots map[string]Slot"
+    with its method check() became a bare "Memory map[string]MemoryDecl", now spelled
+    out in Topology (topology.go:43), rawManifest (manifest.go:28) and the free function
+    "func checkMemory(memory map[string]MemoryDecl) error" (topology.go:172), so the
+    rule of a memory block no longer travels with its type (the map shape follows
+    the agent decision "Topology.Memory (map of MemoryDecl)" in decisions.md, which
+    names no reason to drop the type).'
+  where: internal/kernel/topology.go:172
+  introduced_by: a546616
+  type: code
+  route: null
+  outcome: null
+  debt: D14
+- id: F30
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code and Shotgun Surgery: the prefix "memory recall:"
+    is a literal in 19 error messages (6 in lessons.py, 13 in earlier.py), and lessons.py
+    and earlier._read repeat the same checks with the same texts ("memory recall:
+    the content is not JSON: {e}" at lessons.py:30 and earlier.py:131, "is not a JSON
+    object", "has no list lessons", "lesson {n} is not a JSON object"), so the rename
+    had to edit each copy by hand; one prefix, or one reader of the recall content,
+    would have kept the word in one place.'
+  where: workflows/recall/modules/distill/src/recall_distill/earlier.py:131
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D15
+- id: F31
+  pass: 2
+  check: code_review
+  kind: finding
+  cites: 'docs/commits.md, Scopes: the table maps role to modules/role/ and workflows
+    to workflows/; "When it is one change, it takes the scope that the change is about";
+    i2c.yaml repo.rules.commit.read'
+  why: 'Past commit 0613a11 "test(role): give each lesson test its own Scenario and
+    Fails when lines" takes the scope role, whose path is modules/role/, but it changes
+    only test files under workflows/cve, workflows/deep-research and workflows/tender,
+    so its scope names no part of the repo it touches.'
+  where: docs/commits.md:9
+  introduced_by: 0613a11
+  type: docs
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F32
+  pass: 2
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.tasks: "A section that changes a Dagger module''s
+    source has a task to run dagger generate -y. Run it twice when the function list
+    of modules/tools changes"'
+  why: Task 1.3 runs dagger generate -y only "for each module whose function list
+    changed", yet section 1 changes the source of the Dagger modules workflows/cve/modules/rate,
+    workflows/tender/modules/sort and workflows/recall/modules/distill with no function
+    list change, so the section has no task that runs dagger generate -y after those
+    source changes (the gap that F20 and F21 fixed for sections 2 and 4).
+  where: openspec/changes/slot-to-memory/tasks.md:7
+  introduced_by: 6a3aa49
+  type: docs
+  route: fix
+  outcome: fixed
+  debt: null
+- id: F33
+  pass: 2
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md ## Text rules, Mentions: "no [at sign] before a word, code spans
+    and fenced code included. Glue the [at sign] to a word or drop it."'
+  why: The committed findings.yaml writes the revision 3 form as an at sign and the
+    number 3 alone in a code span in the why of F22, the at sign glued to no word,
+    the same form that F22 itself names as a breach of the Mentions rule.
+  where: openspec/changes/slot-to-memory/findings.yaml:390
+  introduced_by: 2e993f7
+  type: docs
+  route: fix
+  outcome: fixed
+  debt: null
+- id: F34
+  pass: 2
+  check: code_review
+  kind: answered
+  cites: i2c.yaml repo.rules.release.breaking_footer and repo.rules.release.added
+  why: 'Past commit 5d85301 "feat(kernel): read slots of old run records and write
+    the frozen file with memory" changes the frozen file key with no ! and no BREAKING
+    CHANGE: footer (F17); the owner answered keep in build-report.md Answers.'
+  where: null
+  introduced_by: 5d85301
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F35
+  pass: 2
+  check: code_review
+  kind: answered
+  cites: docs/commits.md, Scopes and Examples
+  why: 'Past commit 2e416dc "docs: rename slot to memory in the living docs" has no
+    scope (F18); the owner answered keep in build-report.md Answers.'
+  where: null
+  introduced_by: 2e416dc
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F36
+  pass: 2
+  check: code_review
+  kind: answered
+  cites: i2c.yaml repo.rules.release.typing
+  why: 'Past commit c530416 "docs(openspec): record the build report of slot-to-memory"
+    holds only build-report.md but is not titled chore(openspec): record the build
+    report of slot-to-memory (F19); the owner answered keep in build-report.md Answers.'
+  where: null
+  introduced_by: c530416
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F37
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit a546616: breaking commit with no BREAKING CHANGE footer (F15), answered
+    keep by the owner (past record in build-report.md).'
+  where: null
+  introduced_by: a54661652890838d24b96dbf91b9d1f683d367a5
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F38
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 27dad6d: breaking commit with no BREAKING CHANGE footer (F16), answered
+    keep by the owner (past record in build-report.md).'
+  where: null
+  introduced_by: 27dad6de74d5d27a30199005d3f5457c192d5875
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F39
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 5d85301: frozen file key change not marked breaking (F17), answered
+    keep by the owner (past record in build-report.md).'
+  where: null
+  introduced_by: 5d85301b5b39b91884b83d1db89afcf96dd9ef69
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F40
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 2e416dc: docs commit with no scope (F18), answered keep by the owner
+    (past record in build-report.md).'
+  where: null
+  introduced_by: 2e416dc02280d8522dcbaaa9f03fca8a9a49c004
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F41
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit c530416: build report commit typed docs, not chore (F19), answered
+    keep by the owner (past record in build-report.md).'
+  where: null
+  introduced_by: c530416fac608db5334542c77ebab431fda7e117
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F42
+  pass: 2
+  check: openspec
+  kind: finding
+  cites: 'workflow-memory requirement ''A run made before the rename keeps its bound
+    memory'': ''Where it reads what a run bound, from its run start record or from
+    a frozen file, it SHALL read the key slots when the record has no key memory.'''
+  why: 'WARNING (implementation may diverge from spec): the code reads the old key
+    slots in a third place, the stored topology of a run (readStoredTopology in scanRun,
+    slice S6), and old_topology_test.go cites five scenarios (''A stored topology
+    with the key slots declares its memory'' and four more) that no spec holds, while
+    the requirement ''A run made before the rename keeps its bound memory'' names
+    only the run start record and the frozen file; add the stored topology and those
+    scenarios to the requirement.'
+  where: openspec/changes/slot-to-memory/specs/workflow-memory/spec.md:203
+  introduced_by: 6a3aa49
+  type: docs
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F43
+  pass: 2
+  check: openspec
+  kind: finding
+  cites: 'decisions.md Changed in the build, ''Where is an old record with the key
+    slots read?'': Now: In the three readers that exist'
+  why: 'WARNING (design not kept coherent): design.md Risks still says the fallback
+    for slots lives in two readers, one in Go and one in Python, while the build reads
+    it in three (readStoredTopology at internal/kernel/sqlite.go:181 too) and decisions.md
+    now records three readers under Changed in the build; update the Risks line to
+    name the third reader.'
+  where: openspec/changes/slot-to-memory/design.md:32
+  introduced_by: 6a3aa49
+  type: docs
+  route: fix
+  outcome: fixed
+  debt: null
+- id: F44
+  pass: 2
+  check: code_review
+  kind: answered
+  cites: i2c.yaml repo.rules.release.breaking_footer
+  why: 'Past commit a546616 "feat(kernel)!: rename slot to memory in the manifest,
+    flag and bundle" has no BREAKING CHANGE: footer (F15); the owner answered keep
+    in build-report.md Answers.'
+  where: null
+  introduced_by: a546616
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F45
+  pass: 2
+  check: code_review
+  kind: answered
+  cites: i2c.yaml repo.rules.release.breaking_footer
+  why: 'Past commit 27dad6d "feat(kernel)!: write through the artifact field memory"
+    has no BREAKING CHANGE: footer (F16); the owner answered keep in build-report.md
+    Answers.'
+  where: null
+  introduced_by: 27dad6d
+  type: null
+  route: null
+  outcome: null
   debt: null

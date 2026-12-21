@@ -235,7 +235,7 @@ Verify run 1, round 1, after pass 1 (Base: 577fad7, the commit before the plan o
 | F19 | code_review | past-commit | answered: the owner kept c530416 |
 | F20 | code_review | fix | fixed: task 2.3 runs dagger generate -y in workflows/recall/modules/distill (5db9f49) |
 | F21 | code_review | fix | fixed: task 4.3 the same (5db9f49) |
-| F22 | code_review | fix | fixed: no @ glued to nothing in the delta spec workflow-memory (three places) and design.md (5db9f49) |
+| F22 | code_review | fix | fixed: no at sign glued to nothing in the delta spec workflow-memory (three places) and design.md (5db9f49) |
 | F23, F24 | scenario_line, fails_when_line | test-first | fixed: the cve rate test has its Scenario and Fails when lines (0613a11) |
 | F25, F26, F27 | fails_when_line | test-first | fixed: each copy of the lesson tests names its own module in its Fails when line (0613a11) |
 
@@ -248,7 +248,7 @@ Questions put to the owner: five, one per past commit (F15 to F19), in one Inbox
 
 Assumptions of the writers:
 - Test writer: the F23 test covers the scenario "A run with no memory has no lessons"; the cve-workflow clause that a run whose lessons have no text gets the prompt of a run with no memory has no scenario of its own (a small gap of the spec).
-- Code writer: every @ not glued to a word on its left breaks the Mentions rule; the usage line of design.md was reworded, and the same form stays in the usage text of cmd/loom/main.go, which is code; `dagger generate -y` in distill gave no diff.
+- Code writer: every at sign not glued to a word on its left breaks the Mentions rule; the usage line of design.md was reworded, and the same form stays in the usage text of cmd/loom/main.go, which is code; `dagger generate -y` in distill gave no diff.
 - Docs writer: only the Purpose of lesson-reading said slot, apart from workflow-slots, which the archive retires.
 
 Leads (in the debt log, D1 to D12): F1, F4 to F13, and F14 outside the change.
@@ -263,3 +263,33 @@ Check command: sh scripts/check.sh, passed at 5db9f49 and 4c16472
 - Answer: past | 5d85301b5b39b91884b83d1db89afcf96dd9ef69 | keep | F17 frozen file key change not marked breaking | 2026-12-21T19:38:06Z
 - Answer: past | 2e416dc02280d8522dcbaaa9f03fca8a9a49c004 | keep | F18 docs commit with no scope | 2026-12-21T19:38:06Z
 - Answer: past | c530416fac608db5334542c77ebab431fda7e117 | keep | F19 build report commit typed docs, not chore | 2026-12-21T19:38:06Z
+
+## Fix round
+
+Verify run 1, round 2, after pass 2 (Base: 577fad7).
+
+| Finding | Check | Route | Outcome |
+| --- | --- | --- | --- |
+| F31 | code_review | past-commit | answered: the owner kept 0613a11 |
+| F32 | code_review | fix | fixed: task 1.4 runs dagger generate -y in rate, sort and distill (aa08777); it was run in S1 with no diff, so it is ticked |
+| F33 | code_review | fix | fixed: no at sign glued to nothing in findings.yaml and build-report.md (this commit) |
+| F42 | openspec | owner, then test-first | fixed: the owner chose to add the stored topology to the requirement "A run made before the rename keeps its bound memory", with the five scenarios that the tests of S6 (883488c) already check under the same names; no test changed, so the round has no tests commit (aa08777) |
+| F43 | openspec | fix | fixed: the Risks of design.md name three readers (aa08777) |
+
+Commits of the round:
+- aa08777 docs(openspec): name the stored topology as a reader of slots
+
+Questions put to the owner: two, in one Inbox message: F42 (Add it to the spec) and F31 (Keep it as it is).
+
+Assumptions of the writer:
+- modules/role is a Python package and no Dagger module, so task 1.4 names only rate, sort and distill.
+- The quotes of the Mentions rule in findings.yaml write "[at sign]" in place of the sign.
+
+Leads (in the debt log): F28 (D13), F29 (D14), F30 (D15).
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+Check command: sh scripts/check.sh, passed at aa08777
+
+### Answers
+
+- Answer: past | 0613a11d32b3e62c8d91a8b7d325b69ac9d73044 | keep | F31 tests commit with the scope role for tests under workflows | 2026-12-21T19:54:26Z
