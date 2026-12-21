@@ -44,26 +44,52 @@
     </span>
   </div>
 
+  <div class="ctl" role="group" aria-label="Replay">
+    <button id="play" class="playbtn" type="button" aria-label="Play" title="Play the run from its first entry">
+      <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+      <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+    </button>
+    <button id="step-back" class="iconbtn" type="button" aria-label="Step back one entry" title="Step back one entry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button id="step-fwd" class="iconbtn" type="button" aria-label="Step forward one entry" title="Step forward one entry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    <span id="entry-count" class="clock" aria-live="polite"></span>
+    <span id="entry-label" class="meta"></span>
+  </div>
+
   <section id="lanespanel" aria-labelledby="lanes-title">
-    <div class="lhead"><span id="lanes-title" class="ttl2">Step lanes</span><span class="meta">by time</span></div>
+    <div class="lhead">
+      <span id="lanes-title" class="ttl2">Step lanes</span>
+      <div class="dd">
+        <button id="lanes-view" class="ddbtn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="lanes-menu"><span id="lanes-view-name">By time</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <ul id="lanes-menu" class="ddmenu" role="listbox" aria-label="Lanes view" hidden>
+          <li role="option" data-view="time" aria-selected="true" tabindex="-1">By time<small>each visit at its place in the run</small></li>
+          <li role="option" data-view="tokens" aria-selected="false" tabindex="-1">By tokens<small>how many tokens each visit used</small></li>
+        </ul>
+      </div>
+    </div>
     <div id="lanes">
       <div id="axis" class="axis" aria-hidden="true"></div>
       <div id="lanerows"></div>
     </div>
+    <div id="lanes-grip" class="hgrip" role="separator" aria-orientation="horizontal" aria-label="Resize the step lanes" tabindex="0"></div>
   </section>
 
   <div class="cols">
     <nav id="tree" aria-labelledby="tree-title">
-      <div id="tree-title" class="ttl">Steps</div>
+      <div class="treehead"><span id="tree-title" class="ttl">Steps</span><button id="tree-hide" class="iconbtn" type="button" aria-label="Hide the steps panel" title="Hide the steps panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14M15.5 10l-2 2 2 2"/></svg></button></div>
       <div id="treerows"></div>
+      <div class="strip"><button id="tree-show" class="iconbtn" type="button" aria-label="Show the steps panel" title="Show the steps panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14M13.5 10l2 2-2 2"/></svg></button><span>Steps</span></div>
     </nav>
+    <div id="tree-grip" class="vgrip" role="separator" aria-orientation="vertical" aria-label="Resize the steps panel" tabindex="0"></div>
     <section id="feed" aria-live="polite" aria-label="Steps, launches and model calls"></section>
+    <div id="detail-grip" class="vgrip" role="separator" aria-orientation="vertical" aria-label="Resize the detail panel" tabindex="0"></div>
     <aside id="detail" aria-label="Detail">
       <div class="dtabs" role="tablist">
         <button id="tab-step" role="tab" aria-selected="true" aria-controls="dbody">Step</button>
         <button id="tab-call" role="tab" aria-selected="false" aria-controls="dbody">Raw call</button>
+        <button id="detail-hide" class="iconbtn" type="button" aria-label="Hide the detail panel" title="Hide the detail panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM15 5v14M8.5 10l2 2-2 2"/></svg></button>
       </div>
       <div id="dbody" role="tabpanel"></div>
+      <div class="strip"><button id="detail-show" class="iconbtn" type="button" aria-label="Show the detail panel" title="Show the detail panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM15 5v14M10.5 10l-2 2 2 2"/></svg></button><span>Detail</span></div>
     </aside>
   </div>
 </main>

@@ -4,10 +4,12 @@ import (
 	"crypto/subtle"
 	"embed"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"net"
 	"net/http"
 	"slices"
+	"strconv"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
 )
@@ -140,7 +142,9 @@ func (s Server) runs(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, rows)
 }
 
-// runDoc answers the view document of one run.
+// runDoc answers the view document of one run. With ?at=<seq> it answers
+// the document as it stood after that entry of the run: 400 when the value
+// is not a whole number, and 404 when no entry of the run has that seq.
 func (s Server) runDoc(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	run, ok, err := s.Store.Get(id)
@@ -156,6 +160,19 @@ func (s Server) runDoc(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
+	}
+	if q := r.URL.Query(); q.Has("at") {
+		at, err := strconv.ParseInt(q.Get("at"), 10, 64)
+		if err != nil {
+			http.Error(w, "at is not a whole number: "+q.Get("at"), http.StatusBadRequest)
+			return
+		}
+		n := slices.IndexFunc(entries, func(e kernel.Entry) bool { return e.Seq == at })
+		if n < 0 {
+			http.Error(w, fmt.Sprintf("run %s has no entry %d", id, at), http.StatusNotFound)
+			return
+		}
+		entries = entries[:n+1]
 	}
 	writeJSON(w, Fold(run, entries))
 }

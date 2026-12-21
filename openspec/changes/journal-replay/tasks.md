@@ -35,8 +35,8 @@
 
 The scenarios on panels are proven by `verify-checklist.md`, not by a test.
 
-- [ ] 7.1 Write the tests: fold and viewer server tests for `?at=<seq>` after each entry of a run, and for a replay that writes nothing, covering the scenarios "Play steps through the run" and "A replay writes nothing" of S7.
-- [ ] 7.2 Add `?at=<seq>` to `GET /api/runs/{id}`; add the play button, pause and step to the page, the lanes dropdown in the header of the lanes, and resizable panels with icons that hide and show the steps tree and the detail panel. Check that `sh scripts/test.sh` passes.
+- [x] 7.1 Write the tests: fold and viewer server tests for `?at=<seq>` after each entry of a run, and for a replay that writes nothing, covering the scenarios "Play steps through the run" and "A replay writes nothing" of S7.
+- [x] 7.2 Add `?at=<seq>` to `GET /api/runs/{id}`; add the play button, pause and step to the page, the lanes dropdown in the header of the lanes, and resizable panels with icons that hide and show the steps tree and the detail panel. Check that `sh scripts/test.sh` passes.
 
 ## 8. Workflows and their drawing
 

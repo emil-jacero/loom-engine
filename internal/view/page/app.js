@@ -3,7 +3,10 @@
 // in as text, never as markup. The raw request and reply of a call load
 // from api/bodies/{digest} only when a person asks for them. The run list
 // reads api/runs again every two seconds; the run screen of a run that has
-// not ended follows api/runs/{id}/stream until the event end.
+// not ended follows api/runs/{id}/stream until the event end. The replay
+// asks api/runs/{id}?at=<seq> for the document after each entry, in the
+// order of the journal; the page only times the steps. The sizes of the
+// panels, the hidden panels and the view of the lanes live in memory only.
 
 const $ = (id) => document.getElementById(id);
 
@@ -218,7 +221,16 @@ function stopList() {
 // view is what the run screen shows: the document, the step visit and the
 // call that a person picked, the tab of the detail panel, the bodies that
 // a person has opened, and the stream of a run that has not ended.
-const view = { doc: null, visit: -1, call: null, tab: "step", raw: "", bodies: new Map(), stream: null };
+const view = { doc: null, visit: -1, call: null, tab: "step", raw: "", bodies: new Map(), stream: null, whole: null };
+
+// replay is the state of the replay: the seq of the entry whose document
+// the screen shows, or null for the whole run as it is now; whether it
+// plays; its timer; and the number of the last document it asked for, so
+// that an answer that comes late is dropped.
+const replay = { at: null, playing: false, timer: 0, ask: 0 };
+
+// frameEvery is how long the replay shows each entry when it plays.
+const frameEvery = 700;
 
 // stepState gives the state of a step visit for its dot: done, failed,
 // waiting, running or none.
@@ -268,22 +280,53 @@ function drawHead(doc) {
   $("run-calls").textContent = String(calls);
 }
 
-// drawLanes draws one lane per step visit, by time: a bar per launch, red
-// for a failed launch, a hatched bar for a gate, and a tick per model call.
+// drawLanes draws the lanes in the view that a person picked: by time or
+// by tokens.
 function drawLanes(doc) {
-  const t0 = ms(doc.run.started);
-  const t1 = Math.max(ms(doc.run.updated), t0);
+  if (layout.lanes === "tokens") drawTokenLanes(doc);
+  else drawTimeLanes(doc);
+}
+
+// laneRow makes the lane of the step visit i, with its name and its track.
+function laneRow(name, i, track) {
+  const lane = el("div", "lane");
+  if (i >= 0) {
+    lane.dataset.visit = String(i);
+    lane.addEventListener("click", () => pickVisit(i, true));
+  }
+  lane.append(el("span", "ln", name), track);
+  return lane;
+}
+
+// evClass gives the class of the mark of a journal entry in the lanes.
+function evClass(event) {
+  if (event.startsWith("loom.model_call.")) return "ev call";
+  if (event === "loom.retry") return "ev retry";
+  if (event === "loom.gate.answer") return "ev gate";
+  return "ev";
+}
+
+// drawTimeLanes draws a lane of the journal entries, a mark for each, and
+// one lane per step visit, by time: a bar per launch, red for a failed
+// launch, a hatched bar for a gate, and a tick per model call. In a replay
+// the axis is that of the whole run, so that each step of the replay adds
+// to the lanes, and a line marks the time of the entry shown.
+function drawTimeLanes(doc) {
+  const whole = replay.at !== null && view.whole ? view.whole : doc;
+  const t0 = ms(whole.run.started);
+  const t1 = Math.max(ms(whole.run.updated), t0);
+  const now = Math.max(ms(doc.run.updated), t0);
   const span = t1 - t0;
   const at = (t) => (span > 0 && Number.isFinite(ms(t)) ? ((ms(t) - t0) / span) * 100 : 0);
+  const atNow = span > 0 ? ((now - t0) / span) * 100 : 100;
   const bar = (track, cls, from, to) => {
     const b = el("i", "lb" + (cls ? " " + cls : ""));
     const left = at(from);
-    const right = to ? at(to) : 100;
-    // A bar with no end runs to the end of the lanes, and stays in sight
-    // when it starts at the end.
-    b.style.left = to ? `${left}%` : `min(${left}%, calc(100% - 8px))`;
-    b.style.width = to ? `${Math.max(right - left, 0)}%` : "";
-    if (!to) b.style.right = "0";
+    // A bar with no end runs to the time of the last entry, and stays in
+    // sight when it starts there.
+    const right = to ? at(to) : atNow;
+    b.style.left = to ? `${left}%` : `min(${left}%, calc(${atNow}% - 5px))`;
+    b.style.width = `${Math.max(right - left, 0)}%`;
     track.append(b);
     return b;
   };
@@ -299,11 +342,18 @@ function drawLanes(doc) {
 
   const rows = $("lanerows");
   rows.replaceChildren();
+  const box = el("div", "lanesbox");
+  const journal = el("div", "track");
+  for (const e of doc.events) {
+    const m = el("i", evClass(e.event));
+    m.style.left = `${at(e.time)}%`;
+    m.dataset.seq = String(e.seq);
+    m.title = `${e.seq}: ${e.label}`;
+    journal.append(m);
+  }
+  box.append(laneRow("journal", -1, journal));
   const names = visitNames(doc.steps);
   doc.steps.forEach((s, i) => {
-    const lane = el("div", "lane");
-    lane.dataset.visit = String(i);
-    lane.addEventListener("click", () => pickVisit(i, true));
     const track = el("div", "track");
     if (s.kind === "gate") {
       const b = bar(track, "gate", s.started, s.ended);
@@ -319,9 +369,60 @@ function drawLanes(doc) {
         }
       }
     }
-    lane.append(el("span", "ln", names[i].name), track);
-    rows.append(lane);
+    box.append(laneRow(names[i].name, i, track));
   });
+  if (replay.at !== null) {
+    const head = el("span", "playhead");
+    head.style.left = `calc(120px + (100% - 120px) * ${atNow / 100})`;
+    box.append(head);
+  }
+  rows.append(box);
+  if (doc.steps.length === 0) rows.append(el("p", "note", "No step has started yet."));
+}
+
+// drawTokenLanes draws one lane per step visit, by tokens: a bar per
+// launch, as long as the tokens its model calls used, red for a failed
+// launch, and the sum of the visit beside it.
+function drawTokenLanes(doc) {
+  const per = doc.steps.map((s) => s.launches.map((l) => ({ l, n: l.calls.reduce((n, c) => n + usageTotal(c.usage), 0) })));
+  const max = Math.max(1, ...per.map((ls) => ls.reduce((n, p) => n + p.n, 0)));
+  // The bars take at most this share of the track, to leave room for
+  // the sum.
+  const room = 88;
+
+  const axis = $("axis");
+  axis.replaceChildren();
+  for (let i = 0; i <= 4; i++) {
+    const s = el("span", "", count(Math.round((max * i) / 4)));
+    s.style.left = `${(i * room) / 4}%`;
+    if (i === 0) s.style.transform = "none";
+    axis.append(s);
+  }
+
+  const rows = $("lanerows");
+  rows.replaceChildren();
+  const box = el("div", "lanesbox");
+  const names = visitNames(doc.steps);
+  doc.steps.forEach((s, i) => {
+    const track = el("div", "track");
+    let x = 0;
+    for (const p of per[i]) {
+      if (!p.n) continue;
+      const w = (room * p.n) / max;
+      const b = el("i", "lb" + (p.l.status === "failed" ? " fail" : ""));
+      b.style.left = `${x}%`;
+      b.style.width = `${w}%`;
+      b.title = `launch ${p.l.launch}: ${p.n} tokens`;
+      track.append(b);
+      x += w;
+    }
+    const total = per[i].reduce((n, p) => n + p.n, 0);
+    const sum = el("span", "tkn", s.kind === "gate" ? "a gate: no model call" : total ? count(total) : "no tokens");
+    sum.style.left = x > 0 ? `calc(${x}% + 6px)` : "0";
+    track.append(sum);
+    box.append(laneRow(names[i].name, i, track));
+  });
+  rows.append(box);
   if (doc.steps.length === 0) rows.append(el("p", "note", "No step has started yet."));
 }
 
@@ -691,10 +792,11 @@ function ended(status) {
   return status === "delivered" || status === "abandoned";
 }
 
-// show draws a document of the run on the screen. A later document of the
-// same run keeps what a person picked, the folds they opened and where
-// each column was scrolled; a column scrolled to its end stays at its end,
-// so that a new call comes into sight.
+// show draws a document of the run on the screen: the whole run, or the
+// run after an entry in a replay. A later document of the same run keeps
+// what a person picked, the folds they opened and where each column was
+// scrolled; a column scrolled to its end stays at its end, so that a new
+// call comes into sight.
 function show(doc) {
   const same = view.doc && view.doc.run.id === doc.run.id;
   if (!same) Object.assign(view, { visit: -1, call: null, tab: "step", raw: "" });
@@ -712,11 +814,13 @@ function show(doc) {
   }
   if (same) for (const c of cols) c.e.scrollTop = c.end && c.e.id === "feed" ? c.e.scrollHeight : c.top;
   $("run-live").hidden = !view.stream;
+  drawReplay();
 }
 
 // follow opens the stream of a run that has not ended. Each event doc
-// draws the run again; the event end closes the stream, and the page
-// follows the run no more.
+// draws the run again, or, while a replay shows an earlier entry, adds the
+// new entries to those the replay steps through; the event end closes the
+// stream, and the page follows the run no more.
 function follow(id) {
   unfollow();
   const es = new EventSource("api/runs/" + encodeURIComponent(id) + "/stream");
@@ -726,7 +830,10 @@ function follow(id) {
   es.addEventListener("doc", (ev) => {
     if (view.stream !== es) return;
     try {
-      show(JSON.parse(ev.data));
+      const doc = JSON.parse(ev.data);
+      view.whole = doc;
+      if (replay.at === null) show(doc);
+      else drawReplay();
     } catch (err) {
       showError(err);
     }
@@ -759,8 +866,12 @@ async function route() {
   $("list").hidden = id !== "";
   $("run").hidden = id === "";
   unfollow();
+  pause();
+  replay.at = null;
+  replay.ask++;
   if (!id) {
     view.doc = null;
+    view.whole = null;
     followList();
     await readRuns();
     return;
@@ -768,9 +879,239 @@ async function route() {
   stopList();
   const doc = await getJSON("api/runs/" + encodeURIComponent(id));
   if (selected() !== id) return; // the person went elsewhere meanwhile
+  view.whole = doc;
   show(doc);
   if (!ended(doc.run.status)) follow(id);
 }
+
+// --- The replay ---
+
+// seqs gives the seqs of the entries of the run as it is now.
+function seqs() {
+  return view.whole ? view.whole.events.map((e) => e.seq) : [];
+}
+
+// position gives the index of the entry that the screen shows: the last
+// for the whole run.
+function position() {
+  const all = seqs();
+  return replay.at === null ? all.length - 1 : all.indexOf(replay.at);
+}
+
+// drawReplay shows the state of the replay: the play or the pause icon,
+// which steps can be taken, and the entry shown with its label.
+function drawReplay() {
+  const all = seqs();
+  const i = position();
+  $("play").setAttribute("aria-label", replay.playing ? "Pause" : "Play");
+  $("play").title = replay.playing ? "Pause the replay" : "Play the run from its first entry";
+  $("play").querySelector(".i-play").toggleAttribute("hidden", replay.playing);
+  $("play").querySelector(".i-pause").toggleAttribute("hidden", !replay.playing);
+  $("play").disabled = all.length === 0;
+  $("step-back").disabled = i <= 0;
+  $("step-fwd").disabled = replay.at === null;
+  if (all.length === 0) {
+    $("entry-count").textContent = "No entry";
+    $("entry-label").textContent = "";
+    return;
+  }
+  $("entry-count").textContent = `Entry ${i + 1} of ${all.length}`;
+  const e = view.whole.events[i];
+  $("entry-label").textContent = replay.at === null ? `${e.label} · the whole run` : `${e.label} · seq ${e.seq}`;
+}
+
+// stepTo shows the document after the entry at index i. The last entry
+// brings the screen back to the whole run, which a live run then follows.
+async function stepTo(i) {
+  const all = seqs();
+  if (i < 0 || i >= all.length) return false;
+  const id = view.whole.run.id;
+  const ask = ++replay.ask;
+  const doc = await getJSON("api/runs/" + encodeURIComponent(id) + "?at=" + all[i]);
+  if (ask !== replay.ask || selected() !== id) return false; // a later step or another run
+  replay.at = i === all.length - 1 ? null : all[i];
+  show(doc);
+  drawReplay();
+  return true;
+}
+
+// tick shows the next entry, and asks for the one after it a frame later,
+// until the replay reaches the end of the run or is paused.
+async function tick() {
+  if (!replay.playing) return;
+  try {
+    if (!(await stepTo(position() + 1)) || replay.at === null) {
+      pause();
+      return;
+    }
+  } catch (err) {
+    pause();
+    showError(err);
+    return;
+  }
+  if (replay.playing) replay.timer = setTimeout(tick, frameEvery);
+}
+
+// play starts the replay at the first entry, or goes on from the entry
+// shown when the replay was paused before the end.
+function play() {
+  const from = replay.at === null ? 0 : position();
+  replay.playing = true;
+  drawReplay();
+  stepTo(from).then(
+    () => { if (replay.playing && replay.at !== null) replay.timer = setTimeout(tick, frameEvery); else pause(); },
+    (err) => { pause(); showError(err); },
+  );
+}
+
+function pause() {
+  clearTimeout(replay.timer);
+  replay.timer = 0;
+  replay.playing = false;
+  if (view.whole) drawReplay();
+}
+
+function stepBy(d) {
+  pause();
+  stepTo(position() + d).catch(showError);
+}
+
+$("play").addEventListener("click", () => (replay.playing ? pause() : play()));
+$("step-back").addEventListener("click", () => stepBy(-1));
+$("step-fwd").addEventListener("click", () => stepBy(1));
+
+// --- The panels ---
+
+// layout is how a person arranged the panels: the width of the steps tree
+// and of the detail panel, the height of the lanes, the hidden panels, and
+// the view of the lanes.
+const narrow = window.matchMedia("(max-width: 1100px)").matches;
+const layout = { tw: narrow ? 230 : 290, dw: narrow ? 340 : 460, lh: 172, treeHidden: false, detailHidden: false, lanes: "time" };
+
+// stripWidth is the width of a hidden side panel.
+const stripWidth = 40;
+
+function applyLayout() {
+  const cols = document.querySelector(".cols");
+  cols.style.setProperty("--tw", `${layout.treeHidden ? stripWidth : layout.tw}px`);
+  cols.style.setProperty("--dw", `${layout.detailHidden ? stripWidth : layout.dw}px`);
+  $("lanespanel").style.setProperty("--lh", `${layout.lh}px`);
+  $("tree").classList.toggle("collapsed", layout.treeHidden);
+  $("detail").classList.toggle("collapsed", layout.detailHidden);
+  $("tree-grip").style.visibility = layout.treeHidden ? "hidden" : "";
+  $("detail-grip").style.visibility = layout.detailHidden ? "hidden" : "";
+  $("tree-grip").setAttribute("aria-valuenow", String(layout.tw));
+  $("detail-grip").setAttribute("aria-valuenow", String(layout.dw));
+  $("lanes-grip").setAttribute("aria-valuenow", String(layout.lh));
+}
+
+// grip lets a person drag the edge g, or move it with the arrow keys, to
+// set the size key of the layout between min and max. measure gives the
+// size from the place of the pointer; sign is -1 for an edge whose panel
+// grows to the left or upward.
+function grip(g, key, min, max, measure, sign) {
+  const set = (v) => {
+    layout[key] = Math.round(Math.max(min, Math.min(max, v)));
+    applyLayout();
+  };
+  g.setAttribute("aria-valuemin", String(min));
+  g.setAttribute("aria-valuemax", String(max));
+  g.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    g.setPointerCapture(e.pointerId);
+    const move = (ev) => set(measure(ev));
+    const up = () => {
+      g.removeEventListener("pointermove", move);
+      g.removeEventListener("pointerup", up);
+      g.removeEventListener("pointercancel", up);
+    };
+    g.addEventListener("pointermove", move);
+    g.addEventListener("pointerup", up);
+    g.addEventListener("pointercancel", up);
+  });
+  g.addEventListener("keydown", (e) => {
+    const d = { ArrowLeft: -16, ArrowUp: -16, ArrowRight: 16, ArrowDown: 16 }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    set(layout[key] + sign * d);
+  });
+}
+
+const colsBox = () => document.querySelector(".cols").getBoundingClientRect();
+grip($("tree-grip"), "tw", 180, 560, (ev) => ev.clientX - colsBox().left, 1);
+grip($("detail-grip"), "dw", 300, 820, (ev) => colsBox().right - ev.clientX, -1);
+grip($("lanes-grip"), "lh", 60, 420, (ev) => ev.clientY - $("lanes").getBoundingClientRect().top, 1);
+
+$("tree-hide").addEventListener("click", () => {
+  layout.treeHidden = true;
+  applyLayout();
+  $("tree-show").focus();
+});
+$("tree-show").addEventListener("click", () => {
+  layout.treeHidden = false;
+  applyLayout();
+  $("tree-hide").focus();
+});
+$("detail-hide").addEventListener("click", () => {
+  layout.detailHidden = true;
+  applyLayout();
+  $("detail-show").focus();
+});
+$("detail-show").addEventListener("click", () => {
+  layout.detailHidden = false;
+  applyLayout();
+  $("detail-hide").focus();
+});
+
+// The lanes dropdown, in the header of the lanes: by time or by tokens.
+function lanesMenu(open) {
+  $("lanes-menu").hidden = !open;
+  $("lanes-view").setAttribute("aria-expanded", String(open));
+  if (open) {
+    const picked = $("lanes-menu").querySelector('[aria-selected="true"]');
+    if (picked) picked.focus();
+  }
+}
+
+function pickLanes(li) {
+  layout.lanes = li.dataset.view;
+  for (const o of $("lanes-menu").querySelectorAll("li")) o.setAttribute("aria-selected", String(o === li));
+  $("lanes-view-name").textContent = li.firstChild.textContent;
+  lanesMenu(false);
+  $("lanes-view").focus();
+  if (view.doc) {
+    drawLanes(view.doc);
+    mark();
+  }
+}
+
+$("lanes-view").addEventListener("click", (e) => {
+  e.stopPropagation();
+  lanesMenu($("lanes-menu").hidden);
+});
+for (const li of $("lanes-menu").querySelectorAll("li")) {
+  li.addEventListener("click", (e) => {
+    e.stopPropagation();
+    pickLanes(li);
+  });
+  li.addEventListener("keydown", (e) => {
+    const items = [...$("lanes-menu").querySelectorAll("li")];
+    const i = items.indexOf(li);
+    if (e.key === "Enter" || e.key === " ") pickLanes(li);
+    else if (e.key === "ArrowDown") items[Math.min(i + 1, items.length - 1)].focus();
+    else if (e.key === "ArrowUp") items[Math.max(i - 1, 0)].focus();
+    else if (e.key === "Escape") {
+      lanesMenu(false);
+      $("lanes-view").focus();
+    } else return;
+    e.preventDefault();
+  });
+}
+document.addEventListener("click", () => {
+  if (!$("lanes-menu").hidden) lanesMenu(false);
+});
+
+applyLayout();
 
 window.addEventListener("hashchange", () => route().catch(showError));
 route().catch(showError);

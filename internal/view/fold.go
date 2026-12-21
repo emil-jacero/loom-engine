@@ -95,11 +95,21 @@ type Event struct {
 }
 
 // Fold folds a run and its journal entries, in journal order, into the view
-// document. An entry of an event it does not know is kept in the events and
-// changes nothing else. The run's row gives what the journal does not hold:
-// whether a call with no end entry of a launch still at work is open or
-// cut, and the gate the run waits at, since the kernel writes no entry when
-// it enters a gate.
+// document. A prefix of the entries gives the document as it stood after
+// the last of them, which is the replay. An entry of an event it does not
+// know is kept in the events and changes nothing else.
+//
+// The run's row gives the id, the workflow, the input and the topology. The
+// status and the current step of the run are those that the kernel gave
+// the run in the transaction of the last entry: the fold replays the
+// kernel's own transition, kernel.Next, over the entries. So the document
+// of the whole journal shows the status of the row, and the document of a
+// prefix the status of that time. That status says whether a call with no
+// end entry of a launch still at work is open or cut, and which gate the
+// run waits at, since the kernel writes no entry when it enters a gate. A
+// run whose topology is no loom.workflow/v1 manifest, which the kernel no
+// longer runs, has no transition to replay: its document takes the status
+// and the current step from the row.
 func Fold(run kernel.Run, entries []kernel.Entry) Doc {
 	f := folder{doc: Doc{
 		Run: RunInfo{
@@ -107,9 +117,10 @@ func Fold(run kernel.Run, entries []kernel.Entry) Doc {
 		},
 		Steps:  []Step{},
 		Events: []Event{},
-	}, run: run, calls: map[string]callAt{}}
+	}, run: run, calls: map[string]callAt{}, replay: run.Topology.Schema == kernel.SchemaV1}
 	for _, e := range entries {
 		f.add(e)
+		f.transit(e)
 	}
 	f.unended()
 	f.waitingGate()
@@ -117,11 +128,11 @@ func Fold(run kernel.Run, entries []kernel.Entry) Doc {
 }
 
 // unended marks each call with no end entry whose launch is still at work:
-// open while the run runs, and cut once it no longer runs. A call whose
-// launch has ended is already cut by launchEnded.
+// open while the run runs after the last entry, and cut once it no longer
+// runs. A call whose launch has ended is already cut by launchEnded.
 func (f *folder) unended() {
 	status := "cut"
-	if f.run.Status == kernel.Running {
+	if f.doc.Run.Status == string(kernel.Running) {
 		status = "open"
 	}
 	for _, at := range f.calls {
@@ -144,14 +155,15 @@ func (f *folder) launchEnded(step string) {
 	}
 }
 
-// waitingGate adds the gate that the run waits at as its last step. It
-// adds none while a step visit is open, as in a document of the entries
-// before the gate.
+// waitingGate adds the gate that the run waits at after the last entry as
+// its last step. It adds none while a step visit is open, as when the
+// status comes from the row of a run that the fold does not replay and the
+// row is ahead of the entries.
 func (f *folder) waitingGate() {
-	if f.run.Status != kernel.Waiting {
+	if f.doc.Run.Status != string(kernel.Waiting) {
 		return
 	}
-	step, ok := f.run.Topology.Step(f.run.State)
+	step, ok := f.run.Topology.Step(f.doc.Run.State)
 	if !ok || step.Kind != kernel.KindGate {
 		return
 	}
@@ -168,6 +180,49 @@ type folder struct {
 	doc   Doc
 	run   kernel.Run
 	calls map[string]callAt // by call id, the calls whose end entry is still to come
+	// replay is whether the fold replays the kernel's transitions to give
+	// the status and the current step, and visits are the visits of each
+	// step that the replay counts, as the kernel counts them in the row.
+	replay bool
+	visits map[string]int
+}
+
+// transit moves the status and the current step of the document as the
+// kernel moved the run's row in the transaction of the entry. A model call
+// entry, or an entry of an event it does not know, moves nothing: its
+// transaction leaves the row as it was.
+func (f *folder) transit(e kernel.Entry) {
+	if !f.replay {
+		return
+	}
+	var a struct {
+		Outcome string `json:"outcome"`
+		Answer  string `json:"answer"`
+		Status  string `json:"status"`
+	}
+	state, status := e.Step, kernel.Status(f.doc.Run.Status)
+	switch e.Event {
+	case kernel.EventRunStart:
+		state, status, f.visits = kernel.Next(f.run.Topology, "", nil, "")
+	case kernel.EventStepStart:
+		status = kernel.Running
+	case kernel.EventRetry:
+		status = kernel.Ready
+	case kernel.EventStepEnd:
+		json.Unmarshal(e.Attrs, &a) //nolint:errcheck // no outcome takes no way on, as in the kernel
+		state, status, f.visits = kernel.Next(f.run.Topology, e.Step, f.visits, a.Outcome)
+	case kernel.EventGateAnswer:
+		json.Unmarshal(e.Attrs, &a) //nolint:errcheck // no answer takes no way on, as in the kernel
+		state, status, f.visits = kernel.Next(f.run.Topology, e.Step, f.visits, a.Answer)
+	case kernel.EventRunEnd:
+		json.Unmarshal(e.Attrs, &a) //nolint:errcheck // the status then stays as the step end left it
+		if a.Status != "" {
+			status = kernel.Status(a.Status)
+		}
+	default:
+		return
+	}
+	f.doc.Run.State, f.doc.Run.Status = state, string(status)
 }
 
 // callAt is the place of a call in the document. The lists only grow, so
