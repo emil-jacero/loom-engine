@@ -64,11 +64,15 @@ For one run, the viewer SHALL show the run's steps in the order of the journal, 
 
 ### Requirement: The viewer shows the raw calls and changes nothing
 
-The viewer SHALL show a model call whose end entry is missing as open while the run runs, and as cut off when the run no longer runs. It SHALL load the raw request or reply of a call only when a person asks for it. Showing a run SHALL change nothing in the store.
+The viewer SHALL show a model call whose end entry is missing as open while the run runs and the launch that made the call has not ended, and as cut off when that launch has ended or the run no longer runs. It SHALL load the raw request or reply of a call only when a person asks for it. Showing a run SHALL change nothing in the store.
 
 #### Scenario: A call with no end is shown as cut off
 - **WHEN** a run that is no longer running holds a call start entry with no end entry
 - **THEN** the viewer shows that call as cut off
+
+#### Scenario: A call of an ended launch is cut off while the run runs again
+- **WHEN** a running run holds a call start entry with no end entry in a launch that has ended, and a later launch of the run is at work
+- **THEN** the viewer shows that call as cut off, and a call of the launch at work that has no end entry yet as open
 
 #### Scenario: The raw request is shown on demand
 - **WHEN** a person asks for the raw request of a call

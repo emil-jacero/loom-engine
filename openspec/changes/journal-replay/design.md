@@ -81,7 +81,7 @@ Settled at Program design.
 
 - `view.Fold(run kernel.Run, entries []kernel.Entry) Doc`. Entries are in journal order. A prefix of the entries gives the document as it stood after the last of them.
 - `Doc` holds `run` (id, workflow, status, state, times), `steps` (in order, each with its kind, its launches, and its answer for a gate), and for each launch its `calls` (call id, status, open or cut, model, duration, usage, thinking, text, tool calls, the digests of its bodies). It holds `events` too: the seq, the time and a short label of every entry, for the lanes and the replay.
-- A call with a start entry and no end entry is `open` while the run's status is `running`, and `cut` otherwise.
+- A call with a start entry and no end entry is `open` while the run's status is `running` and its launch is still at work, and `cut` once its launch has ended (a later `loom.retry`, `loom.step.end` or `loom.step.start` of the same step) or the run no longer runs.
 - Errors: none. An entry of an unknown event is kept in `events` and changes nothing else.
 - Hides: the pairing of entries, the launch a call belongs to, and every rule on how an event changes the document.
 
@@ -237,3 +237,12 @@ Seam: Docs and records
 Depends on: S1
 Done when: every item of the Docs section is in its doc, and no doc says that Loom has no UI.
 Evidence: none
+
+### S12: A call of an ended launch is cut off
+
+Delivers: the corrected behaviour: run-viewer "A call of an ended launch is cut off while the run runs again" (owner's answer during the build: a call with no end entry is cut once its launch has ended).
+Seam: Fold
+Depends on: S5
+Done when: the fold shows a call with no end entry as cut once its launch has ended (a later `loom.retry`, `loom.step.end` or `loom.step.start` of the same step follows it in the journal), and as open while its launch is still at work in a running run.
+Evidence: none
+

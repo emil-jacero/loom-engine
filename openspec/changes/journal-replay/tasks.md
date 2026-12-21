@@ -59,3 +59,7 @@ This section waits until the rename of slot to memory has landed on `main`.
 
 - [ ] 11.1 Change the "Loom has no UI" line of `AGENTS.md` and the loom-frontend part of `docs/design.md`, and add the two events and the body table to `docs/program-design.md`.
 - [ ] 11.2 Add `loom view` and `--addr` to `docs/reference.md` and the command list of `README.md`, and say in `docs/architecture.md` that the proxy writes the journal.
+
+## 12. A call of an ended launch is cut off
+
+- [ ] 12.1 Show a call with no end entry as cut once its launch has ended, and as open only while its launch is at work in a running run; a fold test covers both sides. Check that `sh scripts/test.sh` passes.
