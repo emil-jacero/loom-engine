@@ -52,8 +52,8 @@ This section waits until the rename of slot to memory has landed on `main`.
 
 ## 10. Snapshots hold the call entries
 
-- [ ] 10.1 Write the test: a snapshot test of a run with one recorded call, covering the scenario of S10.
-- [ ] 10.2 Check that `sh scripts/test.sh` passes.
+- [x] 10.1 Write the test: a snapshot test of a run with one recorded call, covering the scenario of S10.
+- [x] 10.2 Check that `sh scripts/test.sh` passes.
 
 ## 11. Docs and records
 
