@@ -219,3 +219,47 @@ The runner counts scenarios and tests from the diff against `main`. The build co
 | Set-up | 3.1 |
 | Whole suite and docs | 58.4 |
 | Whole suite and docs | 3.2 |
+
+## Fix round
+
+Verify run 1, round 1, after pass 1 (Base: 577fad7, the commit before the plan of this change; the build commits on main).
+
+| Finding | Check | Route | Outcome |
+| --- | --- | --- | --- |
+| F2 | decisions | fix | fixed: a decision of the phase verify replaces the choice of two readers of slots with three, and decisions.md shows it under Changed in the build (5db9f49) |
+| F3 | openspec | docs | fixed: the Purpose of the main spec lesson-reading says memory (4c16472) |
+| F15 | code_review | past-commit | answered: the owner kept a546616 |
+| F16 | code_review | past-commit | answered: the owner kept 27dad6d |
+| F17 | code_review | past-commit | answered: the owner kept 5d85301 |
+| F18 | code_review | past-commit | answered: the owner kept 2e416dc |
+| F19 | code_review | past-commit | answered: the owner kept c530416 |
+| F20 | code_review | fix | fixed: task 2.3 runs dagger generate -y in workflows/recall/modules/distill (5db9f49) |
+| F21 | code_review | fix | fixed: task 4.3 the same (5db9f49) |
+| F22 | code_review | fix | fixed: no @ glued to nothing in the delta spec workflow-memory (three places) and design.md (5db9f49) |
+| F23, F24 | scenario_line, fails_when_line | test-first | fixed: the cve rate test has its Scenario and Fails when lines (0613a11) |
+| F25, F26, F27 | fails_when_line | test-first | fixed: each copy of the lesson tests names its own module in its Fails when line (0613a11) |
+
+Commits of the round:
+- 0613a11 test(role): give each lesson test its own Scenario and Fails when lines (Tests-For: verify; note lines only, every changed test a guard)
+- 5db9f49 docs(openspec): add the generate tasks, record the third slots reader
+- 4c16472 docs(openspec): say memory in the purpose of the lesson-reading spec
+
+Questions put to the owner: five, one per past commit (F15 to F19), in one Inbox message; each answer was Keep it as it is.
+
+Assumptions of the writers:
+- Test writer: the F23 test covers the scenario "A run with no memory has no lessons"; the cve-workflow clause that a run whose lessons have no text gets the prompt of a run with no memory has no scenario of its own (a small gap of the spec).
+- Code writer: every @ not glued to a word on its left breaks the Mentions rule; the usage line of design.md was reworded, and the same form stays in the usage text of cmd/loom/main.go, which is code; `dagger generate -y` in distill gave no diff.
+- Docs writer: only the Purpose of lesson-reading said slot, apart from workflow-slots, which the archive retires.
+
+Leads (in the debt log, D1 to D12): F1, F4 to F13, and F14 outside the change.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+Check command: sh scripts/check.sh, passed at 5db9f49 and 4c16472
+
+### Answers
+
+- Answer: past | a54661652890838d24b96dbf91b9d1f683d367a5 | keep | F15 breaking commit with no BREAKING CHANGE footer | 2026-12-21T19:38:06Z
+- Answer: past | 27dad6de74d5d27a30199005d3f5457c192d5875 | keep | F16 breaking commit with no BREAKING CHANGE footer | 2026-12-21T19:38:06Z
+- Answer: past | 5d85301b5b39b91884b83d1db89afcf96dd9ef69 | keep | F17 frozen file key change not marked breaking | 2026-12-21T19:38:06Z
+- Answer: past | 2e416dc02280d8522dcbaaa9f03fca8a9a49c004 | keep | F18 docs commit with no scope | 2026-12-21T19:38:06Z
+- Answer: past | c530416fac608db5334542c77ebab431fda7e117 | keep | F19 build report commit typed docs, not chore | 2026-12-21T19:38:06Z

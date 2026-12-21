@@ -1,0 +1,474 @@
+passes:
+- number: 1
+  kind: full
+  base: 577fad7
+  rules: openspec/verify.md
+  from: 577fad7f1a3abdb045186772c75466cc1bbcc245
+  to: c530416fac608db5334542c77ebab431fda7e117
+  at: '2026-12-21T19:29:39Z'
+  ran:
+  - verify_rules
+  - unasked
+  - docs
+  - decisions
+  - openspec
+  - test
+  - smell
+  - check
+  - test_lock
+  - code_review
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  notes:
+  - 'User-story check: all five stories covered by workflow-memory requirements; rule
+    1: i2c.yaml untouched, test_files patterns tight; rule 2: proposal has User stories;
+    rule 3 and other mechanical checks left to their sub-agents'
+  - Every behaviour of the diff traces to a scenario of the delta specs or to S6 of
+    design.md; the only edit outside the asked wording is docs/design.md:158, where
+    Hearsay's 'memory of decisions' became 'knowledge of its decisions' to keep clear
+    of the new term, a text change and no behaviour.
+  - Every living doc that named slot, --slot or slots now says memory and matches
+    the code (manifest key, flag, bundle, end record and run start record fields,
+    status line, frozen file, old-record fallback, refusals); docs/mvp.md keeps slot
+    as a dated plan; living specs are covered by the delta specs.
+  - All owner answers kept (every public name, memory everywhere, living docs only,
+    read both keys, glossary Memory); one agent choice departed (third slots reader)
+    with no Changed in the build entry.
+  - 12/12 tasks; 13 delta specs compared to baselines with the word swaps undone,
+    all faithful; validate --strict passes; 1 warning (lesson-reading Purpose), no
+    critical
+  - 'no CWE Top 25 weakness in the touched code: SQL is parameterized, the project
+    artifact name is checked before any path, and the digests read from old records
+    were written by the kernel'
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
+  - 'docs tool exit 1: every hit is kept by the Retired list or is no hit of the term:
+    docs/loom-v1 is a path the tool read from the Retired line; docs/reference.md
+    91-92 and 163 document the refusal and the read of old records; kernel and earlier.py
+    read old records; generated Dagger SDK hits are Python __slots__; docs/loom-v1,
+    docs/milestones, docs/mvp.md (milestone 1 plan of 2026-11-17) and other change
+    folders are records of their day'
+  - 'no link to a removed doc: design.md Removed is none'
+  - 101 tests counted as added (new, or renamed or moved with a new body)
+  - the diff changes no dependency file; Libraries is none
+  - build-report.md at HEAD holds no record of the kind past
+findings:
+- id: F1
+  pass: 1
+  check: docs
+  kind: lead
+  cites: GLOSSARY.md now names the concept Memory; docs/design.md line 158 was reworded
+    to avoid the clash
+  why: Principle 6 names as a violation a step that reads what an earlier step left
+    in memory, meaning process memory, which now reads as the renamed concept memory
+    that steps read and write by design; the change reworded such a collision in docs/design.md
+    (Hearsay as the project's memory) but not here.
+  where: docs/principles.md:21
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: D1
+- id: F2
+  pass: 1
+  check: decisions
+  kind: finding
+  cites: 'Architecture design, agent: Where is an old record with the key slots read?
+    In the two readers that exist: the kernel''s reader of the run start record (used
+    by launches, the bundle, status and freeze), and the recall step''s reader of
+    a frozen file'
+  why: The build reads the old key slots in a third reader, readStoredTopology on
+    every scanRun of the runs table, while the agent's choice puts the fallback only
+    in the two readers of the run start record and of the frozen file, and decisions.md
+    holds no Changed in the build entry that replaces that choice (the build report
+    records it only as fix slice S6).
+  where: internal/kernel/sqlite.go:181
+  introduced_by: c6fcb48
+  type: null
+  route: fix
+  outcome: fixed
+  debt: null
+- id: F3
+  pass: 1
+  check: openspec
+  kind: finding
+  cites: 'proposal.md What Changes: ''The spec workflow-slots becomes workflow-memory,
+    and every spec that says slot says memory.'''
+  why: 'WARNING (spec divergence): the Purpose of the main spec lesson-reading still
+    says ''the slot recall'', and no delta of the change can reach a Purpose, so after
+    archive a living spec still says slot, against the proposal''s line that every
+    spec that says slot says memory; fix the Purpose by hand at archive or in a docs
+    commit.'
+  where: openspec/specs/lesson-reading/spec.md:5
+  introduced_by: 6a3aa49
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F4
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: the rule "read the key memory, else the key slots,
+    never merge" is written three times, in readStoredTopology (sqlite.go:181, "if
+    _, ok := keys[\"memory\"]; ok { return t, nil }; if slots, ok := keys[\"slots\"]"),
+    boundMemoryOfStart (memory.go:153, "key := \"memory\" ... key = \"slots\"") and
+    _bound_memory (earlier.py:115), each with its own double decode, so a change of
+    the fallback must be made in each.'
+  where: internal/kernel/sqlite.go:181
+  introduced_by: c6fcb48
+  type: code
+  route: null
+  outcome: null
+  debt: D2
+- id: F5
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Shotgun Surgery: the path to the memory recall of a bundle, "((bundle.get(\"memory\")
+    or {}).get(\"recall\") or {})", is spelled out in lessons.py:22, earlier.py:42,
+    prompts.py:87 and step.py:64, so the rename had to edit each copy by hand; one
+    reader of the bound memory would have kept the key in one place.'
+  where: workflows/recall/modules/distill/src/recall_distill/earlier.py:42
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D3
+- id: F6
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Temporary Field: Run.Memory ("Memory map[string]BoundMemory") is
+    filled only by CreateRun callers and NextReady and is empty on every other read
+    of a run, as its comment says; the rename kept the field and its comment that
+    makes up for it rather than passing the bound memory where it is needed.'
+  where: internal/kernel/store.go:47
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D4
+- id: F7
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: the setup "BindMemory(top, \"recall\", ...);
+    NewRun(...); r.Memory = map[string]BoundMemory{\"recall\": bound}; CreateRun;
+    h.drain()" is repeated in waitingOldRun (old_record_test.go:188), writeRun (memory_write_test.go:193)
+    and TestAWaitingRunMadeBeforeTheRenameGoesOn (old_topology_test.go:249), and byPersonIn
+    repeats the Put plus AddPersonRevision loop of writeRun.'
+  where: internal/kernel/old_record_test.go:188
+  introduced_by: 9b21143
+  type: test
+  route: null
+  outcome: null
+  debt: D5
+- id: F8
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: the five cases "only memory / only slots /
+    both, memory wins / an empty memory and slots / neither" are written out twice
+    (TestTheBundleReadsTheBoundMemoryFromMemoryOrElseSlots at :276 and TestAFrozenFileListsTheBoundMemoryOfEveryRunUnderMemory
+    at :401), and the inline run creation at :288-292 is the body of startedRun at
+    :365.'
+  where: internal/kernel/old_record_test.go:276
+  introduced_by: 9b21143
+  type: test
+  route: null
+  outcome: null
+  debt: D6
+- id: F9
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Conditional Test Logic: the assertions branch on the case, "case
+    c.want == nil && present: ... case c.want != nil && !reflect.DeepEqual(got, c.want)"
+    at :304 and "if c.bound == nil { return }" in TestANewRunIsWrittenWithTheKeyMemory
+    at :457, so part of each table checks less than it reads.'
+  where: internal/kernel/old_record_test.go:304
+  introduced_by: 9b21143
+  type: test
+  route: null
+  outcome: null
+  debt: D7
+- id: F10
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: lessonsThrough re-spells writtenLessons and
+    writtenWhy as an escaped literal ("\"{\\\"lessons\\\":[{\\\"id\\\":\\\"lesson-1\\\"...")
+    and TestAStepWritesTheNextRevisionThroughItsMemory compares the digest of one
+    copy with the other; lessonsThroughSlot (old_word_test.go:451) is a third copy,
+    so the copies must be kept equal by hand.'
+  where: internal/kernel/memory_write_test.go:182
+  introduced_by: a61fcc8
+  type: test
+  route: null
+  outcome: null
+  debt: D8
+- id: F11
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: slotsTopology copies all of memoryTopology
+    with only "memory" changed to "slots" (old_topology_test.go derives such a form
+    with strings.Replace instead), and gatedWriteManifest (internal/kernel/old_record_test.go:38)
+    copies gatedManifest with only "write": true added.'
+  where: cmd/loom/old_word_test.go:15
+  introduced_by: d682857
+  type: test
+  route: null
+  outcome: null
+  debt: D9
+- id: F12
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: runStartBody adds one more copy of "kernel.OpenSQLite(filepath.Join(os.Getenv(\"LOOM_HOME\"),
+    \"loom.db\"))" plus a journal scan, beside retryReasons (memorywrite_test.go:75),
+    methods_test.go:151, open_test.go:265 and snapshot_folder_test.go:323.'
+  where: cmd/loom/memory_test.go:436
+  introduced_by: d682857
+  type: test
+  route: null
+  outcome: null
+  debt: D10
+- id: F13
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: the three test_lessons.py of scope, research
+    and write differ only in the module name and role_prompt, and the change made
+    the same edit (with_content, without_memory, the five new Scenario and Guard blocks)
+    three times.'
+  where: workflows/deep-research/modules/scope/tests/test_lessons.py:58
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D11
+- id: F14
+  pass: 1
+  check: smell
+  kind: outside
+  cites: null
+  why: 'Possible Magic Number: firstTeamLessonsDigest and secondTeamLessonsDigest
+    are SHA-256 hex strings "computed with sha256sum" outside the test, while the
+    same file computes digests with digestOf(text) at :407.'
+  where: cmd/loom/memory_test.go:39
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D12
+- id: F15
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: i2c.yaml repo.rules.release.breaking_footer
+  why: 'Past commit a546616 "feat(kernel)!: rename slot to memory in the manifest,
+    flag and bundle" marks a breaking change (manifest key, flag of loom start, bundle
+    field, run start record) but has no body and no BREAKING CHANGE: footer that says
+    what broke and how a user moves.'
+  where: i2c.yaml:42
+  introduced_by: a546616
+  type: docs
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F16
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: i2c.yaml repo.rules.release.breaking_footer
+  why: 'Past commit 27dad6d "feat(kernel)!: write through the artifact field memory"
+    marks a breaking change (envelope artifact field slot becomes memory, end record
+    field) but has no body and no BREAKING CHANGE: footer.'
+  where: i2c.yaml:42
+  introduced_by: 27dad6d
+  type: docs
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F17
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: i2c.yaml repo.rules.release.breaking_footer and repo.rules.release.added
+    (the layout of the store and the artifacts in it)
+  why: 'Past commit 5d85301 "feat(kernel): read slots of old run records and write
+    the frozen file with memory" changes the key of the frozen snapshot file from
+    slots to memory, a contract the proposal lists as breaking (layout of the artifacts
+    in the store), yet has no ! and no BREAKING CHANGE: footer.'
+  where: i2c.yaml:42
+  introduced_by: 5d85301
+  type: docs
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F18
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'docs/commits.md, Scopes: "A docs commit takes the scope of the doc"; Examples:
+    "Bad: no scope"; i2c.yaml repo.rules.commit.read'
+  why: 'Past commit 2e416dc "docs: rename slot to memory in the living docs" has no
+    scope; a docs commit takes the scope of the doc or of the code it documents, and
+    the examples mark a title with no scope as bad.'
+  where: docs/commits.md:27
+  introduced_by: 2e416dc
+  type: docs
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F19
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.release.typing: "A commit that holds only openspec/changes/<change
+    name>/build-report.md has the title chore(openspec): record the build report of
+    <change name>"'
+  why: 'Past commit c530416 holds only openspec/changes/slot-to-memory/build-report.md
+    but is titled "docs(openspec): record the build report of slot-to-memory"; the
+    rule fixes the title as chore(openspec): record the build report of <change name>.'
+  where: i2c.yaml:41
+  introduced_by: c530416
+  type: docs
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F20
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.tasks: "A section that changes a Dagger module''s
+    source has a task to run dagger generate -y"'
+  why: Task section 2 changes the source of the Dagger module workflows/recall/modules/distill
+    (step.py writes the field memory) but has no task to run dagger generate -y.
+  where: openspec/changes/slot-to-memory/tasks.md:9
+  introduced_by: 6a3aa49
+  type: docs
+  route: fix
+  outcome: fixed
+  debt: null
+- id: F21
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.tasks: "A section that changes a Dagger module''s
+    source has a task to run dagger generate -y"'
+  why: Task section 4 changes the source of the Dagger module workflows/recall/modules/distill
+    (earlier.py reads slots of old frozen files) but has no task to run dagger generate
+    -y.
+  where: openspec/changes/slot-to-memory/tasks.md:19
+  introduced_by: 6a3aa49
+  type: docs
+  route: fix
+  outcome: fixed
+  debt: null
+- id: F22
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md ## Text rules, Mentions: "no @ before a word, code spans and fenced
+    code included. Glue the @ to a word or drop it."'
+  why: The delta spec writes `@3` with the @ standing before a token and glued to
+    no word, which the text rule forbids also in code spans (the line is copied from
+    the main spec workflow-slots).
+  where: openspec/changes/slot-to-memory/specs/workflow-memory/spec.md:106
+  introduced_by: 6a3aa49
+  type: docs
+  route: fix
+  outcome: fixed
+  debt: null
+- id: F23
+  pass: 1
+  check: scenario_line
+  kind: finding
+  cites: 'mechanical check scenario_line: each test that the diff adds has a Scenario:
+    line before its first statement'
+  why: 'The test test_lessons_with_no_text_give_the_prompt_of_a_run_with_no_memory,
+    renamed from ..._no_slot with a new body (memory=False), has no Scenario: line
+    before its first statement.'
+  where: workflows/cve/modules/rate/tests/test_prompts.py:223
+  introduced_by: d682857
+  type: null
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F24
+  pass: 1
+  check: fails_when_line
+  kind: finding
+  cites: 'mechanical check fails_when_line: each test that the diff adds has a Fails
+    when: line'
+  why: 'The test test_lessons_with_no_text_give_the_prompt_of_a_run_with_no_memory,
+    renamed from ..._no_slot with a new body, has no Fails when: line.'
+  where: workflows/cve/modules/rate/tests/test_prompts.py:223
+  introduced_by: d682857
+  type: null
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F25
+  pass: 1
+  check: fails_when_line
+  kind: finding
+  cites: 'mechanical check fails_when_line: two added tests with the same Fails when:
+    line'
+  why: 'Two added tests share the Fails when: line ''the prompt of a bundle with no
+    field memory names lessons.'': test_a_run_with_no_memory_names_no_lessons in workflows/cve/modules/rate/tests/test_prompts.py:206
+    and in workflows/tender/modules/sort/tests/test_prompts.py:235.'
+  where: workflows/cve/modules/rate/tests/test_prompts.py:206
+  introduced_by: d682857
+  type: null
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F26
+  pass: 1
+  check: fails_when_line
+  kind: finding
+  cites: 'mechanical check fails_when_line: two added tests with the same Fails when:
+    line'
+  why: 'Three added tests share the Fails when: line ''an empty list of lessons in
+    the memory recall changes the prompt.'': test_an_empty_list_of_lessons_leaves_the_prompt_as_with_no_memory
+    in workflows/deep-research/modules/research/tests/test_lessons.py:130, scope/tests/test_lessons.py:129
+    and write/tests/test_lessons.py:129.'
+  where: workflows/deep-research/modules/research/tests/test_lessons.py:130
+  introduced_by: d682857
+  type: null
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F27
+  pass: 1
+  check: fails_when_line
+  kind: finding
+  cites: 'mechanical check fails_when_line: two added tests with the same Fails when:
+    line'
+  why: 'Three added tests share the Fails when: line ''lessons with no text in the
+    memory recall change the prompt.'': test_lessons_with_no_text_leave_the_prompt_as_with_no_memory
+    in workflows/deep-research/modules/research/tests/test_lessons.py:138, scope/tests/test_lessons.py:137
+    and write/tests/test_lessons.py:137.'
+  where: workflows/deep-research/modules/research/tests/test_lessons.py:138
+  introduced_by: d682857
+  type: null
+  route: test-first
+  outcome: fixed
+  debt: null
