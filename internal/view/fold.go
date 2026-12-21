@@ -62,8 +62,10 @@ type Launch struct {
 }
 
 // Call is one model call of a launch, from its start and its end entry.
-// A call with no end entry is open while the run's status is running, and
-// cut otherwise.
+// A call with no end entry is open while the run's status is running and
+// its launch is still at work, and cut once its launch has ended (a later
+// loom.retry, loom.step.end or loom.step.start of the same step) or the run
+// no longer runs.
 type Call struct {
 	ID         string            `json:"id"`
 	Status     string            `json:"status,omitempty"` // of its end entry, or open or cut
@@ -95,8 +97,9 @@ type Event struct {
 // Fold folds a run and its journal entries, in journal order, into the view
 // document. An entry of an event it does not know is kept in the events and
 // changes nothing else. The run's row gives what the journal does not hold:
-// whether a call with no end entry is open or cut, and the gate the run
-// waits at, since the kernel writes no entry when it enters a gate.
+// whether a call with no end entry of a launch still at work is open or
+// cut, and the gate the run waits at, since the kernel writes no entry when
+// it enters a gate.
 func Fold(run kernel.Run, entries []kernel.Entry) Doc {
 	f := folder{doc: Doc{
 		Run: RunInfo{
@@ -113,15 +116,31 @@ func Fold(run kernel.Run, entries []kernel.Entry) Doc {
 	return f.doc
 }
 
-// unended marks each call with no end entry: open while the run runs, and
-// cut once it no longer runs.
+// unended marks each call with no end entry whose launch is still at work:
+// open while the run runs, and cut once it no longer runs. A call whose
+// launch has ended is already cut by launchEnded.
 func (f *folder) unended() {
 	status := "cut"
 	if f.run.Status == kernel.Running {
 		status = "open"
 	}
 	for _, at := range f.calls {
-		f.doc.Steps[at.step].Launches[at.launch].Calls[at.call].Status = status
+		if c := &f.doc.Steps[at.step].Launches[at.launch].Calls[at.call]; c.Status == "" {
+			c.Status = status
+		}
+	}
+}
+
+// launchEnded marks cut each call with no end entry yet of the step: an
+// entry that ends a launch of the step, a loom.retry, a loom.step.end or a
+// later loom.step.start, ends the launch that made it. The call stays among
+// the calls whose end entry is still to come, so that an end entry that
+// comes after all still gives its status.
+func (f *folder) launchEnded(step string) {
+	for _, at := range f.calls {
+		if f.doc.Steps[at.step].ID == step {
+			f.doc.Steps[at.step].Launches[at.launch].Calls[at.call].Status = "cut"
+		}
 	}
 }
 
@@ -194,6 +213,7 @@ func (f *folder) stepStart(e kernel.Entry) string {
 		Launch int `json:"launch"`
 	}
 	json.Unmarshal(e.Attrs, &a) //nolint:errcheck // a launch of no number is a new visit
+	f.launchEnded(e.Step)
 	s := f.openVisit(e.Step)
 	if s == nil || a.Launch <= 1 {
 		kind := kernel.KindAgent
@@ -243,6 +263,7 @@ func (f *folder) retry(e kernel.Entry) string {
 		Reason string `json:"reason"`
 	}
 	json.Unmarshal(e.Body, &b) //nolint:errcheck // the launch then shows no reason
+	f.launchEnded(e.Step)
 	if l := f.openLaunch(e.Step); l != nil {
 		l.Status, l.Reason, l.Ended = "failed", b.Reason, e.Time
 	}
@@ -281,6 +302,7 @@ func (f *folder) stepEnd(e kernel.Entry) string {
 		Error   string `json:"error"`
 	}
 	json.Unmarshal(e.Attrs, &a) //nolint:errcheck // the step then shows no outcome
+	f.launchEnded(e.Step)
 	if l := f.openLaunch(e.Step); l != nil && l.Status != "failed" {
 		l.Status, l.Ended = a.Outcome, e.Time
 	}
