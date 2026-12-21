@@ -67,7 +67,7 @@ EFFORT = "high"
 
 
 def bundle_with(question=None):
-    """Return the sample bundle with a CVE object as its question, and no slot.
+    """Return the sample bundle with a CVE object as its question, and no memory.
 
     question is the object or the raw text of the question (default: CVE).
     """
@@ -75,7 +75,7 @@ def bundle_with(question=None):
     if question is None:
         question = CVE
     bundle["input"] = {"question": question if isinstance(question, str) else json.dumps(question)}
-    del bundle["slots"]
+    del bundle["memory"]
     return bundle
 
 

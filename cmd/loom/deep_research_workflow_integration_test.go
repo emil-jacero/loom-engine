@@ -27,7 +27,7 @@ import (
 // agent step scope with a limit of three visits, the gate plan with the
 // answers approve and revise, its methods command and annotate on plan.md,
 // the agent step research with the secret search_key from BRAVE_API_KEY, the
-// agent step write, the feedback block of report.md and the slot recall.
+// agent step write, the feedback block of report.md and the memory recall.
 
 // deepResearchSteps are the three agent steps, each on a step module of its
 // own under workflows/deep-research/modules.
@@ -66,9 +66,9 @@ type deepResearchManifest struct {
 			Methods []deepResearchMethod `json:"methods"`
 		} `json:"artifacts"`
 	} `json:"feedback"`
-	Slots map[string]struct {
+	Memory map[string]struct {
 		Description string `json:"description"`
-	} `json:"slots"`
+	} `json:"memory"`
 }
 
 // readDeepResearchManifest reads workflows/deep-research/workflow.json. It
@@ -149,6 +149,10 @@ func tomlList(t *testing.T, path, header, key string) ([]string, bool) {
 // Scenario: deep-research passes loom check and starts as a manifest
 // workflow (loom check exits 0).
 func TestDeepResearchWorkflowPassesLoomCheck(t *testing.T) {
+	// Scenario: deep-research passes loom check and starts as a manifest workflow
+	// Fails when: loom check refuses workflows/deep-research once its
+	// manifest says memory.
+	// Guard: loom check passes before and after the rename.
 	workflowFoldersEnv(t)
 	t.Setenv("LOOM_DAGGER", filepath.Join(t.TempDir(), "dagger-must-not-run"))
 	out, err := runCheck(t, "deep-research")
@@ -247,9 +251,12 @@ func TestDeepResearchWorkflowManifestGivesTheSearchKeyOnlyToResearch(t *testing.
 	}
 }
 
-// Requirement: the feedback block of report.md and the slot recall, as the
-// topology of modules/research declared them.
-func TestDeepResearchWorkflowManifestDeclaresTheFeedbackOfTheReportAndTheSlotRecall(t *testing.T) {
+// Requirement: the feedback block of report.md and the memory recall, as
+// the topology of modules/research declared them.
+func TestDeepResearchWorkflowManifestDeclaresTheFeedbackOfTheReportAndTheMemoryRecall(t *testing.T) {
+	// Scenario: A run of the deep-research workflow takes the memory
+	// Fails when: workflows/deep-research/workflow.json declares no memory
+	// recall with a description under the key memory.
 	m := readDeepResearchManifest(t)
 	scopes := map[string]string{
 		"sources":  "Which sources the report uses, and how it cites them.",
@@ -283,12 +290,12 @@ func TestDeepResearchWorkflowManifestDeclaresTheFeedbackOfTheReportAndTheSlotRec
 	if got := report.Methods[1].Module; got != "../../modules/plannotator" {
 		t.Errorf("the method annotate of report.md points to %q, want ../../modules/plannotator", got)
 	}
-	recall, ok := m.Slots["recall"]
-	if !ok || len(m.Slots) != 1 {
-		t.Fatalf("the manifest declares the slots %v, want the one slot recall", slices.Sorted(maps.Keys(m.Slots)))
+	recall, ok := m.Memory["recall"]
+	if !ok || len(m.Memory) != 1 {
+		t.Fatalf("the manifest declares the memory %v, want the one memory recall", slices.Sorted(maps.Keys(m.Memory)))
 	}
 	if strings.TrimSpace(recall.Description) == "" {
-		t.Errorf("the slot recall has no description")
+		t.Errorf("the memory recall has no description")
 	}
 }
 
@@ -299,6 +306,10 @@ func TestDeepResearchWorkflowManifestDeclaresTheFeedbackOfTheReportAndTheSlotRec
 // the start: LOOM_DAGGER names a program that does not exist. The name
 // resolves to the folder workflows/deep-research.
 func TestDeepResearchWorkflowRunStartsAtScopeWithNoDaggerCall(t *testing.T) {
+	// Scenario: deep-research passes loom check and starts as a manifest workflow
+	// Fails when: loom start deep-research creates no run at the state scope
+	// once its manifest says memory.
+	// Guard: the run starts before and after the rename.
 	for _, workflow := range []string{"deep-research", "workflows/deep-research"} {
 		t.Run(strings.ReplaceAll(workflow, "/", "_"), func(t *testing.T) {
 			workflowFoldersEnv(t)
@@ -325,6 +336,9 @@ func TestDeepResearchWorkflowRunStartsAtScopeWithNoDaggerCall(t *testing.T) {
 // scope of research names the client ./modules/tools. The pyproject.toml of
 // each module agrees: only research depends on dagger-clients-tools.
 func TestDeepResearchWorkflowOnlyResearchBindsModulesTools(t *testing.T) {
+	// Scenario: Each deep-research step runs as a standalone module exposing run
+	// Fails when: a step module other than research binds modules/tools.
+	// Guard: the rename changes no module binding.
 	root := repoRoot(t)
 	toml := filepath.Join(root, "dagger.toml")
 	for _, step := range deepResearchSteps {

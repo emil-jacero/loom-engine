@@ -1,6 +1,6 @@
 """Run with: python3 -m unittest discover -s workflows/tender/modules/sort/tests
 
-The step sort ends as invalid, with no model call, on a question or a slot
+The step sort ends as invalid, with no model call, on a question or a memory
 content that it cannot read. For a notice that it can read, it offers the
 model the tool answer, takes the arguments of the model's call of that tool
 as the answer, checks the answer, sends a failed reply back once, and returns
@@ -66,17 +66,17 @@ def bundle_with(notice=None, content=None):
     """Return the sample bundle with a notice object as its question.
 
     notice is the object or the raw text of the question (default: NOTICE).
-    With content, the bundle holds the slot recall with that content, and
-    otherwise no slot.
+    With content, the bundle holds the memory recall with that content, and
+    otherwise no memory.
     """
     bundle = copy.deepcopy(SAMPLE)
     if notice is None:
         notice = NOTICE
     bundle["input"] = {"question": notice if isinstance(notice, str) else json.dumps(notice)}
     if content is None:
-        del bundle["slots"]
+        del bundle["memory"]
     else:
-        bundle["slots"]["recall"]["content"] = content
+        bundle["memory"]["recall"]["content"] = content
     return bundle
 
 
@@ -138,8 +138,10 @@ class TheAgentRefusesAQuestionThatItCannotRead(SortCase):
 
 
 class TheAgentReadsTheTextsOfTheLessons(SortCase):
-    # Scenario: Lessons that are not JSON end the step as invalid.
     async def test_lessons_that_are_not_json_end_the_step_as_invalid_with_no_model_call(self):
+        # Scenario: Lessons that are not JSON end the step as invalid
+        # Fails when: the step does not read the bundle field memory, so it
+        # asks the model with no lessons in place of ending as invalid.
         envelope, chats = await run(bundle_with(content="A notice for works from Norway goes to maple."))
         self.assertEqual(chats.calls, [], "the step asked the model")
         self.assertEqual(envelope["outcome"], "invalid")

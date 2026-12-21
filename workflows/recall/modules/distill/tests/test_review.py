@@ -124,7 +124,7 @@ def full_counts():
 
 def bundle_with(content, revision_number, digest):
     bundle = copy.deepcopy(BUNDLE)
-    bundle["slots"]["recall"] = {"artifact": ARTIFACT, "revision": revision_number, "digest": digest, "content": content}
+    bundle["memory"]["recall"] = {"artifact": ARTIFACT, "revision": revision_number, "digest": digest, "content": content}
     return bundle
 
 

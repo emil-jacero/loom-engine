@@ -68,15 +68,15 @@ type oneStepManifest struct {
 		Module string            `json:"module"`
 		On     map[string]string `json:"on"`
 	} `json:"steps"`
-	Slots map[string]struct {
+	Memory map[string]struct {
 		Description string `json:"description"`
-	} `json:"slots"`
+	} `json:"memory"`
 }
 
 // mustBeOneStepManifest checks that workflows/<folder>/workflow.json is a
 // loom.workflow/v1 manifest with the name, whose entry is the one agent step
 // on ./modules/<step> that goes on done to deliver, with no gate, and that
-// declares the one slot recall with a description.
+// declares the one memory recall with a description.
 func mustBeOneStepManifest(t *testing.T, folder, name, step string) {
 	t.Helper()
 	path := filepath.Join(repoRoot(t), "workflows", folder, "workflow.json")
@@ -102,12 +102,12 @@ func mustBeOneStepManifest(t *testing.T, folder, name, step string) {
 	if want := map[string]string{"done": "deliver"}; !maps.Equal(s.On, want) {
 		t.Errorf("the step %s goes on %v, want %v", step, s.On, want)
 	}
-	recall, ok := m.Slots["recall"]
-	if !ok || len(m.Slots) != 1 {
-		t.Fatalf("the manifest declares the slots %v, want the one slot recall", m.Slots)
+	recall, ok := m.Memory["recall"]
+	if !ok || len(m.Memory) != 1 {
+		t.Fatalf("the manifest declares the memory %v, want the one memory recall", m.Memory)
 	}
 	if strings.TrimSpace(recall.Description) == "" {
-		t.Errorf("the slot recall has no description")
+		t.Errorf("the memory recall has no description")
 	}
 }
 
@@ -182,8 +182,12 @@ func startCVERun(t *testing.T, workflow string, args ...string) string {
 }
 
 // Done when: loom check cve passes.
-// Requirement: The CVE workflow declares one step, its rating and its slot.
+// Requirement: The CVE workflow declares one step, its rating and its memory.
 func TestCVEWorkflowPassesLoomCheck(t *testing.T) {
+	// Scenario: A run of the CVE workflow starts
+	// Fails when: loom check refuses workflows/cve, whose manifest says
+	// memory.
+	// Guard: loom check cve passes before and after the rename.
 	workflowFoldersEnv(t)
 	t.Setenv("LOOM_DAGGER", filepath.Join(t.TempDir(), "dagger-must-not-run"))
 	out, err := runCheck(t, "cve")
@@ -195,12 +199,15 @@ func TestCVEWorkflowPassesLoomCheck(t *testing.T) {
 	}
 }
 
-// Requirement: The CVE workflow declares one step, its rating and its slot.
+// Requirement: The CVE workflow declares one step, its rating and its memory.
 // workflows/cve/workflow.json is a loom.workflow/v1 manifest named
 // cve-severity, with the entry rate, one agent step rate on ./modules/rate
-// that goes on done to deliver, no gate, and the slot recall with a
+// that goes on done to deliver, no gate, and the memory recall with a
 // description.
-func TestCVEWorkflowManifestDeclaresOneStepAndTheSlotRecall(t *testing.T) {
+func TestCVEWorkflowManifestDeclaresOneStepAndTheMemoryRecall(t *testing.T) {
+	// Scenario: A run binds the memory recall
+	// Fails when: workflows/cve/workflow.json declares no memory recall
+	// with a description under the key memory.
 	mustBeOneStepManifest(t, "cve", "cve-severity", "rate")
 }
 
@@ -208,6 +215,10 @@ func TestCVEWorkflowManifestDeclaresOneStepAndTheSlotRecall(t *testing.T) {
 // Done when: on a local engine, loom start cve and loom start workflows/cve
 // each create a run, and loom status shows it with the workflow cve-severity.
 func TestCVEWorkflowRunStarts(t *testing.T) {
+	// Scenario: A run of the CVE workflow starts
+	// Fails when: loom start cve or loom start workflows/cve creates no run
+	// of cve-severity.
+	// Guard: the run starts before and after the rename.
 	for _, workflow := range []string{"cve", "workflows/cve"} {
 		t.Run(strings.ReplaceAll(workflow, "/", "_"), func(t *testing.T) {
 			workflowFoldersEnv(t)
@@ -224,6 +235,10 @@ func TestCVEWorkflowRunStarts(t *testing.T) {
 // Done when: loom feedback fields lists the field severity of rating.json
 // with its four values.
 func TestCVEWorkflowFieldOfTheSeverityIsListed(t *testing.T) {
+	// Scenario: The field of the severity is listed
+	// Fails when: loom feedback fields of a run of cve does not list the
+	// four values of severity.
+	// Guard: the field is listed before and after the rename.
 	workflowFoldersEnv(t)
 	id := startCVERun(t, "cve")
 	got := loom(t, "feedback", "fields", id)
@@ -233,17 +248,16 @@ func TestCVEWorkflowFieldOfTheSeverityIsListed(t *testing.T) {
 	}
 }
 
-// Scenario: A run binds the slot recall.
-// Done when: a run started with --slot recall=<name> names the slot with the
-// project artifact and its revision.
-//
 // The project artifact team-lessons has one revision by a person, which
 // counts, so the run binds revision 1 with its digest.
-func TestCVEWorkflowRunBindsTheSlotRecall(t *testing.T) {
+func TestCVEWorkflowRunBindsTheMemoryRecall(t *testing.T) {
+	// Scenario: A run binds the memory recall
+	// Fails when: loom start cve does not take --memory recall=team-lessons,
+	// or loom status names no memory recall with revision 1 and its digest.
 	workflowFoldersEnv(t)
 	byPerson(t, "team-lessons", firstTeamLessons, "The first lessons.")
-	id := startCVERun(t, "cve", "--slot", "recall=team-lessons")
-	mustNameRevision(t, slotLine(t, id, "team-lessons"), "1", firstTeamLessonsDigest)
+	id := startCVERun(t, "cve", "--memory", "recall=team-lessons")
+	mustNameRevision(t, memoryLine(t, id, "team-lessons"), "1", firstTeamLessonsDigest)
 }
 
 // Done when: modules/cve is gone, and dagger.toml names no scope for it.

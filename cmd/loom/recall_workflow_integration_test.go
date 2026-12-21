@@ -64,10 +64,10 @@ type recallManifest struct {
 	Snapshot *struct {
 		Description string `json:"description"`
 	} `json:"snapshot"`
-	Slots map[string]struct {
+	Memory map[string]struct {
 		Description string `json:"description"`
 		Write       bool   `json:"write"`
-	} `json:"slots"`
+	} `json:"memory"`
 }
 
 // readRecallManifest reads workflows/recall/workflow.json. It fails the test
@@ -114,10 +114,13 @@ func TestRecallWorkflowPassesLoomCheck(t *testing.T) {
 
 // Requirement: A person starts a run of the recall workflow.
 // workflows/recall/workflow.json is a loom.workflow/v1 manifest named recall,
-// that declares a snapshot, the slot recall with write, the entry distill,
+// that declares a snapshot, the memory recall with write, the entry distill,
 // and the agent step distill on ./modules/distill with the snapshot argument
 // folder, which goes on done to the gate review.
-func TestRecallWorkflowManifestDeclaresTheSnapshotTheSlotAndTheStepDistill(t *testing.T) {
+func TestRecallWorkflowManifestDeclaresTheSnapshotTheMemoryAndTheStepDistill(t *testing.T) {
+	// Scenario: A run starts with a new name for its lessons
+	// Fails when: workflows/recall/workflow.json declares no memory recall
+	// with write and a description under the key memory.
 	m := readRecallManifest(t)
 	if m.Schema != "loom.workflow/v1" || m.Name != "recall" || m.Entry != "distill" {
 		t.Errorf("the manifest has schema %q, name %q and entry %q, want loom.workflow/v1, recall and distill", m.Schema, m.Name, m.Entry)
@@ -125,14 +128,14 @@ func TestRecallWorkflowManifestDeclaresTheSnapshotTheSlotAndTheStepDistill(t *te
 	if m.Snapshot == nil || strings.TrimSpace(m.Snapshot.Description) == "" {
 		t.Errorf("the manifest declares no snapshot with a description: %+v", m.Snapshot)
 	}
-	recall, ok := m.Slots["recall"]
+	recall, ok := m.Memory["recall"]
 	switch {
-	case !ok || len(m.Slots) != 1:
-		t.Errorf("the manifest declares the slots %v, want the one slot recall", slices.Sorted(maps.Keys(m.Slots)))
+	case !ok || len(m.Memory) != 1:
+		t.Errorf("the manifest declares the memory %v, want the one memory recall", slices.Sorted(maps.Keys(m.Memory)))
 	case !recall.Write:
-		t.Errorf("the slot recall has no write, want write")
+		t.Errorf("the memory recall has no write, want write")
 	case strings.TrimSpace(recall.Description) == "":
-		t.Errorf("the slot recall has no description")
+		t.Errorf("the memory recall has no description")
 	}
 	distill, ok := m.Steps["distill"]
 	if !ok {
@@ -203,24 +206,27 @@ func TestRecallWorkflowStepDistillHasALimitOfThreeVisits(t *testing.T) {
 	}
 }
 
-// Scenario: A run starts with a new name for its lessons.
-// On a local engine, loom start recall <workflow that has a run> --slot
+// On a local engine, loom start recall <workflow that has a run> --memory
 // recall=<new name>, and loom start workflows/recall with the same
 // arguments, each create a run, and loom status <run> shows the workflow
-// recall, the state distill, the slot recall with that name and no revision,
-// and the snapshot line with the named workflow.
+// recall, the state distill, the memory recall with that name and no
+// revision, and the snapshot line with the named workflow.
 //
 // The workflow to learn from is the real CVE workflow, the folder
 // workflows/cve: one run of it is started and never served. The store
 // under LOOM_HOME is new, so no project artifact has the name new-lessons.
 // The name recall resolves to workflows/recall.
 func TestRecallWorkflowRunStartsWithANewNameForItsLessons(t *testing.T) {
+	// Scenario: A run starts with a new name for its lessons
+	// Fails when: loom start recall does not take --memory recall=new-lessons,
+	// or loom status prints no line that starts with memory and names the
+	// memory recall with new-lessons and no revision.
 	for _, workflow := range []string{"recall", "workflows/recall"} {
 		t.Run(strings.ReplaceAll(workflow, "/", "_"), func(t *testing.T) {
 			workflowFoldersEnv(t)
 			startCVERun(t, "cve")
 
-			id := startRun(t, workflow, "cve-severity", "--slot", "recall=new-lessons")
+			id := startRun(t, workflow, "cve-severity", "--memory", "recall=new-lessons")
 			if !strings.HasPrefix(id, "r-") {
 				t.Fatalf("loom start of %s printed no run id: %q", workflow, id)
 			}
@@ -232,16 +238,16 @@ func TestRecallWorkflowRunStartsWithANewNameForItsLessons(t *testing.T) {
 				t.Errorf("loom status shows the state line %q, want %q", got, want)
 			}
 
-			slot := statusLine(t, id, "slot")
-			if !slices.Contains(slot, "recall") || !slices.Contains(slot, "new-lessons") {
-				t.Errorf("the slot line does not name the slot recall and the name new-lessons: %q", slot)
+			memory := statusLine(t, id, "memory")
+			if !slices.Contains(memory, "recall") || !slices.Contains(memory, "new-lessons") {
+				t.Errorf("the memory line does not name the memory recall and the name new-lessons: %q", memory)
 			}
 			// A bound revision has a digest.
-			if slices.Contains(slot, "digest") {
-				t.Errorf("the slot line names a revision, want none: %q", slot)
+			if slices.Contains(memory, "digest") {
+				t.Errorf("the memory line names a revision, want none: %q", memory)
 			}
-			if !slices.Contains(slot, "no") || !slices.Contains(slot, "revision") {
-				t.Errorf("the slot line does not say that new-lessons has no revision: %q", slot)
+			if !slices.Contains(memory, "no") || !slices.Contains(memory, "revision") {
+				t.Errorf("the memory line does not say that new-lessons has no revision: %q", memory)
 			}
 
 			snapshot := statusLine(t, id, "snapshot")

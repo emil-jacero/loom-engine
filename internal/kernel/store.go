@@ -44,6 +44,8 @@ type Run struct {
 	// and add a write through a slot. Any other read of a run leaves it
 	// empty: the bundle and the status read that record (FilledSlots).
 	Slots map[string]FilledSlot
+	// Memory is a compile-only stub of slot-to-memory S1: nothing reads it.
+	Memory map[string]BoundMemory
 	// Snapshot names what the run froze: the workflow that it learns from
 	// and the digest of its frozen file. It is set when a run of a workflow
 	// with a snapshot is created, after the file is stored, and CreateRun

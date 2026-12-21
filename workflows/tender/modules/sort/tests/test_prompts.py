@@ -1,7 +1,7 @@
 """Run with: python3 -m unittest discover -s workflows/tender/modules/sort/tests
 
 The step sort builds its prompt from the notice of the run, its id, its
-title, its text and its fields, and from the lesson texts of the slot recall
+title, its text and its fields, and from the lesson texts of the memory recall
 (spec tender-workflow of the change recall-policy-test). The bundle is the
 sample bundle file of the kernel tests, cmd/loom/testdata/sample-bundle.json,
 with a notice object as its question.
@@ -56,27 +56,27 @@ TEXT = "Galway County Council seeks a supplier for the cleaning of six office bu
 FIELDS = {"country": "IRL", "value-eur": 75000}
 NOTICE = {"id": ID, "title": TITLE, "text": TEXT, "fields": FIELDS}
 
-# Two lesson texts of the slot recall, in the order of its list.
+# Two lesson texts of the memory recall, in the order of its list.
 FIRST = "A notice for works from Norway goes to maple."
 SECOND = "A framework agreement for services goes to alder."
 LESSONS = json.dumps({"lessons": [{"text": FIRST, "why": "Two notices of works were sorted wrong."}, {"text": SECOND}]})
 
 
-def bundle_with(notice=None, content=None, slots=False):
+def bundle_with(notice=None, content=None, memory=False):
     """Return the sample bundle with a notice object as its question.
 
     notice is the object or the raw text of the question (default: NOTICE).
-    With slots True the bundle holds the slot recall, and content replaces
-    its content. With slots False (the default) the bundle holds no slot.
+    With memory True the bundle holds the memory recall, and content replaces
+    its content. With memory False (the default) the bundle holds no memory.
     """
     bundle = copy.deepcopy(SAMPLE)
     if notice is None:
         notice = NOTICE
     bundle["input"] = {"question": notice if isinstance(notice, str) else json.dumps(notice)}
-    if not slots:
-        del bundle["slots"]
+    if not memory:
+        del bundle["memory"]
     elif content is not None:
-        bundle["slots"]["recall"]["content"] = content
+        bundle["memory"]["recall"]["content"] = content
     return bundle
 
 
@@ -202,41 +202,59 @@ class TheAgentRefusesAQuestionThatItCannotRead(SortCase):
 
 
 class TheAgentReadsTheTextsOfTheLessons(SortCase):
-    # Scenario: The lessons stand in the prompt.
     # Done when: the prompt builder returns a prompt with each lesson text for a bundle.
     def test_the_prompt_holds_both_lesson_texts(self):
-        prompt = prompts.sort(bundle_with(content=LESSONS, slots=True))
+        # Scenario: The lessons stand in the prompt
+        # Fails when: the step does not read the lessons from the bundle field
+        # memory, so the prompt holds neither text.
+        prompt = prompts.sort(bundle_with(content=LESSONS, memory=True))
         for text in (FIRST, SECOND):
             with self.subTest(lesson=text):
                 self.assertIn(text, prompt)
 
     def test_the_lessons_stand_after_the_notice(self):
-        prompt = prompts.sort(bundle_with(content=LESSONS, slots=True))
+        # Scenario: The lessons stand in the prompt
+        # Fails when: the texts of the memory recall are not in the prompt
+        # after the notice.
+        prompt = prompts.sort(bundle_with(content=LESSONS, memory=True))
         end = notice_end(prompt)
         for text in (FIRST, SECOND):
             with self.subTest(lesson=text):
                 self.assertGreater(prompt.find(text), end, prompt)
 
-    # Scenario: A run with no slot has no part for lessons.
-    def test_a_run_with_no_slot_ends_with_the_notice(self):
+    def test_a_run_with_no_memory_ends_with_the_notice(self):
+        # Scenario: A run with no memory has no part for lessons
+        # Fails when: the prompt of a bundle with no field memory goes on
+        # after the notice.
+        # Guard: before the rename a bundle with neither field ends with the notice.
         prompt = prompts.sort(bundle_with())
         # After the last value of the notice, only markup may follow: closing tags, marks and space.
         tail = re.sub(r"<[^>]*>", "", prompt[notice_end(prompt):])
         self.assertIsNone(re.search(r"\w", tail), f"the prompt goes on after the notice:\n{prompt}")
 
-    def test_a_run_with_no_slot_names_no_lessons(self):
+    def test_a_run_with_no_memory_names_no_lessons(self):
+        # Scenario: A run with no memory has no part for lessons
+        # Fails when: the prompt of a bundle with no field memory names
+        # lessons.
+        # Guard: before the rename a bundle with neither field names no lessons.
         self.assertNotIn("lesson", prompts.sort(bundle_with()).lower())
 
-    # Done when: the prompt builder fails with a named error on each slot content that it cannot read.
-    def test_content_that_is_not_json_is_refused_with_an_error_that_names_the_slot(self):
+    # Done when: the prompt builder fails with a named error on each memory content that it cannot read.
+    def test_content_that_is_not_json_is_refused_with_an_error_that_names_the_memory(self):
+        # Scenario: Lessons that are not JSON end the step as invalid
+        # Fails when: content of the memory recall that is not JSON does not
+        # stop the prompt, or the error does not name the memory recall.
         with self.assertRaises(ValueError) as caught:
-            prompts.sort(bundle_with(content=FIRST, slots=True))
-        self.assertTrue(names_word(str(caught.exception), "recall"), str(caught.exception))
+            prompts.sort(bundle_with(content=FIRST, memory=True))
+        self.assertIn("memory recall", str(caught.exception))
 
-    def test_content_with_no_list_of_lessons_is_refused_with_an_error_that_names_the_slot(self):
+    def test_content_with_no_list_of_lessons_is_refused_with_an_error_that_names_the_memory(self):
+        # Scenario: Lessons that are not JSON end the step as invalid
+        # Fails when: content of the memory recall with no list lessons does
+        # not stop the prompt, or the error does not name the memory recall.
         with self.assertRaises(ValueError) as caught:
-            prompts.sort(bundle_with(content=json.dumps({"items": [{"text": FIRST}]}), slots=True))
-        self.assertTrue(names_word(str(caught.exception), "recall"), str(caught.exception))
+            prompts.sort(bundle_with(content=json.dumps({"items": [{"text": FIRST}]}), memory=True))
+        self.assertIn("memory recall", str(caught.exception))
 
 
 if __name__ == "__main__":

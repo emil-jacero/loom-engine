@@ -4,11 +4,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/emil-jacero/loom-engine/internal/kernel"
 )
 
 // The scenarios of the blocks of a topology that start from a workflow
 // manifest (change migrate-workflows-to-manifests, slice S5): feedback
-// fields, slots, gate methods and the snapshot. loom start reads a workflow
+// fields, memory, gate methods and the snapshot. loom start reads a workflow
 // folder with no Dagger call, so these tests start real workflow folders of
 // the repo with a LOOM_DAGGER that does not exist. Each is a guard: the
 // kernel reads these blocks from a manifest already, and the tests keep it
@@ -28,7 +30,7 @@ func repoWorkflowsEnv(t *testing.T) {
 	t.Setenv("LOOM_DAGGER", filepath.Join(t.TempDir(), "dagger-must-not-run"))
 }
 
-// plainManifest declares no feedback block, no slots block, no snapshot
+// plainManifest declares no feedback block, no memory block, no snapshot
 // block, and a gate with no list of methods.
 const plainManifest = `{
   "schema": "loom.workflow/v1",
@@ -80,21 +82,32 @@ func TestStartOfAManifestWithNoFeedbackBlockCreatesTheRun(t *testing.T) {
 	mustContain(t, "the fields", loom(t, "feedback", "fields", id), "no feedback fields")
 }
 
-// Scenario (workflow-slots): A workflow with a declared slot starts. The
-// manifest of workflows/stub declares the slot recall with a description.
-// Guard.
-func TestStartOfAManifestWithADeclaredSlotCreatesTheRun(t *testing.T) {
+// The manifest of workflows/stub declares the memory recall with a
+// description.
+func TestStartOfAManifestWithADeclaredMemoryCreatesTheRun(t *testing.T) {
+	// Scenario: A workflow with a declared memory starts
+	// Fails when: workflows/stub does not declare the memory recall under
+	// the key memory, or loom start does not create its run.
 	repoWorkflowsEnv(t)
 	startsARun(t, "stub", "why is the sky blue?")
+	wf, err := kernel.LoadWorkflow("workflows/stub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(wf.Topology.Memory["recall"].Description) == "" {
+		t.Errorf("workflows/stub declares no memory recall with a description: %+v", wf.Topology.Memory)
+	}
 }
 
-// Scenario (workflow-slots): A workflow with no slots block starts, and the
-// workflow declares no slot: a --slot for it is refused and names the slot.
-// Guard.
-func TestStartOfAManifestWithNoSlotsBlockCreatesTheRun(t *testing.T) {
+// The workflow declares no memory: a --memory for it is refused and names
+// the memory.
+func TestStartOfAManifestWithNoMemoryBlockCreatesTheRun(t *testing.T) {
+	// Scenario: A workflow with no memory block starts
+	// Fails when: a manifest with no memory block does not start, or a
+	// --memory flag for it is not refused with the name of the memory.
 	plainEnv(t)
 	startsARun(t, "plain", "why is the sky blue?")
-	got := loomFails(t, "start", "plain", "--slot", "recall=team-lessons", "why is the sky blue?")
+	got := loomFails(t, "start", "plain", "--memory", "recall=team-lessons", "why is the sky blue?")
 	mustContain(t, "the error", got, "recall")
 	if n := runCount(t); n != 1 {
 		t.Errorf("loom status lists %d runs, want the first run only", n)
@@ -171,7 +184,7 @@ func TestStartOfAManifestWithASnapshotBlockCreatesTheRun(t *testing.T) {
 func TestStartOfTheRecallFolderWithItsSnapshotBlockCreatesTheRun(t *testing.T) {
 	repoWorkflowsEnv(t)
 	startsARun(t, "stub", "why is the sky blue?")
-	startsARun(t, "recall", "--slot", "recall=new-lessons", "deep-research")
+	startsARun(t, "recall", "--memory", "recall=new-lessons", "deep-research")
 }
 
 // Scenario (snapshots): A workflow with no snapshot block starts as before,

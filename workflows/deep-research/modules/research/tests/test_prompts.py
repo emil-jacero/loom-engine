@@ -74,6 +74,9 @@ class PromptsAreTheSameAsBefore(unittest.TestCase):
 
     # Guard. One researcher's prompt.
     def test_the_research_prompt_is_the_same_as_before(self):
+        # Scenario: The prompts of the deep-research roles stay the same
+        # Fails when: the prompt of research for the pinned bundle, which has no memory, changes.
+        # Guard: the rename does not change what research asks.
         self.assertEqual(
             prompts.research(BUNDLE, ANGLE, TODAY),
             f"Today's date is {TODAY}.\n\n<request>\n{QUESTION}\n</request>\n\n"

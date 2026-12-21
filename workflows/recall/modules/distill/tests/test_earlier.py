@@ -1,6 +1,6 @@
 """Run with: python3 -m unittest discover -s workflows/recall/modules/distill/tests
 
-The earlier lessons of the slot recall, the new records of a frozen file,
+The earlier lessons of the memory recall, the new records of a frozen file,
 and the count of each lesson (spec lesson-distilling of the change
 add-recall, assumptions A6 to A9 of its design). No test needs Dagger.
 
@@ -10,7 +10,7 @@ deep-research. Its project artifact team-lessons has two revisions:
 revision 1 holds lesson-1 to lesson-4, revision 2 holds lesson-1 and
 lesson-2, the link of f-10 to lesson-1, and f-6 set aside. The bundle is a
 copy of cmd/loom/testdata/sample-bundle.json, changed in memory so that its
-slot recall binds revision 2 of the folder. A test that needs another case
+memory recall binds revision 2 of the folder. A test that needs another case
 changes a copy of the frozen file, of a revision or of a file in memory.
 
 A count is read as Count(linked, reviewed): "1 of 3" is linked 1, reviewed 3.
@@ -65,16 +65,16 @@ REVISION_1_TEXT = (FOLDER / "artifacts" / REVISION_1).read_text()
 
 
 def bundle_with(content, revision=2, digest=REVISION_2):
-    """Return the sample bundle whose slot recall binds team-lessons with this content."""
+    """Return the sample bundle whose memory recall binds team-lessons with this content."""
     bundle = copy.deepcopy(BUNDLE)
-    bundle["slots"]["recall"] = {"artifact": ARTIFACT, "revision": revision, "digest": digest, "content": content}
+    bundle["memory"]["recall"] = {"artifact": ARTIFACT, "revision": revision, "digest": digest, "content": content}
     return bundle
 
 
 def new_name_bundle():
-    """Return the sample bundle whose slot recall names team-lessons with no revision, as the kernel writes it."""
+    """Return the sample bundle whose memory recall names team-lessons with no revision, as the kernel writes it."""
     bundle = copy.deepcopy(BUNDLE)
-    bundle["slots"]["recall"] = {"artifact": ARTIFACT, "content": ""}
+    bundle["memory"]["recall"] = {"artifact": ARTIFACT, "content": ""}
     return bundle
 
 
@@ -126,22 +126,34 @@ class DistillCase(unittest.TestCase):
         self.assertIsNotNone(PACKAGE, MISSING)
 
 
-class TheDistillerReadsTheEarlierLessonsFromItsSlot(DistillCase):
-    """Requirement: The distiller reads the earlier lessons from its slot."""
+class TheDistillerReadsTheEarlierLessonsFromItsMemory(DistillCase):
+    """Requirement: The distiller reads the earlier lessons from its memory."""
 
     def test_a_new_name_gives_no_earlier_lesson(self):
+        # Scenario: A new name gives no earlier lesson
+        # Fails when: a memory recall that names a project artifact with no
+        # revision and no content gives an earlier lesson, a link or a record
+        # set aside, or an error.
+        # Guard: before the rename the distiller finds no memory and gives no earlier lesson.
         lessons = earlier.earlier_lessons(new_name_bundle())
         self.assertEqual(lessons["lessons"], [])
         self.assertEqual(lessons["links"], [])
         self.assertEqual(lessons["set_aside"], [])
 
     def test_a_new_name_with_no_content_field_gives_no_earlier_lesson(self):
+        # Scenario: A new name gives no earlier lesson
+        # Fails when: a memory recall with no field content gives an earlier
+        # lesson or an error.
+        # Guard: before the rename the distiller finds no memory and gives no earlier lesson.
         bundle = copy.deepcopy(BUNDLE)
-        bundle["slots"]["recall"] = {"artifact": ARTIFACT}
+        bundle["memory"]["recall"] = {"artifact": ARTIFACT}
         lessons = earlier.earlier_lessons(bundle)
         self.assertEqual((lessons["lessons"], lessons["links"], lessons["set_aside"]), ([], [], []))
 
     def test_a_revision_is_read_with_its_three_lists(self):
+        # Scenario: A revision is read with its three lists
+        # Fails when: the distiller does not read the revision of the bundle
+        # field memory, so it gives no lesson, no link and no record set aside.
         lessons = earlier.earlier_lessons(bundle_with(REVISION_2_TEXT))
         self.assertEqual([lesson["id"] for lesson in lessons["lessons"]], ["lesson-1", "lesson-2"])
         self.assertEqual(lessons["lessons"], json.loads(REVISION_2_TEXT)["lessons"])
@@ -152,6 +164,9 @@ class TheDistillerReadsTheEarlierLessonsFromItsSlot(DistillCase):
         )
 
     def test_a_revision_that_a_person_wrote_with_lessons_only_is_read(self):
+        # Scenario: A revision that a person wrote with lessons only is read
+        # Fails when: the distiller does not read the lessons of the bundle
+        # field memory, or a revision with no links and no set_aside fails.
         written = [
             {"id": "lesson-1", "text": "Name the source of each claim."},
             {"id": "lesson-2", "text": "Prefer a primary source to a summary of it."},
@@ -166,28 +181,34 @@ class TheDistillerRefusesEarlierLessonsThatItCannotRead(DistillCase):
     """Requirement: The distiller refuses earlier lessons that it cannot read."""
 
     def test_content_that_is_not_json_is_refused(self):
-        with self.assertRaisesRegex(ValueError, r"\brecall\b"):
+        # Scenario: Content that is not JSON is refused
+        # Fails when: content of the memory recall that is not JSON is not
+        # refused, or the error does not name the memory recall.
+        with self.assertRaisesRegex(ValueError, r"\bmemory recall\b"):
             earlier.earlier_lessons(bundle_with("Name the source of each claim."))
 
     def test_content_that_is_a_json_list_is_refused(self):
-        with self.assertRaisesRegex(ValueError, r"\brecall\b"):
+        with self.assertRaisesRegex(ValueError, r"\bmemory recall\b"):
             earlier.earlier_lessons(bundle_with(json.dumps(revision_2()["lessons"])))
 
     def test_content_with_no_list_lessons_is_refused(self):
-        with self.assertRaisesRegex(ValueError, r"\brecall\b"):
+        with self.assertRaisesRegex(ValueError, r"\bmemory recall\b"):
             read_from({"links": [], "set_aside": []})
 
     def test_a_lesson_that_is_not_an_object_is_refused(self):
-        with self.assertRaisesRegex(ValueError, r"\brecall\b"):
+        with self.assertRaisesRegex(ValueError, r"\bmemory recall\b"):
             read_from({"lessons": ["Name the source of each claim."]})
 
     def test_a_lesson_with_no_id_is_refused(self):
+        # Scenario: A lesson with no id is refused
+        # Fails when: a lesson with no id in the memory recall is not refused,
+        # or the error does not name the memory recall, lesson 2 and the field id.
         value = revision_2()
         del value["lessons"][1]["id"]
         with self.assertRaises(ValueError) as caught:
             read_from(value)
         message = str(caught.exception)
-        self.assertRegex(message, r"\brecall\b")
+        self.assertRegex(message, r"\bmemory recall\b")
         self.assertRegex(message, r"lesson 2\b|second lesson")
         self.assertRegex(message, r"\bid\b")
 
@@ -196,23 +217,29 @@ class TheDistillerRefusesEarlierLessonsThatItCannotRead(DistillCase):
         value["lessons"][0]["id"] = 1
         with self.assertRaises(ValueError) as caught:
             read_from(value)
-        self.assertRegex(str(caught.exception), r"\brecall\b")
+        self.assertRegex(str(caught.exception), r"\bmemory recall\b")
         self.assertRegex(str(caught.exception), r"\bid\b")
 
     def test_two_lessons_with_the_same_id_are_refused(self):
+        # Scenario: Two lessons with the same id are refused
+        # Fails when: two lessons with the id lesson-2 in the memory recall are
+        # not refused, or the error does not name the memory recall and lesson-2.
         value = revision_2()
         value["lessons"][0]["id"] = "lesson-2"
         with self.assertRaises(ValueError) as caught:
             read_from(value)
-        self.assertRegex(str(caught.exception), r"\brecall\b")
+        self.assertRegex(str(caught.exception), r"\bmemory recall\b")
         self.assertIn("lesson-2", str(caught.exception))
 
     def test_a_link_with_no_record_is_refused(self):
+        # Scenario: A link with no record is refused
+        # Fails when: a link with no record in the memory recall is not
+        # refused, or the error does not name the memory recall and links.
         value = revision_2()
         value["links"] = [{"lesson": "lesson-1"}]
         with self.assertRaises(ValueError) as caught:
             read_from(value)
-        self.assertRegex(str(caught.exception), r"\brecall\b")
+        self.assertRegex(str(caught.exception), r"\bmemory recall\b")
         self.assertRegex(str(caught.exception), r"\blinks\b")
 
     def test_an_entry_of_set_aside_with_no_reason_is_refused(self):
@@ -220,7 +247,7 @@ class TheDistillerRefusesEarlierLessonsThatItCannotRead(DistillCase):
         value["set_aside"] = [{"record": "f-6"}]
         with self.assertRaises(ValueError) as caught:
             read_from(value)
-        self.assertRegex(str(caught.exception), r"\brecall\b")
+        self.assertRegex(str(caught.exception), r"\bmemory recall\b")
         self.assertRegex(str(caught.exception), r"\bset_aside\b")
 
 
@@ -387,7 +414,7 @@ class TheSampleFolderAndABundle(DistillCase):
 
     def test_the_count_is_1_of_2_and_0_of_2(self):
         lessons = earlier.earlier_lessons(self.bundle)
-        artifact = self.bundle["slots"]["recall"]["artifact"]
+        artifact = self.bundle["memory"]["recall"]["artifact"]
         result = earlier.count(FROZEN, lessons, artifact, reader())
         self.assertEqual(result, {"lesson-1": Count(linked=1, reviewed=2), "lesson-2": Count(linked=0, reviewed=2)})
 

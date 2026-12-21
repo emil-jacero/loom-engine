@@ -66,6 +66,9 @@ func readRunJournal(t *testing.T, home, runID string) []kernel.Entry {
 // Done when: loom check stub and a full end-to-end workflows/stub/ run execute
 // separate scope, research, and write Dagger modules on a local Dagger engine.
 func TestStubManifestPassesCheckAndDeliversAcrossThreeStepModules(t *testing.T) {
+	// Scenario: workflows/stub passes loom check and delivers a run across three step modules
+	// Fails when: workflows/stub declares no memory recall in Topology.Memory,
+	// or loom start stub does not take --memory recall=team-lessons.
 	home, workflowsDir := stubManifestEnv(t)
 	stubDir := filepath.Join(workflowsDir, "stub")
 
@@ -80,7 +83,7 @@ func TestStubManifestPassesCheckAndDeliversAcrossThreeStepModules(t *testing.T) 
 	assertNoStateCreated(t, home)
 
 	// 2. workflows/stub/ holds workflow.json and three standalone Dagger step
-	// modules (scope, research, write), plus the plan gate, recall slot, and
+	// modules (scope, research, write), plus the plan gate, recall memory, and
 	// feedback block of the deep-research workflow.
 	for _, stepName := range []string{"scope", "research", "write"} {
 		tomlPath := filepath.Join(stubDir, "modules", stepName, "dagger-module.toml")
@@ -105,8 +108,8 @@ func TestStubManifestPassesCheckAndDeliversAcrossThreeStepModules(t *testing.T) 
 	if planStep.On["approve"] != "research" || planStep.On["revise"] != "scope" {
 		t.Errorf("plan gate transitions = %v, want approve->research and revise->scope", planStep.On)
 	}
-	if _, ok := wf.Topology.Slots["recall"]; !ok {
-		t.Errorf("workflows/stub does not declare slot %q: %+v", "recall", wf.Topology.Slots)
+	if _, ok := wf.Topology.Memory["recall"]; !ok {
+		t.Errorf("workflows/stub does not declare memory %q: %+v", "recall", wf.Topology.Memory)
 	}
 
 	// 3. Start a run and verify feedback fields and pinned step modules in loom.run.start.
@@ -236,19 +239,23 @@ func TestStubManifestPassesCheckAndDeliversAcrossThreeStepModules(t *testing.T) 
 		t.Errorf("completed steps = %v, want %v", endedSteps, wantSteps)
 	}
 
-	// 6. Verify workflows/stub binds the declared recall slot at loom start.
+	// 6. Verify workflows/stub binds the declared recall memory at loom start.
 	byPerson(t, "team-lessons", firstTeamLessons, "The first lessons.")
-	slotID := startRun(t, "stub", "--slot", "recall=team-lessons", question)
-	if !strings.HasPrefix(slotID, "r-") {
-		t.Fatalf("loom start stub --slot recall=team-lessons printed no run id: %q", slotID)
+	memoryID := startRun(t, "stub", "--memory", "recall=team-lessons", question)
+	if !strings.HasPrefix(memoryID, "r-") {
+		t.Fatalf("loom start stub --memory recall=team-lessons printed no run id: %q", memoryID)
 	}
-	mustContain(t, "the slot line of workflows/stub", slotLine(t, slotID, "team-lessons"), "recall")
+	mustContain(t, "the memory line of workflows/stub", memoryLine(t, memoryID, "team-lessons"), "memory", "recall")
 }
 
 // Scenario: workflows/stub passes step config through bundle.config.
 // WHEN a manifest sets "config" on a step pointing to workflows/stub/modules/scope
 // THEN the step executes run and receives the "config" object in its bundle.
 func TestStubManifestPassesStepConfigThroughBundleConfig(t *testing.T) {
+	// Scenario: workflows/stub passes step config through bundle.config
+	// Fails when: the step module scope of workflows/stub no longer receives
+	// the config of its step.
+	// Guard: the rename does not touch the config of a step.
 	scopeModuleDir, err := filepath.Abs("../../workflows/stub/modules/scope")
 	if err != nil {
 		t.Fatal(err)

@@ -33,8 +33,12 @@ func startTenderRun(t *testing.T, workflow string, args ...string) string {
 }
 
 // Done when: loom check tender passes.
-// Requirement: The tender workflow declares one step, its bin and its slot.
+// Requirement: The tender workflow declares one step, its bin and its memory.
 func TestTenderWorkflowPassesLoomCheck(t *testing.T) {
+	// Scenario: A run of the tender workflow starts
+	// Fails when: loom check refuses workflows/tender, whose manifest says
+	// memory.
+	// Guard: loom check tender passes before and after the rename.
 	workflowFoldersEnv(t)
 	t.Setenv("LOOM_DAGGER", filepath.Join(t.TempDir(), "dagger-must-not-run"))
 	out, err := runCheck(t, "tender")
@@ -46,12 +50,15 @@ func TestTenderWorkflowPassesLoomCheck(t *testing.T) {
 	}
 }
 
-// Requirement: The tender workflow declares one step, its bin and its slot.
+// Requirement: The tender workflow declares one step, its bin and its memory.
 // workflows/tender/workflow.json is a loom.workflow/v1 manifest named
 // tender-sort, with the entry sort, one agent step sort on ./modules/sort
-// that goes on done to deliver, no gate, and the slot recall with a
+// that goes on done to deliver, no gate, and the memory recall with a
 // description.
-func TestTenderWorkflowManifestDeclaresOneStepAndTheSlotRecall(t *testing.T) {
+func TestTenderWorkflowManifestDeclaresOneStepAndTheMemoryRecall(t *testing.T) {
+	// Scenario: A run binds the memory recall
+	// Fails when: workflows/tender/workflow.json declares no memory recall
+	// with a description under the key memory.
 	mustBeOneStepManifest(t, "tender", "tender-sort", "sort")
 }
 
@@ -60,6 +67,10 @@ func TestTenderWorkflowManifestDeclaresOneStepAndTheSlotRecall(t *testing.T) {
 // tender each create a run, and loom status shows it with the workflow
 // tender-sort.
 func TestTenderWorkflowRunStarts(t *testing.T) {
+	// Scenario: A run of the tender workflow starts
+	// Fails when: loom start tender or loom start workflows/tender creates
+	// no run of tender-sort.
+	// Guard: the run starts before and after the rename.
 	for _, workflow := range []string{"workflows/tender", "tender"} {
 		t.Run(strings.ReplaceAll(workflow, "/", "_"), func(t *testing.T) {
 			workflowFoldersEnv(t)
@@ -76,6 +87,10 @@ func TestTenderWorkflowRunStarts(t *testing.T) {
 // Done when: loom feedback fields lists the field bin of bin.json with its
 // four values.
 func TestTenderWorkflowFieldOfTheBinIsListed(t *testing.T) {
+	// Scenario: The field of the bin is listed
+	// Fails when: loom feedback fields of a run of tender does not list the
+	// four values of bin.
+	// Guard: the field is listed before and after the rename.
 	workflowFoldersEnv(t)
 	id := startTenderRun(t, "tender")
 	got := loom(t, "feedback", "fields", id)
@@ -85,17 +100,17 @@ func TestTenderWorkflowFieldOfTheBinIsListed(t *testing.T) {
 	}
 }
 
-// Scenario: A run binds the slot recall.
-// Done when: a run started with --slot recall=<name> names the slot with the
-// project artifact and its revision.
-//
 // The project artifact team-lessons has one revision by a person, which
 // counts, so the run binds revision 1 with its digest.
-func TestTenderWorkflowRunBindsTheSlotRecall(t *testing.T) {
+func TestTenderWorkflowRunBindsTheMemoryRecall(t *testing.T) {
+	// Scenario: A run binds the memory recall
+	// Fails when: loom start tender does not take --memory
+	// recall=team-lessons, or loom status names no memory recall with
+	// revision 1 and its digest.
 	workflowFoldersEnv(t)
 	byPerson(t, "team-lessons", firstTeamLessons, "The first lessons.")
-	id := startTenderRun(t, "tender", "--slot", "recall=team-lessons")
-	mustNameRevision(t, slotLine(t, id, "team-lessons"), "1", firstTeamLessonsDigest)
+	id := startTenderRun(t, "tender", "--memory", "recall=team-lessons")
+	mustNameRevision(t, memoryLine(t, id, "team-lessons"), "1", firstTeamLessonsDigest)
 }
 
 // Done when: modules/tender is gone, and dagger.toml names no scope for it.

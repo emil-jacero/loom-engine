@@ -101,7 +101,7 @@ func TestParseManifestAcceptsASnapshotBlockThatNoStepReads(t *testing.T) {
 // Guard, scenario: A workflow with no snapshot block starts as before.
 func TestParseManifestAcceptsNoSnapshotBlock(t *testing.T) {
 	steps := `{"id":"search","kind":"agent","module":"./modules/search","secrets":{"api_key":"ANTHROPIC_API_KEY"}},` + plainGate
-	topo, err := ParseManifest(snapshotTopology(steps, `"slots":{"recall":{"description":"Lessons from feedback on earlier runs."}}`))
+	topo, err := ParseManifest(snapshotTopology(steps, `"memory":{"recall":{"description":"Lessons from feedback on earlier runs."}}`))
 	if err != nil {
 		t.Fatalf("refused a topology with no snapshot block: %v", err)
 	}

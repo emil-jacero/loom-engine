@@ -88,13 +88,16 @@ func TestParseManifestAcceptsValidManifest(t *testing.T) {
 }
 
 // Requirement: A valid manifest accepts optional agent config, secrets,
-// builtin_tools, snapshot, slots, feedback, and gate limit transitions.
+// builtin_tools, snapshot, memory, feedback, and gate limit transitions.
 func TestParseManifestAcceptsOptionalFields(t *testing.T) {
+	// Scenario: A workflow with a declared memory starts
+	// Fails when: a manifest with the optional block memory is refused, or
+	// its memory recall is not read.
 	src := `{
 		"schema": "loom.workflow/v1",
 		"name": "full",
 		"entry": "scope",
-		"slots": {
+		"memory": {
 			"recall": {"description": "Lessons from earlier runs."}
 		},
 		"snapshot": {
@@ -132,8 +135,8 @@ func TestParseManifestAcceptsOptionalFields(t *testing.T) {
 	}`
 
 	top := parseManifestOrFatal(t, src)
-	if top.Slots["recall"].Description != "Lessons from earlier runs." {
-		t.Errorf("slots read as %+v", top.Slots)
+	if top.Memory["recall"].Description != "Lessons from earlier runs." {
+		t.Errorf("memory read as %+v", top.Memory)
 	}
 	if top.Snapshot == nil || top.Snapshot.Description != "Frozen feedback and run records." {
 		t.Errorf("snapshot read as %+v", top.Snapshot)

@@ -171,16 +171,23 @@ func replyToolFaults(t *testing.T, r standInRequest) []string {
 // a folder that the kernel wrote, each request to the stand-in lists the
 // tools files, read and search, the six reply tools and no other, each of
 // the three tool results of the snapshot tools holds content of the folder,
-// and the envelope holds lessons.json with the slot recall and review.md.
+// and the envelope holds lessons.json with the memory recall and review.md.
 //
 // The store holds one run of the workflow deep-research with two comments
-// of a person on its gate. The recall run binds the slot recall to a new
+// of a person on its gate. The recall run binds the memory recall to a new
 // name and freezes that workflow, as loom start does. The kernel builds the
 // bundle and writes the snapshot folder with its own code. The stand-in
 // calls files, read and search once each. It then gives its reply as two
 // calls of reply tools, a new lesson that names the first new record and
 // the second new record set aside, and ends with a text.
 func TestDistillReadsTheSnapshotFolderThatTheKernelWrote(t *testing.T) {
+	// Scenario: The model is offered the snapshot tools, the reply tools and no other
+	// Scenario: Each tool reads the folder that the kernel wrote
+	// Scenario: The step returns the draft
+	// Fails when: the kernel cannot bind the memory recall of workflows/recall
+	// (BindMemory, the key memory of its workflow.json), or the step does not
+	// find the bound project artifact under the bundle field memory and ends
+	// as invalid with no model call and no draft.
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	dir := t.TempDir()
@@ -246,17 +253,17 @@ func TestDistillReadsTheSnapshotFolderThatTheKernelWrote(t *testing.T) {
 		t.Fatal(err)
 	}
 	module, digest, recall := wf.Dir, wf.Digest, wf.Topology
-	slot, err := store.FillSlot(recall, "recall", "deep-research-lessons", 0)
+	memory, err := store.BindMemory(recall, "recall", "deep-research-lessons", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	bound := map[string]FilledSlot{"recall": slot}
+	bound := map[string]BoundMemory{"recall": memory}
 	frozen, found, err := store.Freeze("deep-research", bound)
 	if err != nil || !found {
 		t.Fatalf("the store froze no snapshot of deep-research: found %v, %v", found, err)
 	}
 	run := NewRun(NewRunID(), module, digest, recall, []byte(`{"question": "deep-research"}`))
-	run.Slots, run.Snapshot, run.Modules = bound, &frozen, wf.Modules
+	run.Memory, run.Snapshot, run.Modules = bound, &frozen, wf.Modules
 	if err := store.CreateRun(run); err != nil {
 		t.Fatal(err)
 	}

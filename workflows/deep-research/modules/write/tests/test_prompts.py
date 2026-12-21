@@ -72,6 +72,9 @@ class PromptsAreTheSameAsBefore(unittest.TestCase):
 
     # Guard. The writer's prompt.
     def test_the_write_prompt_is_the_same_as_before(self):
+        # Scenario: The prompts of the deep-research roles stay the same
+        # Fails when: the prompt of write for the pinned bundle, which has no memory, changes.
+        # Guard: the rename does not change what write asks.
         self.assertEqual(
             prompts.write(BUNDLE, TODAY),
             f"Today's date is {TODAY}. It is for judging what is recent. The request may forbid stating it.\n\n"

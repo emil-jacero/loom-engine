@@ -1,10 +1,10 @@
 """Run with: python3 -m unittest discover -s workflows/cve/modules/rate/tests
 
 The role rate builds its prompt from the CVE object of the run, its id, its
-title and its text, and from the lesson texts of the slot recall (spec
-cve-workflow of the change cve-recall-test). The bundle is the sample bundle
-file of the kernel tests, cmd/loom/testdata/sample-bundle.json, with a CVE
-object as its question.
+title and its text, and from the lesson texts of the memory recall (spec
+cve-workflow). The bundle is the sample bundle file of the kernel tests,
+cmd/loom/testdata/sample-bundle.json, with a CVE object as its question; its
+field memory holds the memory recall.
 
 The suite reads the step module rate of the workflow folder workflows/cve
 (change migrate-workflows-to-manifests). It finds the Python package of the
@@ -69,21 +69,21 @@ OTHER_FIELDS = [
 ]
 
 
-def bundle_with(cve=None, content=None, slots=True):
+def bundle_with(cve=None, content=None, memory=True):
     """Return the sample bundle with a CVE object as its question.
 
     cve is the object or the raw text of the question (default: CVE).
-    content replaces the content of the slot recall. With slots False the
-    bundle holds no slot.
+    content replaces the content of the memory recall. With memory False the
+    bundle holds no memory.
     """
     bundle = copy.deepcopy(SAMPLE)
     if cve is None:
         cve = CVE
     bundle["input"] = {"question": cve if isinstance(cve, str) else json.dumps(cve)}
-    if not slots:
-        del bundle["slots"]
+    if not memory:
+        del bundle["memory"]
     elif content is not None:
-        bundle["slots"]["recall"]["content"] = content
+        bundle["memory"]["recall"]["content"] = content
     return bundle
 
 
@@ -100,7 +100,7 @@ class ARunTakesOneCveWithItsIdItsTitleAndItsText(RateCase):
     # Scenario: A CVE is read.
     # Done when: the prompt builder returns a prompt with the id, the title and the text.
     def test_the_prompt_holds_the_id_the_title_and_the_text(self):
-        prompt = prompts.rate(bundle_with(slots=False))
+        prompt = prompts.rate(bundle_with(memory=False))
         for name, value in (("id", ID), ("title", TITLE), ("text", TEXT)):
             with self.subTest(field=name):
                 self.assertIn(value, prompt)
@@ -109,12 +109,12 @@ class ARunTakesOneCveWithItsIdItsTitleAndItsText(RateCase):
     # (evidence/01-severity-pilot/pilot.py). With no lessons it is that prompt.
     def test_with_no_lessons_the_prompt_is_the_prompt_of_the_pilot(self):
         pilot = f"<cve>{ID}</cve>\n\n<title>\n{TITLE}\n</title>\n\n<text>\n{TEXT}\n</text>"
-        self.assertEqual(prompts.rate(bundle_with(slots=False)), pilot)
+        self.assertEqual(prompts.rate(bundle_with(memory=False)), pilot)
 
     # Scenario: Another field of the object does not reach the prompt.
     def test_another_field_of_the_object_does_not_reach_the_prompt(self):
         statement = "This flaw needs a server that the attacker controls, so Red Hat rates it lower."
-        prompt = prompts.rate(bundle_with({**CVE, "severity": "important", "statement": statement}, slots=False))
+        prompt = prompts.rate(bundle_with({**CVE, "severity": "important", "statement": statement}, memory=False))
         self.assertIn(TEXT, prompt)
         self.assertNotIn("important", prompt)
         self.assertNotIn(statement, prompt)
@@ -122,13 +122,13 @@ class ARunTakesOneCveWithItsIdItsTitleAndItsText(RateCase):
     # Requirement: the role reads no other field of the object.
     def test_another_field_leaves_the_prompt_as_it_is(self):
         extra = {**CVE, "severity": "important", "statement": "Red Hat rates it lower."}
-        self.assertEqual(prompts.rate(bundle_with(extra, slots=False)), prompts.rate(bundle_with(slots=False)))
+        self.assertEqual(prompts.rate(bundle_with(extra, memory=False)), prompts.rate(bundle_with(memory=False)))
 
 
 class TheRoleRefusesAQuestionThatItCannotRead(RateCase):
     def refused(self, cve):
         with self.assertRaises(ValueError) as caught:
-            prompts.rate(bundle_with(cve, slots=False))
+            prompts.rate(bundle_with(cve, memory=False))
         return str(caught.exception)
 
     # Scenario: A question that is not JSON is refused.
@@ -168,15 +168,20 @@ class TheRoleRefusesAQuestionThatItCannotRead(RateCase):
 
 
 class TheRoleReadsTheTextsOfTheLessons(RateCase):
-    # Scenario: The prompt holds the lesson texts in order.
     # Done when: the prompt builder returns a prompt with each lesson text for a bundle.
     def test_the_prompt_holds_both_texts_the_first_before_the_second(self):
+        # Scenario: The prompt holds the lesson texts in order
+        # Fails when: the role does not read the lessons from the bundle field
+        # memory, so the prompt holds neither text.
         prompt = prompts.rate(bundle_with())
         self.assertIn(FIRST, prompt)
         self.assertIn(SECOND, prompt)
         self.assertLess(prompt.index(FIRST), prompt.index(SECOND))
 
     def test_the_prompt_names_the_texts_as_lessons_from_feedback_on_earlier_runs(self):
+        # Scenario: The prompt holds the lesson texts in order
+        # Fails when: the prompt names no lessons from feedback on earlier runs
+        # for the memory recall of the sample bundle.
         prompt = prompts.rate(bundle_with()).lower()
         self.assertIn("lesson", prompt)
         self.assertIn("feedback", prompt)
@@ -188,27 +193,36 @@ class TheRoleReadsTheTextsOfTheLessons(RateCase):
             with self.subTest(value=value):
                 self.assertIn(value, prompt)
 
-    # Scenario: The prompt holds no other field of a lesson.
     def test_the_prompt_holds_no_other_field_of_a_lesson(self):
+        # Scenario: The prompt holds no other field of a lesson
+        # Fails when: the prompt holds no text of the memory recall, or holds
+        # another field of a lesson.
         prompt = prompts.rate(bundle_with())
         self.assertIn(FIRST, prompt)
         for value in OTHER_FIELDS:
             with self.subTest(field=value):
                 self.assertNotIn(value, prompt)
 
-    # Scenario: A run with no slot has no lessons.
-    def test_a_run_with_no_slot_names_no_lessons(self):
-        prompt = prompts.rate(bundle_with(slots=False))
+    def test_a_run_with_no_memory_names_no_lessons(self):
+        # Scenario: A run with no memory has no lessons
+        # Fails when: the prompt of a bundle with no field memory names
+        # lessons.
+        # Guard: before the rename a bundle with neither field names no lessons.
+        prompt = prompts.rate(bundle_with(memory=False))
         self.assertIn(TEXT, prompt)
         self.assertNotIn("lesson", prompt.lower())
 
-    def test_a_run_with_no_slot_has_the_prompt_of_an_empty_list_of_lessons(self):
-        self.assertEqual(prompts.rate(with_lessons([])), prompts.rate(bundle_with(slots=False)))
+    def test_a_run_with_no_memory_has_the_prompt_of_an_empty_list_of_lessons(self):
+        # Scenario: A run with no memory has no lessons
+        # Fails when: an empty list of lessons in the memory recall gives
+        # another prompt than a bundle with no memory.
+        # Guard: before the rename the role finds no memory in either bundle.
+        self.assertEqual(prompts.rate(with_lessons([])), prompts.rate(bundle_with(memory=False)))
 
-    # Requirement: with no lesson that has a text, the prompt is the same as for a run with no slot.
-    def test_lessons_with_no_text_give_the_prompt_of_a_run_with_no_slot(self):
+    # Requirement: with no lesson that has a text, the prompt is the same as for a run with no memory.
+    def test_lessons_with_no_text_give_the_prompt_of_a_run_with_no_memory(self):
         no_text = prompts.rate(with_lessons([{"why": "The rating missed the attack vector.", "records": ["f-9"]}]))
-        self.assertEqual(no_text, prompts.rate(bundle_with(slots=False)))
+        self.assertEqual(no_text, prompts.rate(bundle_with(memory=False)))
 
 
 class TheRoleRefusesLessonsThatItCannotRead(RateCase):
@@ -217,26 +231,28 @@ class TheRoleRefusesLessonsThatItCannotRead(RateCase):
             prompts.rate(bundle_with(content=content))
         return str(caught.exception)
 
-    # Scenario: Content that is not JSON is refused.
-    # Done when: it fails with a named error on each slot content that it cannot read.
+    # Done when: it fails with a named error on each memory content that it cannot read.
     def test_content_that_is_not_json_is_refused(self):
-        self.assertIn("recall", self.refused("Name the source of each claim."))
+        # Scenario: Content that is not JSON is refused
+        # Fails when: content of the memory recall that is not JSON does not
+        # stop the prompt, or the error does not name the memory recall.
+        self.assertIn("memory recall", self.refused("Name the source of each claim."))
 
     # Requirement: the content is a JSON object.
     def test_content_that_is_not_a_json_object_is_refused(self):
-        self.assertIn("recall", self.refused(json.dumps([{"text": FIRST}])))
+        self.assertIn("memory recall", self.refused(json.dumps([{"text": FIRST}])))
 
     # Requirement: the content holds a list lessons.
     def test_content_with_no_list_of_lessons_is_refused(self):
-        self.assertIn("recall", self.refused(json.dumps({"items": [{"text": FIRST}]})))
+        self.assertIn("memory recall", self.refused(json.dumps({"items": [{"text": FIRST}]})))
 
     # Requirement: the list holds objects.
     def test_a_lesson_that_is_not_an_object_is_refused(self):
-        self.assertIn("recall", self.refused(json.dumps({"lessons": [FIRST]})))
+        self.assertIn("memory recall", self.refused(json.dumps({"lessons": [FIRST]})))
 
-    # Requirement: a lesson with a text that is not a string is refused with an error that names the slot recall.
+    # Requirement: a lesson with a text that is not a string is refused with an error that names the memory recall.
     def test_a_text_that_is_not_a_string_is_refused(self):
-        self.assertIn("recall", self.refused(json.dumps({"lessons": [{"text": 3}]})))
+        self.assertIn("memory recall", self.refused(json.dumps({"lessons": [{"text": 3}]})))
 
 
 if __name__ == "__main__":

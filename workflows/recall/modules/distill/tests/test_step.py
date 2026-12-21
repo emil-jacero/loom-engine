@@ -73,7 +73,7 @@ EFFORT = "high"
 SNAPSHOT_TOOLS = ["files", "read", "search"]
 REPLY_TOOLS = ["keep", "change", "drop", "newLesson", "link", "setAside"]
 TOOLS = sorted(SNAPSHOT_TOOLS + REPLY_TOOLS)
-SLOT_FLAG = "--slot recall=<project artifact>"
+MEMORY_FLAG = "--memory recall=<project artifact>"
 COMMENT = "Merge the two lessons on the store"
 
 # What the chat says when its budget ran out.
@@ -178,13 +178,13 @@ def turns_of(reply):
 
 
 def first_bundle(content=REVISION_2_TEXT, revision=2, digest=REVISION_2, workflow=WORKFLOW):
-    """Return the bundle of a first launch of distill whose slot recall binds team-lessons with this content."""
+    """Return the bundle of a first launch of distill whose memory recall binds team-lessons with this content."""
     bundle = copy.deepcopy(BUNDLE)
     bundle["step"] = "distill"
     bundle["input"] = {"question": workflow}
     bundle["outputs"] = {}
     bundle.pop("answer", None)
-    bundle["slots"]["recall"] = {"artifact": ARTIFACT, "revision": revision, "digest": digest, "content": content}
+    bundle["memory"]["recall"] = {"artifact": ARTIFACT, "revision": revision, "digest": digest, "content": content}
     return bundle
 
 
@@ -193,14 +193,14 @@ def revision_1_bundle():
 
 
 def new_name_bundle():
-    """Return the bundle of a first launch whose slot recall names team-lessons with no revision.
+    """Return the bundle of a first launch whose memory recall names team-lessons with no revision.
 
-    The slot is as the kernel writes it for a new name: a revision of 0, no
-    digest and no content (FilledSlot in internal/kernel/slots.go, bundleSlot
-    in internal/kernel/sqlite.go).
+    The memory is as the kernel writes it for a new name: a revision of 0, no
+    digest and no content (BoundMemory in internal/kernel/memory.go, and the
+    bundle field memory in internal/kernel/sqlite.go).
     """
     bundle = first_bundle()
-    bundle["slots"]["recall"] = {"artifact": ARTIFACT, "revision": 0, "digest": "", "content": ""}
+    bundle["memory"]["recall"] = {"artifact": ARTIFACT, "revision": 0, "digest": "", "content": ""}
     return bundle
 
 
@@ -583,26 +583,43 @@ class TheStepReadsTheReplyFromTheCalls(StepCase):
         self.assertEqual(reply_of(envelope), with_ids(GOOD, "lesson-5"))
 
 
-class NoSlotEndsTheStep(StepCase):
-    """Requirement: The step ends before a model call when the run bound no slot."""
+class NoMemoryEndsTheStep(StepCase):
+    """Requirement: The step ends before a model call when the run bound no memory."""
 
-    # Scenario: A run with no slot flag ends as invalid.
-    # Done when: the step ends as invalid with no model call for a bundle with no slot.
-    async def test_a_bundle_with_no_slots_ends_as_invalid_with_the_flag_named(self):
+    # Done when: the step ends as invalid with no model call for a bundle with no memory.
+    async def test_a_bundle_with_no_memory_ends_as_invalid_with_the_flag_named(self):
+        # Scenario: A run with no memory flag ends as invalid
+        # Fails when: the error of a bundle with no field memory does not name
+        # the flag --memory recall=<project artifact>, or the step asks the model.
         bundle = first_bundle()
-        del bundle["slots"]
+        del bundle["memory"]
         envelope, chats = await run(bundle, GOOD)
         self.assertEqual(envelope["outcome"], "invalid")
-        self.assertIn(SLOT_FLAG, envelope["error"])
+        self.assertIn(MEMORY_FLAG, envelope["error"])
         self.assertNoModelCall(chats)
         self.assertEqual(envelope["artifacts"], [])
 
-    async def test_a_bundle_with_other_slots_only_ends_as_invalid_with_the_flag_named(self):
+    async def test_a_bundle_with_other_memory_only_ends_as_invalid_with_the_flag_named(self):
+        # Scenario: A run with no memory flag ends as invalid
+        # Fails when: the error of a bundle whose field memory holds no memory
+        # recall does not name the flag --memory recall=<project artifact>.
         bundle = first_bundle()
-        bundle["slots"] = {}
+        bundle["memory"] = {}
         envelope, chats = await run(bundle, GOOD)
         self.assertEqual(envelope["outcome"], "invalid")
-        self.assertIn(SLOT_FLAG, envelope["error"])
+        self.assertIn(MEMORY_FLAG, envelope["error"])
+        self.assertNoModelCall(chats)
+        self.assertEqual(envelope["artifacts"], [])
+
+    async def test_a_bundle_with_the_recall_under_the_old_field_slots_ends_as_invalid(self):
+        # Scenario: A run with no memory flag ends as invalid
+        # Fails when: the step still reads its project artifact from the old
+        # bundle field slots, and asks the model.
+        bundle = first_bundle()
+        bundle["slots"] = bundle.pop("memory")
+        envelope, chats = await run(bundle, GOOD)
+        self.assertEqual(envelope["outcome"], "invalid")
+        self.assertIn(MEMORY_FLAG, envelope["error"])
         self.assertNoModelCall(chats)
         self.assertEqual(envelope["artifacts"], [])
 
@@ -642,11 +659,13 @@ class NoNewRecordEndsTheStep(StepCase):
 class UnreadableLessonsEndTheStep(StepCase):
     """Requirement: The step ends before a model call when it cannot read the earlier lessons."""
 
-    # Scenario: Earlier lessons that are not JSON end the step as invalid.
-    async def test_earlier_lessons_that_are_not_json_end_as_invalid_with_the_slot_named(self):
+    async def test_earlier_lessons_that_are_not_json_end_as_invalid_with_the_memory_named(self):
+        # Scenario: Earlier lessons that are not JSON end the step as invalid
+        # Fails when: the error does not name the memory recall, or the step
+        # asks the model.
         envelope, chats = await run(first_bundle("These are my lessons."), GOOD)
         self.assertEqual(envelope["outcome"], "invalid")
-        self.assertIn("slot recall", envelope["error"])
+        self.assertIn("memory recall", envelope["error"])
         self.assertNoModelCall(chats)
         self.assertEqual(envelope["artifacts"], [])
 
@@ -776,7 +795,7 @@ class TheReviewTextOfAFirstDraftForANewName(StepCase):
     """Requirement: The review text shows each decision (spec lesson-distilling).
 
     test_review.py gives the builder of the review text no revision. Here
-    the step runs with the slot as the kernel writes it for a new name.
+    the step runs with the memory as the kernel writes it for a new name.
     """
 
     # Scenario: A draft for a new name says that there is no earlier revision.

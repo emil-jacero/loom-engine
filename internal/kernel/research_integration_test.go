@@ -96,6 +96,9 @@ func launchResearch(t *testing.T, step, bundle string, replies ...standInReply) 
 }
 
 func TestScopeReturnsThePlanItsModelWrote(t *testing.T) {
+	// Scenario: A deep-research step module still runs on a local Dagger engine
+	// Fails when: the step module scope of workflows/deep-research does not end as done with the plan of the reply.
+	// Guard: the rename does not touch the launch of scope.
 	plan := `{"angles": [{"question": "What does A cost?", "why": "It is half the request.", "note": "dropped"},
 		{"question": "What does B cost?", "why": "It is the other half."}]}`
 	model, env := launchResearch(t, "scope", `{"input": {"question": "A or B?"}, "outputs": {}}`,

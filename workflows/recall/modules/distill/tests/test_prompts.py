@@ -13,7 +13,7 @@ f-10 to lesson-1, and f-6 set aside. Against revision 2 the new records are
 f-5, f-7, f-12, f-15 and f-16. The bundle is a copy of
 cmd/loom/testdata/sample-bundle.json, changed in memory to the bundle of a
 first launch of distill: its question is the workflow deep-research, it has
-no output and no gate answer, and its slot recall binds revision 2. A test
+no output and no gate answer, and its memory recall binds revision 2. A test
 that needs another case changes a copy of a file in memory.
 
 The prompt marks its parts with tags, as the prompt of the choice module
@@ -105,20 +105,20 @@ EARLIER_OUTPUT = {
 
 
 def first_bundle(content=REVISION_2_TEXT, revision=2, digest=REVISION_2):
-    """Return the bundle of a first launch of distill whose slot recall binds team-lessons with this content."""
+    """Return the bundle of a first launch of distill whose memory recall binds team-lessons with this content."""
     bundle = copy.deepcopy(BUNDLE)
     bundle["step"] = "distill"
     bundle["input"] = {"question": "deep-research"}
     bundle["outputs"] = {}
     bundle.pop("answer", None)
-    bundle["slots"]["recall"] = {"artifact": ARTIFACT, "revision": revision, "digest": digest, "content": content}
+    bundle["memory"]["recall"] = {"artifact": ARTIFACT, "revision": revision, "digest": digest, "content": content}
     return bundle
 
 
 def new_name_bundle():
-    """Return the bundle of a first launch whose slot recall names team-lessons with no revision, as the kernel writes it."""
+    """Return the bundle of a first launch whose memory recall names team-lessons with no revision, as the kernel writes it."""
     bundle = first_bundle()
-    bundle["slots"]["recall"] = {"artifact": ARTIFACT, "content": ""}
+    bundle["memory"]["recall"] = {"artifact": ARTIFACT, "content": ""}
     return bundle
 
 

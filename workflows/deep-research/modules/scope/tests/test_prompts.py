@@ -72,6 +72,9 @@ class PromptsAreTheSameAsBefore(unittest.TestCase):
 
     # Guard. Scope with no gate answer.
     def test_the_first_scope_prompt_is_the_same_as_before(self):
+        # Scenario: The prompts of the deep-research roles stay the same
+        # Fails when: the prompt of scope for the pinned bundle, which has no memory, changes.
+        # Guard: the rename does not change what scope asks.
         self.assertEqual(
             prompts.scope(BUNDLE, TODAY),
             f"Today's date is {TODAY}.\n\n<request>\n{QUESTION}\n</request>",

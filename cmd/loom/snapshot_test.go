@@ -24,14 +24,14 @@ const (
 	scanModule     = "scan"     // the workflow advisories, another workflow
 )
 
-// researchTopology is the workflow to learn from. It declares the slot
-// recall, so a run of it can be started with a slot. The step scope returns
+// researchTopology is the workflow to learn from. It declares the memory
+// recall, so a run of it can be started with a memory. The step scope returns
 // plan.md before the gate, and the step write returns report.md after it.
 const researchTopology = `{
   "schema": "loom.workflow/v1",
   "name": "deep-research",
   "entry": "scope",
-  "slots": {"recall": {"description": "The lessons from feedback on earlier runs."}},
+  "memory": {"recall": {"description": "The lessons from feedback on earlier runs."}},
   "steps": {
     "scope": {"kind": "agent", "module": "./modules/scope", "on": {"done": "plan"}},
     "plan": {"kind": "gate", "answers": ["approve", "reject"], "on": {"approve": "write"}},
@@ -41,14 +41,14 @@ const researchTopology = `{
 
 // learnTopology is the stand-in workflow with a snapshot block. Its step
 // distill names the snapshot argument records, and writes lessons.json
-// through the slot lessons, which has write. A run of it waits at the gate
+// through the memory lessons, which has write. A run of it waits at the gate
 // check after that step.
 const learnTopology = `{
   "schema": "loom.workflow/v1",
   "name": "recall",
   "entry": "distill",
   "snapshot": {"description": "The feedback on the runs of one workflow."},
-  "slots": {"lessons": {"description": "The lessons that a run reads and writes.", "write": true}},
+  "memory": {"lessons": {"description": "The lessons that a run reads and writes.", "write": true}},
   "steps": {
     "distill": {"kind": "agent", "module": "./modules/distill", "snapshot": "records", "on": {"done": "check"}},
     "check": {"kind": "gate", "answers": ["approve", "reject"], "on": {"approve": "publish"}},
@@ -590,7 +590,7 @@ func TestSnapshotRecordThatArrivesLaterIsNotInTheFile(t *testing.T) {
 func TestSnapshotListedRunNamesWhatItWasStartedWith(t *testing.T) {
 	w := snapshotEnv(t)
 	teamLessons(t)
-	listed := startRun(t, researchModule, "--slot", "recall=team-lessons@2", skyQuestion)
+	listed := startRun(t, researchModule, "--memory", "recall=team-lessons@2", skyQuestion)
 	pinned, err := kernel.LoadWorkflow(filepath.Join(w.workflows, researchModule))
 	if err != nil {
 		t.Fatal(err)
@@ -647,7 +647,7 @@ func TestSnapshotRevisionsOfABoundProjectArtifactAreListed(t *testing.T) {
 	w := snapshotEnv(t)
 	teamLessons(t)
 	startRun(t, researchModule, skyQuestion)
-	id := startRun(t, learnModule, "--slot", "lessons=team-lessons", "deep-research")
+	id := startRun(t, learnModule, "--memory", "lessons=team-lessons", "deep-research")
 	revisions := w.frozen(t, id).revisionsOf(t, "team-lessons")
 	if len(revisions) != 2 {
 		t.Fatalf("the frozen file lists %d revisions of team-lessons, want 2", len(revisions))
@@ -665,10 +665,10 @@ func TestSnapshotDraftOfARunThatHasNotEndedIsListed(t *testing.T) {
 	w := snapshotEnv(t)
 	teamLessons(t)
 	atGate(t, researchModule, skyQuestion)
-	writer := atGate(t, learnModule, "--slot", "lessons=team-lessons", "deep-research")
+	writer := atGate(t, learnModule, "--memory", "lessons=team-lessons", "deep-research")
 	mustContain(t, "revision 3 of team-lessons", listOf(t, "team-lessons", 3)[2], writer)
 
-	id := startRun(t, learnModule, "--slot", "lessons=team-lessons", "deep-research")
+	id := startRun(t, learnModule, "--memory", "lessons=team-lessons", "deep-research")
 	revisions := w.frozen(t, id).revisionsOf(t, "team-lessons")
 	if len(revisions) != 3 {
 		t.Fatalf("the frozen file lists %d revisions of team-lessons, want 3", len(revisions))
@@ -682,7 +682,7 @@ func TestSnapshotDraftOfARunThatHasNotEndedIsListed(t *testing.T) {
 func TestSnapshotProjectArtifactWithNoRevisionIsListedWithNone(t *testing.T) {
 	w := snapshotEnv(t)
 	startRun(t, researchModule, skyQuestion)
-	id := startRun(t, learnModule, "--slot", "lessons=new-lessons", "deep-research")
+	id := startRun(t, learnModule, "--memory", "lessons=new-lessons", "deep-research")
 	if revisions := w.frozen(t, id).revisionsOf(t, "new-lessons"); len(revisions) != 0 {
 		t.Errorf("the frozen file lists %d revisions of new-lessons, want an empty list: %v", len(revisions), revisions)
 	}
@@ -750,7 +750,7 @@ func TestSnapshotOfDeepResearchIsFrozenAtTheStart(t *testing.T) {
 		t.Fatalf("the run of deep-research holds the records %q, want its answer and its comment", records)
 	}
 
-	id := startRun(t, learnModule, "--slot", "lessons=team-lessons", "deep-research")
+	id := startRun(t, learnModule, "--memory", "lessons=team-lessons", "deep-research")
 	f := w.frozen(t, id)
 	mustContain(t, "the snapshot line", f.line, "deep-research")
 	f.mustBeStoredUnderItsDigest(t, w)

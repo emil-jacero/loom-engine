@@ -71,9 +71,9 @@ NOTE = "The platform team reads these lessons each Friday."  # a field that a pe
 
 
 def bundle_with(content):
-    """Return the sample bundle whose slot recall binds team-lessons with this content."""
+    """Return the sample bundle whose memory recall binds team-lessons with this content."""
     bundle = copy.deepcopy(BUNDLE)
-    bundle["slots"]["recall"] = {"artifact": ARTIFACT, "revision": 2, "digest": REVISION_2, "content": content}
+    bundle["memory"]["recall"] = {"artifact": ARTIFACT, "revision": 2, "digest": REVISION_2, "content": content}
     return bundle
 
 

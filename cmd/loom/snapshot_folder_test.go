@@ -34,7 +34,7 @@ const relearnTopology = `{
   "name": "recall-again",
   "entry": "distill",
   "snapshot": {"description": "The feedback on the runs of one workflow."},
-  "slots": {"lessons": {"description": "The lessons that a run reads."}},
+  "memory": {"lessons": {"description": "The lessons that a run reads."}},
   "steps": {
     "distill": {"kind": "agent", "module": "./modules/distill", "snapshot": "records", "max_visits": 3, "on": {"done": "check"}},
     "check": {"kind": "gate", "answers": ["approve", "revise"], "on": {"approve": "publish", "revise": "distill"}},
@@ -382,7 +382,7 @@ func TestSnapshotFolderStepReceivesTheFrozenFile(t *testing.T) {
 	w := snapshotEnv(t)
 	listed := atGate(t, researchModule, skyQuestion)
 	commentOn(t, listed, "plan.md", "too broad")
-	id := atGate(t, learnModule, "--slot", "lessons=new-lessons", "deep-research")
+	id := atGate(t, learnModule, "--memory", "lessons=new-lessons", "deep-research")
 	f := w.frozen(t, id)
 
 	folder := w.folderOf(t, learnModule, "distill", "records")
@@ -398,7 +398,7 @@ func TestSnapshotFolderStepReceivesTheFrozenFile(t *testing.T) {
 func TestSnapshotFolderStepWithNoArgumentGetsTheBundleOnly(t *testing.T) {
 	w := snapshotEnv(t)
 	atGate(t, researchModule, skyQuestion)
-	id := atGate(t, learnModule, "--slot", "lessons=new-lessons", "deep-research")
+	id := atGate(t, learnModule, "--memory", "lessons=new-lessons", "deep-research")
 	w.frozen(t, id)
 	deliver(t, id)
 
@@ -458,7 +458,7 @@ func TestSnapshotFolderHoldsOneJournalFileForEachListedRun(t *testing.T) {
 	atGate(t, scanModule, advisoriesQuery)
 	deliver(t, first)
 	second := atGate(t, researchModule, "why is the sea blue?")
-	id := atGate(t, learnModule, "--slot", "lessons=new-lessons", "deep-research")
+	id := atGate(t, learnModule, "--memory", "lessons=new-lessons", "deep-research")
 	f := w.frozen(t, id)
 	f.mustListRuns(t, first, second)
 
@@ -491,7 +491,7 @@ func TestSnapshotFolderJournalRecordWrittenLaterIsNotInTheFolder(t *testing.T) {
 	atGate(t, scanModule, advisoriesQuery)
 	listed := atGate(t, researchModule, skyQuestion)
 	atFreeze := journalOf(t, listed)
-	id := startRun(t, learnModule, "--slot", "lessons=new-lessons", "deep-research")
+	id := startRun(t, learnModule, "--memory", "lessons=new-lessons", "deep-research")
 	end := w.frozen(t, id).journalEnd(t, listed)
 	if last := atFreeze[len(atFreeze)-1].Seq; last != end {
 		t.Fatalf("the frozen file names the record %d as the journal end of %s, and the journal ended with %d at the freeze", end, listed, last)
@@ -546,7 +546,7 @@ func TestSnapshotFolderKernelPassesAJournalBodyUnchanged(t *testing.T) {
 	if said := assistantReply(t, "the body in the store", stored.Body); said != conversationReply {
 		t.Fatalf("the body in the store holds the reply %q, want the reply that the stand-in returned, %q", said, conversationReply)
 	}
-	atGate(t, learnModule, "--slot", "lessons=new-lessons", "deep-research")
+	atGate(t, learnModule, "--memory", "lessons=new-lessons", "deep-research")
 
 	lines := w.folderOf(t, learnModule, "distill", "records").journal(t, listed)
 	at := slices.IndexFunc(lines, func(l journalLine) bool { return l.seq() == stored.Seq })
@@ -574,7 +574,7 @@ func TestSnapshotFolderHoldsTheArtifactThatARecordPointsAt(t *testing.T) {
 	listed := atGate(t, researchModule, skyQuestion)
 	deliver(t, listed)
 	onReport := commentOn(t, listed, "report.md", "too thin")
-	id := atGate(t, learnModule, "--slot", "lessons=new-lessons", "deep-research")
+	id := atGate(t, learnModule, "--memory", "lessons=new-lessons", "deep-research")
 	digest := digestOf(snapshotReport)
 	records := w.frozen(t, id).feedback(t)
 	at := slices.IndexFunc(records, func(r map[string]any) bool { return r["id"] == onReport })
@@ -600,7 +600,7 @@ func TestSnapshotFolderHoldsTheContentOfEachListedRevision(t *testing.T) {
 	w := snapshotEnv(t)
 	teamLessons(t)
 	atGate(t, researchModule, skyQuestion)
-	id := atGate(t, learnModule, "--slot", "lessons=team-lessons", "deep-research")
+	id := atGate(t, learnModule, "--memory", "lessons=team-lessons", "deep-research")
 	if revisions := w.frozen(t, id).revisionsOf(t, "team-lessons"); len(revisions) != 2 {
 		t.Fatalf("the frozen file lists %d revisions of team-lessons, want 2", len(revisions))
 	}
@@ -642,7 +642,7 @@ func TestSnapshotFolderLeavesOutAnArtifactThatNothingPointsAt(t *testing.T) {
 	if !named {
 		t.Fatalf("no step end record of %s names the source file %s", listed, source)
 	}
-	atGate(t, learnModule, "--slot", "lessons=new-lessons", "deep-research")
+	atGate(t, learnModule, "--memory", "lessons=new-lessons", "deep-research")
 
 	folder := w.folderOf(t, learnModule, "distill", "records")
 	if _, held := folder["artifacts/"+source]; held {
@@ -671,7 +671,7 @@ func TestSnapshotFolderIsHandedToTheStepThatNamesTheArgument(t *testing.T) {
 		ends[run] = records[len(records)-1].Seq
 	}
 
-	id := atGate(t, relearnModule, "--slot", "lessons=team-lessons", "deep-research")
+	id := atGate(t, relearnModule, "--memory", "lessons=team-lessons", "deep-research")
 	f := w.frozen(t, id)
 	f.mustListRuns(t, first, second)
 	folder := w.folderOf(t, relearnModule, "distill", "records")

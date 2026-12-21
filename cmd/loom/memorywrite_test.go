@@ -10,15 +10,15 @@ import (
 	"github.com/emil-jacero/loom-engine/internal/kernel"
 )
 
-// writesTopology declares the slot recall with write, and the slot
+// writesTopology declares the memory recall with write, and the memory
 // reference without it. The step scope runs before a gate, so a run that
-// writes through a slot can wait at the gate, be delivered after approve,
+// writes through a memory can wait at the gate, be delivered after approve,
 // or be abandoned after reject.
 const writesTopology = `{
   "schema": "loom.workflow/v1",
   "name": "writes",
   "entry": "scope",
-  "slots": {
+  "memory": {
     "recall": {"description": "The lessons that a run reads and writes.", "write": true},
     "reference": {"description": "A text that a run only reads."}
   },
@@ -61,7 +61,7 @@ func writeThirdRevision(t *testing.T) string {
 	t.Helper()
 	writesEnv(t, throughSlot("recall"))
 	teamLessons(t)
-	id := startRun(t, "stub", "--slot", "recall=team-lessons", "why is the sky blue?")
+	id := startRun(t, "stub", "--memory", "recall=team-lessons", "why is the sky blue?")
 	loom(t, "serve", "--drain")
 	mustContain(t, "the status", loom(t, "status", id), "waiting")
 	listOf(t, "team-lessons", 3)
@@ -111,7 +111,7 @@ func mustAddNoRunArtifact(t *testing.T, id string) {
 func TestSlotStepWritesTheNextRevision(t *testing.T) {
 	writesEnv(t, throughSlot("recall"))
 	teamLessons(t)
-	id := startRun(t, "stub", "--slot", "recall=team-lessons", "why is the sky blue?")
+	id := startRun(t, "stub", "--memory", "recall=team-lessons", "why is the sky blue?")
 	loom(t, "serve", "--drain")
 	line := listOf(t, "team-lessons", 3)[2]
 	if revisionNumber(line) != "3" {
@@ -128,7 +128,7 @@ func TestSlotStepWritesTheNextRevision(t *testing.T) {
 // revision when the run binds it.
 func TestSlotFirstWriteMakesTheProjectArtifact(t *testing.T) {
 	writesEnv(t, throughSlot("recall"))
-	id := startRun(t, "stub", "--slot", "recall=new-lessons", "why is the sky blue?")
+	id := startRun(t, "stub", "--memory", "recall=new-lessons", "why is the sky blue?")
 	loom(t, "serve", "--drain")
 	line := listOf(t, "new-lessons", 1)[0]
 	if revisionNumber(line) != "1" {
@@ -145,9 +145,9 @@ func TestSlotFirstWriteMakesTheProjectArtifact(t *testing.T) {
 // digest and no content: each is absent or empty.
 func TestSlotBoundToANewNameIsEmptyForTheStep(t *testing.T) {
 	module := writesEnv(t, throughSlot("recall"))
-	startRun(t, "stub", "--slot", "recall=new-lessons", "why is the sky blue?")
+	startRun(t, "stub", "--memory", "recall=new-lessons", "why is the sky blue?")
 	loom(t, "serve", "--drain")
-	slot := keptSlot(t, module, "scope")
+	slot := keptMemory(t, module, "scope")
 	if slot["artifact"] != "new-lessons" {
 		t.Errorf("the slot recall of the bundle names %v, want new-lessons: %v", slot["artifact"], slot)
 	}
@@ -160,50 +160,62 @@ func TestSlotBoundToANewNameIsEmptyForTheStep(t *testing.T) {
 	}
 }
 
-// Scenario: The revision of a delivered run counts. The run that wrote
-// revision 3 is approved at its gate and delivered.
-func TestSlotRevisionOfADeliveredRunCounts(t *testing.T) {
+// The run that wrote revision 3 is approved at its gate and delivered.
+func TestMemoryRevisionOfADeliveredRunCounts(t *testing.T) {
+	// Scenario: The revision of a delivered run counts
+	// Fails when: a run started with --memory recall=team-lessons after the
+	// delivery does not bind revision 3.
 	writer := writeThirdRevision(t)
 	loom(t, "answer", writer, "approve")
 	loom(t, "serve", "--drain")
 	mustContain(t, "the status", loom(t, "status", writer), "delivered")
-	id := startRun(t, "stub", "--slot", "recall=team-lessons", "why is the sea blue?")
-	mustNameRevision(t, slotLine(t, id, "team-lessons"), "3", digestOf(thirdTeamLessons))
+	id := startRun(t, "stub", "--memory", "recall=team-lessons", "why is the sea blue?")
+	mustNameRevision(t, memoryLine(t, id, "team-lessons"), "3", digestOf(thirdTeamLessons))
 }
 
-// Scenario: The revision of a run that waits at a gate does not count.
-func TestSlotRevisionOfARunThatWaitsAtAGateDoesNotCount(t *testing.T) {
+func TestMemoryRevisionOfARunThatWaitsAtAGateDoesNotCount(t *testing.T) {
+	// Scenario: The revision of a run that waits at a gate does not count
+	// Fails when: --memory recall=team-lessons binds revision 3 of the run
+	// that waits, in place of revision 2.
 	writeThirdRevision(t)
-	id := startRun(t, "stub", "--slot", "recall=team-lessons", "why is the sea blue?")
-	mustNameRevision(t, slotLine(t, id, "team-lessons"), "2", secondTeamLessonsDigest)
+	id := startRun(t, "stub", "--memory", "recall=team-lessons", "why is the sea blue?")
+	mustNameRevision(t, memoryLine(t, id, "team-lessons"), "2", secondTeamLessonsDigest)
 }
 
-// Scenario: The revision of a run that ended in another way does not count.
 // The answer reject at the gate abandons the run that wrote revision 3.
-func TestSlotRevisionOfAnAbandonedRunDoesNotCount(t *testing.T) {
+func TestMemoryRevisionOfAnAbandonedRunDoesNotCount(t *testing.T) {
+	// Scenario: The revision of a run that ended in another way does not count
+	// Fails when: --memory recall=team-lessons binds revision 3 of the
+	// abandoned run, in place of revision 2.
 	writer := writeThirdRevision(t)
 	loom(t, "answer", writer, "reject")
 	mustContain(t, "the status", loom(t, "status", writer), "abandoned")
-	id := startRun(t, "stub", "--slot", "recall=team-lessons", "why is the sea blue?")
-	mustNameRevision(t, slotLine(t, id, "team-lessons"), "2", secondTeamLessonsDigest)
+	id := startRun(t, "stub", "--memory", "recall=team-lessons", "why is the sea blue?")
+	mustNameRevision(t, memoryLine(t, id, "team-lessons"), "2", secondTeamLessonsDigest)
 }
 
-// Scenario: A named revision is bound, whoever made it.
-func TestSlotNamedRevisionIsBoundWhoeverMadeIt(t *testing.T) {
+func TestMemoryNamedRevisionIsBoundWhoeverMadeIt(t *testing.T) {
+	// Scenario: A named revision is bound, whoever made it
+	// Fails when: --memory recall=team-lessons@3 is refused because the run
+	// that wrote revision 3 waits, or binds another revision.
 	writeThirdRevision(t)
-	id := startRun(t, "stub", "--slot", "recall=team-lessons@3", "why is the sea blue?")
-	mustNameRevision(t, slotLine(t, id, "team-lessons"), "3", digestOf(thirdTeamLessons))
+	id := startRun(t, "stub", "--memory", "recall=team-lessons@3", "why is the sea blue?")
+	mustNameRevision(t, memoryLine(t, id, "team-lessons"), "3", digestOf(thirdTeamLessons))
 }
 
-// Scenario: A name with no revision that counts is refused. A run binds
-// recall to fresh-lessons, writes its only revision, and waits at the gate.
-// A second run binds the slot reference, which has no write, to that name.
-func TestSlotNameWithNoRevisionThatCountsIsRefused(t *testing.T) {
+// A run binds recall to fresh-lessons, writes its only revision, and waits
+// at the gate. A second run binds the memory reference, which has no write,
+// to that name.
+func TestMemoryNameWithNoRevisionThatCountsIsRefused(t *testing.T) {
+	// Scenario: A name with no revision that counts is refused
+	// Fails when: --memory reference=fresh-lessons starts a run although its
+	// only revision is of a run that waits, or the error does not name
+	// fresh-lessons.
 	writesEnv(t, throughSlot("recall"))
-	startRun(t, "stub", "--slot", "recall=fresh-lessons", "why is the sky blue?")
+	startRun(t, "stub", "--memory", "recall=fresh-lessons", "why is the sky blue?")
 	loom(t, "serve", "--drain")
 	listOf(t, "fresh-lessons", 1)
-	got := loomFails(t, "start", "stub", "--slot", "reference=fresh-lessons", "why is the sea blue?")
+	got := loomFails(t, "start", "stub", "--memory", "reference=fresh-lessons", "why is the sea blue?")
 	mustContain(t, "the error", got, "fresh-lessons")
 	if n := runCount(t); n != 1 {
 		t.Errorf("loom status lists %d runs, want the writing run only", n)
@@ -216,7 +228,7 @@ func TestSlotNameWithNoRevisionThatCountsIsRefused(t *testing.T) {
 func TestSlotWithoutWriteFailsTheLaunch(t *testing.T) {
 	writesOnce(t, "reference")
 	teamLessons(t)
-	id := startRun(t, "stub", "--slot", "reference=team-lessons@1", "why is the sky blue?")
+	id := startRun(t, "stub", "--memory", "reference=team-lessons@1", "why is the sky blue?")
 	loom(t, "serve", "--drain")
 	mustContain(t, "the status", loom(t, "status", id), "loom.retry scope")
 	reasons := retryReasons(t, id)
@@ -234,7 +246,7 @@ func TestSlotWithoutWriteFailsTheLaunch(t *testing.T) {
 func TestSlotThatTheRunDidNotBindFailsTheLaunch(t *testing.T) {
 	writesOnce(t, "recall")
 	teamLessons(t)
-	id := startRun(t, "stub", "--slot", "reference=team-lessons@1", "why is the sky blue?")
+	id := startRun(t, "stub", "--memory", "reference=team-lessons@1", "why is the sky blue?")
 	loom(t, "serve", "--drain")
 	mustContain(t, "the status", loom(t, "status", id), "loom.retry scope")
 	listOf(t, "team-lessons", 2)
@@ -250,7 +262,7 @@ func TestSlotThatTheRunDidNotBindFailsTheLaunch(t *testing.T) {
 // this change every name with no revision is refused.
 func TestSlotNewNameForASlotWithoutWriteIsRefused(t *testing.T) {
 	writesEnv(t, throughSlot("recall"))
-	got := loomFails(t, "start", "stub", "--slot", "reference=fresh-lessons", "why is the sky blue?")
+	got := loomFails(t, "start", "stub", "--memory", "reference=fresh-lessons", "why is the sky blue?")
 	mustContain(t, "the error", got, "fresh-lessons")
 	mustCreateNoRun(t)
 }
@@ -282,12 +294,12 @@ func TestArtifactEditOpensTheNewestRevisionThatCounts(t *testing.T) {
 func TestSlotAnotherRunReadsTheRevisionOnlyAfterTheDelivery(t *testing.T) {
 	writer := writeThirdRevision(t)
 	mustContain(t, "revision 3", listOf(t, "team-lessons", 3)[2], writer+"/scope", writtenWhy)
-	before := startRun(t, "stub", "--slot", "recall=team-lessons", "why is the sea blue?")
-	mustNameRevision(t, slotLine(t, before, "team-lessons"), "2", secondTeamLessonsDigest)
+	before := startRun(t, "stub", "--memory", "recall=team-lessons", "why is the sea blue?")
+	mustNameRevision(t, memoryLine(t, before, "team-lessons"), "2", secondTeamLessonsDigest)
 	loom(t, "answer", writer, "approve")
 	loom(t, "serve", "--drain")
 	mustContain(t, "the status", loom(t, "status", writer), "delivered")
 	listOf(t, "team-lessons", 4)
-	after := startRun(t, "stub", "--slot", "recall=team-lessons", "why is the grass green?")
-	mustNameRevision(t, slotLine(t, after, "team-lessons"), "3", digestOf(thirdTeamLessons))
+	after := startRun(t, "stub", "--memory", "recall=team-lessons", "why is the grass green?")
+	mustNameRevision(t, memoryLine(t, after, "team-lessons"), "3", digestOf(thirdTeamLessons))
 }

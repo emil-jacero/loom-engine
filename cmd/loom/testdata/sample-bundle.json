@@ -17,7 +17,7 @@
     }
   },
   "answer": {"step": "plan", "answer": "approve", "comment": ""},
-  "slots": {
+  "memory": {
     "recall": {
       "artifact": "team-lessons",
       "revision": 2,

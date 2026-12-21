@@ -42,6 +42,9 @@ type Topology struct {
 	// ParseManifest checks it.
 	Slots Slots `json:"slots,omitempty"`
 
+	// Memory is a compile-only stub of slot-to-memory S1: nothing sets it.
+	Memory map[string]MemoryDecl `json:"-"`
+
 	// Snapshot declares that the workflow reads a snapshot. It is optional,
 	// and nil means that the workflow reads none. ParseManifest checks it.
 	Snapshot *Snapshot `json:"snapshot,omitempty"`
