@@ -8,8 +8,8 @@
 
 ## 2. Writes through memory
 
-- [ ] 2.1 Write the tests: kernel tests for an artifact written through `memory` and for the end record field `memory`, and recall step tests for the artifact field `memory`, covering the scenarios of S2.
-- [ ] 2.2 Rename the artifact field of the envelope and of the end record to `memory`, rename `CheckSlotWrites` to `CheckMemoryWrites`, and make the recall step write `memory`. Check that `sh scripts/test.sh` passes.
+- [x] 2.1 Write the tests: kernel tests for an artifact written through `memory` and for the end record field `memory`, and recall step tests for the artifact field `memory`, covering the scenarios of S2.
+- [x] 2.2 Rename the artifact field of the envelope and of the end record to `memory`, rename `CheckSlotWrites` to `CheckMemoryWrites`, and make the recall step write `memory`. Check that `sh scripts/test.sh` passes.
 
 ## 3. The old word refused
 

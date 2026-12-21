@@ -521,19 +521,19 @@ func (s *SQLite) Finish(r Run, rec Record, state string, status Status, visits m
 
 // addRevisions adds one revision for each artifact of a step, in the
 // transaction of the step's end record: of the run's own artifact
-// <run>/<name>, or, for an artifact that names a memory in its field slot,
+// <run>/<name>, or, for an artifact that names a memory in its field memory,
 // of the project artifact that the run bound to that memory (assumption A16
 // of add-project-artifacts). It returns the refs with their revision
 // numbers, for the end record. The kernel checks the memory before
-// (CheckSlotWrites), so a memory that the run did not bind is an error here.
+// (CheckMemoryWrites), so a memory that the run did not bind is an error here.
 func addRevisions(tx *sql.Tx, now string, r Run, arts []ArtifactRef) ([]ArtifactRef, error) {
 	refs := make([]ArtifactRef, 0, len(arts))
 	for _, a := range arts {
 		name := r.ID + "/" + a.Name
-		if a.Slot != "" {
-			m, ok := r.Memory[a.Slot]
+		if a.Memory != "" {
+			m, ok := r.Memory[a.Memory]
 			if !ok {
-				return nil, fmt.Errorf("run %s: artifact %s names the memory %s, which the run did not bind", r.ID, a.Name, a.Slot)
+				return nil, fmt.Errorf("run %s: artifact %s names the memory %s, which the run did not bind", r.ID, a.Name, a.Memory)
 			}
 			name = m.Artifact
 		}

@@ -102,33 +102,28 @@ func (s *SQLite) NewestThatCounts(artifact string) (Revision, bool, error) {
 	return v, true, nil
 }
 
-// CheckSlotWrites refuses an artifact of an envelope that names, in its
-// field slot, a memory that the workflow does not declare with write, or
+// CheckMemoryWrites refuses an artifact of an envelope that names, in its
+// field memory, a memory that the workflow does not declare with write, or
 // that the run did not bind (assumption A16 of add-project-artifacts). An
 // error means that the envelope is not valid, so the launch failed. The
 // error names the memory.
-func CheckSlotWrites(arts []Artifact, t Topology, bound map[string]BoundMemory) error {
+func CheckMemoryWrites(arts []Artifact, t Topology, bound map[string]BoundMemory) error {
 	for _, a := range arts {
-		if a.Slot == "" {
+		if a.Memory == "" {
 			continue
 		}
-		decl, ok := t.Memory[a.Slot]
+		decl, ok := t.Memory[a.Memory]
 		switch {
 		case !ok:
-			return fmt.Errorf("envelope: artifact %q names the slot %q, which the workflow %s does not declare", a.Name, a.Slot, t.Name)
+			return fmt.Errorf("envelope: artifact %q names the memory %q, which the workflow %s does not declare", a.Name, a.Memory, t.Name)
 		case !decl.Write:
-			return fmt.Errorf("envelope: artifact %q names the slot %s, which the workflow %s declares without write", a.Name, a.Slot, t.Name)
+			return fmt.Errorf("envelope: artifact %q names the memory %s, which the workflow %s declares without write", a.Name, a.Memory, t.Name)
 		}
-		if _, ok := bound[a.Slot]; !ok {
-			return fmt.Errorf("envelope: artifact %q names the slot %s, which the run did not bind", a.Name, a.Slot)
+		if _, ok := bound[a.Memory]; !ok {
+			return fmt.Errorf("envelope: artifact %q names the memory %s, which the run did not bind", a.Name, a.Memory)
 		}
 	}
 	return nil
-}
-
-// CheckMemoryWrites is a compile-only stub of slice S2 of slot-to-memory.
-func CheckMemoryWrites(arts []Artifact, t Topology, bound map[string]BoundMemory) error {
-	panic("not implemented")
 }
 
 // ReadBoundMemory returns what each bound memory of a run holds, by memory

@@ -144,7 +144,7 @@ async def distill(bundle: dict, read_file: Callable[[str], str], new_chat, tools
             "media_type": "application/json",
             "content": next_text,
             "why": _lessons_why(workflow, artifact, len(new), earlier, checked) + revised,
-            "slot": MEMORY,
+            "memory": MEMORY,
         },
         {
             "name": "review.md",

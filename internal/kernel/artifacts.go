@@ -17,16 +17,16 @@ type Artifacts struct {
 
 // ArtifactRef points from a journal record to a stored artifact. Revision
 // and Why name the revision that the artifact added. A record of a step
-// that ended before artifacts had revisions holds neither. Slot names the
-// slot that the artifact was written through: Revision is then a revision
-// of the project artifact that the run bound to that slot.
+// that ended before artifacts had revisions holds neither. Memory names
+// the memory that the artifact was written through: Revision is then a
+// revision of the project artifact that the run bound to that memory.
 type ArtifactRef struct {
 	Name      string `json:"name"`
 	MediaType string `json:"media_type"`
 	Digest    string `json:"digest"`
 	Revision  int    `json:"revision,omitempty"`
 	Why       string `json:"why,omitempty"`
-	Slot      string `json:"slot,omitempty"`
+	Memory    string `json:"memory,omitempty"`
 }
 
 // Put stores content under its digest and returns the digest. Storing the
@@ -78,7 +78,7 @@ func (a Artifacts) PutAll(arts []Artifact) ([]ArtifactRef, error) {
 		if err != nil {
 			return nil, err
 		}
-		refs = append(refs, ArtifactRef{Name: art.Name, MediaType: art.MediaType, Digest: digest, Why: art.Why, Slot: art.Slot})
+		refs = append(refs, ArtifactRef{Name: art.Name, MediaType: art.MediaType, Digest: digest, Why: art.Why, Memory: art.Memory})
 	}
 	return refs, nil
 }
