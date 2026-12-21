@@ -39,3 +39,23 @@ _Avoid_: Fast loop
 **Out of loop**:
 Stepping outside the workflow after reviewed runs to analyse decisions and feedback against outcomes and improve the workflow, skills, tools, prompts or guardrails into a new workflow version.
 _Avoid_: Slow loop
+
+**Journal**:
+The record of one run in the store: one entry per event, written before the kernel acts on it.
+_Avoid_: Log, trace, history
+
+**Model call**:
+One request from a step to the model and its reply, kept in the journal as one entry, with the model's thinking apart from its answer.
+_Avoid_: LLM call, completion, turn, span
+
+**Replay**:
+Showing a recorded run again from its journal, step by step, with nothing run again.
+_Avoid_: Playback (milestone 7: rewind and run again), rerun
+
+**Viewer**:
+The local web page of Loom that lists runs and workflows, starts a run and shows the replay of a run.
+_Avoid_: UI, dashboard, frontend, run view
+
+**Workflow drawing**:
+The picture of a workflow: its steps, gates, ends and loops, each kind with its own shape.
+_Avoid_: Flow, graph, diagram

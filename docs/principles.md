@@ -31,3 +31,7 @@ Status: approved by the owner, 2026-11-21. MVP step 2 in `docs/mvp.md`. Every la
 
 10. **Boring tools.** The Go standard library, SQLite and subprocesses. A new dependency needs a reason, written in an ADR.
     *Violation:* a new line in `go.mod` or `pyproject.toml` that no ADR explains.
+
+## Journal event names
+
+A new journal event is named `loom.<glossary term, in snake_case>.<start or end>`, so that no name can be read as another term (owner, 2026-12-21: the journal is a public contract, and a fixed form saves the question in each later change).

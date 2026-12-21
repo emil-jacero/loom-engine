@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock of the Loom viewer: start a run</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* The colours and fonts are those of the Loom design (loom-design/diagrams/platform-architecture.html
+   and mocks/pane-advisories): spruce green for the engine, lake blue as the accent, cloudberry amber
+   for what waits on a person. Everything is in this one file, so it opens from disk. All data is invented. */
+:root {
+  color-scheme: light;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --ground: #f4eee3; --surface: #fffcf5; --sunk: #f8f3e9;
+  --ink: #2a231b; --ink-2: #51463a; --muted: #6f6355; --line: #ddd0bc; --wire: #43382d;
+  --en: #2f5b45; --en-tint: #e5ece1;
+  --ip: #22667a; --ip-tint: #e2edef; --ip-ink: #1b5262;
+  --loop: #8a5205; --loop-line: #d08a1c; --loop-tint: #fcefd3;
+  --note: #5d4a78; --note-tint: #efe8f4;
+  --crit: #8e2a1c; --crit-tint: #f6ddd6;
+  --low: #51463a; --low-tint: #ece5d8;
+  --shadow: 0 1px 2px rgba(70, 45, 20, .07), 0 2px 8px rgba(70, 45, 20, .05);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ground: #16120e; --surface: #221c16; --sunk: #1b1611;
+    --ink: #f0e7d9; --ink-2: #cfc1ad; --muted: #a89a87; --line: #463a2e; --wire: #cdbfa8;
+    --en: #8cc3a0; --en-tint: #16231b;
+    --ip: #80c3d3; --ip-tint: #12232a; --ip-ink: #9fd4e1;
+    --loop: #f2b75c; --loop-line: #c98a2a; --loop-tint: #2c2010;
+    --note: #c9b3e6; --note-tint: #241c2e;
+    --crit: #f1a596; --crit-tint: #3a1a14;
+    --low: #cfc1ad; --low-tint: #2c251d;
+    --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #16120e; --surface: #221c16; --sunk: #1b1611;
+  --ink: #f0e7d9; --ink-2: #cfc1ad; --muted: #a89a87; --line: #463a2e; --wire: #cdbfa8;
+  --en: #8cc3a0; --en-tint: #16231b;
+  --ip: #80c3d3; --ip-tint: #12232a; --ip-ink: #9fd4e1;
+  --loop: #f2b75c; --loop-line: #c98a2a; --loop-tint: #2c2010;
+  --note: #c9b3e6; --note-tint: #241c2e;
+  --crit: #f1a596; --crit-tint: #3a1a14;
+  --low: #cfc1ad; --low-tint: #2c251d;
+  --shadow: none;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--ground); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--ip-ink); }
+code, .mono { font-family: var(--font-mono); font-size: .9em; }
+:focus-visible { outline: 2px solid var(--ip); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The bar at the top of every page. */
+.bar { position: sticky; top: 0; z-index: 8; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 56px; padding: 8px 20px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; font-size: 17px; color: var(--ink); text-decoration: none; }
+.brand i { width: 26px; height: 26px; border-radius: 7px; background: var(--en); display: inline-grid; place-items: center; }
+.brand svg { width: 16px; height: 16px; fill: none; stroke: var(--surface); stroke-width: 2; stroke-linecap: round; }
+.crumb { color: var(--muted); }
+.bar nav { display: flex; flex-wrap: wrap; gap: 4px; }
+.bar nav a { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 8px; color: var(--ink-2); font-size: 14px; font-weight: 500; text-decoration: none; }
+.bar nav a:hover { background: var(--sunk); color: var(--ink); }
+.bar nav a[aria-current] { background: var(--ip-tint); color: var(--ip-ink); font-weight: 600; }
+.bar .right { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mocktag { padding: 2px 8px; border-radius: 6px; border: 1px dashed var(--note); background: var(--note-tint); color: var(--note); font-size: 12px; font-weight: 600; }
+
+.btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-size: 14px; text-decoration: none; color: var(--ink); white-space: nowrap; }
+.btn:hover { border-color: var(--ip); }
+.btn.pri { background: var(--ip); border-color: var(--ip); color: var(--surface); font-weight: 600; }
+.btn.small { min-height: 28px; padding: 0 9px; font-size: 13px; }
+.btn[aria-pressed="true"] { background: var(--ip-tint); border-color: var(--ip); color: var(--ip-ink); font-weight: 600; }
+.btn:disabled { opacity: .5; cursor: default; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 16px 18px 18px; min-width: 0; }
+.panel > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 12px; }
+.panel h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.panel header span { color: var(--muted); font-size: 13px; }
+.muted { color: var(--muted); }
+.meta { font-size: 12px; color: var(--muted); }
+
+/* Design notes: what is invented or open about this part of the screen. One button hides them all. */
+.dn { margin: 0 0 12px; padding: 8px 10px; border-radius: 8px; border: 1px dashed var(--note); background: var(--note-tint); color: var(--note); font-size: 13px; }
+.dn b { font-weight: 600; }
+body.plain .dn { display: none; }
+
+/* A run status: the five names of the kernel (internal/kernel/next.go). */
+.st { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; letter-spacing: .02em; white-space: nowrap; }
+.st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.st.ready { background: var(--low-tint); color: var(--low); }
+.st.ready::before { background: transparent; border: 1.5px dashed currentColor; width: 6px; height: 6px; }
+.st.running { background: var(--ip-tint); color: var(--ip-ink); }
+.st.running::before { animation: pulse 1.4s ease-in-out infinite; }
+.st.waiting { background: var(--loop-tint); color: var(--loop); }
+.st.delivered { background: var(--en-tint); color: var(--en); }
+.st.abandoned { background: var(--crit-tint); color: var(--crit); }
+@keyframes pulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .st.running::before, .livemark i { animation: none; } }
+.livemark { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--ip); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ip-ink); }
+.livemark i { width: 7px; height: 7px; border-radius: 50%; background: var(--ip); animation: pulse 1.4s ease-in-out infinite; }
+.livemark.off { border-color: var(--line); color: var(--muted); }
+.livemark.off i { background: var(--muted); animation: none; }
+.tag { display: inline-block; padding: 0 6px; border-radius: 4px; border: 1px solid var(--line); background: var(--sunk); color: var(--ink-2); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.tag.gate { border-color: var(--loop-line); background: var(--loop-tint); color: var(--loop); }
+.tag.agent { border-color: var(--en); background: var(--en-tint); color: var(--en); }
+.tag.new { border-color: var(--note); background: var(--note-tint); color: var(--note); }
+
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+pre { margin: 0; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.foot { margin-top: 22px; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="../index.html"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M12 4v16M17 4v16M4 9h16M4 15h16"/></svg></i>Loom</a>
+  <span class="crumb" aria-hidden="true">/</span>
+  <span>loom-engine <span class="crumb">repo</span></span>
+  <nav aria-label="Views"><a href="../01-run-list/index.html">Runs</a><a href="../01-run-list/index.html#workflows">Workflows</a><a href="../02-start-run/index.html" aria-current="page">Start a run</a></nav>
+  <div class="right">
+    <span class="mocktag">Mock: all data invented</span>
+    <button class="btn small" id="notes" type="button" aria-pressed="true">Design notes: on</button>
+    <button class="btn small" id="theme" type="button">Dark</button>
+  </div>
+</header>
+<script>
+'use strict';
+// ---- helpers shared by the four mocks ----
+var root = document.documentElement;
+function $(id) { return document.getElementById(id); }
+// h builds an element: h('div', {class: 'x', onclick: f}, child, 'text', [more]).
+function h(tag, attrs) {
+  var el = document.createElement(tag);
+  for (var k in (attrs || {})) {
+    var v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+    else if (k === 'html') el.innerHTML = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (var i = 2; i < arguments.length; i++) add(el, arguments[i]);
+  return el;
+}
+function add(el, c) {
+  if (c == null || c === false) return;
+  if (Array.isArray(c)) { c.forEach(function (x) { add(el, x); }); return; }
+  el.appendChild(typeof c === 'object' ? c : document.createTextNode(String(c)));
+}
+function param(name) { var m = new RegExp('[?&]' + name + '(?:=([^&#]*))?(?=&|#|$)').exec(location.search); return m ? decodeURIComponent((m[1] || '').replace(/\+/g, ' ')) || true : null; }
+function num(n) { return Math.round(n).toLocaleString('en-US'); }
+function tok(n) { return n >= 1e6 ? (n / 1e6).toFixed(2) + ' M' : n >= 1e4 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(Math.round(n)); }
+function dur(s) {
+  s = Math.max(0, Math.round(s));
+  var hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60;
+  return hh ? hh + 'h ' + mm + 'm' : mm ? mm + 'm ' + (ss < 10 ? '0' : '') + ss + 's' : ss + 's';
+}
+function clock(s) { s = Math.max(0, Math.floor(s)); var m = Math.floor(s / 60), x = s % 60; return m + ':' + (x < 10 ? '0' : '') + x; }
+function utc(ms) { var d = new Date(ms); return d.toISOString().slice(11, 16); }
+function day(ms) {
+  var d = new Date(ms), m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()];
+  return d.getUTCDate() + ' ' + m + ' ' + utc(ms);
+}
+
+// ---- theme and design notes, as in loom-design's mocks ----
+function initChrome() {
+  var forced = (location.search.match(/theme=(light|dark)/) || [])[1];
+  if (forced) root.dataset.theme = forced;
+  function dark() { var t = root.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; }
+  function label() { $('theme').textContent = dark() ? 'Light' : 'Dark'; }
+  $('theme').addEventListener('click', function () { root.dataset.theme = dark() ? 'light' : 'dark'; label(); });
+  label();
+  if (param('plain')) document.body.classList.add('plain');
+  var nb = $('notes');
+  function nlabel() { var on = !document.body.classList.contains('plain'); nb.textContent = 'Design notes: ' + (on ? 'on' : 'off'); nb.setAttribute('aria-pressed', String(on)); }
+  nb.addEventListener('click', function () { document.body.classList.toggle('plain'); nlabel(); });
+  nlabel();
+}
+
+// ---- the mock clock: "now" is 21 Dec 2026 10:40 UTC when a page opens, then it runs ----
+var NOW0 = Date.UTC(2026, 11, 21, 10, 40, 0);
+var OPENED = Date.now();
+function now() { return NOW0 + (Date.now() - OPENED); }
+
+// ---- the workflows of loom-engine's workflows/ folder, as their manifests say (workflow.json) ----
+// "code" is what the module code says and the manifest does not: the model, the effort, the tools.
+var WORKFLOWS = [
+  { folder: 'deep-research', manifest: {
+      schema: 'loom.workflow/v1', name: 'deep-research', entry: 'scope',
+      steps: {
+        scope: { kind: 'agent', module: './modules/scope', max_visits: 3, on: { done: 'plan' } },
+        plan: { kind: 'gate', answers: ['approve', 'revise'],
+          methods: [{ kind: 'command' }, { kind: 'annotate', module: '../../modules/plannotator', inputs: ['plan.md'], results: { approve: 'approve', feedback: 'revise' } }],
+          on: { approve: 'research', revise: 'scope' } },
+        research: { kind: 'agent', module: './modules/research', on: { done: 'write' }, secrets: { search_key: 'BRAVE_API_KEY' } },
+        write: { kind: 'agent', module: './modules/write', on: { done: 'deliver' } }
+      },
+      feedback: { scopes: { sources: 'Which sources the report uses, and how it cites them.', style: 'How the report is written and laid out.', coverage: 'Which parts of the question the report answers, and which it misses.' },
+        artifacts: { 'report.md': { ratings: { overall: { scale: [1, 5], pass: 4 }, useful: 'thumbs' }, methods: [{ kind: 'command' }, { kind: 'annotate', module: '../../modules/plannotator' }] } } },
+      slots: { recall: { description: 'The lessons of earlier runs: a JSON object with a list lessons. Each role puts the text of each lesson into its prompt.' } }
+    },
+    code: {
+      scope: { dagger: 'deep-research-scope', model: 'claude-opus-5-5', effort: 'high', tools: [], budget: 'max_steps 2, max_tokens 16,000', does: 'Plan the research: the angles for the question, and plan.md.', writes: ['plan.md'] },
+      research: { dagger: 'deep-research-research', model: 'claude-opus-5-5', effort: 'high', tools: ['search', 'fetch'], toolsFrom: '../../modules/tools (search runs claude-haiku-5-5)', budget: 'one researcher per angle, all at once; each max_steps 24, reserve 4, max_tokens 32,000', does: 'Research the approved plan: one researcher for each angle.', writes: ['sources/<digest>.html', 'sources/<digest>.json'] },
+      write: { dagger: 'deep-research-write', model: 'claude-opus-5-5', effort: 'high', tools: [], budget: 'max_steps 4, max_tokens 32,000', does: 'Write the report from the findings.', writes: ['report.md'] }
+    } },
+  { folder: 'cve', manifest: {
+      schema: 'loom.workflow/v1', name: 'cve-severity', entry: 'rate',
+      steps: { rate: { kind: 'agent', module: './modules/rate', on: { done: 'deliver' } } },
+      feedback: { artifacts: { 'rating.json': { items: { path: 'ratings', key: 'id', fields: { severity: ['low', 'moderate', 'important', 'critical'] } } } } },
+      slots: { recall: { description: 'The lessons of earlier runs: a JSON object with a list lessons. The role puts the text of each lesson into its prompt.' } }
+    },
+    code: { rate: { dagger: 'cve-rate', model: 'claude-sonnet-5-5', effort: 'high', tools: ['answer'], toolsFrom: 'the module itself', budget: 'set in step.py', does: 'Rate the severity of the CVE of the run, and store it in rating.json.', writes: ['rating.json'] } } },
+  { folder: 'tender', manifest: {
+      schema: 'loom.workflow/v1', name: 'tender-sort', entry: 'sort',
+      steps: { sort: { kind: 'agent', module: './modules/sort', on: { done: 'deliver' } } },
+      slots: { recall: { description: 'The lessons of earlier runs: a JSON object with a list lessons. The role puts the text of each lesson into its prompt.' } }
+    },
+    code: { sort: { dagger: 'tender-sort', model: 'claude-haiku-5-5', effort: 'high', tools: ['answer'], toolsFrom: 'the module itself', budget: 'set in step.py', does: 'Sort the notice of the run into one of four bins, and store it in bin.json.', writes: ['bin.json'] } } },
+  { folder: 'recall', manifest: {
+      schema: 'loom.workflow/v1', name: 'recall', entry: 'distill',
+      snapshot: { description: 'The feedback records, the runs and the journals of the workflow that the question names.' },
+      steps: {
+        distill: { kind: 'agent', module: './modules/distill', snapshot: 'folder', max_visits: 3, on: { done: 'review' } },
+        review: { kind: 'gate', answers: ['approve', 'revise'],
+          methods: [{ kind: 'command' }, { kind: 'annotate', module: '../../modules/plannotator', inputs: ['review.md'], results: { approve: 'approve', feedback: 'revise' } }],
+          on: { approve: 'deliver', revise: 'distill' } }
+      },
+      slots: { recall: { description: 'The lessons of one workflow: a JSON object with the lists lessons, links and set_aside. The run reads the bound revision as the earlier lessons, and writes the next revision.', write: true } }
+    },
+    code: { distill: { dagger: 'recall-distill', model: 'claude-opus-5-5', effort: 'high', tools: ['keep', 'change', 'drop', 'new', 'link', 'set_aside'], toolsFrom: 'the module itself (reply tools)', budget: 'set in step.py', does: 'Distill the feedback of one workflow into lessons.', writes: ['review.md', 'the next version of the memory recall'] } } },
+  { folder: 'stub', manifest: {
+      schema: 'loom.workflow/v1', name: 'deep-research', entry: 'scope',
+      steps: {
+        scope: { kind: 'agent', module: './modules/scope', max_visits: 3, on: { done: 'plan' } },
+        plan: { kind: 'gate', answers: ['approve', 'revise'], methods: [{ kind: 'command' }], on: { approve: 'research', revise: 'scope' } },
+        research: { kind: 'agent', module: './modules/research', on: { done: 'write' } },
+        write: { kind: 'agent', module: './modules/write', on: { done: 'deliver' } }
+      },
+      slots: { recall: { description: 'The lessons of earlier runs, as the deep-research workflow reads them. The stub makes no use of the content.' } }
+    },
+    code: {
+      scope: { dagger: 'stub-scope', model: 'none: canned', tools: [], does: 'Return a canned plan for the question, and plan.md.', writes: ['plan.md'] },
+      research: { dagger: 'stub-research', model: 'none: canned', tools: [], does: 'Return one canned finding for each angle of the plan.', writes: [] },
+      write: { dagger: 'stub-write', model: 'none: canned', tools: [], does: 'Return a canned report built from the findings.', writes: ['report.md'] }
+    } }
+];
+function wfByFolder(f) { return WORKFLOWS.filter(function (w) { return w.folder === f; })[0]; }
+// The steps of a manifest in the order a run meets them: from the entry, along done and the first answer.
+function spine(m) {
+  var out = [], at = m.entry;
+  while (at && m.steps[at] && out.indexOf(at) < 0) {
+    out.push(at);
+    var s = m.steps[at];
+    at = s.kind === 'gate' ? s.on[s.answers[0]] : s.on.done;
+  }
+  return out;
+}
+
+// ---- the project artifacts that a slot can bind (loom artifact list) ----
+var PROJECT_ARTIFACTS = [
+  { name: 'deep-research-lessons', revisions: [ { n: 4, maker: 'run r-a1c7f0', counts: true, time: '21 Dec 07:52' }, { n: 3, maker: 'person', counts: true, time: '18 Dec 15:10' }, { n: 2, maker: 'run r-19ad03', counts: true, time: '12 Dec 11:02' }, { n: 1, maker: 'person', counts: true, time: '9 Dec 09:30' } ] },
+  { name: 'cve-lessons', revisions: [ { n: 2, maker: 'run r-77c0be', counts: true, time: '19 Dec 13:41' }, { n: 1, maker: 'person', counts: true, time: '8 Dec 10:05' } ] },
+  { name: 'tender-lessons', revisions: [ { n: 1, maker: 'person', counts: true, time: '11 Dec 16:20' } ] },
+  { name: 'team-lessons', revisions: [ { n: 2, maker: 'person', counts: true, time: '15 Dec 09:12' }, { n: 1, maker: 'person', counts: true, time: '2 Dec 14:00' } ] }
+];
+
+// ---- the runs in .loom/loom.db of this repo (the runs table, plus what the journal gives) ----
+function T(d, hh, mm, ss) { return Date.UTC(2026, 11, d, hh, mm, ss || 0); }
+var RUNS = [
+  { id: 'r-7c41e9', folder: 'deep-research', question: 'How do EU member states compare on heat pump subsidies for homes in 2026?', prompt: 'Keep it under 1,500 words. Cite official sources.',
+    status: 'running', state: 'write', launch: 1, start: T(21, 10, 13, 50), tokens: 1252107, slot: 'recall = deep-research-lessons@4',
+    live: [ { at: 20, tokens: 1325599 }, { at: 38, tokens: 1409763 }, { at: 40, status: 'delivered', state: 'write', tokens: 1409763 } ] },
+  { id: 'r-2b90d4', folder: 'deep-research', question: 'What changed in the Swedish rules for private wells between 2020 and 2026?',
+    status: 'waiting', state: 'plan', start: T(21, 10, 31, 12), waitFrom: T(21, 10, 32, 3), tokens: 10318, slot: 'recall = deep-research-lessons@4' },
+  { id: 'r-e05a17', folder: 'cve', question: 'CVE-2026-41877', status: 'running', state: 'rate', launch: 1, start: T(21, 10, 39, 31), tokens: 2900, rate: 260,
+    live: [ { at: 52, status: 'delivered', state: 'rate', tokens: 14820 } ], slot: 'recall = cve-lessons@2' },
+  { id: 'r-91f3c2', folder: 'tender', question: 'Notice 712044-2026: supply and fitting of LED street lights, Uppsala municipality', status: 'ready', state: 'sort', start: T(21, 10, 39, 58), tokens: 0,
+    live: [ { at: 14, status: 'running', state: 'sort', launch: 1, rate: 180 }, { at: 41, status: 'delivered', state: 'sort', tokens: 6120 } ] },
+  { id: 'r-4d6e88', folder: 'deep-research', question: 'Which open source licences allow use in a hosted service without sharing changes?', status: 'delivered', state: 'write', start: T(21, 8, 2, 10), end: T(21, 8, 31, 44), tokens: 1288450, slot: 'recall = deep-research-lessons@3' },
+  { id: 'r-a1c7f0', folder: 'recall', question: 'deep-research', status: 'delivered', state: 'review', start: T(21, 7, 40, 2), end: T(21, 7, 52, 30), tokens: 214900, slot: 'recall = deep-research-lessons@3 (write)' },
+  { id: 'r-58be21', folder: 'cve', question: 'CVE-2026-39102', status: 'abandoned', state: 'rate', start: T(20, 16, 20, 5), end: T(20, 16, 24, 40), tokens: 21480, why: 'rate ended as invalid: 2 launches returned no valid envelope' },
+  { id: 'r-0f3d9a', folder: 'deep-research', question: 'How much does each Nordic country spend on public libraries per person?', status: 'abandoned', state: 'scope', start: T(20, 14, 5, 40), end: T(20, 15, 47, 2), tokens: 41950, why: 'scope ended as limit: entered a fourth time, max_visits is 3' },
+  { id: 'r-c6a245', folder: 'tender', question: 'Notice 698310-2026: school meals for three schools, Tampere', status: 'delivered', state: 'sort', start: T(20, 11, 2, 19), end: T(20, 11, 3, 1), tokens: 5980 },
+  { id: 'r-3e7b10', folder: 'deep-research', question: 'What do studies say about four-day work weeks in public services?', status: 'delivered', state: 'write', start: T(19, 15, 30, 0), end: T(19, 16, 2, 51), tokens: 1402110, slot: 'recall = deep-research-lessons@2' },
+  { id: 'r-6d2f57', folder: 'cve', question: 'CVE-2026-38811', status: 'delivered', state: 'rate', start: T(19, 9, 12, 44), end: T(19, 9, 13, 30), tokens: 13650 }
+];
+
+// The address of the other mocks, from any page.
+var LINKS = { list: '../01-run-list/index.html', start: '../02-start-run/index.html', insight: '../03-insight/index.html', workflow: '../04-workflow/index.html' };
+</script>
+<style>
+main { max-width: 1240px; margin: 0 auto; padding: 22px 28px 40px; }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; margin-bottom: 14px; }
+.head h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.01em; }
+.head p { margin: 0; color: var(--ink-2); }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 18px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.grid > .col:last-child { gap: 12px; }
+.cost ul { margin-bottom: 0; }
+fieldset { border: 0; margin: 0; padding: 0; }
+legend, .lbl { display: block; padding: 0; margin: 0 0 6px; font-weight: 600; font-size: 14px; }
+.hint { margin: -2px 0 8px; font-size: 13px; color: var(--muted); }
+.wfpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.wfpick label { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
+.wfpick label:hover { border-color: var(--ip); }
+.wfpick label:has(input:checked) { border-color: var(--ip); box-shadow: inset 0 0 0 1.5px var(--ip); background: var(--ip-tint); }
+.wfpick input { position: absolute; opacity: 0; }
+.wfpick b { font-weight: 600; }
+.wfpick small { color: var(--muted); font-size: 12px; }
+textarea, select, input[type=text] { width: 100%; min-height: 38px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
+textarea { resize: vertical; }
+#q { min-height: 72px; }
+#p { min-height: 56px; }
+.err { margin-top: 4px; font-size: 13px; color: var(--crit); }
+.slot + .slot { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.slot header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 4px; }
+.slot h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.slot .sname { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+.slot .what { margin: 0 0 10px; font-size: 14px; color: var(--ink-2); max-width: 64ch; }
+.slot .uses { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--en); background: var(--en-tint); font-size: 14px; }
+.slot .uses.none { border-color: var(--line); background: var(--sunk); color: var(--ink-2); }
+.slot .uses svg { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--en); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.slot .uses.none svg { stroke: var(--muted); }
+.slot .uses b { font-weight: 600; }
+.slot details { margin-top: 8px; }
+.slot summary { cursor: pointer; font-size: 13.5px; color: var(--ip-ink); padding: 4px 0; }
+.slot .row { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 8px; margin-top: 6px; }
+.slot .hint2 { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
+.cost { padding: 12px 14px; border-radius: 10px; border: 1px solid var(--loop-line); background: var(--loop-tint); color: var(--ink); font-size: 14px; }
+.cost b { color: var(--loop); }
+.cost ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--ink-2); }
+.cmd { padding: 10px 12px; border-radius: 8px; background: var(--sunk); border: 1px solid var(--line); }
+.cmd pre { font-size: 12.5px; }
+.go { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.queued { border-left: 3px solid var(--note); }
+.qrow { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 2px 10px; font-size: 13.5px; margin: 0; }
+.qrow dt { color: var(--muted); font-size: 13px; }
+.qrow dd { margin: 0; overflow-wrap: anywhere; }
+.steps { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 0; padding: 0; font-size: 13px; }
+.steps li { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; color: var(--muted); }
+.steps li.on { color: var(--ink); font-weight: 500; }
+.steps li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; transform: translateY(-1px); }
+.steps li.on::before { background: var(--ip); border-color: var(--ip); }
+.serve { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
+.serve i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.serve.on i { background: var(--en); }
+</style>
+<main>
+  <div class="head"><h1>Start a run</h1><p>Pick a workflow, ask the question, choose its memory.</p></div>
+  <div class="grid">
+    <form class="col" id="form" novalidate>
+      <section class="panel">
+        <fieldset>
+          <legend>Workflow</legend>
+          <p class="hint">The folders of <code>workflows/</code>. <a id="drawlink" href="#">See the drawing of this workflow</a>.</p>
+          <div class="wfpick" id="wfpick"></div>
+        </fieldset>
+      </section>
+      <section class="panel">
+        <label class="lbl" for="q" id="qlabel">Question</label>
+        <p class="hint" id="qhint">Every step receives it in the input of the run.</p>
+        <textarea id="q"></textarea>
+        <select id="qsel" hidden></select>
+        <div class="err" id="qerr" hidden></div>
+        <label class="lbl" for="p" style="margin-top:14px">Prompt <span class="muted" style="font-weight:400">(optional)</span></label>
+        <p class="hint">A text of yours, beside the question. Every step receives it. This is <code>--prompt</code>.</p>
+        <textarea id="p" placeholder="For example: keep it under 1,500 words."></textarea>
+        <div class="err" id="perr" hidden></div>
+      </section>
+      <section class="panel">
+        <div id="slots"></div>
+        <p class="dn" style="margin-top:14px"><b>Under the hood.</b> A <i>memory</i> is a named place in a workflow for a shared file that lives across runs (a project artifact). Today every workflow has one memory, <code>recall</code>, and the <code>recall</code> workflow writes new versions of the lessons. The workflow file still calls it <code>slots</code>, and the command still says <code>--slot</code>, until a rename change. The default is <code>--slot recall=&lt;name&gt;</code> with no version: the newest version written by a person or by a finished run. "None" gives no <code>--slot</code>. The lessons files listed here are invented.</p>
+      </section>
+    </form>
+
+    <div class="col">
+      <section class="cost" role="note">
+        <b>This costs money.</b> A run calls models from the moment <code>loom serve</code> picks it up, and every step pays for its calls.
+        <ul id="costlist"></ul>
+      </section>
+      <section class="panel">
+        <header><h2>The same, as a command</h2></header>
+        <div class="cmd"><pre id="cmd"></pre></div>
+        <div class="go" style="margin-top:12px">
+          <button class="btn pri" type="submit" form="form" id="submit">Start the run</button>
+          <span class="meta">The run is created as <code>ready</code>. Nothing runs yet.</span>
+        </div>
+      </section>
+      <section class="panel queued" id="queued" hidden>
+        <header><h2>Queued</h2><span id="qwhen"></span></header>
+        <dl class="qrow" id="qinfo"></dl>
+        <ul class="steps" id="qsteps"></ul>
+        <div class="serve" id="serve"><i></i><span id="servetext"></span></div>
+        <div class="go" style="margin-top:12px">
+          <button class="btn small" type="button" id="servebtn">Mock only: start loom serve</button>
+          <a class="btn small" id="tolist" href="#">See it in the run list</a>
+          <a class="btn small" id="toinsight" href="#" hidden>Open the insight view</a>
+        </div>
+        <p class="dn" style="margin:10px 0 0"><b>Open: who runs <code>loom serve</code>?</b> The viewer could start it, ask the person to start it in a terminal, or only say that it is not running. A viewer that starts it also holds the model keys.</p>
+      </section>
+    </div>
+  </div>
+  <p class="foot">All data is invented. The page keeps everything in memory: a queued run lives only until you leave or reload.</p>
+</main>
+<script>
+initChrome();
+var pick = wfByFolder(param('wf') || 'deep-research') || WORKFLOWS[0];
+var queued = [];
+var LAST = { 'deep-research': [1288450, 1402110, 1409763], cve: [13650, 21480, 14820], tender: [5980, 6120], recall: [214900], stub: [] };
+var MODELS = { 'deep-research': 'claude-opus-5-5 at high effort for each step, and claude-haiku-5-5 for each search', cve: 'claude-sonnet-5-5 at high effort, one rating per run', tender: 'claude-haiku-5-5 at high effort, one notice per run', recall: 'claude-opus-5-5 at high effort, over every run of the workflow it learns from', stub: 'no model: its steps are canned. It still needs a Dagger engine' };
+
+function renderPick() {
+  var box = $('wfpick'); box.textContent = '';
+  WORKFLOWS.forEach(function (w) {
+    var m = w.manifest;
+    box.appendChild(h('label', {},
+      h('input', { type: 'radio', name: 'wf', value: w.folder, checked: w === pick, onchange: function () { pick = w; history.replaceState(null, '', '?wf=' + w.folder); update(true); } }),
+      h('b', {}, m.name), h('small', {}, 'workflows/' + w.folder), h('small', {}, spine(m).join(' \u2192 '))));
+  });
+}
+var BOOK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h10.5a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10.5M9 8.5h6"/></svg>';
+function renderSlots() {
+  var box = $('slots'); box.textContent = '';
+  var slots = pick.manifest.slots || {};
+  Object.keys(slots).forEach(function (name) {
+    var s = slots[name];
+    var sel = h('select', { id: 'slot-' + name, 'aria-label': 'Which lessons file' });
+    sel.appendChild(h('option', { value: '' }, 'None: the run reads no lessons'));
+    PROJECT_ARTIFACTS.forEach(function (a) { sel.appendChild(h('option', { value: a.name }, a.name)); });
+    if (s.write) sel.appendChild(h('option', { value: '+new' }, 'A new lessons file, empty so far'));
+    var guess = { 'deep-research': 'deep-research-lessons', cve: 'cve-lessons', tender: 'tender-lessons', recall: 'deep-research-lessons' }[pick.folder];
+    if (guess) sel.value = guess;
+    var rev = h('select', { id: 'rev-' + name, 'aria-label': 'Which version', onchange: update });
+    var nm = h('input', { type: 'text', id: 'new-' + name, placeholder: 'a name for the new lessons file', hidden: true, oninput: update });
+    var heading = s.write ? 'Memory: lessons to read and update' : 'Memory: lessons from earlier runs';
+    var what = s.write
+      ? 'This run reads these lessons, learns from the feedback on the runs it studies, and writes a new version of them.'
+      : 'Each step of the run reads these lessons and follows them, so the run avoids mistakes that people pointed out on earlier runs.';
+    box.appendChild(h('div', { class: 'slot' },
+      h('header', {}, h('h2', {}, heading), h('span', { class: 'sname', title: s.description }, 'memory ' + name)),
+      h('p', { class: 'what' }, what),
+      h('div', { class: 'uses', id: 'uses-' + name }, h('span', { html: BOOK }), h('span', { id: 'said-' + name })),
+      h('details', {}, h('summary', {}, 'Use another version, or none'),
+        h('div', { class: 'row' }, sel, rev), nm,
+        h('p', { class: 'hint2' }, 'The newest version is the last one written by a person or by a finished run. With none, the run starts without lessons.'))));
+    fillRevs(name);
+  });
+  if (!Object.keys(slots).length) box.appendChild(h('p', { class: 'muted' }, 'This workflow reads no shared file.'));
+}
+function fillRevs(name) {
+  var sel = $('slot-' + name), rev = $('rev-' + name);
+  var a = PROJECT_ARTIFACTS.filter(function (x) { return x.name === sel.value; })[0];
+  rev.textContent = '';
+  rev.disabled = !a;
+  $('new-' + name).hidden = sel.value !== '+new';
+  if (!a) { rev.appendChild(h('option', { value: '' }, 'no version')); return; }
+  rev.appendChild(h('option', { value: '' }, 'The newest (version ' + a.revisions[0].n + ')'));
+  a.revisions.forEach(function (r) { rev.appendChild(h('option', { value: String(r.n) }, 'Version ' + r.n + ', by ' + (r.maker === 'person' ? 'a person' : r.maker))); });
+}
+function slotFlags() {
+  var out = [], slots = pick.manifest.slots || {};
+  Object.keys(slots).forEach(function (name) {
+    var sel = $('slot-' + name), rev = $('rev-' + name);
+    $('uses-' + name).classList.toggle('none', !sel.value);
+    if (!sel || !sel.value) { $('said-' + name).textContent = 'No lessons: the run starts without them.'; return; }
+    if (sel.value === '+new') {
+      var n = $('new-' + name).value.trim();
+      $('said-' + name).textContent = n ? 'A new lessons file, ' + n + '. The run writes its first version.' : 'Give the new lessons file a name.';
+      if (n) out.push({ slot: name, text: name + '=' + n });
+      return;
+    }
+    var a = PROJECT_ARTIFACTS.filter(function (x) { return x.name === sel.value; })[0];
+    var r = (rev.value && a.revisions.filter(function (x) { return String(x.n) === rev.value; })[0]) || a.revisions[0];
+    $('said-' + name).innerHTML = '';
+    add($('said-' + name), ['Uses ', h('b', {}, a.name + ', version ' + r.n), (rev.value ? '' : ', the newest') + ': written by ' + (r.maker === 'person' ? 'a person' : r.maker) + ' on ' + r.time + '.']);
+    out.push({ slot: name, text: name + '=' + a.name + (rev.value ? '@' + rev.value : ''), shown: a.name + '@' + r.n });
+  });
+  return out;
+}
+function quote(s) { return '"' + s.replace(/(["\\$`])/g, '\\$1') + '"'; }
+function question() { return pick.manifest.snapshot ? $('qsel').value : $('q').value; }
+function update(reset) {
+  if (reset === true) { renderSlots(); renderQuestion(); }
+  var flags = slotFlags();
+  var lines = ['loom start ' + pick.folder + ' ' + quote(question().trim() || '<question>')];
+  flags.forEach(function (f) { lines.push('  --slot ' + f.text); });
+  if ($('p').value.trim()) lines.push('  --prompt ' + quote($('p').value.trim()));
+  $('cmd').textContent = lines.join(' \\\n');
+  $('drawlink').href = LINKS.workflow + '?wf=' + pick.folder;
+  var runs = LAST[pick.folder] || [];
+  $('costlist').textContent = '';
+  add($('costlist'), [
+    h('li', {}, 'Models: ' + MODELS[pick.folder] + '.'),
+    runs.length ? h('li', {}, 'The last ' + runs.length + ' runs of this workflow used ' + tok(Math.min.apply(null, runs)) + (runs.length > 1 ? ' to ' + tok(Math.max.apply(null, runs)) : '') + ' tokens.') : h('li', {}, 'No earlier run to compare with.'),
+    h('li', {}, 'Loom records tokens, not prices, so the page cannot show a sum of money.')
+  ]);
+}
+function renderQuestion() {
+  var snap = !!pick.manifest.snapshot;
+  $('q').hidden = snap; $('qsel').hidden = !snap;
+  $('qlabel').textContent = snap ? 'The workflow to learn from' : 'Question';
+  $('qlabel').setAttribute('for', snap ? 'qsel' : 'q');
+  $('qhint').textContent = snap ? 'This workflow reads a snapshot. Its question is the name of the workflow to learn from, and a run of that workflow has to exist.' : 'Every step receives it in the input of the run.';
+  if (snap) {
+    $('qsel').textContent = '';
+    ['deep-research', 'cve-severity', 'tender-sort'].forEach(function (n) { $('qsel').appendChild(h('option', { value: n }, n)); });
+  }
+}
+function newId() { var s = ''; for (var i = 0; i < 6; i++) s += '0123456789abcdef'[Math.floor(Math.random() * 16)]; return 'r-' + s; }
+
+$('form').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var q = question(), p = $('p').value;
+  $('qerr').hidden = !!q.trim(); $('qerr').textContent = 'Give a question.';
+  $('perr').hidden = !(p && !p.trim()); $('perr').textContent = 'The prompt holds only spaces. Give a text, or leave it empty.';
+  if (!q.trim() || (p && !p.trim())) return;
+  var r = { id: newId(), wf: pick, q: q.trim(), p: p.trim(), flags: slotFlags(), at: now(), step: -1 };
+  queued.unshift(r);
+  showQueued(r);
+});
+var serving = false, timer = null;
+function showQueued(r) {
+  $('queued').hidden = false;
+  var col = $('queued').parentNode; if (col.firstElementChild !== $('queued')) col.insertBefore($('queued'), col.firstElementChild);
+  $('qwhen').textContent = 'created ' + utc(r.at) + ' UTC';
+  var info = $('qinfo'); info.textContent = '';
+  add(info, [h('dt', {}, 'Run'), h('dd', {}, h('code', {}, r.id)),
+    h('dt', {}, 'Workflow'), h('dd', {}, r.wf.manifest.name),
+    h('dt', {}, 'Status'), h('dd', {}, h('span', { class: 'st ' + (r.step < 0 ? 'ready' : r.done ? 'delivered' : 'running'), id: 'qst' }, r.step < 0 ? 'ready' : r.done ? 'delivered' : 'running')),
+    h('dt', {}, 'Question'), h('dd', {}, r.q),
+    r.p ? [h('dt', {}, 'Prompt'), h('dd', {}, r.p)] : null,
+    h('dt', {}, 'Lessons'), h('dd', {}, r.flags.length ? r.flags.map(function (f) { return (f.shown || f.text.split('=')[1]).replace('@', ', version '); }).join(', ') : 'none')]);
+  var st = $('qsteps'); st.textContent = '';
+  spine(r.wf.manifest).forEach(function (s, i) { st.appendChild(h('li', { class: i === r.step ? 'on' : '' }, s + (i === r.step ? ': launch 1' : ''))); });
+  $('serve').className = 'serve' + (serving ? ' on' : '');
+  $('servetext').textContent = serving ? 'loom serve is running and has picked up the run.' : 'loom serve is not running here, so the run waits. Nothing is spent yet.';
+  $('servebtn').hidden = serving;
+  $('tolist').href = LINKS.list + '?queued=' + r.id + '&wf=' + r.wf.folder + '&q=' + encodeURIComponent(r.q);
+  $('toinsight').hidden = r.step < 0;
+  $('toinsight').href = LINKS.insight + '?run=' + r.id;
+}
+$('servebtn').addEventListener('click', function () {
+  serving = true;
+  var r = queued[0];
+  showQueued(r);
+  setTimeout(function () { r.step = 0; showQueued(r); }, 1500);
+});
+$('p').addEventListener('input', update);
+$('q').addEventListener('input', update);
+$('qsel').addEventListener('change', update);
+document.addEventListener('change', function (e) { if (e.target.id && e.target.id.indexOf('slot-') === 0) { fillRevs(e.target.id.slice(5)); update(); } });
+if (param('q')) $('q').value = param('q');
+renderPick();
+update(true);
+update();
+</script>
+
+</body>
+</html>

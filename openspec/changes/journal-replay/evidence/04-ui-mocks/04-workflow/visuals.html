@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock of the Loom viewer: the visuals of a workflow drawing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* The colours and fonts are those of the Loom design (loom-design/diagrams/platform-architecture.html
+   and mocks/pane-advisories): spruce green for the engine, lake blue as the accent, cloudberry amber
+   for what waits on a person. Everything is in this one file, so it opens from disk. All data is invented. */
+:root {
+  color-scheme: light;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --ground: #f4eee3; --surface: #fffcf5; --sunk: #f8f3e9;
+  --ink: #2a231b; --ink-2: #51463a; --muted: #6f6355; --line: #ddd0bc; --wire: #43382d;
+  --en: #2f5b45; --en-tint: #e5ece1;
+  --ip: #22667a; --ip-tint: #e2edef; --ip-ink: #1b5262;
+  --loop: #8a5205; --loop-line: #d08a1c; --loop-tint: #fcefd3;
+  --note: #5d4a78; --note-tint: #efe8f4;
+  --crit: #8e2a1c; --crit-tint: #f6ddd6;
+  --low: #51463a; --low-tint: #ece5d8;
+  --shadow: 0 1px 2px rgba(70, 45, 20, .07), 0 2px 8px rgba(70, 45, 20, .05);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ground: #16120e; --surface: #221c16; --sunk: #1b1611;
+    --ink: #f0e7d9; --ink-2: #cfc1ad; --muted: #a89a87; --line: #463a2e; --wire: #cdbfa8;
+    --en: #8cc3a0; --en-tint: #16231b;
+    --ip: #80c3d3; --ip-tint: #12232a; --ip-ink: #9fd4e1;
+    --loop: #f2b75c; --loop-line: #c98a2a; --loop-tint: #2c2010;
+    --note: #c9b3e6; --note-tint: #241c2e;
+    --crit: #f1a596; --crit-tint: #3a1a14;
+    --low: #cfc1ad; --low-tint: #2c251d;
+    --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #16120e; --surface: #221c16; --sunk: #1b1611;
+  --ink: #f0e7d9; --ink-2: #cfc1ad; --muted: #a89a87; --line: #463a2e; --wire: #cdbfa8;
+  --en: #8cc3a0; --en-tint: #16231b;
+  --ip: #80c3d3; --ip-tint: #12232a; --ip-ink: #9fd4e1;
+  --loop: #f2b75c; --loop-line: #c98a2a; --loop-tint: #2c2010;
+  --note: #c9b3e6; --note-tint: #241c2e;
+  --crit: #f1a596; --crit-tint: #3a1a14;
+  --low: #cfc1ad; --low-tint: #2c251d;
+  --shadow: none;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--ground); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--ip-ink); }
+code, .mono { font-family: var(--font-mono); font-size: .9em; }
+:focus-visible { outline: 2px solid var(--ip); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The bar at the top of every page. */
+.bar { position: sticky; top: 0; z-index: 8; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 56px; padding: 8px 20px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; font-size: 17px; color: var(--ink); text-decoration: none; }
+.brand i { width: 26px; height: 26px; border-radius: 7px; background: var(--en); display: inline-grid; place-items: center; }
+.brand svg { width: 16px; height: 16px; fill: none; stroke: var(--surface); stroke-width: 2; stroke-linecap: round; }
+.crumb { color: var(--muted); }
+.bar nav { display: flex; flex-wrap: wrap; gap: 4px; }
+.bar nav a { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 8px; color: var(--ink-2); font-size: 14px; font-weight: 500; text-decoration: none; }
+.bar nav a:hover { background: var(--sunk); color: var(--ink); }
+.bar nav a[aria-current] { background: var(--ip-tint); color: var(--ip-ink); font-weight: 600; }
+.bar .right { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mocktag { padding: 2px 8px; border-radius: 6px; border: 1px dashed var(--note); background: var(--note-tint); color: var(--note); font-size: 12px; font-weight: 600; }
+
+.btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-size: 14px; text-decoration: none; color: var(--ink); white-space: nowrap; }
+.btn:hover { border-color: var(--ip); }
+.btn.pri { background: var(--ip); border-color: var(--ip); color: var(--surface); font-weight: 600; }
+.btn.small { min-height: 28px; padding: 0 9px; font-size: 13px; }
+.btn[aria-pressed="true"] { background: var(--ip-tint); border-color: var(--ip); color: var(--ip-ink); font-weight: 600; }
+.btn:disabled { opacity: .5; cursor: default; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 16px 18px 18px; min-width: 0; }
+.panel > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 12px; }
+.panel h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.panel header span { color: var(--muted); font-size: 13px; }
+.muted { color: var(--muted); }
+.meta { font-size: 12px; color: var(--muted); }
+
+/* Design notes: what is invented or open about this part of the screen. One button hides them all. */
+.dn { margin: 0 0 12px; padding: 8px 10px; border-radius: 8px; border: 1px dashed var(--note); background: var(--note-tint); color: var(--note); font-size: 13px; }
+.dn b { font-weight: 600; }
+body.plain .dn { display: none; }
+
+/* A run status: the five names of the kernel (internal/kernel/next.go). */
+.st { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; letter-spacing: .02em; white-space: nowrap; }
+.st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.st.ready { background: var(--low-tint); color: var(--low); }
+.st.ready::before { background: transparent; border: 1.5px dashed currentColor; width: 6px; height: 6px; }
+.st.running { background: var(--ip-tint); color: var(--ip-ink); }
+.st.running::before { animation: pulse 1.4s ease-in-out infinite; }
+.st.waiting { background: var(--loop-tint); color: var(--loop); }
+.st.delivered { background: var(--en-tint); color: var(--en); }
+.st.abandoned { background: var(--crit-tint); color: var(--crit); }
+@keyframes pulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .st.running::before, .livemark i { animation: none; } }
+.livemark { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--ip); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ip-ink); }
+.livemark i { width: 7px; height: 7px; border-radius: 50%; background: var(--ip); animation: pulse 1.4s ease-in-out infinite; }
+.livemark.off { border-color: var(--line); color: var(--muted); }
+.livemark.off i { background: var(--muted); animation: none; }
+.tag { display: inline-block; padding: 0 6px; border-radius: 4px; border: 1px solid var(--line); background: var(--sunk); color: var(--ink-2); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.tag.gate { border-color: var(--loop-line); background: var(--loop-tint); color: var(--loop); }
+.tag.agent { border-color: var(--en); background: var(--en-tint); color: var(--en); }
+.tag.new { border-color: var(--note); background: var(--note-tint); color: var(--note); }
+
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+pre { margin: 0; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.foot { margin-top: 22px; font-size: 13px; color: var(--muted); }
+/* the drawing: shared marks of both visual languages */
+svg.viz { display: block; margin: 0 auto; overflow: visible; font-family: var(--font-body); }
+svg.viz text { fill: var(--ink); font-size: 13px; }
+svg.viz text.nm { font-size: 16px; font-weight: 600; }
+svg.viz text.nmS { font-size: 14px; font-weight: 600; }
+svg.viz text.sub { fill: var(--muted); font-size: 12px; }
+svg.viz text.mono { font-family: var(--font-mono); font-size: 11.5px; fill: var(--ink-2); }
+svg.viz text.kl { fill: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: .08em; }
+.ic { overflow: visible; color: currentColor; }
+.ic path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ic.fill path { fill: currentColor; stroke: none; }
+.ic-inv { color: var(--surface); }
+.ic-crit { color: var(--crit); }
+.ic-w { color: var(--ip); }
+.ic-retry { color: var(--crit); }
+.e { fill: none; stroke-width: 2; }
+.e-fwd { stroke: var(--wire); }
+.e-took { stroke: var(--en); stroke-width: 2.5; }
+.e-notyet { stroke: var(--line); stroke-dasharray: 5 5; }
+.e-loop { stroke: var(--loop-line); stroke-dasharray: 7 5; stroke-width: 2.2; }
+.e-crit { stroke: var(--crit); stroke-dasharray: 3 4; stroke-width: 1.6; }
+.e-limit { stroke: var(--crit); stroke-dasharray: 1 5; stroke-linecap: round; stroke-width: 3; }
+.e-ip { stroke: var(--ip); stroke-width: 1.8; }
+.mk-fwd { fill: var(--wire); } .mk-took { fill: var(--en); } .mk-loop { fill: var(--loop-line); } .mk-crit { fill: var(--crit); } .mk-ip { fill: var(--ip); }
+.chip rect { fill: var(--surface); stroke: var(--line); }
+.chip text { font-size: 11.5px !important; fill: var(--ink-2) !important; }
+.chip .ic { color: var(--ink-2); }
+.chip.c-ok rect { fill: var(--en-tint); stroke: var(--en); } .chip.c-ok text, .chip.c-ok .ic { fill: var(--en) !important; color: var(--en); }
+.chip.c-loop rect { fill: var(--loop-tint); stroke: var(--loop-line); } .chip.c-loop text { fill: var(--loop) !important; font-weight: 600; } .chip.c-loop .ic { color: var(--loop); }
+.chip.c-crit rect { fill: var(--crit-tint); stroke: var(--crit); } .chip.c-crit text { fill: var(--crit) !important; } .chip.c-crit .ic { color: var(--crit); }
+.chip.c-secret rect { fill: var(--sunk); stroke: var(--wire); stroke-dasharray: 2 2; } .chip.c-secret .ic { color: var(--ink); }
+.chip.c-tool rect { fill: var(--sunk); }
+.chip.c-q rect { fill: var(--ip-tint); stroke: var(--ip); } .chip.c-q .ic, .chip.c-q text { color: var(--ip-ink); fill: var(--ip-ink) !important; }
+.chip.c-fb rect { fill: var(--note-tint); stroke: var(--note); } .chip.c-fb .ic { color: var(--note); } .chip.c-fb text { fill: var(--note) !important; }
+.og circle { fill: var(--surface); stroke: var(--crit); stroke-width: 1.4; }
+.og .ic { color: var(--crit); } .og text.ogt { fill: var(--crit); font-weight: 700; }
+.og.og-done circle { stroke: var(--en); } .og.og-done .ic { color: var(--en); }
+.n { cursor: pointer; outline: none; }
+.n:focus-visible .body { stroke: var(--ip); stroke-width: 3; }
+.n.sel .body { stroke: var(--ip) !important; stroke-width: 4 !important; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--ip) 70%, transparent)) !important; }
+.n.sel .body { paint-order: stroke; }
+.ld { stroke: var(--surface); stroke-width: 1.5; }
+.ld-done { fill: var(--en); } .ld-failed { fill: var(--crit); } .ld-running { fill: var(--ip); }
+.meth rect, .meth circle { fill: var(--surface); stroke: var(--wire); }
+.meth .ic { color: var(--ink); }
+.counter rect { fill: var(--loop-tint); stroke: var(--loop-line); }
+.counter text { fill: var(--loop) !important; font-weight: 600; }
+.counter .ic { color: var(--loop); }
+.pickable { cursor: pointer; }
+.pickable.sel .chip rect, .slotn.sel text, .pickable.sel .bc .body { stroke: var(--ip); stroke-width: 2.5; }
+
+/* A: shapes */
+.va .n-agent .body { fill: var(--surface); stroke: var(--en); stroke-width: 2; }
+.va .n-gate .body { fill: var(--loop-tint); stroke: var(--loop-line); stroke-width: 2; }
+.va .n-start circle { fill: var(--ink); }
+.va .n-end .body { stroke-width: 2; }
+.va .n-deliver .body { fill: var(--en); stroke: var(--en); } .va .n-deliver text { fill: var(--surface); } .va .n-deliver .ic { color: var(--surface); }
+.va .n-abandon .body { fill: var(--surface); stroke: var(--crit); stroke-dasharray: 4 3; } .va .n-abandon text { fill: var(--crit); } .va .n-abandon .ic { color: var(--crit); }
+.va .stem { stroke: var(--wire); stroke-width: 1.5; }
+.va .xcl { fill: var(--crit-tint); stroke: var(--crit); stroke-width: 1.2; }
+.va .amark circle { fill: var(--crit); } .va .amark .ic { color: var(--surface); }
+.va .slotn .ic { color: var(--ip); } .va .slotn text.nm { font-family: var(--font-mono); font-size: 14px; fill: var(--ip-ink); }
+.va .slotb rect { fill: var(--ip-tint); stroke: var(--ip); } .va .slotb .ic { color: var(--ip-ink); }
+.va .n.st-done .body { stroke: var(--en); stroke-width: 3; }
+.va .n.st-running .body { stroke: var(--ip); stroke-width: 3; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ip) 60%, transparent)); }
+.va .n.st-waiting .body { stroke: var(--loop); stroke-width: 3; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--loop-line) 70%, transparent)); }
+.va .n.st-notyet { opacity: .5; } .va .n.st-notyet .body { stroke-dasharray: 6 5; }
+
+/* B: uniform cards */
+.vb .bc .body { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+.vb .bc .band { fill: var(--muted); }
+.vb .bc .tile { fill: var(--sunk); }
+.vb .bc-agent .band { fill: var(--en); } .vb .bc-agent .tile { fill: var(--en-tint); } .vb .bc-agent .tile + .ic { color: var(--en); }
+.vb .bc-gate .band { fill: var(--loop-line); } .vb .bc-gate .tile { fill: var(--loop-tint); } .vb .bc-gate .tile + .ic { color: var(--loop); }
+.vb .bc-start .band { fill: var(--ink); } .vb .bc-start .tile + .ic { color: var(--ink); }
+.vb .bc-deliver .band { fill: var(--en); } .vb .bc-deliver .tile { fill: var(--en); } .vb .bc-deliver .tile + .ic { color: var(--surface); }
+.vb .bc-abandon .band { fill: var(--crit); } .vb .bc-abandon .tile { fill: var(--crit-tint); } .vb .bc-abandon .tile + .ic { color: var(--crit); }
+.vb .bc-slot .band { fill: var(--ip); } .vb .bc-slot .tile { fill: var(--ip-tint); } .vb .bc-slot .tile + .ic { color: var(--ip); }
+.vb .xchip rect { fill: var(--crit-tint); stroke: var(--crit); stroke-width: 1.2; }
+.vb .rl { fill: var(--ip-tint); stroke: var(--ip); stroke-width: 1; }
+.vb .rdot { fill: var(--surface); stroke: var(--ip); stroke-width: 2; } .vb .rdot.w { fill: var(--ip); }
+.vb .bpill rect { fill: var(--loop-tint); stroke: var(--loop-line); } .vb .bpill .ic { color: var(--loop); } .vb .bpill text { fill: var(--loop); font-weight: 600; font-size: 12px; } .vb .bpill text.mono { font-size: 13px; fill: var(--loop); }
+.vb .bc.st-done .body { stroke: var(--en); stroke-width: 2.5; }
+.vb .bc.st-running .body { stroke: var(--ip); stroke-width: 2.5; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ip) 60%, transparent)); }
+.vb .bc.st-waiting .body { stroke: var(--loop); stroke-width: 2.5; }
+.vb .bc.st-notyet { opacity: .5; } .vb .bc.st-notyet .body { stroke-dasharray: 6 5; }
+
+/* the floating switcher of the prototype: not part of the design */
+.switcher { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 999px; background: #1d1813; color: #f7efe2; box-shadow: 0 6px 24px rgba(0,0,0,.35); font: 600 13px var(--font-body); }
+.switcher button { all: unset; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; font-size: 16px; }
+.switcher button:hover, .switcher button:focus-visible { background: rgba(255,255,255,.15); }
+.switcher span { min-width: 120px; text-align: center; }
+
+/* C: the mix: the cards of B, with the diamond of A for a gate and the return arc of A for a loop */
+.vc .n-gate .body { fill: var(--loop-tint); stroke: var(--loop-line); stroke-width: 2; }
+.vc .stem { stroke: var(--wire); stroke-width: 1.5; }
+.vc .n-gate.st-done .body { stroke: var(--en); stroke-width: 3; }
+.vc .n-gate.st-waiting .body { stroke: var(--loop); stroke-width: 3; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--loop-line) 70%, transparent)); }
+.vc .n-gate.st-notyet { opacity: .5; } .vc .n-gate.st-notyet .body { stroke-dasharray: 6 5; }
+.vc .amark circle { fill: var(--crit); } .vc .amark .ic { color: var(--surface); }
+</style>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="../index.html"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M12 4v16M17 4v16M4 9h16M4 15h16"/></svg></i>Loom</a>
+  <span class="crumb" aria-hidden="true">/</span>
+  <span>loom-engine <span class="crumb">repo</span></span>
+  <nav aria-label="Views"><a href="../01-run-list/index.html">Runs</a><a href="../01-run-list/index.html#workflows" aria-current="page">Workflows</a><a href="../02-start-run/index.html">Start a run</a></nav>
+  <div class="right">
+    <span class="mocktag">Mock: all data invented</span>
+    <button class="btn small" id="notes" type="button" aria-pressed="true">Design notes: on</button>
+    <button class="btn small" id="theme" type="button">Dark</button>
+  </div>
+</header>
+<script>
+'use strict';
+// ---- helpers shared by the four mocks ----
+var root = document.documentElement;
+function $(id) { return document.getElementById(id); }
+// h builds an element: h('div', {class: 'x', onclick: f}, child, 'text', [more]).
+function h(tag, attrs) {
+  var el = document.createElement(tag);
+  for (var k in (attrs || {})) {
+    var v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+    else if (k === 'html') el.innerHTML = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (var i = 2; i < arguments.length; i++) add(el, arguments[i]);
+  return el;
+}
+function add(el, c) {
+  if (c == null || c === false) return;
+  if (Array.isArray(c)) { c.forEach(function (x) { add(el, x); }); return; }
+  el.appendChild(typeof c === 'object' ? c : document.createTextNode(String(c)));
+}
+function param(name) { var m = new RegExp('[?&]' + name + '(?:=([^&#]*))?(?=&|#|$)').exec(location.search); return m ? decodeURIComponent((m[1] || '').replace(/\+/g, ' ')) || true : null; }
+function num(n) { return Math.round(n).toLocaleString('en-US'); }
+function tok(n) { return n >= 1e6 ? (n / 1e6).toFixed(2) + ' M' : n >= 1e4 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(Math.round(n)); }
+function dur(s) {
+  s = Math.max(0, Math.round(s));
+  var hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60;
+  return hh ? hh + 'h ' + mm + 'm' : mm ? mm + 'm ' + (ss < 10 ? '0' : '') + ss + 's' : ss + 's';
+}
+function clock(s) { s = Math.max(0, Math.floor(s)); var m = Math.floor(s / 60), x = s % 60; return m + ':' + (x < 10 ? '0' : '') + x; }
+function utc(ms) { var d = new Date(ms); return d.toISOString().slice(11, 16); }
+function day(ms) {
+  var d = new Date(ms), m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()];
+  return d.getUTCDate() + ' ' + m + ' ' + utc(ms);
+}
+
+// ---- theme and design notes, as in loom-design's mocks ----
+function initChrome() {
+  var forced = (location.search.match(/theme=(light|dark)/) || [])[1];
+  if (forced) root.dataset.theme = forced;
+  function dark() { var t = root.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; }
+  function label() { $('theme').textContent = dark() ? 'Light' : 'Dark'; }
+  $('theme').addEventListener('click', function () { root.dataset.theme = dark() ? 'light' : 'dark'; label(); });
+  label();
+  if (param('plain')) document.body.classList.add('plain');
+  var nb = $('notes');
+  function nlabel() { var on = !document.body.classList.contains('plain'); nb.textContent = 'Design notes: ' + (on ? 'on' : 'off'); nb.setAttribute('aria-pressed', String(on)); }
+  nb.addEventListener('click', function () { document.body.classList.toggle('plain'); nlabel(); });
+  nlabel();
+}
+
+// ---- the mock clock: "now" is 21 Dec 2026 10:40 UTC when a page opens, then it runs ----
+var NOW0 = Date.UTC(2026, 11, 21, 10, 40, 0);
+var OPENED = Date.now();
+function now() { return NOW0 + (Date.now() - OPENED); }
+
+// ---- the workflows of loom-engine's workflows/ folder, as their manifests say (workflow.json) ----
+// "code" is what the module code says and the manifest does not: the model, the effort, the tools.
+var WORKFLOWS = [
+  { folder: 'deep-research', manifest: {
+      schema: 'loom.workflow/v1', name: 'deep-research', entry: 'scope',
+      steps: {
+        scope: { kind: 'agent', module: './modules/scope', max_visits: 3, on: { done: 'plan' } },
+        plan: { kind: 'gate', answers: ['approve', 'revise'],
+          methods: [{ kind: 'command' }, { kind: 'annotate', module: '../../modules/plannotator', inputs: ['plan.md'], results: { approve: 'approve', feedback: 'revise' } }],
+          on: { approve: 'research', revise: 'scope' } },
+        research: { kind: 'agent', module: './modules/research', on: { done: 'write' }, secrets: { search_key: 'BRAVE_API_KEY' } },
+        write: { kind: 'agent', module: './modules/write', on: { done: 'deliver' } }
+      },
+      feedback: { scopes: { sources: 'Which sources the report uses, and how it cites them.', style: 'How the report is written and laid out.', coverage: 'Which parts of the question the report answers, and which it misses.' },
+        artifacts: { 'report.md': { ratings: { overall: { scale: [1, 5], pass: 4 }, useful: 'thumbs' }, methods: [{ kind: 'command' }, { kind: 'annotate', module: '../../modules/plannotator' }] } } },
+      slots: { recall: { description: 'The lessons of earlier runs: a JSON object with a list lessons. Each role puts the text of each lesson into its prompt.' } }
+    },
+    code: {
+      scope: { dagger: 'deep-research-scope', model: 'claude-opus-5-5', effort: 'high', tools: [], budget: 'max_steps 2, max_tokens 16,000', does: 'Plan the research: the angles for the question, and plan.md.', writes: ['plan.md'] },
+      research: { dagger: 'deep-research-research', model: 'claude-opus-5-5', effort: 'high', tools: ['search', 'fetch'], toolsFrom: '../../modules/tools (search runs claude-haiku-5-5)', budget: 'one researcher per angle, all at once; each max_steps 24, reserve 4, max_tokens 32,000', does: 'Research the approved plan: one researcher for each angle.', writes: ['sources/<digest>.html', 'sources/<digest>.json'] },
+      write: { dagger: 'deep-research-write', model: 'claude-opus-5-5', effort: 'high', tools: [], budget: 'max_steps 4, max_tokens 32,000', does: 'Write the report from the findings.', writes: ['report.md'] }
+    } },
+  { folder: 'cve', manifest: {
+      schema: 'loom.workflow/v1', name: 'cve-severity', entry: 'rate',
+      steps: { rate: { kind: 'agent', module: './modules/rate', on: { done: 'deliver' } } },
+      feedback: { artifacts: { 'rating.json': { items: { path: 'ratings', key: 'id', fields: { severity: ['low', 'moderate', 'important', 'critical'] } } } } },
+      slots: { recall: { description: 'The lessons of earlier runs: a JSON object with a list lessons. The role puts the text of each lesson into its prompt.' } }
+    },
+    code: { rate: { dagger: 'cve-rate', model: 'claude-sonnet-5-5', effort: 'high', tools: ['answer'], toolsFrom: 'the module itself', budget: 'set in step.py', does: 'Rate the severity of the CVE of the run, and store it in rating.json.', writes: ['rating.json'] } } },
+  { folder: 'tender', manifest: {
+      schema: 'loom.workflow/v1', name: 'tender-sort', entry: 'sort',
+      steps: { sort: { kind: 'agent', module: './modules/sort', on: { done: 'deliver' } } },
+      slots: { recall: { description: 'The lessons of earlier runs: a JSON object with a list lessons. The role puts the text of each lesson into its prompt.' } }
+    },
+    code: { sort: { dagger: 'tender-sort', model: 'claude-haiku-5-5', effort: 'high', tools: ['answer'], toolsFrom: 'the module itself', budget: 'set in step.py', does: 'Sort the notice of the run into one of four bins, and store it in bin.json.', writes: ['bin.json'] } } },
+  { folder: 'recall', manifest: {
+      schema: 'loom.workflow/v1', name: 'recall', entry: 'distill',
+      snapshot: { description: 'The feedback records, the runs and the journals of the workflow that the question names.' },
+      steps: {
+        distill: { kind: 'agent', module: './modules/distill', snapshot: 'folder', max_visits: 3, on: { done: 'review' } },
+        review: { kind: 'gate', answers: ['approve', 'revise'],
+          methods: [{ kind: 'command' }, { kind: 'annotate', module: '../../modules/plannotator', inputs: ['review.md'], results: { approve: 'approve', feedback: 'revise' } }],
+          on: { approve: 'deliver', revise: 'distill' } }
+      },
+      slots: { recall: { description: 'The lessons of one workflow: a JSON object with the lists lessons, links and set_aside. The run reads the bound revision as the earlier lessons, and writes the next revision.', write: true } }
+    },
+    code: { distill: { dagger: 'recall-distill', model: 'claude-opus-5-5', effort: 'high', tools: ['keep', 'change', 'drop', 'new', 'link', 'set_aside'], toolsFrom: 'the module itself (reply tools)', budget: 'set in step.py', does: 'Distill the feedback of one workflow into lessons.', writes: ['review.md', 'the next version of the memory recall'] } } },
+  { folder: 'stub', manifest: {
+      schema: 'loom.workflow/v1', name: 'deep-research', entry: 'scope',
+      steps: {
+        scope: { kind: 'agent', module: './modules/scope', max_visits: 3, on: { done: 'plan' } },
+        plan: { kind: 'gate', answers: ['approve', 'revise'], methods: [{ kind: 'command' }], on: { approve: 'research', revise: 'scope' } },
+        research: { kind: 'agent', module: './modules/research', on: { done: 'write' } },
+        write: { kind: 'agent', module: './modules/write', on: { done: 'deliver' } }
+      },
+      slots: { recall: { description: 'The lessons of earlier runs, as the deep-research workflow reads them. The stub makes no use of the content.' } }
+    },
+    code: {
+      scope: { dagger: 'stub-scope', model: 'none: canned', tools: [], does: 'Return a canned plan for the question, and plan.md.', writes: ['plan.md'] },
+      research: { dagger: 'stub-research', model: 'none: canned', tools: [], does: 'Return one canned finding for each angle of the plan.', writes: [] },
+      write: { dagger: 'stub-write', model: 'none: canned', tools: [], does: 'Return a canned report built from the findings.', writes: ['report.md'] }
+    } }
+];
+function wfByFolder(f) { return WORKFLOWS.filter(function (w) { return w.folder === f; })[0]; }
+// The steps of a manifest in the order a run meets them: from the entry, along done and the first answer.
+function spine(m) {
+  var out = [], at = m.entry;
+  while (at && m.steps[at] && out.indexOf(at) < 0) {
+    out.push(at);
+    var s = m.steps[at];
+    at = s.kind === 'gate' ? s.on[s.answers[0]] : s.on.done;
+  }
+  return out;
+}
+
+// ---- the project artifacts that a slot can bind (loom artifact list) ----
+var PROJECT_ARTIFACTS = [
+  { name: 'deep-research-lessons', revisions: [ { n: 4, maker: 'run r-a1c7f0', counts: true, time: '21 Dec 07:52' }, { n: 3, maker: 'person', counts: true, time: '18 Dec 15:10' }, { n: 2, maker: 'run r-19ad03', counts: true, time: '12 Dec 11:02' }, { n: 1, maker: 'person', counts: true, time: '9 Dec 09:30' } ] },
+  { name: 'cve-lessons', revisions: [ { n: 2, maker: 'run r-77c0be', counts: true, time: '19 Dec 13:41' }, { n: 1, maker: 'person', counts: true, time: '8 Dec 10:05' } ] },
+  { name: 'tender-lessons', revisions: [ { n: 1, maker: 'person', counts: true, time: '11 Dec 16:20' } ] },
+  { name: 'team-lessons', revisions: [ { n: 2, maker: 'person', counts: true, time: '15 Dec 09:12' }, { n: 1, maker: 'person', counts: true, time: '2 Dec 14:00' } ] }
+];
+
+// ---- the runs in .loom/loom.db of this repo (the runs table, plus what the journal gives) ----
+function T(d, hh, mm, ss) { return Date.UTC(2026, 11, d, hh, mm, ss || 0); }
+var RUNS = [
+  { id: 'r-7c41e9', folder: 'deep-research', question: 'How do EU member states compare on heat pump subsidies for homes in 2026?', prompt: 'Keep it under 1,500 words. Cite official sources.',
+    status: 'running', state: 'write', launch: 1, start: T(21, 10, 13, 50), tokens: 1252107, slot: 'recall = deep-research-lessons@4',
+    live: [ { at: 20, tokens: 1325599 }, { at: 38, tokens: 1409763 }, { at: 40, status: 'delivered', state: 'write', tokens: 1409763 } ] },
+  { id: 'r-2b90d4', folder: 'deep-research', question: 'What changed in the Swedish rules for private wells between 2020 and 2026?',
+    status: 'waiting', state: 'plan', start: T(21, 10, 31, 12), waitFrom: T(21, 10, 32, 3), tokens: 10318, slot: 'recall = deep-research-lessons@4' },
+  { id: 'r-e05a17', folder: 'cve', question: 'CVE-2026-41877', status: 'running', state: 'rate', launch: 1, start: T(21, 10, 39, 31), tokens: 2900, rate: 260,
+    live: [ { at: 52, status: 'delivered', state: 'rate', tokens: 14820 } ], slot: 'recall = cve-lessons@2' },
+  { id: 'r-91f3c2', folder: 'tender', question: 'Notice 712044-2026: supply and fitting of LED street lights, Uppsala municipality', status: 'ready', state: 'sort', start: T(21, 10, 39, 58), tokens: 0,
+    live: [ { at: 14, status: 'running', state: 'sort', launch: 1, rate: 180 }, { at: 41, status: 'delivered', state: 'sort', tokens: 6120 } ] },
+  { id: 'r-4d6e88', folder: 'deep-research', question: 'Which open source licences allow use in a hosted service without sharing changes?', status: 'delivered', state: 'write', start: T(21, 8, 2, 10), end: T(21, 8, 31, 44), tokens: 1288450, slot: 'recall = deep-research-lessons@3' },
+  { id: 'r-a1c7f0', folder: 'recall', question: 'deep-research', status: 'delivered', state: 'review', start: T(21, 7, 40, 2), end: T(21, 7, 52, 30), tokens: 214900, slot: 'recall = deep-research-lessons@3 (write)' },
+  { id: 'r-58be21', folder: 'cve', question: 'CVE-2026-39102', status: 'abandoned', state: 'rate', start: T(20, 16, 20, 5), end: T(20, 16, 24, 40), tokens: 21480, why: 'rate ended as invalid: 2 launches returned no valid envelope' },
+  { id: 'r-0f3d9a', folder: 'deep-research', question: 'How much does each Nordic country spend on public libraries per person?', status: 'abandoned', state: 'scope', start: T(20, 14, 5, 40), end: T(20, 15, 47, 2), tokens: 41950, why: 'scope ended as limit: entered a fourth time, max_visits is 3' },
+  { id: 'r-c6a245', folder: 'tender', question: 'Notice 698310-2026: school meals for three schools, Tampere', status: 'delivered', state: 'sort', start: T(20, 11, 2, 19), end: T(20, 11, 3, 1), tokens: 5980 },
+  { id: 'r-3e7b10', folder: 'deep-research', question: 'What do studies say about four-day work weeks in public services?', status: 'delivered', state: 'write', start: T(19, 15, 30, 0), end: T(19, 16, 2, 51), tokens: 1402110, slot: 'recall = deep-research-lessons@2' },
+  { id: 'r-6d2f57', folder: 'cve', question: 'CVE-2026-38811', status: 'delivered', state: 'rate', start: T(19, 9, 12, 44), end: T(19, 9, 13, 30), tokens: 13650 }
+];
+
+// The address of the other mocks, from any page.
+var LINKS = { list: '../01-run-list/index.html', start: '../02-start-run/index.html', insight: '../03-insight/index.html', workflow: '../04-workflow/index.html' };
+// ---- the two visual languages of a workflow drawing ----
+// A: a shape for each kind (a rounded card for an agent step, a diamond for a gate, pills for the ends),
+//    edges drawn as lines, a loop as a return arc with a visits counter, exits as marks.
+// B: one uniform card for everything, with an icon tile and a colour band for the kind; the ways out
+//    of a step are chips inside its card, a loop is a bracket at the side, a slot is a rail beside the cards.
+var NS = 'http://www.w3.org/2000/svg';
+function S(tag, a) {
+  var e = document.createElementNS(NS, tag);
+  for (var k in (a || {})) {
+    var v = a[k];
+    if (v == null || v === false) continue;
+    if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+    else if (k === 'text') e.textContent = v;
+    else e.setAttribute(k, v);
+  }
+  for (var i = 2; i < arguments.length; i++) addS(e, arguments[i]);
+  return e;
+}
+function addS(e, c) { if (c == null || c === false) return; if (Array.isArray(c)) { c.forEach(function (x) { addS(e, x); }); return; } e.appendChild(c); }
+var ICON = {
+  agent: 'M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
+  gate: 'M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 20.5a7 7 0 0 1 14 0',
+  start: 'M8 5l11 7-11 7z',
+  done: 'M5 12.5l4.5 4.5L19 7',
+  deliver: 'M5 12.5l4.5 4.5L19 7',
+  abandon: 'M7 7l10 10M17 7L7 17',
+  escalate: 'M12 19V6M6.5 11.5L12 6l5.5 5.5',
+  limit: 'M4 12a8 8 0 1 0 2.3-5.6M4 3.5v3.5h3.5M9.5 14.5l5-5',
+  loop: 'M4 12a8 8 0 1 0 2.3-5.6M4 3.5v3.5h3.5',
+  command: 'M4 6l5 5-5 5M11 17h9',
+  annotate: 'M4 20l4.5-1L19 8.5 15.5 5 5 15.5zM13.5 7l3.5 3.5',
+  slot: 'M5 6c0-1.7 3.1-3 7-3s7 1.3 7 3-3.1 3-7 3-7-1.3-7-3zM5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3',
+  write: 'M4 20l4.5-1L19 8.5 15.5 5 5 15.5z',
+  read: 'M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  secret: 'M14.5 4a5.5 5.5 0 1 1-4.7 8.4L4 18.2V21h3v-2h2v-2h2l1.4-1.4A5.5 5.5 0 0 1 14.5 4z',
+  retry: 'M20 12a8 8 0 1 1-2.3-5.6M20 3.5v3.5h-3.5',
+  tool: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z'
+};
+var OUT = {
+  done: { icon: 'done', name: 'done', means: 'The step did its work. Its edge goes on.' },
+  ask: { text: '?', name: 'ask', means: 'The step needs a question answered by a person.' },
+  escalate: { icon: 'escalate', name: 'escalate', means: 'The step hands the case up: it is beyond what it may decide.' },
+  limit: { icon: 'limit', name: 'limit', means: 'The step was entered past its max_visits, or ran out of budget.' },
+  invalid: { text: '!', name: 'invalid', means: 'The step returned no valid envelope, twice.' }
+};
+var OUTCOMES = ['done', 'ask', 'escalate', 'limit', 'invalid'];
+function ic(name, x, y, size, cls) { return S('svg', { x: x, y: y, width: size, height: size, viewBox: '0 0 24 24', class: 'ic ' + (cls || '') }, S('path', { d: ICON[name] })); }
+function tw(s, size, mono) { return String(s).length * size * (mono ? 0.61 : 0.55); }
+function T(x, y, text, cls, anchor) { return S('text', { x: x, y: y, class: cls || '', 'text-anchor': anchor || 'start', text: text }); }
+function title(t) { return S('title', { text: t }); }
+// A chip: a small rounded label, with an icon in front if given. Returns its width.
+function chip(g, x, y, text, cls, icon) {
+  var w = tw(text, 11.5) + 14 + (icon ? 16 : 0);
+  var c = S('g', { class: 'chip ' + (cls || '') }, S('rect', { x: x, y: y, width: w, height: 20, rx: 10 }), icon ? ic(icon, x + 6, y + 3, 14) : null, T(x + 7 + (icon ? 16 : 0), y + 14, text));
+  g.appendChild(c); return w;
+}
+// An outcome glyph: a small circle with the mark of the outcome.
+function og(g, cx, cy, o, r, cls) {
+  var d = OUT[o]; r = r || 9;
+  g.appendChild(S('g', { class: 'og og-' + o + ' ' + (cls || '') }, title(o + ': ' + d.means), S('circle', { cx: cx, cy: cy, r: r }),
+    d.icon ? ic(d.icon, cx - r * 0.72, cy - r * 0.72, r * 1.44) : S('text', { x: cx, y: cy + r * 0.45, class: 'ogt', 'text-anchor': 'middle', style: 'font-size:' + (r * 1.3) + 'px', text: d.text })));
+}
+function edge(g, d, kind, extra) { var p = S('path', Object.assign({ d: d, class: 'e e-' + kind, 'marker-end': 'url(#m-' + (kind === 'took' ? 'took' : kind === 'notyet' ? 'fwd' : kind) + ')' }, extra || {})); g.appendChild(p); return p; }
+function ensureDefs() {
+  if (document.getElementById('vizdefs')) return;
+  var m = function (id, cls) { return S('marker', { id: id, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 10, markerHeight: 10, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' }, S('path', { d: 'M0 0L10 5L0 10z', class: cls })); };
+  document.body.appendChild(S('svg', { id: 'vizdefs', width: 0, height: 0, style: 'position:absolute' }, S('defs', {}, m('m-fwd', 'mk-fwd'), m('m-took', 'mk-took'), m('m-loop', 'mk-loop'), m('m-crit', 'mk-crit'), m('m-limit', 'mk-crit'), m('m-ip', 'mk-ip'))));
+}
+function toolsText(t) { return t.length > 3 ? t.length + ' tools' : t.join(', '); }
+function launchesOf(p) { return p && p.launches ? p.launches : null; }
+// The launches of a step on a run's path: a dot for each, a retry mark between a failed one and the next.
+function launchDots(g, x, y, launches) {
+  var cx = x;
+  launches.forEach(function (l, i) {
+    if (i) { g.appendChild(ic('retry', cx - 3, y - 7, 14, 'ic-retry')); cx += 14; }
+    g.appendChild(S('circle', { cx: cx + 5, cy: y, r: 5, class: 'ld ld-' + l }, title('launch ' + (i + 1) + ': ' + l)));
+    cx += 14;
+  });
+  return cx - x;
+}
+
+// What each invented run did, step by step, as of now: from its journal (visits, launches, answers).
+var PATHS = {
+  'r-7c41e9': { at: 'write', status: 'running', steps: {
+    scope: { state: 'done', visits: 2, launches: ['done'] },
+    plan: { state: 'done', answers: ['revise', 'approve'] },
+    research: { state: 'done', launches: ['failed', 'done'] },
+    write: { state: 'running', launches: ['running'] } }, took: ['scope>plan', 'plan>research', 'research>write'], rounds: 2 },
+  'r-2b90d4': { at: 'plan', status: 'waiting', steps: {
+    scope: { state: 'done', visits: 1, launches: ['done'] },
+    plan: { state: 'waiting' } }, took: ['scope>plan'], rounds: 1 },
+  'r-4d6e88': { at: 'write', status: 'delivered', steps: {
+    scope: { state: 'done', visits: 1, launches: ['done'] }, plan: { state: 'done', answers: ['approve'] },
+    research: { state: 'done', launches: ['done'] }, write: { state: 'done', launches: ['done'] } }, took: ['scope>plan', 'plan>research', 'research>write', 'write>deliver'], rounds: 1 },
+  'r-6d2f57': { at: 'rate', status: 'delivered', steps: { rate: { state: 'done', launches: ['done'] } }, took: ['rate>deliver'], rounds: 1 },
+  'r-a1c7f0': { at: 'review', status: 'delivered', steps: {
+    distill: { state: 'done', visits: 2, launches: ['failed', 'done'] }, review: { state: 'done', answers: ['revise', 'approve'] } }, took: ['distill>review', 'review>deliver'], rounds: 2 }
+};
+
+
+// ================= variant A: shapes =================
+var VA = {
+  name: 'Shapes',
+  start: function (g, cx, y, name, snap) {
+    var n = S('g', { class: 'n n-start', 'data-part': 'start' }, S('circle', { cx: cx, cy: y + 14, r: 13 }), ic('start', cx - 6, y + 8, 12, 'ic-inv fill'),
+      T(cx + 24, y + 19, name, 'nm'), T(cx + 30 + tw(name, 15), y + 19, 'start', 'sub'));
+    g.appendChild(n);
+    if (snap) chip(n, cx + 76 + tw(name, 15), y + 4, 'reads a snapshot', 'c-q', 'read');
+    return { top: y, bottom: y + 28, cy: y + 14 };
+  },
+  agent: function (g, cx, y, id, s, code, st, pick, sel) {
+    var w = 300, h = 96, x = cx - w / 2;
+    var n = S('g', { class: 'n n-agent st-' + (st || 'plain') + (sel ? ' sel' : ''), tabindex: 0, role: 'button', 'aria-label': 'agent step ' + id, onclick: pick && function () { pick(id); }, onkeydown: pick && function (e) { if (e.key === 'Enter') pick(id); } },
+      S('rect', { x: x, y: y, width: w, height: h, rx: 16, class: 'body' }),
+      T(x + 18, y + 29, id, 'nm'),
+      T(x + 18, y + 49, s.module + (code && code.model ? '  \u00b7  ' + code.model : ''), 'mono'));
+    var cxp = x + 18;
+    if (code && code.tools && code.tools.length) cxp += chip(n, cxp, y + 62, toolsText(code.tools), 'c-tool', 'tool') + 6;
+    Object.keys(s.secrets || {}).forEach(function (k) { cxp += chip(n, cxp, y + 62, k, 'c-secret', 'secret') + 6; });
+    if (s.snapshot) cxp += chip(n, cxp, y + 62, 'snapshot', 'c-q', 'read') + 6;
+    g.appendChild(n);
+    return { n: n, x: x, y: y, w: w, h: h, top: y, bottom: y + h, left: x, right: x + w, cy: y + h / 2 };
+  },
+  gate: function (g, cx, y, id, s, st, pick, sel) {
+    var hw = 120, hh = 62, cy = y + hh;
+    var n = S('g', { class: 'n n-gate st-' + (st || 'plain') + (sel ? ' sel' : ''), tabindex: 0, role: 'button', 'aria-label': 'gate ' + id, onclick: pick && function () { pick(id); }, onkeydown: pick && function (e) { if (e.key === 'Enter') pick(id); } },
+      S('path', { d: 'M' + cx + ' ' + y + 'L' + (cx + hw) + ' ' + cy + 'L' + cx + ' ' + (y + 2 * hh) + 'L' + (cx - hw) + ' ' + cy + 'z', class: 'body' }),
+      T(cx, cy + 1, id, 'nm', 'middle'), T(cx, cy + 19, s.answers.join(' \u00b7 '), 'sub', 'middle'));
+    g.appendChild(n);
+    // the methods: an icon each, on a short stem from the right corner
+    var mx = cx + hw;
+    if (s.methods && s.methods.length) {
+      n.appendChild(S('path', { d: 'M' + mx + ' ' + cy + 'h' + (18 + 30 * (s.methods.length - 1) + 12), class: 'stem' }));
+      s.methods.forEach(function (m, i) { VA.method(n, mx + 30 + i * 30, cy, m.kind); });
+    }
+    return { n: n, top: y, bottom: y + 2 * hh, left: cx - hw, right: cx + hw, cy: cy, cx: cx };
+  },
+  method: function (g, cx, cy, kind) {
+    g.appendChild(S('g', { class: 'meth' }, title(kind === 'command' ? 'command: a person answers with loom answer' : 'annotate: a person answers on a Plannotator page'), S('circle', { cx: cx, cy: cy, r: 12 }), ic(kind, cx - 8, cy - 8, 16)));
+  },
+  end: function (g, cx, y, kind, label) {
+    var w = kind === 'deliver' ? 130 : 120, x = cx - w / 2;
+    g.appendChild(S('g', { class: 'n n-end n-' + kind, 'data-part': kind }, S('rect', { x: x, y: y, width: w, height: 34, rx: 17, class: 'body' }), ic(kind, x + 14, y + 8, 18), T(x + 38, y + 22, label || kind, 'nmS')));
+    return { top: y, bottom: y + 34, cy: y + 17, left: x, right: x + w };
+  },
+  // The ways out that no edge maps: a cluster of outcome marks, then the abandon mark.
+  exits: function (g, x, cy, outs) {
+    var w = outs.length * 22 + 8, gx = x + 26;
+    var n = S('g', { class: 'exits' }, title(outs.join(', ') + ': not mapped, so the run ends as abandoned'));
+    edge(n, 'M' + x + ' ' + cy + 'H' + (gx - 2), 'crit', { 'marker-end': null });
+    n.appendChild(S('rect', { x: gx, y: cy - 13, width: w, height: 26, rx: 13, class: 'xcl' }));
+    outs.forEach(function (o, i) { og(n, gx + 15 + i * 22, cy, o, 8.5); });
+    edge(n, 'M' + (gx + w + 2) + ' ' + cy + 'h22', 'crit');
+    VA.abandonMark(n, gx + w + 36, cy);
+    g.appendChild(n);
+  },
+  abandonMark: function (g, cx, cy) { g.appendChild(S('g', { class: 'amark' }, title('abandon: the run ends'), S('circle', { cx: cx, cy: cy, r: 10 }), ic('abandon', cx - 7, cy - 7, 14))); },
+  // A loop: an arc from the corner of the gate back to the step it returns to, with the answer and the visits counter on it.
+  loop: function (g, from, to, answer, counter, ctitle) {
+    var lx = Math.min(from.x, to.x) - 120;
+    var n = S('g', { class: 'loop' });
+    edge(n, 'M' + from.x + ' ' + from.y + 'C' + (from.x - 70) + ' ' + from.y + ' ' + lx + ' ' + (from.y - 10) + ' ' + lx + ' ' + ((from.y + to.y) / 2) + 'S' + (to.x - 60) + ' ' + to.y + ' ' + (to.x - 2) + ' ' + to.y, 'loop');
+    var my = (from.y + to.y) / 2;
+    var aw = tw(answer, 11.5) + 30;
+    chip(n, lx - aw / 2, my - 32, answer, 'c-loop', 'loop');
+    if (counter) VA.counter(n, lx, my + 14, counter, ctitle);
+    g.appendChild(n);
+  },
+  counter: function (g, cx, cy, text, t) {
+    var w = tw(text, 12, true) + 18;
+    g.appendChild(S('g', { class: 'counter' }, title(t || ''), S('rect', { x: cx - w / 2, y: cy - 12, width: w, height: 24, rx: 12 }), T(cx, cy + 4.5, text, 'mono', 'middle')));
+  },
+  // A slot: a cylinder beside the start, joined to it; a badge on each agent step that receives it.
+  slot: function (g, x, y, name, write) {
+    var n = S('g', { class: 'slotn' + (write ? ' w' : '') }, title(write ? 'memory ' + name + ': read by each step, and a step writes its next version' : 'memory ' + name + ': bound at start, read by each step'),
+      ic('slot', x, y - 4, 36), T(x + 44, y + 12, 'memory ' + name, 'nm mono'), T(x + 44, y + 29, write ? 'read and write' : 'read', 'sub'));
+    if (write) n.appendChild(ic('write', x + 24, y + 16, 16, 'ic-w'));
+    g.appendChild(n);
+    return n;
+  },
+  slotBadge: function (g, x, y, name, write) {
+    var n = S('g', { class: 'slotb' + (write ? ' w' : '') }, title((write ? 'writes' : 'reads') + ' the memory ' + name), S('rect', { x: x, y: y, width: 30, height: 24, rx: 7 }), ic('slot', x + 3, y + 3, 18));
+    if (write) n.appendChild(ic('write', x + 17, y + 10, 13, 'ic-w'));
+    g.appendChild(n);
+  }
+};
+
+function layoutA(wf, path, opts) {
+  ensureDefs();
+  var m = wf.manifest, order = spine(m), code = wf.code || {}, pick = opts.pick, sel = opts.sel;
+  var cx = 420, y = 26, W = 1000;
+  var svg = S('svg', { class: 'viz va', width: W, viewBox: '0 0 ' + W + ' 100' });
+  var g = S('g'); svg.appendChild(g);
+  var st = VA.start(g, cx, y, m.name, !!m.snapshot);
+  var slots = Object.keys(m.slots || {});
+  slots.forEach(function (s, i) {
+    var lend = cx + 40 + tw(m.name, 15) + 40 + (m.snapshot ? 130 : 0);
+    var sx = Math.max(cx + 260, lend + 70), sy = y + 4 + i * 50;
+    edge(g, 'M' + (lend + 8) + ' ' + (y + 14) + 'C' + (lend + 40) + ' ' + (y + 14) + ' ' + (sx - 50) + ' ' + (sy + 12) + ' ' + (sx - 6) + ' ' + (sy + 12), 'ip', { 'marker-end': null, 'stroke-dasharray': '2 5' });
+    var n = VA.slot(g, sx, sy, s, m.slots[s].write);
+    n.classList.add('pickable'); if (sel === 'slot:' + s) n.classList.add('sel');
+    n.addEventListener('click', function () { pick('slot:' + s); });
+  });
+  var prev = st, prevId = null, box = {};
+  y = st.bottom + 46;
+  order.forEach(function (id) {
+    var s = m.steps[id], p = path && path.steps[id];
+    var stc = path ? (p ? p.state : 'notyet') : null;
+    var took = path && prevId && path.took.indexOf(prevId + '>' + id) >= 0;
+    var b = s.kind === 'gate' ? VA.gate(g, cx, y, id, s, stc, pick, sel === id) : VA.agent(g, cx, y, id, s, code[id], stc, pick, sel === id);
+    var lab = prevId ? Object.keys(m.steps[prevId].on).filter(function (k) { return m.steps[prevId].on[k] === id; })[0] : '';
+    edge(g, 'M' + cx + ' ' + (prev.bottom + 4) + 'V' + (b.top - 4), path ? (took ? 'took' : prevId ? 'notyet' : 'fwd') : 'fwd');
+    if (lab) chip(g, cx + 10, (prev.bottom + b.top) / 2 - 10, lab, lab === 'done' ? 'c-ok' : 'c-ok', lab === 'done' ? 'done' : null);
+    if (s.kind === 'agent') {
+      var un = OUTCOMES.filter(function (o) { return !s.on[o]; });
+      if (un.length) VA.exits(g, b.right, b.cy, un);
+      if (slots.length) slots.forEach(function (sl, i) { VA.slotBadge(b.n, b.right - 42 - i * 34, b.top + 12, sl, m.slots[sl].write && /memory/.test((code[id] && code[id].writes || []).join(' '))); });
+      if (p && p.launches) launchDots(b.n, b.right - 18 - 14 * p.launches.length - 14 * (p.launches.length - 1), b.bottom - 16, p.launches);
+    } else {
+      var unA = s.answers.filter(function (a) { return !s.on[a]; });
+      if (unA.length) VA.exits(g, b.right + 90, b.cy, unA.map(function () { return 'invalid'; }));
+    }
+    box[id] = b; prev = b; prevId = id;
+    y = b.bottom + 52;
+  });
+  // the loops
+  order.forEach(function (id, i) {
+    var s = m.steps[id]; if (s.kind !== 'gate') return;
+    Object.keys(s.on).forEach(function (a) {
+      var j = order.indexOf(s.on[a]); if (j < 0 || j >= i) return;
+      var t = m.steps[s.on[a]], tb = box[s.on[a]];
+      var pv = path && path.steps[s.on[a]];
+      var count = t.max_visits ? (pv && pv.visits ? pv.visits + '/' + t.max_visits : 'max ' + t.max_visits) : '';
+      VA.loop(g, { x: box[id].left, y: box[id].cy }, { x: tb.left, y: tb.cy }, a, count, s.on[a] + ' is entered at most ' + t.max_visits + ' times. Past that its outcome is limit.');
+    });
+  });
+  var last = order[order.length - 1];
+  var tookEnd = path && path.took.indexOf(last + '>deliver') >= 0;
+  var e = VA.end(g, cx, y, 'deliver');
+  edge(g, 'M' + cx + ' ' + (prev.bottom + 4) + 'V' + (e.top - 4), path ? (tookEnd ? 'took' : 'notyet') : 'fwd');
+  var dl = Object.keys(m.steps[last].on).filter(function (k) { return m.steps[last].on[k] === 'deliver'; })[0];
+  if (dl) chip(g, cx + 10, (prev.bottom + e.top) / 2 - 10, dl, 'c-ok', dl === 'done' ? 'done' : null);
+  if (m.feedback && m.feedback.artifacts) {
+    var fb = S('g', { class: 'pickable' + (sel === 'feedback' ? ' sel' : ''), onclick: function () { pick('feedback'); } });
+    edge(fb, 'M' + (e.right + 4) + ' ' + e.cy + 'h36', 'ip', { 'marker-end': null, 'stroke-dasharray': '2 5' });
+    chip(fb, e.right + 44, e.cy - 10, 'feedback on ' + Object.keys(m.feedback.artifacts).join(', '), 'c-fb', 'annotate');
+    g.appendChild(fb);
+  }
+  var H = e.bottom + 30;
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H);
+  return svg;
+}
+
+// ================= variant B: uniform cards =================
+var VB = {
+  name: 'Cards',
+  W: 490, H: 104,
+  // One card: a colour band for the kind, an icon tile, the name, a line, and a row of chips.
+  card: function (g, x, y, o) {
+    var w = o.w || VB.W, h = o.h || VB.H;
+    var n = S('g', { class: 'n bc bc-' + o.kind + ' st-' + (o.st || 'plain') + (o.sel ? ' sel' : ''), tabindex: o.pick ? 0 : null, role: o.pick ? 'button' : null, onclick: o.pick || null, onkeydown: o.pick && function (e) { if (e.key === 'Enter') o.pick(); } },
+      S('rect', { x: x, y: y, width: w, height: h, rx: 10, class: 'body' }),
+      S('rect', { x: x, y: y, width: 7, height: h, rx: 3, class: 'band' }),
+      S('rect', { x: x + 20, y: y + 16, width: 34, height: 34, rx: 9, class: 'tile' }), ic(o.icon, x + 27, y + 23, 20, o.icon === 'start' ? 'fill' : ''),
+      T(x + 66, y + 32, o.name, 'nm'), T(x + w - 14, y + 30, o.kindLabel, 'kl', 'end'),
+      o.sub && !(h < 90 && o.chips && o.chips.length) ? T(x + 66, y + 50, o.sub, o.subMono ? 'mono' : 'sub') : null);
+    var cxp = x + 20;
+    (o.chips || []).forEach(function (c) { cxp += (c.draw ? c.draw(n, cxp, y + h - 30) : chip(n, cxp, y + h - 30, c.text, c.cls, c.icon)) + 6; });
+    g.appendChild(n);
+    return { n: n, x: x, y: y, w: w, h: h, top: y, bottom: y + h, cy: y + h / 2, left: x, right: x + w };
+  },
+  // The ways out that no edge maps, as one red chip: the marks of the outcomes, then the abandon mark.
+  outChip: function (outs) {
+    return { draw: function (n, x, y) {
+      var w = outs.length * 20 + 34;
+      n.appendChild(S('g', { class: 'xchip' }, title(outs.join(', ') + ': not mapped, so the run ends as abandoned'), S('rect', { x: x, y: y, width: w, height: 20, rx: 10 })));
+      outs.forEach(function (o, i) { og(n, x + 12 + i * 20, y + 10, o, 7.5); });
+      n.appendChild(ic('abandon', x + w - 20, y + 3, 14, 'ic-crit'));
+      return w;
+    } };
+  },
+  counter: function (text, t) {
+    return { draw: function (n, x, y) {
+      var w = tw(text, 12, true) + 30;
+      n.appendChild(S('g', { class: 'counter' }, title(t || ''), S('rect', { x: x, y: y, width: w, height: 20, rx: 10 }), ic('loop', x + 6, y + 3, 14), T(x + 24, y + 14.5, text, 'mono')));
+      return w;
+    } };
+  },
+  methods: function (g, x, y, methods) {
+    methods.forEach(function (m, i) {
+      g.appendChild(S('g', { class: 'meth' }, title(m.kind === 'command' ? 'command: a person answers with loom answer' : 'annotate: a person answers on a Plannotator page'), S('rect', { x: x - (i + 1) * 28, y: y, width: 24, height: 24, rx: 6 }), ic(m.kind, x - (i + 1) * 28 + 4, y + 4, 16)));
+    });
+  },
+  // A loop: a bracket in the gutter from the gate back to the step, with the answer and the counter on it.
+  bracket: function (g, gx, fromY, toY, cardX, answer, counter, t) {
+    var n = S('g', { class: 'loop' });
+    edge(n, 'M' + cardX + ' ' + fromY + 'H' + gx + 'V' + toY + 'H' + (cardX - 3), 'loop');
+    var my = (fromY + toY) / 2;
+    var w = Math.max(tw(answer, 11.5), tw(counter, 12, true)) + 34;
+    n.appendChild(S('g', { class: 'bpill' }, title(t || ''), S('rect', { x: gx - w / 2, y: my - 24, width: w, height: 48, rx: 10 }), ic('loop', gx - w / 2 + 6, my - 19, 14), T(gx - w / 2 + 24, my - 7, answer, 'bl'), T(gx, my + 15, counter, 'mono', 'middle')));
+    g.appendChild(n);
+  },
+  // A slot: a header card and a rail beside the steps, a dot where a step reads it and a pen where a step writes it.
+  rail: function (g, x, top, bottom, name, write, taps) {
+    var n = S('g', { class: 'rail' });
+    n.appendChild(S('rect', { x: x + 70, y: top + 56, width: 8, height: Math.max(0, bottom - top - 56), rx: 4, class: 'rl' }));
+    VB.card(n, x, top, { kind: 'slot', icon: 'slot', name: name, kindLabel: 'MEMORY', sub: write ? 'read and write' : 'read by each step', w: 190, h: 56 });
+    (taps || []).forEach(function (t) {
+      n.appendChild(S('path', { d: 'M' + t.from + ' ' + t.y + 'H' + (x + 70), class: 'e e-ip', 'stroke-dasharray': t.write ? null : '2 5', 'marker-end': t.write ? 'url(#m-ip)' : null }));
+      n.appendChild(S('circle', { cx: x + 74, cy: t.y, r: 7, class: 'rdot' + (t.write ? ' w' : '') }, title(t.write ? 'writes the next revision' : 'reads it')));
+      if (t.write) n.appendChild(ic('write', x + 67, t.y - 7, 14, 'ic-inv'));
+    });
+    g.appendChild(n);
+  }
+};
+
+function layoutB(wf, path, opts) {
+  ensureDefs();
+  var m = wf.manifest, order = spine(m), code = wf.code || {}, pick = opts.pick, sel = opts.sel;
+  var x0 = 150, W = 1000, y = 24, gap = 34, Wc = VB.W;
+  var mix = !!opts.mix;
+  var svg = S('svg', { class: 'viz vb' + (mix ? ' vc' : ''), width: W, viewBox: '0 0 ' + W + ' 100' });
+  var g = S('g'); svg.appendChild(g);
+  var startB = VB.card(g, x0, y, { kind: 'start', icon: 'start', name: m.name, kindLabel: 'START', sub: m.snapshot ? 'the question names the workflow to learn from' : 'a person asks the question', h: 76,
+    chips: m.snapshot ? [{ text: 'reads a snapshot', cls: 'c-q', icon: 'read' }] : [] });
+  var prev = startB, prevId = null, box = {}, taps = [];
+  y = startB.bottom + gap;
+  order.forEach(function (id) {
+    var s = m.steps[id], c = code[id] || {}, p = path && path.steps[id];
+    var stc = path ? (p ? p.state : 'notyet') : null;
+    var took = path && prevId && path.took.indexOf(prevId + '>' + id) >= 0;
+    var chips = [];
+    var b;
+    if (s.kind === 'agent') {
+      Object.keys(s.on).forEach(function (k) { chips.push({ text: k + ' \u2192 ' + s.on[k], cls: 'c-ok', icon: k === 'done' ? 'done' : null }); });
+      var un = OUTCOMES.filter(function (o) { return !s.on[o]; });
+      if (un.length) chips.push(VB.outChip(un));
+      Object.keys(s.secrets || {}).forEach(function (k) { chips.push({ text: k, cls: 'c-secret', icon: 'secret' }); });
+      if (s.max_visits && !mix) { var pv = p && p.visits; chips.push(VB.counter(pv ? pv + '/' + s.max_visits : 'max ' + s.max_visits, id + ' is entered at most ' + s.max_visits + ' times. Past that its outcome is limit.')); }
+      if (c.tools && c.tools.length) chips.push({ text: toolsText(c.tools), cls: 'c-tool', icon: 'tool' });
+      b = VB.card(g, x0, y, { kind: 'agent', icon: 'agent', name: id, kindLabel: 'AGENT STEP', sub: s.module + (c.model ? '  \u00b7  ' + c.model : ''), subMono: true, chips: chips, st: stc, sel: sel === id, pick: function () { pick(id); } });
+      if (p && p.launches) launchDots(b.n, b.right - 16 - 14 * p.launches.length - 14 * (p.launches.length - 1), b.top + 47, p.launches);
+      Object.keys(m.slots || {}).forEach(function (sl) { taps.push({ from: b.right, y: b.cy, write: m.slots[sl].write && /memory/.test((c.writes || []).join(' ')) }); });
+    } else if (mix) {
+      b = VA.gate(g, x0 + Wc / 2, y, id, s, stc, pick, sel === id);
+    } else {
+      s.answers.forEach(function (a) {
+        var j = order.indexOf(s.on[a]), back = j >= 0 && j < order.indexOf(id);
+        chips.push({ text: a + (back ? ' \u21a9 ' : ' \u2192 ') + (s.on[a] || 'abandon'), cls: back ? 'c-loop' : s.on[a] ? 'c-ok' : 'c-crit', icon: back ? 'loop' : null });
+      });
+      if (s.on.limit) chips.push({ text: 'limit \u2192 ' + s.on.limit, cls: 'c-crit', icon: 'limit' });
+      b = VB.card(g, x0, y, { kind: 'gate', icon: 'gate', name: id, kindLabel: 'GATE', sub: 'a person answers', chips: chips, st: stc, sel: sel === id, pick: function () { pick(id); } });
+      VB.methods(b.n, b.right - 12, b.top + 40, s.methods || []);
+    }
+    edge(g, 'M' + (x0 + Wc / 2) + ' ' + (prev.bottom + 3) + 'V' + (b.top - 4), path ? (took ? 'took' : prevId ? 'notyet' : 'fwd') : 'fwd');
+    if (mix && prevId && m.steps[prevId].kind === 'gate') { var la = Object.keys(m.steps[prevId].on).filter(function (k) { return m.steps[prevId].on[k] === id; })[0]; chip(g, x0 + Wc / 2 + 10, (prev.bottom + b.top) / 2 - 10, la, 'c-ok'); }
+    box[id] = b; prev = b; prevId = id;
+    y = b.bottom + gap;
+  });
+  order.forEach(function (id, i) {
+    var s = m.steps[id]; if (s.kind !== 'gate') return;
+    Object.keys(s.on).forEach(function (a) {
+      var j = order.indexOf(s.on[a]); if (j < 0 || j >= i) return;
+      var t = m.steps[s.on[a]], pv = path && path.steps[s.on[a]];
+      if (mix) VA.loop(g, { x: box[id].left, y: box[id].cy }, { x: box[s.on[a]].left, y: box[s.on[a]].cy }, a, t.max_visits ? (pv && pv.visits ? pv.visits + '/' + t.max_visits : 'max ' + t.max_visits) : '', s.on[a] + ' is entered at most ' + t.max_visits + ' times. Past that its outcome is limit.');
+      else VB.bracket(g, x0 - 56, box[id].cy, box[s.on[a]].cy, x0, a, t.max_visits ? (pv && pv.visits ? pv.visits + '/' + t.max_visits : 'max ' + t.max_visits) : '', 'on ' + a + ', back to ' + s.on[a]);
+    });
+  });
+  var last = order[order.length - 1], tookEnd = path && path.took.indexOf(last + '>deliver') >= 0;
+  var fbk = m.feedback && m.feedback.artifacts ? Object.keys(m.feedback.artifacts) : [];
+  var d = VB.card(g, x0, y, { kind: 'deliver', icon: 'deliver', name: 'deliver', kindLabel: 'END', sub: 'the run is delivered', h: 76, chips: fbk.length ? [{ text: 'feedback on ' + fbk.join(', '), cls: 'c-fb', icon: 'annotate' }] : [], pick: fbk.length ? function () { pick('feedback'); } : null, sel: sel === 'feedback' });
+  edge(g, 'M' + (x0 + Wc / 2) + ' ' + (prev.bottom + 3) + 'V' + (d.top - 4), path ? (tookEnd ? 'took' : 'notyet') : 'fwd');
+  if (mix && m.steps[last].kind === 'gate') { var ld = Object.keys(m.steps[last].on).filter(function (k) { return m.steps[last].on[k] === 'deliver'; })[0]; chip(g, x0 + Wc / 2 + 10, (prev.bottom + d.top) / 2 - 10, ld, 'c-ok'); }
+  var a = VB.card(g, x0 + Wc + 24, y, { kind: 'abandon', icon: 'abandon', name: 'abandon', kindLabel: 'END', sub: 'where the red chips go', h: 76, w: 230 });
+  var slots = Object.keys(m.slots || {});
+  slots.forEach(function (s, i) {
+    var rx = x0 + Wc + 50 + i * 190;
+    var n = S('g', { class: 'pickable' + (sel === 'slot:' + s ? ' sel' : ''), onclick: function () { pick('slot:' + s); } });
+    VB.rail(n, rx, 24, Math.max.apply(null, taps.map(function (t) { return t.y; })) + 10, s, m.slots[s].write, taps);
+    g.appendChild(n);
+  });
+  var H = a.bottom + 26;
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H);
+  return svg;
+}
+function layoutC(wf, path, opts) { return layoutB(wf, path, Object.assign({}, opts, { mix: true })); }
+var VARIANTS = { A: { name: 'Shapes', layout: layoutA }, B: { name: 'Cards', layout: layoutB }, C: { name: 'Mix', layout: layoutC } };
+
+// ---- the floating switcher of the prototype: left and right arrows, the variant in the middle ----
+function switcher(current, onChange) {
+  var keys = Object.keys(VARIANTS);
+  function go(d) {
+    var i = (keys.indexOf(current) + d + keys.length) % keys.length;
+    current = keys[i];
+    var u = new URL(location.href); u.searchParams.set('variant', current); history.replaceState(null, '', u);
+    $('swl').textContent = current + ' (' + VARIANTS[current].name + ')';
+    onChange(current);
+  }
+  var bar = h('div', { class: 'switcher', role: 'group', 'aria-label': 'Prototype variants' },
+    h('button', { type: 'button', 'aria-label': 'Previous variant', onclick: function () { go(-1); } }, '\u2190'),
+    h('span', { id: 'swl' }, current + ' (' + VARIANTS[current].name + ')'),
+    h('button', { type: 'button', 'aria-label': 'Next variant', onclick: function () { go(1); } }, '\u2192'));
+  document.body.appendChild(bar);
+  document.addEventListener('keydown', function (e) {
+    if (e.target.closest('input, textarea, select, [contenteditable]')) return;
+    if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1);
+  });
+}
+function variantParam() { var v = (param('variant') || 'A').toString().toUpperCase(); return VARIANTS[v] ? v : 'A'; }
+</script>
+<style>
+main { max-width: 1320px; margin: 0 auto; padding: 22px 28px 90px; }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; margin-bottom: 6px; }
+.head h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.01em; }
+.head p { margin: 0; color: var(--ink-2); }
+.head .acts { margin-left: auto; display: flex; gap: 8px; }
+.lead { max-width: 80ch; color: var(--ink-2); margin: 0 0 14px; }
+h2.grp { margin: 26px 0 10px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.tilev { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+.tilev .art { height: 150px; display: grid; place-items: center; background-color: var(--ground); background-image: radial-gradient(color-mix(in srgb, var(--ink) 12%, transparent) 1px, transparent 1px); background-size: 14px 14px; border-bottom: 1px solid var(--line); }
+.tilev .art svg { width: 100%; height: 150px; }
+.tilev .txt { padding: 10px 14px 12px; }
+.tilev b { font-weight: 600; }
+.tilev code { font-size: 12.5px; }
+.tilev p { margin: 3px 0 0; font-size: 13.5px; color: var(--ink-2); }
+</style>
+<main>
+  <div class="head">
+    <h1>Visuals of a workflow drawing</h1>
+    <p id="vname"></p>
+    <div class="acts"><a class="btn small" id="back" href="index.html">The drawing</a></div>
+  </div>
+  <p class="lead">Every element that Loom supports today, once, with its name and its meaning. Three visual languages: <b>A</b> gives each kind its own shape, <b>B</b> uses one card for everything, with an icon and a colour band, and <b>C</b>, the Mix, takes the cards of B with the diamond and the return arc of A. <a href="compare.html">See the three side by side</a>. Switch with the bar at the bottom, or the arrow keys.</p>
+  <p class="dn"><b>From the specs.</b> Steps, ends, outcomes, answers, loops and limits follow <code>openspec/specs/workflow-manifests/spec.md</code>; methods follow <code>gate-methods</code>; memory follows <code>workflow-slots</code> (the workflow file still calls it <code>slots</code> until a rename change). A retry belongs to a run, not to a workflow, so it shows only on a run's path.</p>
+  <div id="cat"></div>
+</main>
+<script>
+initChrome();
+ensureDefs();
+var variant = variantParam();
+function svgTile(draw) { var s = S('svg', { class: 'viz ' + (variant === 'A' ? 'va' : variant === 'C' ? 'vb vc' : 'vb'), viewBox: '0 0 320 150', width: 320, height: 150 }); var g = S('g'); s.appendChild(g); draw(g); return s; }
+function miniRect(g, x, y, w, hh, cls, label) { g.appendChild(S('g', { class: 'n ' + cls }, S('rect', { x: x, y: y, width: w, height: hh, rx: variant === 'A' ? 12 : 8, class: 'body' }), variant !== 'A' ? S('rect', { x: x, y: y, width: 6, height: hh, rx: 3, class: 'band' }) : null, T(x + 16, y + hh / 2 + 5, label, 'nmS'))); }
+function miniDiamond(g, cx, cy, label) { g.appendChild(S('g', { class: 'n n-gate' }, S('path', { d: 'M' + cx + ' ' + (cy - 26) + 'l52 26-52 26-52-26z', class: 'body' }), T(cx, cy + 5, label, 'nmS', 'middle'))); }
+var A = variant === 'A', GA = variant !== 'B';
+function AG() { return A ? 'n-agent' : 'bc bc-agent'; }
+var STEP = { module: './modules/research', on: { done: 'write' }, secrets: { search_key: 'BRAVE_API_KEY' } };
+var GROUPS = [
+  ['Steps and ends', [
+    ['Start', 'The entry of the workflow. A run begins here with its question.', function (g) { if (A) VA.start(g, 70, 60, 'deep-research'); else VB.card(g, 18, 37, { kind: 'start', icon: 'start', name: 'deep-research', kindLabel: 'START', sub: 'a person asks the question', h: 76, w: 284 }); }],
+    ['Agent step', 'A Dagger module that runs a model. kind: agent.', function (g) { if (A) VA.agent(g, 160, 27, 'research', { module: './modules/research', on: {} }, { model: 'claude-opus-5-5', tools: ['search', 'fetch'] }); else VB.card(g, 10, 23, { kind: 'agent', icon: 'agent', name: 'research', kindLabel: 'AGENT STEP', sub: './modules/research', subMono: true, w: 300 }); }],
+    ['Gate', 'A person answers, with one of the closed answers. kind: gate.', function (g) { if (GA) VA.gate(g, 130, 13, 'plan', { answers: ['approve', 'revise'], methods: [] }); else VB.card(g, 10, 23, { kind: 'gate', icon: 'gate', name: 'plan', kindLabel: 'GATE', sub: 'a person answers', w: 300 }); }],
+    ['Deliver', 'The run ends well: it is delivered.', function (g) { if (A) VA.end(g, 160, 58, 'deliver'); else VB.card(g, 30, 37, { kind: 'deliver', icon: 'deliver', name: 'deliver', kindLabel: 'END', sub: 'the run is delivered', h: 76, w: 260 }); }],
+    ['Abandon', 'The run ends with no way on. Every exit that no edge maps goes here.', function (g) { if (A) { VA.end(g, 110, 58, 'abandon'); VA.abandonMark(g, 240, 75); g.appendChild(T(256, 79, 'its mark', 'sub')); } else VB.card(g, 30, 37, { kind: 'abandon', icon: 'abandon', name: 'abandon', kindLabel: 'END', sub: 'the run ends with no way on', h: 76, w: 260 }); }]
+  ]],
+  ['Outcomes of an agent step', OUTCOMES.map(function (o) {
+    return ['Outcome ' + o, OUT[o].means, function (g) {
+      if (A) { og(g, 160, 66, o, 22); g.appendChild(T(160, 115, o, 'mono', 'middle')); }
+      else chip(g, 120, 65, o, o === 'done' ? 'c-ok' : 'c-crit', OUT[o].icon || null);
+    }];
+  }).concat([
+    ['An edge that goes on', 'An outcome mapped in "on" leads to the next step.', function (g) { if (A) { edge(g, 'M160 20V128', 'fwd'); chip(g, 170, 64, 'done', 'c-ok', 'done'); } else chip(g, 100, 65, 'done \u2192 write', 'c-ok', 'done'); }],
+    ['Outcomes with no edge', 'Each outcome that "on" does not map ends the run as abandoned.', function (g) { if (A) { miniRect(g, 6, 50, 60, 50, 'n-agent', ''); VA.exits(g, 66, 75, ['ask', 'escalate', 'limit', 'invalid']); } else VB.outChip(['ask', 'escalate', 'limit', 'invalid']).draw(g, 90, 65); }]
+  ])],
+  ['Gates', [
+    ['A closed answer', 'An answer the gate declares, with the step it leads to.', function (g) { if (GA) { edge(g, 'M160 20V128', 'fwd'); chip(g, 170, 64, 'approve', 'c-ok'); } else chip(g, 90, 65, 'approve \u2192 research', 'c-ok'); }],
+    ['An answer that goes back', 'An answer that leads to an earlier step: the start of a loop.', function (g) { if (GA) { miniRect(g, 150, 14, 120, 36, AG(), 'scope'); miniDiamond(g, 210, 112, 'plan'); VA.loop(g, { x: 158, y: 112 }, { x: 150, y: 32 }, 'revise', '', ''); } else chip(g, 100, 65, 'revise \u21a9 scope', 'c-loop', 'loop'); }],
+    ['The limit edge of a gate', 'Optional: where a gate goes when it is entered past its max_visits.', function (g) { if (GA) { miniDiamond(g, 90, 75, 'plan'); edge(g, 'M142 75H214', 'limit'); og(g, 178, 75, 'limit', 10); VA.abandonMark(g, 230, 75); } else chip(g, 100, 65, 'limit \u2192 abandon', 'c-crit', 'limit'); }],
+    ['Method: command', 'A person answers in a terminal, with loom answer.', function (g) { if (GA) { VA.method(g, 160, 70, 'command'); g.appendChild(T(160, 112, 'loom answer', 'mono', 'middle')); } else VB.methods(g, 175, 58, [{ kind: 'command' }]); }],
+    ['Method: annotate', 'A person answers on a Plannotator page, with comments on the artifact.', function (g) { if (GA) { VA.method(g, 160, 70, 'annotate'); g.appendChild(T(160, 112, 'plan.md', 'mono', 'middle')); } else VB.methods(g, 175, 58, [{ kind: 'annotate' }]); }]
+  ]],
+  ['Loops and limits', [
+    ['A loop, as written', 'A cycle needs a step with max_visits: here scope is entered at most 3 times.', function (g) { if (GA) { miniRect(g, 150, 14, 120, 36, AG(), 'scope'); miniDiamond(g, 210, 112, 'plan'); VA.loop(g, { x: 158, y: 112 }, { x: 150, y: 32 }, 'revise', 'max 3', ''); } else { miniRect(g, 120, 14, 180, 40, 'bc bc-agent', 'scope'); miniRect(g, 120, 96, 180, 40, 'bc bc-gate', 'plan'); VB.bracket(g, 60, 116, 34, 120, 'revise', 'max 3', ''); } }],
+    ['A loop on a run\u2019s path', 'The counter says how many visits the run used: 2 of 3.', function (g) { if (GA) { miniRect(g, 150, 14, 120, 36, AG() + ' st-done', 'scope'); miniDiamond(g, 210, 112, 'plan'); VA.loop(g, { x: 158, y: 112 }, { x: 150, y: 32 }, 'revise', '2/3', ''); } else { miniRect(g, 120, 14, 180, 40, 'bc bc-agent st-done', 'scope'); miniRect(g, 120, 96, 180, 40, 'bc bc-gate st-done', 'plan'); VB.bracket(g, 60, 116, 34, 120, 'revise', '2/3', ''); } }],
+    ['Past max_visits', 'Entering once more turns into the outcome limit; with no limit edge, the run is abandoned.', function (g) { if (A) { miniRect(g, 20, 55, 90, 40, 'n-agent', 'scope'); edge(g, 'M110 75H196', 'limit'); og(g, 152, 75, 'limit', 12); VA.abandonMark(g, 212, 75); VA.counter(g, 65, 120, '3/3'); } else { VB.counter('3/3').draw(g, 70, 65); VB.outChip(['limit']).draw(g, 160, 65); } }]
+  ]],
+  ['Memory and secrets', [
+    ['Memory, read', 'A shared file that lives across runs, such as the lessons of earlier runs. Bound at start; each agent step reads it.', function (g) { if (A) { VA.slot(g, 40, 58, 'recall', false); VA.slotBadge(g, 220, 62, 'recall', false); g.appendChild(T(234, 104, 'on a step', 'sub', 'middle')); } else { miniRect(g, 20, 95, 150, 40, 'bc bc-agent', 'scope'); VB.rail(g, 120, 6, 125, 'recall', false, [{ from: 170, y: 115 }]); } }],
+    ['Memory, write', 'A step of the run writes the next version of the shared file.', function (g) { if (A) { VA.slot(g, 40, 58, 'recall', true); VA.slotBadge(g, 220, 62, 'recall', true); g.appendChild(T(234, 104, 'on a step', 'sub', 'middle')); } else { miniRect(g, 20, 95, 150, 40, 'bc bc-agent', 'distill'); VB.rail(g, 120, 6, 125, 'recall', true, [{ from: 170, y: 115, write: true }]); } }],
+    ['Secret', 'A key that the kernel hands to an agent step, by name: here BRAVE_API_KEY.', function (g) { chip(g, 105, 65, 'search_key', 'c-secret', 'secret'); }],
+    ['Tools', 'The tools that the model of a step may call. The module code names them, not the manifest.', function (g) { chip(g, 105, 65, 'search, fetch', 'c-tool', 'tool'); }]
+  ]],
+  ['On a run\u2019s path', [
+    ['Retry', 'A launch failed and the kernel launched the step again: launch 1 failed, launch 2 done.', function (g) { launchDots(g, 125, 75, ['failed', 'done']); }],
+    ['Ran', 'The step ran and ended.', function (g) { if (A) VA.agent(g, 160, 27, 'scope', { module: './modules/scope', on: {} }, { model: 'claude-opus-5-5' }, 'done'); else VB.card(g, 10, 23, { kind: 'agent', icon: 'agent', name: 'scope', kindLabel: 'AGENT STEP', sub: './modules/scope', subMono: true, w: 300, st: 'done' }); }],
+    ['Running now', 'A launch of the step is open.', function (g) { if (A) VA.agent(g, 160, 27, 'write', { module: './modules/write', on: {} }, { model: 'claude-opus-5-5' }, 'running'); else VB.card(g, 10, 23, { kind: 'agent', icon: 'agent', name: 'write', kindLabel: 'AGENT STEP', sub: './modules/write', subMono: true, w: 300, st: 'running' }); }],
+    ['Waits for a person', 'A gate that waits for its answer.', function (g) { if (GA) VA.gate(g, 130, 13, 'plan', { answers: ['approve', 'revise'], methods: [] }, 'waiting'); else VB.card(g, 10, 23, { kind: 'gate', icon: 'gate', name: 'plan', kindLabel: 'GATE', sub: 'a person answers', w: 300, st: 'waiting' }); }],
+    ['Not yet', 'A step the run has not reached.', function (g) { if (A) VA.agent(g, 160, 27, 'write', { module: './modules/write', on: {} }, { model: 'claude-opus-5-5' }, 'notyet'); else VB.card(g, 10, 23, { kind: 'agent', icon: 'agent', name: 'write', kindLabel: 'AGENT STEP', sub: './modules/write', subMono: true, w: 300, st: 'notyet' }); }]
+  ]]
+];
+function render() {
+  A = variant === 'A'; GA = variant !== 'B';
+  $('vname').textContent = 'Variant ' + variant + ': ' + (A ? 'a shape for each kind' : variant === 'C' ? 'the cards of B, with the diamond and the return arc of A' : 'uniform cards with icons and colour bands');
+  $('back').href = 'index.html?variant=' + variant;
+  var box = $('cat'); box.textContent = '';
+  GROUPS.forEach(function (gr) {
+    box.appendChild(h('h2', { class: 'grp' }, gr[0]));
+    box.appendChild(h('div', { class: 'tiles' }, gr[1].map(function (t) {
+      return h('div', { class: 'tilev' }, h('div', { class: 'art' }, svgTile(t[2])), h('div', { class: 'txt' }, h('b', {}, t[0]), h('p', {}, t[1])));
+    })));
+  });
+}
+render();
+switcher(variant, function (v) { variant = v; render(); });
+</script>
+
+</body>
+</html>
