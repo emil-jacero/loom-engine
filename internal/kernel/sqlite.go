@@ -536,7 +536,7 @@ func (s *SQLite) Finish(r Run, rec Record, state string, status Status, visits m
 }
 
 // addRevisions adds one revision for each artifact of a step, in the
-// transaction of the step's end record: of the run's own artifact
+// transaction of the step's end record, with the facts that the step set: of the run's own artifact
 // <run>/<name>, or, for an artifact that names a memory in its field memory,
 // of the project artifact that the run bound to that memory (assumption A16
 // of add-project-artifacts). It returns the refs with their revision
@@ -563,6 +563,12 @@ func addRevisions(tx *sql.Tx, now string, r Run, arts []ArtifactRef) ([]Artifact
 			name, a.Revision, a.Digest, a.MediaType, MakerRun, r.ID, r.State, a.Why, now)
 		if err != nil {
 			return nil, err
+		}
+		for _, fname := range slices.Sorted(maps.Keys(a.Facts)) {
+			if _, err := tx.Exec(`INSERT INTO facts (artifact, number, name, value) VALUES (?, ?, ?, ?)`,
+				name, a.Revision, fname, a.Facts[fname]); err != nil {
+				return nil, err
+			}
 		}
 		refs = append(refs, a)
 	}

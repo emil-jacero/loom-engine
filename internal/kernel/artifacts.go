@@ -27,6 +27,9 @@ type ArtifactRef struct {
 	Revision  int    `json:"revision,omitempty"`
 	Why       string `json:"why,omitempty"`
 	Memory    string `json:"memory,omitempty"`
+	// Facts holds the facts that the step set on the artifact. The key is
+	// left out when the step set none.
+	Facts map[string]string `json:"facts,omitempty"`
 }
 
 // Put stores content under its digest and returns the digest. Storing the
@@ -78,7 +81,7 @@ func (a Artifacts) PutAll(arts []Artifact) ([]ArtifactRef, error) {
 		if err != nil {
 			return nil, err
 		}
-		refs = append(refs, ArtifactRef{Name: art.Name, MediaType: art.MediaType, Digest: digest, Why: art.Why, Memory: art.Memory})
+		refs = append(refs, ArtifactRef{Name: art.Name, MediaType: art.MediaType, Digest: digest, Why: art.Why, Memory: art.Memory, Facts: art.Facts})
 	}
 	return refs, nil
 }

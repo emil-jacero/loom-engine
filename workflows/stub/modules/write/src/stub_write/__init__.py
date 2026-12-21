@@ -54,6 +54,7 @@ class StubWrite:
                     "media_type": "text/markdown",
                     "content": report,
                     "why": "The stub workflow writes a canned report.",
+                    "facts": {"workflow": "stub"},
                 }
             ],
         )

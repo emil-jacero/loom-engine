@@ -22,9 +22,9 @@
 
 ## 5. A step sets facts
 
-- [ ] 5.1 Write the tests: unit tests of the envelope parser for an artifact with facts, with none, with a fact name of the kernel and with a value that is no text; loop tests with the fake runner for the facts in the store and in the end record; and an integration test on `workflows/stub` for the fact of the report, covering the scenarios of S5.
-- [ ] 5.2 Add the field `facts` to the artifact of the envelope and to `ArtifactRef`, check it in `ParseEnvelope`, and write the facts in `Finish` with the revisions of the step. Check that `go test ./...` passes.
-- [ ] 5.3 Set the fact `workflow` on `report.md` in the step `write` of `workflows/stub`, and run `dagger generate -y` for that module. Check that `sh scripts/test.sh` passes.
+- [x] 5.1 Write the tests: unit tests of the envelope parser for an artifact with facts, with none, with a fact name of the kernel and with a value that is no text; loop tests with the fake runner for the facts in the store and in the end record; and an integration test on `workflows/stub` for the fact of the report, covering the scenarios of S5.
+- [x] 5.2 Add the field `facts` to the artifact of the envelope and to `ArtifactRef`, check it in `ParseEnvelope`, and write the facts in `Finish` with the revisions of the step. Check that `go test ./...` passes.
+- [x] 5.3 Set the fact `workflow` on `report.md` in the step `write` of `workflows/stub`, and run `dagger generate -y` for that module. Check that `sh scripts/test.sh` passes.
 
 ## 6. The artifacts of a run
 

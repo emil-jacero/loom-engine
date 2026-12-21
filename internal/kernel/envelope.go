@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 )
 
@@ -30,7 +32,7 @@ type Artifact struct {
 	Content   string            `json:"content"`
 	Why       string            `json:"why"`
 	Memory    string            `json:"memory,omitempty"`
-	Facts     map[string]string `json:"-"` // stub of slice S5: not read yet
+	Facts     map[string]string `json:"-"` // read from the key facts by ParseEnvelope
 }
 
 // ParseEnvelope checks what a launch printed. An error means the launch
@@ -62,7 +64,56 @@ func ParseEnvelope(data []byte) (Envelope, error) {
 			return Envelope{}, fmt.Errorf("envelope: artifact %q has no why", a.Name)
 		}
 	}
+	if err := readFacts(data, e.Artifacts); err != nil {
+		return Envelope{}, err
+	}
 	return e, nil
+}
+
+// readFacts reads the key facts of each artifact into its field Facts and
+// checks the facts. It reads the raw values, so that a value that is no
+// string is refused with a reason that names the artifact and the fact, and
+// not with the decoder's own error. The key matches as the decoder matches
+// it, without regard to case. It is called on data that decoded as an
+// Envelope, and arts is the artifacts of that decoding.
+func readFacts(data []byte, arts []Artifact) error {
+	var raw struct {
+		Artifacts []map[string]json.RawMessage `json:"artifacts"`
+	}
+	if json.Unmarshal(data, &raw) != nil {
+		return nil
+	}
+	for i, fields := range raw.Artifacts {
+		if i >= len(arts) {
+			break
+		}
+		for key, text := range fields {
+			if !strings.EqualFold(key, "facts") {
+				continue
+			}
+			var obj map[string]json.RawMessage
+			if err := json.Unmarshal(text, &obj); err != nil {
+				return fmt.Errorf("envelope: artifact %q: facts must be an object that maps a name to a text", arts[i].Name)
+			}
+			if len(obj) == 0 {
+				break
+			}
+			facts := make(map[string]string, len(obj))
+			for _, name := range slices.Sorted(maps.Keys(obj)) {
+				var value string
+				if err := json.Unmarshal(obj[name], &value); err != nil || bytes.Equal(bytes.TrimSpace(obj[name]), []byte("null")) {
+					return fmt.Errorf("envelope: artifact %q: fact %q: the value must be text", arts[i].Name, name)
+				}
+				facts[name] = value
+			}
+			if err := CheckFacts(facts); err != nil {
+				return fmt.Errorf("envelope: artifact %q: %w", arts[i].Name, err)
+			}
+			arts[i].Facts = facts
+			break
+		}
+	}
+	return nil
 }
 
 // oldSlotField returns the name of the first artifact that holds the field
