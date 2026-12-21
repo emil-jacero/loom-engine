@@ -1,12 +1,14 @@
 // The page of loom view. It only draws: the server folds the journal into
-// the view document, and the page shows it. Every text from the store goes
-// in as text, never as markup. The raw request and reply of a call load
+// the view document, and the page shows it. Every text from the store or
+// from a workflow manifest goes in as text, never as markup. The raw request and reply of a call load
 // from api/bodies/{digest} only when a person asks for them. The run list
 // reads api/runs again every two seconds; the run screen of a run that has
 // not ended follows api/runs/{id}/stream until the event end. The replay
 // asks api/runs/{id}?at=<seq> for the document after each entry, in the
 // order of the journal; the page only times the steps. The sizes of the
 // panels, the hidden panels and the view of the lanes live in memory only.
+// The workflow list reads api/workflows, and the workflow drawing draws the
+// shapes and lines that api/workflows/{name}/drawing has placed.
 
 const $ = (id) => document.getElementById(id);
 
@@ -861,14 +863,26 @@ function unfollow() {
 }
 
 async function route() {
-  const id = selected();
+  const sc = screen();
+  const id = sc.name === "run" ? sc.id : "";
   $("error").hidden = true;
-  $("list").hidden = id !== "";
-  $("run").hidden = id === "";
+  $("list").hidden = sc.name !== "runs";
+  $("run").hidden = sc.name !== "run";
+  $("wflist").hidden = sc.name !== "workflows";
+  $("wfview").hidden = sc.name !== "workflow";
+  markNav(sc.name);
   unfollow();
   pause();
   replay.at = null;
   replay.ask++;
+  if (sc.name === "workflows" || sc.name === "workflow") {
+    stopList();
+    view.doc = null;
+    view.whole = null;
+    if (sc.name === "workflows") await drawWorkflows();
+    else await openDrawing(sc.id);
+    return;
+  }
   if (!id) {
     view.doc = null;
     view.whole = null;
@@ -882,6 +896,412 @@ async function route() {
   view.whole = doc;
   show(doc);
   if (!ended(doc.run.status)) follow(id);
+}
+
+// --- The workflows ---
+
+// The workflow list reads api/workflows; the drawing of one workflow reads
+// api/workflows/{name}/drawing, where the server has placed every shape and
+// routed every line. The page draws them in the shapes of style A, the
+// owner's pick: a card for an agent step, a diamond for a gate, a pill for
+// each end, a line back with its limit for a loop, and a red cluster of
+// marks for the ways of a step to abandon.
+
+// screen gives the screen of the address: the run list at #, a run at
+// #run=<id>, the workflow list at #workflows, and the drawing of a
+// workflow at #workflow=<name>.
+function screen() {
+  const h = location.hash;
+  if (h === "#workflows") return { name: "workflows", id: "" };
+  const wf = h.match(/^#workflow=(.+)$/);
+  if (wf) return { name: "workflow", id: decodeURIComponent(wf[1]) };
+  const id = selected();
+  return id ? { name: "run", id } : { name: "runs", id: "" };
+}
+
+function markNav(name) {
+  const onWorkflows = name === "workflows" || name === "workflow";
+  for (const [id, on] of [["nav-runs", !onWorkflows], ["nav-workflows", onWorkflows]]) {
+    if (on) $(id).setAttribute("aria-current", "page");
+    else $(id).removeAttribute("aria-current");
+  }
+}
+
+async function drawWorkflows() {
+  const rows = await getJSON("api/workflows");
+  if (screen().name !== "workflows") return;
+  $("workflows").replaceChildren(
+    ...rows.map((r) => {
+      const tr = el("tr");
+      const name = el("td", "wfname");
+      const loads = el("td");
+      if (r.error) {
+        name.textContent = r.name;
+        loads.append(el("span", "loads bad", "does not load"), el("span", "wferr", r.error));
+      } else {
+        const a = el("a", "", r.name);
+        a.href = "#workflow=" + encodeURIComponent(r.name);
+        name.append(a);
+        loads.append(el("span", "loads", "loads"));
+        tr.style.cursor = "pointer";
+        tr.addEventListener("click", (ev) => {
+          if (!ev.target.closest("a")) location.hash = a.getAttribute("href");
+        });
+      }
+      tr.append(name, loads);
+      return tr;
+    }),
+  );
+  $("wf-empty").hidden = rows.length > 0;
+  $("wftable").hidden = rows.length === 0;
+}
+
+// wf is what the drawing screen shows: the name, the drawing, and the shape
+// that a person picked.
+const wf = { name: "", drawing: null, picked: "" };
+
+const svgNS = "http://www.w3.org/2000/svg";
+
+// S makes an SVG element with attributes; the key text sets its text, as
+// text, never as markup.
+function S(tag, attrs, ...kids) {
+  const e = document.createElementNS(svgNS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "text") e.textContent = String(v);
+    else e.setAttribute(k, String(v));
+  }
+  for (const k of kids) if (k) e.append(k);
+  return e;
+}
+
+const icons = {
+  start: "M8 5l11 7-11 7z",
+  done: "M5 12.5l4.5 4.5L19 7",
+  abandon: "M7 7l10 10M17 7L7 17",
+  escalate: "M12 19V6M6.5 11.5L12 6l5.5 5.5",
+  limit: "M4 12a8 8 0 1 0 2.3-5.6M4 3.5v3.5h3.5M9.5 14.5l5-5",
+  loop: "M4 12a8 8 0 1 0 2.3-5.6M4 3.5v3.5h3.5",
+  memory: "M5 6c0-1.7 3.1-3 7-3s7 1.3 7 3-3.1 3-7 3-7-1.3-7-3zM5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3",
+  write: "M4 20l4.5-1L19 8.5 15.5 5 5 15.5z",
+  secret: "M14.5 4a5.5 5.5 0 1 1-4.7 8.4L4 18.2V21h3v-2h2v-2h2l1.4-1.4A5.5 5.5 0 0 1 14.5 4z",
+  tool: "M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z",
+};
+
+// The marks of the outcomes of an agent step, and what each means.
+const outcomeMarks = {
+  done: { icon: "done", means: "the step did its work" },
+  ask: { text: "?", means: "the step needs a question answered by a person" },
+  escalate: { icon: "escalate", means: "the step hands the case up" },
+  limit: { icon: "limit", means: "the step was entered past its limit of visits, or ran out of budget" },
+  invalid: { text: "!", means: "the step returned no valid envelope" },
+};
+
+function icon(name, x, y, size, cls) {
+  return S("svg", { x, y, width: size, height: size, viewBox: "0 0 24 24", class: "ic " + (cls || "") }, S("path", { d: icons[name] }));
+}
+
+// textW guesses the width of a text, as the server's layout guesses it.
+function textW(s, size) {
+  return [...String(s)].length * size * 0.58;
+}
+
+function chipW(text, withIcon) {
+  return textW(text, 11.5) + 18 + (withIcon ? 16 : 0);
+}
+
+// chip draws a small rounded label at x, y, with an icon in front if
+// given, and returns its width.
+function chip(g, x, y, text, cls, iconName, tip) {
+  const w = chipW(text, !!iconName);
+  const c = S("g", { class: "chip " + (cls || "") });
+  if (tip) c.append(S("title", { text: tip }));
+  c.append(S("rect", { x, y, width: w, height: 20, rx: 10 }));
+  if (iconName) c.append(icon(iconName, x + 6, y + 3, 14));
+  c.append(S("text", { x: x + 9 + (iconName ? 16 : 0), y: y + 14, text }));
+  g.append(c);
+  return w;
+}
+
+// mark draws the mark of an outcome: a small circle with its sign.
+function outcomeMark(g, cx, cy, outcome) {
+  const m = outcomeMarks[outcome];
+  const r = 8.5;
+  const n = S("g", { class: "og" }, S("title", { text: `${outcome}: ${m ? m.means : ""}` }), S("circle", { cx, cy, r }));
+  if (m && m.icon) n.append(icon(m.icon, cx - r * 0.72, cy - r * 0.72, r * 1.44));
+  else n.append(S("text", { x: cx, y: cy + r * 0.45, "text-anchor": "middle", style: `font-size:${r * 1.3}px`, text: m ? m.text : "?" }));
+  g.append(n);
+}
+
+// path gives an SVG path through points, with round corners.
+function path(points, r = 10) {
+  let d = `M${points[0].x} ${points[0].y}`;
+  for (let i = 1; i < points.length; i++) {
+    const p = points[i];
+    const next = points[i + 1];
+    if (!next) {
+      d += `L${p.x} ${p.y}`;
+      break;
+    }
+    const prev = points[i - 1];
+    const a = Math.min(r, Math.hypot(p.x - prev.x, p.y - prev.y) / 2);
+    const b = Math.min(r, Math.hypot(next.x - p.x, next.y - p.y) / 2);
+    const ux = Math.sign(p.x - prev.x), uy = Math.sign(p.y - prev.y);
+    const vx = Math.sign(next.x - p.x), vy = Math.sign(next.y - p.y);
+    d += `L${p.x - ux * a} ${p.y - uy * a}Q${p.x} ${p.y} ${p.x + vx * b} ${p.y + vy * b}`;
+  }
+  return d;
+}
+
+function line(g, points, cls, marker) {
+  g.append(S("path", { d: path(points), class: "e " + cls, "marker-end": marker ? `url(#mk-${marker})` : null }));
+}
+
+// toolsText names the tools of a step on its chip, as the server sizes it.
+function toolsText(tools) {
+  return tools.length > 3 ? `${tools.length} tools` : tools.join(", ");
+}
+
+function pickable(n, id, label) {
+  n.classList.add("pick");
+  n.setAttribute("tabindex", "0");
+  n.setAttribute("role", "button");
+  n.setAttribute("aria-label", label);
+  n.addEventListener("click", () => pickNode(id));
+  n.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      pickNode(id);
+    }
+  });
+}
+
+function drawAgent(g, n) {
+  const s = S("g", { class: "n n-agent", "data-id": n.id }, S("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: 16, class: "body" }));
+  s.append(S("text", { x: n.x + 18, y: n.y + 30, class: "nm", text: n.id }), S("text", { x: n.x + 18, y: n.y + 50, class: "sub", text: "agent step" }));
+  // The memory: a cylinder for each, and a pen on one with write.
+  (n.memory || []).forEach((m, i) => {
+    const x = n.x + n.w - 42 - i * 34;
+    const b = S("g", { class: "memb" }, S("title", { text: `${m.write ? "reads and writes" : "reads"} the memory ${m.name}` }), S("rect", { x, y: n.y + 12, width: 30, height: 24, rx: 7 }), icon("memory", x + 3, n.y + 15, 18));
+    if (m.write) b.append(icon("write", x + 17, n.y + 22, 13));
+    s.append(b);
+  });
+  // The chips: the tools, then each secret.
+  let x = n.x + 18;
+  const y = n.y + n.h - 34;
+  if (n.tools && n.tools.length) x += chip(s, x, y, toolsText(n.tools), "c-tool", "tool", "tools: " + n.tools.join(", ")) + 6;
+  for (const [arg, env] of Object.entries(n.secrets || {}).sort()) {
+    x += chip(s, x, y, arg, "c-secret", "secret", `secret: the argument ${arg} takes the environment variable ${env}`) + 6;
+  }
+  pickable(s, n.id, "agent step " + n.id);
+  g.append(s);
+}
+
+function drawGate(g, n, answers) {
+  const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
+  const d = `M${cx} ${n.y}L${n.x + n.w} ${cy}L${cx} ${n.y + n.h}L${n.x} ${cy}z`;
+  const s = S("g", { class: "n n-gate", "data-id": n.id }, S("path", { d, class: "body" }));
+  s.append(S("text", { x: cx, y: cy + 1, class: "nm", "text-anchor": "middle", text: n.id }), S("text", { x: cx, y: cy + 19, class: "sub", "text-anchor": "middle", text: answers.join(" · ") }));
+  pickable(s, n.id, "gate " + n.id);
+  g.append(s);
+}
+
+function drawEnd(g, n) {
+  const s = S("g", { class: "n n-end n-" + n.kind, "data-id": n.id }, S("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: n.h / 2, class: "body" }));
+  s.append(icon(n.kind === "deliver" ? "done" : "abandon", n.x + 16, n.y + n.h / 2 - 9, 18), S("text", { x: n.x + 42, y: n.y + n.h / 2 + 5, class: "nmS", text: n.kind }));
+  pickable(s, n.id, n.kind);
+  g.append(s);
+}
+
+// groups gives the edges grouped by from and to, in the order of the
+// drawing, each group with its labels.
+function groups(edges) {
+  const out = new Map();
+  for (const e of edges) {
+    const k = e.from + "\u0000" + e.to;
+    if (!out.has(k)) out.set(k, { ...e, labels: [] });
+    out.get(k).labels.push(e.label);
+  }
+  return [...out.values()];
+}
+
+// drawExits draws the ways of a step to abandon: a red line out to a
+// cluster of marks (an outcome mark each for an agent step, a chip with
+// the answer for a gate), then on to the line down to the abandon end.
+function drawExits(g, node, e) {
+  const [p0, p1, p2] = e.points;
+  const n = S("g", { class: "exits" }, S("title", { text: `${e.labels.join(", ")}: the run ends as abandoned` }));
+  const gx = p0.x + 26;
+  line(n, [p0, { x: gx - 2, y: p0.y }], "e-crit");
+  let w = 0;
+  const gate = node.kind === "gate";
+  for (const l of e.labels) w += gate && l !== "limit" ? chipW(l) + 4 : 22;
+  w += 8;
+  n.append(S("rect", { x: gx, y: p0.y - 13, width: w, height: 26, rx: 13, class: "xcl" }));
+  let x = gx + 4;
+  for (const l of e.labels) {
+    if (gate && l !== "limit") x += chip(n, x, p0.y - 10, l, "c-crit") + 4;
+    else {
+      outcomeMark(n, x + 11, p0.y, l);
+      x += 22;
+    }
+  }
+  line(n, [{ x: gx + w + 2, y: p0.y }, p1, p2], "e-crit", "crit");
+  g.append(n);
+}
+
+// drawLoop draws a loop: a dashed line back to its target, with the
+// answer and the limit of visits of the target on it.
+function drawLoop(g, e) {
+  const n = S("g", { class: "loop" });
+  line(n, e.points, "e-loop", "loop");
+  const lx = e.points[1].x;
+  const my = (e.points[1].y + e.points[2].y) / 2;
+  const label = e.labels.join(" · ");
+  const w = chipW(label, true);
+  chip(n, lx - w / 2, my - 32, label, "c-loop", "loop", `${label}: back to ${e.to}`);
+  if (e.max_visits) {
+    const text = `max ${e.max_visits}`;
+    const cw = textW(text, 12) + 18;
+    n.append(
+      S("g", { class: "counter" },
+        S("title", { text: `${e.to} is entered at most ${e.max_visits} times; past that its outcome is limit` }),
+        S("rect", { x: lx - cw / 2, y: my + 2, width: cw, height: 24, rx: 12 }),
+        S("text", { x: lx, y: my + 18.5, "text-anchor": "middle", text })),
+    );
+  }
+  g.append(n);
+}
+
+// drawForward draws a way on: a line down to the next shape, with its
+// labels on a chip beside the last stretch.
+function drawForward(g, from, e) {
+  const limit = from.kind === "gate" && e.labels.every((l) => l === "limit");
+  line(g, e.points, limit ? "e-limit" : "e-fwd", limit ? "crit" : "fwd");
+  const a = e.points[e.points.length - 2];
+  const b = e.points[e.points.length - 1];
+  const label = e.labels.join(" · ");
+  const done = e.labels.length === 1 && e.labels[0] === "done";
+  chip(g, b.x + 10, (a.y + b.y) / 2 - 10, label, limit ? "c-crit" : "c-ok", done ? "done" : limit ? "limit" : null);
+}
+
+function drawDrawing(d, name) {
+  const nodes = new Map(d.nodes.map((n) => [n.id, n]));
+  const g = S("g");
+  const svg = S("svg", { class: "viz", role: "img", "aria-label": `The workflow drawing of ${name}` });
+  const marker = (id, cls) => S("marker", { id: "mk-" + id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 10, markerHeight: 10, markerUnits: "userSpaceOnUse", orient: "auto-start-reverse" }, S("path", { d: "M0 0L10 5L0 10z", class: cls }));
+  svg.append(S("defs", {}, marker("fwd", "mk-fwd"), marker("loop", "mk-loop"), marker("crit", "mk-crit")), g);
+
+  // The start, with the memory of the workflow beside it.
+  const st = d.start;
+  const start = S("g", { class: "n n-start" }, S("title", { text: `a run starts at ${d.entry}` }), S("circle", { cx: st.x, cy: st.y, r: 13 }), icon("start", st.x - 6, st.y - 6, 12, "fill"));
+  start.append(S("text", { x: st.x + 24, y: st.y + 5, class: "nm", text: name }), S("text", { x: st.x + 32 + textW(name, 16), y: st.y + 5, class: "sub", text: "start" }));
+  g.append(start);
+  let right = d.width;
+  const memory = new Map();
+  for (const n of d.nodes) for (const m of n.memory || []) memory.set(m.name, memory.get(m.name) || m.write);
+  const mx = st.x + 80 + textW(name, 16) + 40;
+  [...memory].forEach(([m, write], i) => {
+    const y = st.y - 14 + i * 50;
+    line(g, [{ x: mx - 54, y: st.y }, { x: mx - 6, y: y + 14 }], "e-ip");
+    const n = S("g", { class: "mem" }, S("title", { text: write ? `memory ${m}: each step reads it, and a step writes its next revision` : `memory ${m}: bound at start, each step reads it` }), icon("memory", mx, y - 4, 36));
+    if (write) n.append(icon("write", mx + 24, y + 16, 16));
+    n.append(S("text", { x: mx + 44, y: y + 12, class: "mono", text: "memory " + m }), S("text", { x: mx + 44, y: y + 29, class: "sub", text: write ? "read and write" : "read" }));
+    g.append(n);
+    right = Math.max(right, mx + 60 + textW("memory " + m, 14) + 20);
+  });
+  const entry = nodes.get(d.entry);
+  if (entry) line(g, [{ x: st.x, y: st.y + 17 }, { x: st.x, y: entry.y - 2 }], "e-fwd", "fwd");
+
+  // The lines first, so that the shapes lie on top of them.
+  const all = groups(d.edges);
+  const answers = new Map();
+  for (const e of d.edges) {
+    const from = nodes.get(e.from);
+    if (from && from.kind === "gate" && e.label !== "limit") {
+      if (!answers.has(e.from)) answers.set(e.from, []);
+      answers.get(e.from).push(e.label);
+    }
+  }
+  const top = S("g");
+  for (const e of all) {
+    const from = nodes.get(e.from);
+    if (e.to === "abandon") drawExits(g, from, e);
+    else if (e.back) drawLoop(top, e);
+    else drawForward(g, from, e);
+  }
+  for (const n of d.nodes) {
+    if (n.kind === "agent") drawAgent(g, n);
+    else if (n.kind === "gate") drawGate(g, n, answers.get(n.id) || []);
+    else drawEnd(g, n);
+  }
+  g.append(top);
+  svg.setAttribute("width", right);
+  svg.setAttribute("height", d.height);
+  svg.setAttribute("viewBox", `0 0 ${right} ${d.height}`);
+  $("wfdraw").replaceChildren(svg);
+}
+
+// pickNode shows a shape in the detail panel, and marks it.
+function pickNode(id) {
+  wf.picked = wf.picked === id ? "" : id;
+  for (const n of $("wfdraw").querySelectorAll(".n[data-id]")) n.classList.toggle("sel", n.dataset.id === wf.picked);
+  drawNodeDetail();
+}
+
+// itemList makes a list of items, each a text, an optional small note and
+// an optional class; with no item, a note that says empty.
+function itemList(items, empty) {
+  if (!items.length) return el("p", "note", empty);
+  const ul = el("ul");
+  for (const [text, note, cls] of items) {
+    const li = el("li", cls || "", text);
+    if (note) li.append(" ", el("small", "", note));
+    ul.append(li);
+  }
+  return ul;
+}
+
+function drawNodeDetail() {
+  const body = $("wfdetail");
+  const d = wf.drawing;
+  const n = d && d.nodes.find((x) => x.id === wf.picked);
+  if (!n) {
+    body.replaceChildren(
+      el("h2", "", wf.name),
+      el("p", "meta", `A run starts at ${d ? d.entry : ""}. Press a step to see where each of its ways out leads, and its memory, secrets and tools.`),
+    );
+    return;
+  }
+  const parts = [el("h2", "", n.id), el("span", "kind " + n.kind, n.kind === "agent" ? "agent step" : n.kind)];
+  if (n.kind === "deliver") parts.push(el("p", "meta", "The run ends as delivered."));
+  if (n.kind === "abandon") parts.push(el("p", "meta", "The run ends as abandoned: an outcome or answer that leads here, or that the step does not map."));
+  const outs = d.edges.filter((e) => e.from === n.id);
+  if (outs.length) {
+    parts.push(el("h3", "", n.kind === "gate" ? "Answers" : "Outcomes"));
+    parts.push(itemList(outs.map((e) => [`${e.label} → ${e.to}`, e.back ? `back, at most ${e.max_visits} visits` : "", e.to === "abandon" ? "to-abandon" : ""]), ""));
+  }
+  if (n.kind === "agent") {
+    parts.push(el("h3", "", "Memory"), itemList((n.memory || []).map((m) => [m.name, m.write ? "read and write" : "read"]), "The workflow declares no memory."));
+    parts.push(el("h3", "", "Secrets"), itemList(Object.entries(n.secrets || {}).sort().map(([arg, env]) => [arg, "from " + env]), "No secret."));
+    parts.push(el("h3", "", "Tools"), itemList((n.tools || []).map((t) => [t]), "No tool of the runner's own named in the manifest."));
+  }
+  body.replaceChildren(...parts);
+}
+
+async function openDrawing(name) {
+  wf.name = name;
+  wf.drawing = null;
+  wf.picked = "";
+  $("wf-name").textContent = name;
+  $("wfdraw").replaceChildren();
+  $("wfdetail").replaceChildren();
+  const d = await getJSON("api/workflows/" + encodeURIComponent(name) + "/drawing");
+  const now = screen();
+  if (now.name !== "workflow" || now.id !== name) return; // the person went elsewhere meanwhile
+  wf.drawing = d;
+  drawDrawing(d, name);
+  drawNodeDetail();
 }
 
 // --- The replay ---

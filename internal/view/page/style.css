@@ -5,7 +5,7 @@
   --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --ground: #f4eee3; --surface: #fffcf5; --sunk: #f8f3e9;
-  --ink: #2a231b; --ink-2: #51463a; --muted: #6f6355; --line: #ddd0bc;
+  --ink: #2a231b; --ink-2: #51463a; --muted: #6f6355; --line: #ddd0bc; --wire: #43382d;
   --en: #2f5b45; --en-tint: #e5ece1;
   --ip: #22667a; --ip-tint: #e2edef; --ip-ink: #1b5262;
   --loop: #8a5205; --loop-line: #d08a1c; --loop-tint: #fcefd3;
@@ -18,7 +18,7 @@
   :root {
     color-scheme: dark;
     --ground: #16120e; --surface: #221c16; --sunk: #1b1611;
-    --ink: #f0e7d9; --ink-2: #cfc1ad; --muted: #a89a87; --line: #463a2e;
+    --ink: #f0e7d9; --ink-2: #cfc1ad; --muted: #a89a87; --line: #463a2e; --wire: #cdbfa8;
     --en: #8cc3a0; --en-tint: #16231b;
     --ip: #80c3d3; --ip-tint: #12232a; --ip-ink: #9fd4e1;
     --loop: #f2b75c; --loop-line: #c98a2a; --loop-tint: #2c2010;
@@ -45,6 +45,10 @@ code, .mono { font-family: var(--font-mono); font-size: .9em; }
 .brand i { width: 26px; height: 26px; border-radius: 7px; background: var(--en); display: inline-grid; place-items: center; }
 .brand svg { width: 16px; height: 16px; fill: none; stroke: var(--surface); stroke-width: 2; stroke-linecap: round; }
 .crumb { color: var(--muted); }
+.tabs { display: flex; gap: 4px; }
+.tabs a { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 8px; color: var(--ink-2); font-size: 14px; font-weight: 500; text-decoration: none; }
+.tabs a:hover { background: var(--sunk); color: var(--ink); }
+.tabs a[aria-current] { background: var(--ip-tint); color: var(--ip-ink); font-weight: 600; }
 
 /* The run list screen: a head, then one table row per run. */
 .layout { flex: 1; min-height: 0; overflow: auto; padding: 22px 28px 40px; }
@@ -249,3 +253,78 @@ body { display: flex; flex-direction: column; }
 .launches li .bad { color: var(--crit); }
 #dbody .meta { overflow-wrap: anywhere; }
 .blk.note, .blk.err { padding: 0; }
+
+/* The workflow list: one row per workflow folder, with its error when it
+   does not load. */
+#wftable { min-width: 560px; }
+#wftable th:first-child { width: 30%; }
+#wftable td.wfname { font-weight: 500; white-space: nowrap; }
+#wftable td.wfname a { text-decoration: none; }
+.loads { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--en-tint); color: var(--en); }
+.loads.bad { background: var(--crit-tint); color: var(--crit); }
+.wferr { display: block; margin-top: 6px; font-family: var(--font-mono); font-size: 12.5px; color: var(--crit); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* The workflow drawing: a shape for each kind (the owner's pick, style A).
+   An agent step is a rounded card, a gate a diamond, deliver a green pill,
+   abandon a red dashed pill; a loop is a dashed amber line back with its
+   answer and its limit; the ways to abandon of a step are a red cluster of
+   marks beside it. */
+.wfview { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.wfcols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; }
+.wfcols > * { min-height: 0; overflow: auto; }
+#wfdraw { padding: 20px; background-color: var(--sunk); background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 18px 18px; }
+#wfdetail { border-left: 1px solid var(--line); background: var(--surface); padding: 14px 16px 30px; }
+#wfdetail h2 { margin: 0 0 4px; font-size: 17px; font-weight: 600; font-family: var(--font-mono); }
+#wfdetail h3 { margin: 16px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+#wfdetail ul { margin: 0; padding: 0; list-style: none; font-size: 13px; }
+#wfdetail li { padding: 4px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+#wfdetail li small { color: var(--muted); }
+.kind { display: inline-block; padding: 0 6px; border-radius: 4px; border: 1px solid var(--line); background: var(--sunk); color: var(--ink-2); font-size: 11px; font-weight: 600; }
+.kind.agent { border-color: var(--en); background: var(--en-tint); color: var(--en); }
+.kind.gate { border-color: var(--loop-line); background: var(--loop-tint); color: var(--loop); }
+.kind.deliver { border-color: var(--en); background: var(--en); color: var(--surface); }
+.kind.abandon { border-color: var(--crit); border-style: dashed; background: var(--crit-tint); color: var(--crit); }
+.to-abandon { color: var(--crit); }
+
+svg.viz { display: block; margin: 0 auto; overflow: visible; font-family: var(--font-body); }
+svg.viz text { fill: var(--ink); font-size: 13px; }
+svg.viz text.nm { font-size: 16px; font-weight: 600; }
+svg.viz text.nmS { font-size: 14px; font-weight: 600; }
+svg.viz text.sub { fill: var(--muted); font-size: 12px; }
+svg.viz text.mono { font-family: var(--font-mono); font-size: 14px; fill: var(--ip-ink); font-weight: 600; }
+svg.viz .ic { overflow: visible; }
+svg.viz .ic path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+svg.viz .ic.fill path { fill: currentColor; stroke: none; }
+.e { fill: none; stroke-width: 2; }
+.e-fwd { stroke: var(--wire); }
+.e-loop { stroke: var(--loop-line); stroke-dasharray: 7 5; stroke-width: 2.2; }
+.e-crit { stroke: var(--crit); stroke-dasharray: 3 4; stroke-width: 1.6; }
+.e-limit { stroke: var(--crit); stroke-dasharray: 1 5; stroke-linecap: round; stroke-width: 3; }
+.e-ip { stroke: var(--ip); stroke-width: 1.8; stroke-dasharray: 2 5; }
+.mk-fwd { fill: var(--wire); } .mk-loop { fill: var(--loop-line); } .mk-crit { fill: var(--crit); }
+.chip rect { fill: var(--surface); stroke: var(--line); }
+svg.viz .chip text { font-size: 11.5px; fill: var(--ink-2); }
+.chip .ic { color: var(--ink-2); }
+.chip.c-ok rect { fill: var(--en-tint); stroke: var(--en); } svg.viz .chip.c-ok text { fill: var(--en); } .chip.c-ok .ic { color: var(--en); }
+.chip.c-loop rect { fill: var(--loop-tint); stroke: var(--loop-line); } svg.viz .chip.c-loop text { fill: var(--loop); font-weight: 600; } .chip.c-loop .ic { color: var(--loop); }
+.chip.c-crit rect { fill: var(--crit-tint); stroke: var(--crit); } svg.viz .chip.c-crit text { fill: var(--crit); } .chip.c-crit .ic { color: var(--crit); }
+.chip.c-secret rect { fill: var(--sunk); stroke: var(--wire); stroke-dasharray: 2 2; } .chip.c-secret .ic { color: var(--ink); }
+.chip.c-tool rect { fill: var(--sunk); }
+.og circle { fill: var(--surface); stroke: var(--crit); stroke-width: 1.4; }
+.og .ic { color: var(--crit); }
+svg.viz .og text { fill: var(--crit); font-weight: 700; }
+.xcl { fill: var(--crit-tint); stroke: var(--crit); stroke-width: 1.2; }
+.counter rect { fill: var(--loop-tint); stroke: var(--loop-line); }
+svg.viz .counter text { fill: var(--loop); font-weight: 600; font-family: var(--font-mono); font-size: 12px; }
+.n { outline: none; }
+.n.pick { cursor: pointer; }
+.n:focus-visible .body { stroke: var(--ip); stroke-width: 3; }
+.n.sel .body { stroke: var(--ip); stroke-width: 4; paint-order: stroke; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--ip) 70%, transparent)); }
+.n-start circle { fill: var(--ink); }
+.n-start .ic { color: var(--surface); }
+.n-agent .body { fill: var(--surface); stroke: var(--en); stroke-width: 2; }
+.n-gate .body { fill: var(--loop-tint); stroke: var(--loop-line); stroke-width: 2; }
+.n-deliver .body { fill: var(--en); stroke: var(--en); stroke-width: 2; } svg.viz .n-deliver text { fill: var(--surface); } .n-deliver .ic { color: var(--surface); }
+.n-abandon .body { fill: var(--surface); stroke: var(--crit); stroke-width: 2; stroke-dasharray: 4 3; } svg.viz .n-abandon text { fill: var(--crit); } .n-abandon .ic { color: var(--crit); }
+.mem .ic { color: var(--ip); }
+.memb rect { fill: var(--ip-tint); stroke: var(--ip); } .memb .ic { color: var(--ip-ink); }

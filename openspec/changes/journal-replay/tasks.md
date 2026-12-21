@@ -40,8 +40,8 @@ The scenarios on panels are proven by `verify-checklist.md`, not by a test.
 
 ## 8. Workflows and their drawing
 
-- [ ] 8.1 Write the tests: layout tests with a golden file for each workflow under `workflows/` and one for a gate with a loop, and viewer server tests for the workflow list with a broken folder and for the drawing, covering the scenarios of S8.
-- [ ] 8.2 Add `Layout`, `GET /api/workflows` and `GET /api/workflows/{name}/drawing`, and the workflow list and drawing screens with a shape for each kind. Check that `sh scripts/test.sh` passes.
+- [x] 8.1 Write the tests: layout tests with a golden file for each workflow under `workflows/` and one for a gate with a loop, and viewer server tests for the workflow list with a broken folder and for the drawing, covering the scenarios of S8.
+- [x] 8.2 Add `Layout`, `GET /api/workflows` and `GET /api/workflows/{name}/drawing`, and the workflow list and drawing screens with a shape for each kind. Check that `sh scripts/test.sh` passes.
 
 ## 9. Start from the viewer
 

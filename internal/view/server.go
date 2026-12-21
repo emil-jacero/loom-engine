@@ -8,8 +8,11 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
 )
@@ -18,7 +21,7 @@ import (
 var pageFiles embed.FS
 
 // Server serves the page and its HTTP API from the store and the workflow
-// folders. It only reads the store.
+// folders. It only reads the store and the workflow folders.
 type Server struct {
 	Store     *kernel.SQLite
 	Workflows string // the folder of LOOM_WORKFLOWS
@@ -58,6 +61,8 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/runs/{id}", s.runDoc)
 	mux.HandleFunc("GET /api/runs/{id}/stream", s.stream)
 	mux.HandleFunc("GET /api/bodies/{digest}", s.body)
+	mux.HandleFunc("GET /api/workflows", s.workflows)
+	mux.HandleFunc("GET /api/workflows/{name}/drawing", s.drawing)
 	return s.guard(mux)
 }
 
@@ -195,6 +200,73 @@ func (s Server) body(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Write(raw) //nolint:errcheck // the page has gone away
+}
+
+// WorkflowRow is one workflow folder of the workflow list: its name, and
+// its error when it does not load.
+type WorkflowRow struct {
+	Name  string `json:"name"`
+	Error string `json:"error,omitempty"`
+}
+
+// workflows answers the workflow list: each folder under Workflows that
+// holds a workflow.json, by its folder name, as loom start names a
+// workflow. A folder that does not load is listed with the error of
+// kernel.LoadWorkflow.
+func (s Server) workflows(w http.ResponseWriter, r *http.Request) {
+	entries, err := os.ReadDir(s.Workflows)
+	if err != nil {
+		http.Error(w, "the workflows folder (LOOM_WORKFLOWS): "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	rows := []WorkflowRow{}
+	for _, e := range entries {
+		dir, ok := s.workflowFolder(e.Name())
+		if !ok {
+			continue
+		}
+		row := WorkflowRow{Name: e.Name()}
+		if _, err := kernel.LoadWorkflow(dir); err != nil {
+			row.Error = err.Error()
+		}
+		rows = append(rows, row)
+	}
+	writeJSON(w, rows)
+}
+
+// drawing answers the workflow drawing of the workflow folder name: 404
+// when Workflows holds no such folder with a workflow.json, 422 with the
+// error when it does not load.
+func (s Server) drawing(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	dir, ok := s.workflowFolder(name)
+	if !ok {
+		http.Error(w, "no workflow "+name, http.StatusNotFound)
+		return
+	}
+	wf, err := kernel.LoadWorkflow(dir)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+		return
+	}
+	writeJSON(w, Layout(wf))
+}
+
+// workflowFolder gives the folder of the workflow name: a folder right
+// under Workflows that holds a workflow.json. A name that is not one folder
+// name, such as .. or a name with a slash, names none.
+func (s Server) workflowFolder(name string) (string, bool) {
+	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, `/\`) {
+		return "", false
+	}
+	dir := filepath.Join(s.Workflows, name)
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		return "", false
+	}
+	if info, err := os.Stat(filepath.Join(dir, "workflow.json")); err != nil || info.IsDir() {
+		return "", false
+	}
+	return dir, true
 }
 
 func writeJSON(w http.ResponseWriter, v any) {

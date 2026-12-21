@@ -11,6 +11,10 @@
 <header class="bar">
   <a class="brand" href="#"><i><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h10M5 2v12M11 2v12"/></svg></i>Loom</a>
   <span class="crumb">viewer</span>
+  <nav class="tabs" aria-label="Screens">
+    <a id="nav-runs" href="#">Runs</a>
+    <a id="nav-workflows" href="#workflows">Workflows</a>
+  </nav>
 </header>
 <p id="error" class="error" hidden></p>
 
@@ -91,6 +95,32 @@
       <div id="dbody" role="tabpanel"></div>
       <div class="strip"><button id="detail-show" class="iconbtn" type="button" aria-label="Show the detail panel" title="Show the detail panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM15 5v14M10.5 10l-2 2 2 2"/></svg></button><span>Detail</span></div>
     </aside>
+  </div>
+</main>
+
+<main id="wflist" class="layout" hidden>
+  <div class="head">
+    <h1 id="wf-title">Workflows</h1>
+    <p>Each workflow folder under LOOM_WORKFLOWS. A folder that does not load is listed with its error, and has no drawing.</p>
+  </div>
+  <div class="tablebox">
+    <table id="wftable" aria-labelledby="wf-title">
+      <thead><tr><th>Workflow</th><th>Loads</th></tr></thead>
+      <tbody id="workflows"></tbody>
+    </table>
+    <p id="wf-empty" class="empty" hidden>No folder under LOOM_WORKFLOWS holds a workflow.json.</p>
+  </div>
+</main>
+
+<main id="wfview" class="wfview" hidden>
+  <div class="runhead">
+    <a class="back" href="#workflows">&larr; Workflows</a>
+    <h1 id="wf-name"></h1>
+    <span class="meta">the workflow drawing: a shape for each kind of step and end</span>
+  </div>
+  <div class="wfcols">
+    <section id="wfdraw" aria-label="The workflow drawing"></section>
+    <aside id="wfdetail" aria-label="Detail"></aside>
   </div>
 </main>
 </body>
