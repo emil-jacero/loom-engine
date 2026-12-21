@@ -172,6 +172,32 @@ func record(tx *sql.Tx, now, runID, event, step string, attrs, body any) error {
 
 type scanner interface{ Scan(dest ...any) error }
 
+// readStoredTopology reads the topology that the runs table holds for a run.
+// A kernel before the rename of slot to memory stored the declared memory
+// under the key slots, so a topology with no key memory declares the memory
+// of its key slots. With the key memory, slots is ignored. CreateRun writes
+// the key memory only, so a run made from a topology read here is stored in
+// the new form.
+func readStoredTopology(data []byte) (Topology, error) {
+	var t Topology
+	if err := json.Unmarshal(data, &t); err != nil {
+		return Topology{}, err
+	}
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(data, &keys); err != nil {
+		return Topology{}, err
+	}
+	if _, ok := keys["memory"]; ok {
+		return t, nil
+	}
+	if slots, ok := keys["slots"]; ok {
+		if err := json.Unmarshal(slots, &t.Memory); err != nil {
+			return Topology{}, fmt.Errorf("slots: %w", err)
+		}
+	}
+	return t, nil
+}
+
 func scanRun(row scanner) (Run, error) {
 	var r Run
 	var topology, input, visits string
@@ -180,7 +206,7 @@ func scanRun(row scanner) (Run, error) {
 	if err != nil {
 		return Run{}, err
 	}
-	if err := json.Unmarshal([]byte(topology), &r.Topology); err != nil {
+	if r.Topology, err = readStoredTopology([]byte(topology)); err != nil {
 		return Run{}, fmt.Errorf("run %s: topology: %w", r.ID, err)
 	}
 	if err := json.Unmarshal([]byte(visits), &r.Visits); err != nil {

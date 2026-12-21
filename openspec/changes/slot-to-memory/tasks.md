@@ -28,4 +28,4 @@
 
 ## 6. Old topology keeps its memory
 
-- [ ] 6.1 Make a stored topology with the key `slots` and no key `memory` read as the declared memory, write only `memory`, and cover it with a store test of a waiting run made before the rename whose step writes its memory.
+- [x] 6.1 Make a stored topology with the key `slots` and no key `memory` read as the declared memory, write only `memory`, and cover it with a store test of a waiting run made before the rename whose step writes its memory.
