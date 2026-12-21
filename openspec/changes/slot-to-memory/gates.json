@@ -1,0 +1,11 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": ["assumption", "contract"],
+    "reason": "The change breaks the manifest key, the flag of loom start, the bundle field and the envelope field, which are public contracts. The plan also holds choices of the agent that no answer of the owner settled, listed in decisions.md.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-21T18:00:42Z"
+  }
+}
