@@ -1,0 +1,508 @@
+passes:
+- number: 1
+  kind: full
+  base: fc762c8
+  rules: openspec/verify.md
+  from: fc762c8800b56eb560bb506905c469b7e41dcc86
+  to: 74ece3642c26a905c6d53e03c120047b6c37d783
+  at: '2026-12-21T23:13:57Z'
+  ran:
+  - verify_rules
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - decisions
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - docs
+  - openspec
+  - unasked
+  - code_review
+  - smell
+  notes:
+  - All 7 user stories covered by requirements; proposal has User stories; test_files
+    patterns unchanged and tight; test command left to the mechanical check
+  - sh scripts/test.sh passed (exit 0); Go integration results came from the go test
+    cache
+  - Held the code to every row of decisions.md and to the owner's build answer (a
+    call with no end entry is cut once its launch ended); one departure from an agent
+    choice.
+  - '153 added Go tests read; 1 with no Scenario: line; table tests with the lines
+    inside t.Run counted as having them (lead F3)'
+  - '153 added Go tests: each has a Fails when: line, no two share one'
+  - the diff changes no go.mod, go.sum, requirement file or package.json; design.md
+    Libraries says none
+  - 'build-report.md at HEAD holds no Answer: past record'
+  - no OFFENCE, UNCOMMITTED or IGNORED RECORD line
+  - Read the doc diff and searched AGENTS.md, README.md, GLOSSARY.md and docs/ (research,
+    milestones and ADRs left out) for no UI, UI code, loom-frontend, renders runs,
+    proxy, journal writer and model call; all New and Changed items of the Docs list
+    are in place
+  - 24/24 tasks done; 3 capabilities, 22 ADDED requirements, all implemented; every
+    scenario has a test except the page ones that verify-checklist.md covers; design
+    and decisions followed; openspec validate --strict passes; no CRITICAL or WARNING
+  - 'Read the whole diff fc762c8..74ece36 (kernel calls, proxy, store, view fold/layout/server/stream,
+    page, cmd/loom view, docs) against proposal, design (interface sheet, slices,
+    evidence mocks it cites), tasks, the three delta specs, decisions and verify-checklist;
+    each added behaviour traces to one of them. Small extras left unrecorded as part
+    of asked routes: 400/404 for a bad or unknown ?at, application/json-only and 1
+    MiB limit on POST /api/runs, stream doc also on a runs-row change.'
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
+  - 'The page writes all store text with textContent and never as markup; the guard,
+    the body route (text/plain, nosniff) and the workflow name check hold. Two findings:
+    a workflow path through POST /api/runs, and an unbounded streamed reply buffer.'
+findings:
+- id: F1
+  pass: 1
+  check: decisions
+  kind: finding
+  cites: 'decisions.md, Program design, agent: What does the end entry of a call hold?
+    Status (ok, error, refused, cut), HTTP status, request id, model, stop reason,
+    usage, duration, the content split into thinking, text and tool calls, and the
+    reply''s digest and size'
+  why: 'The end entry of a model call holds no model: CallEnd writes call, status,
+    http_status, request_id, stop_reason, duration_ms, usage, refused_tool, error
+    and reply, and ModelCallEnd has no Model field, while the agent''s choice lists
+    the model among what the end entry holds (design.md line 75 and docs/reference.md
+    drop it too, but no entry under Changed in the build replaces the decision).'
+  where: internal/kernel/calls.go:132
+  introduced_by: 51b6172
+  type: null
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F2
+  pass: 1
+  check: scenario_line
+  kind: finding
+  cites: 'slice-build BRIEFS.md: put Scenario: and Fails when: in each test before
+    its first statement'
+  why: 'The added test TestAStubRunWithOneModelCallIsShownByView in cmd/loom/view_test.go
+    has no Scenario: line before its first statement; its head holds a Done when:
+    line and a Fails when: line only.'
+  where: cmd/loom/view_test.go:141
+  introduced_by: 977e457
+  type: test
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F3
+  pass: 1
+  check: scenario_line
+  kind: lead
+  cites: null
+  why: 'Seven added table tests in internal/kernel/calls_end_test.go (TestRedactedThinkingIsMarked,
+    TestAnErrorReplyIsRecorded, TestARefusedToolCallIsRecorded, TestAStreamThatEndsEarlyIsRecorded,
+    TestEveryCallEndsWithAnEndEntryOfItsStatus, TestOnlyErrorAndCutEntriesGiveAnErrorText,
+    TestOnlyARefusedEntryNamesARefusedTool) carry their Scenario: and Fails when:
+    lines inside the t.Run body, after the for statement, not before the first statement
+    of the test function.'
+  where: internal/kernel/calls_end_test.go:211
+  introduced_by: c22a161
+  type: test
+  route: null
+  outcome: null
+  debt: D33
+- id: F4
+  pass: 1
+  check: scenario_line
+  kind: lead
+  cites: null
+  why: 'TestEveryCallEndsWithAnEndEntryOfItsStatus and TestOnlyErrorAndCutEntriesGiveAnErrorText
+    have the line ''Scenario: Done when: ...'', which names a Done when line and no
+    scenario of the spec.'
+  where: internal/kernel/calls_end_test.go:417
+  introduced_by: c22a161
+  type: test
+  route: null
+  outcome: null
+  debt: D34
+- id: F5
+  pass: 1
+  check: docs
+  kind: finding
+  cites: 'docs/architecture.md: the Kernel loop row went from ''the only writer of
+    the journal'' to ''It writes the journal'', and a new Model proxy row ''writes
+    the journal entries of each model call'' (ADR 0021); internal/kernel/calls.go
+    and proxy.go write those entries from the proxy'
+  why: Principle 4 still says only the kernel writes the journal and names a second
+    writer a violation, but the change has the model proxy write loom.model_call.start
+    and loom.model_call.end entries, and architecture.md now lists the proxy as a
+    writer beside the kernel loop, which is no longer the only writer.
+  where: docs/principles.md:14
+  introduced_by: 51b6172
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F6
+  pass: 1
+  check: openspec
+  kind: lead
+  cites: 'model-call-records: Each launch keeps its model calls, scenario A crashed
+    launch keeps its calls'
+  why: Dagger.Launch returns on a refused tool or a module error before it calls launch.Unrecorded(),
+    so it never waits for calls still passing through the proxy; an end entry can
+    then land after the kernel's loom.retry (a stream refusal flushes before recordEnd,
+    and a timed-out launch can leave the engine's call running), against the order
+    that the scenario 'A crashed launch keeps its calls' describes, which the tests
+    only prove by calling Close and Unrecorded by hand.
+  where: internal/kernel/dagger.go:125
+  introduced_by: 0ebb5e9
+  type: code
+  route: null
+  outcome: null
+  debt: D35
+- id: F7
+  pass: 1
+  check: smell
+  kind: finding
+  cites: CWE-22
+  why: 'Possible path traversal: viewStart passes the workflow of POST /api/runs to
+    loom start, whose workflowDir tries the value as a file system path before LOOM_WORKFLOWS
+    ("for _, dir := range []string{arg, filepath.Join(workflowsRoot, arg)}"), so a
+    request can queue a run of any folder on the host that holds a workflow.json,
+    such as "../x" or "/tmp/evil", although the viewer own workflowFolder refuses
+    a name with a slash or "..".'
+  where: cmd/loom/view.go:95
+  introduced_by: 7b00a53
+  type: security
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F8
+  pass: 1
+  check: smell
+  kind: finding
+  cites: CWE-770
+  why: 'Possible allocation without limits: stream now keeps every byte of a streamed
+    reply in "arrived.Write(line)" and each event in "event = append(event, line...)"
+    with no cap, while the JSON path reads the reply through io.LimitReader(resp.Body,
+    maxModelBody), so a long or endless stream grows the memory of loom serve without
+    bound before CallEnd gzips it into one row.'
+  where: internal/kernel/proxy.go:397
+  introduced_by: b6387ab
+  type: security
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F9
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible clickjacking (CWE-1021, outside the Top 25): the page is served by
+    "mux.Handle(\"GET /\", http.FileServerFS(page))" with no X-Frame-Options or CSP
+    frame-ancestors, and on loopback a framed navigation carries no Origin and the
+    right Host, so any site can frame the viewer and its Start a run button.'
+  where: internal/view/server.go:77
+  introduced_by: null
+  type: security
+  route: null
+  outcome: null
+  debt: D36
+- id: F10
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'docs/commits.md, Scopes: ''A docs commit takes the scope of the doc ...
+    or the scope of the code that it documents''; Examples: ''feat: updates'' is bad
+    for no scope'
+  why: 'Past commit 8cff4b4 ''docs: describe loom view and the recorded model calls''
+    has no scope, while a docs commit takes the scope of the doc or of the code it
+    documents (here docs(view)).'
+  where: docs/reference.md:13
+  introduced_by: 8cff4b4
+  type: code
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F11
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'docs/commits.md, Scopes: ''A docs commit takes the scope of the doc ...
+    or the scope of the code that it documents''; Examples: ''feat: updates'' is bad
+    for no scope'
+  why: 'Past commit feffacc ''docs: describe the viewer API, the call entries and
+    the view package'' has no scope, while a docs commit takes the scope of the doc
+    or of the code it documents (here docs(view)).'
+  where: docs/reference.md:49
+  introduced_by: feffacc
+  type: code
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F12
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.release.typing: ''A commit that holds only openspec/changes/<change
+    name>/build-report.md has the title chore(openspec): record the build report of
+    <change name>'''
+  why: 'Past commit 74ece36 ''chore(openspec): record the build of journal-replay''
+    holds only build-report.md, so its title must be ''chore(openspec): record the
+    build report of journal-replay''.'
+  where: openspec/changes/journal-replay/build-report.md:1
+  introduced_by: 74ece36
+  type: code
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F13
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Long Function: ServeHTTP grew to about 95 lines that read, filter,
+    record the start, send, and then end in five branches that each repeat "p.recordEnd(l,
+    call, started, ...)" with their own status and error, so a new way to end a call
+    has to touch each branch.'
+  where: internal/kernel/proxy.go:152
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D37
+- id: F14
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Alternative Classes with Different Interfaces and Duplicated Code:
+    the new replyBlock {Type, Thinking, Text, ID, Name, Input} overlaps contentBlock
+    {Type, Name}, and a JSON reply is now decoded twice, by readReply(reply) and by
+    calledInMessage(reply, l.keep).'
+  where: internal/kernel/proxy.go:311
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D38
+- id: F15
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code across Go and JavaScript: textWidth, chipWidth (textWidth(text,
+    11.5) + chipPad) and toolsText ("The page writes the same text") are copied in
+    app.js as textW, chipW and toolsText, and the width of an exit cluster is computed
+    again in drawExits, so a change of the font or the chip padding must land in both
+    files at once (Shotgun Surgery).'
+  where: internal/view/layout.go:446
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D39
+- id: F16
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Long Function: Layout runs about 200 lines that walk the steps, rank
+    them, build the rows, place the shapes, place the abandon end and route every
+    line, each part marked only by a comment such as "// The shapes, row by row."
+    and "// The lines.".'
+  where: internal/view/layout.go:144
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D40
+- id: F17
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Long Parameter List and Data Clumps: "forward(from, to *Node, rowBottom
+    []int, rank map[string]int, fromID, toID string, right int)" takes seven values,
+    and fromID and toID only repeat from.ID and to.ID.'
+  where: internal/view/layout.go:351
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D41
+- id: F18
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Repeated Switches: add and transit each switch on e.Event over the
+    same kernel events (EventRunStart, EventStepStart, EventRetry, EventStepEnd, EventGateAnswer,
+    EventRunEnd), and EventRunEnd and EventGateAnswer attrs are decoded in both, so
+    a new journal event needs a case in two places.'
+  where: internal/view/fold.go:239
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D42
+- id: F19
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Large Class and Global Data: app.js is one module of 1711 lines for
+    the run list, the run screen, the replay, the panels, the workflow drawing and
+    the Start screen, sharing module-level mutable objects (const view = {...}, replay,
+    list, wf, layout, startForm) that many functions write.'
+  where: internal/view/page/app.js:228
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D43
+- id: F20
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible misleading Comment: "// mark draws the mark of an outcome: a small
+    circle with its sign." sits above function outcomeMark, while mark is another
+    function of the page (line 754) that marks the picked rows.'
+  where: internal/view/page/app.js:1035
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D44
+- id: F21
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'docs/principles.md rule 3: ''The run''s row holds where the run is, and
+    the journal holds what happened. Violation: ... code that works out a run''s state
+    by replaying the journal.'''
+  why: Fold works out the run's status and current step by replaying kernel.Next over
+    the journal entries, for the whole journal as well as for a prefix, instead of
+    taking where the run is from its runs row.
+  where: internal/view/fold.go:104
+  introduced_by: 1dbccbc
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F22
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'GLOSSARY.md, Replay: ''_Avoid_: Playback (milestone 7: rewind and run again),
+    rerun'''
+  why: docs/reference.md names the replay of a run 'plays a run back' and 'playing
+    it back', which the glossary reserves for the milestone 7 sense and lists as a
+    word to avoid for Replay.
+  where: docs/reference.md:54
+  introduced_by: feffacc
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F23
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.tasks: ''A task that adds tests names the scenarios
+    they cover'''
+  why: Task 12.1 adds a fold test but does not name the scenario it covers ('A call
+    of an ended launch is cut off while the run runs again').
+  where: openspec/changes/journal-replay/tasks.md:65
+  introduced_by: 44204ac
+  type: docs
+  route: fix
+  outcome: fixed
+  debt: null
+- id: F24
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Sleepy Test: seven stream tests call "time.Sleep(settle)" (300 ms)
+    after openStream so "the server has read the journal as it stood", where waiting
+    for the first doc event of the stream would show that the server has read it.'
+  where: internal/view/server_live_test.go:480
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D45
+- id: F25
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Run War and Resource Optimism: the cmd/loom view tests run loom
+    view on the fixed address 127.0.0.1:7420 (const viewDefaultURL = "http://127.0.0.1:7420/"),
+    so they fail while the owner runs loom view, or while a second clone or worktree
+    runs the same tests.'
+  where: cmd/loom/view_test.go:26
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D46
+- id: F26
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Conditional Test Logic: TestViewTakesARequestWithNoQuestionAsLoomStartWithAnEmptyQuestion
+    branches on "if err := run(context.Background(), []string{\"start\", \"stub\",
+    \"\"}, &out); err != nil" and checks a refusal on one branch and a queued run
+    on the other, so the test never states which outcome it expects.'
+  where: cmd/loom/view_start_test.go:229
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D47
+- id: F27
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: deliveredWithACall repeats the setup of launched
+    in server_run_test.go (open a temp loom.db, ParseManifest(oneStep), NewRun, CreateRun,
+    Begin, StartModelProxy, proxy.Open(nil, r.ID, "scope")) and a stand-in model API
+    like standIn, in the same package.'
+  where: internal/view/server_test.go:40
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D48
+- id: F28
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible For Testers Only: the path "calls CallJournal // nil records nothing"
+    (recordStart returns "" and recordEnd returns at once) is taken only by tests,
+    such as StartModelProxy("", model.URL, nil) in the integration tests, since loom
+    serve always passes its store; Server.Start == nil answering 501 is the same case.'
+  where: internal/kernel/proxy.go:253
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D49
+- id: F29
+  pass: 1
+  check: openspec
+  kind: finding
+  cites: run-viewer scenario 'A crashed launch keeps its calls'; owner's answer 2026-12-22
+    'Fix it in this round' on lead F6
+  why: Dagger.Launch returns on a refused tool or a module error before it waits for
+    the launch's calls in flight, so an end entry can be written after the kernel's
+    loom.retry; the owner asked to fix lead F6 in this round.
+  where: internal/kernel/dagger.go:125
+  introduced_by: 0ebb5e9
+  type: null
+  route: test-first
+  outcome: fixed
+  debt: null

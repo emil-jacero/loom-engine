@@ -159,3 +159,48 @@ The runner counts scenarios and tests from the diff against `main`. The build co
 | Set-up | 3.4 |
 | Whole suite and docs | 7.1 |
 | Whole suite and docs | 4.8 |
+
+## Fix round
+
+Verify run 1, round 1, after pass 1 (Base: fc762c8, the head of `origin/main` before the build; the build commits on main).
+
+| Finding | Check | Route | Outcome |
+| --- | --- | --- | --- |
+| F1 | decisions | test-first | fixed: the end entry of a model call holds the model of its request (485cc57, 347186d), and the requirement names it (d6c5ada) |
+| F2 | scenario_line | test-first | fixed: TestAStubRunWithOneModelCallIsShownByView has its Scenario: line (485cc57; a note line only, the test a guard) |
+| F5 | docs | docs | fixed: principle 4 says the model proxy is part of the kernel and writes the records of each model call (af14026) |
+| F7 | smell | owner, then test-first | fixed: the owner chose "Only a name from the list"; the run-viewer spec gained the rule and the scenario "A workflow path is refused" (485cc57), and the viewer's Start resolves a workflow only under LOOM_WORKFLOWS and answers 400 to a path (347186d) |
+| F8 | smell | test-first | fixed: a streamed reply is kept up to maxModelBody, as a JSON reply is, and no line or event buffer grows past it (485cc57, 347186d) |
+| F10 | code_review | past-commit | answered: the owner kept 8cff4b4 |
+| F11 | code_review | past-commit | answered: the owner kept feffacc |
+| F12 | code_review | past-commit | answered: the owner kept 74ece36 |
+| F21 | code_review | test-first | fixed: the whole run takes its status and step from its row (FoldWhole); only a replay folds them from the entries (485cc57, 347186d) |
+| F22 | code_review | docs | fixed: docs/reference.md says replay, not play back (af14026) |
+| F23 | code_review | fix | fixed: task 12.1 names the scenario it covers (347186d) |
+| F29 | openspec | test-first | fixed: the owner asked to fix lead F6; Launch waits for the calls of a launch in flight on every return path (485cc57, 347186d) |
+
+Commits of the round:
+- 485cc57 test(view): cover the findings of verify pass 1 of journal-replay (Tests-For: verify; it also carries the F7 spec rule and scenario, three lines of the interface sheet, and maxModelBody turned into a variable so a test can lower it)
+- 347186d fix(view): close the findings of verify pass 1 of journal-replay (it also carries the S9 Delivers line, the Fold block, and decisions.md with the replaced Start decision)
+- af14026 docs(view): correct the docs of verify pass 1 of journal-replay
+- d6c5ada docs(openspec): name the model in the end entry of a model call
+
+Questions put to the owner: five, in one Inbox message: F7 (Only a name from the list), lead F6 (Fix it in this round, recorded as F29), F10, F11 and F12 (Keep it as it is).
+
+Decision replaced in verify: "How does POST /api/runs start a run?" now reads: startWith with the list lookup (the workflow is only a name under LOOM_WORKFLOWS), replacing start() with loom start's path-first lookup, on the owner's answer to F7.
+
+Assumptions of the writers:
+- Test writer: the end entry's model is the model of the request, under the key model; a stream past the cap keeps its first maxModelBody bytes and still gets an end entry; F21 is tested at the server seam, since Fold cannot tell a prefix from the whole journal; a name of the list is a folder right under LOOM_WORKFLOWS, never one in the working folder; an unknown plain name still gets the message of loom start.
+- Code writer: a separate FoldWhole for the whole run and the live stream; an event longer than the cap breaks the reply off with status error; content past the cap is dropped from the parsed reply with no new attr; Launch stops waiting for calls when its context is done (the kernel stops or the launch times out); an empty workflow still reaches Start.
+- Docs writer: principle 4 keeps its form and names the proxy as part of the kernel; reference.md names the size cap and the wait of a launch.
+
+Leads (in the debt log, D33 to D49): F3, F4, F6 (fixed as F29), F9, F13 to F20, F24 to F28.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+Check command: sh scripts/check.sh, passed at 347186d, af14026 and d6c5ada
+
+### Answers
+
+- Answer: past | 8cff4b40b6f1eccb43580001f812470c31034878 | keep | F10 docs commit with no scope | 2026-12-21T23:27:43Z
+- Answer: past | feffacc4a0fc02f25df8cddccd46a579f54a96d5 | keep | F11 docs commit with no scope | 2026-12-21T23:27:43Z
+- Answer: past | 74ece3642c26a905c6d53e03c120047b6c37d783 | keep | F12 build report commit titled record the build, not record the build report | 2026-12-21T23:27:43Z
