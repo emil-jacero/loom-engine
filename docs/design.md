@@ -144,7 +144,7 @@ The workflow engine. A durable kernel decides **when** work happens, and Dagger 
 - **Involvement:** a workflow declares where people can take part: optional gates (review each vertical slice) and steps a person can take over (write the scaffold). An optional gate goes to a person only when a profile or the project asks for it; otherwise its program or classifier decides. A step that a person takes over waits for them. They deliver the artifact the agent would have produced, through the same channel (a branch, a file), and the run continues with the same checks and outcomes. A person can also ask for a critique of a design or a change. A critique is a workflow like any other: a critic role returns findings or a redesign suggestion as an artifact, and changes nothing.
 - **Sandbox:** each agent works on a snapshot copy of only the directories it is given. Model API keys stay in the Dagger engine and never enter a tool container. Locally, one Dagger engine serves the project. In a cluster, each run gets its own engine inside its own sandbox, which is the trust boundary. A role reaches the network only through the tools it is granted.
 - **Playback:** every model response, and the workspace digest after every tool call, goes into the journal. A run can be inspected at any point, its workspace rewound to any tool call, and a run forked at any step and resumed with changed inputs. Programs declare side effects, and external tool calls are recorded, so a replay never acts on the outside world.
-- **Insight:** the journal is written in OTLP shape and exported to any OpenTelemetry backend, next to Dagger's own spans for every call and model step. A run manifest makes runs comparable across projects.
+- **Insight:** the journal stays rows of Loom's own store (ADR 0006), with an entry before and after each model call (ADR 0021). `loom view` shows a run from it, live or as a replay (ADR 0020). An export of the journal to an OpenTelemetry backend, next to Dagger's own spans for every call and model step, is left for a later change. A run manifest makes runs comparable across projects.
 - **Context-aware prompts:** the context for each turn is rebuilt from the record every time. Projects fill the named memory (architecture, charter) that roles declare, and each part records where it came from. The memory `recall` carries what the project's feedback has taught.
 - **Tools:** written as Dagger modules or external (MCP). Each role has a fixed set of tools and a fixed list of who it may ask. **To look at:** reusing Claude Code's tools. Study how they work and what their interfaces are (names, parameters, results) before Loom writes more tools of its own. `search` already returns the result shape of Claude Code's WebSearch (`docs/milestones/1-mvp/decisions.md`).
 
@@ -177,7 +177,7 @@ The frontend rendering engine. It is separate so that future products can build 
 
 It renders the gate cards a person answers and the steps they have taken over, feedback next to the part of an artifact it is about, the catalog, and views. A workflow step fills a view by picking a template and a region of it from the ones it is granted; it never arranges the layout.
 
-The run view (state, journal, playback) is not part of it. It lives in Loom as `loom view`, a page that the `loom` binary serves from its own store (ADR 0020).
+The viewer of runs is not part of it. It shows the state, the journal and the replay of a run, and it lives in Loom as `loom view`, a page that the `loom` binary serves from its own store (ADR 0020).
 
 ## Risks
 

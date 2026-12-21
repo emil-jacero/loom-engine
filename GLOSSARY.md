@@ -45,7 +45,7 @@ The record of one run in the store: one entry per event, written before the kern
 _Avoid_: Log, trace, history
 
 **Model call**:
-One request from a step to the model and its reply, kept in the journal as one entry, with the model's thinking apart from its answer.
+One request from a step to the model and its reply, kept in the journal as two entries: one before the request goes out, and one when the reply has ended or the call has failed. The second entry holds the model's thinking apart from its answer.
 _Avoid_: LLM call, completion, turn, span
 
 **Replay**:

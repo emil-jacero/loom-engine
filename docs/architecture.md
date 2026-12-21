@@ -16,7 +16,7 @@ person ──▶ loom CLI ──▶ store (SQLite) ◀──▶ kernel loop ─�
 | `loom` CLI | One Go binary. `start`, `status` and `answer` read and write the store. `serve` runs the kernel loop. `view` serves a page on the store (ADR 0020). |
 | Kernel loop | Picks a run that is `ready`, launches its step, records the result and picks the next state. It writes the journal, and it is the only writer of the artifact directory. |
 | Model proxy | Runs in `loom serve`, between the Dagger engine and the model provider (ADR 0007). It writes the journal entries of each model call, and their bodies to the store (ADR 0021, ADR 0022). |
-| Store | One SQLite file. `runs` holds where each run is, and `journal` holds what happened (ADR 0006). |
+| Store | One SQLite file. `runs` holds where each run is, and `journal` holds what happened (ADR 0006). `bodies` holds the raw request and reply of each model call (ADR 0022). |
 | Artifact directory | One file per artifact, named by its SHA-256 digest. |
 | `dagger api call` | One subprocess per launch. It prints the step's envelope as JSON (ADR 0001). |
 | Workflow | `workflows/deep-research/`. Its manifest `workflow.json` holds the topology. Its step modules `scope`, `research` and `write`, in Python, each run one role on Dagger's agent loop through the function `run` and return an envelope. |

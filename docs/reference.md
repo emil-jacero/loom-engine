@@ -48,17 +48,32 @@ The page listens on a random port on every network interface, not only on the lo
 
 ## The viewer
 
-`loom view` serves a page of its own on `http://127.0.0.1:7420/` and prints that URL (ADR 0020). It reads `loom.db` directly, so it can run beside `loom serve`.
+`loom view` serves a page of its own on `http://127.0.0.1:7420/` and prints that URL (ADR 0020). It reads `loom.db` in `LOOM_HOME` directly, so it can run beside `loom serve`. It reads the workflow folders under `LOOM_WORKFLOWS` (default `workflows`). The page and its files are part of the `loom` binary.
 
-- It lists the runs. For one run it shows the steps, the lanes, the feed of entries and a detail panel. A model call shows its thinking, its text and its tool calls, and its raw request and reply on demand.
-- A run that is still going is followed live. The page plays a run back entry by entry: it asks `api/runs/<run>?at=<seq>` for the run as it stood after each entry.
-- It lists the workflows and draws each one.
-- Its Start screen queues a run as `loom start` does. It never runs it: `loom serve` does.
+- It lists the runs, the newest first. For one run it shows the steps, the lanes, the feed of entries and a detail panel. A model call shows its thinking, its text and its tool calls, and its raw request and reply on demand.
+- A run that is still going is followed live. The page plays a run back entry by entry: it asks `api/runs/<run>?at=<seq>` for the run as it stood after each entry. Showing a run and playing it back change nothing in the store.
+- It lists each workflow folder under `LOOM_WORKFLOWS` and draws each one. A folder whose `workflow.json` does not load is listed with its error, and has no drawing.
+- Its Start screen queues a run as `loom start` does, and refuses a start with the same message. It never runs it: `loom serve` does.
+- `loom view` runs until it is stopped. Ctrl-C ends it with the exit code 0. It ends with 1 and an error when it cannot listen on the address or open the store.
 
 `--addr <host:port>` sets another address (ADR 0023).
 
-- On a loopback address, the default, the viewer refuses a request whose Host or Origin is not its own.
-- On any other address, `loom view` makes a new token, and the URL it prints holds it as `?token=`. A request with the token gets the cookie `loom_view`, and a request with neither the token nor the cookie is refused. Whoever has the URL can read every prompt and start runs.
+- On a loopback address, the default, the viewer refuses a request whose Host or Origin is not its own, with the HTTP status 403.
+- On any other address, `loom view` makes a new token, and the URL it prints holds it as `?token=`. A request with the token gets the cookie `loom_view`, which is HttpOnly and SameSite=Strict. A request with neither the token nor the cookie is refused with the HTTP status 401. Whoever has the URL can read every prompt and start runs.
+
+The page reads the HTTP API of the viewer:
+
+| Request | What it answers |
+|---|---|
+| `GET /api/runs` | The run list: the id, the workflow, the status, the step and the times of each run. |
+| `POST /api/runs` | Queues a run. The body is a JSON object with `workflow`, `question`, `prompt` and a list `memory`, as the arguments of `loom start`. It answers 201 with the id of the run, or 400 with the message of `loom start`. |
+| `GET /api/runs/<run>` | The run as a document of its steps, launches, model calls and entries. `?at=<seq>` gives it as it stood after that entry. |
+| `GET /api/runs/<run>/stream` | The same document as server-sent events, each time the run changes, until the run is delivered or abandoned. |
+| `GET /api/bodies/<digest>` | The raw request or reply body of a model call, as it was stored. |
+| `GET /api/workflows` | The workflow folders, each with its error when it does not load. |
+| `GET /api/workflows/<name>/drawing` | The workflow drawing, with each shape placed. |
+
+An unknown run, body or workflow gets 404.
 
 ## Feedback
 
@@ -189,7 +204,7 @@ journals/<run id>.jsonl   the journal of one listed run
 artifacts/<digest>        the content of one artifact
 ```
 
-- `journals` holds one file for each listed run. Each line is one JSON object with `seq`, `time`, `event`, `step`, `attrs` and `body`. The lines are in the order of the journal, and they end at the record that `journal_end` names.
+- `journals` holds one file for each listed run. Each line is one JSON object with `seq`, `time`, `event`, `step`, `attrs` and `body`. The lines are in the order of the journal, and they end at the record that `journal_end` names. The model call entries are lines like any other, with the digests and the sizes of their bodies. The folder holds no request body and no reply body of a model call.
 - `artifacts` holds one file for each artifact that a listed feedback record points at, and one for each listed revision. `<digest>` is the name of that file in the artifact folder, with no `sha256:` before it. An artifact that no listed record and no listed revision points at is not in the folder, also when a listed journal names it.
 - Loom writes the folder again for each launch of such a step, and removes it after the launch. It builds the folder from the run start record, so every launch of a run gets the same content.
 - Loom passes the folder as `--<argument> <absolute folder>`, with each underscore of the argument written as a hyphen. The function takes an argument of the Dagger type `Directory`.
@@ -249,6 +264,12 @@ A run ends as `invalid` before any model call when it bound no memory, when the 
 ## Model calls
 
 `loom serve` runs a proxy between the Dagger engine and the Anthropic API (ADR 0007). It takes Dagger's own tools out of every model call, except the ones that a step names in `builtin_tools` in the manifest. It records each model call in the journal: one entry before the call goes out, and one when its reply has ended or the call has failed (ADR 0021). The raw request and reply are kept in `loom.db`, compressed, and no header is kept (ADR 0022).
+
+- The start entry, `loom.model_call.start`, names the call, the model, whether the reply streams, and the request by its digest and size. The stored request is the one that reached the model, without the tools that the step does not allow.
+- The end entry, `loom.model_call.end`, holds the status of the call, the HTTP status, the request id, the stop reason, the duration, the usage, and the reply by its digest and size. It holds the thinking of the reply apart from its text and its tool calls. A streamed reply and a JSON reply give the same entry.
+- The status is `ok` for a reply that ended normally, `error` for an error reply or a model API that could not be reached, `refused` for a reply that called a tool the step does not allow, and `cut` for a stream that ended early.
+- A call whose start entry cannot be written is not sent, and the step gets an API error. A launch in which an end entry cannot be written fails, and the kernel retries it as any failed launch.
+- The end record of a step still holds its conversations inline.
 
 - The model key is `ANTHROPIC_API_KEY` in the environment of `loom serve`. A `.env` file is not read.
 - The proxy listens on the Docker bridge address. `LOOM_PROXY_ADDR` sets another address that the engine can reach.

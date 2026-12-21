@@ -7,7 +7,8 @@ Status: approved by the owner, 2026-11-22. MVP step 2 in `docs/mvp.md`. Signatur
 ```
 loom-engine/
 ├── go.mod                  # one dependency: modernc.org/sqlite (ADR 0006)
-├── cmd/loom/main.go        # start, status, answer, serve
+├── cmd/loom/main.go        # start, status, answer, serve and the other commands
+├── cmd/loom/view.go        # view: serves the viewer (ADR 0020, ADR 0023)
 ├── internal/kernel/
 │   ├── topology.go         # Topology, Step
 │   ├── next.go             # Next(): no I/O
@@ -19,8 +20,16 @@ loom-engine/
 │   ├── runner.go           # Runner
 │   ├── dagger.go           # Runner: dagger api call
 │   ├── proxy.go            # ModelProxy: sets the tool list of every model call (ADR 0007) and records it (ADR 0021)
+│   ├── calls.go            # CallJournal: the entries and the bodies of a model call (ADR 0021, ADR 0022)
 │   ├── fake_test.go        # fake Runner, with kill points
 │   └── testdata/           # a stand-in for the dagger CLI, for tests without an engine
+├── internal/view/          # the viewer that loom view serves (ADR 0020)
+│   ├── fold.go             # Doc: the fold of a run's journal, also as it stood after one entry
+│   ├── layout.go           # Drawing: the layout of a workflow drawing
+│   ├── server.go           # Server: the HTTP API, the page and the Host, Origin and token guard
+│   ├── stream.go           # the live stream of a run, as server-sent events
+│   ├── page/               # index.html, app.js, style.css, built into the binary
+│   └── testdata/golden/    # the expected drawing of each workflow
 ├── modules/
 │   ├── role/               # modules/role: the shared package loom_role, no Dagger module (ADR 0015)
 │   │   ├── src/loom_role/  # chat.py, role.py, lessons.py

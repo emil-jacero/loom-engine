@@ -107,6 +107,7 @@ artifacts/<digest>        the content of one artifact
 ```
 
 - Loom builds the folder from the run start record, never from the newest state of the store. So a second launch gets the same content as the first.
+- A journal file holds the model call entries of its run with the digests of their bodies. The folder holds no body of a model call (ADR 0022).
 - `artifacts` holds each artifact that a listed feedback record or a listed revision points at. Any other artifact is left out.
 - Loom removes the folder after the launch.
 - The function takes the folder as an argument of the Dagger type `Directory`. A step that names no argument gets the bundle only.
