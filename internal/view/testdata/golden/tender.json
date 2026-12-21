@@ -1,0 +1,14 @@
+{
+  "nodes": [
+    {"id": "abandon", "kind": "abandon"},
+    {"id": "deliver", "kind": "deliver"},
+    {"id": "sort", "kind": "agent", "memory": [{"name": "recall"}]}
+  ],
+  "edges": [
+    {"from": "sort", "to": "abandon", "label": "ask"},
+    {"from": "sort", "to": "deliver", "label": "done"},
+    {"from": "sort", "to": "abandon", "label": "escalate"},
+    {"from": "sort", "to": "abandon", "label": "invalid"},
+    {"from": "sort", "to": "abandon", "label": "limit"}
+  ]
+}

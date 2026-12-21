@@ -1,0 +1,34 @@
+{
+  "nodes": [
+    {"id": "abandon", "kind": "abandon"},
+    {"id": "deliver", "kind": "deliver"},
+    {
+      "id": "draft",
+      "kind": "agent",
+      "memory": [{"name": "lessons", "write": true}, {"name": "notes"}],
+      "secrets": {"api_key": "DRAFT_KEY"},
+      "tools": ["ListMethods", "ReadTrace"]
+    },
+    {
+      "id": "publish",
+      "kind": "agent",
+      "memory": [{"name": "lessons", "write": true}, {"name": "notes"}]
+    },
+    {"id": "review", "kind": "gate"}
+  ],
+  "edges": [
+    {"from": "draft", "to": "abandon", "label": "ask"},
+    {"from": "draft", "to": "review", "label": "done"},
+    {"from": "draft", "to": "abandon", "label": "escalate"},
+    {"from": "draft", "to": "abandon", "label": "invalid"},
+    {"from": "draft", "to": "abandon", "label": "limit"},
+    {"from": "publish", "to": "abandon", "label": "ask"},
+    {"from": "publish", "to": "deliver", "label": "done"},
+    {"from": "publish", "to": "abandon", "label": "escalate"},
+    {"from": "publish", "to": "abandon", "label": "invalid"},
+    {"from": "publish", "to": "abandon", "label": "limit"},
+    {"from": "review", "to": "publish", "label": "approve"},
+    {"from": "review", "to": "abandon", "label": "drop"},
+    {"from": "review", "to": "draft", "label": "revise", "back": true, "max_visits": 3}
+  ]
+}

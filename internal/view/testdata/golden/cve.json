@@ -1,0 +1,14 @@
+{
+  "nodes": [
+    {"id": "abandon", "kind": "abandon"},
+    {"id": "deliver", "kind": "deliver"},
+    {"id": "rate", "kind": "agent", "memory": [{"name": "recall"}]}
+  ],
+  "edges": [
+    {"from": "rate", "to": "abandon", "label": "ask"},
+    {"from": "rate", "to": "deliver", "label": "done"},
+    {"from": "rate", "to": "abandon", "label": "escalate"},
+    {"from": "rate", "to": "abandon", "label": "invalid"},
+    {"from": "rate", "to": "abandon", "label": "limit"}
+  ]
+}

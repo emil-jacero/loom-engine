@@ -1,0 +1,29 @@
+{
+  "nodes": [
+    {"id": "abandon", "kind": "abandon"},
+    {"id": "deliver", "kind": "deliver"},
+    {"id": "plan", "kind": "gate"},
+    {"id": "research", "kind": "agent", "memory": [{"name": "recall"}]},
+    {"id": "scope", "kind": "agent", "memory": [{"name": "recall"}]},
+    {"id": "write", "kind": "agent", "memory": [{"name": "recall"}]}
+  ],
+  "edges": [
+    {"from": "plan", "to": "research", "label": "approve"},
+    {"from": "plan", "to": "scope", "label": "revise", "back": true, "max_visits": 3},
+    {"from": "research", "to": "abandon", "label": "ask"},
+    {"from": "research", "to": "write", "label": "done"},
+    {"from": "research", "to": "abandon", "label": "escalate"},
+    {"from": "research", "to": "abandon", "label": "invalid"},
+    {"from": "research", "to": "abandon", "label": "limit"},
+    {"from": "scope", "to": "abandon", "label": "ask"},
+    {"from": "scope", "to": "plan", "label": "done"},
+    {"from": "scope", "to": "abandon", "label": "escalate"},
+    {"from": "scope", "to": "abandon", "label": "invalid"},
+    {"from": "scope", "to": "abandon", "label": "limit"},
+    {"from": "write", "to": "abandon", "label": "ask"},
+    {"from": "write", "to": "deliver", "label": "done"},
+    {"from": "write", "to": "abandon", "label": "escalate"},
+    {"from": "write", "to": "abandon", "label": "invalid"},
+    {"from": "write", "to": "abandon", "label": "limit"}
+  ]
+}

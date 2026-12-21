@@ -87,7 +87,7 @@ Settled at Program design.
 
 ### Drawing layout
 
-- `view.Layout(wf kernel.Workflow) Drawing`.
+- `view.Layout(wf kernel.LoadedWorkflow) Drawing`, from `kernel.LoadWorkflow`.
 - `Drawing` holds `nodes` (id, kind `agent`, `gate`, `deliver` or `abandon`, position and size, and for an agent its memory, secrets and tools), `edges` (from, to, label, and `back: true` for a loop, with the target's `max_visits`) and the size of the whole.
 - Errors: none. A workflow that does not load never reaches the layout.
 - Hides: the placement of nodes and the routing of lines.
