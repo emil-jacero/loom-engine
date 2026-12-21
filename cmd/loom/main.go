@@ -79,6 +79,8 @@ const usage = `usage:
                                        A run's own artifact is <run>/<name>.
                                        Show, list and facts take an address,
                                        loom:<name>, where they take a name
+  loom artifact list --run <run>       list what a run took in when it
+                                       started and each revision it wrote
   loom serve [--drain] [--poll 1s] [--timeout 30m]
   loom view                            serve the viewer of the runs of
                                        LOOM_HOME on http://127.0.0.1:7420/,

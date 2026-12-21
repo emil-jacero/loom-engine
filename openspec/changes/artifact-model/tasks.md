@@ -28,8 +28,8 @@
 
 ## 6. The artifacts of a run
 
-- [ ] 6.1 Write the tests: a store test of `RunRevisions` in `internal/kernel`, and command tests in `cmd/loom` for `loom artifact list --run`, covering the scenarios of S6.
-- [ ] 6.2 Add `RunRevisions` to `internal/kernel/sqlite.go` and the option `--run` to `loom artifact list`, with the lines of what the run took in read from the run start record, and its line in the usage text. Check that `sh scripts/test.sh` passes.
+- [x] 6.1 Write the tests: a store test of `RunRevisions` in `internal/kernel`, and command tests in `cmd/loom` for `loom artifact list --run`, covering the scenarios of S6.
+- [x] 6.2 Add `RunRevisions` to `internal/kernel/sqlite.go` and the option `--run` to `loom artifact list`, with the lines of what the run took in read from the run start record, and its line in the usage text. Check that `sh scripts/test.sh` passes.
 
 ## 7. A run reads only text
 

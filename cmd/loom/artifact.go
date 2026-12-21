@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"unicode/utf8"
@@ -23,20 +24,24 @@ const artifactUsage = `usage:
   loom artifact facts <name|address>[@<revision>]
   loom artifact edit <name> -m "<why>"
   loom artifact show <name|address>[@<revision>]
-  loom artifact list [<name|address>]`
+  loom artifact list [<name|address>]
+  loom artifact list --run <run>`
 
 // artifact runs the commands on the revisions of an artifact. add and edit
 // take a project artifact only. facts prints the facts of the newest
 // revision of a project artifact, or of the revision after the @. show,
 // facts and list take a name or an address, loom:<name>, and show and list
 // take a project artifact or a run's own artifact, <run>/<name>. list with no name prints the project
-// artifacts.
+// artifacts. list --run <run> prints what the run took in and what it wrote.
 func artifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) error {
 	if len(args) >= 1 && args[0] == "edit" {
 		return editArtifact(store, artifacts, args[1:], out)
 	}
 	if len(args) >= 1 && args[0] == "add" {
 		return addArtifact(store, artifacts, args[1:], out)
+	}
+	if len(args) >= 1 && args[0] == "list" && slices.Contains(args[1:], "--run") {
+		return listRunArtifacts(store, args[1:], out)
 	}
 	if len(args) == 1 && args[0] == "list" {
 		return listProjectArtifacts(store, out)
@@ -294,6 +299,90 @@ func listProjectArtifacts(store *kernel.SQLite, out io.Writer) error {
 	fmt.Fprintln(w, "ARTIFACT\tNEWEST\tTIME")
 	for _, v := range newest {
 		fmt.Fprintf(w, "%s\t%d\t%s\n", v.Artifact, v.Number, v.Time)
+	}
+	return w.Flush()
+}
+
+// listRunArtifacts runs loom artifact list --run <run>. It prints a header
+// line, then one line for each revision that the run took in when it started,
+// then one line for each revision that a step of the run wrote, in the order
+// of the writes. A line holds the address, the number, in or out, the step or
+// a hyphen, and the media type. A run that took in nothing and wrote nothing
+// gets the line no artifact. A name beside --run is refused.
+func listRunArtifacts(store *kernel.SQLite, args []string, out io.Writer) error {
+	var runID string
+	var names []string
+	for i := 0; i < len(args); i++ {
+		if args[i] != "--run" {
+			names = append(names, args[i])
+			continue
+		}
+		if i+1 >= len(args) {
+			return fmt.Errorf("artifact list: --run needs a run\n%s", artifactUsage)
+		}
+		i++
+		runID = args[i]
+	}
+	if len(names) > 0 {
+		return fmt.Errorf("artifact list: --run takes no name, but %q is given\n%s", names[0], artifactUsage)
+	}
+	r, ok, err := store.Get(runID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("run %s: not found", runID)
+	}
+	entries, err := store.Journal(r.ID)
+	if err != nil {
+		return err
+	}
+	bound, err := kernel.ReadBoundMemory(entries)
+	if err != nil {
+		return err
+	}
+	type line struct {
+		address, number, way, step, mediaType string
+	}
+	var lines []line
+	// What the run took in: each memory that was bound to a revision when the
+	// run started, once for each revision. A memory bound to a name with no
+	// revision took in nothing.
+	seen := map[string]bool{}
+	for _, name := range slices.Sorted(maps.Keys(bound)) {
+		m := bound[name]
+		if m.Empty() {
+			continue
+		}
+		key := fmt.Sprintf("%s@%d", m.Artifact, m.Revision)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		revs, err := store.Revisions(m.Artifact)
+		if err != nil {
+			return err
+		}
+		if m.Revision < 1 || m.Revision > len(revs) {
+			return fmt.Errorf("run %s: the memory %s took in %s, which has no revision %d", r.ID, name, m.Artifact, m.Revision)
+		}
+		lines = append(lines, line{kernel.Address(m.Artifact), strconv.Itoa(m.Revision), "in", "-", revs[m.Revision-1].MediaType})
+	}
+	wrote, err := store.RunRevisions(r.ID)
+	if err != nil {
+		return err
+	}
+	for _, v := range wrote {
+		lines = append(lines, line{kernel.Address(v.Artifact), strconv.Itoa(v.Number), "out", v.Step, v.MediaType})
+	}
+	if len(lines) == 0 {
+		_, err := fmt.Fprintln(out, "no artifact")
+		return err
+	}
+	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(w, "ARTIFACT\tREVISION\tWAY\tSTEP\tMEDIA TYPE")
+	for _, l := range lines {
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", l.address, l.number, l.way, l.step, l.mediaType)
 	}
 	return w.Flush()
 }
