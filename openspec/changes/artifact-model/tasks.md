@@ -38,6 +38,6 @@
 
 ## 8. Docs and records
 
-- [ ] 8.1 Write `docs/milestones/4-artifacts/README.md` and `docs/milestones/4-artifacts/decisions.md`: the plan of the milestone, its four changes in their order, and the decisions of the owner that are no ADRs, taken from `decisions.md` of this change. Check that both files exist and that the README links to the roadmap, the change and the ADR.
-- [ ] 8.2 Change milestone 4 in `docs/roadmap.md` as the Changed list of the Docs section says. Check that a search for `outside a workflow` and for `To settle in the first change` finds no line that is still false.
-- [ ] 8.3 Add the facts, the address and the three commands to `docs/reference.md`, and the field `facts` and the table `facts` to `docs/program-design.md`. Check each item of the New and the Changed list of the Docs section against the docs, and that `sh scripts/check.sh` passes.
+- [x] 8.1 Write `docs/milestones/4-artifacts/README.md` and `docs/milestones/4-artifacts/decisions.md`: the plan of the milestone, its four changes in their order, and the decisions of the owner that are no ADRs, taken from `decisions.md` of this change. Check that both files exist and that the README links to the roadmap, the change and the ADR.
+- [x] 8.2 Change milestone 4 in `docs/roadmap.md` as the Changed list of the Docs section says. Check that a search for `outside a workflow` and for `To settle in the first change` finds no line that is still false.
+- [x] 8.3 Add the facts, the address and the three commands to `docs/reference.md`, and the field `facts` and the table `facts` to `docs/program-design.md`. Check each item of the New and the Changed list of the Docs section against the docs, and that `sh scripts/check.sh` passes.

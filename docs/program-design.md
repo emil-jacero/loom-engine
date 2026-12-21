@@ -88,6 +88,8 @@ type Runner interface {
 
 ## Store
 
+`revisions` holds one row for each revision of an artifact. `facts(artifact, number, name, value)` holds the open facts of a revision, one row for each fact, keyed by the artifact, the number and the name. The columns of a revision stay as they are.
+
 `runs` holds the fields of `Run`, one row per run. `journal(seq INTEGER PRIMARY KEY, run_id, time, event, step, attrs, body)` holds one row per record.
 
 Events: `loom.run.start`, `loom.step.start` (the bundle), `loom.step.end` (outcome, output, conversations, tool calls, artifact digests), `loom.retry` (why a launch failed), `loom.gate.answer` and `loom.run.end`.
@@ -108,12 +110,14 @@ Every step gets the same bundle. The kernel fills it from the store without know
 ```json
 {"outcome": "done",
  "output": {"angles": [{"question": "…", "why": "…"}]},
- "artifacts": [{"name": "report.md", "media_type": "text/markdown", "content": "…"}],
+ "artifacts": [{"name": "report.md", "media_type": "text/markdown", "content": "…", "why": "…", "facts": {"topic": "sky"}}],
  "conversations": [{"model": "claude-opus-5-5", "system": "…", "tools": [], "messages": [],
                     "usage": {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}}],
  "tool_calls": {"search": 0, "fetch": 0},
  "error": ""}
 ```
+
+An artifact may hold `facts`, an optional object of text values.
 
 ## Python: signatures
 
