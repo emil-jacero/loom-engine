@@ -54,6 +54,27 @@ if [ -n "$bundle" ]; then
 	cp "$bundle" "$module/bundle-$function.json"
 fi
 
+# A file FUNCTION.model.bg.json in MODULE is a model call that the stand-in
+# sends in the background and never waits for, as a Dagger engine that ends
+# while a call of the launch still passes through the proxy. The stand-in
+# goes on once a file FUNCTION.model.bg.arrived exists in MODULE (the test's
+# model API writes it when the call reaches it), or after ten seconds. It
+# writes its own process id to pid-FUNCTION.txt first.
+if [ -f "$module/$function.model.bg.json" ]; then
+	echo $$ > "$module/pid-$function.txt"
+	curl -sS -o /dev/null -X POST \
+		-H "content-type: application/json" \
+		-H "anthropic-version: 2023-06-01" \
+		-H "x-api-key: ${ANTHROPIC_API_KEY:-}" \
+		--data-binary "@$module/$function.model.bg.json" \
+		"$ANTHROPIC_BASE_URL/v1/messages" </dev/null >/dev/null 2>&1 &
+	waited=0
+	while [ ! -f "$module/$function.model.bg.arrived" ] && [ "$waited" -lt 500 ]; do
+		sleep 0.02
+		waited=$((waited + 1))
+	done
+fi
+
 # A file FUNCTION.model.json in MODULE is one model call: the stand-in sends
 # it to the model API at ANTHROPIC_BASE_URL, as Dagger would, with the key of
 # ANTHROPIC_API_KEY, before it answers. It keeps the reply in

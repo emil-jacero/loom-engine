@@ -2,11 +2,20 @@ package kernel
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
+	"time"
 )
 
 // The tests of a call entry that cannot be written (design.md, Interface
@@ -236,5 +245,158 @@ func TestTwoLaunchesWhoseEndEntriesAreRefusedEndTheStepAsInvalid(t *testing.T) {
 	}](t, only(t, store, r.ID, EventStepEnd).Attrs)
 	if end.Outcome != Invalid {
 		t.Fatalf("the step ended as %q, want invalid", end.Outcome)
+	}
+}
+
+// The calls of a launch that ends while a call still passes through the
+// proxy (fix round 1, F29). The stand-in for dagger sends one call in the
+// background (run.model.bg.json) and ends without waiting for it; the
+// stand-in model API holds the reply of that call until the test releases
+// it.
+
+// heldRequest is the model call that the stand-in model API holds.
+const heldRequest = `{"model":"claude-opus-5-5","max_tokens":1024,"stream":false,"messages":[{"role":"user","content":"Hold this call."}]}`
+
+// refusedReply is a JSON reply that calls DangEval, one of Dagger's own
+// tools, which a step with no builtin_tools does not allow.
+const refusedReply = `{"id":"msg_9","type":"message","role":"assistant","model":"claude-opus-5-5",` +
+	`"content":[{"type":"tool_use","id":"toolu_9","name":"DangEval","input":{}}],` +
+	`"stop_reason":"tool_use","stop_sequence":null,"usage":{"input_tokens":5,"output_tokens":6}}`
+
+// heldModel stands in for the model API. It holds the reply of heldRequest
+// until release is closed, after it wrote the file run.model.bg.arrived in
+// module, and answers any other call with refusedReply.
+func heldModel(t *testing.T, module string) (url string, release func()) {
+	t.Helper()
+	released := make(chan struct{})
+	var once sync.Once
+	release = func() { once.Do(func() { close(released) }) }
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		if !strings.Contains(string(raw), "Hold this call.") {
+			io.WriteString(w, refusedReply) //nolint:errcheck
+			return
+		}
+		os.WriteFile(filepath.Join(module, "run.model.bg.arrived"), nil, 0o644) //nolint:errcheck // the stand-in for dagger then waits ten seconds
+		select {
+		case <-released:
+		case <-r.Context().Done():
+		}
+		io.WriteString(w, thinkingReply) //nolint:errcheck
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(release) // before Close, which waits for the held call
+	return srv.URL, release
+}
+
+// gone waits until the process pid of the stand-in for dagger has ended and
+// been reaped, which Launch does when the process ends.
+func gone(t *testing.T, module string) <-chan struct{} {
+	t.Helper()
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		deadline := time.Now().Add(10 * time.Second)
+		for time.Now().Before(deadline) {
+			raw, err := os.ReadFile(filepath.Join(module, "pid-run.txt"))
+			if pid, perr := strconv.Atoi(strings.TrimSpace(string(raw))); err == nil && perr == nil && syscall.Kill(pid, 0) != nil {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
+	return ended
+}
+
+// unendedCalls gives the ids of the calls of callRun that have a start
+// entry and no end entry.
+func unendedCalls(entries []Entry) []string {
+	ended := map[string]bool{}
+	for _, e := range entries {
+		if e.Event == EventModelCallEnd {
+			var a struct {
+				Call string `json:"call"`
+			}
+			json.Unmarshal(e.Attrs, &a) //nolint:errcheck
+			ended[a.Call] = true
+		}
+	}
+	var open []string
+	for _, e := range entries {
+		if e.Event == EventModelCallStart {
+			var a struct {
+				Call string `json:"call"`
+			}
+			json.Unmarshal(e.Attrs, &a) //nolint:errcheck
+			if !ended[a.Call] {
+				open = append(open, a.Call)
+			}
+		}
+	}
+	return open
+}
+
+func TestALaunchThatEndsWithACallInFlightReturnsOnlyAfterItsEndEntry(t *testing.T) {
+	for name, files := range map[string]map[string]string{
+		"a refused tool": {
+			"run.json":          `{"outcome": "done", "output": {"answer": "Rayleigh scattering."}}`,
+			"run.model.json":    plainRequest,
+			"run.model.bg.json": heldRequest,
+		},
+		"a module error": {
+			"run.json":          `{"outcome": "done", "output": {"answer": "Rayleigh scattering."}}`,
+			"run.fail":          "",
+			"run.model.bg.json": heldRequest,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			// Scenario: A crashed launch keeps its calls
+			// Fails when: Dagger.Launch returns on a refused tool or a module error before the model calls of the launch that still pass through the proxy have ended, so a call has a start entry and no end entry when Launch returns, and its end entry comes after the kernel's loom.retry
+			store := callStore(t)
+			runner, module := fakeModule(t, files)
+			url, release := heldModel(t, module)
+			t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
+			p, err := StartModelProxy("127.0.0.1:0", url, store)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { p.Close() })
+			runner.Proxy = p
+
+			returned := make(chan []Entry, 1)
+			go func() {
+				runner.Launch(context.Background(), module, Step{ID: callStep, Kind: KindAgent, Module: module}, callBundle, "") //nolint:errcheck // the launch fails either way
+				entries, err := store.Journal(callRun)
+				if err != nil {
+					t.Error(err)
+				}
+				returned <- entries
+			}()
+			// The held call is released once the stand-in for dagger has
+			// ended and a little more, or once Launch has returned.
+			var entries []Entry
+			select {
+			case entries = <-returned:
+			case <-gone(t, module):
+				select {
+				case entries = <-returned:
+				case <-time.After(200 * time.Millisecond):
+					release()
+					select {
+					case entries = <-returned:
+					case <-time.After(5 * time.Second):
+						t.Fatal("Launch did not return within 5 seconds after the held call was released")
+					}
+				}
+			}
+			release()
+			if !slices.ContainsFunc(entries, func(e Entry) bool { return e.Event == EventModelCallStart }) {
+				t.Fatalf("the journal holds no call of the launch; the test needs the held call on record: %d entries", len(entries))
+			}
+			if open := unendedCalls(entries); len(open) > 0 {
+				t.Fatalf("when Launch returned, the calls %v of the launch had a start entry and no end entry", open)
+			}
+		})
 	}
 }

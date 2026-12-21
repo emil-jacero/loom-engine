@@ -455,3 +455,39 @@ func TestAnUnknownBodyIsNotFoundAndChangesNothing(t *testing.T) {
 	}
 	sameStore(t, before, storedOf(t, store, id))
 }
+
+// The run of the whole journal (fix round 1, F21): docs/principles.md rule
+// 3, the run's row holds where the run is. The Fold seam cannot tell the
+// whole journal from a prefix of it, so this test sits at the viewer server,
+// which knows whether at was given.
+
+func TestTheWholeRunShowsTheStatusAndStepOfItsRow(t *testing.T) {
+	// Scenario: A gate that waits is shown as waiting
+	// Fails when: GET /api/runs/{id} with no at gives the run the status and the current step that a replay of its journal gives (waiting at the gate plan), and not those that the run's row holds (ready at write)
+	store := emptyStore(t)
+	r := created(t, store, gated)
+	begun(t, store, r)
+	// The row moves on to write, where a replay of the step end of scope
+	// would wait at plan.
+	rec := kernel.Record{Outcome: kernel.Done, Output: json.RawMessage(`{"answer":"Rayleigh scattering."}`)}
+	if err := store.Finish(r, rec, "write", kernel.Ready, map[string]int{"scope": 1}); err != nil {
+		t.Fatal(err)
+	}
+	if row, ok, err := store.Get(r.ID); err != nil || !ok || row.State != "write" || row.Status != kernel.Ready {
+		t.Fatalf("the row is %+v (found %v, error %v); the test needs it ready at write", row, ok, err)
+	}
+
+	_, raw := runDoc(t, viewer(t, store), r.ID)
+	var got struct {
+		Run struct {
+			Status string `json:"status"`
+			State  string `json:"state"`
+		} `json:"run"`
+	}
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatalf("the view document %s: %v", raw, err)
+	}
+	if got.Run.Status != "ready" || got.Run.State != "write" {
+		t.Fatalf("the whole run is %s at %s, want ready at write as its row holds: %s", got.Run.Status, got.Run.State, raw)
+	}
+}

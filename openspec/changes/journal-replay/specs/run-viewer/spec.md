@@ -148,7 +148,7 @@ The viewer SHALL draw each kind of element of a workflow with its own shape: an 
 
 ### Requirement: The viewer queues a new run
 
-A person SHALL be able to start a run of a workflow from the viewer, with its question, its prompt and the memory it binds. The viewer SHALL check and create the run as `loom start` does with the same arguments, and SHALL only queue it: `loom serve` runs it. A start that `loom start` would refuse SHALL be refused with the same message, and SHALL create no run.
+A person SHALL be able to start a run of a workflow from the viewer, with its question, its prompt and the memory it binds. The viewer SHALL check and create the run as `loom start` does with the same arguments, and SHALL only queue it: `loom serve` runs it. A start that `loom start` would refuse SHALL be refused with the same message, and SHALL create no run. The viewer SHALL take a workflow only by a name of its workflow list.
 
 #### Scenario: A run is queued
 - **WHEN** a person starts the workflow `stub` from the viewer with a question
@@ -161,3 +161,7 @@ A person SHALL be able to start a run of a workflow from the viewer, with its qu
 #### Scenario: The viewer runs nothing
 - **WHEN** a run is queued from the viewer, and no `loom serve` runs
 - **THEN** the run stays ready, and the viewer shows it as waiting for `loom serve`
+
+#### Scenario: A workflow path is refused
+- **WHEN** a person starts a workflow from the viewer by a folder path, such as `../other` or an absolute path, even one that holds a `workflow.json`
+- **THEN** the viewer refuses the start, and the store holds no new run

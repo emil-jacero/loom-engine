@@ -2,6 +2,8 @@ package kernel
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net"
@@ -537,4 +539,111 @@ func TestDifferentBodiesAreKeptApart(t *testing.T) {
 			t.Errorf("the body %s reads back as %s", digest, back)
 		}
 	}
+}
+
+// The cap on a streamed reply (fix round 1, F8). No scenario names the cap;
+// these tests serve the requirement "The kernel records the reply of a model
+// call". The JSON path keeps at most maxModelBody bytes of a reply, the
+// first ones; a stream past the cap is kept the same way, and still gets its
+// end entry. The test lowers maxModelBody to smallCap for its own run, so
+// the stream is only a few KiB.
+
+// smallCap is the cap on a body that the test of a stream past the cap sets.
+const smallCap = 4 << 10
+
+// padEvent is a server-sent event of one comment line of padding: a stream
+// may hold it, and no parser of events reads it. With its line ends it is
+// 1 KiB long.
+var padEvent = ": " + strings.Repeat("x", 1<<10-4) + "\n\n"
+
+// longStream writes fullStream with padding events after message_start, so
+// that the whole stream is longer than maxModelBody, to w and returns its
+// length.
+func longStream(w io.Writer) (int64, error) {
+	var n int64
+	write := func(s string) error {
+		k, err := io.WriteString(w, s)
+		n += int64(k)
+		return err
+	}
+	if err := write(fullStream[0]); err != nil {
+		return n, err
+	}
+	for range maxModelBody/int64(len(padEvent)) + 2 {
+		if err := write(padEvent); err != nil {
+			return n, err
+		}
+	}
+	for _, e := range fullStream[1:] {
+		if err := write(e); err != nil {
+			return n, err
+		}
+	}
+	return n, nil
+}
+
+// longStreamModel stands in for a model API that answers every call with
+// longStream.
+func longStreamModel(t *testing.T) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body) //nolint:errcheck
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(http.StatusOK)
+		longStream(w) //nolint:errcheck // the proxy has gone away
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// sendDiscarding makes one model call through the launch and reads the
+// reply to its end without keeping it.
+func sendDiscarding(t *testing.T, l *ProxyLaunch, body string) {
+	t.Helper()
+	resp, err := http.Post(l.URL+"/v1/messages", "application/json", strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	io.Copy(io.Discard, resp.Body) //nolint:errcheck // a broken reply is the proxy's to record
+}
+
+func TestAStreamPastTheCapKeepsOnlyTheCapOfItsBytes(t *testing.T) {
+	// Scenario: A streamed reply gives the same entry
+	// Fails when: the proxy keeps the whole of a streamed reply longer than maxModelBody as its reply body, where the JSON path keeps only the first maxModelBody bytes, or the call gets no end entry
+	was := maxModelBody
+	t.Cleanup(func() { maxModelBody = was }) // the last cleanup: after the proxy has closed
+	maxModelBody = smallCap
+	store := callStore(t)
+	sendDiscarding(t, recordedLaunch(t, longStreamModel(t).URL, store), streamRequest)
+
+	a := decode[endAttrs](t, awaitEnd(t, store).Attrs)
+	if a.Reply == nil || a.Reply.Size != maxModelBody {
+		t.Fatalf("the end entry names the reply %+v, want the first %d bytes of the stream", a.Reply, maxModelBody)
+	}
+	first := sha256.New()
+	longStream(&capped{w: first, left: maxModelBody}) //nolint:errcheck // capped ends the write at the cap
+	if want := hex.EncodeToString(first.Sum(nil)); a.Reply.Digest != want {
+		t.Fatalf("the stored reply has the digest %s, want %s of the first %d bytes of the stream", a.Reply.Digest, want, maxModelBody)
+	}
+}
+
+// capped passes on the first left bytes written to it, and refuses the rest.
+type capped struct {
+	w    io.Writer
+	left int64
+}
+
+func (c *capped) Write(p []byte) (int, error) {
+	if c.left <= 0 {
+		return 0, io.ErrShortWrite
+	}
+	if int64(len(p)) > c.left {
+		n, _ := c.w.Write(p[:c.left])
+		c.left -= int64(n)
+		return n, io.ErrShortWrite
+	}
+	n, err := c.w.Write(p)
+	c.left -= int64(n)
+	return n, err
 }

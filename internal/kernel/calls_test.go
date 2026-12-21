@@ -584,3 +584,40 @@ func jsonEqual(t *testing.T, got json.RawMessage, want string) bool {
 	wb, _ := json.Marshal(w)
 	return bytes.Equal(gb, wb)
 }
+
+// The model of the end entry (fix round 1, F1). No scenario names the model
+// of an end entry; decisions.md, "What does the end entry of a call hold?",
+// lists it, and these tests serve the requirement "The kernel records the
+// reply of a model call".
+
+// endModel returns the model that the end entry of callRun holds, as JSON,
+// or "" when it holds none.
+func endModel(t *testing.T, store *SQLite) string {
+	t.Helper()
+	return string(endKeys(t, awaitEnd(t, store))["model"])
+}
+
+func TestTheEndEntryOfAJSONReplyHoldsTheModelOfItsCall(t *testing.T) {
+	// Scenario: Thinking is kept apart from the answer
+	// Fails when: the loom.model_call.end entry of a call with a JSON reply holds no model, or another model than the one its start entry names
+	store := callStore(t)
+	model := newRecordingModel(t, thinkingReply, nil)
+	send(t, recordedLaunch(t, model.URL, store), plainRequest, nil)
+
+	start := decode[startAttrs](t, only(t, store, callRun, EventModelCallStart).Attrs)
+	if got := endModel(t, store); got != `"claude-opus-5-5"` || start.Model != "claude-opus-5-5" {
+		t.Fatalf("the end entry holds the model %s and the start entry %q, want both claude-opus-5-5", got, start.Model)
+	}
+}
+
+func TestTheEndEntryOfAStreamHoldsTheModelOfItsCall(t *testing.T) {
+	// Scenario: A streamed reply gives the same entry
+	// Fails when: the loom.model_call.end entry of a call with a streamed reply holds no model, or another model than the one its start entry names
+	store := callStore(t)
+	streamCall(fullStream, false)(t, store)
+
+	start := decode[startAttrs](t, only(t, store, callRun, EventModelCallStart).Attrs)
+	if got := endModel(t, store); got != `"claude-opus-5-5"` || start.Model != "claude-opus-5-5" {
+		t.Fatalf("the end entry holds the model %s and the start entry %q, want both claude-opus-5-5", got, start.Model)
+	}
+}

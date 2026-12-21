@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"sync"
@@ -315,5 +316,34 @@ func TestAGetOfTheRunListQueuesNothing(t *testing.T) {
 	status, raw := answer(serve(h, get(loopbackAddr, "/api/runs?workflow=stub&question=why")))
 	if status != http.StatusOK || len(s.calls()) != 0 {
 		t.Fatalf("GET /api/runs with a query: status %d and %d calls of Start, want the run list and none: %s", status, len(s.calls()), raw)
+	}
+}
+
+// The workflow of a start is a name of the workflow list, never a path (fix
+// round 1, F7; design.md, Interface sheet, Viewer server: 400 for a workflow
+// that is no name of the list).
+
+func TestAStartOfAWorkflowPathReachesNoStart(t *testing.T) {
+	// Scenario: A workflow path is refused
+	// Fails when: the server hands Start a workflow given as a folder path (relative with .., with a slash, or absolute, each to a folder that holds a workflow.json), or answers it with another status than 400
+	// Each path names a folder that holds a workflow.json, from the working
+	// folder <outside>/work of the test.
+	outside := t.TempDir()
+	workflowFolder(t, outside, "other", stubManifest, "scope")
+	workflowFolder(t, filepath.Join(outside, "work", "nested"), "other", stubManifest, "scope")
+	t.Chdir(filepath.Join(outside, "work"))
+	for name, path := range map[string]string{
+		"a relative path with ..":  "../other",
+		"a relative path with a /": "nested/other",
+		"an absolute path":         filepath.Join(outside, "other"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, s := startOnLoopback(t)
+			body, _ := json.Marshal(map[string]string{"workflow": path, "question": skyQuestion})
+			status, raw := answer(serve(h, postRuns(string(body))))
+			if status != http.StatusBadRequest || len(s.calls()) != 0 {
+				t.Fatalf("POST /api/runs with the workflow %q: status %d and %d calls of Start, want 400 and none: %s", path, status, len(s.calls()), raw)
+			}
+		})
 	}
 }

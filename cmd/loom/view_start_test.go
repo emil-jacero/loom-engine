@@ -262,3 +262,93 @@ func TestViewQueuesARunThatStaysReadyWithNoServe(t *testing.T) {
 		t.Fatalf("the journal of the queued run %s holds %+v, want only its run start record", id, got.Journal)
 	}
 }
+
+// The workflow of a start is a name of the workflow list, never a path
+// (fix round 1, F7; run-viewer, "The viewer queues a new run"). loom start
+// takes a folder path before it looks under LOOM_WORKFLOWS, so these tests
+// put real workflow folders outside LOOM_WORKFLOWS and run loom view in a
+// working folder of their own.
+
+// stubModules are the modules of a stand-in workflow whose steps each answer
+// done.
+var stubModules = fakeModules{
+	"scope":    {"run.json": `{"outcome": "done", "output": {"angles": [{"question": "what?", "why": "because"}]}}`},
+	"research": {"run.json": `{"outcome": "done", "output": {"findings": []}}`},
+	"write":    {"run.json": `{"outcome": "done", "output": {"title": "T"}}`},
+}
+
+// outsidePaths writes stub under LOOM_WORKFLOWS, as stubEnv does, and two
+// real workflow folders outside it: <base>/other and <base>/work/nested/flow.
+// It makes <base>/work the working folder of the test, and returns each path
+// to a folder outside LOOM_WORKFLOWS that holds a workflow.json, by name.
+func outsidePaths(t *testing.T) map[string]string {
+	t.Helper()
+	stubEnv(t)
+	base := t.TempDir()
+	writeFakeWorkflow(t, filepath.Join(base, "other"), topology, stubModules)
+	writeFakeWorkflow(t, filepath.Join(base, "work", "nested", "flow"), topology, stubModules)
+	t.Chdir(filepath.Join(base, "work"))
+	return map[string]string{
+		"a relative path with ..":  "../other",
+		"a relative path with a /": "nested/flow",
+		"an absolute path":         filepath.Join(base, "other"),
+	}
+}
+
+// startOf is the JSON object of a start of the workflow with skyQuestion.
+func startOf(t *testing.T, workflow string) string {
+	t.Helper()
+	raw, err := json.Marshal(map[string]string{"workflow": workflow, "question": "why is the sky blue?"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+func TestViewRefusesAWorkflowGivenByAPath(t *testing.T) {
+	// Scenario: A workflow path is refused
+	// Fails when: POST /api/runs through loom view answers another status than 400 to a workflow given as a folder path that holds a workflow.json (relative with .., with a slash, or absolute), as when the viewer hands the path to loom start, which queues it
+	paths := outsidePaths(t)
+	startView(t)
+	for name, path := range paths {
+		t.Run(name, func(t *testing.T) {
+			if status, raw := postStart(t, startOf(t, path)); status != http.StatusBadRequest {
+				t.Fatalf("POST /api/runs with the workflow %q: status %d, want 400: %s", path, status, raw)
+			}
+		})
+	}
+}
+
+func TestViewCreatesNoRunForAWorkflowGivenByAPath(t *testing.T) {
+	// Scenario: A workflow path is refused
+	// Fails when: a start through loom view of a workflow given as a folder path outside LOOM_WORKFLOWS leaves a new run in the store, whatever the viewer answers
+	paths := outsidePaths(t)
+	startView(t)
+	for name, path := range paths {
+		t.Run(name, func(t *testing.T) {
+			before := runCount(t)
+			postStart(t, startOf(t, path))
+			if after := runCount(t); after != before {
+				t.Fatalf("a start of the workflow %q left %d new runs in the store, want none", path, after-before)
+			}
+		})
+	}
+}
+
+func TestViewTakesAWorkflowNameFromItsListAndNotFromTheWorkingFolder(t *testing.T) {
+	// Scenario: A run is queued
+	// Fails when: the viewer looks a name up as a path first, as loom start does, so a folder of that name in the working folder of loom view is queued in place of the workflow of that name under LOOM_WORKFLOWS
+	listed := stubEnv(t)
+	work := t.TempDir()
+	writeFakeWorkflow(t, filepath.Join(work, "stub"), topology, stubModules)
+	t.Chdir(work)
+	startView(t)
+	id := queuedByView(t, startOf(t, "stub"))
+	want, err := filepath.Abs(listed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := recorded(t, id).Module; got != want {
+		t.Fatalf("the viewer queued the workflow folder %s for the name stub, want %s of the workflow list", got, want)
+	}
+}

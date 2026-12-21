@@ -139,6 +139,7 @@ type viewDoc struct {
 }
 
 func TestAStubRunWithOneModelCallIsShownByView(t *testing.T) {
+	// Scenario: A delivered run is shown whole
 	// Done when: a run of workflows/stub with one JSON model call through the proxy holds both call entries, and GET /api/runs/{id} from loom view returns that call with its thinking and text
 	// Fails when: loom serve does not record the call through its proxy in the store, or loom view does not serve that call with its thinking and text
 	root := fakeWorkflowsEnv(t)

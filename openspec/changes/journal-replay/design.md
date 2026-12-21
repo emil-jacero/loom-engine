@@ -72,14 +72,14 @@ Settled at Program design.
 - `(*SQLite).Body(digest string) ([]byte, bool, error)` returns the raw bytes of a body.
 - The journal entries:
   - `loom.model_call.start`: attrs `call` (an id such as `c-3fa91c`, unique in the run), `model`, `stream` (true or false), `request` (`digest`, `size`). Body `{}`.
-  - `loom.model_call.end`: attrs `call`, `status` (`ok`, `error`, `refused` or `cut`), `http_status`, `request_id`, `stop_reason`, `duration_ms`, `usage` (as the model API gives it), `reply` (`digest`, `size`, or absent with no body), `refused_tool` (with `refused` only), `error` (a short text, with `error` and `cut` only). Body `thinking` (a list of `{text}` or `{redacted: true}`), `text` (a list of texts), `tool_calls` (a list of `{id, name, input}`).
+  - `loom.model_call.end`: attrs `call`, `model` (the model of the request, as in the start entry), `status` (`ok`, `error`, `refused` or `cut`), `http_status`, `request_id`, `stop_reason`, `duration_ms`, `usage` (as the model API gives it), `reply` (`digest`, `size`, or absent with no body), `refused_tool` (with `refused` only), `error` (a short text, with `error` and `cut` only). Body `thinking` (a list of `{text}` or `{redacted: true}`), `text` (a list of texts), `tool_calls` (a list of `{id, name, input}`).
 - Order: the start entry is written before the request goes out. The end entry is written after the last byte of the reply has been passed on, or when the call fails.
 - Errors: a start entry that cannot be written answers the step with HTTP 500 and `api_error`, and nothing goes out. An end entry that cannot be written marks the launch failed, and `Dagger.Launch` returns an error that names the call, so the kernel retries the launch.
 - Hides: the tool filter, the parse of a stream into thinking, text and tool calls, the digest and the compression of bodies.
 
 ### Fold
 
-- `view.Fold(run kernel.Run, entries []kernel.Entry) Doc`. Entries are in journal order. A prefix of the entries gives the document as it stood after the last of them.
+- `view.Fold(run kernel.Run, entries []kernel.Entry) Doc`. Entries are in journal order. A prefix of the entries gives the document as it stood after the last of them. For the whole run, the run's status and current step come from its row; for a prefix of a replay, from the entries up to it.
 - `Doc` holds `run` (id, workflow, status, state, times), `steps` (in order, each with its kind, its launches, and its answer for a gate), and for each launch its `calls` (call id, status, open or cut, model, duration, usage, thinking, text, tool calls, the digests of its bodies). It holds `events` too: the seq, the time and a short label of every entry, for the lanes and the replay.
 - A call with a start entry and no end entry is `open` while the run's status is `running` and its launch is still at work, and `cut` once its launch has ended (a later `loom.retry`, `loom.step.end` or `loom.step.start` of the same step) or the run no longer runs.
 - Errors: none. An entry of an unknown event is kept in `events` and changes nothing else.
@@ -103,7 +103,7 @@ Settled at Program design.
   - `GET /api/bodies/{digest}`: the raw body. 404 for an unknown digest.
   - `GET /api/workflows`: each folder with its name, and its error when it does not load.
   - `GET /api/workflows/{name}/drawing`: the drawing. 404 for an unknown name, 422 for a folder that does not load.
-  - `POST /api/runs`: a JSON object with `workflow`, `question`, `prompt` and `memory` (a list of `<name>=<artifact>[@<revision>]`). 201 with `{id}`. 400 with the message of `loom start` when it refuses.
+  - `POST /api/runs`: a JSON object with `workflow`, `question`, `prompt` and `memory` (a list of `<name>=<artifact>[@<revision>]`). The workflow is a name of the workflow list, never a path. 201 with `{id}`. 400 with the message of `loom start` when it refuses, and 400 for a workflow given as a path.
 - Guard: on a loopback address, 403 for a Host that is not the listen address and for an Origin that is not the page's own. With a token, 401 without the token or its cookie. The first request with `?token=` sets the cookie `loom_view`, HttpOnly and SameSite=Strict.
 - The API serves only the page of the same binary. It is no public contract.
 - Hides: the fold, the layout, the tail of the journal, the reads of the store.

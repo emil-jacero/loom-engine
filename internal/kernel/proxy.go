@@ -55,8 +55,11 @@ type ProxyLaunch struct {
 const (
 	defaultUpstream = "https://api.anthropic.com"
 	bridgeInterface = "docker0"
-	maxModelBody    = 256 << 20
 )
+
+// maxModelBody is the most bytes of a request or a reply body that the
+// proxy reads. A variable, so that a test can lower it.
+var maxModelBody int64 = 256 << 20
 
 // StartModelProxy listens on an address that the Dagger engine can reach and
 // passes calls on to upstream. An empty listen address means the Docker
