@@ -251,6 +251,72 @@ passes:
   - seven past records; the six of a546616, 27dad6d, 5d85301, 2e416dc, c530416 and
     0613a11 were recorded in pass 3 (F48 to F53) and are not recorded again; 5db9f49
     recorded now
+- number: 5
+  kind: scoped
+  base: 577fad7
+  rules: openspec/verify.md
+  from: e77f95f33e73740382fbb2e1ca1e105255468a12
+  to: 92f55ee7a9c90d3c392519de26a78a33b8b3ddda
+  at: '2026-12-21T20:07:23Z'
+  ran:
+  - smell
+  - decisions
+  - unasked
+  - docs
+  - openspec
+  - verify_rules
+  - test
+  - check
+  - code_review
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  notes:
+  - The diff of pass 5 (e77f95f..92f55ee) touches no code and no test file (only openspec/changes/slot-to-memory/build-report.md
+    and findings.yaml); nothing to judge.
+  - The scoped diff e77f95f..92f55ee touches only build-report.md and findings.yaml,
+    the records of fix round 4; no code, spec or doc that a decision of decisions.md
+    binds changed, so no departure.
+  - The diff of e77f95f..92f55ee touches only build-report.md and findings.yaml, the
+    records of fix round 4, which add no behaviour
+  - Scoped diff e77f95f..92f55ee touches only openspec/changes/slot-to-memory/build-report.md
+    and findings.yaml (fix round 4 record); no living doc and no command, flag, key,
+    file or behaviour changed, so no doc is made false; the remaining slot hits in
+    the Changed docs are the exempt refusal and old-record lines of docs/reference.md
+    91, 92 and 163
+  - 'Scoped diff e77f95f..92f55ee touches only build-report.md and findings.yaml (fix
+    round 4 record): no change to proposal, specs, design, tasks or code since pass
+    3, which found 0 critical, 0 warning; 15/15 tasks; validate --strict passes; 0
+    critical, 0 warning'
+  - 'Scoped diff e77f95f..92f55ee touches only build-report.md and findings.yaml (fix
+    round 4 record). Check 3: proposal and specs unchanged in scope, all five user
+    stories still covered by workflow-memory requirements; rule 1: i2c.yaml test_files
+    unchanged, every pattern has a slash and none starts with **; rule 2: the diff
+    adds no behaviour, and the proposal has a User stories list; rule 3 left to the
+    mechanical checks, which run the test command'
+  - sh scripts/test.sh passed
+  - sh scripts/check.sh passed
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
+  - no OFFENCE, no UNCOMMITTED, no ANSWERED, no IGNORED RECORD
+  - 'docs tool exit 1, 786 hits, all exempt: docs/loom-v1 research and its path (docs/design.md:193,
+    docs/roadmap.md, docs/program-design.md:253), ADRs and milestones, docs/mvp.md,
+    records of other changes (artifact-model, journal-replay), generated Python slots=True,
+    code and docs that refuse or read old records (manifest.go, sqlite.go, memory.go,
+    earlier.py, docs/reference.md 91-92 and 163)'
+  - no link to removed line; design.md Removed is none
+  - 108 added tests (new, or renamed or moved with a new body); each has a Scenario
+    line before its first statement; tests from before the change that the rename
+    only edited in place are not added tests
+  - each added test has a Fails when line, and no two added tests share one; shared
+    lines join only tests from before the change
+  - the diff changes no dependency file; design.md Libraries says none
+  - seven past records (a546616, 27dad6d, 5d85301, 2e416dc, c530416, 0613a11, 5db9f49),
+    each already recorded as answered by an earlier pass (F48 to F53, F62); none recorded
+    again
 findings:
 - id: F1
   pass: 1
