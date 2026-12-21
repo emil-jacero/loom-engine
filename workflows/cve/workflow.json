@@ -24,7 +24,7 @@
       }
     }
   },
-  "slots": {
+  "memory": {
     "recall": {
       "description": "The lessons of earlier runs: a JSON object with a list lessons. The role puts the text of each lesson into its prompt."
     }

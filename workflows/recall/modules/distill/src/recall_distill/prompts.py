@@ -84,9 +84,9 @@ def distill(bundle: dict, read_file: Callable[[str], str]) -> str:
     if not isinstance(workflow, str) or not workflow.strip():
         raise ValueError("the question of the run is not the name of a workflow")
     workflow = workflow.strip()
-    artifact = ((bundle.get("slots") or {}).get("recall") or {}).get("artifact")
+    artifact = ((bundle.get("memory") or {}).get("recall") or {}).get("artifact")
     if not isinstance(artifact, str) or not artifact:
-        raise ValueError("slot recall: the slot names no project artifact")
+        raise ValueError("memory recall: the memory names no project artifact")
     try:
         frozen = json.loads(read_file(FROZEN_FILE))
     except json.JSONDecodeError as e:

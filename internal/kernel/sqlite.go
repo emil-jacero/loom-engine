@@ -79,7 +79,7 @@ const runColumns = `id, workflow, module, module_digest, topology, input, state,
 type SQLite struct {
 	db  *sql.DB
 	Now func() time.Time
-	// Artifacts is where Bundle reads the content of a filled slot, where
+	// Artifacts is where Bundle reads the content of a bound memory, where
 	// Freeze stores a frozen file, and where WriteSnapshotFolder reads that
 	// file and the artifacts that it points at. OpenSQLite sets it to the
 	// folder artifacts beside the SQLite file, as loom lays out its local
@@ -207,8 +207,8 @@ func (s *SQLite) CreateRun(r Run) error {
 			return err
 		}
 		body := map[string]any{"input": r.Input, "topology": r.Topology}
-		if len(r.Slots) > 0 {
-			body["slots"] = r.Slots
+		if len(r.Memory) > 0 {
+			body["memory"] = r.Memory
 		}
 		if len(r.Modules) > 0 {
 			body["modules"] = r.Modules
@@ -279,7 +279,7 @@ func (s *SQLite) NextReady(skip ...string) (Run, bool, error) {
 	if err != nil {
 		return Run{}, false, err
 	}
-	if r.Slots, err = FilledSlots(entries); err != nil {
+	if r.Memory, err = ReadBoundMemory(entries); err != nil {
 		return Run{}, false, fmt.Errorf("run %s: %w", r.ID, err)
 	}
 	return r, true, nil
@@ -339,16 +339,16 @@ type bundle struct {
 	Input   json.RawMessage            `json:"input"`
 	Outputs map[string]json.RawMessage `json:"outputs"`
 	Answer  *bundleAnswer              `json:"answer,omitempty"`
-	Slots   map[string]bundleSlot      `json:"slots,omitempty"`
+	Memory  map[string]bundleMemory    `json:"memory,omitempty"`
 	Config  json.RawMessage            `json:"config,omitempty"`
 }
 
-// bundleSlot is a filled slot in the bundle, with the content of its
+// bundleMemory is a bound memory in the bundle, with the content of its
 // revision as it is stored. The kernel neither reads nor checks the content.
-// A slot bound to a name with no revision holds the name only, with no
+// A memory bound to a name with no revision holds the name only, with no
 // revision, no digest and no content.
-type bundleSlot struct {
-	FilledSlot
+type bundleMemory struct {
+	BoundMemory
 	Content string `json:"content"`
 }
 
@@ -359,12 +359,12 @@ type bundleAnswer struct {
 }
 
 // Bundle holds the run's input, the last output of each step that ended as
-// done, the last answer at a gate, the content of each filled slot, and the
+// done, the last answer at a gate, the content of each bound memory, and the
 // current step's opaque config object when the manifest declares one. The
 // kernel builds it without knowing the workflow or inspecting config keys
-// (principle 7). The filled slots come from the run start record, so every
+// (principle 7). The bound memory comes from the run start record, so every
 // step reads the revision of the run's start (principle 6). A run with no
-// filled slot gets no field slots, and a step with no config gets no field
+// bound memory gets no field memory, and a step with no config gets no field
 // config.
 func (s *SQLite) Bundle(r Run) ([]byte, error) {
 	entries, err := s.Journal(r.ID)
@@ -377,23 +377,23 @@ func (s *SQLite) Bundle(r Run) ([]byte, error) {
 			b.Config = step.Config
 		}
 	}
-	filled, err := FilledSlots(entries)
+	bound, err := ReadBoundMemory(entries)
 	if err != nil {
 		return nil, err
 	}
-	for name, f := range filled {
-		if b.Slots == nil {
-			b.Slots = map[string]bundleSlot{}
+	for name, m := range bound {
+		if b.Memory == nil {
+			b.Memory = map[string]bundleMemory{}
 		}
-		if f.Empty() {
-			b.Slots[name] = bundleSlot{FilledSlot: f}
+		if m.Empty() {
+			b.Memory[name] = bundleMemory{BoundMemory: m}
 			continue
 		}
-		content, err := os.ReadFile(s.Artifacts.Path(f.Digest))
+		content, err := os.ReadFile(s.Artifacts.Path(m.Digest))
 		if err != nil {
-			return nil, fmt.Errorf("run %s: slot %s: %s@%d: %w", r.ID, name, f.Artifact, f.Revision, err)
+			return nil, fmt.Errorf("run %s: memory %s: %s@%d: %w", r.ID, name, m.Artifact, m.Revision, err)
 		}
-		b.Slots[name] = bundleSlot{FilledSlot: f, Content: string(content)}
+		b.Memory[name] = bundleMemory{BoundMemory: m, Content: string(content)}
 	}
 	for _, e := range entries {
 		switch e.Event {
@@ -495,21 +495,21 @@ func (s *SQLite) Finish(r Run, rec Record, state string, status Status, visits m
 
 // addRevisions adds one revision for each artifact of a step, in the
 // transaction of the step's end record: of the run's own artifact
-// <run>/<name>, or, for an artifact that names a slot, of the project
-// artifact that the run bound to that slot (assumption A16 of
-// add-project-artifacts). It returns the refs with their revision numbers,
-// for the end record. The kernel checks the slots before (CheckSlotWrites),
-// so a slot that the run did not bind is an error here.
+// <run>/<name>, or, for an artifact that names a memory in its field slot,
+// of the project artifact that the run bound to that memory (assumption A16
+// of add-project-artifacts). It returns the refs with their revision
+// numbers, for the end record. The kernel checks the memory before
+// (CheckSlotWrites), so a memory that the run did not bind is an error here.
 func addRevisions(tx *sql.Tx, now string, r Run, arts []ArtifactRef) ([]ArtifactRef, error) {
 	refs := make([]ArtifactRef, 0, len(arts))
 	for _, a := range arts {
 		name := r.ID + "/" + a.Name
 		if a.Slot != "" {
-			f, ok := r.Slots[a.Slot]
+			m, ok := r.Memory[a.Slot]
 			if !ok {
-				return nil, fmt.Errorf("run %s: artifact %s names the slot %s, which the run did not bind", r.ID, a.Name, a.Slot)
+				return nil, fmt.Errorf("run %s: artifact %s names the memory %s, which the run did not bind", r.ID, a.Name, a.Slot)
 			}
-			name = f.Artifact
+			name = m.Artifact
 		}
 		var last int
 		if err := tx.QueryRow(`SELECT COALESCE(MAX(number), 0) FROM revisions WHERE artifact = ?`, name).Scan(&last); err != nil {

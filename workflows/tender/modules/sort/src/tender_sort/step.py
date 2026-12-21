@@ -112,7 +112,7 @@ async def sort(bundle: dict, new_chat, tools=None) -> str:
     tool_names) returns the chat with the model, as chat.Chat does. tools is
     the object whose functions the model may call: the module's client for
     itself. The model gets its function answer, and not run.
-    A question or a slot content that the step cannot read ends the step as
+    A question or a memory content that the step cannot read ends the step as
     invalid, with no model call.
     """
     try:

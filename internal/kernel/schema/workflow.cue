@@ -8,7 +8,7 @@ import "struct"
 	name:      string & !=""
 	entry:     string & !=""
 	steps:     #Steps
-	slots?:    {[string & !=""]: #Slot}
+	memory?:   {[string & !=""]: #Memory}
 	snapshot?: #Snapshot
 	feedback?: #Feedback
 }
@@ -98,8 +98,9 @@ import "struct"
 	function: *"annotate" | (string & !="")
 }
 
-// #Slot declares a named place bound to a project artifact when a run starts.
-#Slot: {
+// #Memory declares a named memory, bound to a project artifact when a run
+// starts.
+#Memory: {
 	description: string & !=""
 	write?:      bool
 }

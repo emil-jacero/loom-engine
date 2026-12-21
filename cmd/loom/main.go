@@ -29,16 +29,16 @@ import (
 const usage = `usage:
   loom check <workflow>                validate a workflow folder without
                                        starting a run or touching LOOM_HOME
-  loom start <workflow> "<question>" [--slot <slot>=<name>[@<revision>]]...
+  loom start <workflow> "<question>" [--memory <memory>=<name>[@<revision>]]...
                                      [--prompt "<text>"]
                                        start a run and print its id. A
                                        workflow is a folder holding
                                        workflow.json (by path or under
-                                       LOOM_WORKFLOWS). Each --slot binds
-                                       a slot of the workflow to a revision of
-                                       a project artifact, by default the
+                                       LOOM_WORKFLOWS). Each --memory binds
+                                       a memory of the workflow to a revision
+                                       of a project artifact, by default the
                                        newest that counts: made by a person,
-                                       or by a delivered run. A slot with
+                                       or by a delivered run. A memory with
                                        write also takes a name with no
                                        revision yet. --prompt adds a text of
                                        the person to the input of the run,
@@ -156,13 +156,13 @@ func checkWorkflow(args []string, out io.Writer) error {
 	return nil
 }
 
-const startUsage = `usage: loom start <workflow> "<question>" [--slot <slot>=<name>[@<revision>]]... [--prompt "<text>"]`
+const startUsage = `usage: loom start <workflow> "<question>" [--memory <memory>=<name>[@<revision>]]... [--prompt "<text>"]`
 
-// slotFlags collects the values of --slot, once for each flag.
-type slotFlags []string
+// memoryFlags collects the values of --memory, once for each flag.
+type memoryFlags []string
 
-func (f *slotFlags) String() string     { return strings.Join(*f, " ") }
-func (f *slotFlags) Set(v string) error { *f = append(*f, v); return nil }
+func (f *memoryFlags) String() string     { return strings.Join(*f, " ") }
+func (f *memoryFlags) Set(v string) error { *f = append(*f, v); return nil }
 
 // promptFlag holds the text of --prompt and counts the flags, so that a
 // second flag is refused and a flag with an empty text is told from no flag.
@@ -193,7 +193,7 @@ func (f *promptFlag) check() error {
 	return nil
 }
 
-// start creates a run. Each --slot, before or after the question, is
+// start creates a run. Each --memory, before or after the question, is
 // resolved to one revision of a project artifact before the run is created.
 // The text of --prompt, before or after the question, goes into the input of
 // the run unchanged, as prompt beside the question. A flag that is refused
@@ -207,8 +207,8 @@ func (f *promptFlag) check() error {
 func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("start", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	var slots slotFlags
-	fs.Var(&slots, "slot", "")
+	var memory memoryFlags
+	fs.Var(&memory, "memory", "")
 	var prompt promptFlag
 	fs.Var(&prompt, "prompt", "")
 	pos, err := parseInterspersed(fs, args)
@@ -242,7 +242,7 @@ func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args
 		}
 	}
 	module, digest, topology, pinned := wf.Dir, wf.Digest, wf.Topology, wf.Modules
-	filled, err := fillSlots(store, topology, slots)
+	bound, err := bindMemory(store, topology, memory)
 	if err != nil {
 		return err
 	}
@@ -255,11 +255,11 @@ func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args
 		return err
 	}
 	r := kernel.NewRun(kernel.NewRunID(), module, digest, topology, input)
-	r.Slots = filled
+	r.Memory = bound
 	r.Modules = pinned
 	if topology.Snapshot != nil {
 		name := strings.TrimSpace(pos[1])
-		frozen, found, err := store.Freeze(name, filled)
+		frozen, found, err := store.Freeze(name, bound)
 		if err != nil {
 			return err
 		}
@@ -275,40 +275,40 @@ func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args
 	return nil
 }
 
-// fillSlots resolves each value of --slot, <slot>=<name> or
-// <slot>=<name>@<revision>, to one revision: the named one, or the newest
-// that counts. A slot with write takes a name with no revision that counts,
-// and then holds no revision. A slot named twice is refused.
+// bindMemory resolves each value of --memory, <memory>=<name> or
+// <memory>=<name>@<revision>, to one revision: the named one, or the newest
+// that counts. A memory with write takes a name with no revision that
+// counts, and then holds no revision. A memory named twice is refused.
 // An @ that is not followed by digits only is part of the name, which the
 // name rule then refuses.
-func fillSlots(store *kernel.SQLite, t kernel.Topology, values []string) (map[string]kernel.FilledSlot, error) {
+func bindMemory(store *kernel.SQLite, t kernel.Topology, values []string) (map[string]kernel.BoundMemory, error) {
 	if len(values) == 0 {
 		return nil, nil
 	}
-	filled := map[string]kernel.FilledSlot{}
+	bound := map[string]kernel.BoundMemory{}
 	for _, v := range values {
-		slot, name, ok := strings.Cut(v, "=")
+		memory, name, ok := strings.Cut(v, "=")
 		if !ok {
-			return nil, fmt.Errorf("start: --slot %q: give <slot>=<name> or <slot>=<name>@<revision>\n%s", v, startUsage)
+			return nil, fmt.Errorf("start: --memory %q: give <memory>=<name> or <memory>=<name>@<revision>\n%s", v, startUsage)
 		}
-		if _, twice := filled[slot]; twice {
-			return nil, fmt.Errorf("start: slot %s is named twice; give one --slot for each slot", slot)
+		if _, twice := bound[memory]; twice {
+			return nil, fmt.Errorf("start: memory %s is named twice; give one --memory for each memory", memory)
 		}
 		revision := 0
 		if i := strings.LastIndex(name, "@"); i >= 0 && isDigits(name[i+1:]) {
 			n, err := strconv.Atoi(name[i+1:])
 			if err != nil || n == 0 {
-				return nil, fmt.Errorf("slot %s: the project artifact %s has no revision %s", slot, name[:i], name[i+1:])
+				return nil, fmt.Errorf("memory %s: the project artifact %s has no revision %s", memory, name[:i], name[i+1:])
 			}
 			name, revision = name[:i], n
 		}
-		f, err := store.FillSlot(t, slot, name, revision)
+		m, err := store.BindMemory(t, memory, name, revision)
 		if err != nil {
 			return nil, err
 		}
-		filled[slot] = f
+		bound[memory] = m
 	}
-	return filled, nil
+	return bound, nil
 }
 
 // workflowDir resolves arg as a workflow folder: a folder that holds
@@ -356,19 +356,19 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 		return err
 	}
 	fmt.Fprintf(out, "run       %s\nworkflow  %s\nstatus    %s\nstate     %s\n", r.ID, r.Workflow, r.Status, r.State)
-	// One line for each filled slot: the revision that every step reads. A
-	// slot with write that is bound to a name with no revision says so.
-	filled, err := kernel.FilledSlots(entries)
+	// One line for each bound memory: the revision that every step reads. A
+	// memory with write that is bound to a name with no revision says so.
+	bound, err := kernel.ReadBoundMemory(entries)
 	if err != nil {
 		return err
 	}
-	for _, name := range slices.Sorted(maps.Keys(filled)) {
-		f := filled[name]
-		if f.Empty() {
-			fmt.Fprintf(out, "slot      %s: %s, no revision yet\n", name, f.Artifact)
+	for _, name := range slices.Sorted(maps.Keys(bound)) {
+		m := bound[name]
+		if m.Empty() {
+			fmt.Fprintf(out, "memory    %s: %s, no revision yet\n", name, m.Artifact)
 			continue
 		}
-		fmt.Fprintf(out, "slot      %s: %s@%d, digest %s\n", name, f.Artifact, f.Revision, f.Digest)
+		fmt.Fprintf(out, "memory    %s: %s@%d, digest %s\n", name, m.Artifact, m.Revision, m.Digest)
 	}
 	// One line for the snapshot of a run that learns from a workflow: the
 	// workflow, the digest of the frozen file and the file that holds it.

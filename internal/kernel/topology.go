@@ -38,12 +38,9 @@ type Topology struct {
 	// ParseManifest checks it.
 	Feedback Feedback `json:"feedback,omitzero"`
 
-	// Slots declares the slots of the workflow, by slot name. It is optional.
-	// ParseManifest checks it.
-	Slots Slots `json:"slots,omitempty"`
-
-	// Memory is a compile-only stub of slot-to-memory S1: nothing sets it.
-	Memory map[string]MemoryDecl `json:"-"`
+	// Memory declares the memory of the workflow, by memory name. It is
+	// optional. ParseManifest checks it.
+	Memory map[string]MemoryDecl `json:"memory,omitempty"`
 
 	// Snapshot declares that the workflow reads a snapshot. It is optional,
 	// and nil means that the workflow reads none. ParseManifest checks it.
@@ -127,16 +124,15 @@ func (s Step) checkSnapshot(declared bool) error {
 	return nil
 }
 
-// Slots maps each slot name of a workflow to its declaration.
-type Slots map[string]Slot
-
-// Slot is one declared slot of a workflow.
-type Slot struct {
+// MemoryDecl is one declared memory of a workflow. A run binds it to a
+// project artifact when it starts, and a step writes through it only with
+// write.
+type MemoryDecl struct {
 	Description string `json:"description"`
 	Write       bool   `json:"write,omitempty"`
 }
 
-// maxNameLen is the most characters a slot name or the name of a project
+// maxNameLen is the most characters a memory name or the name of a project
 // artifact may have.
 const maxNameLen = 64
 
@@ -161,7 +157,7 @@ func checkName(name string) error {
 }
 
 // CheckProjectArtifactName refuses the name of a project artifact that
-// breaks the name rule of slot names (assumption A5 of add-project-artifacts).
+// breaks the name rule of memory names (assumption A5 of add-project-artifacts).
 // So a project artifact has no slash, and never collides with a run's own
 // artifact <run>/<name>.
 func CheckProjectArtifactName(name string) error {
@@ -171,14 +167,15 @@ func CheckProjectArtifactName(name string) error {
 	return nil
 }
 
-// check refuses a slots block that is not well formed. It names the slot.
-func (s Slots) check() error {
-	for _, name := range slices.Sorted(maps.Keys(s)) {
+// checkMemory refuses a memory block that is not well formed. It names the
+// memory.
+func checkMemory(memory map[string]MemoryDecl) error {
+	for _, name := range slices.Sorted(maps.Keys(memory)) {
 		if err := checkName(name); err != nil {
-			return fmt.Errorf("topology: slot name %q %w", name, err)
+			return fmt.Errorf("topology: memory name %q %w", name, err)
 		}
-		if strings.TrimSpace(s[name].Description) == "" {
-			return fmt.Errorf("topology: slot %q has no description", name)
+		if strings.TrimSpace(memory[name].Description) == "" {
+			return fmt.Errorf("topology: memory %q has no description", name)
 		}
 	}
 	return nil

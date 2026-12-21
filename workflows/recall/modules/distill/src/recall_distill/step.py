@@ -1,13 +1,13 @@
 """The step distill: it asks the distiller for its decisions, builds the next revision of the lessons and returns the envelope.
 
 The step reads the frozen file and the earlier lessons, and ends before a
-model call when the run bound no slot, when it cannot read the earlier
+model call when the run bound no memory, when it cannot read the earlier
 lessons, or when no comment and no correction is new (assumption A14 of the
 change add-recall). Otherwise it asks the model through role.checked, which
 sends a failed check back once (A15). The model gives its reply as calls of
 the six reply tools, and the step reads them from the conversation (design
 V1). It builds the next revision and the review text, and returns
-lessons.json through the slot recall, review.md, the output with the draft
+lessons.json through the memory recall, review.md, the output with the draft
 (A16) and the conversation. Code writes both whys (A17).
 
 This file imports nothing of Dagger, so its tests run without an engine. It
@@ -48,8 +48,8 @@ TOOLS = ("files", "read", "search")
 # The functions of the step module distill that are not for the model, by the names that Dagger gives them.
 # Its other functions are the six reply tools (reply.TOOLS).
 NOT_TOOLS = ("run",)
-SLOT = "recall"
-SLOT_FLAG = "--slot recall=<project artifact>"
+MEMORY = "recall"
+MEMORY_FLAG = "--memory recall=<project artifact>"
 
 
 async def distill(bundle: dict, read_file: Callable[[str], str], new_chat, tools, reply_tools) -> str:
@@ -61,13 +61,13 @@ async def distill(bundle: dict, read_file: Callable[[str], str], new_chat, tools
     reply_tools is the object that holds the six reply tools: the module's
     client for itself. The model may call each of its functions but run.
     """
-    slot = (bundle.get("slots") or {}).get(SLOT)
-    if not isinstance(slot, dict) or not isinstance(slot.get("artifact"), str) or not slot["artifact"]:
+    memory = (bundle.get("memory") or {}).get(MEMORY)
+    if not isinstance(memory, dict) or not isinstance(memory.get("artifact"), str) or not memory["artifact"]:
         return role.envelope(
             "invalid",
-            error=f"the run bound no project artifact to the slot recall: start the run with {SLOT_FLAG}",
+            error=f"the run bound no project artifact to the memory recall: start the run with {MEMORY_FLAG}",
         )
-    artifact = slot["artifact"]
+    artifact = memory["artifact"]
     draft = _draft(bundle)
 
     try:
@@ -135,7 +135,7 @@ async def distill(bundle: dict, read_file: Callable[[str], str], new_chat, tools
     # The count of each earlier lesson, the dropped ones included, taken with the links of the draft.
     linked = {"lessons": earlier["lessons"], "links": earlier["links"] + checked["links"], "set_aside": earlier["set_aside"]}
     counts = lessons_read.count(frozen, linked, artifact, read_file)
-    review_md = review.review_text(workflow, artifact, _bound_revision(slot), earlier, checked, next_text, counts, frozen)
+    review_md = review.review_text(workflow, artifact, _bound_revision(memory), earlier, checked, next_text, counts, frozen)
 
     revised = _revised(bundle)
     artifacts = [
@@ -144,7 +144,7 @@ async def distill(bundle: dict, read_file: Callable[[str], str], new_chat, tools
             "media_type": "application/json",
             "content": next_text,
             "why": _lessons_why(workflow, artifact, len(new), earlier, checked) + revised,
-            "slot": SLOT,
+            "slot": MEMORY,
         },
         {
             "name": "review.md",
@@ -162,14 +162,14 @@ async def distill(bundle: dict, read_file: Callable[[str], str], new_chat, tools
     return role.envelope("done", output, artifacts=artifacts, conversations=conversations)
 
 
-def _bound_revision(slot: dict) -> int | None:
-    """Return the number of the revision that the slot holds, or None for a slot that holds no revision.
+def _bound_revision(memory: dict) -> int | None:
+    """Return the number of the revision that the memory holds, or None for a memory that holds no revision.
 
-    Revisions count from 1. The kernel writes the slot of a name with no
+    Revisions count from 1. The kernel writes the memory of a name with no
     revision yet with a revision of 0, no digest and no content, so a
     revision of 0 is no revision.
     """
-    number = slot.get("revision")
+    number = memory.get("revision")
     return number if type(number) is int and number >= 1 else None
 
 

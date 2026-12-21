@@ -1,4 +1,4 @@
-"""The prompts of the step sort: the system prompt, which names the four bins and asks for one call of the tool answer, and the prompt with the notice of the run, its id, its title, its text and its fields, and the lessons of the slot recall.
+"""The prompts of the step sort: the system prompt, which names the four bins and asks for one call of the tool answer, and the prompt with the notice of the run, its id, its title, its text and its fields, and the lessons of the memory recall.
 
 The system prompt is A3 of the design of the change recall-policy-test. The
 prompt of a run holds no bin and no word of the rule: the lessons are all
@@ -93,10 +93,10 @@ def shown(value: str | int | float | None) -> str:
 
 
 def sort(bundle: dict) -> str:
-    """Return the prompt of sort: the id, the title, the text and the fields of the notice, and the lessons; raise ValueError on a question or a slot content it cannot read.
+    """Return the prompt of sort: the id, the title, the text and the fields of the notice, and the lessons; raise ValueError on a question or a memory content it cannot read.
 
     The fields stand one to a line, in the order of the object. A run with
-    no bound slot recall gets no part for lessons, so its prompt ends with
+    no bound memory recall gets no part for lessons, so its prompt ends with
     the notice.
     """
     n = notice(bundle)

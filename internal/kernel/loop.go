@@ -67,7 +67,7 @@ func (k *Kernel) Tick(ctx context.Context) (bool, error) {
 	}
 	env, err := ParseEnvelope(out)
 	if err == nil {
-		err = CheckSlotWrites(env.Artifacts, run.Topology, run.Slots)
+		err = CheckSlotWrites(env.Artifacts, run.Topology, run.Memory)
 	}
 	if err != nil {
 		return true, k.Store.Retry(run, err.Error())

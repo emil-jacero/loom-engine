@@ -1,0 +1,146 @@
+package kernel
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+)
+
+// BoundMemory is what a bound memory of a run holds: one revision of a
+// project artifact, resolved when the run is created (assumption A2 of
+// add-project-artifacts). The run start record keeps it. A memory with write
+// that is bound to a name with no revision that counts holds the name only,
+// with a revision of 0 and no digest (assumption A17).
+type BoundMemory struct {
+	Artifact string `json:"artifact"`
+	Revision int    `json:"revision"`
+	Digest   string `json:"digest"`
+}
+
+// Empty reports whether the memory names a project artifact and holds no
+// revision of it.
+func (m BoundMemory) Empty() bool { return m.Digest == "" }
+
+// BindMemory resolves a memory of a workflow to one revision of a project
+// artifact, for a run that is about to be created. A revision of 0 means
+// the newest revision that counts (NewestThatCounts). A named revision is
+// bound, whoever made it. A memory with write and a revision of 0 binds a
+// name with no revision that counts to no revision, so that a step can
+// write its first revision through the memory. It refuses a memory that the
+// topology does not declare, a name that is no project artifact, a name
+// with no revision that counts for a memory without write, and a revision
+// that does not exist. Each error names what it refuses.
+func (s *SQLite) BindMemory(t Topology, memory, artifact string, revision int) (BoundMemory, error) {
+	decl, ok := t.Memory[memory]
+	if !ok {
+		declared := "none"
+		if len(t.Memory) > 0 {
+			declared = strings.Join(slices.Sorted(maps.Keys(t.Memory)), ", ")
+		}
+		return BoundMemory{}, fmt.Errorf("memory %q: the workflow %s declares no such memory (declared memory: %s)", memory, t.Name, declared)
+	}
+	if strings.Contains(artifact, "/") {
+		return BoundMemory{}, fmt.Errorf("memory %s: %s is an artifact of a run, and a memory takes a project artifact", memory, artifact)
+	}
+	if err := CheckProjectArtifactName(artifact); err != nil {
+		return BoundMemory{}, fmt.Errorf("memory %s: %w", memory, err)
+	}
+	if revision != 0 {
+		revs, err := s.Revisions(artifact)
+		if err != nil {
+			return BoundMemory{}, err
+		}
+		if len(revs) == 0 {
+			return BoundMemory{}, fmt.Errorf("memory %s: the project artifact %s has no revision", memory, artifact)
+		}
+		if revision < 1 || revision > len(revs) {
+			return BoundMemory{}, fmt.Errorf("memory %s: the project artifact %s has no revision %d (the newest is %d)", memory, artifact, revision, len(revs))
+		}
+		rev := revs[revision-1]
+		return BoundMemory{Artifact: artifact, Revision: rev.Number, Digest: rev.Digest}, nil
+	}
+	rev, found, err := s.NewestThatCounts(artifact)
+	if err != nil {
+		return BoundMemory{}, err
+	}
+	switch {
+	case found:
+		return BoundMemory{Artifact: artifact, Revision: rev.Number, Digest: rev.Digest}, nil
+	case decl.Write:
+		return BoundMemory{Artifact: artifact}, nil
+	}
+	revs, err := s.Revisions(artifact)
+	if err != nil {
+		return BoundMemory{}, err
+	}
+	if len(revs) == 0 {
+		return BoundMemory{}, fmt.Errorf("memory %s: the project artifact %s has no revision, and only a memory with write takes a new name", memory, artifact)
+	}
+	return BoundMemory{}, fmt.Errorf("memory %s: the project artifact %s has no revision that counts: a revision counts when a person made it or its run is delivered; name one with %s@<revision>", memory, artifact, artifact)
+}
+
+// NewestThatCounts returns the newest revision of an artifact that counts:
+// one that a person made, or one whose run is delivered (assumption A15 of
+// add-project-artifacts). The bool is false when no revision counts.
+func (s *SQLite) NewestThatCounts(artifact string) (Revision, bool, error) {
+	var v Revision
+	err := s.db.QueryRow(`SELECT v.artifact, v.number, v.digest, v.media_type, v.maker, v.run, v.step, v.why, v.time
+		FROM revisions v LEFT JOIN runs r ON v.maker = ? AND r.id = v.run
+		WHERE v.artifact = ? AND (v.maker = ? OR r.status = ?)
+		ORDER BY v.number DESC LIMIT 1`, MakerRun, artifact, MakerPerson, Delivered).
+		Scan(&v.Artifact, &v.Number, &v.Digest, &v.MediaType, &v.Maker, &v.Run, &v.Step, &v.Why, &v.Time)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Revision{}, false, nil
+	}
+	if err != nil {
+		return Revision{}, false, err
+	}
+	return v, true, nil
+}
+
+// CheckSlotWrites refuses an artifact of an envelope that names, in its
+// field slot, a memory that the workflow does not declare with write, or
+// that the run did not bind (assumption A16 of add-project-artifacts). An
+// error means that the envelope is not valid, so the launch failed. The
+// error names the memory.
+func CheckSlotWrites(arts []Artifact, t Topology, bound map[string]BoundMemory) error {
+	for _, a := range arts {
+		if a.Slot == "" {
+			continue
+		}
+		decl, ok := t.Memory[a.Slot]
+		switch {
+		case !ok:
+			return fmt.Errorf("envelope: artifact %q names the slot %q, which the workflow %s does not declare", a.Name, a.Slot, t.Name)
+		case !decl.Write:
+			return fmt.Errorf("envelope: artifact %q names the slot %s, which the workflow %s declares without write", a.Name, a.Slot, t.Name)
+		}
+		if _, ok := bound[a.Slot]; !ok {
+			return fmt.Errorf("envelope: artifact %q names the slot %s, which the run did not bind", a.Name, a.Slot)
+		}
+	}
+	return nil
+}
+
+// ReadBoundMemory returns what each bound memory of a run holds, by memory
+// name, from the key memory of the run start record in its journal. A run
+// with no bound memory returns none.
+func ReadBoundMemory(entries []Entry) (map[string]BoundMemory, error) {
+	for _, e := range entries {
+		if e.Event != EventRunStart {
+			continue
+		}
+		var body struct {
+			Memory map[string]BoundMemory `json:"memory"`
+		}
+		if err := json.Unmarshal(e.Body, &body); err != nil {
+			return nil, fmt.Errorf("journal %d: %w", e.Seq, err)
+		}
+		return body.Memory, nil
+	}
+	return nil, nil
+}

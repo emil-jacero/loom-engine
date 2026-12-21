@@ -29,7 +29,7 @@ def new_ids(
     """Return the id of each new lesson of the reply, in the order of the reply.
 
     frozen is the frozen file, artifact the name of the project artifact
-    that the run bound to the slot recall, read_file a function that reads
+    that the run bound to the memory recall, read_file a function that reads
     one file of the snapshot folder by its path, and used the highest number
     that the earlier draft of the same run used (0 in a first draft).
 

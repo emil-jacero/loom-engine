@@ -41,7 +41,7 @@ def review_text(
     """Return the Markdown text of review.md for one draft.
 
     workflow is the workflow to learn from, artifact the name of the project
-    artifact that the run bound to the slot recall, and revision the number
+    artifact that the run bound to the memory recall, and revision the number
     of the revision that the draft starts from (None for a name with no
     revision). earlier is the dict that earlier.earlier_lessons returns,
     reply the checked reply whose new lessons each hold their id, and

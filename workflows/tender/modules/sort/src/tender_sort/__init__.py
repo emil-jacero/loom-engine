@@ -3,7 +3,7 @@
 The workflow is the folder workflows/tender, the test bed of the policy test of recall
 (docs/milestones/2-feedback/policy-test.md). Its one agent step, sort,
 reads one notice, its id, its title, its text and its fields, and the
-lessons of the slot recall, and stores the bin that it gives in bin.json. A
+lessons of the memory recall, and stores the bin that it gives in bin.json. A
 person corrects that bin as feedback.
 
 The model gives its answer with one call of the tool answer, a function of

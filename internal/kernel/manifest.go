@@ -20,13 +20,13 @@ import (
 var workflowSchema []byte
 
 type rawManifest struct {
-	Schema   string          `json:"schema"`
-	Name     string          `json:"name"`
-	Entry    string          `json:"entry"`
-	Steps    map[string]Step `json:"steps"`
-	Feedback Feedback        `json:"feedback"`
-	Slots    Slots           `json:"slots"`
-	Snapshot *Snapshot       `json:"snapshot"`
+	Schema   string                `json:"schema"`
+	Name     string                `json:"name"`
+	Entry    string                `json:"entry"`
+	Steps    map[string]Step       `json:"steps"`
+	Feedback Feedback              `json:"feedback"`
+	Memory   map[string]MemoryDecl `json:"memory"`
+	Snapshot *Snapshot             `json:"snapshot"`
 }
 
 // ParseManifest validates a loom.workflow/v1 JSON manifest against the
@@ -66,7 +66,7 @@ func ParseManifest(data []byte) (Topology, error) {
 		Entry:    raw.Entry,
 		Steps:    steps,
 		Feedback: raw.Feedback,
-		Slots:    raw.Slots,
+		Memory:   raw.Memory,
 		Snapshot: raw.Snapshot,
 	}
 
@@ -189,7 +189,7 @@ func checkManifestTopology(t Topology) error {
 	if err := t.Feedback.check(); err != nil {
 		return err
 	}
-	if err := t.Slots.check(); err != nil {
+	if err := checkMemory(t.Memory); err != nil {
 		return err
 	}
 	if err := t.Snapshot.check(); err != nil {

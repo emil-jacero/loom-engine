@@ -1,6 +1,6 @@
-"""The earlier lessons of the slot recall, the new records of a frozen file, and the count of each lesson.
+"""The earlier lessons of the memory recall, the new records of a frozen file, and the count of each lesson.
 
-The earlier lessons are the revision that the run bound to the slot recall
+The earlier lessons are the revision that the run bound to the memory recall
 (assumption A7 of the change add-recall). A new record is a comment or a
 correction that the earlier lessons do not name (A8). The count of a lesson
 is two numbers: the reviewed runs that had the lesson, and how many of them
@@ -30,20 +30,20 @@ class Count(NamedTuple):
 
 
 def earlier_lessons(bundle: dict) -> dict:
-    """Return the earlier lessons of the slot recall as a dict with the lists lessons, links and set_aside; raise ValueError on content it cannot read.
+    """Return the earlier lessons of the memory recall as a dict with the lists lessons, links and set_aside; raise ValueError on content it cannot read.
 
-    A slot with no content, or with an empty text, names a project artifact
+    A memory with no content, or with an empty text, names a project artifact
     with no revision yet, and gives three empty lists. A missing list links
     or set_aside is an empty list, so a person can start the artifact by hand
     with lessons only. A field of the revision that code does not know
     follows the three lists, with its value, so that the next revision keeps
     it (assumption A6).
     """
-    content = ((bundle.get("slots") or {}).get("recall") or {}).get("content")
+    content = ((bundle.get("memory") or {}).get("recall") or {}).get("content")
     if content is None or content == "":
         return {"lessons": [], "links": [], "set_aside": []}
     if not isinstance(content, str):
-        raise ValueError("slot recall: the content is not a text")
+        raise ValueError("memory recall: the content is not a text")
     return _read(content)
 
 
@@ -68,11 +68,12 @@ def count(frozen: dict, earlier: dict, artifact: str, read_file: Callable[[str],
     """Return the count of each earlier lesson, by its id.
 
     A run is reviewed when the frozen file holds a comment, a correction, an
-    accept or a rating of it. A run had a lesson when one of its slots names
-    the project artifact that the distiller run bound, and the revision that
-    it bound holds the id of the lesson. Code reads that revision from the
-    file artifacts/<digest> of the folder through read_file. A slot that
-    holds no revision has an empty digest, and gives the run no lesson. A
+    accept or a rating of it. A run had a lesson when one of the memories
+    that it bound, listed under the key slots of the frozen file, names the
+    project artifact that the distiller run bound, and the revision that it
+    bound holds the id of the lesson. Code reads that revision from the file
+    artifacts/<digest> of the folder through read_file. A memory that holds
+    no revision has an empty digest, and gives the run no lesson. A
     revision that cannot be read holds no lesson. A record is linked to a
     lesson by an entry of links or by the records of the lesson, and two
     linked records in one run count once.
@@ -94,8 +95,8 @@ def count(frozen: dict, earlier: dict, artifact: str, read_file: Callable[[str],
         if run.get("id") not in reviewed:
             continue
         ids: set[str] = set()
-        for slot in (run.get("slots") or {}).values():
-            digest = slot.get("digest") if isinstance(slot, dict) and slot.get("artifact") == artifact else None
+        for memory in (run.get("slots") or {}).values():
+            digest = memory.get("digest") if isinstance(memory, dict) and memory.get("artifact") == artifact else None
             if isinstance(digest, str) and digest:
                 ids |= held(digest)
         for lesson_id in ids:
@@ -114,32 +115,32 @@ def _read(content: str) -> dict:
     try:
         value = json.loads(content)
     except json.JSONDecodeError as e:
-        raise ValueError(f"slot recall: the content is not JSON: {e}") from None
+        raise ValueError(f"memory recall: the content is not JSON: {e}") from None
     if not isinstance(value, dict):
-        raise ValueError("slot recall: the content is not a JSON object")
+        raise ValueError("memory recall: the content is not a JSON object")
     lessons = value.get("lessons")
     if not isinstance(lessons, list):
-        raise ValueError("slot recall: the content has no list lessons")
+        raise ValueError("memory recall: the content has no list lessons")
     seen: dict[str, int] = {}
     for n, lesson in enumerate(lessons, 1):
         if not isinstance(lesson, dict):
-            raise ValueError(f"slot recall: lesson {n} is not a JSON object")
+            raise ValueError(f"memory recall: lesson {n} is not a JSON object")
         if "id" not in lesson:
-            raise ValueError(f"slot recall: lesson {n} has no field id")
+            raise ValueError(f"memory recall: lesson {n} has no field id")
         lesson_id = lesson["id"]
         if not isinstance(lesson_id, str) or not lesson_id:
-            raise ValueError(f"slot recall: the field id of lesson {n} is not a text that is not empty")
+            raise ValueError(f"memory recall: the field id of lesson {n} is not a text that is not empty")
         if lesson_id in seen:
-            raise ValueError(f"slot recall: lesson {seen[lesson_id]} and lesson {n} have the same id {lesson_id}")
+            raise ValueError(f"memory recall: lesson {seen[lesson_id]} and lesson {n} have the same id {lesson_id}")
         seen[lesson_id] = n
         records = lesson.get("records", [])
         if not isinstance(records, list) or not all(isinstance(r, str) for r in records):
-            raise ValueError(f"slot recall: the field records of lesson {n} ({lesson_id}) is not a list of texts")
+            raise ValueError(f"memory recall: the field records of lesson {n} ({lesson_id}) is not a list of texts")
     links = _entries(value, "links", ("record", "lesson"))
     set_aside = _entries(value, "set_aside", ("record", "reason"))
     for n, entry in enumerate(set_aside, 1):
         if "lesson" in entry and not isinstance(entry["lesson"], str):
-            raise ValueError(f"slot recall: the field lesson of entry {n} of set_aside is not a text")
+            raise ValueError(f"memory recall: the field lesson of entry {n} of set_aside is not a text")
     unknown = {name: field for name, field in value.items() if name not in LISTS}
     return {"lessons": lessons, "links": links, "set_aside": set_aside, **unknown}
 
@@ -150,13 +151,13 @@ def _entries(value: dict, name: str, fields: tuple[str, ...]) -> list[dict]:
     if entries is None:
         return []
     if not isinstance(entries, list):
-        raise ValueError(f"slot recall: {name} is not a list")
+        raise ValueError(f"memory recall: {name} is not a list")
     for n, entry in enumerate(entries, 1):
         if not isinstance(entry, dict):
-            raise ValueError(f"slot recall: entry {n} of {name} is not a JSON object")
+            raise ValueError(f"memory recall: entry {n} of {name} is not a JSON object")
         for field in fields:
             if not isinstance(entry.get(field), str) or not entry[field]:
-                raise ValueError(f"slot recall: entry {n} of {name} has no field {field} that is a text")
+                raise ValueError(f"memory recall: entry {n} of {name} has no field {field} that is a text")
     return entries
 
 

@@ -2,7 +2,7 @@
 
 The workflow is the folder workflows/cve, the test bed of recall
 (docs/milestones/2-feedback/recall-test.md). Its one agent step, rate,
-reads one CVE, its id, its title and its text, and the lessons of the slot
+reads one CVE, its id, its title and its text, and the lessons of the memory
 recall, and stores the severity that it gives in rating.json. A person
 corrects that severity as feedback.
 

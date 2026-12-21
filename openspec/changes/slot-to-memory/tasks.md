@@ -2,9 +2,9 @@
 
 ## 1. Memory through a run
 
-- [ ] 1.1 Write the tests: rename the slot tests of `internal/kernel` and `cmd/loom` to memory tests on the key `memory`, the flag `--memory` and the bundle field `memory`, and point the Python tests of `modules/role` and of the workflow modules at `bundle["memory"]`, covering the scenarios of S1.
-- [ ] 1.2 Rename the Go types, functions and files (`slots.go` becomes `memory.go`), the CUE schema block and the JSON keys of the manifest, the run start record and the bundle; change the flag of `loom start` and the usage text; change every `workflow.json` of the repo.
-- [ ] 1.3 Point `loom_role.lessons` and the steps of `workflows/cve`, `workflows/tender`, `workflows/deep-research` and `workflows/recall` at `memory`, with memory in their messages, and run `dagger generate -y` twice for each module whose function list changed. Check that `sh scripts/check.sh` and `sh scripts/test.sh` pass.
+- [x] 1.1 Write the tests: rename the slot tests of `internal/kernel` and `cmd/loom` to memory tests on the key `memory`, the flag `--memory` and the bundle field `memory`, and point the Python tests of `modules/role` and of the workflow modules at `bundle["memory"]`, covering the scenarios of S1.
+- [x] 1.2 Rename the Go types, functions and files (`slots.go` becomes `memory.go`), the CUE schema block and the JSON keys of the manifest, the run start record and the bundle; change the flag of `loom start` and the usage text; change every `workflow.json` of the repo.
+- [x] 1.3 Point `loom_role.lessons` and the steps of `workflows/cve`, `workflows/tender`, `workflows/deep-research` and `workflows/recall` at `memory`, with memory in their messages, and run `dagger generate -y` twice for each module whose function list changed. Check that `sh scripts/check.sh` and `sh scripts/test.sh` pass.
 
 ## 2. Writes through memory
 

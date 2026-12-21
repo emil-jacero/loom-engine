@@ -1,4 +1,4 @@
-"""The prompts of the role rate: the system prompt, which holds the four-point scale of Red Hat and asks for one call of the tool answer, and the prompt with the CVE of the run, its id, its title and its text, and the lessons of the slot recall.
+"""The prompts of the role rate: the system prompt, which holds the four-point scale of Red Hat and asks for one call of the tool answer, and the prompt with the CVE of the run, its id, its title and its text, and the lessons of the memory recall.
 
 Both are the prompts of the severity pilot of the change cve-recall-test
 (design A3), so the rate that the pilot measured with no lessons holds for
@@ -52,6 +52,6 @@ def cve(bundle: dict) -> dict:
 
 
 def rate(bundle: dict) -> str:
-    """Return the prompt of rate: the id, the title and the text of the CVE, and the lessons; raise ValueError on a question or a slot content it cannot read."""
+    """Return the prompt of rate: the id, the title and the text of the CVE, and the lessons; raise ValueError on a question or a memory content it cannot read."""
     c = cve(bundle)
     return f"<cve>{c['id']}</cve>\n\n<title>\n{c['title']}\n</title>\n\n<text>\n{c['text']}\n</text>" + lessons_section(bundle)

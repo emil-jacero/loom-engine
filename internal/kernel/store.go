@@ -38,13 +38,12 @@ type Run struct {
 	Status       Status
 	Visits       map[string]int // times each step was entered
 	Launches     int            // launches of the current step: 0, 1 or 2
-	// Slots holds what each filled slot holds, by slot name. It is set when
-	// the run is created, and CreateRun writes it into the run start record.
-	// NextReady reads it back from that record, so that the kernel can check
-	// and add a write through a slot. Any other read of a run leaves it
-	// empty: the bundle and the status read that record (FilledSlots).
-	Slots map[string]FilledSlot
-	// Memory is a compile-only stub of slot-to-memory S1: nothing reads it.
+	// Memory holds what each bound memory holds, by memory name. It is set
+	// when the run is created, and CreateRun writes it into the run start
+	// record. NextReady reads it back from that record, so that the kernel
+	// can check and add a write through a memory. Any other read of a run
+	// leaves it empty: the bundle and the status read that record
+	// (ReadBoundMemory).
 	Memory map[string]BoundMemory
 	// Snapshot names what the run froze: the workflow that it learns from
 	// and the digest of its frozen file. It is set when a run of a workflow
@@ -132,7 +131,7 @@ type Entry struct {
 // (principle 4).
 type Store interface {
 	// CreateRun writes the run's row and its start record, which holds what
-	// each filled slot holds, the pinned module references and digests of a
+	// each bound memory holds, the pinned module references and digests of a
 	// manifest workflow run, and for a run with a snapshot the workflow that
 	// it learns from and the digest of its frozen file.
 	CreateRun(Run) error
@@ -140,7 +139,7 @@ type Store interface {
 	// when the kernel stopped. That launch has failed, and the run is ready
 	// again.
 	Requeue() error
-	// NextReady returns the oldest ready run, with its filled slots. It
+	// NextReady returns the oldest ready run, with its bound memory. It
 	// passes over the runs whose ids are in skip.
 	NextReady(skip ...string) (Run, bool, error)
 	// Bundle builds the step's input from the store alone.
@@ -155,8 +154,8 @@ type Store interface {
 	// Retry records why a launch failed and makes the run ready again.
 	Retry(run Run, reason string) error
 	// Finish writes the end record, adds a revision for each artifact of the
-	// step, of the run's own artifact or of the project artifact of the slot
-	// it names, and moves the run to its next state.
+	// step, of the run's own artifact or of the project artifact of the
+	// memory it names, and moves the run to its next state.
 	Finish(run Run, rec Record, state string, status Status, visits map[string]int) error
 	// Answer records a gate's answer and applies Next to it.
 	Answer(runID, answer, comment string, rows ...FeedbackRow) error

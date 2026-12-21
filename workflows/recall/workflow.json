@@ -36,7 +36,7 @@
       }
     }
   },
-  "slots": {
+  "memory": {
     "recall": {
       "description": "The lessons of one workflow: a JSON object with the lists lessons, links and set_aside. The run reads the bound revision as the earlier lessons, and writes the next revision.",
       "write": true

@@ -1,9 +1,9 @@
 """The step module distill of the recall workflow: it distills the feedback of one workflow into lessons (ADR 0012).
 
 The workflow is the folder workflows/recall. A person starts a run with
-`loom start recall <workflow> --slot recall=<project artifact>`. The question names the workflow to learn from,
+`loom start recall <workflow> --memory recall=<project artifact>`. The question names the workflow to learn from,
 and the kernel hands the step its snapshot folder. The step distill reads
-the earlier lessons through the slot recall and writes the next revision.
+the earlier lessons through the memory recall and writes the next revision.
 
 The model gives its reply as calls of the six reply tools keep, change,
 drop, newLesson, link and setAside, which are functions of this object, so
