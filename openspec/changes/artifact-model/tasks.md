@@ -12,8 +12,8 @@
 
 ## 3. The rules of a fact and of an add
 
-- [ ] 3.1 Write the tests: unit tests of `kernel.CheckFacts` for each rule of a name and of a value, and command tests in `cmd/loom` for each refusal and each result of `loom artifact add` and `loom artifact facts`, covering the scenarios of S3.
-- [ ] 3.2 Complete `kernel.CheckFacts`, the list of endings for the media type, `--media-type`, the refusals of the add command, the add that changes nothing, and the revision argument of `loom artifact facts`. Check that `sh scripts/test.sh` passes.
+- [x] 3.1 Write the tests: unit tests of `kernel.CheckFacts` for each rule of a name and of a value, and command tests in `cmd/loom` for each refusal and each result of `loom artifact add` and `loom artifact facts`, covering the scenarios of S3.
+- [x] 3.2 Complete `kernel.CheckFacts`, the list of endings for the media type, `--media-type`, the refusals of the add command, the add that changes nothing, and the revision argument of `loom artifact facts`. Check that `sh scripts/test.sh` passes.
 
 ## 4. The address
 
