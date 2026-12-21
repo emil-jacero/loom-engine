@@ -193,6 +193,13 @@ func (s Server) start(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the body of a start holds more than one JSON object", http.StatusBadRequest)
 		return
 	}
+	if req.Workflow != "" && !IsWorkflowName(req.Workflow) {
+		// Only a name of the workflow list, never a path to a folder
+		// elsewhere. An unknown name goes on to Start, which refuses it
+		// with the message of loom start.
+		http.Error(w, fmt.Sprintf("the workflow %q is a path: give the name of a workflow of the list, a folder under %s", req.Workflow, s.Workflows), http.StatusBadRequest)
+		return
+	}
 	id, err := s.Start(r.Context(), req)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -204,9 +211,11 @@ func (s Server) start(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]string{"id": id}) //nolint:errcheck // the page has gone away
 }
 
-// runDoc answers the view document of one run. With ?at=<seq> it answers
-// the document as it stood after that entry of the run: 400 when the value
-// is not a whole number, and 404 when no entry of the run has that seq.
+// runDoc answers the view document of one run, with the status and the
+// current step of its row (FoldWhole). With ?at=<seq> it answers the
+// document as it stood after that entry of the run, from a replay of the
+// entries up to it (Fold): 400 when the value is not a whole number, and
+// 404 when no entry of the run has that seq.
 func (s Server) runDoc(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	run, ok, err := s.Store.Get(id)
@@ -234,9 +243,10 @@ func (s Server) runDoc(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, fmt.Sprintf("run %s has no entry %d", id, at), http.StatusNotFound)
 			return
 		}
-		entries = entries[:n+1]
+		writeJSON(w, Fold(run, entries[:n+1]))
+		return
 	}
-	writeJSON(w, Fold(run, entries))
+	writeJSON(w, FoldWhole(run, entries))
 }
 
 // body answers the raw body of a model call by its digest, byte for byte.
@@ -309,11 +319,19 @@ func (s Server) drawing(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, Layout(wf))
 }
 
+// IsWorkflowName says whether name can be the name of a workflow of the
+// list: one folder name, and no path. "", ".", "..", a name with a slash or
+// a backslash, and an absolute path or a volume name are none.
+func IsWorkflowName(name string) bool {
+	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, `/\`) &&
+		!filepath.IsAbs(name) && filepath.VolumeName(name) == ""
+}
+
 // workflowFolder gives the folder of the workflow name: a folder right
 // under Workflows that holds a workflow.json. A name that is not one folder
 // name, such as .. or a name with a slash, names none.
 func (s Server) workflowFolder(name string) (string, bool) {
-	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, `/\`) {
+	if !IsWorkflowName(name) {
 		return "", false
 	}
 	dir := filepath.Join(s.Workflows, name)

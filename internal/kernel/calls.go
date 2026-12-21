@@ -58,6 +58,7 @@ type ModelCallEnd struct {
 	Run         string
 	Step        string
 	Call        string // the id of its start entry
+	Model       string // the model of the request, as in its start entry
 	Status      string // ok, error, refused or cut
 	HTTPStatus  int    // 0 when the model API gave no reply
 	RequestID   string // the request-id header of the reply
@@ -131,6 +132,7 @@ func (s *SQLite) CallEnd(c ModelCallEnd, reply []byte) error {
 	return s.tx(func(tx *sql.Tx, now string) error {
 		attrs := map[string]any{
 			"call":        c.Call,
+			"model":       c.Model,
 			"status":      c.Status,
 			"http_status": c.HTTPStatus,
 			"request_id":  c.RequestID,

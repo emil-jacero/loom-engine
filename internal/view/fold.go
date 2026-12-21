@@ -102,22 +102,38 @@ type Event struct {
 // The run's row gives the id, the workflow, the input and the topology. The
 // status and the current step of the run are those that the kernel gave
 // the run in the transaction of the last entry: the fold replays the
-// kernel's own transition, kernel.Next, over the entries. So the document
-// of the whole journal shows the status of the row, and the document of a
-// prefix the status of that time. That status says whether a call with no
-// end entry of a launch still at work is open or cut, and which gate the
-// run waits at, since the kernel writes no entry when it enters a gate. A
-// run whose topology is no loom.workflow/v1 manifest, which the kernel no
-// longer runs, has no transition to replay: its document takes the status
-// and the current step from the row.
+// kernel's own transition, kernel.Next, over the entries, so the document
+// of a prefix shows the status of that time. That status says whether a
+// call with no end entry of a launch still at work is open or cut, and
+// which gate the run waits at, since the kernel writes no entry when it
+// enters a gate. A run whose topology is no loom.workflow/v1 manifest,
+// which the kernel no longer runs, has no transition to replay: its
+// document takes the status and the current step from the row. The
+// document of the whole journal is FoldWhole's.
 func Fold(run kernel.Run, entries []kernel.Entry) Doc {
+	return fold(run, entries, run.Topology.Schema == kernel.SchemaV1)
+}
+
+// FoldWhole folds a run and its whole journal, in journal order, into the
+// view document of the run as it is now. It is Fold, except that the status
+// and the current step of the run come from its row, which holds where the
+// run is (docs/principles.md, rule 3), and not from a replay of the
+// entries.
+func FoldWhole(run kernel.Run, entries []kernel.Entry) Doc {
+	return fold(run, entries, false)
+}
+
+// fold folds the entries into the document. With replay it replays the
+// kernel's transitions to give the status and the current step; without,
+// they are the row's.
+func fold(run kernel.Run, entries []kernel.Entry, replay bool) Doc {
 	f := folder{doc: Doc{
 		Run: RunInfo{
 			ID: run.ID, Workflow: run.Workflow, Status: string(run.Status), State: run.State, Input: run.Input,
 		},
 		Steps:  []Step{},
 		Events: []Event{},
-	}, run: run, calls: map[string]callAt{}, replay: run.Topology.Schema == kernel.SchemaV1}
+	}, run: run, calls: map[string]callAt{}, replay: replay}
 	for _, e := range entries {
 		f.add(e)
 		f.transit(e)

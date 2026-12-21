@@ -55,7 +55,7 @@ func (s Server) stream(w http.ResponseWriter, r *http.Request) {
 		return rc.Flush() == nil
 	}
 
-	if !send("doc", Fold(run, entries)) {
+	if !send("doc", FoldWhole(run, entries)) {
 		return
 	}
 	ticker := time.NewTicker(tail)
@@ -89,7 +89,7 @@ func (s Server) stream(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		run, entries = next, append(entries, more...)
-		if !send("doc", Fold(run, entries)) {
+		if !send("doc", FoldWhole(run, entries)) {
 			return
 		}
 	}

@@ -122,7 +122,14 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 		return nil, err
 	}
 	out, err := d.callModule(ctx, dir, modelEnv(os.Environ(), launch.URL), targetModule, fn, allowLLM, args...)
-	if tool := launch.Close(); tool != "" {
+	tool := launch.Close()
+	// Launch returns only after the launch's calls that still pass through
+	// the proxy have ended, however the launch ended, so each end entry
+	// lands before the kernel records the launch's end or its retry. A
+	// kernel that stops does not wait: a call cut that way keeps only its
+	// start entry.
+	unrecorded := waitForCalls(ctx, launch)
+	if tool != "" {
 		// The proxy did not pass the call on, so the step's result is not
 		// what the model meant. The launch has failed whatever it printed.
 		return nil, fmt.Errorf("dagger api call %s: %s", fn, refusal(tool))
@@ -130,12 +137,25 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 	if err != nil {
 		return nil, err
 	}
-	if err := launch.Unrecorded(); err != nil {
+	if unrecorded != nil {
 		// A model call of the launch is not on record, so the launch has
 		// failed whatever it printed, and the kernel launches it again.
-		return nil, fmt.Errorf("dagger api call %s: %w", fn, err)
+		return nil, fmt.Errorf("dagger api call %s: %w", fn, unrecorded)
 	}
 	return out, nil
+}
+
+// waitForCalls waits for the calls of a closed launch that still pass
+// through the proxy, as Unrecorded does, or until ctx is done.
+func waitForCalls(ctx context.Context, launch *ProxyLaunch) error {
+	ended := make(chan error, 1)
+	go func() { ended <- launch.Unrecorded() }()
+	select {
+	case err := <-ended:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // otherProviders are the variables that route Dagger's model calls to a

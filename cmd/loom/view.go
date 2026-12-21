@@ -9,6 +9,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -82,7 +84,10 @@ func serveView(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 // that is not empty; the prompt goes in unchanged, so start's own check
 // refuses one of only spaces. Each flag holds its value after =, and -- comes
 // before the workflow and the question, so that no value is read as a flag.
-// start only creates the run: loom serve runs it.
+// The workflow is only a name of the viewer's list, a folder right under
+// LOOM_WORKFLOWS, and never a path or a folder of the working folder; an
+// unknown name gets the message of loom start. start only creates the run:
+// loom serve runs it.
 func viewStart(store *kernel.SQLite, runner kernel.Runner) func(context.Context, view.StartRequest) (string, error) {
 	return func(ctx context.Context, req view.StartRequest) (string, error) {
 		args := make([]string, 0, len(req.Memory)+4)
@@ -94,9 +99,24 @@ func viewStart(store *kernel.SQLite, runner kernel.Runner) func(context.Context,
 		}
 		args = append(args, "--", req.Workflow, req.Question)
 		var out bytes.Buffer
-		if err := start(ctx, store, runner, args, &out); err != nil {
+		if err := startWith(ctx, store, runner, args, &out, listedWorkflowDir); err != nil {
 			return "", err
 		}
 		return strings.TrimSpace(out.String()), nil
 	}
+}
+
+// listedWorkflowDir resolves name only as a short name under LOOM_WORKFLOWS,
+// never as a path, so that it names only a workflow of the viewer's list
+// (view.IsWorkflowName). Any other name is refused with the error of
+// workflowDir.
+func listedWorkflowDir(name string) (string, error) {
+	workflowsRoot := env("LOOM_WORKFLOWS", "workflows")
+	if view.IsWorkflowName(name) {
+		dir := filepath.Join(workflowsRoot, name)
+		if info, err := os.Stat(filepath.Join(dir, "workflow.json")); err == nil && !info.IsDir() {
+			return filepath.Abs(dir)
+		}
+	}
+	return "", noWorkflow(name, workflowsRoot)
 }

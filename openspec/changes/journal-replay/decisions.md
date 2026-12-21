@@ -100,6 +100,14 @@ The context tool printed this file from the log. Do not edit it: the next print 
 
 **Doubt:** A long run replayed at speed makes one request per entry.
 
+## Changed in the build
+
+### How does POST /api/runs start a run?
+
+- **Before:** cmd/loom gives the server a Start function that calls its start() with the same arguments as the command line; a start error answers 400 with its message
+- **Now:** startWith with the list lookup
+- **Decided by:** agent
+
 ## Product design
 
 | Decision | Decided | By |
@@ -540,13 +548,13 @@ The context tool printed this file from the log. Do not edit it: the next print 
 | What is the viewer's HTTP API? | GET /api/runs, GET /api/runs/{id}, GET /api/runs/{id}/stream (SSE), POST /api/runs, GET /api/bodies/{digest}, GET /api/workflows, GET /api/workflows/{name}/drawing; internal to the page, no public contract | agent |
 | How does the stream of a live run work? | The server reads new journal rows every 250 ms and sends the whole view document as event doc, and event end when the run ends; the run list re-reads /api/runs every 2 s | agent |
 | How does the token work when --addr opens the viewer? | The printed URL holds ?token=; the first request with it sets an HttpOnly, SameSite=Strict cookie; every request needs the cookie or the token | agent |
-| How does POST /api/runs start a run? | cmd/loom gives the server a Start function that calls its start() with the same arguments as the command line; a start error answers 400 with its message | agent |
 | What is the schema of the body table? | bodies(digest TEXT PRIMARY KEY, size INTEGER NOT NULL, data BLOB NOT NULL), data gzip, written with INSERT OR IGNORE in the transaction of its entry | agent |
 | What is the default address of loom view? | 127.0.0.1:7420 | agent |
 | Which libraries does the change add? | None: net/http, embed, compress/gzip and crypto/sha256 of Go's standard library | agent |
 | What are the two new journal events called? | B: loom.model_call.start / loom.model_call.end | owner |
 | Keep the naming of journal events as a rule of the repo? | As a rule of the repo | owner |
 | How does the page replay a run? | The page asks the server for the view document as it stood after a given journal entry (?at=<seq>), and steps through the seqs | agent |
+| How does POST /api/runs start a run? | startWith with the list lookup | agent |
 
 ### Where does the viewer's code go?
 
@@ -648,14 +656,6 @@ The context tool printed this file from the log. Do not edit it: the next print 
 
 ---
 
-### How does POST /api/runs start a run?
-
-> cmd/loom gives the server a Start function that calls its start() with the same arguments as the command line; a start error answers 400 with its message
-
-**Why:** One code path, and internal/view never imports cmd/loom.
-
----
-
 ### What is the schema of the body table?
 
 > bodies(digest TEXT PRIMARY KEY, size INTEGER NOT NULL, data BLOB NOT NULL), data gzip, written with INSERT OR IGNORE in the transaction of its entry
@@ -715,11 +715,29 @@ The context tool printed this file from the log. Do not edit it: the next print 
 
 - The page rebuilds earlier states itself: The replay would be JavaScript logic with no Go test, against the decision that the server folds.
 
+---
+
+### How does POST /api/runs start a run?
+
+> startWith with the list lookup
+
+**Why:** cmd/loom gives the server a Start function that calls startWith with the same arguments as the command line, but resolves the workflow only as a name under LOOM_WORKFLOWS (listedWorkflowDir); a start error answers 400 with its message. The earlier choice handed the workflow to loom start's path-first lookup, which let a request reach any folder on the host (F7, CWE-22); the owner answered that the viewer takes only a name of its list.
+
+**Not chosen:**
+
+- start() with loom start's lookup
+
 ## Slices and tests
 
 | Decision | Decided | By |
 | --- | --- | --- |
 | How is the change cut into slices? | S1 tracer: a JSON model call through the proxy writes loom.model_call.start and .end with both bodies, and loom view shows that run with its call and its thinking in the insight view (proxy, store, fold, server, command, page; depends on none). S2 guard: Host and Origin checks, --addr with token and cookie (viewer server, command; S1). S3 streamed replies, refused, failed and cut calls (call recorder; S1). S4 write failures: no forward when the start entry fails, a failed launch when the end entry fails (call recorder; S1). S5 the full fold and insight view: steps tree, launches, retries, crashed launch, waiting gate, bodies on demand (fold, viewer server; S1, S3). S6 live runs and the run list (viewer server; S5). S7 playback and panels: play button, lanes dropdown, resize and hide (page, verify checklist; S5). S8 workflow list and drawing in style A (layout, viewer server; S1). S9 Start from the viewer (viewer server; S2, S8; waits for the memory rename). S10 Tests only: a snapshot export holds the call entries with digests and no bodies (snapshot seam; S1). S11 docs: AGENTS.md no-UI line, docs/design.md loom-frontend, the event list in docs/program-design.md, the ADRs and glossary entries (text only; S1). | agent |
+| A call with no end entry in a launch that is over: show it as cut, even while a later launch of the same run still runs? | Cut once its launch ended | owner |
+| F7: should Start in the viewer refuse a workflow given as a folder path, and take only a name from the workflow list? | Only a name from the list | owner |
+| F6 (a lead): fix Launch so that it waits for calls in flight after a refused tool or a module error? | Fix it in this round | owner |
+| F10: keep commit 8cff4b4 'docs: describe loom view and the recorded model calls' as it is? | Keep it as it is | owner |
+| F11: keep commit feffacc 'docs: describe the viewer API, the call entries and the view package' as it is? | Keep it as it is | owner |
+| F12: keep commit 74ece36 'chore(openspec): record the build of journal-replay' as it is? | Keep it as it is | owner |
 
 ### How is the change cut into slices?
 
@@ -730,3 +748,75 @@ The context tool printed this file from the log. Do not edit it: the next print 
 **Not chosen:**
 
 - Recorder first, viewer after (no tracer): Nothing runs end to end until the viewer slices land, so a wrong event shape shows late.
+
+---
+
+### A call with no end entry in a launch that is over: show it as cut, even while a later launch of the same run still runs?
+
+> Cut once its launch ended
+
+**Why:** 
+
+**Not chosen:**
+
+- Keep the spec as written: A dead call from before a restart shows as open while the run runs again.
+
+---
+
+### F7: should Start in the viewer refuse a workflow given as a folder path, and take only a name from the workflow list?
+
+> Only a name from the list
+
+**Why:** 
+
+**Not chosen:**
+
+- Keep paths as loom start: A request past the guard can name any folder on the host.
+
+---
+
+### F6 (a lead): fix Launch so that it waits for calls in flight after a refused tool or a module error?
+
+> Fix it in this round
+
+**Why:** 
+
+**Not chosen:**
+
+- Leave it as a lead: A crashed launch can show a call entry after its retry.
+
+---
+
+### F10: keep commit 8cff4b4 'docs: describe loom view and the recorded model calls' as it is?
+
+> Keep it as it is
+
+**Why:** 
+
+**Not chosen:**
+
+- Stop: Verify cannot pass while it is open.
+
+---
+
+### F11: keep commit feffacc 'docs: describe the viewer API, the call entries and the view package' as it is?
+
+> Keep it as it is
+
+**Why:** 
+
+**Not chosen:**
+
+- Stop: Verify cannot pass while it is open.
+
+---
+
+### F12: keep commit 74ece36 'chore(openspec): record the build of journal-replay' as it is?
+
+> Keep it as it is
+
+**Why:** 
+
+**Not chosen:**
+
+- Stop: Verify cannot pass while it is open.

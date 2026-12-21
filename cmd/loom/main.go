@@ -224,6 +224,12 @@ func (f *promptFlag) check() error {
 // start record names it. A name that no run in the store has creates no run.
 // The prompt is never read as a name.
 func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args []string, out io.Writer) error {
+	return startWith(ctx, store, runner, args, out, workflowDir)
+}
+
+// startWith is start with the workflow folder resolved by resolve: loom
+// start takes a path or a short name, the viewer only a name of its list.
+func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args []string, out io.Writer, resolve func(string) (string, error)) error {
 	fs := flag.NewFlagSet("start", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var memory memoryFlags
@@ -245,7 +251,7 @@ func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args
 	if err := prompt.check(); err != nil {
 		return err
 	}
-	wfDir, err := workflowDir(pos[0])
+	wfDir, err := resolve(pos[0])
 	if err != nil {
 		return err
 	}
@@ -348,7 +354,12 @@ func workflowDir(arg string) (string, error) {
 			}
 		}
 	}
-	return "", fmt.Errorf("no workflow %q: give a folder that holds workflow.json, by path or as a short name under %s", arg, workflowsRoot)
+	return "", noWorkflow(arg, workflowsRoot)
+}
+
+// noWorkflow is the error of a workflow that names no workflow folder.
+func noWorkflow(arg, workflowsRoot string) error {
+	return fmt.Errorf("no workflow %q: give a folder that holds workflow.json, by path or as a short name under %s", arg, workflowsRoot)
 }
 
 func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) error {

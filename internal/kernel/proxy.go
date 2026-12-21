@@ -250,11 +250,11 @@ func (p *ModelProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // recordStart writes the start entry of a model call with its request body,
-// and returns the id of the call. With no journal it records nothing and
-// returns "".
-func (p *ModelProxy) recordStart(l *ProxyLaunch, body []byte) (string, error) {
+// and returns what that entry holds, with the id of the call. With no
+// journal it records nothing and returns a start with no id.
+func (p *ModelProxy) recordStart(l *ProxyLaunch, body []byte) (ModelCallStart, error) {
 	if p.calls == nil {
-		return "", nil
+		return ModelCallStart{}, nil
 	}
 	var head struct {
 		Model  string `json:"model"`
@@ -267,31 +267,32 @@ func (p *ModelProxy) recordStart(l *ProxyLaunch, body []byte) (string, error) {
 	for range draws {
 		start := ModelCallStart{Run: l.run, Step: l.step, Call: newCallID(), Model: head.Model, Stream: head.Stream}
 		if err = p.calls.CallStart(start, body); err == nil {
-			return start.Call, nil
+			return start, nil
 		}
 		if !errors.Is(err, ErrCallTaken) {
-			return "", err
+			return ModelCallStart{}, err
 		}
 	}
-	return "", err
+	return ModelCallStart{}, err
 }
 
 // recordEnd writes the end entry of a model call, however the call ended,
 // with the reply body as it arrived from the model API (nil when none
-// arrived). An end entry that cannot be written marks the launch failed,
-// so the kernel launches the step again. With no journal, call is "" and it
+// arrived). The end entry names the call and the model of its start entry.
+// An end entry that cannot be written marks the launch failed, so the
+// kernel launches the step again. With no journal, call has no id and it
 // records nothing.
-func (p *ModelProxy) recordEnd(l *ProxyLaunch, call string, started time.Time, end ModelCallEnd, reply []byte) {
-	if call == "" {
+func (p *ModelProxy) recordEnd(l *ProxyLaunch, call ModelCallStart, started time.Time, end ModelCallEnd, reply []byte) {
+	if call.Call == "" {
 		return
 	}
-	end.Run, end.Step, end.Call = l.run, l.step, call
+	end.Run, end.Step, end.Call, end.Model = l.run, l.step, call.Call, call.Model
 	end.DurationMS = time.Since(started).Milliseconds()
 	if err := p.calls.CallEnd(end, reply); err != nil {
 		p.mu.Lock()
 		defer p.mu.Unlock()
 		if l.unrecorded == nil {
-			l.unrecorded = fmt.Errorf("the end entry of model call %s could not be written: %w", call, err)
+			l.unrecorded = fmt.Errorf("the end entry of model call %s could not be written: %w", call.Call, err)
 		}
 	}
 }
@@ -386,19 +387,29 @@ func short(text string) string {
 // events together into the end entry of the call. An event that starts a
 // call to a tool the step does not allow is not passed on: the reply ends
 // there with an error, so Dagger never runs the tool. It returns the end
-// entry with its status, the bytes that arrived from the model API, and
-// whether the reply to the engine must be broken off.
+// entry with its status, the first maxModelBody bytes that arrived from the
+// model API, as the JSON path keeps them, and whether the reply to the engine
+// must be broken off. Every event within the cap passes on, however long the
+// stream is; an event longer than maxModelBody breaks the reply off, so no
+// buffer of the proxy grows past the cap.
 func (p *ModelProxy) stream(w http.ResponseWriter, resp *http.Response, l *ProxyLaunch) (ModelCallEnd, []byte, bool) {
 	w.WriteHeader(resp.StatusCode)
 	flush := http.NewResponseController(w).Flush
 	in := bufio.NewReader(resp.Body)
 	var parsed streamReply
-	var arrived bytes.Buffer
+	arrived := firstBytes{left: maxModelBody}
 	var event []byte
 	for {
-		line, err := in.ReadBytes('\n')
-		arrived.Write(line)
+		line, err := readLine(in, maxModelBody-int64(len(event)))
+		arrived.Write(line) //nolint:errcheck // it never fails
 		event = append(event, line...)
+		if errors.Is(err, errLongEvent) {
+			// The event is not passed on: the engine must see that the
+			// reply did not end well.
+			end := parsed.end()
+			end.Status, end.Error = CallError, short(fmt.Sprintf("an event of the stream is longer than %d bytes", maxModelBody))
+			return end, arrived.Bytes(), true
+		}
 		if blank := len(bytes.TrimRight(line, "\r\n")) == 0; blank || err != nil {
 			parsed.add(event)
 			if tool := calledInEvent(event, l.keep); tool != "" {
@@ -428,7 +439,41 @@ func (p *ModelProxy) stream(w http.ResponseWriter, resp *http.Response, l *Proxy
 	}
 }
 
+// errLongEvent means that one event of a stream is longer than maxModelBody.
+var errLongEvent = errors.New("the event is longer than the cap of the proxy")
+
+// readLine reads one line, with its line end, of at most most bytes. A
+// longer line gives its first most bytes and errLongEvent.
+func readLine(in *bufio.Reader, most int64) ([]byte, error) {
+	var line []byte
+	for {
+		part, err := in.ReadSlice('\n')
+		if room := most - int64(len(line)); int64(len(part)) > room {
+			return append(line, part[:max(room, 0)]...), errLongEvent
+		}
+		line = append(line, part...)
+		if !errors.Is(err, bufio.ErrBufferFull) {
+			return line, err
+		}
+	}
+}
+
+// firstBytes keeps the first left bytes written to it and drops the rest.
+type firstBytes struct {
+	bytes.Buffer
+	left int64
+}
+
+func (f *firstBytes) Write(p []byte) (int, error) {
+	keep := p[:min(int64(len(p)), max(f.left, 0))]
+	f.Buffer.Write(keep) //nolint:errcheck // a bytes.Buffer never fails
+	f.left -= int64(len(keep))
+	return len(p), nil
+}
+
 // streamReply puts the events of a streamed reply together, as they arrive.
+// It keeps at most maxModelBody bytes of content blocks, deltas and usage:
+// past that, a stream's further content is passed on but not kept.
 type streamReply struct {
 	blocks   []*streamBlock
 	at       map[int]*streamBlock // by the index of the event
@@ -436,6 +481,16 @@ type streamReply struct {
 	stop     string
 	stopped  bool   // message_stop has arrived
 	apiError string // the text of an error event
+	kept     int64  // the bytes of content and usage kept so far
+}
+
+// take counts n more bytes as kept, and says whether they fit in the cap.
+func (s *streamReply) take(n int) bool {
+	if s.kept+int64(n) > maxModelBody {
+		return false
+	}
+	s.kept += int64(n)
+	return true
 }
 
 // streamBlock is one content block of a stream, with the deltas of its tool
@@ -487,6 +542,9 @@ func (s *streamReply) add(event []byte) {
 	case "message_start":
 		s.usage = e.Message.Usage
 	case "content_block_start":
+		if !s.take(len(event)) {
+			return
+		}
 		b := &streamBlock{replyBlock: e.Block}
 		if s.at == nil {
 			s.at = map[int]*streamBlock{}
@@ -496,6 +554,9 @@ func (s *streamReply) add(event []byte) {
 	case "content_block_delta":
 		b := s.at[e.Index]
 		if b == nil {
+			return
+		}
+		if !s.take(len(e.Delta.Thinking) + len(e.Delta.Text) + len(e.Delta.PartialJSON)) {
 			return
 		}
 		switch e.Delta.Type {
@@ -513,7 +574,9 @@ func (s *streamReply) add(event []byte) {
 			s.usage = map[string]json.RawMessage{}
 		}
 		for k, v := range e.Usage {
-			s.usage[k] = v
+			if _, had := s.usage[k]; had || s.take(len(k)+len(v)) {
+				s.usage[k] = v
+			}
 		}
 	case "message_stop":
 		s.stopped = true

@@ -62,4 +62,4 @@ This section waits until the rename of slot to memory has landed on `main`.
 
 ## 12. A call of an ended launch is cut off
 
-- [x] 12.1 Show a call with no end entry as cut once its launch has ended, and as open only while its launch is at work in a running run; a fold test covers both sides. Check that `sh scripts/test.sh` passes.
+- [x] 12.1 Show a call with no end entry as cut once its launch has ended, and as open only while its launch is at work in a running run; a fold test covers both sides, the scenario "A call of an ended launch is cut off while the run runs again" of S12. Check that `sh scripts/test.sh` passes.

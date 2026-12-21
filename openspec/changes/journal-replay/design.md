@@ -79,7 +79,7 @@ Settled at Program design.
 
 ### Fold
 
-- `view.Fold(run kernel.Run, entries []kernel.Entry) Doc`. Entries are in journal order. A prefix of the entries gives the document as it stood after the last of them. For the whole run, the run's status and current step come from its row; for a prefix of a replay, from the entries up to it.
+- `view.Fold(run kernel.Run, entries []kernel.Entry) Doc` folds a prefix of a replay: the document as it stood after the last entry, with the run's status and current step from the entries up to it. `view.FoldWhole(run, entries) Doc` folds the whole run, with the run's status and current step from its row. Entries are in journal order.
 - `Doc` holds `run` (id, workflow, status, state, times), `steps` (in order, each with its kind, its launches, and its answer for a gate), and for each launch its `calls` (call id, status, open or cut, model, duration, usage, thinking, text, tool calls, the digests of its bodies). It holds `events` too: the seq, the time and a short label of every entry, for the lanes and the replay.
 - A call with a start entry and no end entry is `open` while the run's status is `running` and its launch is still at work, and `cut` once its launch has ended (a later `loom.retry`, `loom.step.end` or `loom.step.start` of the same step) or the run no longer runs.
 - Errors: none. An entry of an unknown event is kept in `events` and changes nothing else.
@@ -216,7 +216,7 @@ Evidence: `evidence/04-ui-mocks/README.md` (the drawing with a shape for each ki
 
 ### S9: Start from the viewer
 
-Delivers: run-viewer "A run is queued", "A refused start creates no run", "The viewer runs nothing".
+Delivers: run-viewer "A run is queued", "A refused start creates no run", "The viewer runs nothing", "A workflow path is refused" (owner's answer at verify).
 Seam: Viewer server
 Depends on: S2, S8
 Done when: `POST /api/runs` creates a ready run as `loom start` does, and a refused start creates none.
