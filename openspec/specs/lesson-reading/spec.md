@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How the roles of the deep-research workflow read the texts of the lessons that the slot `recall` holds.
+How the roles of the deep-research workflow read the texts of the lessons that the memory `recall` holds.
 
 ## Requirements
 
