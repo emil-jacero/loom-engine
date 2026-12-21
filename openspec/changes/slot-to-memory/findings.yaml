@@ -118,6 +118,75 @@ passes:
     prompt as it is'' covered by the pinned no-memory prompts of test_prompts.py;
     no living spec says slot outside a touched requirement; 2 warnings (S6 stored-topology
     reader has no requirement or scenario; design Risks says two readers), no critical'
+- number: 3
+  kind: full
+  base: 577fad7
+  rules: openspec/verify.md
+  from: 577fad7f1a3abdb045186772c75466cc1bbcc245
+  to: 348b50f9e586e81eb043a0b38523e73d588ce979
+  at: '2026-12-21T19:55:31Z'
+  ran:
+  - verify_rules
+  - test
+  - check
+  - test_lock
+  - docs
+  - retired_name
+  - removed_link
+  - decisions
+  - unasked
+  - smell
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - openspec
+  - code_review
+  notes:
+  - 'Check 3: all five user stories covered by workflow-memory requirements; rule
+    1: i2c.yaml test_files unchanged; rule 2: proposal has a User stories list; rule
+    3 left to the mechanical checks, which run the test command'
+  - sh scripts/test.sh passed
+  - sh scripts/check.sh passed
+  - no OFFENCE, no UNCOMMITTED, no ANSWERED, no IGNORED RECORD
+  - Every living doc that named slot, --slot or slots now says memory and matches
+    the code (manifest key, flag, bundle field, envelope field, start and end records,
+    status line, frozen file, old-record fallbacks, refusals); GLOSSARY, mvp.md and
+    records keep slot as allowed; no new stale doc beyond F1 and F28
+  - '786 hits, all exempt: docs/loom-v1 research and its path, ADRs and milestones,
+    docs/mvp.md (dated plan), records of other changes (artifact-model, journal-replay),
+    generated Python slots=True, code and docs that refuse or read old records (manifest.go,
+    sqlite.go, memory.go, earlier.py, docs/reference.md 91-92 and 163)'
+  - no link to removed line
+  - 'Held the code to every owner answer and agent choice of decisions.md (Go names,
+    spec rename with retire_capabilities, refusals in manifest/flag/envelope, three
+    old-record readers with memory-then-slots fallback, writers write memory only,
+    Python MEMORY names, living docs vs records, glossary Memory, no new library):
+    no departure.'
+  - Every other behaviour of the full diff (memory key, flag, bundle, envelope and
+    end record field, run start record, status line, frozen file key, three old-word
+    refusals, three slots fallbacks incl. the stored topology of S6, recall step write
+    and frozen-file read, docs) is asked by workflow-memory, the other delta specs,
+    tasks 1.1 to 6.1 or S1 to S6; the Hearsay reword in docs/design.md is text, as
+    passes 1 and 2 noted.
+  - Read the touched Go and Python code and tests in full; no CWE Top 25 weakness;
+    the other smells repeat F4-F14, F29, F30.
+  - 102 added or renamed tests read; each has a Scenario line before its first statement.
+    TestArtifactEditOpensTheNewestRevisionThatCounts moved from slotwrite_test.go
+    to memorywrite_test.go with the same body, so it is no added test
+  - each added test has a Fails when line, and no two share one
+  - the diff changes no dependency file; design.md Libraries says none
+  - six past records, each answered (F48 to F53)
+  - '15/15 tasks; validate --strict passes; 13 delta specs: every REMOVED baseline
+    matches its ADDED copy with the word swaps undone (wording only: filled to bound,
+    name rule split out, @ forms written as flags), every living spec requirement
+    that says slot is in a delta, the S6 stored-topology reader now has a requirement
+    and five scenarios with tests, design Risks names three readers; no code path
+    still delivers slots, --slot or the field slot except the refusals and the three
+    old-key readers; 113 of 114 scenarios named by a test, ''An empty memory leaves
+    the prompt as it is'' covered by the pinned no-memory prompts of test_prompts.py;
+    0 critical, 0 warning'
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
 findings:
 - id: F1
   pass: 1
@@ -805,6 +874,215 @@ findings:
     Answers.'
   where: null
   introduced_by: 27dad6d
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F46
+  pass: 3
+  check: unasked
+  kind: lead
+  cites: null
+  why: oldSlotField refuses an artifact whose key is slot in any letter case (Slot,
+    SLOT), not only the field slot that the scenario names, and no test covers a key
+    in another case.
+  where: internal/kernel/envelope.go:81
+  introduced_by: fc5254c
+  type: code
+  route: null
+  outcome: null
+  debt: D16
+- id: F47
+  pass: 3
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: slotsManifest, bothKeysManifest and memoryNamedSlotsManifest
+    spell out the same whole manifest three times and differ only in the last block
+    ("slots": ..., "memory": ... "slots": ..., "memory": {"slots": ...}), while the
+    same package builds such a manifest with manifestOf (fake_test.go:56, used by
+    memoryTopology in memory_test.go); old_topology_test.go makes the old form in
+    three more ways (hand literals oldTopology and oldRecall beside recallManifest,
+    a near copy "both" at :139, and strings.Replace at :126 and :157), beside moveKey
+    in old_record_test.go:66, so one fixture change must be made in each copy.'
+  where: internal/kernel/old_word_test.go:15
+  introduced_by: af1761b
+  type: test
+  route: null
+  outcome: null
+  debt: D17
+- id: F48
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit a546616 is a breaking commit with no BREAKING CHANGE footer (F15); the
+    owner kept it, past record in build-report.md.
+  where: null
+  introduced_by: a54661652890838d24b96dbf91b9d1f683d367a5
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F49
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit 27dad6d is a breaking commit with no BREAKING CHANGE footer (F16); the
+    owner kept it, past record in build-report.md.
+  where: null
+  introduced_by: 27dad6de74d5d27a30199005d3f5457c192d5875
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F50
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit 5d85301 changes the frozen file key and is not marked breaking (F17);
+    the owner kept it, past record in build-report.md.
+  where: null
+  introduced_by: 5d85301b5b39b91884b83d1db89afcf96dd9ef69
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F51
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit 2e416dc is a docs commit with no scope (F18); the owner kept it, past
+    record in build-report.md.
+  where: null
+  introduced_by: 2e416dc02280d8522dcbaaa9f03fca8a9a49c004
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F52
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit c530416 records the build report typed docs, not chore (F19); the owner
+    kept it, past record in build-report.md.
+  where: null
+  introduced_by: c530416fac608db5334542c77ebab431fda7e117
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F53
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit 0613a11 is a tests commit with the scope role for tests under workflows
+    (F31); the owner kept it, past record in build-report.md.
+  where: null
+  introduced_by: 0613a11d32b3e62c8d91a8b7d325b69ac9d73044
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F54
+  pass: 3
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md Text rules, Mentions: no at sign before a word; glue the at sign
+    to a word or drop it'
+  why: 'Past commit 5db9f49 "docs(openspec): add the generate tasks, record the third
+    slots reader" writes in its body "no [at sign] glued to nothing", an at sign glued
+    to no word, the same form that F22 and F33 named as a breach of the Mentions rule.'
+  where: AGENTS.md:91
+  introduced_by: 5db9f49
+  type: docs
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F55
+  pass: 3
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit a546616 "feat(kernel)!: rename slot to memory in the manifest,
+    flag and bundle" has no BREAKING CHANGE: footer (F15); the owner answered keep
+    in build-report.md Answers.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F56
+  pass: 3
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit 27dad6d "feat(kernel)!: write through the artifact field memory"
+    has no BREAKING CHANGE: footer (F16); the owner answered keep in build-report.md
+    Answers.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F57
+  pass: 3
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit 5d85301 "feat(kernel): read slots of old run records and write
+    the frozen file with memory" changes the frozen file key with no ! and no BREAKING
+    CHANGE: footer (F17); the owner answered keep in build-report.md Answers.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F58
+  pass: 3
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit 2e416dc "docs: rename slot to memory in the living docs" has no
+    scope (F18); the owner answered keep in build-report.md Answers.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F59
+  pass: 3
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit c530416 "docs(openspec): record the build report of slot-to-memory"
+    holds only build-report.md but is not titled chore(openspec): record the build
+    report of slot-to-memory (F19); the owner answered keep in build-report.md Answers.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F60
+  pass: 3
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit 0613a11 "test(role): give each lesson test its own Scenario and
+    Fails when lines" takes the scope role but changes only tests under workflows/
+    (F31); the owner answered keep in build-report.md Answers.'
+  where: null
+  introduced_by: null
   type: null
   route: null
   outcome: null

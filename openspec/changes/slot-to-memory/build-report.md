@@ -293,3 +293,24 @@ Check command: sh scripts/check.sh, passed at aa08777
 ### Answers
 
 - Answer: past | 0613a11d32b3e62c8d91a8b7d325b69ac9d73044 | keep | F31 tests commit with the scope role for tests under workflows | 2026-12-21T19:54:26Z
+
+## Fix round
+
+Verify run 1, round 3, after pass 3 (Base: 577fad7).
+
+| Finding | Check | Route | Outcome |
+| --- | --- | --- | --- |
+| F54 | code_review | past-commit | answered: the owner kept 5db9f49 |
+
+Commits of the round: none but this record.
+
+Questions put to the owner: one, F54 (Keep it as it is).
+
+Leads (in the debt log): F46 (D16), F47 (D17).
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+Check command: sh scripts/check.sh
+
+### Answers
+
+- Answer: past | 5db9f49f87c9824da87a8f0fbb7c7dcfea95ea55 | keep | F54 commit body with an at sign glued to no word | 2026-12-21T20:03:46Z
