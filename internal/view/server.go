@@ -52,6 +52,7 @@ func (s Server) Handler() http.Handler {
 	mux.Handle("GET /", http.FileServerFS(page))
 	mux.HandleFunc("GET /api/runs", s.runs)
 	mux.HandleFunc("GET /api/runs/{id}", s.runDoc)
+	mux.HandleFunc("GET /api/bodies/{digest}", s.body)
 	return s.guard(mux)
 }
 
@@ -149,6 +150,26 @@ func (s Server) runDoc(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, Fold(run, entries))
+}
+
+// body answers the raw body of a model call by its digest, byte for byte.
+// It goes out as plain text, so that a browser that opens the address never
+// reads a body that holds markup as a page.
+func (s Server) body(w http.ResponseWriter, r *http.Request) {
+	digest := r.PathValue("digest")
+	raw, ok, err := s.Store.Body(digest)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if !ok {
+		http.Error(w, "no body "+digest, http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(raw) //nolint:errcheck // the page has gone away
 }
 
 func writeJSON(w http.ResponseWriter, v any) {

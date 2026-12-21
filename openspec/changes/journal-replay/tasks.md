@@ -23,8 +23,8 @@
 
 ## 5. The whole run
 
-- [ ] 5.1 Write the tests: fold tests for a retried step, a crashed launch with two calls, a call with no end in a running and in an ended run, a waiting gate, a gate answer and the end of a run; viewer server tests for `GET /api/bodies/{digest}` and for reads that change nothing, covering the scenarios of S5.
-- [ ] 5.2 Complete the fold and add `GET /api/bodies/{digest}`; show the steps tree, the lanes and the detail panel with the raw request and reply on demand in the page. Check that `sh scripts/test.sh` passes.
+- [x] 5.1 Write the tests: fold tests for a retried step, a crashed launch with two calls, a call with no end in a running and in an ended run, a waiting gate, a gate answer and the end of a run; viewer server tests for `GET /api/bodies/{digest}` and for reads that change nothing, covering the scenarios of S5.
+- [x] 5.2 Complete the fold and add `GET /api/bodies/{digest}`; show the steps tree, the lanes and the detail panel with the raw request and reply on demand in the page. Check that `sh scripts/test.sh` passes.
 
 ## 6. Live runs and the run list
 

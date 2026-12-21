@@ -12,25 +12,52 @@
   <a class="brand" href="#"><i><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h10M5 2v12M11 2v12"/></svg></i>Loom</a>
   <span class="crumb">viewer</span>
 </header>
-<main class="layout">
+<p id="error" class="error" hidden></p>
+
+<main id="list" class="layout">
   <section class="panel runs" aria-labelledby="runs-title">
     <header><h2 id="runs-title">Runs</h2><span>newest first</span></header>
     <ul id="runs" class="runlist"></ul>
     <p id="runs-empty" class="muted" hidden>The store holds no run.</p>
   </section>
-  <section class="panel run" aria-live="polite">
-    <p id="pick" class="muted">Pick a run to see its steps, its launches and each model call.</p>
-    <div id="run" hidden>
-      <div class="runhead">
-        <h1 id="run-id"></h1>
-        <span id="run-status" class="st"></span>
-        <span id="run-workflow" class="muted"></span>
-        <span id="run-question" class="q"></span>
-      </div>
-      <ol id="steps" class="steps"></ol>
+</main>
+
+<main id="run" class="runview" hidden>
+  <div class="runhead">
+    <a class="back" href="#">&larr; Runs</a>
+    <h1 id="run-id"></h1>
+    <span id="run-workflow" class="wf"></span>
+    <span id="run-status" class="st"></span>
+    <span id="run-question" class="q"></span>
+    <span class="stats">
+      <span>Duration <b id="run-duration"></b></span>
+      <span>Tokens <b id="run-tokens"></b></span>
+      <span>Model calls <b id="run-calls"></b></span>
+    </span>
+  </div>
+
+  <section id="lanespanel" aria-labelledby="lanes-title">
+    <div class="lhead"><span id="lanes-title" class="ttl2">Step lanes</span><span class="meta">by time</span></div>
+    <div id="lanes">
+      <div id="axis" class="axis" aria-hidden="true"></div>
+      <div id="lanerows"></div>
     </div>
-    <p id="error" class="error" hidden></p>
   </section>
+
+  <div class="cols">
+    <nav id="tree" aria-labelledby="tree-title">
+      <div id="tree-title" class="ttl">Steps</div>
+      <div id="treerows"></div>
+    </nav>
+    <section id="feed" aria-live="polite" aria-label="Steps, launches and model calls"></section>
+    <aside id="detail" aria-label="Detail">
+      <div class="dtabs" role="tablist">
+        <button id="tab-step" role="tab" aria-selected="true" aria-controls="dbody">Step</button>
+        <button id="tab-call" role="tab" aria-selected="false" aria-controls="dbody">Raw call</button>
+      </div>
+      <div id="dbody" role="tabpanel"></div>
+    </aside>
+  </div>
 </main>
 </body>
 </html>

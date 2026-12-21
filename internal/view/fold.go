@@ -28,13 +28,24 @@ type RunInfo struct {
 	Updated  string          `json:"updated,omitempty"` // the time of the last entry
 }
 
-// Step is one visit of a step: the launches from its first start entry to
-// its end entry.
+// Step is one visit of a step. An agent step runs its launches from its
+// first start entry to its end entry. A gate has no launch: it runs from
+// the entry before it to its loom.gate.answer entry, and a gate that the
+// run waits at has no answer yet.
 type Step struct {
-	ID       string   `json:"id"`
-	Kind     string   `json:"kind"`
-	Outcome  string   `json:"outcome,omitempty"` // of its end entry
-	Error    string   `json:"error,omitempty"`
+	ID      string `json:"id"`
+	Kind    string `json:"kind"`
+	Outcome string `json:"outcome,omitempty"` // of its end entry
+	Error   string `json:"error,omitempty"`
+	// Status is waiting for the gate that the run waits at, and empty
+	// otherwise.
+	Status string `json:"status,omitempty"`
+	// Answers are the answers a gate takes, as its manifest declares them.
+	Answers []string `json:"answers,omitempty"`
+	// Answer and Method are the answer of a gate and how it came, from its
+	// loom.gate.answer entry.
+	Answer   string   `json:"answer,omitempty"`
+	Method   string   `json:"method,omitempty"`
 	Started  string   `json:"started,omitempty"`
 	Ended    string   `json:"ended,omitempty"`
 	Launches []Launch `json:"launches"`
@@ -43,7 +54,7 @@ type Step struct {
 // Launch is one launch of a step, with the model calls it made.
 type Launch struct {
 	Launch  int    `json:"launch"`           // 1 or 2, as the start entry counts it
-	Status  string `json:"status,omitempty"` // the outcome of the step, or failed
+	Status  string `json:"status,omitempty"` // failed, or else the outcome of the step
 	Reason  string `json:"reason,omitempty"` // why it failed
 	Started string `json:"started,omitempty"`
 	Ended   string `json:"ended,omitempty"`
@@ -51,9 +62,11 @@ type Launch struct {
 }
 
 // Call is one model call of a launch, from its start and its end entry.
+// A call with no end entry is open while the run's status is running, and
+// cut otherwise.
 type Call struct {
 	ID         string            `json:"id"`
-	Status     string            `json:"status,omitempty"`
+	Status     string            `json:"status,omitempty"` // of its end entry, or open or cut
 	Model      string            `json:"model"`
 	Stream     bool              `json:"stream"`
 	Started    string            `json:"started,omitempty"`
@@ -81,7 +94,9 @@ type Event struct {
 
 // Fold folds a run and its journal entries, in journal order, into the view
 // document. An entry of an event it does not know is kept in the events and
-// changes nothing else.
+// changes nothing else. The run's row gives what the journal does not hold:
+// whether a call with no end entry is open or cut, and the gate the run
+// waits at, since the kernel writes no entry when it enters a gate.
 func Fold(run kernel.Run, entries []kernel.Entry) Doc {
 	f := folder{doc: Doc{
 		Run: RunInfo{
@@ -93,7 +108,41 @@ func Fold(run kernel.Run, entries []kernel.Entry) Doc {
 	for _, e := range entries {
 		f.add(e)
 	}
+	f.unended()
+	f.waitingGate()
 	return f.doc
+}
+
+// unended marks each call with no end entry: open while the run runs, and
+// cut once it no longer runs.
+func (f *folder) unended() {
+	status := "cut"
+	if f.run.Status == kernel.Running {
+		status = "open"
+	}
+	for _, at := range f.calls {
+		f.doc.Steps[at.step].Launches[at.launch].Calls[at.call].Status = status
+	}
+}
+
+// waitingGate adds the gate that the run waits at as its last step. It
+// adds none while a step visit is open, as in a document of the entries
+// before the gate.
+func (f *folder) waitingGate() {
+	if f.run.Status != kernel.Waiting {
+		return
+	}
+	step, ok := f.run.Topology.Step(f.run.State)
+	if !ok || step.Kind != kernel.KindGate {
+		return
+	}
+	if n := len(f.doc.Steps); n > 0 && f.doc.Steps[n-1].Ended == "" {
+		return
+	}
+	f.doc.Steps = append(f.doc.Steps, Step{
+		ID: step.ID, Kind: kernel.KindGate, Status: string(kernel.Waiting), Answers: step.Answers,
+		Started: f.doc.Run.Updated, Launches: []Launch{},
+	})
 }
 
 type folder struct {
@@ -110,6 +159,7 @@ func (f *folder) add(e kernel.Entry) {
 	if f.doc.Run.Started == "" {
 		f.doc.Run.Started = e.Time
 	}
+	before := f.doc.Run.Updated
 	f.doc.Run.Updated = e.Time
 	label := e.Event
 	switch e.Event {
@@ -125,6 +175,8 @@ func (f *folder) add(e kernel.Entry) {
 		label = f.callStart(e)
 	case kernel.EventModelCallEnd:
 		label = f.callEnd(e)
+	case kernel.EventGateAnswer:
+		label = f.gateAnswer(e, before)
 	case kernel.EventRunEnd:
 		var a struct {
 			Status string `json:"status"`
@@ -197,13 +249,39 @@ func (f *folder) retry(e kernel.Entry) string {
 	return e.Step + " retried"
 }
 
+// gateAnswer adds the visit of a gate that the entry answers. The gate ran
+// from the entry before it, the end of the step before the gate, to its
+// answer.
+func (f *folder) gateAnswer(e kernel.Entry, before string) string {
+	var a struct {
+		Answer string `json:"answer"`
+		Method string `json:"method"`
+	}
+	json.Unmarshal(e.Attrs, &a) //nolint:errcheck // the gate then shows no answer
+	s := Step{ID: e.Step, Kind: kernel.KindGate, Answer: a.Answer, Method: a.Method, Started: before, Ended: e.Time, Launches: []Launch{}}
+	if step, ok := f.run.Topology.Step(e.Step); ok {
+		s.Answers = step.Answers
+	}
+	if s.Started == "" {
+		s.Started = e.Time
+	}
+	f.doc.Steps = append(f.doc.Steps, s)
+	if a.Method == "" {
+		return fmt.Sprintf("%s answered %s", e.Step, a.Answer)
+	}
+	return fmt.Sprintf("%s answered %s by %s", e.Step, a.Answer, a.Method)
+}
+
+// stepEnd ends the open visit of the step with the outcome of the entry.
+// Its last launch takes that outcome too, unless a loom.retry entry has
+// already marked it failed: then it keeps failed and its reason.
 func (f *folder) stepEnd(e kernel.Entry) string {
 	var a struct {
 		Outcome string `json:"outcome"`
 		Error   string `json:"error"`
 	}
 	json.Unmarshal(e.Attrs, &a) //nolint:errcheck // the step then shows no outcome
-	if l := f.openLaunch(e.Step); l != nil {
+	if l := f.openLaunch(e.Step); l != nil && l.Status != "failed" {
 		l.Status, l.Ended = a.Outcome, e.Time
 	}
 	if s := f.openVisit(e.Step); s != nil {
