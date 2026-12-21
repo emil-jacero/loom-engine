@@ -13,8 +13,8 @@
 
 ## 3. Streams and calls that fail
 
-- [ ] 3.1 Write the tests: proxy tests for a stream with thinking, redacted thinking, an error reply, an unreachable model API, a refused tool, a cut stream and a body sent twice, covering the scenarios of S3.
-- [ ] 3.2 Parse a streamed reply into thinking, text, tool calls, stop reason and usage, and write the end entry with its status for each way a call can end. Check that `sh scripts/test.sh` passes.
+- [x] 3.1 Write the tests: proxy tests for a stream with thinking, redacted thinking, an error reply, an unreachable model API, a refused tool, a cut stream and a body sent twice, covering the scenarios of S3.
+- [x] 3.2 Parse a streamed reply into thinking, text, tool calls, stop reason and usage, and write the end entry with its status for each way a call can end. Check that `sh scripts/test.sh` passes.
 
 ## 4. Writes that fail
 

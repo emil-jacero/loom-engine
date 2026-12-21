@@ -20,7 +20,10 @@ const (
 
 // The status of a model call in its end entry.
 const (
-	CallOK = "ok"
+	CallOK      = "ok"      // the reply ended normally
+	CallError   = "error"   // an error reply, or a model API that could not be reached
+	CallRefused = "refused" // the reply called a tool that the step does not allow
+	CallCut     = "cut"     // a streamed reply that ended before its message_stop event
 )
 
 // CallJournal is where the model proxy records the model calls of a step:
@@ -52,23 +55,38 @@ type ModelCallStart struct {
 // ModelCallEnd is what the end entry of a model call holds. The digest and
 // the size of the reply come from the body that CallEnd stores.
 type ModelCallEnd struct {
-	Run        string
-	Step       string
-	Call       string // the id of its start entry
-	Status     string // ok
-	HTTPStatus int
-	RequestID  string // the request-id header of the reply
-	StopReason string
-	DurationMS int64
-	Usage      json.RawMessage // as the model API gives it
-	Thinking   []Thinking
-	Text       []string
-	ToolCalls  []ToolCall
+	Run         string
+	Step        string
+	Call        string // the id of its start entry
+	Status      string // ok, error, refused or cut
+	HTTPStatus  int    // 0 when the model API gave no reply
+	RequestID   string // the request-id header of the reply
+	StopReason  string
+	DurationMS  int64
+	Usage       json.RawMessage // as the model API gives it
+	RefusedTool string          // the tool that was refused, with refused only
+	Error       string          // a short text, with error and cut only
+	Thinking    []Thinking
+	Text        []string
+	ToolCalls   []ToolCall
 }
 
-// Thinking is one thinking block of a reply.
+// Thinking is one thinking block of a reply. A redacted block is marked
+// redacted and holds no text: its data is opaque, and none of it is kept.
 type Thinking struct {
-	Text string `json:"text"`
+	Text     string `json:"text"`
+	Redacted bool   `json:"redacted"`
+}
+
+// MarshalJSON writes a thinking block as {text} and a redacted one as
+// {redacted: true}.
+func (t Thinking) MarshalJSON() ([]byte, error) {
+	if t.Redacted {
+		return []byte(`{"redacted":true}`), nil
+	}
+	return json.Marshal(struct {
+		Text string `json:"text"`
+	}{t.Text})
 }
 
 // ToolCall is one call of a tool in a reply.
@@ -121,6 +139,12 @@ func (s *SQLite) CallEnd(c ModelCallEnd, reply []byte) error {
 		}
 		if len(c.Usage) > 0 {
 			attrs["usage"] = c.Usage
+		}
+		if c.RefusedTool != "" {
+			attrs["refused_tool"] = c.RefusedTool
+		}
+		if c.Error != "" {
+			attrs["error"] = c.Error
 		}
 		if reply != nil {
 			ref, err := putBody(tx, reply)

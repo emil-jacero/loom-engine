@@ -25,7 +25,8 @@ import (
 // option that leaves them out. The proxy takes them out of each request,
 // except the ones the step's topology names, and it does not pass on a reply
 // that calls one of the others. It records each model call in the journal:
-// an entry before the call goes out, and one after its reply (ADR 0021).
+// an entry before the call goes out, and one when its reply has ended or the
+// call has failed, with the status of its end (ADR 0021).
 type ModelProxy struct {
 	upstream *url.URL
 	client   *http.Client
@@ -171,6 +172,7 @@ func (p *ModelProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	out, err := http.NewRequestWithContext(r.Context(), http.MethodPost, p.upstream.JoinPath(path).String(), bytes.NewReader(body))
 	if err != nil {
 		apiError(w, http.StatusInternalServerError, "api_error", "loom: "+err.Error())
+		p.recordEnd(l, call, started, ModelCallEnd{Status: CallError, Error: short(err.Error())}, nil)
 		return
 	}
 	out.URL.RawQuery = r.URL.RawQuery
@@ -180,6 +182,7 @@ func (p *ModelProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	resp, err := p.client.Do(out)
 	if err != nil {
 		apiError(w, http.StatusBadGateway, "api_error", "loom: the model API could not be reached: "+err.Error())
+		p.recordEnd(l, call, started, ModelCallEnd{Status: CallError, Error: short("the model API could not be reached: " + err.Error())}, nil)
 		return
 	}
 	defer resp.Body.Close()
@@ -188,25 +191,39 @@ func (p *ModelProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Del("Content-Length")
 	w.Header().Del("Content-Encoding")
 	if strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
-		p.stream(w, resp, l)
+		end, arrived, abort := p.stream(w, resp, l)
+		fromResponse(&end, resp)
+		p.recordEnd(l, call, started, end, arrived)
+		if abort {
+			// The engine must see that the reply did not end well.
+			panic(http.ErrAbortHandler)
+		}
 		return
 	}
 
 	reply, err := io.ReadAll(io.LimitReader(resp.Body, maxModelBody))
+	end := readReply(reply)
+	fromResponse(&end, resp)
 	if err != nil {
 		apiError(w, http.StatusBadGateway, "api_error", "loom: the reply could not be read: "+err.Error())
+		end.Status, end.Error = CallError, short("the reply could not be read: "+err.Error())
+		p.recordEnd(l, call, started, end, reply)
 		return
 	}
 	if tool := calledInMessage(reply, l.keep); tool != "" {
 		l.refuse(tool)
 		apiError(w, http.StatusBadRequest, "invalid_request_error", "loom: "+refusal(tool))
+		end.Status, end.RefusedTool = CallRefused, tool
+		p.recordEnd(l, call, started, end, reply)
 		return
 	}
 	w.WriteHeader(resp.StatusCode)
 	w.Write(reply) //nolint:errcheck // the engine has gone away
-	if call != "" && resp.StatusCode >= 200 && resp.StatusCode < 300 {
-		p.recordEnd(l, call, resp, reply, started)
+	end.Status = CallOK
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		end.Status, end.Error = CallError, replyError(reply, resp.StatusCode)
 	}
+	p.recordEnd(l, call, started, end, reply)
 }
 
 // recordStart writes the start entry of a model call with its request body,
@@ -236,18 +253,24 @@ func (p *ModelProxy) recordStart(l *ProxyLaunch, body []byte) (string, error) {
 	return "", err
 }
 
-// recordEnd writes the end entry of a model call whose JSON reply has been
-// passed on, with the reply body as the step got it.
-func (p *ModelProxy) recordEnd(l *ProxyLaunch, call string, resp *http.Response, reply []byte, started time.Time) {
-	end := readReply(reply)
+// recordEnd writes the end entry of a model call, however the call ended,
+// with the reply body as it arrived from the model API (nil when none
+// arrived). With no journal, call is "" and it records nothing.
+func (p *ModelProxy) recordEnd(l *ProxyLaunch, call string, started time.Time, end ModelCallEnd, reply []byte) {
+	if call == "" {
+		return
+	}
 	end.Run, end.Step, end.Call = l.run, l.step, call
-	end.Status = CallOK
-	end.HTTPStatus = resp.StatusCode
-	end.RequestID = resp.Header.Get("request-id")
 	end.DurationMS = time.Since(started).Milliseconds()
 	if err := p.calls.CallEnd(end, reply); err != nil {
 		fmt.Fprintf(os.Stderr, "loom: model proxy: the end of model call %s of run %s could not be recorded: %v\n", call, l.run, err)
 	}
+}
+
+// fromResponse takes the HTTP status and the request id of a reply.
+func fromResponse(end *ModelCallEnd, resp *http.Response) {
+	end.HTTPStatus = resp.StatusCode
+	end.RequestID = resp.Header.Get("request-id")
 }
 
 // newCallID returns a short random id such as c-3fa91c.
@@ -257,18 +280,22 @@ func newCallID() string {
 	return "c-" + hex.EncodeToString(b)
 }
 
+// replyBlock is one content block of a reply. A redacted thinking block
+// keeps only its type: its data is never read.
+type replyBlock struct {
+	Type     string          `json:"type"`
+	Thinking string          `json:"thinking"`
+	Text     string          `json:"text"`
+	ID       string          `json:"id"`
+	Name     string          `json:"name"`
+	Input    json.RawMessage `json:"input"`
+}
+
 // readReply puts the content of a JSON reply into thinking, text and tool
 // calls, with its stop reason and usage.
 func readReply(reply []byte) ModelCallEnd {
 	var m struct {
-		Content []struct {
-			Type     string          `json:"type"`
-			Thinking string          `json:"thinking"`
-			Text     string          `json:"text"`
-			ID       string          `json:"id"`
-			Name     string          `json:"name"`
-			Input    json.RawMessage `json:"input"`
-		} `json:"content"`
+		Content    []replyBlock    `json:"content"`
 		StopReason string          `json:"stop_reason"`
 		Usage      json.RawMessage `json:"usage"`
 	}
@@ -277,52 +304,238 @@ func readReply(reply []byte) ModelCallEnd {
 		return end
 	}
 	end.StopReason, end.Usage = m.StopReason, m.Usage
-	for _, b := range m.Content {
+	end.addContent(m.Content)
+	return end
+}
+
+// addContent puts content blocks into thinking, text and tool calls, in
+// their order.
+func (end *ModelCallEnd) addContent(blocks []replyBlock) {
+	for _, b := range blocks {
 		switch b.Type {
 		case "thinking":
 			end.Thinking = append(end.Thinking, Thinking{Text: b.Thinking})
+		case "redacted_thinking":
+			end.Thinking = append(end.Thinking, Thinking{Redacted: true})
 		case "text":
 			end.Text = append(end.Text, b.Text)
 		case "tool_use":
 			end.ToolCalls = append(end.ToolCalls, ToolCall{ID: b.ID, Name: b.Name, Input: b.Input})
 		}
 	}
-	return end
 }
 
-// stream passes a streamed reply on, one event at a time. An event that
-// starts a call to a tool the step does not allow is not passed on: the
-// reply ends there with an error, so Dagger never runs the tool.
-func (p *ModelProxy) stream(w http.ResponseWriter, resp *http.Response, l *ProxyLaunch) {
+// replyError is the short error text of an error reply: the type and the
+// message of its error, or its HTTP status.
+func replyError(reply []byte, status int) string {
+	var e struct {
+		Error struct {
+			Type    string `json:"type"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(reply, &e) == nil && e.Error.Message != "" {
+		return short(e.Error.Type + ": " + e.Error.Message)
+	}
+	return fmt.Sprintf("the model API answered with HTTP %d", status)
+}
+
+// short cuts an error text to at most 200 bytes, on a rune boundary.
+func short(text string) string {
+	const most = 200
+	if len(text) <= most {
+		return text
+	}
+	cut := most
+	for cut > 0 && !utf8.RuneStart(text[cut]) {
+		cut--
+	}
+	return text[:cut] + "..."
+}
+
+// stream passes a streamed reply on, one event at a time, and puts its
+// events together into the end entry of the call. An event that starts a
+// call to a tool the step does not allow is not passed on: the reply ends
+// there with an error, so Dagger never runs the tool. It returns the end
+// entry with its status, the bytes that arrived from the model API, and
+// whether the reply to the engine must be broken off.
+func (p *ModelProxy) stream(w http.ResponseWriter, resp *http.Response, l *ProxyLaunch) (ModelCallEnd, []byte, bool) {
 	w.WriteHeader(resp.StatusCode)
 	flush := http.NewResponseController(w).Flush
 	in := bufio.NewReader(resp.Body)
+	var parsed streamReply
+	var arrived bytes.Buffer
 	var event []byte
 	for {
 		line, err := in.ReadBytes('\n')
+		arrived.Write(line)
 		event = append(event, line...)
 		if blank := len(bytes.TrimRight(line, "\r\n")) == 0; blank || err != nil {
+			parsed.add(event)
 			if tool := calledInEvent(event, l.keep); tool != "" {
 				l.refuse(tool)
 				msg, _ := json.Marshal(apiErrorBody("invalid_request_error", "loom: "+refusal(tool)))
 				fmt.Fprintf(w, "event: error\ndata: %s\n\n", msg)
 				flush() //nolint:errcheck
-				panic(http.ErrAbortHandler)
+				end := parsed.end()
+				end.Status, end.RefusedTool = CallRefused, tool
+				return end, arrived.Bytes(), true
 			}
 			if _, werr := w.Write(event); werr != nil {
-				return
+				end := parsed.end()
+				end.Status, end.Error = CallCut, short("the engine stopped reading the reply: "+werr.Error())
+				return end, arrived.Bytes(), false
 			}
 			flush() //nolint:errcheck
 			event = event[:0]
 		}
 		if errors.Is(err, io.EOF) {
-			return
+			return parsed.finish(resp.StatusCode, nil), arrived.Bytes(), false
 		}
 		if err != nil {
 			// The model API ended the reply early. The engine must see that.
-			panic(http.ErrAbortHandler)
+			return parsed.finish(resp.StatusCode, err), arrived.Bytes(), true
 		}
 	}
+}
+
+// streamReply puts the events of a streamed reply together, as they arrive.
+type streamReply struct {
+	blocks   []*streamBlock
+	at       map[int]*streamBlock // by the index of the event
+	usage    map[string]json.RawMessage
+	stop     string
+	stopped  bool   // message_stop has arrived
+	apiError string // the text of an error event
+}
+
+// streamBlock is one content block of a stream, with the deltas of its tool
+// input joined.
+type streamBlock struct {
+	replyBlock
+	input strings.Builder
+}
+
+// add reads one server-sent event.
+func (s *streamReply) add(event []byte) {
+	var data []byte
+	for line := range bytes.Lines(event) {
+		if rest, ok := bytes.CutPrefix(line, []byte("data:")); ok {
+			rest = bytes.TrimPrefix(bytes.TrimRight(rest, "\r\n"), []byte(" "))
+			if data != nil {
+				data = append(data, '\n')
+			}
+			data = append(data, rest...)
+		}
+	}
+	if data == nil {
+		return
+	}
+	var e struct {
+		Type    string `json:"type"`
+		Index   int    `json:"index"`
+		Message struct {
+			Usage map[string]json.RawMessage `json:"usage"`
+		} `json:"message"`
+		Block replyBlock `json:"content_block"`
+		Delta struct {
+			Type        string `json:"type"`
+			Thinking    string `json:"thinking"`
+			Text        string `json:"text"`
+			PartialJSON string `json:"partial_json"`
+			StopReason  string `json:"stop_reason"`
+		} `json:"delta"`
+		Usage map[string]json.RawMessage `json:"usage"`
+		Error struct {
+			Type    string `json:"type"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(data, &e) != nil {
+		return
+	}
+	switch e.Type {
+	case "message_start":
+		s.usage = e.Message.Usage
+	case "content_block_start":
+		b := &streamBlock{replyBlock: e.Block}
+		if s.at == nil {
+			s.at = map[int]*streamBlock{}
+		}
+		s.at[e.Index] = b
+		s.blocks = append(s.blocks, b)
+	case "content_block_delta":
+		b := s.at[e.Index]
+		if b == nil {
+			return
+		}
+		switch e.Delta.Type {
+		case "thinking_delta":
+			b.Thinking += e.Delta.Thinking
+		case "text_delta":
+			b.Text += e.Delta.Text
+		case "input_json_delta":
+			b.input.WriteString(e.Delta.PartialJSON)
+		}
+	case "message_delta":
+		s.stop = e.Delta.StopReason
+		// The usage of message_delta is laid over that of message_start.
+		if s.usage == nil && len(e.Usage) > 0 {
+			s.usage = map[string]json.RawMessage{}
+		}
+		for k, v := range e.Usage {
+			s.usage[k] = v
+		}
+	case "message_stop":
+		s.stopped = true
+	case "error":
+		s.apiError = short(e.Error.Type + ": " + e.Error.Message)
+	}
+}
+
+// end gives the end entry of what has arrived so far, with no status.
+func (s *streamReply) end() ModelCallEnd {
+	var end ModelCallEnd
+	end.StopReason = s.stop
+	if s.usage != nil {
+		end.Usage, _ = json.Marshal(s.usage)
+	}
+	blocks := make([]replyBlock, 0, len(s.blocks))
+	for _, b := range s.blocks {
+		block := b.replyBlock
+		if joined := b.input.String(); joined != "" {
+			if json.Valid([]byte(joined)) {
+				block.Input = json.RawMessage(joined)
+			} else {
+				// The input of a cut stream may be part of a JSON text.
+				block.Input, _ = json.Marshal(joined)
+			}
+		}
+		blocks = append(blocks, block)
+	}
+	end.addContent(blocks)
+	return end
+}
+
+// finish gives the end entry of a stream that has ended, with its status:
+// error for an error event or an error status, ok after message_stop, and
+// cut for a stream that ended before it. readErr is the error that broke
+// the stream off, if one did.
+func (s *streamReply) finish(status int, readErr error) ModelCallEnd {
+	end := s.end()
+	switch {
+	case s.apiError != "":
+		end.Status, end.Error = CallError, s.apiError
+	case status < 200 || status > 299:
+		end.Status, end.Error = CallError, fmt.Sprintf("the model API answered with HTTP %d", status)
+	case s.stopped:
+		end.Status = CallOK
+	case readErr != nil:
+		end.Status, end.Error = CallCut, short("the stream broke off before message_stop: "+readErr.Error())
+	default:
+		end.Status, end.Error = CallCut, "the stream ended before message_stop"
+	}
+	return end
 }
 
 // filterTools takes Dagger's own tools out of a Messages API request, except
