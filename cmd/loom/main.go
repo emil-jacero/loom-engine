@@ -164,6 +164,15 @@ type memoryFlags []string
 func (f *memoryFlags) String() string     { return strings.Join(*f, " ") }
 func (f *memoryFlags) Set(v string) error { *f = append(*f, v); return nil }
 
+// oldSlotFlag notes --slot, the old name of --memory, so that start refuses
+// it with the new name. It reads as a boolean flag, so that --slot with a
+// value, with an equals sign, or with no value at all each reach Set.
+type oldSlotFlag struct{ given bool }
+
+func (f *oldSlotFlag) String() string   { return "" }
+func (f *oldSlotFlag) Set(string) error { f.given = true; return nil }
+func (f *oldSlotFlag) IsBoolFlag() bool { return true }
+
 // promptFlag holds the text of --prompt and counts the flags, so that a
 // second flag is refused and a flag with an empty text is told from no flag.
 type promptFlag struct {
@@ -197,7 +206,8 @@ func (f *promptFlag) check() error {
 // resolved to one revision of a project artifact before the run is created.
 // The text of --prompt, before or after the question, goes into the input of
 // the run unchanged, as prompt beside the question. A flag that is refused
-// creates no run.
+// creates no run. The flag --slot, the old name of --memory, is refused with
+// the new name.
 //
 // For a topology with a snapshot block, the question names the workflow to
 // learn from, with the spaces at its ends removed (docs/snapshots.md). The frozen
@@ -211,7 +221,12 @@ func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args
 	fs.Var(&memory, "memory", "")
 	var prompt promptFlag
 	fs.Var(&prompt, "prompt", "")
+	var slot oldSlotFlag
+	fs.Var(&slot, "slot", "")
 	pos, err := parseInterspersed(fs, args)
+	if slot.given {
+		return fmt.Errorf("start: the flag --slot is now --memory; give --memory <memory>=<name>[@<revision>]\n%s", startUsage)
+	}
 	if err != nil {
 		return fmt.Errorf("start: %w\n%s", err, startUsage)
 	}

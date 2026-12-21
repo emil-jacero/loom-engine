@@ -13,8 +13,8 @@
 
 ## 3. The old word refused
 
-- [ ] 3.1 Write the tests: a manifest with `slots`, a start with `--slot`, and an envelope artifact with `slot`, covering the scenarios of S3.
-- [ ] 3.2 Add the three refusals, each with an error that names the old word and the new one. Check that `sh scripts/test.sh` passes.
+- [x] 3.1 Write the tests: a manifest with `slots`, a start with `--slot`, and an envelope artifact with `slot`, covering the scenarios of S3.
+- [x] 3.2 Add the three refusals, each with an error that names the old word and the new one. Check that `sh scripts/test.sh` passes.
 
 ## 4. Snapshots and old records
 

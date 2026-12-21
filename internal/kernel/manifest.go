@@ -36,9 +36,17 @@ type rawManifest struct {
 // kernel refuses it and names the form. When the schema refuses a manifest, a
 // list of methods that breaks a rule of the gate methods gets the message of
 // that rule, which says more than the schema's own text.
+//
+// A manifest that holds the key slots, the old name of the key memory, is
+// refused with an error that names both keys, also when it holds the key
+// memory as well. A memory whose name is slots is a name, not the key, and is
+// taken.
 func ParseManifest(data []byte) (Topology, error) {
 	if hasLegacySteps(data) {
 		return Topology{}, errors.New("manifest: the steps are a list, which is the legacy form of a topology; a workflow is a loom.workflow/v1 manifest whose steps are a map of step ids")
+	}
+	if hasOldSlotsKey(data) {
+		return Topology{}, errors.New("manifest: the key slots is now memory; declare the memory of the workflow under the key memory")
 	}
 	resolved, err := validateManifestCUE(data)
 	if err != nil {
@@ -89,6 +97,17 @@ func hasLegacySteps(data []byte) bool {
 	}
 	steps := bytes.TrimSpace(raw.Steps)
 	return len(steps) > 0 && steps[0] == '['
+}
+
+// hasOldSlotsKey reports whether the JSON is an object with a top-level member
+// slots. A manifest that is no JSON object is left to the schema.
+func hasOldSlotsKey(data []byte) bool {
+	var raw map[string]json.RawMessage
+	if json.Unmarshal(data, &raw) != nil {
+		return false
+	}
+	_, ok := raw["slots"]
+	return ok
 }
 
 // methodsError runs the Go checks of the gate methods and of the methods of

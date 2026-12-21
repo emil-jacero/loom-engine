@@ -34,7 +34,10 @@ type Artifact struct {
 
 // ParseEnvelope checks what a launch printed. An error means the launch
 // failed (principle 2). It is not an outcome. An artifact with a why that is
-// empty or only spaces makes the envelope invalid.
+// empty or only spaces makes the envelope invalid. So does an artifact that
+// holds the field slot, the old name of the field memory, whatever its value:
+// the parser would otherwise ignore it and take the artifact as one of the
+// run's own.
 func ParseEnvelope(data []byte) (Envelope, error) {
 	var e Envelope
 	dec := json.NewDecoder(bytes.NewReader(data))
@@ -43,6 +46,9 @@ func ParseEnvelope(data []byte) (Envelope, error) {
 	}
 	if dec.More() {
 		return Envelope{}, errors.New("envelope: more than one JSON value")
+	}
+	if name, ok := oldSlotField(data); ok {
+		return Envelope{}, fmt.Errorf("envelope: artifact %q holds the field slot, which is now memory; name the memory in the field memory", name)
 	}
 	if !e.Outcome.valid() {
 		return Envelope{}, fmt.Errorf("envelope: unknown outcome %q", e.Outcome)
@@ -56,6 +62,30 @@ func ParseEnvelope(data []byte) (Envelope, error) {
 		}
 	}
 	return e, nil
+}
+
+// oldSlotField returns the name of the first artifact that holds the field
+// slot. It reads the field names, not the text, so the word slot in a name or
+// a content is no field. The names match as the decoder of Artifact matches
+// them, without regard to case. It is called on data that decoded as an
+// Envelope.
+func oldSlotField(data []byte) (string, bool) {
+	var raw struct {
+		Artifacts []map[string]json.RawMessage `json:"artifacts"`
+	}
+	if json.Unmarshal(data, &raw) != nil {
+		return "", false
+	}
+	for _, a := range raw.Artifacts {
+		for key := range a {
+			if strings.EqualFold(key, "slot") {
+				var name string
+				_ = json.Unmarshal(a["name"], &name)
+				return name, true
+			}
+		}
+	}
+	return "", false
 }
 
 func hasValue(raw json.RawMessage) bool {
