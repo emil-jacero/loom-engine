@@ -10,6 +10,7 @@ The exact behaviour of each feature, with its scenarios, is in `openspec/specs/`
 - `loom serve` runs the kernel loop. It launches the step of each run that is ready, records the result and picks the next step. `--drain` stops it when no run is ready. `--poll` sets how often it looks for a ready run (default `1s`). `--timeout` sets the time limit of one launch (default `30m`).
 - `loom status` lists the runs. `loom status <run>` shows one run: its status, the step it is at, the answers and the methods of the gate at which it waits, the file of each artifact, the journal, and the output of the last step.
 - `loom answer <run> <answer>` answers the gate at which a run waits. `--comment "<text>"` adds a comment to the answer, and the step that runs next receives it.
+- `loom view` serves the viewer of the runs in the store, until it is stopped. "The viewer" says more.
 - `loom help` prints every command and every environment variable.
 
 A run has one of five statuses:
@@ -44,6 +45,20 @@ The stub and the research workflow list both methods for the gate `plan` and for
 - A comment whose quote Loom does not find in the artifact is stored and marked as failed. The command prints it, with the `loom review` command that shows it again on the page.
 
 The page listens on a random port on every network interface, not only on the loopback address. Dagger cannot limit a forwarded port. While a page is open, a person on the same network who finds the port can read the artifact and answer in your place. Open a page only on a trusted network.
+
+## The viewer
+
+`loom view` serves a page of its own on `http://127.0.0.1:7420/` and prints that URL (ADR 0020). It reads `loom.db` directly, so it can run beside `loom serve`.
+
+- It lists the runs. For one run it shows the steps, the lanes, the feed of entries and a detail panel. A model call shows its thinking, its text and its tool calls, and its raw request and reply on demand.
+- A run that is still going is followed live. The page plays a run back entry by entry: it asks `api/runs/<run>?at=<seq>` for the run as it stood after each entry.
+- It lists the workflows and draws each one.
+- Its Start screen queues a run as `loom start` does. It never runs it: `loom serve` does.
+
+`--addr <host:port>` sets another address (ADR 0023).
+
+- On a loopback address, the default, the viewer refuses a request whose Host or Origin is not its own.
+- On any other address, `loom view` makes a new token, and the URL it prints holds it as `?token=`. A request with the token gets the cookie `loom_view`, and a request with neither the token nor the cookie is refused. Whoever has the URL can read every prompt and start runs.
 
 ## Feedback
 
@@ -233,7 +248,7 @@ A run ends as `invalid` before any model call when it bound no memory, when the 
 
 ## Model calls
 
-`loom serve` runs a proxy between the Dagger engine and the Anthropic API (ADR 0007). It takes Dagger's own tools out of every model call, except the ones that a step names in `builtin_tools` in the manifest.
+`loom serve` runs a proxy between the Dagger engine and the Anthropic API (ADR 0007). It takes Dagger's own tools out of every model call, except the ones that a step names in `builtin_tools` in the manifest. It records each model call in the journal: one entry before the call goes out, and one when its reply has ended or the call has failed (ADR 0021). The raw request and reply are kept in `loom.db`, compressed, and no header is kept (ADR 0022).
 
 - The model key is `ANTHROPIC_API_KEY` in the environment of `loom serve`. A `.env` file is not read.
 - The proxy listens on the Docker bridge address. `LOOM_PROXY_ADDR` sets another address that the engine can reach.

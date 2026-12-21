@@ -18,7 +18,7 @@ loom-engine/
 │   ├── artifacts.go        # files named by digest
 │   ├── runner.go           # Runner
 │   ├── dagger.go           # Runner: dagger api call
-│   ├── proxy.go            # ModelProxy: sets the tool list of every model call (ADR 0007)
+│   ├── proxy.go            # ModelProxy: sets the tool list of every model call (ADR 0007) and records it (ADR 0021)
 │   ├── fake_test.go        # fake Runner, with kill points
 │   └── testdata/           # a stand-in for the dagger CLI, for tests without an engine
 ├── modules/
@@ -88,9 +88,9 @@ type Runner interface {
 
 ## Store
 
-`runs` holds the fields of `Run`, one row per run. `journal(seq INTEGER PRIMARY KEY, run_id, time, event, step, attrs, body)` holds one row per record.
+`runs` holds the fields of `Run`, one row per run. `journal(seq INTEGER PRIMARY KEY, run_id, time, event, step, attrs, body)` holds one row per record. `bodies(digest TEXT PRIMARY KEY, size, data)` holds the raw request and reply body of each model call once, gzip compressed, keyed by the SHA-256 digest of its raw bytes (ADR 0022).
 
-Events: `loom.run.start`, `loom.step.start` (the bundle), `loom.step.end` (outcome, output, conversations, tool calls, artifact digests), `loom.retry` (why a launch failed), `loom.gate.answer` and `loom.run.end`.
+Events: `loom.run.start`, `loom.step.start` (the bundle), `loom.step.end` (outcome, output, conversations, tool calls, artifact digests), `loom.retry` (why a launch failed), `loom.gate.answer` and `loom.run.end`. The model proxy writes two more for each model call (ADR 0021): `loom.model_call.start` (the call id, the model, whether the reply streams, and the request by digest and size) and `loom.model_call.end` (the status, the HTTP status, the request id, the stop reason, the duration, the usage, a refused tool or an error, the reply by digest and size, and the thinking, text and tool calls of the reply).
 
 ## The bundle and the envelope
 

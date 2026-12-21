@@ -32,7 +32,7 @@ Start every Claude Code session for Loom work in `loom-engine`, not at the works
 - Loom has no check scripts: `i2c.yaml` names no `repo.commands.slice_check` and no `repo.commands.test_check`. The build and verify run the gate, the red check and the test lock by hand, as the `CHECKS.md` of `idea-to-code:slice-build` says (agent default).
 - Verify takes the plugin's rule for findings: each CRITICAL and WARNING issue of OpenSpec's comparison is a finding, and a suggestion that cites no written rule is a lead (agent default, 2026-11-25). Loom's old rule, that every issue and every check marked not verified is a finding, is dropped: OpenSpec marks design adherence not verified for every small change with no design.
 - Loom has no text hook. The `## Text rules` section below, loaded at session start through `CLAUDE.md`, carries the text rules.
-- A prototype check is a Go `main` package, a Python script or a shell script. Loom has no UI. A Go check in a change's `evidence/` folder carries its own `go.mod`, so that `go build ./...`, `go vet ./...` and `go test ./...` never load it.
+- A prototype check is a Go `main` package, a Python script or a shell script. Loom has one page of its own: the viewer that `loom view` serves from its store (ADR 0020). A page that takes a person's answer is a page program in a Dagger module (ADR 0010). A Go check in a change's `evidence/` folder carries its own `go.mod`, so that `go build ./...`, `go vet ./...` and `go test ./...` never load it.
 
 ## The blind evaluation
 

@@ -69,7 +69,8 @@ The run then goes on as in "Try it". It waits at the gate `plan` for `approve` o
 - **Feedback is stored.** `loom feedback` stores a comment, a rating, a correction or an accept on a result. `loom review` takes comments on a page in the browser.
 - **Later runs learn from it.** The `recall` workflow writes lessons from the feedback. A later run reads them when you start it with `--memory recall=<name>`.
 - **Nothing is overwritten.** Each result is an artifact with a list of revisions. `loom artifact` lists and shows them.
-- **Every run is on record.** The journal of a run holds each step, each answer at a gate and each reply of a model.
+- **Every run is on record.** The journal of a run holds each step, each answer at a gate and each model call, with its request and reply.
+- **You can watch a run.** `loom view` serves a page on `http://127.0.0.1:7420/` with the runs, their steps and each model call, also while a run goes on. `--addr` serves it on another address, with a token in the URL it prints.
 
 A page of `loom open` or `loom review` can be reached from your whole network. Open one only on a trusted network.
 

@@ -175,7 +175,9 @@ The component in the cluster that runs loom-engine for many projects, collects t
 
 The frontend rendering engine. It is separate so that future products can build on loom-platform and loom-frontend and reuse both.
 
-It renders runs (state, journal, playback), the gate cards a person answers and the steps they have taken over, feedback next to the part of an artifact it is about, the catalog, and views. A workflow step fills a view by picking a template and a region of it from the ones it is granted; it never arranges the layout.
+It renders the gate cards a person answers and the steps they have taken over, feedback next to the part of an artifact it is about, the catalog, and views. A workflow step fills a view by picking a template and a region of it from the ones it is granted; it never arranges the layout.
+
+The run view (state, journal, playback) is not part of it. It lives in Loom as `loom view`, a page that the `loom` binary serves from its own store (ADR 0020).
 
 ## Risks
 
