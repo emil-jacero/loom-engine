@@ -20,7 +20,7 @@ const daggerRequest = `{"model":"claude-opus-5-5","max_tokens":128000,"stream":t
 
 func startProxy(t *testing.T, upstream string) *ModelProxy {
 	t.Helper()
-	p, err := StartModelProxy("127.0.0.1:0", upstream)
+	p, err := StartModelProxy("127.0.0.1:0", upstream, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func startProxy(t *testing.T, upstream string) *ModelProxy {
 
 func open(t *testing.T, p *ModelProxy, builtin ...string) *ProxyLaunch {
 	t.Helper()
-	l, err := p.Open(builtin)
+	l, err := p.Open(builtin, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -55,7 +55,7 @@ const (
 // passes calls on to upstream. An empty listen address means the Docker
 // bridge, where a local engine runs. An empty upstream means the Anthropic
 // API.
-func StartModelProxy(listen, upstream string) (*ModelProxy, error) {
+func StartModelProxy(listen, upstream string, calls CallJournal) (*ModelProxy, error) {
 	if upstream == "" {
 		upstream = defaultUpstream
 	}
@@ -90,7 +90,7 @@ func (p *ModelProxy) Close() error { return p.server.Close() }
 
 // Open gives a launch its own address. builtin names the tools of Dagger's
 // own that the launch's model may see and call.
-func (p *ModelProxy) Open(builtin []string) (*ProxyLaunch, error) {
+func (p *ModelProxy) Open(builtin []string, run, step string) (*ProxyLaunch, error) {
 	raw := make([]byte, 16)
 	if _, err := rand.Read(raw); err != nil {
 		return nil, err

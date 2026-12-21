@@ -235,7 +235,7 @@ func TestDistillReadsTheSnapshotFolderThatTheKernelWrote(t *testing.T) {
 		standInReply{Tool: "setAside", Input: fmt.Sprintf(`{"record": %q, "reason": %q}`, aside, asideReason)},
 		standInReply{Text: "I gave my decisions with the reply tools."},
 	)
-	proxy, err := StartModelProxy("", model.URL)
+	proxy, err := StartModelProxy("", model.URL, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

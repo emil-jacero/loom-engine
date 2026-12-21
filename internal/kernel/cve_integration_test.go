@@ -63,7 +63,7 @@ func launchWithOneReply(t *testing.T, folder, stepID string, bundle []byte, repl
 
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
 	model := newModelStandIn(t, reply)
-	proxy, err := StartModelProxy("", model.URL)
+	proxy, err := StartModelProxy("", model.URL, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

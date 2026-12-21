@@ -74,7 +74,7 @@ func launchResearch(t *testing.T, step, bundle string, replies ...standInReply) 
 	wf := deepResearchFolder(t)
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
 	model := newModelStandIn(t, replies...)
-	proxy, err := StartModelProxy("", model.URL)
+	proxy, err := StartModelProxy("", model.URL, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,12 +253,12 @@ func researchOneAngle(t *testing.T, web *localWeb, replies ...standInReply) (*mo
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
 	t.Setenv("LOOM_TEST_SEARCH_KEY", "a-search-key")
 	model := newModelStandIn(t, replies...)
-	proxy, err := StartModelProxy("", model.URL)
+	proxy, err := StartModelProxy("", model.URL, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer proxy.Close()
-	launch, err := proxy.Open(nil)
+	launch, err := proxy.Open(nil, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}

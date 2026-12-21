@@ -109,7 +109,7 @@ func probe(t *testing.T, builtin []string, replies ...standInReply) (*modelStand
 	defer cancel()
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
 	model := newModelStandIn(t, replies...)
-	proxy, err := StartModelProxy("", model.URL)
+	proxy, err := StartModelProxy("", model.URL, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

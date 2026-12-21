@@ -126,6 +126,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return review(ctx, store, runner, rest, out)
 	case "serve":
 		return serve(ctx, store, runner, artifacts, rest)
+	case "view":
+		return serveView(ctx, store, rest, out)
 	case "feedback":
 		return feedback(store, rest, out)
 	case "artifact":
@@ -506,7 +508,7 @@ func serve(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, arti
 	}
 	// Every model call of a step goes through the proxy, which sets the
 	// step's tool list (ADR 0007).
-	proxy, err := kernel.StartModelProxy(os.Getenv("LOOM_PROXY_ADDR"), os.Getenv("ANTHROPIC_BASE_URL"))
+	proxy, err := kernel.StartModelProxy(os.Getenv("LOOM_PROXY_ADDR"), os.Getenv("ANTHROPIC_BASE_URL"), nil)
 	if err != nil {
 		return err
 	}

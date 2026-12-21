@@ -54,6 +54,19 @@ if [ -n "$bundle" ]; then
 	cp "$bundle" "$module/bundle-$function.json"
 fi
 
+# A file FUNCTION.model.json in MODULE is one model call: the stand-in sends
+# it to the model API at ANTHROPIC_BASE_URL, as Dagger would, with the key of
+# ANTHROPIC_API_KEY, before it answers. It keeps the reply in
+# reply-FUNCTION.json.
+if [ -f "$module/$function.model.json" ]; then
+	curl -sS -o "$module/reply-$function.json" -X POST \
+		-H "content-type: application/json" \
+		-H "anthropic-version: 2023-06-01" \
+		-H "x-api-key: ${ANTHROPIC_API_KEY:-}" \
+		--data-binary "@$module/$function.model.json" \
+		"$ANTHROPIC_BASE_URL/v1/messages"
+fi
+
 # A file FUNCTION.fail or FUNCTION.hang in MODULE makes the call fail or
 # hang as the function fail or hang does. A manifest step always calls run,
 # so a test of a manifest step asks for a failure this way.

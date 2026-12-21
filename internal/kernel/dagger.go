@@ -107,7 +107,7 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 		return d.callModule(ctx, dir, modelEnv(os.Environ(), ""), targetModule, fn, allowLLM, args...)
 	}
 
-	launch, err := d.Proxy.Open(s.BuiltinTools)
+	launch, err := d.Proxy.Open(s.BuiltinTools, "", "")
 	if err != nil {
 		return nil, err
 	}
