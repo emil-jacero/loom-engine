@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"strings"
 	"testing"
 )
@@ -152,4 +154,79 @@ func TestArtifactShowOfAnAddressOfTheDoneWhenLine(t *testing.T) {
 		t.Errorf("loom artifact show loom:notes@1 printed %q, want %q", got, addedNotes)
 	}
 	loomFails(t, "artifact", "show", "loom:")
+}
+
+// The tests of the findings F2 and F15 of verify pass 1. The rule that both
+// findings cite is that no output that a person reads today changes. So the
+// expected error of each test is the text that loom artifact show and list
+// printed before the change.
+
+// loomRefused runs a command that the kernel must refuse, and returns what it
+// printed and its error text.
+func loomRefused(t *testing.T, args ...string) (printed, refusal string) {
+	t.Helper()
+	var out bytes.Buffer
+	err := run(context.Background(), args, &out)
+	if err == nil {
+		t.Fatalf("loom %s succeeded, and printed:\n%s", strings.Join(args, " "), out.String())
+	}
+	return out.String(), err.Error()
+}
+
+func TestArtifactShowOfRevisionZeroNamesTheNewestAsBefore(t *testing.T) {
+	// Scenario: none, this test covers finding F2 of verify
+	// Fails when: loom artifact show notes@0, on an artifact with two revisions, is refused with another error than artifact notes: no revision 0 (the newest is 2)
+	projectEnv(t)
+	notesTwice(t)
+	printed, got := loomRefused(t, "artifact", "show", "notes@0")
+	if want := "artifact notes: no revision 0 (the newest is 2)"; got != want {
+		t.Errorf("loom artifact show notes@0 failed with %q, want %q", got, want)
+	}
+	if printed != "" {
+		t.Errorf("loom artifact show notes@0 printed %q, want nothing", printed)
+	}
+}
+
+func TestArtifactShowOfRevisionZeroOfANameWithNoRevisionSaysNoRevisionAsBefore(t *testing.T) {
+	// Scenario: none, this test covers finding F2 of verify
+	// Fails when: loom artifact show ghost@0, on a name with no revision, is refused with another error than artifact ghost: no revision
+	projectEnv(t)
+	if _, got := loomRefused(t, "artifact", "show", "ghost@0"); got != "artifact ghost: no revision" {
+		t.Errorf("loom artifact show ghost@0 failed with %q, want %q", got, "artifact ghost: no revision")
+	}
+}
+
+func TestArtifactShowOfARevisionPastTheNewestNamesTheNewestAsBefore(t *testing.T) {
+	// Scenario: none, this test covers finding F2 of verify, at the other edge of the revisions
+	// Fails when: loom artifact show notes@3, on an artifact with two revisions, is refused with another error than artifact notes: no revision 3 (the newest is 2)
+	projectEnv(t)
+	notesTwice(t)
+	if _, got := loomRefused(t, "artifact", "show", "notes@3"); got != "artifact notes: no revision 3 (the newest is 2)" {
+		t.Errorf("loom artifact show notes@3 failed with %q, want %q", got, "artifact notes: no revision 3 (the newest is 2)")
+	}
+}
+
+func TestArtifactListOfANameWithARevisionFailsAsBefore(t *testing.T) {
+	// Scenario: none, this test covers finding F15 of verify
+	// Fails when: loom artifact list notes@1 cuts off the revision and lists the revisions of notes, or is refused with another error than artifact notes@1: no revision
+	projectEnv(t)
+	notesTwice(t)
+	printed, got := loomRefused(t, "artifact", "list", "notes@1")
+	if want := "artifact notes@1: no revision"; got != want {
+		t.Errorf("loom artifact list notes@1 failed with %q, want %q", got, want)
+	}
+	if lines := revisionLines(printed); len(lines) != 0 {
+		t.Errorf("loom artifact list notes@1 printed %d revision lines, want none:\n%s", len(lines), printed)
+	}
+}
+
+func TestArtifactListOfAnAddressWithARevisionFails(t *testing.T) {
+	// Scenario: none, this test covers finding F15 of verify
+	// Fails when: loom artifact list loom:notes@1 succeeds, or prints a line of a revision of notes
+	projectEnv(t)
+	notesTwice(t)
+	printed, _ := loomRefused(t, "artifact", "list", "loom:notes@1")
+	if lines := revisionLines(printed); len(lines) != 0 {
+		t.Errorf("loom artifact list loom:notes@1 printed %d revision lines, want none:\n%s", len(lines), printed)
+	}
 }

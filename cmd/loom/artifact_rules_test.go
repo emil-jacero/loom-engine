@@ -206,6 +206,25 @@ func TestArtifactAddGivesEachKnownEndingItsMediaType(t *testing.T) {
 	}
 }
 
+func TestArtifactAddReadsTheEndingWithNoRegardToCase(t *testing.T) {
+	// Scenario: An ending in capital letters has the same media type
+	// Fails when: an add of NOTES.MD or Advisory.JsOn with no --media-type gives another media type than the ending in small letters gives, or an add of DATA.ZZZ9 gives another media type than application/octet-stream
+	projectEnv(t)
+	workDir(t)
+	for _, c := range []struct{ name, file, mediaType string }{
+		{"notes", "NOTES.MD", "text/markdown"},
+		{"advisory", "Advisory.JsOn", "application/json"},
+		{"data", "DATA.ZZZ9", "application/octet-stream"},
+	} {
+		t.Run(c.file, func(t *testing.T) {
+			loom(t, "artifact", "add", c.name, workFile(t, c.file, []byte("content of "+c.file+"\n")), "-m", "A file named "+c.file+".")
+			if got := mediaTypeOf(t, c.name); got != c.mediaType {
+				t.Errorf("the media type of %s is %q, want %q", c.file, got, c.mediaType)
+			}
+		})
+	}
+}
+
 func TestArtifactAddTakesTheMediaTypeFromTheOption(t *testing.T) {
 	// Scenario: The media type comes from the option
 	// Fails when: the add with --media-type text/markdown fails, or gives another media type, such as the one of the ending .json

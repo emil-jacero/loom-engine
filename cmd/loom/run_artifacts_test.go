@@ -117,6 +117,7 @@ func TestArtifactListRunPrintsARevisionThatTheRunWroteToAProjectArtifact(t *test
 }
 
 func TestArtifactListRunPrintsWhatTheRunStartedOnAndThenWhatItWrote(t *testing.T) {
+	// Scenario: none, this test covers the Done when line of slice S6
 	// Done when: `loom artifact list --run <run>` prints one `in` line for the project artifact that the run started on and one `out` line for each revision that the run wrote.
 	// Fails when: the list of a run that started on revision 2 of team-lessons and wrote revision 3 is not the in line of revision 2 and then the out line of revision 3, and nothing else.
 	id := writeThirdRevision(t)
