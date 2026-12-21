@@ -736,22 +736,42 @@ class TheReplyIsChecked(StepCase):
 
 
 class TheStepReturnsTheLessonsAndAReviewText(StepCase):
-    """Requirement: The step returns the lessons through the slot, and a review text."""
+    """Requirement: The step returns the lessons through the memory, and a review text."""
 
     # Scenario: The envelope holds the two artifacts.
-    # Done when: a reply that passes gives lessons.json through the slot recall, and review.md.
+    # Done when: a reply that passes gives lessons.json through the memory recall, and review.md.
     async def test_the_envelope_holds_lessons_json_and_review_md_and_no_other(self):
+        # Scenario: The envelope holds the two artifacts
+        # Fails when: the envelope holds another artifact than lessons.json and review.md, or lacks one.
+        # Guard of slice S2 of slot-to-memory: the rename leaves it as it is.
         envelope, _ = await run(first_bundle(), GOOD)
         self.assertEqual(envelope["outcome"], "done")
         self.assertEqual(sorted(a["name"] for a in envelope["artifacts"]), ["lessons.json", "review.md"])
 
-    async def test_lessons_json_names_the_slot_recall_and_review_md_names_none(self):
+    async def test_lessons_json_names_the_memory_recall(self):
+        # Scenario: The envelope holds the two artifacts
+        # Fails when: lessons.json does not name the memory recall in its field memory.
         envelope, _ = await run(first_bundle(), GOOD)
-        self.assertEqual(artifact(envelope, "lessons.json").get("slot"), "recall")
-        self.assertFalse(artifact(envelope, "review.md").get("slot"), "review.md names a slot")
+        self.assertEqual(artifact(envelope, "lessons.json").get("memory"), "recall")
+
+    async def test_lessons_json_holds_no_old_field_slot(self):
+        # Scenario: The envelope holds the two artifacts
+        # Fails when: lessons.json still holds the old field slot, which the kernel does not take for memory.
+        envelope, _ = await run(first_bundle(), GOOD)
+        self.assertNotIn("slot", artifact(envelope, "lessons.json"))
+
+    async def test_review_md_names_no_memory(self):
+        # Scenario: The envelope holds the two artifacts
+        # Fails when: review.md names a memory, in the field memory or the old field slot.
+        envelope, _ = await run(first_bundle(), GOOD)
+        review_md = artifact(envelope, "review.md")
+        self.assertEqual((review_md.get("memory"), review_md.get("slot")), (None, None))
 
     # Scenario: The lessons are the next revision.
     async def test_lessons_json_holds_the_kept_lesson_and_the_new_lesson_with_its_id(self):
+        # Scenario: The lessons are the next revision
+        # Fails when: the list lessons of lessons.json lacks the kept lesson or the new lesson with its id.
+        # Guard of slice S2 of slot-to-memory: the rename leaves it as it is.
         reply = {
             "decisions": [
                 {"lesson": "lesson-1", "decision": "keep"},
@@ -769,6 +789,9 @@ class TheStepReturnsTheLessonsAndAReviewText(StepCase):
 
     # Scenario: The page of the gate finds the review text.
     async def test_the_envelope_holds_the_input_of_the_page_of_the_gate(self):
+        # Scenario: The page of the gate finds the review text
+        # Fails when: the envelope lacks an artifact that the method annotate of the gate review names.
+        # Guard of slice S2 of slot-to-memory: the rename leaves it as it is.
         # The gate review of the manifest of the workflow folder.
         self.assertTrue(MANIFEST.is_file(), f"the workflow folder workflows/recall has no manifest {MANIFEST.relative_to(ROOT)}")
         gate =json.loads(MANIFEST.read_text())["steps"]["review"]
@@ -783,6 +806,9 @@ class TheStepReturnsTheLessonsAndAReviewText(StepCase):
     # Scenario: The envelope holds the conversation.
     # Done when: the envelope holds the conversation.
     async def test_the_envelope_holds_one_conversation_with_the_model_and_its_messages(self):
+        # Scenario: The envelope holds the conversation
+        # Fails when: the envelope holds no conversation, or one without the name of the model and its messages.
+        # Guard of slice S2 of slot-to-memory: the rename leaves it as it is.
         envelope, chats = await run(first_bundle(), GOOD)
         self.assertEqual(len(chats.chat.asked), 1, "the step did not end after one reply of the model")
         self.assertEqual(len(envelope["conversations"]), 1)

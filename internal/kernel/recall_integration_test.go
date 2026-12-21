@@ -353,8 +353,10 @@ func TestDistillReadsTheSnapshotFolderThatTheKernelWrote(t *testing.T) {
 		}
 	}
 
-	// Scenario: The step returns the draft: lessons.json through the slot
+	// Scenario: The step returns the draft: lessons.json through the memory
 	// recall, review.md, a why for each, and the conversation.
+	// Fails when: lessons.json names no memory recall in its field memory,
+	// or review.md names a memory.
 	byName := map[string]Artifact{}
 	for _, a := range env.Artifacts {
 		byName[a.Name] = a
@@ -363,8 +365,8 @@ func TestDistillReadsTheSnapshotFolderThatTheKernelWrote(t *testing.T) {
 	switch {
 	case !ok:
 		t.Errorf("the envelope holds no lessons.json: %+v", env.Artifacts)
-	case lessons.Slot != "recall":
-		t.Errorf("lessons.json goes through the slot %q, want recall", lessons.Slot)
+	case lessons.Memory != "recall":
+		t.Errorf("lessons.json goes through the memory %q, want recall", lessons.Memory)
 	case strings.TrimSpace(lessons.Why) == "":
 		t.Errorf("lessons.json has no why")
 	default:
@@ -395,8 +397,8 @@ func TestDistillReadsTheSnapshotFolderThatTheKernelWrote(t *testing.T) {
 	switch {
 	case !ok:
 		t.Errorf("the envelope holds no review.md: %+v", env.Artifacts)
-	case review.Slot != "":
-		t.Errorf("review.md goes through the slot %q, want none", review.Slot)
+	case review.Memory != "":
+		t.Errorf("review.md goes through the memory %q, want none", review.Memory)
 	case strings.TrimSpace(review.Why) == "":
 		t.Errorf("review.md has no why")
 	}

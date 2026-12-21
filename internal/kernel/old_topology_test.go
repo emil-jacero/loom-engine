@@ -231,7 +231,7 @@ func writesLessons(t *testing.T) reply {
 		Artifacts: []Artifact{{
 			Name: "lessons.json", MediaType: "application/json",
 			Content: `{"lessons":[],"links":[],"set_aside":[]}`,
-			Why:     "the lessons of the run", Slot: "recall",
+			Why:     "the lessons of the run", Memory: "recall",
 		}},
 	})
 	if err != nil {

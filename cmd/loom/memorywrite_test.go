@@ -29,13 +29,14 @@ const writesTopology = `{
   }
 }`
 
-// writtenWhy is the why of the artifact that the step writes through a slot.
+// writtenWhy is the why of the artifact that the step writes through a
+// memory.
 const writtenWhy = "Distilled from the feedback on the run about the sky."
 
-// throughSlot is an envelope with one artifact, lessons.json, that names a
-// slot. Its content is thirdTeamLessons.
-func throughSlot(slot string) string {
-	return envelope(art{name: "lessons.json", content: thirdTeamLessons, why: writtenWhy, slot: slot})
+// throughMemory is an envelope with one artifact, lessons.json, that names
+// a memory in its field memory. Its content is thirdTeamLessons.
+func throughMemory(memory string) string {
+	return envelope(art{name: "lessons.json", content: thirdTeamLessons, why: writtenWhy, memory: memory})
 }
 
 // writesEnv sets up the workflow folder of writesTopology. Every launch of
@@ -49,9 +50,9 @@ func writesEnv(t *testing.T, scope string) string {
 
 // writesOnce sets up writesEnv for a scope that writes through recall on
 // its first launch only, and returns done after it.
-func writesOnce(t *testing.T, slot string) {
+func writesOnce(t *testing.T, memory string) {
 	t.Helper()
-	moduleEnv(t, writesTopology, map[string]string{"scope.1.json": throughSlot(slot), "scope.json": done, "write.json": done})
+	moduleEnv(t, writesTopology, map[string]string{"scope.1.json": throughMemory(memory), "scope.json": done, "write.json": done})
 }
 
 // writeThirdRevision makes revisions 1 and 2 of team-lessons by a person,
@@ -59,7 +60,7 @@ func writesOnce(t *testing.T, slot string) {
 // gate. Its step scope writes revision 3. It returns the id of the run.
 func writeThirdRevision(t *testing.T) string {
 	t.Helper()
-	writesEnv(t, throughSlot("recall"))
+	writesEnv(t, throughMemory("recall"))
 	teamLessons(t)
 	id := startRun(t, "stub", "--memory", "recall=team-lessons", "why is the sky blue?")
 	loom(t, "serve", "--drain")
@@ -106,10 +107,14 @@ func mustAddNoRunArtifact(t *testing.T, id string) {
 	}
 }
 
-// Scenario: A step writes the next revision. The run bound recall to
-// team-lessons, which has two revisions by a person.
-func TestSlotStepWritesTheNextRevision(t *testing.T) {
-	writesEnv(t, throughSlot("recall"))
+// The run bound recall to team-lessons, which has two revisions by a
+// person.
+func TestMemoryStepWritesTheNextRevision(t *testing.T) {
+	// Scenario: A step writes the next revision
+	// Fails when: lessons.json, which names the memory recall in its field
+	// memory, adds no revision 3 of team-lessons with the run, the step
+	// scope and its why, or adds the run's own lessons.json.
+	writesEnv(t, throughMemory("recall"))
 	teamLessons(t)
 	id := startRun(t, "stub", "--memory", "recall=team-lessons", "why is the sky blue?")
 	loom(t, "serve", "--drain")
@@ -124,10 +129,12 @@ func TestSlotStepWritesTheNextRevision(t *testing.T) {
 	mustAddNoRunArtifact(t, id)
 }
 
-// Scenario: The first write makes the project artifact. new-lessons has no
-// revision when the run binds it.
-func TestSlotFirstWriteMakesTheProjectArtifact(t *testing.T) {
-	writesEnv(t, throughSlot("recall"))
+// new-lessons has no revision when the run binds it.
+func TestMemoryFirstWriteMakesTheProjectArtifact(t *testing.T) {
+	// Scenario: The first write makes the project artifact
+	// Fails when: a write through the memory recall makes no project
+	// artifact new-lessons with revision 1.
+	writesEnv(t, throughMemory("recall"))
 	id := startRun(t, "stub", "--memory", "recall=new-lessons", "why is the sky blue?")
 	loom(t, "serve", "--drain")
 	line := listOf(t, "new-lessons", 1)[0]
@@ -140,22 +147,25 @@ func TestSlotFirstWriteMakesTheProjectArtifact(t *testing.T) {
 	}
 }
 
-// Scenario: A slot that is bound to a new name is empty for the step. The
-// slot recall of the bundle names new-lessons, and holds no revision, no
-// digest and no content: each is absent or empty.
-func TestSlotBoundToANewNameIsEmptyForTheStep(t *testing.T) {
-	module := writesEnv(t, throughSlot("recall"))
+// The memory recall of the bundle names new-lessons, and holds no
+// revision, no digest and no content: each is absent or empty. Guard: the
+// bundle is S1's, and holds before the field memory of the envelope.
+func TestMemoryBoundToANewNameIsEmptyForTheStep(t *testing.T) {
+	// Scenario: A memory that is bound to a new name is empty for the step
+	// Fails when: the memory recall of the bundle does not name
+	// new-lessons, or holds a revision, a digest or a content.
+	module := writesEnv(t, throughMemory("recall"))
 	startRun(t, "stub", "--memory", "recall=new-lessons", "why is the sky blue?")
 	loom(t, "serve", "--drain")
-	slot := keptMemory(t, module, "scope")
-	if slot["artifact"] != "new-lessons" {
-		t.Errorf("the slot recall of the bundle names %v, want new-lessons: %v", slot["artifact"], slot)
+	memory := keptMemory(t, module, "scope")
+	if memory["artifact"] != "new-lessons" {
+		t.Errorf("the memory recall of the bundle names %v, want new-lessons: %v", memory["artifact"], memory)
 	}
 	for _, field := range []string{"revision", "digest", "content"} {
-		switch v := slot[field]; v {
+		switch v := memory[field]; v {
 		case nil, float64(0), "":
 		default:
-			t.Errorf("the slot recall of the bundle holds the %s %v, want none: %v", field, v, slot)
+			t.Errorf("the memory recall of the bundle holds the %s %v, want none: %v", field, v, memory)
 		}
 	}
 }
@@ -211,7 +221,7 @@ func TestMemoryNameWithNoRevisionThatCountsIsRefused(t *testing.T) {
 	// Fails when: --memory reference=fresh-lessons starts a run although its
 	// only revision is of a run that waits, or the error does not name
 	// fresh-lessons.
-	writesEnv(t, throughSlot("recall"))
+	writesEnv(t, throughMemory("recall"))
 	startRun(t, "stub", "--memory", "recall=fresh-lessons", "why is the sky blue?")
 	loom(t, "serve", "--drain")
 	listOf(t, "fresh-lessons", 1)
@@ -222,10 +232,13 @@ func TestMemoryNameWithNoRevisionThatCountsIsRefused(t *testing.T) {
 	}
 }
 
-// Scenario: A slot without write fails the launch. The run binds the slot
-// reference, so only the missing write makes the envelope invalid. The
-// second launch returns done.
-func TestSlotWithoutWriteFailsTheLaunch(t *testing.T) {
+// The run binds the memory reference, so only the missing write makes the
+// envelope invalid. The second launch returns done.
+func TestMemoryWithoutWriteFailsTheLaunch(t *testing.T) {
+	// Scenario: A memory without write fails the launch
+	// Fails when: an artifact that names the memory reference, declared
+	// without write, in its field memory does not count as a failed launch
+	// whose reason names reference, or adds a revision.
 	writesOnce(t, "reference")
 	teamLessons(t)
 	id := startRun(t, "stub", "--memory", "reference=team-lessons@1", "why is the sky blue?")
@@ -240,10 +253,13 @@ func TestSlotWithoutWriteFailsTheLaunch(t *testing.T) {
 	mustAddNoRunArtifact(t, id)
 }
 
-// Scenario: A slot that the run did not bind fails the launch. The step
-// names recall, which has write, and the run bound only reference. The
-// second launch returns done.
-func TestSlotThatTheRunDidNotBindFailsTheLaunch(t *testing.T) {
+// The step names recall, which has write, and the run bound only
+// reference. The second launch returns done.
+func TestMemoryThatTheRunDidNotBindFailsTheLaunch(t *testing.T) {
+	// Scenario: A memory that the run did not bind fails the launch
+	// Fails when: an artifact that names the memory recall in its field
+	// memory, for which the run has no flag, does not count as a failed
+	// launch, or adds a revision.
 	writesOnce(t, "recall")
 	teamLessons(t)
 	id := startRun(t, "stub", "--memory", "reference=team-lessons@1", "why is the sky blue?")
@@ -258,10 +274,13 @@ func TestSlotThatTheRunDidNotBindFailsTheLaunch(t *testing.T) {
 	}
 }
 
-// Scenario: A new name for a slot without write is refused. Guard: before
-// this change every name with no revision is refused.
-func TestSlotNewNameForASlotWithoutWriteIsRefused(t *testing.T) {
-	writesEnv(t, throughSlot("recall"))
+// Guard: the refusal is S1's, at the start, before any envelope.
+func TestMemoryNewNameForAMemoryWithoutWriteIsRefused(t *testing.T) {
+	// Scenario: A new name for a memory without write is refused
+	// Fails when: loom start with --memory reference=fresh-lessons, a name
+	// with no revision for a memory without write, creates a run or fails
+	// with an error that does not name fresh-lessons.
+	writesEnv(t, throughMemory("recall"))
 	got := loomFails(t, "start", "stub", "--memory", "reference=fresh-lessons", "why is the sky blue?")
 	mustContain(t, "the error", got, "fresh-lessons")
 	mustCreateNoRun(t)
@@ -285,13 +304,17 @@ func TestArtifactEditOpensTheNewestRevisionThatCounts(t *testing.T) {
 	listOf(t, "team-lessons", 3)
 }
 
-// The Done when line of the slice: a step that returns an artifact for a
-// bound slot with write adds the next revision, and a run that is started
-// with the name alone binds that revision only after the writing run is
-// delivered. The run started before the delivery also writes, as revision
-// 4, and waits, so revision 4 does not count. The launch that fails for a
-// slot without write is TestSlotWithoutWriteFailsTheLaunch.
-func TestSlotAnotherRunReadsTheRevisionOnlyAfterTheDelivery(t *testing.T) {
+// A step that returns an artifact for a bound memory with write adds the
+// next revision, and a run that is started with the name alone binds that
+// revision only after the writing run is delivered. The run started before
+// the delivery also writes, as revision 4, and waits, so revision 4 does
+// not count. The launch that fails for a memory without write is
+// TestMemoryWithoutWriteFailsTheLaunch.
+func TestMemoryAnotherRunReadsTheRevisionOnlyAfterTheDelivery(t *testing.T) {
+	// Scenario: Another run reads the revision only after the delivery
+	// Fails when: the run that writes through the memory recall adds no
+	// revision 3, or a run started with the name alone binds revision 3
+	// before the writer is delivered, or not after.
 	writer := writeThirdRevision(t)
 	mustContain(t, "revision 3", listOf(t, "team-lessons", 3)[2], writer+"/scope", writtenWhy)
 	before := startRun(t, "stub", "--memory", "recall=team-lessons", "why is the sea blue?")

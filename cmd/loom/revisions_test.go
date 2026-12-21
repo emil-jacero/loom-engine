@@ -76,10 +76,10 @@ func moduleEnv(t *testing.T, manifest string, files map[string]string) (workflow
 }
 
 // art is one artifact of an envelope. With noWhy, the envelope holds no
-// field why for it. A slot that is not empty is the field slot.
+// field why for it. A memory that is not empty is the field memory.
 type art struct {
-	name, content, why, slot string
-	noWhy                    bool
+	name, content, why, memory string
+	noWhy                      bool
 }
 
 func quoted(s string) string {
@@ -95,8 +95,8 @@ func envelope(arts ...art) string {
 		if !a.noWhy {
 			p += `, "why": ` + quoted(a.why)
 		}
-		if a.slot != "" {
-			p += `, "slot": ` + quoted(a.slot)
+		if a.memory != "" {
+			p += `, "memory": ` + quoted(a.memory)
 		}
 		parts = append(parts, p+"}")
 	}
@@ -210,6 +210,11 @@ func TestArtifactEqualContentIsStoredOnce(t *testing.T) {
 
 // Scenario: A plan that is written again is revision 2.
 func TestArtifactPlanWrittenAgainIsRevision2(t *testing.T) {
+	// Scenario: A plan that is written again is revision 2
+	// Fails when: <run>/plan.md does not have the revisions 1 and 2, each
+	// with its own why.
+	// Guard of slice S2 of slot-to-memory: an artifact that names no memory
+	// adds a revision of the run's own artifact, before and after the change.
 	id := planTwice(t, firstPlan, firstWhy, secondPlan, secondWhy)
 	lines := listOf(t, id+"/plan.md", 2)
 	for i, c := range []struct{ number, why, not string }{{"1", firstWhy, secondWhy}, {"2", secondWhy, firstWhy}} {
@@ -221,6 +226,10 @@ func TestArtifactPlanWrittenAgainIsRevision2(t *testing.T) {
 
 // Scenario: A step that returns several artifacts adds one revision for each.
 func TestArtifactStepWithSeveralArtifactsAddsOneRevisionForEach(t *testing.T) {
+	// Scenario: A step that returns several artifacts adds one revision for each
+	// Fails when: one of the three artifacts of write has no revision 1.
+	// Guard of slice S2 of slot-to-memory: an artifact that names no memory
+	// adds a revision of the run's own artifact, before and after the change.
 	revisionsEnv(t, map[string]string{
 		"scope.json": plan(firstPlan, firstWhy),
 		"write.json": envelope(
@@ -241,6 +250,11 @@ func TestArtifactStepWithSeveralArtifactsAddsOneRevisionForEach(t *testing.T) {
 
 // Scenario: Equal content still adds a revision.
 func TestArtifactEqualContentStillAddsARevision(t *testing.T) {
+	// Scenario: Equal content still adds a revision
+	// Fails when: plan.md returned twice with the same content has fewer
+	// than two revisions.
+	// Guard of slice S2 of slot-to-memory: an artifact that names no memory
+	// adds a revision of the run's own artifact, before and after the change.
 	revisionsEnv(t, map[string]string{"scope.json": plan(firstPlan, firstWhy)})
 	id := startToGate(t)
 	loom(t, "answer", id, "revise")
@@ -254,6 +268,11 @@ func TestArtifactEqualContentStillAddsARevision(t *testing.T) {
 // Scenario: A failed launch adds no revision. The first launch returns an
 // envelope with an unknown outcome, and the second returns a valid one.
 func TestArtifactFailedLaunchAddsNoRevision(t *testing.T) {
+	// Scenario: A failed launch adds no revision
+	// Fails when: the launch with no valid envelope adds a revision of
+	// plan.md.
+	// Guard of slice S2 of slot-to-memory: an artifact that names no memory
+	// adds a revision of the run's own artifact, before and after the change.
 	failed := `{"outcome": "success", "output": {}, "artifacts": [{"name": "plan.md", "media_type": "text/markdown",
 		"content": "the draft of the failed launch", "why": "The launch fails."}]}`
 	revisionsEnv(t, map[string]string{"scope.1.json": failed, "scope.2.json": plan(firstPlan, firstWhy)})
@@ -268,6 +287,11 @@ func TestArtifactFailedLaunchAddsNoRevision(t *testing.T) {
 
 // Scenario: Feedback by name reaches the newest delivery.
 func TestArtifactFeedbackByNameReachesTheNewestDelivery(t *testing.T) {
+	// Scenario: Feedback by name reaches the newest delivery
+	// Fails when: a comment on plan.md by name holds the digest of
+	// revision 1, or not the digest of revision 2.
+	// Guard of slice S2 of slot-to-memory: an artifact that names no memory
+	// adds a revision of the run's own artifact, before and after the change.
 	id := planTwice(t, firstPlan, firstWhy, secondPlan, secondWhy)
 	second := listOf(t, id+"/plan.md", 2)[1]
 	mustContain(t, "revision 2", second, digestOf(secondPlan))

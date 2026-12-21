@@ -30,6 +30,9 @@ type Artifact struct {
 	Content   string `json:"content"`
 	Why       string `json:"why"`
 	Slot      string `json:"slot,omitempty"`
+	// Memory is a compile-only stub of slice S2 of slot-to-memory: the
+	// kernel does not read it yet.
+	Memory string `json:"memory,omitempty"`
 }
 
 // ParseEnvelope checks what a launch printed. An error means the launch

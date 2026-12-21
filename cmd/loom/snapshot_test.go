@@ -90,7 +90,7 @@ func snapshotEnv(t *testing.T) snapshotWorld {
 	report := envelope(art{name: "report.md", content: snapshotReport, why: "The report was written from the plan."})
 	for workflow, files := range map[string]map[string]string{
 		researchModule: {"workflow.json": researchTopology, "scope.json": plan(firstPlan, firstWhy), "write.json": report},
-		learnModule:    {"workflow.json": learnTopology, "distill.json": throughSlot("lessons"), "publish.json": done},
+		learnModule:    {"workflow.json": learnTopology, "distill.json": throughMemory("lessons"), "publish.json": done},
 		scanModule:     {"workflow.json": scanTopology, "scope.json": plan(firstPlan, firstWhy), "write.json": report},
 	} {
 		for name, content := range files {

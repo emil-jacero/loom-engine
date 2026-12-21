@@ -126,6 +126,11 @@ func CheckSlotWrites(arts []Artifact, t Topology, bound map[string]BoundMemory) 
 	return nil
 }
 
+// CheckMemoryWrites is a compile-only stub of slice S2 of slot-to-memory.
+func CheckMemoryWrites(arts []Artifact, t Topology, bound map[string]BoundMemory) error {
+	panic("not implemented")
+}
+
 // ReadBoundMemory returns what each bound memory of a run holds, by memory
 // name, from the key memory of the run start record in its journal. A run
 // with no bound memory returns none.
