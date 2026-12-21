@@ -13,12 +13,12 @@ One state of an artifact. It never changes, and it records who made it and why.
 _Avoid_: Version, snapshot
 
 **Project artifact**:
-An artifact that is shared across runs. A run is attached to it through a slot.
+An artifact that is shared across runs. A run is attached to it through a memory.
 _Avoid_: Shared artifact, binding
 
-**Slot**:
+**Memory**:
 A named place in a workflow that a run binds to a project artifact when the run starts. A role reads the bound revision there, and a step writes the next one.
-_Avoid_: Input, parameter, context variable
+_Avoid_: Slot (the old word), input, parameter, context variable
 
 **Lesson**:
 One thing learned from feedback: what was observed, why, and a text for later runs. A lesson says to change a thing or to keep it.
@@ -33,7 +33,7 @@ An LLM-backed step in a workflow. Each agent step is a standalone Dagger module 
 _Avoid_: Worker, bot, assistant, long-lived agent
 
 **In loop**:
-Adapting within a fixed workflow version: making decisions, feeding context through slots (such as recall), or sending a run back to an earlier step to steer what is built without rewriting the workflow itself.
+Adapting within a fixed workflow version: making decisions, feeding context through memory (such as recall), or sending a run back to an earlier step to steer what is built without rewriting the workflow itself.
 _Avoid_: Fast loop
 
 **Out of loop**:
