@@ -234,8 +234,8 @@ class TheAgentReadsTheTextsOfTheLessons(SortCase):
 
     def test_a_run_with_no_memory_names_no_lessons(self):
         # Scenario: A run with no memory has no part for lessons
-        # Fails when: the prompt of a bundle with no field memory names
-        # lessons.
+        # Fails when: the tender sort prompt of a bundle with no field memory
+        # names lessons.
         # Guard: before the rename a bundle with neither field names no lessons.
         self.assertNotIn("lesson", prompts.sort(bundle_with()).lower())
 

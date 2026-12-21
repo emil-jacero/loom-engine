@@ -129,7 +129,7 @@ class TheRoleReadsTheLessonTexts(RoleCase):
     def test_an_empty_list_of_lessons_leaves_the_prompt_as_with_no_memory(self):
         # Scenario: A list with no lesson leaves the prompt as it is
         # Fails when: an empty list of lessons in the memory recall changes
-        # the prompt.
+        # the write prompt.
         # Guard: before the rename the role finds no memory and builds the same prompt.
         self.assertEqual(role_prompt(with_lessons([])), role_prompt(without_memory()))
 
@@ -137,7 +137,7 @@ class TheRoleReadsTheLessonTexts(RoleCase):
     def test_lessons_with_no_text_leave_the_prompt_as_with_no_memory(self):
         # Scenario: A lesson with no text is left out
         # Fails when: lessons with no text in the memory recall change the
-        # prompt.
+        # write prompt.
         # Guard: before the rename the role finds no memory and builds the same prompt.
         no_text = role_prompt(with_lessons([{"why": "The plan had one angle too many.", "records": ["f-9"]}]))
         self.assertEqual(no_text, role_prompt(without_memory()))

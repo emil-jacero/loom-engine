@@ -205,8 +205,8 @@ class TheRoleReadsTheTextsOfTheLessons(RateCase):
 
     def test_a_run_with_no_memory_names_no_lessons(self):
         # Scenario: A run with no memory has no lessons
-        # Fails when: the prompt of a bundle with no field memory names
-        # lessons.
+        # Fails when: the cve rate prompt of a bundle with no field memory
+        # names lessons.
         # Guard: before the rename a bundle with neither field names no lessons.
         prompt = prompts.rate(bundle_with(memory=False))
         self.assertIn(TEXT, prompt)
@@ -221,6 +221,9 @@ class TheRoleReadsTheTextsOfTheLessons(RateCase):
 
     # Requirement: with no lesson that has a text, the prompt is the same as for a run with no memory.
     def test_lessons_with_no_text_give_the_prompt_of_a_run_with_no_memory(self):
+        # Scenario: A run with no memory has no lessons
+        # Fails when: the cve rate prompt of a memory recall whose lessons
+        # have no text differs from the cve rate prompt of a run with no memory.
         no_text = prompts.rate(with_lessons([{"why": "The rating missed the attack vector.", "records": ["f-9"]}]))
         self.assertEqual(no_text, prompts.rate(bundle_with(memory=False)))
 
