@@ -2,10 +2,28 @@
   "plan": {
     "outcome": "reviewed",
     "source": "criteria",
-    "criteria": ["assumption", "contract"],
+    "criteria": [
+      "assumption",
+      "contract"
+    ],
     "reason": "The change breaks the manifest key, the flag of loom start, the bundle field and the envelope field, which are public contracts. The plan also holds choices of the agent that no answer of the owner settled, listed in decisions.md.",
     "result": "approve",
     "comments": [],
     "datetime": "2026-12-21T18:00:42Z"
+  },
+  "result": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "fix-round",
+      "report",
+      "open-finding",
+      "changed-decision"
+    ],
+    "reason": "Verify needed four fix rounds, the build report names the bug that fix slice S6 fixed, 17 leads stay in the debt log, and the Architecture decision on where old records with slots are read changed from two readers to three.",
+    "result": "approve",
+    "comments": [],
+    "commit": "54cb252bf9e4f45dfa85f7147b405130998db87f",
+    "datetime": "2026-12-21T20:17:18Z"
   }
 }
