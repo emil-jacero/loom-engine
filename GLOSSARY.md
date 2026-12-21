@@ -59,3 +59,19 @@ _Avoid_: UI, dashboard, frontend, run view
 **Workflow drawing**:
 The picture of a workflow: its steps, gates, ends and loops, each kind with its own shape.
 _Avoid_: Flow, graph, diagram
+
+**Fact**:
+A named value that Loom records about a revision of an artifact, such as who added it, when, and in which run. It is fixed when the revision is written, and the set of facts is open.
+_Avoid_: Metadata, label, attribute, property
+
+**Capture**:
+A revision whose content Loom read once from a web address and stored in its own store. It records the address and the time of the read.
+_Avoid_: Download, fetch, snapshot
+
+**Storage kind**:
+A place where the content of a revision is kept, and the way Loom reads it there: Loom's own store of files, a git repository or an OCI registry. A web address is no storage kind, only the source of a capture.
+_Avoid_: Backend, provider
+
+**Pointer**:
+A revision that keeps no content in Loom's own store, only the place of the content and its content id, such as a git commit id or an OCI digest.
+_Avoid_: Link, reference
