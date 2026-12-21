@@ -17,8 +17,8 @@
 
 ## 4. The address
 
-- [ ] 4.1 Write the tests: unit tests of `kernel.Address` and `kernel.ParseArtifactRef` for a project artifact, an artifact of a run, the percent form, a revision and each refused text, and command tests in `cmd/loom` for `show`, `list` and `facts` with an address, covering the scenarios of S4.
-- [ ] 4.2 Add the percent form to `kernel.Address`, add `kernel.ParseArtifactRef`, and make `loom artifact show`, `list` and `facts` read their argument through it. Check that `sh scripts/test.sh` passes, and that the existing tests of `show` and `list` pass unchanged.
+- [x] 4.1 Write the tests: unit tests of `kernel.Address` and `kernel.ParseArtifactRef` for a project artifact, an artifact of a run, the percent form, a revision and each refused text, and command tests in `cmd/loom` for `show`, `list` and `facts` with an address, covering the scenarios of S4.
+- [x] 4.2 Add the percent form to `kernel.Address`, add `kernel.ParseArtifactRef`, and make `loom artifact show`, `list` and `facts` read their argument through it. Check that `sh scripts/test.sh` passes, and that the existing tests of `show` and `list` pass unchanged.
 
 ## 5. A step sets facts
 

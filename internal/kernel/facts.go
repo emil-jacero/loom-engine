@@ -3,8 +3,10 @@ package kernel
 import (
 	"fmt"
 	"maps"
+	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -53,13 +55,54 @@ func CheckFacts(facts map[string]string) error {
 }
 
 // Address returns the address of the artifact of this name: loom: and the
-// name.
+// name. Each character other than a letter, a digit, a hyphen, a dot, an
+// underscore, a tilde and a slash is written in the percent form of a URI,
+// as a percent sign and two uppercase hex digits for each byte.
 func Address(name string) string {
-	return "loom:" + name
+	const hex = "0123456789ABCDEF"
+	var b strings.Builder
+	b.WriteString("loom:")
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9',
+			c == '-', c == '.', c == '_', c == '~', c == '/':
+			b.WriteByte(c)
+		default:
+			b.WriteByte('%')
+			b.WriteByte(hex[c>>4])
+			b.WriteByte(hex[c&15])
+		}
+	}
+	return b.String()
 }
 
 // ParseArtifactRef reads what a person typed: a name or an address, each
-// with or without the number of a revision after @. The revision is 0 when none is given.
+// with or without the number of a revision after @. The revision is 0 when
+// none is given. An @ that is not followed by digits only is part of the
+// name. In an address, the percent form is turned back into its characters,
+// so an escaped @ is part of the name. A name is taken as it is.
 func ParseArtifactRef(text string) (name string, revision int, err error) {
-	panic("not implemented")
+	rest, isAddress := strings.CutPrefix(text, "loom:")
+	if !isAddress {
+		rest = text
+	}
+	if i := strings.LastIndex(rest, "@"); i >= 0 && strings.Trim(rest[i+1:], "0123456789") == "" && i+1 < len(rest) {
+		n, convErr := strconv.Atoi(rest[i+1:])
+		if convErr != nil || n < 1 {
+			return "", 0, fmt.Errorf("artifact %s: no revision %s", rest[:i], rest[i+1:])
+		}
+		rest, revision = rest[:i], n
+	}
+	if !isAddress {
+		return rest, revision, nil
+	}
+	if rest == "" {
+		return "", 0, fmt.Errorf("address %q names no artifact", text)
+	}
+	name, err = url.PathUnescape(rest)
+	if err != nil {
+		return "", 0, fmt.Errorf("address %q: a broken percent form: a percent sign is followed by two hex digits", text)
+	}
+	return name, revision, nil
 }

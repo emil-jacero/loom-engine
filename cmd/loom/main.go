@@ -76,7 +76,9 @@ const usage = `usage:
                                        the newest by default
   loom artifact list [<name>]          list the revisions of an artifact,
                                        or with no name the project artifacts.
-                                       A run's own artifact is <run>/<name>
+                                       A run's own artifact is <run>/<name>.
+                                       Show, list and facts take an address,
+                                       loom:<name>, where they take a name
   loom serve [--drain] [--poll 1s] [--timeout 30m]
   loom view                            serve the viewer of the runs of
                                        LOOM_HOME on http://127.0.0.1:7420/,

@@ -11,7 +11,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"text/tabwriter"
 	"unicode/utf8"
@@ -21,15 +20,16 @@ import (
 
 const artifactUsage = `usage:
   loom artifact add <name> <file> -m "<why>" [--fact <name>=<value>]... [--media-type <type>]
-  loom artifact facts <name>[@<revision>]
+  loom artifact facts <name|address>[@<revision>]
   loom artifact edit <name> -m "<why>"
-  loom artifact show <name>[@<revision>]
-  loom artifact list [<name>]`
+  loom artifact show <name|address>[@<revision>]
+  loom artifact list [<name|address>]`
 
 // artifact runs the commands on the revisions of an artifact. add and edit
 // take a project artifact only. facts prints the facts of the newest
-// revision of a project artifact, or of the revision after the @. show and list <name> take a project artifact or a
-// run's own artifact, <run>/<name>. list with no name prints the project
+// revision of a project artifact, or of the revision after the @. show,
+// facts and list take a name or an address, loom:<name>, and show and list
+// take a project artifact or a run's own artifact, <run>/<name>. list with no name prints the project
 // artifacts.
 func artifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) error {
 	if len(args) >= 1 && args[0] == "edit" {
@@ -75,27 +75,24 @@ func showFacts(store *kernel.SQLite, arg string, out io.Writer) error {
 	return w.Flush()
 }
 
-// pickRevision reads <name>[@<number>]: the revision after the last @, or
-// the newest one. An @ that is not followed by digits only is part of the
-// name. It fails for an artifact with no revision and for a number that is
-// no revision.
+// pickRevision reads <name>[@<number>] or an address, through
+// kernel.ParseArtifactRef: the revision after the last @, or the newest
+// one. An @ that is not followed by digits only is part of the name. It
+// fails for a refused address, for an artifact with no revision and for a
+// number that is no revision.
 func pickRevision(store *kernel.SQLite, arg string) (string, kernel.Revision, error) {
-	name, number := arg, -1
-	if i := strings.LastIndex(arg, "@"); i >= 0 && isDigits(arg[i+1:]) {
-		n, err := strconv.Atoi(arg[i+1:])
-		if err != nil {
-			return "", kernel.Revision{}, fmt.Errorf("artifact %s: no revision %s", arg[:i], arg[i+1:])
-		}
-		name, number = arg[:i], n
+	name, number, err := kernel.ParseArtifactRef(arg)
+	if err != nil {
+		return "", kernel.Revision{}, err
 	}
 	revs, err := revisionsOf(store, name)
 	if err != nil {
 		return "", kernel.Revision{}, err
 	}
-	if number >= 0 {
-		if number < 1 || number > len(revs) {
-			return "", kernel.Revision{}, fmt.Errorf("artifact %s: no revision %d (the newest is %d)", name, number, len(revs))
-		}
+	if number > len(revs) {
+		return "", kernel.Revision{}, fmt.Errorf("artifact %s: no revision %d (the newest is %d)", name, number, len(revs))
+	}
+	if number > 0 {
 		return name, revs[number-1], nil
 	}
 	return name, revs[len(revs)-1], nil
@@ -117,8 +114,13 @@ func showRevision(store *kernel.SQLite, artifacts kernel.Artifacts, arg string, 
 	return err
 }
 
-// listRevisions prints each revision of an artifact, oldest first.
-func listRevisions(store *kernel.SQLite, name string, out io.Writer) error {
+// listRevisions prints each revision of an artifact, oldest first. The
+// argument is a name or an address, read through kernel.ParseArtifactRef.
+func listRevisions(store *kernel.SQLite, arg string, out io.Writer) error {
+	name, _, err := kernel.ParseArtifactRef(arg)
+	if err != nil {
+		return err
+	}
 	revs, err := revisionsOf(store, name)
 	if err != nil {
 		return err
