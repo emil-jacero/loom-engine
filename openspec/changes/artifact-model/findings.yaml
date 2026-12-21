@@ -45,6 +45,60 @@ passes:
   - No dependency file (go.mod, go.sum, package files, pyproject, requirements, dagger
     files) changed in the diff; no library to check.
   - build-report.md holds no Answer line of kind past at HEAD; nothing to record.
+- number: 2
+  kind: full
+  base: main
+  rules: openspec/verify.md
+  from: 51b61726c7c42971bed63e9c163a4eeeebf38e2e
+  to: 30126ac66d4bc650ee5f2d1a6631676d6b6b1ebe
+  at: '2026-12-21T22:32:43Z'
+  ran:
+  - verify_rules
+  - test
+  - check
+  - test_lock
+  - smell
+  - retired_name
+  - removed_link
+  - decisions
+  - unasked
+  - scenario_line
+  - fails_when_line
+  - docs
+  - libraries
+  - openspec
+  - past_commits
+  - code_review
+  notes:
+  - 'user-story check: all five stories covered by requirements; proposal has User
+    stories; test_files patterns unchanged and tight; engine rule left to the mechanical
+    sub-agent'
+  - sh scripts/test.sh passed through the runner, exit 0
+  - sh scripts/check.sh passed through the runner with the pinned OpenSpec, exit 0
+  - 'test lock block run with B=main: no OFFENCE, UNCOMMITTED, ANSWERED or IGNORED
+    RECORD line'
+  - 3 leads (2 code, 1 test) in the fix round; pass-1 leads D19-D28 still stand and
+    are not recorded again; no CWE Top 25 weakness found
+  - findings.py docs --base main exit 0, no retired name line
+  - findings.py docs --base main exit 0, no link to removed line
+  - The code keeps each decision of decisions.md, F1's decision now included; no finding.
+  - Read the full diff 51b6172..30126ac; every added behaviour is asked by a requirement,
+    scenario, task or Done when line, or is the fix of F15/F16; F17 lead already holds
+    its debt entry.
+  - 8 new test files, 126 new test functions, each with a Scenario line at the top
+    of its body
+  - each new test function has a Fails when line; no two new tests share one
+  - Every item of New and Changed is present and matches the code at 30126ac, also
+    after the fix round (show and list messages, list of an address with a revision
+    refused, hyphen on in lines); no other doc names a changed thing falsely; help
+    text gap is lead F3 (D18).
+  - the diff from the merge base changes no dependency file (go.mod, go.sum, dagger.toml,
+    dagger.lock, tools/openspec/package*.json, Python pins); no library added
+  - 18/18 tasks, 13/13 requirements implemented, all 61 scenarios named in tests,
+    design decisions followed (F1 and F2 fixes hold); validate --strict passes; no
+    CRITICAL or WARNING issue
+  - one committed past record read; it is answered
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
 findings:
 - id: F1
   pass: 1
@@ -323,4 +377,78 @@ findings:
   type: test
   route: test-first
   outcome: fixed
+  debt: null
+- id: F19
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: the @0 branch unescapes the address a second time
+    ("if unescaped, uerr := url.PathUnescape(zeroName); uerr == nil { zeroName = unescaped
+    }") beside the url.PathUnescape at the end of ParseArtifactRef, and the copy drops
+    the error, so loom:no%zz@0 is read as the name no%zz where loom:no%zz@1 is refused
+    as a broken percent form.'
+  where: internal/kernel/facts.go:107
+  introduced_by: c840c6f
+  type: code
+  route: null
+  outcome: null
+  debt: D30
+- id: F20
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Insider Trading: kernel.RevisionZeroError exists only so that pickRevision
+    and listRevisions can catch it with errors.As and write their own text ("no revision
+    0 (the newest is %d)", "list takes no revision"), so its Error() text "artifact
+    %s: no revision 0" reaches no person, and the "no revision N (the newest is M)"
+    format now lives twice in pickRevision.'
+  where: cmd/loom/artifact.go:90
+  introduced_by: c840c6f
+  type: code
+  route: null
+  outcome: null
+  debt: D31
+- id: F21
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: loomRefused copies loomFails of cmd/loom/feedback_test.go:112
+    line for line (run, Fatalf on success, return err.Error()) and differs only in
+    also returning what was printed; loomFails could return both.'
+  where: cmd/loom/artifact_address_test.go:166
+  introduced_by: 61a9da8
+  type: test
+  route: null
+  outcome: null
+  debt: D32
+- id: F22
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 2327139981bb61e4d9e262041a89a637fc794c06: the body is one unwrapped
+    line of 209 characters; the owner answered keep (past record, 2026-12-21T22:32Z)'
+  where: null
+  introduced_by: 2327139981bb61e4d9e262041a89a637fc794c06
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F23
+  pass: 2
+  check: code_review
+  kind: answered
+  cites: 'i2c.yaml repo.rules.commit.body: "Wrap lines at 72 characters."'
+  why: 'Past commit 2327139 "docs(artifacts): describe facts, the address and the
+    artifact commands" has a body that is one unwrapped line of 209 characters; the
+    committed record "Answer: past | 2327139981bb61e4d9e262041a89a637fc794c06 | keep"
+    in build-report.md answers it.'
+  where: null
+  introduced_by: 2327139981bb61e4d9e262041a89a637fc794c06
+  type: docs
+  route: null
+  outcome: null
   debt: null
