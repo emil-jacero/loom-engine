@@ -77,11 +77,22 @@ func Address(name string) string {
 	return b.String()
 }
 
+// RevisionZeroError is the error of the text @0: no artifact has a revision 0.
+type RevisionZeroError struct{ Name string }
+
+func (e *RevisionZeroError) Error() string {
+	return fmt.Sprintf("artifact %s: no revision 0", e.Name)
+}
+
 // ParseArtifactRef reads what a person typed: a name or an address, each
 // with or without the number of a revision after @. The revision is 0 when
 // none is given. An @ that is not followed by digits only is part of the
 // name. In an address, the percent form is turned back into its characters,
 // so an escaped @ is part of the name. A name is taken as it is.
+//
+// The text @0 is no revision. It fails with a *RevisionZeroError that
+// holds the name, so that a caller can tell it from a text with no @ and
+// say what the newest revision is.
 func ParseArtifactRef(text string) (name string, revision int, err error) {
 	rest, isAddress := strings.CutPrefix(text, "loom:")
 	if !isAddress {
@@ -89,8 +100,17 @@ func ParseArtifactRef(text string) (name string, revision int, err error) {
 	}
 	if i := strings.LastIndex(rest, "@"); i >= 0 && strings.Trim(rest[i+1:], "0123456789") == "" && i+1 < len(rest) {
 		n, convErr := strconv.Atoi(rest[i+1:])
-		if convErr != nil || n < 1 {
+		if convErr != nil {
 			return "", 0, fmt.Errorf("artifact %s: no revision %s", rest[:i], rest[i+1:])
+		}
+		if n < 1 {
+			zeroName := rest[:i]
+			if isAddress {
+				if unescaped, uerr := url.PathUnescape(zeroName); uerr == nil {
+					zeroName = unescaped
+				}
+			}
+			return "", 0, &RevisionZeroError{Name: zeroName}
 		}
 		rest, revision = rest[:i], n
 	}

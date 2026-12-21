@@ -10,12 +10,6 @@ The context tool printed this file from the log. Do not edit it: the next print 
 
 **Doubt:** The names with the start loom. are longer to read and to type, and the owner may prefer plain names for the facts that the roadmap lists.
 
-### What does the list of the artifacts of a run hold?
-
-> What the run took in through its slots and each revision that it wrote
-
-**Doubt:** The change that makes the inputs of a run artifacts may want another form for the lines of what a run took in, so this part may be written twice.
-
 ### Does the address escape the characters of a name?
 
 > Yes, by the percent rule of a URI
@@ -27,6 +21,20 @@ The context tool printed this file from the log. Do not edit it: the next print 
 > The columns of a revision stay, and a new table holds the open facts
 
 **Doubt:** Two places for the facts of a revision make each reader join them, and the storage kinds of the second change may want their facts beside the columns.
+
+### What does the list of the artifacts of a run hold?
+
+> What the run took in through its memories and each revision that it wrote, with a hyphen for the step on a line of what it took in
+
+**Doubt:** The change that makes the inputs of a run artifacts may want the memory on these lines, in a column of its own, so this part may be written twice.
+
+## Changed in the build
+
+### What does the list of the artifacts of a run hold?
+
+- **Before:** What the run took in through its slots and each revision that it wrote
+- **Now:** What the run took in through its memories and each revision that it wrote, with a hyphen for the step on a line of what it took in
+- **Decided by:** agent
 
 ## Product design
 
@@ -331,9 +339,9 @@ The context tool printed this file from the log. Do not edit it: the next print 
 | When does add write no new revision? | When the content, the media type and the facts all equal the newest revision | agent |
 | Does the bundle of a step carry the facts of what a slot holds? | No, not in the first change | agent |
 | How are the facts of the kernel named? | With names that start with loom. | agent |
-| What does the list of the artifacts of a run hold? | What the run took in through its slots and each revision that it wrote | agent |
 | Does the address escape the characters of a name? | Yes, by the percent rule of a URI | agent |
 | Where does the add command take the media type of a file from? | A list of endings in the kernel | agent |
+| What does the list of the artifacts of a run hold? | What the run took in through its memories and each revision that it wrote, with a hyphen for the step on a line of what it took in | agent |
 
 ### Does the add command take any file, or only text?
 
@@ -395,18 +403,6 @@ The context tool printed this file from the log. Do not edit it: the next print 
 
 ---
 
-### What does the list of the artifacts of a run hold?
-
-> What the run took in through its slots and each revision that it wrote
-
-**Why:** loom artifact list --run <run> prints one line for each revision, with the address, the number, whether the run took it in or gave it out, the step or the slot, and the media type. The later changes add the inputs of a run to the same list.
-
-**Not chosen:**
-
-- Only the revisions that the run wrote: The done-when of the milestone speaks of what a run takes in and gives out, and the run start record already holds what each slot held.
-
----
-
 ### Does the address escape the characters of a name?
 
 > Yes, by the percent rule of a URI
@@ -428,6 +424,19 @@ The context tool printed this file from the log. Do not edit it: the next print 
 **Not chosen:**
 
 - The list of the operating system: The same file would get another media type on another machine, because each system holds its own list.
+
+---
+
+### What does the list of the artifacts of a run hold?
+
+> What the run took in through its memories and each revision that it wrote, with a hyphen for the step on a line of what it took in
+
+**Why:** loom artifact list --run <run> prints one line for each revision, with the address, the number, whether the run took it in or gave it out, the step, and the media type. A line of what the run took in holds a hyphen for the step. The decision before said the step or the slot there, which the spec and the design of the same plan contradict: the requirement on the list of a run says a hyphen for a line of in. Verify found the clash as finding F1. The record now says what the approved spec says, and the code is not changed.
+
+**Not chosen:**
+
+- The same lines, with the name of the memory in the step column of a line of what it took in: The column holds the step, and a memory is no step. The spec and the design that the owner approved at the plan gate say a hyphen, and so do the code and docs/reference.md.
+- Only the revisions that the run wrote: The done-when of the milestone speaks of what a run takes in and gives out, and the run start record already holds what each memory held.
 
 ## Slices and tests
 

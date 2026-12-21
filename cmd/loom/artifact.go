@@ -87,6 +87,15 @@ func showFacts(store *kernel.SQLite, arg string, out io.Writer) error {
 // number that is no revision.
 func pickRevision(store *kernel.SQLite, arg string) (string, kernel.Revision, error) {
 	name, number, err := kernel.ParseArtifactRef(arg)
+	var zero *kernel.RevisionZeroError
+	if errors.As(err, &zero) {
+		// There is no revision 0: say what the newest is, as before.
+		revs, rerr := revisionsOf(store, zero.Name)
+		if rerr != nil {
+			return "", kernel.Revision{}, rerr
+		}
+		return "", kernel.Revision{}, fmt.Errorf("artifact %s: no revision 0 (the newest is %d)", zero.Name, len(revs))
+	}
 	if err != nil {
 		return "", kernel.Revision{}, err
 	}
@@ -120,11 +129,21 @@ func showRevision(store *kernel.SQLite, artifacts kernel.Artifacts, arg string, 
 }
 
 // listRevisions prints each revision of an artifact, oldest first. The
-// argument is a name or an address, read through kernel.ParseArtifactRef.
+// argument is a name, taken as it is, or an address, read through
+// kernel.ParseArtifactRef. An address takes no revision: list prints them all.
 func listRevisions(store *kernel.SQLite, arg string, out io.Writer) error {
-	name, _, err := kernel.ParseArtifactRef(arg)
-	if err != nil {
-		return err
+	name := arg
+	if strings.HasPrefix(arg, "loom:") {
+		var number int
+		var err error
+		name, number, err = kernel.ParseArtifactRef(arg)
+		var zero *kernel.RevisionZeroError
+		if number != 0 || errors.As(err, &zero) {
+			return fmt.Errorf("artifact list %s: list takes no revision, it prints them all", arg)
+		}
+		if err != nil {
+			return err
+		}
 	}
 	revs, err := revisionsOf(store, name)
 	if err != nil {
