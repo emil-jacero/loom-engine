@@ -1,6 +1,6 @@
 // Command loom checks workflow folders, starts runs, shows them, answers their
 // gates on the command line or on a page, reads the revisions of artifacts,
-// and runs the kernel loop.
+// runs the kernel loop, and serves the viewer of the runs.
 package main
 
 import (
@@ -72,6 +72,9 @@ const usage = `usage:
                                        or with no name the project artifacts.
                                        A run's own artifact is <run>/<name>
   loom serve [--drain] [--poll 1s] [--timeout 30m]
+  loom view                            serve the viewer of the runs of
+                                       LOOM_HOME on http://127.0.0.1:7420/,
+                                       until it is stopped
 
 environment:
   LOOM_HOME       where loom.db and artifacts/ are (default .loom)
@@ -507,8 +510,9 @@ func serve(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, arti
 		return err
 	}
 	// Every model call of a step goes through the proxy, which sets the
-	// step's tool list (ADR 0007).
-	proxy, err := kernel.StartModelProxy(os.Getenv("LOOM_PROXY_ADDR"), os.Getenv("ANTHROPIC_BASE_URL"), nil)
+	// step's tool list (ADR 0007) and records the call in the store's
+	// journal (ADR 0021).
+	proxy, err := kernel.StartModelProxy(os.Getenv("LOOM_PROXY_ADDR"), os.Getenv("ANTHROPIC_BASE_URL"), store)
 	if err != nil {
 		return err
 	}

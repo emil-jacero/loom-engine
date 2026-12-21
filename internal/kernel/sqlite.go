@@ -71,6 +71,11 @@ CREATE TABLE IF NOT EXISTS revisions (
 	time       TEXT NOT NULL,
 	UNIQUE (artifact, number)
 );
+CREATE TABLE IF NOT EXISTS bodies (
+	digest TEXT PRIMARY KEY,
+	size   INTEGER NOT NULL,
+	data   BLOB NOT NULL
+);
 `
 
 const runColumns = `id, workflow, module, module_digest, topology, input, state, status, visits, launches`
@@ -96,7 +101,9 @@ var _ Store = (*SQLite)(nil)
 // store that was made before the feedback table had the column failed gets
 // it, empty for every record that is there. A store that was made before
 // the table of revisions gets it, empty: an artifact of a run that ended
-// before then has no revision.
+// before then has no revision. A store that was made before the table of
+// bodies gets it, empty: a run that ended before then has no model call
+// entries.
 func OpenSQLite(path string) (*SQLite, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {

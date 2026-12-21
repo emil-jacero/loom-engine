@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loom viewer</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="#"><i><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h10M5 2v12M11 2v12"/></svg></i>Loom</a>
+  <span class="crumb">viewer</span>
+</header>
+<main class="layout">
+  <section class="panel runs" aria-labelledby="runs-title">
+    <header><h2 id="runs-title">Runs</h2><span>newest first</span></header>
+    <ul id="runs" class="runlist"></ul>
+    <p id="runs-empty" class="muted" hidden>The store holds no run.</p>
+  </section>
+  <section class="panel run" aria-live="polite">
+    <p id="pick" class="muted">Pick a run to see its steps, its launches and each model call.</p>
+    <div id="run" hidden>
+      <div class="runhead">
+        <h1 id="run-id"></h1>
+        <span id="run-status" class="st"></span>
+        <span id="run-workflow" class="muted"></span>
+        <span id="run-question" class="q"></span>
+      </div>
+      <ol id="steps" class="steps"></ol>
+    </div>
+    <p id="error" class="error" hidden></p>
+  </section>
+</main>
+</body>
+</html>

@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"io/fs"
@@ -107,7 +108,16 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 		return d.callModule(ctx, dir, modelEnv(os.Environ(), ""), targetModule, fn, allowLLM, args...)
 	}
 
-	launch, err := d.Proxy.Open(s.BuiltinTools, "", "")
+	// The proxy records the launch's model calls under the run and the step
+	// of its bundle.
+	var ids struct {
+		Run  string `json:"run"`
+		Step string `json:"step"`
+	}
+	if err := json.Unmarshal(bundle, &ids); err != nil {
+		return nil, fmt.Errorf("bundle: %w", err)
+	}
+	launch, err := d.Proxy.Open(s.BuiltinTools, ids.Run, ids.Step)
 	if err != nil {
 		return nil, err
 	}

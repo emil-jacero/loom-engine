@@ -2,9 +2,9 @@
 
 ## 1. One model call, recorded and shown
 
-- [ ] 1.1 Write the tests: proxy tests in `internal/kernel` with a stand-in model API on `httptest` and a temp SQLite store, a fold test in `internal/view`, a viewer server test through `httptest`, and a command test in `cmd/loom`, covering the scenarios of S1.
-- [ ] 1.2 Add the body table and `CallStart`, `CallEnd` and `Body` to `internal/kernel/sqlite.go`; give `StartModelProxy` the `CallJournal` and `Open` the run and step; write the start entry before a JSON call goes out and the end entry after it, with thinking, text and tool calls apart; read the run and step from the bundle in `Dagger.Launch`; pass the store from `loom serve`.
-- [ ] 1.3 Create `internal/view` with `Fold` for steps, launches and calls, the `Server` with `GET /`, `GET /api/runs` and `GET /api/runs/{id}`, and a first page under `internal/view/page` in the style of the mocks; add `cmd/loom/view.go` and `view` to the usage text of `cmd/loom/main.go`. Check that `sh scripts/test.sh` passes.
+- [x] 1.1 Write the tests: proxy tests in `internal/kernel` with a stand-in model API on `httptest` and a temp SQLite store, a fold test in `internal/view`, a viewer server test through `httptest`, and a command test in `cmd/loom`, covering the scenarios of S1.
+- [x] 1.2 Add the body table and `CallStart`, `CallEnd` and `Body` to `internal/kernel/sqlite.go`; give `StartModelProxy` the `CallJournal` and `Open` the run and step; write the start entry before a JSON call goes out and the end entry after it, with thinking, text and tool calls apart; read the run and step from the bundle in `Dagger.Launch`; pass the store from `loom serve`.
+- [x] 1.3 Create `internal/view` with `Fold` for steps, launches and calls, the `Server` with `GET /`, `GET /api/runs` and `GET /api/runs/{id}`, and a first page under `internal/view/page` in the style of the mocks; add `cmd/loom/view.go` and `view` to the usage text of `cmd/loom/main.go`. Check that `sh scripts/test.sh` passes.
 
 ## 2. The guard
 
