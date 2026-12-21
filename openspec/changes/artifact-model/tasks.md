@@ -2,9 +2,9 @@
 
 ## 1. A person adds a file and reads its facts
 
-- [ ] 1.1 Write the tests: command tests in `cmd/loom` with a real store and real files in a temporary `LOOM_HOME`, and store tests in `internal/kernel` on a real SQLite file, covering the scenarios of S1.
-- [ ] 1.2 Add the table `facts` to the schema in `internal/kernel/sqlite.go`, the field `Facts` to `Revision`, `AllFacts`, the facts in `Revisions`, and the facts argument of `AddPersonRevision`. Check that the store tests of 1.1 pass.
-- [ ] 1.3 Add `kernel.Address` for a plain name, `kernel.CheckFacts`, and the commands `loom artifact add` and `loom artifact facts` in `cmd/loom/artifact.go`, with their lines in the usage text of `cmd/loom/artifact.go` and `cmd/loom/main.go`. Check that `sh scripts/test.sh` passes.
+- [x] 1.1 Write the tests: command tests in `cmd/loom` with a real store and real files in a temporary `LOOM_HOME`, and store tests in `internal/kernel` on a real SQLite file, covering the scenarios of S1.
+- [x] 1.2 Add the table `facts` to the schema in `internal/kernel/sqlite.go`, the field `Facts` to `Revision`, `AllFacts`, the facts in `Revisions`, and the facts argument of `AddPersonRevision`. Check that the store tests of 1.1 pass.
+- [x] 1.3 Add `kernel.Address` for a plain name, `kernel.CheckFacts`, and the commands `loom artifact add` and `loom artifact facts` in `cmd/loom/artifact.go`, with their lines in the usage text of `cmd/loom/artifact.go` and `cmd/loom/main.go`. Check that `sh scripts/test.sh` passes.
 
 ## 2. An old store keeps every revision
 

@@ -6,8 +6,10 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -17,17 +19,23 @@ import (
 )
 
 const artifactUsage = `usage:
+  loom artifact add <name> <file> -m "<why>" [--fact <name>=<value>]...
+  loom artifact facts <name>
   loom artifact edit <name> -m "<why>"
   loom artifact show <name>[@<revision>]
   loom artifact list [<name>]`
 
-// artifact runs the commands on the revisions of an artifact. edit takes a
-// project artifact only. show and list <name> take a project artifact or a
+// artifact runs the commands on the revisions of an artifact. add and edit
+// take a project artifact only. facts prints the facts of the newest
+// revision of a project artifact. show and list <name> take a project artifact or a
 // run's own artifact, <run>/<name>. list with no name prints the project
 // artifacts.
 func artifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) error {
 	if len(args) >= 1 && args[0] == "edit" {
 		return editArtifact(store, artifacts, args[1:], out)
+	}
+	if len(args) >= 1 && args[0] == "add" {
+		return addArtifact(store, artifacts, args[1:], out)
 	}
 	if len(args) == 1 && args[0] == "list" {
 		return listProjectArtifacts(store, out)
@@ -38,11 +46,32 @@ func artifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, o
 	switch args[0] {
 	case "show":
 		return showRevision(store, artifacts, args[1], out)
+	case "facts":
+		return showFacts(store, args[1], out)
 	case "list":
 		return listRevisions(store, args[1], out)
 	default:
 		return fmt.Errorf("unknown artifact command %q\n%s", args[0], artifactUsage)
 	}
+}
+
+// showFacts runs loom artifact facts. It prints the address, the revision
+// and then each fact of the newest revision, sorted by name, so the facts of
+// the kernel, which start with loom., come first.
+func showFacts(store *kernel.SQLite, name string, out io.Writer) error {
+	revs, err := revisionsOf(store, name)
+	if err != nil {
+		return err
+	}
+	rev := revs[len(revs)-1]
+	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
+	fmt.Fprintf(w, "address\t%s\n", kernel.Address(name))
+	fmt.Fprintf(w, "revision\t%d\n", rev.Number)
+	all := rev.AllFacts()
+	for _, fact := range slices.Sorted(maps.Keys(all)) {
+		fmt.Fprintf(w, "%s\t%s\n", fact, all[fact])
+	}
+	return w.Flush()
 }
 
 // showRevision prints the content of one revision and nothing else: the
@@ -253,4 +282,62 @@ func listProjectArtifacts(store *kernel.SQLite, out io.Writer) error {
 		fmt.Fprintf(w, "%s\t%d\t%s\n", v.Artifact, v.Number, v.Time)
 	}
 	return w.Flush()
+}
+
+// addMediaType is the media type of every file that add stores. S1 reads
+// no ending of the file name: the bytes are stored as they are.
+const addMediaType = "application/octet-stream"
+
+// factFlags collects each --fact <name>=<value>.
+type factFlags map[string]string
+
+func (f factFlags) String() string { return "" }
+
+func (f factFlags) Set(text string) error {
+	name, value, ok := strings.Cut(text, "=")
+	if !ok {
+		return fmt.Errorf("the fact %q has no =", text)
+	}
+	f[name] = value
+	return nil
+}
+
+// addArtifact runs loom artifact add <name> <file> -m <why>. It adds the
+// bytes of the file as the next revision of the project artifact, made by a
+// person, with the facts of --fact. It prints the address and the number of
+// the revision.
+func addArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("artifact add", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	why := fs.String("m", "", "")
+	facts := factFlags{}
+	fs.Var(facts, "fact", "")
+	pos, err := parseInterspersed(fs, args)
+	if err != nil {
+		return fmt.Errorf("artifact add: %w\n%s", err, artifactUsage)
+	}
+	if len(pos) != 2 {
+		return fmt.Errorf("artifact add: wrong number of arguments\n%s", artifactUsage)
+	}
+	name, path := pos[0], pos[1]
+	if err := kernel.CheckProjectArtifactName(name); err != nil {
+		return err
+	}
+	if err := kernel.CheckFacts(facts); err != nil {
+		return fmt.Errorf("artifact add %s: %w", name, err)
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("artifact add %s: %w", name, err)
+	}
+	digest, err := artifacts.Put(content)
+	if err != nil {
+		return fmt.Errorf("artifact add %s: %w", name, err)
+	}
+	rev, err := store.AddPersonRevision(name, digest, addMediaType, *why, facts)
+	if err != nil {
+		return fmt.Errorf("artifact add %s: %w", name, err)
+	}
+	fmt.Fprintf(out, "%s@%d\n", kernel.Address(rev.Artifact), rev.Number)
+	return nil
 }

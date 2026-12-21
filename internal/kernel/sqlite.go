@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -71,6 +72,13 @@ CREATE TABLE IF NOT EXISTS revisions (
 	time       TEXT NOT NULL,
 	UNIQUE (artifact, number)
 );
+CREATE TABLE IF NOT EXISTS facts (
+	artifact TEXT NOT NULL,
+	number   INTEGER NOT NULL,
+	name     TEXT NOT NULL,
+	value    TEXT NOT NULL,
+	PRIMARY KEY (artifact, number, name)
+);
 CREATE TABLE IF NOT EXISTS bodies (
 	digest TEXT PRIMARY KEY,
 	size   INTEGER NOT NULL,
@@ -103,7 +111,8 @@ var _ Store = (*SQLite)(nil)
 // the table of revisions gets it, empty: an artifact of a run that ended
 // before then has no revision. A store that was made before the table of
 // bodies gets it, empty: a run that ended before then has no model call
-// entries.
+// entries. A store that was made before the table of facts gets it, empty:
+// a revision that was written before then has only the facts of the kernel.
 func OpenSQLite(path string) (*SQLite, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -586,13 +595,49 @@ func revisions(q interface {
 		}
 		revs = append(revs, v)
 	}
-	return revs, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	for i := range revs {
+		facts, err := factsOf(q, revs[i].Artifact, revs[i].Number)
+		if err != nil {
+			return nil, err
+		}
+		revs[i].Facts = facts
+	}
+	return revs, nil
+}
+
+// factsOf reads the facts that a step or a person set on one revision. A
+// revision with none gets nil.
+func factsOf(q interface {
+	Query(query string, args ...any) (*sql.Rows, error)
+}, artifact string, number int) (map[string]string, error) {
+	rows, err := q.Query(`SELECT name, value FROM facts WHERE artifact = ? AND number = ?`, artifact, number)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var facts map[string]string
+	for rows.Next() {
+		var name, value string
+		if err := rows.Scan(&name, &value); err != nil {
+			return nil, err
+		}
+		if facts == nil {
+			facts = map[string]string{}
+		}
+		facts[name] = value
+	}
+	return facts, rows.Err()
 }
 
 // AddPersonRevision adds the next revision of a project artifact, made by a
 // person, with the digest of content already stored. It returns the
-// revision. A name with no revision gets revision 1. The facts are not
-// written yet: that is the work of slice S1 of artifact-model.
+// revision. A name with no revision gets revision 1. The facts are the ones
+// that the person set, and they are written with the revision in one
+// transaction.
 func (s *SQLite) AddPersonRevision(artifact, digest, mediaType, why string, facts map[string]string) (Revision, error) {
 	v := Revision{Artifact: artifact, Digest: digest, MediaType: mediaType, Maker: MakerPerson, Why: why}
 	err := s.tx(func(tx *sql.Tx, now string) error {
@@ -604,10 +649,22 @@ func (s *SQLite) AddPersonRevision(artifact, digest, mediaType, why string, fact
 		_, err := tx.Exec(`INSERT INTO revisions (artifact, number, digest, media_type, maker, run, step, why, time)
 			VALUES (?, ?, ?, ?, ?, '', '', ?, ?)`,
 			artifact, v.Number, digest, mediaType, MakerPerson, why, now)
-		return err
+		if err != nil {
+			return err
+		}
+		for name, value := range facts {
+			if _, err := tx.Exec(`INSERT INTO facts (artifact, number, name, value) VALUES (?, ?, ?, ?)`,
+				artifact, v.Number, name, value); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return Revision{}, err
+	}
+	if len(facts) > 0 {
+		v.Facts = maps.Clone(facts)
 	}
 	return v, nil
 }

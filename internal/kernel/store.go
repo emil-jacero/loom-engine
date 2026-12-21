@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"maps"
 )
 
 // Journal event names (ADR 0006).
@@ -111,7 +112,20 @@ type Revision struct {
 // AllFacts returns the facts of the kernel, read from the fields of the
 // revision, together with Facts.
 func (v Revision) AllFacts() map[string]string {
-	panic("not implemented")
+	all := maps.Clone(v.Facts)
+	if all == nil {
+		all = map[string]string{}
+	}
+	all[FactPrefix+"digest"] = v.Digest
+	all[FactPrefix+"maker"] = v.Maker
+	all[FactPrefix+"media_type"] = v.MediaType
+	all[FactPrefix+"time"] = v.Time
+	all[FactPrefix+"why"] = v.Why
+	if v.Maker == MakerRun {
+		all[FactPrefix+"run"] = v.Run
+		all[FactPrefix+"step"] = v.Step
+	}
+	return all
 }
 
 // MakerName names the maker of the revision in one word: person, or
