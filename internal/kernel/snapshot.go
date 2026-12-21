@@ -43,14 +43,14 @@ type FrozenFile struct {
 // JournalEnd is the number of its last journal record then: the journal of
 // a run only grows, so the records up to that number are frozen with no
 // copy. Memory holds what each memory that the run bound holds, by memory
-// name; the frozen file keeps it under the key slots.
+// name; the frozen file keeps it under the key memory.
 type FrozenRun struct {
 	ID           string                 `json:"id"`
 	Status       Status                 `json:"status"`
 	ModuleDigest string                 `json:"module_digest"`
 	Input        json.RawMessage        `json:"input"`
 	Created      string                 `json:"created"`
-	Memory       map[string]BoundMemory `json:"slots"`
+	Memory       map[string]BoundMemory `json:"memory"`
 	JournalEnd   int64                  `json:"journal_end"`
 }
 
@@ -169,7 +169,9 @@ func (s *SQLite) frozenFile(workflow string, bound map[string]BoundMemory) (Froz
 }
 
 // frozenRuns returns the runs of one workflow in the order of their
-// creation. The bound memory of a run comes from its run start record.
+// creation. The bound memory of a run comes from its run start record, as
+// boundMemoryOfStart reads it, so a run made before the rename of slot to
+// memory is listed with its bound memory under the key memory too.
 func frozenRuns(tx *sql.Tx, workflow string) ([]FrozenRun, error) {
 	rows, err := tx.Query(`SELECT r.id, r.status, r.module_digest, r.input, r.created,
 			COALESCE((SELECT MAX(j.seq) FROM journal j WHERE j.run_id = r.id), 0),
@@ -187,13 +189,10 @@ func frozenRuns(tx *sql.Tx, workflow string) ([]FrozenRun, error) {
 			return nil, err
 		}
 		r.Input = json.RawMessage(input)
-		var body struct {
-			Memory map[string]BoundMemory `json:"memory"`
-		}
-		if err := json.Unmarshal([]byte(start), &body); err != nil {
+		if r.Memory, err = boundMemoryOfStart([]byte(start)); err != nil {
 			return nil, fmt.Errorf("run %s: run start record: %w", r.ID, err)
 		}
-		if r.Memory = body.Memory; r.Memory == nil {
+		if r.Memory == nil {
 			r.Memory = map[string]BoundMemory{}
 		}
 		runs = append(runs, r)

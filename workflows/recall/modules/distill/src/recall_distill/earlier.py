@@ -69,14 +69,16 @@ def count(frozen: dict, earlier: dict, artifact: str, read_file: Callable[[str],
 
     A run is reviewed when the frozen file holds a comment, a correction, an
     accept or a rating of it. A run had a lesson when one of the memories
-    that it bound, listed under the key slots of the frozen file, names the
+    that it bound, listed under the key memory of the frozen file, names the
     project artifact that the distiller run bound, and the revision that it
     bound holds the id of the lesson. Code reads that revision from the file
     artifacts/<digest> of the folder through read_file. A memory that holds
     no revision has an empty digest, and gives the run no lesson. A
-    revision that cannot be read holds no lesson. A record is linked to a
-    lesson by an entry of links or by the records of the lesson, and two
-    linked records in one run count once.
+    revision that cannot be read holds no lesson. A frozen file made before
+    the rename of slot to memory lists the memories under the key slots, and
+    a run with no key memory is read through slots (_bound_memory). A record
+    is linked to a lesson by an entry of links or by the records of the
+    lesson, and two linked records in one run count once.
     """
     feedback = frozen.get("feedback") or []
     reviewed = {record.get("run") for record in feedback if record.get("kind") in REVIEW_KINDS}
@@ -95,7 +97,7 @@ def count(frozen: dict, earlier: dict, artifact: str, read_file: Callable[[str],
         if run.get("id") not in reviewed:
             continue
         ids: set[str] = set()
-        for memory in (run.get("slots") or {}).values():
+        for memory in _bound_memory(run).values():
             digest = memory.get("digest") if isinstance(memory, dict) and memory.get("artifact") == artifact else None
             if isinstance(digest, str) and digest:
                 ids |= held(digest)
@@ -108,6 +110,17 @@ def count(frozen: dict, earlier: dict, artifact: str, read_file: Callable[[str],
         with_link = {run_of.get(record) for record in linked.get(lesson["id"], set())}
         result[lesson["id"]] = Count(linked=len(runs & with_link), reviewed=len(runs))
     return result
+
+
+def _bound_memory(run: dict) -> dict:
+    """Return the memories that a run of a frozen file bound, by memory name.
+
+    A run that holds the key memory, even an empty one, gives the memories of
+    that key. A run with no key memory gives those of its key slots, the key
+    of a frozen file made before the rename of slot to memory. The two keys
+    are never merged, and a run with neither key gives none.
+    """
+    return (run["memory"] if "memory" in run else run.get("slots")) or {}
 
 
 def _read(content: str) -> dict:

@@ -18,8 +18,8 @@
 
 ## 4. Snapshots and old records
 
-- [ ] 4.1 Write the tests: a store test with a run start record that holds `slots`, a snapshot test with an old run and a new run, and a recall step test with a frozen file run under `slots`, covering the scenarios of S4.
-- [ ] 4.2 Make `ReadBoundMemory` read `slots` when a record has no `memory`, write the frozen file with `memory`, and make the recall step read `slots` when a frozen file run has no `memory`. Check that `sh scripts/test.sh` passes.
+- [x] 4.1 Write the tests: a store test with a run start record that holds `slots`, a snapshot test with an old run and a new run, and a recall step test with a frozen file run under `slots`, covering the scenarios of S4.
+- [x] 4.2 Make `ReadBoundMemory` read `slots` when a record has no `memory`, write the frozen file with `memory`, and make the recall step read `slots` when a frozen file run has no `memory`. Check that `sh scripts/test.sh` passes.
 
 ## 5. Docs and glossary
 

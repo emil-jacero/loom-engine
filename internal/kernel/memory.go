@@ -127,20 +127,45 @@ func CheckMemoryWrites(arts []Artifact, t Topology, bound map[string]BoundMemory
 }
 
 // ReadBoundMemory returns what each bound memory of a run holds, by memory
-// name, from the key memory of the run start record in its journal. A run
-// with no bound memory returns none.
+// name, from the run start record in its journal (boundMemoryOfStart). A
+// run with no bound memory returns none.
 func ReadBoundMemory(entries []Entry) (map[string]BoundMemory, error) {
 	for _, e := range entries {
 		if e.Event != EventRunStart {
 			continue
 		}
-		var body struct {
-			Memory map[string]BoundMemory `json:"memory"`
-		}
-		if err := json.Unmarshal(e.Body, &body); err != nil {
+		bound, err := boundMemoryOfStart(e.Body)
+		if err != nil {
 			return nil, fmt.Errorf("journal %d: %w", e.Seq, err)
 		}
-		return body.Memory, nil
+		return bound, nil
 	}
 	return nil, nil
+}
+
+// boundMemoryOfStart reads the bound memory from the body of a run start
+// record. A kernel before the rename of slot to memory wrote it under the
+// key slots, and the journal keeps that record for good. So a body that
+// holds the key memory, even an empty one, gives the memory of that key,
+// and a body with no key memory gives the memory of its key slots. The two
+// keys are never merged. A body with neither key gives none. CreateRun
+// writes the key memory only.
+func boundMemoryOfStart(body []byte) (map[string]BoundMemory, error) {
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(body, &keys); err != nil {
+		return nil, err
+	}
+	key := "memory"
+	raw, ok := keys[key]
+	if !ok {
+		key = "slots"
+		if raw, ok = keys[key]; !ok {
+			return nil, nil
+		}
+	}
+	var bound map[string]BoundMemory
+	if err := json.Unmarshal(raw, &bound); err != nil {
+		return nil, fmt.Errorf("%s: %w", key, err)
+	}
+	return bound, nil
 }
