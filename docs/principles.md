@@ -11,8 +11,8 @@ Status: approved by the owner, 2026-11-21. MVP step 2 in `docs/mvp.md`. Every la
 3. **Every end is final.** A run that is `delivered` or `abandoned` never runs again. To try again, a person starts a new run. The run's row holds where the run is, and the journal holds what happened.
    *Violation:* a `resume` or `retry` command, or code that works out a run's state by replaying the journal.
 
-4. **Record, then act.** Only the kernel writes the journal. It writes a start record before it launches a step, and it writes the end record and the run's new state in one transaction.
-   *Violation:* a change of state with no journal record in the same transaction, a second writer, or a launch with no start record.
+4. **Record, then act.** Only the kernel writes the journal. Its loop writes the records of the steps. Its model proxy, which is part of the kernel and runs in `loom serve`, writes the records of each model call (ADR 0021). The loop writes a start record before it launches a step, and it writes the end record and the run's new state in one transaction. The proxy writes the start record of a model call before the call goes out.
+   *Violation:* a change of state with no journal record in the same transaction, a writer outside the kernel, or a launch or a model call with no start record.
 
 5. **The journal holds what the model saw.** Each model call is recorded whole: the system prompt, the tool definitions, every message and tool result, and the token usage. Nothing is redacted or shortened. Keys are never part of a call's content, so they never reach the journal.
    *Violation:* a model call that cannot be rebuilt from the journal alone.

@@ -51,9 +51,9 @@ The page listens on a random port on every network interface, not only on the lo
 `loom view` serves a page of its own on `http://127.0.0.1:7420/` and prints that URL (ADR 0020). It reads `loom.db` in `LOOM_HOME` directly, so it can run beside `loom serve`. It reads the workflow folders under `LOOM_WORKFLOWS` (default `workflows`). The page and its files are part of the `loom` binary.
 
 - It lists the runs, the newest first. For one run it shows the steps, the lanes, the feed of entries and a detail panel. A model call shows its thinking, its text and its tool calls, and its raw request and reply on demand.
-- A run that is still going is followed live. The page plays a run back entry by entry: it asks `api/runs/<run>?at=<seq>` for the run as it stood after each entry. Showing a run and playing it back change nothing in the store.
+- A run that is still going is followed live. The page replays a run entry by entry: it asks `api/runs/<run>?at=<seq>` for the run as it stood after each entry. Showing a run and replaying it change nothing in the store.
 - It lists each workflow folder under `LOOM_WORKFLOWS` and draws each one. A folder whose `workflow.json` does not load is listed with its error, and has no drawing.
-- Its Start screen queues a run as `loom start` does, and refuses a start with the same message. It never runs it: `loom serve` does.
+- Its Start screen queues a run as `loom start` does, and refuses a start with the same message. It takes a workflow only by its name in the list, never by a path. It never runs the run: `loom serve` does.
 - `loom view` runs until it is stopped. Ctrl-C ends it with the exit code 0. It ends with 1 and an error when it cannot listen on the address or open the store.
 
 `--addr <host:port>` sets another address (ADR 0023).
@@ -66,8 +66,8 @@ The page reads the HTTP API of the viewer:
 | Request | What it answers |
 |---|---|
 | `GET /api/runs` | The run list: the id, the workflow, the status, the step and the times of each run. |
-| `POST /api/runs` | Queues a run. The body is a JSON object with `workflow`, `question`, `prompt` and a list `memory`, as the arguments of `loom start`. It answers 201 with the id of the run, or 400 with the message of `loom start`. |
-| `GET /api/runs/<run>` | The run as a document of its steps, launches, model calls and entries. `?at=<seq>` gives it as it stood after that entry. |
+| `POST /api/runs` | Queues a run. The body is a JSON object with `workflow`, `question`, `prompt` and a list `memory`, as the arguments of `loom start`. `workflow` is the name of a workflow of the list, a folder right under `LOOM_WORKFLOWS`. It answers 201 with the id of the run, or 400 with the message of `loom start`. A path as `workflow` gets 400, also a path to a folder that holds a `workflow.json`. |
+| `GET /api/runs/<run>` | The run as a document of its steps, launches, model calls and entries. Its status and its current step are those of the run's row. `?at=<seq>` gives it as it stood after that entry, with the status and the step that the entries up to it give. |
 | `GET /api/runs/<run>/stream` | The same document as server-sent events, each time the run changes, until the run is delivered or abandoned. |
 | `GET /api/bodies/<digest>` | The raw request or reply body of a model call, as it was stored. |
 | `GET /api/workflows` | The workflow folders, each with its error when it does not load. |
@@ -266,9 +266,11 @@ A run ends as `invalid` before any model call when it bound no memory, when the 
 `loom serve` runs a proxy between the Dagger engine and the Anthropic API (ADR 0007). It takes Dagger's own tools out of every model call, except the ones that a step names in `builtin_tools` in the manifest. It records each model call in the journal: one entry before the call goes out, and one when its reply has ended or the call has failed (ADR 0021). The raw request and reply are kept in `loom.db`, compressed, and no header is kept (ADR 0022).
 
 - The start entry, `loom.model_call.start`, names the call, the model, whether the reply streams, and the request by its digest and size. The stored request is the one that reached the model, without the tools that the step does not allow.
-- The end entry, `loom.model_call.end`, holds the status of the call, the HTTP status, the request id, the stop reason, the duration, the usage, and the reply by its digest and size. It holds the thinking of the reply apart from its text and its tool calls. A streamed reply and a JSON reply give the same entry.
+- The end entry, `loom.model_call.end`, holds the model, the status of the call, the HTTP status, the request id, the stop reason, the duration, the usage, and the reply by its digest and size. It holds the thinking of the reply apart from its text and its tool calls. A streamed reply and a JSON reply give the same entry.
 - The status is `ok` for a reply that ended normally, `error` for an error reply or a model API that could not be reached, `refused` for a reply that called a tool the step does not allow, and `cut` for a stream that ended early.
+- The proxy reads at most 256 MiB of a request body or a reply body. A longer request is not sent. Only the first 256 MiB of a JSON reply are passed on and kept. A streamed reply is passed on whole and kept up to the same size. An event of a stream that is longer than 256 MiB breaks the reply off, and the call ends with the status `error`.
 - A call whose start entry cannot be written is not sent, and the step gets an API error. A launch in which an end entry cannot be written fails, and the kernel retries it as any failed launch.
+- A launch ends only once each of its model calls has ended, however the launch ended. So the end entry of each call comes before the end record or the retry of its launch. The wait ends early when the kernel stops or the launch runs past its time limit. A call cut off when the kernel stops keeps only its start entry.
 - The end record of a step still holds its conversations inline.
 
 - The model key is `ANTHROPIC_API_KEY` in the environment of `loom serve`. A `.env` file is not read.
