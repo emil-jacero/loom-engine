@@ -1,0 +1,326 @@
+passes:
+- number: 1
+  kind: full
+  base: main
+  rules: openspec/verify.md
+  from: 51b61726c7c42971bed63e9c163a4eeeebf38e2e
+  to: 2a127b154dc7ff4e152afc92aae3d1685c7831e1
+  at: '2026-12-21T22:13:10Z'
+  ran:
+  - verify_rules
+  - decisions
+  - openspec
+  - code_review
+  - smell
+  - docs
+  - unasked
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - fails_when_line
+  - libraries
+  - past_commits
+  - scenario_line
+  notes:
+  - 'check 3: each of the five stories is covered by a requirement; rule 1: test_files
+    patterns all hold a slash and none starts with **, i2c.yaml unchanged; rule 2:
+    proposal has a User stories list; rule 3 belongs to the mechanical sub-agent'
+  - All owner answers held; one agent choice (slot on the in lines of list --run)
+    departs
+  - 18/18 tasks, all 13 requirements implemented with tests; 1 warning (design goal),
+    1 suggestion (usage text)
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
+  - 10 leads (7 code, 3 test); no CWE Top 25 weakness found in the change
+  - Every item of New and Changed is present and matches the code; no other doc names
+    a changed thing falsely.
+  - Read the full diff of the change; two unasked behaviours and one lead recorded.
+  - 'Ran the block with B=main, R=openspec/changes/artifact-model/build-report.md:
+    no OFFENCE, UNCOMMITTED, ANSWERED or IGNORED RECORD line, no SETUP FAILED line.'
+  - findings.py docs --change artifact-model --base main exited 0 with no line; no
+    retired name found.
+  - findings.py docs --change artifact-model --base main exited 0 with no line; no
+    link to a removed doc found.
+  - No dependency file (go.mod, go.sum, package files, pyproject, requirements, dagger
+    files) changed in the diff; no library to check.
+  - build-report.md holds no Answer line of kind past at HEAD; nothing to record.
+findings:
+- id: F1
+  pass: 1
+  check: decisions
+  kind: finding
+  cites: 'decisions.md, What does the list of the artifacts of a run hold? (agent):
+    one line for each revision, with the address, the number, whether the run took
+    it in or gave it out, the step or the slot, and the media type'
+  why: A line of what a run took in prints a hyphen in the step column where the agent's
+    choice prints the slot (memory) it came through, and no entry under Changed in
+    the build replaces that choice (design.md and the spec also say a hyphen, so either
+    the code or the decisions log must move).
+  where: cmd/loom/artifact.go:373
+  introduced_by: ef1e662
+  type: null
+  route: fix
+  outcome: fixed
+  debt: null
+- id: F2
+  pass: 1
+  check: openspec
+  kind: finding
+  cites: 'design.md Goals: No output that a person or a script reads today changes.'
+  why: 'loom artifact show <name>@0 now fails with ''artifact <name>: no revision
+    0'' where it printed ''... (the newest is N)'' before, and for a missing artifact
+    it no longer says the artifact has no revision, so a message that a person reads
+    today changes.'
+  where: internal/kernel/facts.go:93
+  introduced_by: 7323a5a
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F3
+  pass: 1
+  check: openspec
+  kind: lead
+  cites: null
+  why: The usage text of loom help leaves out --media-type on loom artifact add and
+    the @<revision> and address forms of loom artifact facts, while the usage of loom
+    artifact and docs/reference.md hold them.
+  where: cmd/loom/main.go:65
+  introduced_by: 4bcfc47
+  type: docs
+  route: null
+  outcome: null
+  debt: D18
+- id: F4
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: RunRevisions repeats the body of revisions() line
+    for line (the same SELECT columns, the same rows.Scan into a Revision, the same
+    rows.Err/rows.Close, the same "for i := range revs { facts, err := factsOf(...)
+    }" loop), differing only in the WHERE/ORDER BY clause.'
+  where: internal/kernel/sqlite.go:682
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D19
+- id: F5
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: the fact insert "INSERT INTO facts (artifact, number,
+    name, value) VALUES (?, ?, ?, ?)" is written twice, in addRevisions over slices.Sorted(maps.Keys(a.Facts))
+    and in AddPersonRevision as "for name, value := range facts", so the two copies
+    already differ in order; one helper such as insertFacts(tx, artifact, number,
+    facts) would keep them the same.'
+  where: internal/kernel/sqlite.go:661
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D20
+- id: F6
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Temporary Field: Revision.Facts holds the facts only on the paths
+    that call factsOf (Revisions, RunRevisions, AddPersonRevision); ProjectArtifacts
+    and NewestThatCounts return the same Revision type with Facts left nil whatever
+    the store holds, so a caller cannot tell "no fact" from "not read".'
+  where: internal/kernel/store.go:363
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D21
+- id: F7
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: readFacts decodes the envelope a third time into
+    the same anonymous "struct { Artifacts []map[string]json.RawMessage }" and walks
+    the keys with strings.EqualFold, as oldSlotField already does; the two raw passes
+    could share one decode.'
+  where: internal/kernel/envelope.go:187
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D22
+- id: F8
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Mysterious Name: checkEditName now also guards add ("checkEditName(store,
+    \"add\", name)"), so the name says edit while the function checks the name of
+    any project artifact write; a name such as checkProjectName would say what it
+    does.'
+  where: cmd/loom/artifact.go:251
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D23
+- id: F9
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.commit.body: "Wrap lines at 72 characters."'
+  why: 'Past commit 2327139 "docs(artifacts): describe facts, the address and the
+    artifact commands" has a body that is one unwrapped line of 209 characters.'
+  where: i2c.yaml:1
+  introduced_by: '2327139'
+  type: docs
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F10
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Long Function: listRunArtifacts hand-parses --run in its own index
+    loop, reads the run and its journal, builds the in lines and the out lines in
+    a local line struct with a section comment, and prints the table, about 75 lines
+    in one function; extracting the argument parse and the in lines would make each
+    part readable at a glance.'
+  where: cmd/loom/artifact.go:316
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D24
+- id: F11
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: ParseArtifactRef tests the revision suffix with
+    "strings.Trim(rest[i+1:], \"0123456789\") == \"\" && i+1 < len(rest)", the same
+    rule that isDigits in cmd/loom/artifact.go:156 still implements for bindMemory
+    (cmd/loom/main.go:331), so the rule of "an @ followed by digits only" now lives
+    in two places.'
+  where: internal/kernel/facts.go:90
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D25
+- id: F12
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Mystery Guest and Test Code Duplication: oldStoreEnv reads the schema
+    from another package by the relative path filepath.Join("..", "..", "internal",
+    "kernel", "testdata", "schema-before-facts.sql"), and its oldStoreRows struct,
+    rows and INSERT loop copy oldRevisions and buildOldStore of internal/kernel/old_store_facts_test.go:38.'
+  where: cmd/loom/old_store_test.go:41
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D26
+- id: F13
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: runWrite builds the report.md artifact JSON
+    with the same "if facts != \"\" { report += `, \"facts\": ` + facts }" shape as
+    reportWith and sourcesWith in internal/kernel/step_facts_test.go:25 and :34, which
+    are themselves two copies of one builder that differ only in name and content.'
+  where: cmd/loom/step_facts_test.go:24
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D27
+- id: F14
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Lazy Test / Duplicate Assert: TestArtifactShowOfAnAddressOfTheDoneWhenLine
+    repeats the check of TestArtifactShowTakesAnAddressWithARevision (show loom:notes@1
+    prints addedNotes) and a weaker copy of TestArtifactShowRefusesAnAddressWithNoName
+    (loomFails on loom: with no message check).'
+  where: cmd/loom/artifact_address_test.go:146
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D28
+- id: F15
+  pass: 1
+  check: unasked
+  kind: finding
+  cites: Searched requirement "The artifact commands take an address" and its scenario
+    "List takes an address" (an address with no @), requirement "A person shows and
+    lists artifacts with their facts" ("loom artifact show and loom artifact list
+    SHALL print what they printed before facts existed"), tasks 4.1/4.2 and S4 Done
+    when; none asks list to accept @<revision>.
+  why: loom artifact list now strips and silently ignores a revision after @ (list
+    notes@1 and list loom:notes@1 print every revision of notes and exit 0), where
+    before list notes@1 failed with "no revision"; no requirement, scenario, task
+    or Done when line asks list to take or ignore @<revision>.
+  where: cmd/loom/artifact.go:125
+  introduced_by: 7323a5a
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F16
+  pass: 1
+  check: unasked
+  kind: finding
+  cites: Searched requirement "An add sets a media type" and its scenarios "The media
+    type comes from the ending", "An unknown ending gives the general media type",
+    "Each known ending has its media type" (a list of lowercase endings), task 3.2
+    and S3 Done when; none says an ending in other case maps to a media type.
+  why: The media type of an add is taken from the file ending case-insensitively (notes.MD
+    gives text/markdown), a behaviour that no requirement, scenario, task or Done
+    when line asks for.
+  where: cmd/loom/artifact.go:417
+  introduced_by: f7bf6b3
+  type: code
+  route: owner
+  outcome: answered
+  debt: null
+- id: F17
+  pass: 1
+  check: unasked
+  kind: lead
+  cites: null
+  why: readFacts matches the key facts in any case and breaks on the first match while
+    ranging over a Go map, so an artifact that holds both "facts" and "Facts" gets
+    one of them at random per launch; the case-insensitive key is itself not asked
+    for by the spec, which names the field facts.
+  where: internal/kernel/envelope.go:91
+  introduced_by: 5c13f68
+  type: code
+  route: null
+  outcome: null
+  debt: D29
+- id: F18
+  pass: 1
+  check: scenario_line
+  kind: finding
+  cites: 'Each test that the change adds carries a Scenario: line before its first
+    statement (scenario_line check)'
+  why: Test TestArtifactListRunPrintsWhatTheRunStartedOnAndThenWhatItWrote is added
+    with no Scenario line before its first statement; it has only Done when and Fails
+    when comments.
+  where: cmd/loom/run_artifacts_test.go:119
+  introduced_by: 4ea8cdd
+  type: test
+  route: test-first
+  outcome: fixed
+  debt: null

@@ -246,3 +246,56 @@ Check command: `sh scripts/check.sh`, exit 0 at each code commit, at the commit 
 | Whole suite and docs | 61 |
 
 The 198.2 seconds of S5 is one run of the suite while the red tests of the slice were in the tree and the other session of the owner ran its own tests on the same machine. The next run of the same list took 4.2 seconds.
+
+## Fix round
+
+Round 1, after pass 1 of verify. The pass was full, over `51b6172..2a127b1`, and left six findings open.
+
+### Findings
+
+| Finding | Check | Route | Outcome | What was done |
+| --- | --- | --- | --- | --- |
+| F1 | decisions | fix | fixed | The decision on the list of the artifacts of a run said "the step or the slot" for a line of what a run took in. The spec, the design, the docs and the code say a hyphen. A decision of the phase verify replaces it and says a hyphen, and `decisions.md` is printed again. No code changed. |
+| F2 | openspec | test-first | fixed | `loom artifact show <name>@0` says `no revision 0 (the newest is N)` again, and `no revision` for a name with no revision. `loom artifact facts <name>@0` says the same. |
+| F15 | unasked | test-first | fixed | `loom artifact list <name>@<number>` takes the whole text as the name again and fails with `no revision`. An address with a revision is refused: `list` takes no revision. |
+| F18 | scenario_line | test-first | fixed | The test of the Done when line of S6 has its `Scenario:` line. |
+| F9 | code_review | past-commit | answered | The owner keeps commit `2327139` as it is. The record line is under Answers. |
+| F16 | unasked | owner | answered | The owner keeps the reading of a file ending in any letter case. The delta spec now asks for it: one sentence in the requirement "An add sets a media type" and the scenario "An ending in capital letters has the same media type", with a guard test. |
+
+### Commits
+
+- `61a9da8` test(cli): cover the old show and list messages and capital endings. Tests-For: verify. It carries the spec edit of F16.
+- `c840c6f` fix(cli): keep the old messages of show and list for a revision. It carries `decisions.md`.
+
+### Checks
+
+- Red check, each test alone: four tests of F2 and F15 were red against the code before the fix, each for the reason of its finding.
+- Guard tests: `TestArtifactShowOfARevisionPastTheNewestNamesTheNewestAsBefore` and `TestArtifactAddReadsTheEndingWithNoRegardToCase` passed before the fix. Each failed under its break, and the broken file was put back and compared with its copy. The test of F18 got a comment line only.
+- Test lock against `61a9da8`: held.
+- Break check of the code writer: each of the four tests of F2 and F15 failed on its assertion under its break.
+- Whole suite after the fix: exit 0.
+
+### Questions put to the owner
+
+- Does commit 2327139 stay as it is, with its unwrapped body line? Answer: Keep it as it is.
+- Does the add command read the ending of a file name in any letter case? Answer: Keep it, and write it into the spec.
+
+### Assumptions and departures
+
+- The code writer added the type `kernel.RevisionZeroError`. `kernel.ParseArtifactRef` returns it for the text `@0`, so that a command can tell `@0` from a text with no revision and name the newest revision. The interface sheet of the design says nothing about `@0`.
+- The error of `loom artifact list loom:notes@1` is new wording of the code writer: `artifact list loom:notes@1: list takes no revision, it prints them all`. No scenario covers this input.
+- The session did the break check of the guard test for a revision past the newest itself.
+
+### Leads
+
+Twelve leads of pass 1, each with a debt entry: F3 (D18), F4 to F8 (D19 to D23), F10 to F14 (D24 to D28) and F17 (D29). None was fixed in this round.
+
+### Rules and check command
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+Check command: `sh scripts/check.sh`, exit 0 before the fix commit. Not run before the tests commit.
+
+### Answers
+
+- Answer: past | 2327139981bb61e4d9e262041a89a637fc794c06 | keep | the body is one unwrapped line of 209 characters | 2026-12-21T22:32Z
