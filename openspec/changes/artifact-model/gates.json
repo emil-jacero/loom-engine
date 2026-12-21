@@ -1,0 +1,11 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": ["assumption", "contract"],
+    "reason": "The change adds commands and options of loom artifact, an optional field of the envelope, a table of the store and the form of the address, which are public contracts. The plan also holds choices of the agent that no answer of the owner settled, listed in decisions.md.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-21T17:18:02Z"
+  }
+}
