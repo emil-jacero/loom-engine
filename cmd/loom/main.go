@@ -272,7 +272,8 @@ func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args
 		}
 	}
 	module, digest, topology, pinned := wf.Dir, wf.Digest, wf.Topology, wf.Modules
-	bound, err := bindMemory(store, topology, memory)
+	artifacts := kernel.Artifacts{Dir: filepath.Join(env("LOOM_HOME", ".loom"), "artifacts")}
+	bound, err := bindMemory(store, artifacts, topology, memory)
 	if err != nil {
 		return err
 	}
@@ -310,8 +311,10 @@ func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args
 // that counts. A memory with write takes a name with no revision that
 // counts, and then holds no revision. A memory named twice is refused.
 // An @ that is not followed by digits only is part of the name, which the
-// name rule then refuses.
-func bindMemory(store *kernel.SQLite, t kernel.Topology, values []string) (map[string]kernel.BoundMemory, error) {
+// name rule then refuses. A bound revision must be text in UTF-8, whatever
+// its media type or file name says, because a step can read only text for
+// now: a revision that is not text is refused, and no run is created.
+func bindMemory(store *kernel.SQLite, artifacts kernel.Artifacts, t kernel.Topology, values []string) (map[string]kernel.BoundMemory, error) {
 	if len(values) == 0 {
 		return nil, nil
 	}
@@ -335,6 +338,15 @@ func bindMemory(store *kernel.SQLite, t kernel.Topology, values []string) (map[s
 		m, err := store.BindMemory(t, memory, name, revision)
 		if err != nil {
 			return nil, err
+		}
+		if !m.Empty() {
+			content, err := os.ReadFile(artifacts.Path(m.Digest))
+			if err != nil {
+				return nil, fmt.Errorf("memory %s: the project artifact %s@%d: %w", memory, m.Artifact, m.Revision, err)
+			}
+			if !utf8.Valid(content) {
+				return nil, fmt.Errorf("start: memory %s: revision %d of the project artifact %s is not text in UTF-8, and a step can read only text for now; name a revision that is text with %s@<revision>", memory, m.Revision, m.Artifact, m.Artifact)
+			}
 		}
 		bound[memory] = m
 	}

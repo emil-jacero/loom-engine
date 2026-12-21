@@ -164,7 +164,8 @@ const editMediaType = "text/plain; charset=utf-8"
 // editArtifact runs loom artifact edit <name> -m <why>. It writes the newest
 // revision that counts of a project artifact to a temporary file, or an
 // empty file for a name with no revision that counts, starts the editor that EDITOR names with the file
-// as the last argument, and waits. Saved content that is not empty and that
+// as the last argument, and waits. A newest revision that is not text in
+// UTF-8 is refused before the editor starts. Saved content that is not empty and that
 // differs is the next revision, made by a person, with the why. The why, the
 // name and EDITOR are checked before the editor starts.
 func editArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) error {
@@ -198,6 +199,9 @@ func editArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []strin
 	if found {
 		if before, err = os.ReadFile(artifacts.Path(newest.Digest)); err != nil {
 			return fmt.Errorf("artifact %s@%d: %w", name, newest.Number, err)
+		}
+		if !utf8.Valid(before) {
+			return fmt.Errorf("artifact edit %s: revision %d is not text in UTF-8, so the editor is not started and no revision is added", name, newest.Number)
 		}
 	}
 	path, err := writeEditFile(name, before)

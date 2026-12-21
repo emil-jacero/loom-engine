@@ -33,8 +33,8 @@
 
 ## 7. A run reads only text
 
-- [ ] 7.1 Write the tests: command tests in `cmd/loom` for a start on a revision that is not text, for a start on an earlier text revision, and for `loom artifact edit` on a revision that is not text, covering the scenarios of S7.
-- [ ] 7.2 Refuse a project artifact whose chosen revision is not text in UTF-8 when a run starts, and refuse it in `loom artifact edit` before the editor starts. Check that `sh scripts/test.sh` passes.
+- [x] 7.1 Write the tests: command tests in `cmd/loom` for a start on a revision that is not text, for a start on an earlier text revision, and for `loom artifact edit` on a revision that is not text, covering the scenarios of S7.
+- [x] 7.2 Refuse a project artifact whose chosen revision is not text in UTF-8 when a run starts, and refuse it in `loom artifact edit` before the editor starts. Check that `sh scripts/test.sh` passes.
 
 ## 8. Docs and records
 
