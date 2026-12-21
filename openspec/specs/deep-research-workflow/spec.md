@@ -8,7 +8,7 @@ How the deep-research workflow is declared: a workflow folder whose manifest run
 
 ### Requirement: Deep research runs as a manifest folder split across three step modules
 
-The repository SHALL hold `workflows/deep-research/workflow.json` named `deep-research`, with the agent steps `scope`, `research` and `write` on their own step modules, the gate `plan`, the slot `recall` and the feedback block of `report.md`, as the topology of `modules/research` declared them. Each step module SHALL expose `run`, and only `research` SHALL depend on `modules/tools`. The prompts, checks and artifacts of each step SHALL stay as `modules/research` made them.
+The repository SHALL hold `workflows/deep-research/workflow.json` named `deep-research`, with the agent steps `scope`, `research` and `write` on their own step modules, the gate `plan`, the memory `recall` and the feedback block of `report.md`, as the topology of `modules/research` declared them. Each step module SHALL expose `run`, and only `research` SHALL depend on `modules/tools`. The prompts, checks and artifacts of each step SHALL stay as `modules/research` made them.
 
 #### Scenario: deep-research passes loom check and starts as a manifest workflow
 - **WHEN** a person runs `loom check deep-research` and `loom start deep-research "Why is the sky blue?"`

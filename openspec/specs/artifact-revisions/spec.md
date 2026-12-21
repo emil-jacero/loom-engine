@@ -36,7 +36,7 @@ A revision SHALL hold its number, the digest of its content, its maker, its time
 
 ### Requirement: Every artifact that a step returns is a revision
 
-Each artifact in the envelope of a step SHALL add the next revision of the run's own artifact of that name, unless the artifact names a slot. The kernel SHALL add the revisions in the transaction that writes the end record of the step. An artifact of the same name that a run returns again SHALL add the next revision, also when the content is the same. Inside its run, an artifact SHALL still be found by its short name, and the newest delivery wins.
+Each artifact in the envelope of a step SHALL add the next revision of the run's own artifact of that name, unless the artifact names a memory. The kernel SHALL add the revisions in the transaction that writes the end record of the step. An artifact of the same name that a run returns again SHALL add the next revision, also when the content is the same. Inside its run, an artifact SHALL still be found by its short name, and the newest delivery wins.
 
 #### Scenario: A plan that is written again is revision 2
 - **WHEN** the step `scope` returns `plan.md`, the gate sends the run back, and the step returns `plan.md` again

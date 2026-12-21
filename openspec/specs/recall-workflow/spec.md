@@ -8,11 +8,11 @@ How a person starts a run of the recall workflow, what its step `distill` takes 
 
 ### Requirement: A person starts a run of the recall workflow
 
-The workflow folder `workflows/recall/` SHALL hold `workflow.json` (`loom.workflow/v1`) named `recall`, declaring a snapshot, the slot `recall` with `write`, `"entry": "distill"`, and `agent` step `distill` pointing to `./modules/distill` with snapshot argument `folder`. The question names the workflow to learn from; the manifest SHALL name no workflow to learn from.
+The workflow folder `workflows/recall/` SHALL hold `workflow.json` (`loom.workflow/v1`) named `recall`, declaring a snapshot, the memory `recall` with `write`, `"entry": "distill"`, and `agent` step `distill` pointing to `./modules/distill` with snapshot argument `folder`. The question names the workflow to learn from; the manifest SHALL name no workflow to learn from.
 
 #### Scenario: A run starts with a new name for its lessons
-- **WHEN** a person runs `loom start recall <workflow> --slot recall=<name>` (or `loom start workflows/recall ...`), a run of that workflow exists, and no project artifact has that name
-- **THEN** the run is created, and `loom status <run>` shows the workflow `recall`, the state `distill`, the slot `recall` with that name and no revision, and the snapshot line with that workflow
+- **WHEN** a person runs `loom start recall <workflow> --memory recall=<name>` (or `loom start workflows/recall ...`), a run of that workflow exists, and no project artifact has that name
+- **THEN** the run is created, and `loom status <run>` shows the workflow `recall`, the state `distill`, the memory `recall` with that name and no revision, and the snapshot line with that workflow
 
 ### Requirement: A person reviews the draft at a gate
 
@@ -74,14 +74,6 @@ A call of a reply tool SHALL change nothing: the step reads the arguments from t
 - **WHEN** the reply holds a call of `drop` for `lesson-3` that Dagger refused, and then a call of `drop` for `lesson-3` with a reason
 - **THEN** the reply holds one decision for `lesson-3`, and it passes the check
 
-### Requirement: The step ends before a model call when the run bound no slot
-
-When the run bound no project artifact to the slot `recall`, the step `distill` SHALL end with the outcome `invalid`, and with an error that names the flag `--slot recall=<project artifact>`. It SHALL then call no model and return no artifact.
-
-#### Scenario: A run with no slot flag ends as invalid
-- **WHEN** the bundle of the step holds no slot `recall`
-- **THEN** the step ends with the outcome `invalid`, the error names the flag `--slot recall=<project artifact>`, no model is asked, and the envelope holds no artifact
-
 ### Requirement: The step ends before a model call when no record is new
 
 When the snapshot holds no new comment and no new correction, the step `distill` SHALL end with the outcome `invalid`, and with an error that says so and names the workflow. It SHALL then call no model and return no artifact.
@@ -96,11 +88,11 @@ When the snapshot holds no new comment and no new correction, the step `distill`
 
 ### Requirement: The step ends before a model call when it cannot read the earlier lessons
 
-When the step cannot read the revision that the run bound to the slot `recall`, it SHALL end with the outcome `invalid`, and with the error of the reader. It SHALL then call no model and return no artifact.
+When the step cannot read the revision that the run bound to the memory `recall`, it SHALL end with the outcome `invalid`, and with the error of the reader. It SHALL then call no model and return no artifact.
 
 #### Scenario: Earlier lessons that are not JSON end the step as invalid
-- **WHEN** the content of the slot `recall` is a text that is not JSON
-- **THEN** the step ends with the outcome `invalid`, the error names the slot `recall`, and no model is asked
+- **WHEN** the content of the memory `recall` is a text that is not JSON
+- **THEN** the step ends with the outcome `invalid`, the error names the memory `recall`, and no model is asked
 
 ### Requirement: The reply of the distiller is checked before it counts
 
@@ -121,26 +113,6 @@ A reply that fails the check of the distiller SHALL go back to the model once, w
 #### Scenario: A budget that runs out ends the step as limit
 - **WHEN** the conversation gives no reply because its budget ran out
 - **THEN** the step ends with the outcome `limit`, and the envelope holds the conversation and no artifact
-
-### Requirement: The step returns the lessons through the slot, and a review text
-
-A step that ends with the outcome `done` SHALL return two artifacts. `lessons.json` SHALL name the slot `recall` and hold the next revision of the recall artifact. `review.md` SHALL hold the review text of that draft, and SHALL name no slot. The envelope SHALL hold the conversation with the model.
-
-#### Scenario: The envelope holds the two artifacts
-- **WHEN** a reply passes the check
-- **THEN** the envelope holds the artifact `lessons.json`, which names the slot `recall`, and the artifact `review.md`, which names no slot, and no other artifact
-
-#### Scenario: The lessons are the next revision
-- **WHEN** a reply keeps one earlier lesson and adds one new lesson
-- **THEN** the content of `lessons.json` is a JSON object whose list `lessons` holds the kept lesson and the new lesson with its id
-
-#### Scenario: The page of the gate finds the review text
-- **WHEN** a step ends with the outcome `done`
-- **THEN** the envelope holds an artifact with the name that the method `annotate` of the gate `review` names as its input
-
-#### Scenario: The envelope holds the conversation
-- **WHEN** a step ends after one reply of the model
-- **THEN** the envelope holds one conversation, with the name of the model and its messages
 
 ### Requirement: The output of the step holds the draft
 
@@ -192,4 +164,32 @@ After the answer `revise`, the step SHALL build the next draft from the revision
 
 #### Scenario: The step returns the draft
 - **WHEN** the stand-in then replies with calls of the reply tools that deal with each new record of the frozen file
-- **THEN** the step ends with the outcome `done`, and its envelope holds `lessons.json` with the slot `recall`, `review.md`, a why for each, and the conversation
+- **THEN** the step ends with the outcome `done`, and its envelope holds `lessons.json` with the memory `recall`, `review.md`, a why for each, and the conversation
+
+### Requirement: The step ends before a model call when the run bound no memory
+
+When the run bound no project artifact to the memory `recall`, the step `distill` SHALL end with the outcome `invalid`, and with an error that names the flag `--memory recall=<project artifact>`. It SHALL then call no model and return no artifact.
+
+#### Scenario: A run with no memory flag ends as invalid
+- **WHEN** the bundle of the step holds no memory `recall`
+- **THEN** the step ends with the outcome `invalid`, the error names the flag `--memory recall=<project artifact>`, no model is asked, and the envelope holds no artifact
+
+### Requirement: The step returns the lessons through the memory, and a review text
+
+A step that ends with the outcome `done` SHALL return two artifacts. `lessons.json` SHALL name the memory `recall` and hold the next revision of the recall artifact. `review.md` SHALL hold the review text of that draft, and SHALL name no memory. The envelope SHALL hold the conversation with the model.
+
+#### Scenario: The envelope holds the two artifacts
+- **WHEN** a reply passes the check
+- **THEN** the envelope holds the artifact `lessons.json`, which names the memory `recall`, and the artifact `review.md`, which names no memory, and no other artifact
+
+#### Scenario: The lessons are the next revision
+- **WHEN** a reply keeps one earlier lesson and adds one new lesson
+- **THEN** the content of `lessons.json` is a JSON object whose list `lessons` holds the kept lesson and the new lesson with its id
+
+#### Scenario: The page of the gate finds the review text
+- **WHEN** a step ends with the outcome `done`
+- **THEN** the envelope holds an artifact with the name that the method `annotate` of the gate `review` names as its input
+
+#### Scenario: The envelope holds the conversation
+- **WHEN** a step ends after one reply of the model
+- **THEN** the envelope holds one conversation, with the name of the model and its messages
