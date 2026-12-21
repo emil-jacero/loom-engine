@@ -145,7 +145,7 @@ The workflow engine. A durable kernel decides **when** work happens, and Dagger 
 - **Sandbox:** each agent works on a snapshot copy of only the directories it is given. Model API keys stay in the Dagger engine and never enter a tool container. Locally, one Dagger engine serves the project. In a cluster, each run gets its own engine inside its own sandbox, which is the trust boundary. A role reaches the network only through the tools it is granted.
 - **Playback:** every model response, and the workspace digest after every tool call, goes into the journal. A run can be inspected at any point, its workspace rewound to any tool call, and a run forked at any step and resumed with changed inputs. Programs declare side effects, and external tool calls are recorded, so a replay never acts on the outside world.
 - **Insight:** the journal is written in OTLP shape and exported to any OpenTelemetry backend, next to Dagger's own spans for every call and model step. A run manifest makes runs comparable across projects.
-- **Context-aware prompts:** the context for each turn is rebuilt from the record every time. Projects fill named slots (architecture, charter) that roles declare, and each part records where it came from. A `recall` slot carries what the project's feedback has taught.
+- **Context-aware prompts:** the context for each turn is rebuilt from the record every time. Projects fill the named memory (architecture, charter) that roles declare, and each part records where it came from. The memory `recall` carries what the project's feedback has taught.
 - **Tools:** written as Dagger modules or external (MCP). Each role has a fixed set of tools and a fixed list of who it may ask. **To look at:** reusing Claude Code's tools. Study how they work and what their interfaces are (names, parameters, results) before Loom writes more tools of its own. `search` already returns the result shape of Claude Code's WebSearch (`docs/milestones/1-mvp/decisions.md`).
 
 ### Hearsay and artifacts
@@ -175,7 +175,7 @@ The component in the cluster that runs loom-engine for many projects, collects t
 
 The frontend rendering engine. It is separate so that future products can build on loom-platform and loom-frontend and reuse both.
 
-It renders runs (state, journal, playback), the gate cards a person answers and the steps they have taken over, feedback next to the part of an artifact it is about, the catalog, and views. A workflow step fills a view by picking a template and a slot from the ones it is granted; it never arranges the layout.
+It renders runs (state, journal, playback), the gate cards a person answers and the steps they have taken over, feedback next to the part of an artifact it is about, the catalog, and views. A workflow step fills a view by picking a template and a region of it from the ones it is granted; it never arranges the layout.
 
 ## Risks
 

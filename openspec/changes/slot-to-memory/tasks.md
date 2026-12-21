@@ -23,8 +23,8 @@
 
 ## 5. Docs and glossary
 
-- [ ] 5.1 Change slot to memory in `README.md`, `docs/README.md`, `docs/reference.md`, `docs/snapshots.md`, `docs/program-design.md`, `docs/roadmap.md` and `docs/test-strategy.md`.
-- [ ] 5.2 Reword slot in `docs/design.md` and `docs/data.md`: memory where it means this concept, and other words where it means a place in a page layout.
+- [x] 5.1 Change slot to memory in `README.md`, `docs/README.md`, `docs/reference.md`, `docs/snapshots.md`, `docs/program-design.md`, `docs/roadmap.md` and `docs/test-strategy.md`.
+- [x] 5.2 Reword slot in `docs/design.md` and `docs/data.md`: memory where it means this concept, and other words where it means a place in a page layout.
 
 ## 6. Old topology keeps its memory
 

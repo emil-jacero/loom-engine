@@ -73,22 +73,23 @@ A person reads and edits revisions with `loom artifact`:
 - `loom artifact list` with no name lists the project artifacts, each with the number of its newest revision.
 - `loom artifact edit <name> -m "<why>"` opens the newest revision that counts of a project artifact in `EDITOR`. A changed file that is not empty becomes the next revision, made by `person`, with the given why. A new name starts with an empty file. The command refuses a run's own artifact: a run writes its own artifacts.
 
-## Slots
+## Memory
 
-A workflow declares its slots in the `slots` block of its manifest. Each slot has a description, and a slot that a step writes through is marked with `write`. A run binds a slot to a project artifact when it starts:
+A workflow declares its memory in the `memory` block of its manifest. Each memory has a description, and a memory that a step writes through is marked with `write`. A run binds a memory to a project artifact when it starts:
 
 ```
 ./loom artifact edit team-lessons -m "The first lessons."
-./loom start workflows/deep-research "<question>" --slot recall=team-lessons
-./loom status <run>                         # names the slot, the revision and its digest
+./loom start workflows/deep-research "<question>" --memory recall=team-lessons
+./loom status <run>                         # names the memory, the revision and its digest
 ```
 
-- `--slot <slot>=<name>` binds the newest revision that counts. A revision counts when a person made it, or when the run that wrote it is delivered. `--slot <slot>=<name>@<revision>` binds that revision, whoever made it.
-- The run keeps that revision to its end. Every step receives its content in the field `slots` of the bundle, also when a newer revision is added meanwhile.
-- Loom refuses a slot that the workflow does not declare, a slot named twice, a run's own artifact, and a name or a revision that does not exist. A slot with `write` also takes a name with no revision yet.
-- A step writes the next revision of the bound project artifact when an artifact in its envelope names the slot in its field `slot`.
+- `--memory <memory>=<name>` binds the newest revision that counts. A revision counts when a person made it, or when the run that wrote it is delivered. `--memory <memory>=<name>@<revision>` binds that revision, whoever made it.
+- The run keeps that revision to its end. Every step receives its content in the field `memory` of the bundle, also when a newer revision is added meanwhile.
+- Loom refuses a memory that the workflow does not declare, a memory named twice, a run's own artifact, and a name or a revision that does not exist. A memory with `write` also takes a name with no revision yet.
+- A step writes the next revision of the bound project artifact when an artifact in its envelope names the memory in its field `memory`.
+- The old names are refused, each with an error that names the new word: the manifest key `slots`, the flag `--slot` and the envelope field `slot`. A run start record made before the rename, which lists its bound memory under `slots`, is still read.
 
-Every workflow in the repo declares the slot `recall`. Only the recall workflow marks it with `write`. Its content is a JSON object with a list `lessons`. Each role of the research, CVE and tender workflows puts the `text` of each lesson into its prompt. The stub makes no use of the content.
+Every workflow in the repo declares the memory `recall`. Only the recall workflow marks it with `write`. Its content is a JSON object with a list `lessons`. Each role of the research, CVE and tender workflows puts the `text` of each lesson into its prompt. The stub makes no use of the content.
 
 ## The prompt of a run
 
@@ -157,9 +158,9 @@ snapshot  <workflow>, digest <digest>: <artifact folder>/<digest>
 The frozen file is one JSON object with four fields:
 
 - `workflow` is the name of the workflow to learn from.
-- `runs` lists every run of that workflow, in any status, in the order of creation. Each entry holds `id`, `status`, `module_digest`, `input`, `created`, `slots` and `journal_end`. `slots` is an object by slot name. For each slot that the run bound, it holds the `artifact`, the `revision` and the `digest`. `journal_end` is the number of the last journal record of that run when the snapshot was frozen.
+- `runs` lists every run of that workflow, in any status, in the order of creation. Each entry holds `id`, `status`, `module_digest`, `input`, `created`, `memory` and `journal_end`. `memory` is an object by the name of each memory. For each memory that the run bound, it holds the `artifact`, the `revision` and the `digest`. A run whose start record lists its bound memory under `slots` gets it under `memory` here too. The recall step also reads a frozen file made before the rename, whose runs list it under `slots`. `journal_end` is the number of the last journal record of that run when the snapshot was frozen.
 - `feedback` lists the feedback records of those runs, in the order of the store. Each entry is the record in the JSON format of a feedback record, with its `id`, its `time`, and the `run` and the `step` that it belongs to. A record on an artifact names it in `target.artifact` as `sha256:<digest>`. A record on a gate names the run and the gate in its target. A record that Loom marked as failed keeps its mark.
-- `revisions` is an object by the name of each project artifact that the new run bound to a slot. Each value lists every revision of that project artifact, whoever made it. Each entry holds `revision`, `digest`, `maker`, `time` and `why`. `maker` is `person` or `<run>/<step>`. A slot with `write` that is bound to a new name gives that name with an empty list. A run that bound no slot gets an empty object.
+- `revisions` is an object by the name of each project artifact that the new run bound to a memory. Each value lists every revision of that project artifact, whoever made it. Each entry holds `revision`, `digest`, `maker`, `time` and `why`. `maker` is `person` or `<run>/<step>`. A memory with `write` that is bound to a new name gives that name with an empty list. A run that bound no memory gets an empty object.
 
 The frozen file holds no time of its own. So two runs that freeze the same content name the same digest, and the artifact folder holds the frozen file once.
 
@@ -190,18 +191,18 @@ The limits of one call: `files` lists at most 300 files, `read` returns at most 
 
 ## The recall workflow
 
-`workflows/recall` holds the workflow `recall` (ADR 0012): its manifest `workflow.json` and its step module `modules/distill`. A run distills the feedback on the runs of one workflow into lessons, which the roles of that workflow read through their slot `recall`. A person starts a run on command:
+`workflows/recall` holds the workflow `recall` (ADR 0012): its manifest `workflow.json` and its step module `modules/distill`. A run distills the feedback on the runs of one workflow into lessons, which the roles of that workflow read through their memory `recall`. A person starts a run on command:
 
 ```
-./loom start recall <workflow> --slot recall=<project artifact> --prompt "<text>"
+./loom start recall <workflow> --memory recall=<project artifact> --prompt "<text>"
 ```
 
 - The question names the workflow to learn from, as for any workflow that reads a snapshot. The module names no workflow of its own choice.
-- `--slot recall=<project artifact>` binds the earlier lessons. A name with no revision yet starts with no lesson. `--prompt` is optional: its words go into the prompt of the distiller.
+- `--memory recall=<project artifact>` binds the earlier lessons. A name with no revision yet starts with no lesson. `--prompt` is optional: its words go into the prompt of the distiller.
 - The step `distill` reads the snapshot folder and the earlier lessons. Its model, Opus 5.5 at the effort `high`, reads the folder with the three tools of `modules/snapshot`. It has at most 40 model calls.
 - The model gives its reply with six reply tools, which are functions of the recall module: `keep`, `change`, `drop`, `newLesson`, `link` and `setAside`. One call gives one entry of the reply, so each entry has a JSON Schema. A call changes nothing. The step reads the calls from the conversation. The model gets these nine tools and no other.
 - Code checks the reply whole. A failed reply goes back to the model once. Then only the calls after the second request count. A second failure ends the step as `invalid`.
-- The step returns `lessons.json` through the slot `recall`, as the next revision of the project artifact, and `review.md`, the review text. Code writes the why of each.
+- The step returns `lessons.json` through the memory `recall`, as the next revision of the project artifact, and `review.md`, the review text. Code writes the why of each.
 - The run then waits at the gate `review`. A person answers `approve` or `revise`, on the command line or on the Plannotator page that shows `review.md`. `approve` delivers the run, and its revision counts for later runs. `revise` runs `distill` again with the comment, from the same earlier lessons. A run writes at most three drafts.
 
 The recall artifact is one JSON object with three lists:
@@ -214,19 +215,19 @@ A new record is a comment or a correction of the frozen file that no lesson, no 
 
 The count of a lesson is two numbers: of the reviewed runs that had the lesson, in how many a linked record still came. Code computes it from the frozen file each time, and no file stores it. The prompt and the review text show it.
 
-A run ends as `invalid` before any model call when it bound no slot, when the earlier lessons are not a recall artifact that the step can read, or when no comment and no correction is new. Such a run is abandoned. `loom status <run>` shows the error.
+A run ends as `invalid` before any model call when it bound no memory, when the earlier lessons are not a recall artifact that the step can read, or when no comment and no correction is new. Such a run is abandoned. `loom status <run>` shows the error.
 
 ## The CVE workflow
 
-`workflows/cve` holds the workflow `cve-severity`: its manifest `workflow.json` and its step module `modules/rate` (`docs/milestones/2-feedback/recall-test.md`). A run gets one CVE as one JSON object: `{"id": "...", "title": "...", "text": "..."}`. The role reads no other field of the object. Its one step, `rate`, gives the CVE a severity on the four-point scale of Red Hat: `low`, `moderate`, `important` or `critical`. The step offers the model one tool, `answer(severity, reason)`, and the model answers with one call of it. Code checks the answer. It takes a severity in any letter case and stores it in lowercase. A failed reply goes back to the model once, and a second failure ends the step as `invalid`. A first answer that passes costs one model call. The model is `claude-sonnet-5-5` at the effort `high`. The step returns `rating.json` with one item, the severity and a reason. The workflow has no gate and no web search. The workflow declares the severity as the field `severity` that a person corrects, and it reads lessons through the slot `recall`. Its tests are in `workflows/cve/modules/rate/tests`. The look 1 results and dataset details are in `docs/milestones/2-feedback/cve-look-1/`.
+`workflows/cve` holds the workflow `cve-severity`: its manifest `workflow.json` and its step module `modules/rate` (`docs/milestones/2-feedback/recall-test.md`). A run gets one CVE as one JSON object: `{"id": "...", "title": "...", "text": "..."}`. The role reads no other field of the object. Its one step, `rate`, gives the CVE a severity on the four-point scale of Red Hat: `low`, `moderate`, `important` or `critical`. The step offers the model one tool, `answer(severity, reason)`, and the model answers with one call of it. Code checks the answer. It takes a severity in any letter case and stores it in lowercase. A failed reply goes back to the model once, and a second failure ends the step as `invalid`. A first answer that passes costs one model call. The model is `claude-sonnet-5-5` at the effort `high`. The step returns `rating.json` with one item, the severity and a reason. The workflow has no gate and no web search. The workflow declares the severity as the field `severity` that a person corrects, and it reads lessons through the memory `recall`. Its tests are in `workflows/cve/modules/rate/tests`. The look 1 results and dataset details are in `docs/milestones/2-feedback/cve-look-1/`.
 
 ## The tender workflow
 
-`workflows/tender` holds the workflow `tender-sort`: its manifest `workflow.json` and its step module `modules/sort` (`docs/milestones/2-feedback/policy-test.md`). A run gets one public procurement notice as one JSON object: `{"id": "...", "title": "...", "text": "...", "fields": {...}}`. Each value of `fields` is a text, a number or null. The role reads no other key of the object. Its prompt shows a field with no value as `none`. Its one step, `sort`, puts the notice into one of four bins: `alder`, `birch`, `cedar` or `maple`. The names of the bins say nothing about the notices. A fixed rule decides the bin, and the agent knows the rule only through its lessons. The step offers the model one tool, `answer(bin, reason)`, and the model answers with one call of it. Code checks the answer. It takes a bin in any letter case and stores it in lowercase. A failed reply goes back to the model once, with what is wrong and the names of the four bins. A second failure ends the step as `invalid`. A first answer that passes costs one model call. The model is `claude-haiku-5-5` at the effort `high`. The step returns `bin.json` with one item, the bin and a reason. The workflow has no gate and no web search. The workflow declares the bin as the field `bin` that a person corrects, and it reads lessons through the slot `recall`. Its tests are in `workflows/tender/modules/sort/tests`. The look 1 results and dataset details are in `docs/milestones/2-feedback/policy-look-1/`.
+`workflows/tender` holds the workflow `tender-sort`: its manifest `workflow.json` and its step module `modules/sort` (`docs/milestones/2-feedback/policy-test.md`). A run gets one public procurement notice as one JSON object: `{"id": "...", "title": "...", "text": "...", "fields": {...}}`. Each value of `fields` is a text, a number or null. The role reads no other key of the object. Its prompt shows a field with no value as `none`. Its one step, `sort`, puts the notice into one of four bins: `alder`, `birch`, `cedar` or `maple`. The names of the bins say nothing about the notices. A fixed rule decides the bin, and the agent knows the rule only through its lessons. The step offers the model one tool, `answer(bin, reason)`, and the model answers with one call of it. Code checks the answer. It takes a bin in any letter case and stores it in lowercase. A failed reply goes back to the model once, with what is wrong and the names of the four bins. A second failure ends the step as `invalid`. A first answer that passes costs one model call. The model is `claude-haiku-5-5` at the effort `high`. The step returns `bin.json` with one item, the bin and a reason. The workflow has no gate and no web search. The workflow declares the bin as the field `bin` that a person corrects, and it reads lessons through the memory `recall`. Its tests are in `workflows/tender/modules/sort/tests`. The look 1 results and dataset details are in `docs/milestones/2-feedback/policy-look-1/`.
 
 ## The shared package of the roles
 
-`modules/role` holds the code that every role shares (ADR 0015). It is a plain Python package, `loom_role`, and no Dagger module, so `dagger.toml` does not list it. `chat.py` runs one conversation with a model on the Dagger engine. `role.py` checks a reply, sends a failed check back to the model once and builds the envelope of a step. `lessons.py` reads the lesson texts of the slot `recall` and builds the part of a prompt that holds them. `role.py` and `lessons.py` import nothing of the Dagger SDK, so their tests in `modules/role/tests` run with no engine. A module names the package in its own `pyproject.toml`: `loom-role` in its dependencies, and `loom-role = { path = "../../../../modules/role" }` under `[tool.uv.sources]`. No module holds a copy of this code.
+`modules/role` holds the code that every role shares (ADR 0015). It is a plain Python package, `loom_role`, and no Dagger module, so `dagger.toml` does not list it. `chat.py` runs one conversation with a model on the Dagger engine. `role.py` checks a reply, sends a failed check back to the model once and builds the envelope of a step. `lessons.py` reads the lesson texts of the memory `recall` and builds the part of a prompt that holds them. `role.py` and `lessons.py` import nothing of the Dagger SDK, so their tests in `modules/role/tests` run with no engine. A module names the package in its own `pyproject.toml`: `loom-role` in its dependencies, and `loom-role = { path = "../../../../modules/role" }` under `[tool.uv.sources]`. No module holds a copy of this code.
 
 ## Model calls
 

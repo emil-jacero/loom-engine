@@ -80,7 +80,7 @@ Loom reads the store once, in one transaction, and writes the frozen file. The f
 | `workflow` | The name of the workflow to learn from. |
 | `runs` | Every run of that workflow, in any status, with what it was started with and the number of its last journal record, `journal_end`. |
 | `feedback` | The feedback records of those runs, in the order of the store. |
-| `revisions` | Every revision, with its maker and its why, of each project artifact that the new run bound to a slot. |
+| `revisions` | Every revision, with its maker and its why, of each project artifact that the new run bound to a memory. |
 
 Loom stores the frozen file in the artifact folder under its digest, before it creates the run. The file never changes. It holds no time of its own, so two runs that freeze the same content name the same digest.
 
@@ -159,5 +159,5 @@ Review these decisions when a run has to learn from more than one workflow, an a
 - `docs/reference.md`, "Snapshots" and "The prompt of a run": the commands, every field of the frozen file and every rule of the folder.
 - `openspec/specs/snapshots/spec.md` and `openspec/specs/start-prompt/spec.md`: the requirements and their scenarios.
 - `docs/adr/0008-feedback-is-one-append-only-store-of-records.md`: why a workflow never reads the feedback table.
-- `GLOSSARY.md`: the words Snapshot, Revision, Project artifact, Slot and Lesson.
+- `GLOSSARY.md`: the words Snapshot, Revision, Project artifact, Memory and Lesson.
 - `internal/kernel/snapshot.go`: the code that freezes the file and writes the folder.

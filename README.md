@@ -67,7 +67,7 @@ The run then goes on as in "Try it". It waits at the gate `plan` for `approve` o
 - **A workflow is a folder.** Its file `workflow.json` lists the steps and their order. Each step names its code, a module that is usually in the same folder. `loom check <workflow>` validates it and runs nothing.
 - **A gate waits for a person.** You answer with `loom answer`, or on a page in the browser with `loom open`.
 - **Feedback is stored.** `loom feedback` stores a comment, a rating, a correction or an accept on a result. `loom review` takes comments on a page in the browser.
-- **Later runs learn from it.** The `recall` workflow writes lessons from the feedback. A later run reads them when you start it with `--slot recall=<name>`.
+- **Later runs learn from it.** The `recall` workflow writes lessons from the feedback. A later run reads them when you start it with `--memory recall=<name>`.
 - **Nothing is overwritten.** Each result is an artifact with a list of revisions. `loom artifact` lists and shows them.
 - **Every run is on record.** The journal of a run holds each step, each answer at a gate and each reply of a model.
 

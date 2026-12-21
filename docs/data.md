@@ -13,7 +13,7 @@ Besides its own run records, Loom keeps two kinds of knowledge:
 
 - The **type** of data picks the store.
 - Its **freshness** picks the key and when it is refreshed.
-- A role's **slots** decide what is loaded into a turn. Everything else is fetched by a tool, by reference.
+- A role's **memory** decides what is loaded into a turn. Everything else is fetched by a tool, by reference.
 
 ## Freshness classes
 
@@ -32,7 +32,7 @@ Design and software docs are versioned: a software doc is fresh when it matches 
 |---|---|---|---|
 | Run output: journal, artifacts, raw research notes, fetched pages | Journal, artifact store | No | Only by pointer from a citation, or in playback |
 | Testimony: feedback, gate verdicts, comments, meetings, chat | Feedback store, Hearsay raw events | Hearsay distils it when it is written | Recall set, decision bundles |
-| Design: architecture, program design, decisions | git is the source of truth. Hearsay indexes decisions with `file@commit#section` pointers | Hearsay decisions, structured | Slot: selected sections, current decisions only |
+| Design: architecture, program design, decisions | git is the source of truth. Hearsay indexes decisions with `file@commit#section` pointers | Hearsay decisions, structured | Memory: selected sections, current decisions only |
 | Reference: research reports, software docs | Library: a catalogue and full-text index over the artifact store | Final reports and doc snapshots only | On demand by tool, with its as-of date or version |
 | Derivations: code graph, embeddings, indexes | Cache keyed to a commit | Rebuildable | Fetched at read time |
 | Live: feeds, status | Sources (milestone 11) | No | In a view, or fetched at read time |
@@ -40,8 +40,8 @@ Design and software docs are versioned: a software doc is fresh when it matches 
 ## Rules
 
 1. **Raw is kept, not indexed.** Raw research notes, fetched pages and workspace directories stay in the artifact store. They are reachable only through a citation in the report that used them.
-2. **Distil testimony, select design.** A small model distils testimony when it is written. Design docs are not summarised: a slot takes whole sections by heading, because summaries drop decisions.
-3. **Supersede, never edit.** A decision has a status (proposed, accepted, superseded) and a superseded-by link. Slots and decision bundles show only current decisions.
+2. **Distil testimony, select design.** A small model distils testimony when it is written. Design docs are not summarised: a memory takes whole sections by heading, because summaries drop decisions.
+3. **Supersede, never edit.** A decision has a status (proposed, accepted, superseded) and a superseded-by link. Memory and decision bundles show only current decisions.
 4. **Every item served carries its key.** A design section carries its commit, a software doc its version, a research report its as-of date and the versions it is about. A report past its review-by date is served marked stale, not hidden.
 5. **Live data is never stored as truth.** It is fetched at read time, or through a Source with a time to live.
 
@@ -52,7 +52,7 @@ The loop that gathers and distils design ends in git, not in a database.
 1. Hearsay collects testimony (meetings, Slack, gate verdicts) and distils the decisions in it, each with a pointer to where it came from.
 2. When new decisions touch a design doc, a workflow proposes the change as a pull request. This has the same shape as the software factory.
 3. A person approves it at a gate. Git history is the version record.
-4. A slot reads the doc at the commit the run uses, and the run manifest records that commit.
+4. A memory reads the doc at the commit the run uses, and the run manifest records that commit.
 
 ## Reference: the Library
 
@@ -64,14 +64,14 @@ The loop that gathers and distils design ends in git, not in a database.
 
 ## What a turn sees
 
-- **Loaded:** the role's slots (charter, architecture, recall). Small and current, each with its source and version, recorded in the run manifest.
+- **Loaded:** the role's memory (charter, architecture, recall). Small and current, each with its source and version, recorded in the run manifest.
 - **On demand:** tools for Library search, Hearsay lookup, artifact fetch by digest, and code search in the repo.
 - **Never by default:** raw notes, the journal and chatter.
 
 ## Roadmap placement (proposed)
 
 - **MVP:** nothing new. Reports and raw sources are already stored by digest, and the journal records when each report was made.
-- **Milestone 6:** the architecture slot, filled from git by section, and the version-pinned docs tool. The software factory needs both.
+- **Milestone 6:** the architecture memory, filled from git by section, and the version-pinned docs tool. The software factory needs both.
 - **Milestone 12:** the Library, alongside Hearsay.
 
 ## Decisions

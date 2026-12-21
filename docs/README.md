@@ -10,7 +10,7 @@
 - `adr/`: one record for each architectural decision. The numbers have gaps: the records that were no architectural decisions moved to `milestones/` and to `snapshots.md` on 2026-12-04, and a number is never used again.
 - `milestones/`: one folder for each milestone of the roadmap that has files. Each holds a `README.md` with links, the decisions of the milestone that are no ADRs (`decisions.md`), the rules of its tests and its recorded results.
 - `data.md`: which data goes in which store, and how fresh it must be. Proposed.
-- `reference.md`: the commands, the files and the fields of what is built today: runs and gates, manifests, pages, feedback, artifacts, slots, snapshots, the workflows, model calls, tests and Dagger. It holds the detail that the repo `README.md` leaves out.
+- `reference.md`: the commands, the files and the fields of what is built today: runs and gates, manifests, pages, feedback, artifacts, memory, snapshots, the workflows, model calls, tests and Dagger. It holds the detail that the repo `README.md` leaves out.
 - `snapshots.md`: what a snapshot is, why Loom has it and how it works, from the start of a run to the launch of a step. It also holds the decisions on the form of a snapshot, and the forms that were rejected.
 - `loom-v1/`: design reasoning behind v1 (report, prompt parts, feedback, runners).
 - `research/feedback-loops/`: research on feedback loops and recall.

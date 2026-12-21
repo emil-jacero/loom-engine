@@ -36,7 +36,7 @@ loom-engine/
 ## Go: types and interfaces
 
 ```go
-type Topology struct { Schema, Name, Entry string; Steps []Step /* , Feedback, Slots, Snapshot */ }
+type Topology struct { Schema, Name, Entry string; Steps []Step /* , Feedback, Memory, Snapshot */ }
 type Step struct {
     ID, Kind   string            // Kind: "agent" or "gate"
     Module     string            // agent: the Dagger module (a local path or a pinned Git reference); it runs the function run
