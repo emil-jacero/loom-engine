@@ -8,8 +8,8 @@
 
 ## 2. The guard
 
-- [ ] 2.1 Write the tests: viewer server tests for a foreign Host, a foreign Origin, a missing token, a wrong token and the cookie, and command tests for `--addr`, a port in use and an interrupt, covering the scenarios of S2.
-- [ ] 2.2 Add the Host and Origin checks, the token and its cookie to the server, and `--addr` with the printed token URL and the exit codes to `loom view`. Check that `sh scripts/test.sh` passes.
+- [x] 2.1 Write the tests: viewer server tests for a foreign Host, a foreign Origin, a missing token, a wrong token and the cookie, and command tests for `--addr`, a port in use and an interrupt, covering the scenarios of S2.
+- [x] 2.2 Add the Host and Origin checks, the token and its cookie to the server, and `--addr` with the printed token URL and the exit codes to `loom view`. Check that `sh scripts/test.sh` passes.
 
 ## 3. Streams and calls that fail
 

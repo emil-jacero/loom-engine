@@ -72,9 +72,13 @@ const usage = `usage:
                                        or with no name the project artifacts.
                                        A run's own artifact is <run>/<name>
   loom serve [--drain] [--poll 1s] [--timeout 30m]
-  loom view                            serve the viewer of the runs of
+  loom view [--addr <host:port>]       serve the viewer of the runs of
                                        LOOM_HOME on http://127.0.0.1:7420/,
-                                       until it is stopped
+                                       or on --addr, until it is stopped.
+                                       On an address that is not loopback,
+                                       the URL it prints holds a new token,
+                                       and a request needs that token or
+                                       the cookie it sets
 
 environment:
   LOOM_HOME       where loom.db and artifacts/ are (default .loom)

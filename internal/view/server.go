@@ -1,9 +1,11 @@
 package view
 
 import (
+	"crypto/subtle"
 	"embed"
 	"encoding/json"
 	"io/fs"
+	"net"
 	"net/http"
 	"slices"
 
@@ -20,14 +22,17 @@ type Server struct {
 	Workflows string // the folder of LOOM_WORKFLOWS
 	// Addr is the address the viewer listens on, as host:port. On a
 	// loopback address the guard refuses a request whose Host is not Addr,
-	// or whose Origin is not the page's own, with 403. Not implemented yet
-	// (S2 stub).
+	// or whose Origin is not the page's own, http://<Addr>, with 403.
 	Addr string
 	// Token, when it is not empty, is the token that every request carries
 	// in ?token= or in the cookie loom_view; a request with neither gets
-	// 401. Not implemented yet (S2 stub).
+	// 401. A request with the right ?token= gets the cookie, HttpOnly and
+	// SameSite=Strict, so later requests need no token.
 	Token string
 }
+
+// viewCookie is the name of the cookie that holds the token.
+const viewCookie = "loom_view"
 
 // RunRow is one run of the run list.
 type RunRow struct {
@@ -47,7 +52,69 @@ func (s Server) Handler() http.Handler {
 	mux.Handle("GET /", http.FileServerFS(page))
 	mux.HandleFunc("GET /api/runs", s.runs)
 	mux.HandleFunc("GET /api/runs/{id}", s.runDoc)
-	return mux
+	return s.guard(mux)
+}
+
+// guard wraps next with the checks of every request, before any route: on
+// a loopback Addr the Host and the Origin, and with a Token the token or
+// its cookie.
+func (s Server) guard(next http.Handler) http.Handler {
+	loopback := IsLoopback(s.Addr)
+	origin := "http://" + s.Addr
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if loopback {
+			if r.Host != s.Addr {
+				http.Error(w, "forbidden: the Host is not "+s.Addr, http.StatusForbidden)
+				return
+			}
+			if o := r.Header.Get("Origin"); o != "" && o != origin {
+				http.Error(w, "forbidden: the Origin is not "+origin, http.StatusForbidden)
+				return
+			}
+		}
+		if s.Token != "" {
+			switch {
+			case s.isToken(r.URL.Query().Get("token")):
+				http.SetCookie(w, &http.Cookie{
+					Name:     viewCookie,
+					Value:    s.Token,
+					Path:     "/",
+					HttpOnly: true,
+					SameSite: http.SameSiteStrictMode,
+				})
+			case s.hasCookie(r):
+			default:
+				http.Error(w, "unauthorized: open the URL with the token that loom view printed", http.StatusUnauthorized)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// isToken reports whether v is the token, in constant time.
+func (s Server) isToken(v string) bool {
+	return v != "" && subtle.ConstantTimeCompare([]byte(v), []byte(s.Token)) == 1
+}
+
+// hasCookie reports whether r carries the cookie that the token set.
+func (s Server) hasCookie(r *http.Request) bool {
+	c, err := r.Cookie(viewCookie)
+	return err == nil && s.isToken(c.Value)
+}
+
+// IsLoopback reports whether addr, as host:port, names a loopback address:
+// an IP address of the loopback range, or localhost.
+func IsLoopback(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 // runs answers the run list, the newest first.
