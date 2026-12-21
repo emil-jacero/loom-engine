@@ -675,6 +675,12 @@ func (s *SQLite) AddPersonRevision(artifact, digest, mediaType, why string, fact
 	return v, nil
 }
 
+// RunRevisions returns each revision that a step of the run wrote, in the
+// order of the writes, with its facts. It is a stub for now.
+func (s *SQLite) RunRevisions(runID string) ([]Revision, error) {
+	return nil, errors.New("RunRevisions: not implemented")
+}
+
 // ProjectArtifacts returns the newest revision of each project artifact, by
 // name. A run's own artifact, <run>/<name>, is left out.
 func (s *SQLite) ProjectArtifacts() ([]Revision, error) {
