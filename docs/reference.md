@@ -86,8 +86,10 @@ A workflow declares its memory in the `memory` block of its manifest. Each memor
 - `--memory <memory>=<name>` binds the newest revision that counts. A revision counts when a person made it, or when the run that wrote it is delivered. `--memory <memory>=<name>@<revision>` binds that revision, whoever made it.
 - The run keeps that revision to its end. Every step receives its content in the field `memory` of the bundle, also when a newer revision is added meanwhile.
 - Loom refuses a memory that the workflow does not declare, a memory named twice, a run's own artifact, and a name or a revision that does not exist. A memory with `write` also takes a name with no revision yet.
-- A step writes the next revision of the bound project artifact when an artifact in its envelope names the memory in its field `memory`.
-- The old names are refused, each with an error that names the new word: the manifest key `slots`, the flag `--slot` and the envelope field `slot`. A run start record made before the rename, which lists its bound memory under `slots`, is still read.
+- A step writes the next revision of the bound project artifact when an artifact in its envelope names the memory in its field `memory`. The end record of the step names the memory in the field `memory` of that artifact.
+- The run start record lists the bound memory under the key `memory`, with the `artifact`, the `revision` and the `digest` of each.
+- The old names are refused, each with an error that names the new word: the manifest key `slots`, the flag `--slot` and the envelope field `slot`.
+- A run stored before the rename is still read. Its stored manifest may declare its memory under `slots`, and its run start record may list its bound memory under `slots`. Such a run, also one that waits at a gate, goes on: its steps receive their memory and write through it, and `loom status` names it.
 
 Every workflow in the repo declares the memory `recall`. Only the recall workflow marks it with `write`. Its content is a JSON object with a list `lessons`. Each role of the research, CVE and tender workflows puts the `text` of each lesson into its prompt. The stub makes no use of the content.
 
