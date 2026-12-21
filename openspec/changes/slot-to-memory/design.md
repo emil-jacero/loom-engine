@@ -29,7 +29,7 @@ The decisions of this change, with their reasons and the options not chosen, are
 ## Risks / Trade-offs
 
 - [A workflow folder outside the repo stops loading.] → The error names the new key. No such folder is known.
-- [The fallback for `slots` lives in two readers, one in Go and one in Python.] → Each has a test with an old record.
+- [The fallback for `slots` lives in three readers: two in Go, for the run start record and for the stored topology, and one in Python, for the frozen file.] → Each has a test with an old record.
 - [Every requirement of `workflow-slots` is written out again under `workflow-memory`.] → A script made the copy with word swaps only, and the copy was read once by hand. Verify compares the two texts with the swaps undone.
 - [S1 touches every workflow and module at once.] → It is one rename that the check command needs whole. The later slices each add one behaviour.
 

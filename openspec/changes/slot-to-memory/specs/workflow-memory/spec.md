@@ -200,7 +200,7 @@ The kernel SHALL refuse a workflow manifest that holds the key `slots`, a start 
 
 ### Requirement: A run made before the rename keeps its bound memory
 
-The kernel SHALL write only the key `memory`. Where it reads what a run bound, from its run start record or from a frozen file, it SHALL read the key `slots` when the record has no key `memory`. The recall step SHALL do the same when it reads a frozen file.
+The kernel SHALL write only the key `memory`. Where it reads what a run bound, from its run start record or from a frozen file, and where it reads what a run declared, from the topology that it stores for the run, it SHALL read the key `slots` when the record has no key `memory`. The recall step SHALL do the same when it reads a frozen file.
 
 #### Scenario: A waiting run made before the rename goes on
 - **WHEN** a run's start record holds the key `slots` with the memory `recall`, and the run waits at a gate that a person then answers
@@ -217,3 +217,23 @@ The kernel SHALL write only the key `memory`. Where it reads what a run bound, f
 #### Scenario: A new run is written with the new key
 - **WHEN** a run that binds the memory `recall` is created
 - **THEN** its start record holds the key `memory` and no key `slots`
+
+#### Scenario: A stored topology with the key slots declares its memory
+- **WHEN** the topology that the kernel stored for a run holds the key `slots` with the memory `recall`, marked as written, and no key `memory`
+- **THEN** the run declares the memory `recall`, with its description and its write
+
+#### Scenario: A stored topology with the key memory reads as before
+- **WHEN** the topology that the kernel stored for a run holds the key `memory` and no key `slots`
+- **THEN** the run declares the memory of the key `memory`
+
+#### Scenario: A stored topology with both keys reads the key memory
+- **WHEN** the topology that the kernel stored for a run holds the key `memory` with the memory `recall` and the key `slots` with the memory `notes`
+- **THEN** the run declares only the memory `recall`
+
+#### Scenario: A stored topology with neither key declares no memory
+- **WHEN** the topology that the kernel stored for a run holds neither the key `memory` nor the key `slots`
+- **THEN** the run declares no memory
+
+#### Scenario: A topology read from slots is written with the key memory
+- **WHEN** a run is created from the topology of a run whose stored topology holds the key `slots`
+- **THEN** the stored topology of the new run holds its memory under the key `memory` and no key `slots`
