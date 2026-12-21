@@ -1,6 +1,7 @@
 package view
 
 import (
+	"context"
 	"crypto/subtle"
 	"embed"
 	"encoding/json"
@@ -34,6 +35,20 @@ type Server struct {
 	// 401. A request with the right ?token= gets the cookie, HttpOnly and
 	// SameSite=Strict, so later requests need no token.
 	Token string
+	// Start checks and creates a run as loom start does, and only queues
+	// it: loom serve runs it. cmd/loom gives it. It answers the id of the
+	// new run, or the error of loom start when it refuses.
+	Start func(ctx context.Context, req StartRequest) (runID string, err error)
+}
+
+// StartRequest is the JSON object of POST /api/runs: the arguments of loom
+// start. Memory holds each value of --memory, <name>=<artifact>[@<revision>].
+// A Prompt that is empty is no --prompt.
+type StartRequest struct {
+	Workflow string   `json:"workflow"`
+	Question string   `json:"question"`
+	Prompt   string   `json:"prompt"`
+	Memory   []string `json:"memory"`
 }
 
 // viewCookie is the name of the cookie that holds the token.
