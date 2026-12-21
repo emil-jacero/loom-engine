@@ -36,7 +36,7 @@ A memory name SHALL hold lowercase letters, digits and hyphens, start with a let
 
 ### Requirement: A run binds a memory when it starts
 
-`loom start` SHALL take the flag `--memory <memory>=<project artifact>`, with `@<revision>` after the name or with none, once for each memory. The kernel SHALL refuse a flag for a memory that the workflow does not declare, a memory that is named twice, a name that is no project artifact, and a revision that does not exist. It SHALL then create no run. A declared memory with no flag SHALL be empty.
+`loom start` SHALL take the flag `--memory <memory>=<project artifact>` or `--memory <memory>=<project artifact>@<revision>`, once for each memory. The kernel SHALL refuse a flag for a memory that the workflow does not declare, a memory that is named twice, a name that is no project artifact, and a revision that does not exist. It SHALL then create no run. A declared memory with no flag SHALL be empty.
 
 #### Scenario: A flag with a name binds a revision
 - **WHEN** a person starts a run with `--memory recall=team-lessons`, and that project artifact has two revisions by a person
@@ -88,7 +88,7 @@ The run start record SHALL hold the project artifact, the revision and the diges
 
 ### Requirement: A name with no revision means the newest revision that counts
 
-A flag with no revision SHALL bind the newest revision that counts. A revision counts when a person made it, or when the run that wrote it is delivered. A revision of a run that has not ended, or that ended in another way, SHALL NOT be bound by a flag with no revision. A flag with `@<revision>` SHALL bind that revision, whoever made it.
+A flag with no revision SHALL bind the newest revision that counts. A revision counts when a person made it, or when the run that wrote it is delivered. A revision of a run that has not ended, or that ended in another way, SHALL NOT be bound by a flag with no revision. A flag with a revision, as `<memory>=<project artifact>@<revision>`, SHALL bind that revision, whoever made it.
 
 #### Scenario: The revision of a delivered run counts
 - **WHEN** a delivered run wrote revision 3 of a project artifact, and a person starts a run with the name and no revision
@@ -103,7 +103,7 @@ A flag with no revision SHALL bind the newest revision that counts. A revision c
 - **THEN** a run that is started with the name and no revision binds revision 2
 
 #### Scenario: A named revision is bound, whoever made it
-- **WHEN** a run wrote revision 3 and waits at a gate, and a person starts a run with `@3`
+- **WHEN** a run wrote revision 3 and waits at a gate, and a person starts a run with revision 3 named in the flag, as `--memory recall=team-lessons@3`
 - **THEN** the new run binds revision 3
 
 #### Scenario: A name with no revision that counts is refused

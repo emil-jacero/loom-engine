@@ -63,7 +63,7 @@ Settled at Program design.
 
 ### Start command
 
-- `loom start <workflow> <question> [--memory <memory>=<project artifact>[@<revision>]]... [--prompt <text>]`.
+- `loom start <workflow> <question> [--memory <memory>=<project artifact>]... [--prompt <text>]`, where a flag may name a revision as `<memory>=<project artifact>@<revision>`.
 - Errors: `--slot` fails with an error that says `--slot` is now `--memory`. Exit code 1, as for every refused start. The other refusals stay, with memory in their text.
 - `loom status <run>` prints one line for each bound memory.
 

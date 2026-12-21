@@ -10,6 +10,7 @@
 
 - [x] 2.1 Write the tests: kernel tests for an artifact written through `memory` and for the end record field `memory`, and recall step tests for the artifact field `memory`, covering the scenarios of S2.
 - [x] 2.2 Rename the artifact field of the envelope and of the end record to `memory`, rename `CheckSlotWrites` to `CheckMemoryWrites`, and make the recall step write `memory`. Check that `sh scripts/test.sh` passes.
+- [x] 2.3 Run `dagger generate -y` in `workflows/recall/modules/distill` after the change of its source.
 
 ## 3. The old word refused
 
@@ -20,6 +21,7 @@
 
 - [x] 4.1 Write the tests: a store test with a run start record that holds `slots`, a snapshot test with an old run and a new run, and a recall step test with a frozen file run under `slots`, covering the scenarios of S4.
 - [x] 4.2 Make `ReadBoundMemory` read `slots` when a record has no `memory`, write the frozen file with `memory`, and make the recall step read `slots` when a frozen file run has no `memory`. Check that `sh scripts/test.sh` passes.
+- [x] 4.3 Run `dagger generate -y` in `workflows/recall/modules/distill` after the change of its source.
 
 ## 5. Docs and glossary
 

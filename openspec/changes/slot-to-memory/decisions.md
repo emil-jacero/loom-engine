@@ -4,12 +4,6 @@ The context tool printed this file from the log. Do not edit it: the next print 
 
 ## Least confident
 
-### Where is an old record with the key slots read?
-
-> In the two readers that exist: the kernel's reader of the run start record (used by launches, the bundle, status and freeze), and the recall step's reader of a frozen file
-
-**Doubt:** A frozen file of an old snapshot is read by a Python step, so the fallback lives in two languages.
-
 ### What are the Go names after the rename?
 
 > Topology.Memory (map of MemoryDecl), BoundMemory for FilledSlot, ReadBoundMemory for FilledSlots, BindMemory for FillSlot, CheckMemoryWrites for CheckSlotWrites, ArtifactRef.Memory and Artifact.Memory; slots.go becomes memory.go, and each slots test file a memory test file
@@ -27,6 +21,20 @@ The context tool printed this file from the log. Do not edit it: the next print 
 > S1 tracer: memory through a run: the manifest key memory, the flag --memory, the run start record and the bundle field memory, the Python readers, every workflow.json and the Go names (manifest, start, store, Python; depends on none). S2 writes through memory: the envelope and end record field memory, the recall step writes it (envelope, store, Python; S1). S3 old names refused with the new name: slots, --slot and the envelope field slot (manifest, start, envelope; S1, S2). S4 old records read: the run start record key slots, a snapshot of old runs, an old frozen file in the recall step (store, snapshot, Python; S1). S5 docs and glossary in memory words (text only; S1).
 
 **Doubt:** S1 touches every workflow and module at once, so it is large for a tracer.
+
+### Where is an old record with the key slots read?
+
+> In the three readers that exist: the kernel's reader of the run start record (used by launches, the bundle, status and freeze), the store's read of a run's stored topology (readStoredTopology in scanRun), and the recall step's reader of a frozen file
+
+**Doubt:** The rule is now written in three places, two in Go and one in Python, so a change of it must be made in each.
+
+## Changed in the build
+
+### Where is an old record with the key slots read?
+
+- **Before:** In the two readers that exist: the kernel's reader of the run start record (used by launches, the bundle, status and freeze), and the recall step's reader of a frozen file
+- **Now:** In the three readers that exist: the kernel's reader of the run start record (used by launches, the bundle, status and freeze), the store's read of a run's stored topology (readStoredTopology in scanRun), and the recall step's reader of a frozen file
+- **Decided by:** agent
 
 ## Product design
 
@@ -123,7 +131,6 @@ The context tool printed this file from the log. Do not edit it: the next print 
 
 | Decision | Decided | By |
 | --- | --- | --- |
-| Where is an old record with the key slots read? | In the two readers that exist: the kernel's reader of the run start record (used by launches, the bundle, status and freeze), and the recall step's reader of a frozen file | agent |
 | How are the old names refused? | The manifest check, the flag parser and the envelope check each name the old word and the new one in their error | agent |
 | Seam of the manifest | Loading a workflow (kernel manifest tests and loom check) | agent |
 | Seam of loom start | The command's entry, as cmd/loom/slots_test.go tests it today | agent |
@@ -133,18 +140,7 @@ The context tool printed this file from the log. Do not edit it: the next print 
 | Seam of the Python roles and steps | The Python unit tests of modules/role and of each workflow module | agent |
 | Seam of the docs, specs and glossary | Not proven by a test | agent |
 | Gap: which seam proves that a step's end record says memory? | The store seam: Finish writes the artifact reference with the field memory | agent |
-
-### Where is an old record with the key slots read?
-
-> In the two readers that exist: the kernel's reader of the run start record (used by launches, the bundle, status and freeze), and the recall step's reader of a frozen file
-
-**Why:** Each reader takes memory and falls back to slots when the record has no memory; every writer writes memory only.
-
-**Not chosen:**
-
-- A translation layer at the store's edge that rewrites every record it reads: A second path for every read, for a key that two readers use.
-
----
+| Where is an old record with the key slots read? | In the three readers that exist: the kernel's reader of the run start record (used by launches, the bundle, status and freeze), the store's read of a run's stored topology (readStoredTopology in scanRun), and the recall step's reader of a frozen file | agent |
 
 ### How are the old names refused?
 
@@ -220,6 +216,18 @@ The context tool printed this file from the log. Do not edit it: the next print 
 
 **Why:** The gap check found that no row named the end record, which the answer every public name covers; the store tests read the end record back.
 
+---
+
+### Where is an old record with the key slots read?
+
+> In the three readers that exist: the kernel's reader of the run start record (used by launches, the bundle, status and freeze), the store's read of a run's stored topology (readStoredTopology in scanRun), and the recall step's reader of a frozen file
+
+**Why:** The build found a third old record: the topology that the runs table stores for each run. Without its fallback a waiting run made before the rename declares no memory, and its write is refused (fix slice S6). Each reader takes memory and falls back to slots when the record has no memory; every writer writes memory only.
+
+**Not chosen:**
+
+- A translation layer at the store's edge that rewrites every record it reads: A second path for every read, for a key that three readers use.
+
 ## Program design
 
 | Decision | Decided | By |
@@ -272,6 +280,7 @@ The context tool printed this file from the log. Do not edit it: the next print 
 | Decision | Decided | By |
 | --- | --- | --- |
 | How is the rename cut into slices? | S1 tracer: memory through a run: the manifest key memory, the flag --memory, the run start record and the bundle field memory, the Python readers, every workflow.json and the Go names (manifest, start, store, Python; depends on none). S2 writes through memory: the envelope and end record field memory, the recall step writes it (envelope, store, Python; S1). S3 old names refused with the new name: slots, --slot and the envelope field slot (manifest, start, envelope; S1, S2). S4 old records read: the run start record key slots, a snapshot of old runs, an old frozen file in the recall step (store, snapshot, Python; S1). S5 docs and glossary in memory words (text only; S1). | agent |
+| The baseline tests fail on five leftover folders under modules/. May I remove them? | Remove the five folders | owner |
 
 ### How is the rename cut into slices?
 
@@ -282,3 +291,16 @@ The context tool printed this file from the log. Do not edit it: the next print 
 **Not chosen:**
 
 - One slice for the whole rename: The old-record fallback and the refusals would hide inside a large diff with no test of their own.
+
+---
+
+### The baseline tests fail on five leftover folders under modules/. May I remove them?
+
+> Remove the five folders
+
+**Why:** 
+
+**Not chosen:**
+
+- I remove them myself: The build waits until you have done it and said so.
+- Stop the build: The rename waits, and the two parked changes with it.
