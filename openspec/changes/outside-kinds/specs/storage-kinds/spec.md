@@ -180,7 +180,7 @@ A login file can hold several logins for one registry, each for a path in it. Lo
 
 ### Requirement: Loom reads the entries of a login file as podman does
 
-When a login file names a credential helper for the registry, Loom SHALL ask the helper only. Else the entry that fits best SHALL decide: when it holds no login, Loom takes no other one from that file.
+When a login file names a credential helper for the registry, Loom SHALL ask the helper only. Else the entry that fits best SHALL decide: when it holds no login, Loom takes no other one from that file. An entry with a scheme, such as `https://example.com`, stands for the whole registry when the file has none under the name of the registry.
 
 #### Scenario: Only the helper for the registry is asked
 - **WHEN** a login file names a credential helper for the registry and also holds a login that fits the source
@@ -308,7 +308,7 @@ When git cannot read a place, the message SHALL repeat the line in which git, or
 
 ### Requirement: A message about ssh shows what Loom does not know as such
 
-When ssh fails, git ends with a line of its own, such as that it could not read from the remote repository, that the remote end hung up, or that it expected more. A reason of ssh that Loom knows SHALL stand in its place. With no such reason, the message SHALL give the line of git first. The last line of ssh that holds a letter or a digit SHALL follow it, and no other line of git, unless it belongs to a warning that Loom knows, or comes after a warning in a frame.
+When ssh fails, git ends with a line of its own, such as that it could not read from the remote repository. A reason of ssh that Loom knows SHALL stand in its place. Else the message SHALL give the line of git first, and after it the last line of ssh with a letter or a digit. A line of a warning that Loom knows, or after a warning in a frame, is no such line. A `remote:` line is one only when git could not read from the remote repository.
 
 #### Scenario: A connection that breaks keeps the reason of ssh
 - **WHEN** the connection breaks in the middle of an answer, ssh says `Connection reset by 192.0.2.1 port 22`, and git ends with a line about the end of the answer, such as `fatal: the remote end hung up unexpectedly` or `fatal: expected flush after ref listing`
