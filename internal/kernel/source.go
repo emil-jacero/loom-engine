@@ -33,12 +33,14 @@ const maxSource = 1000
 var outsideStarts = []string{"git+https://", "git+http://", "git+ssh://", "git+file://", "https://", "http://", "oci://"}
 
 // ParseSource reads what a person typed. A text that starts as a source
-// outside Loom is refused when its address holds a password, when a web
-// address holds a user name, or when it has more than 1000 characters. A text
+// outside Loom is refused when its address holds a password, when a web or an
+// OCI address holds a user name, or when it has more than 1000 characters. A text
 // that starts as a git source is one: its place is the address without git+
 // and without the name, and its name is the text after the last @ of the
 // path. A git source with no name, or with a name that starts with a hyphen,
-// is refused. Every other text is a local file. It makes no call and reads no
+// is refused. A text that starts with oci:// is an OCI artifact: its place is
+// the registry and the repository, and its name is a tag or a digest, one of
+// which it must have. Every other text is a local file. It makes no call and reads no
 // file. No error holds a part of the text.
 func ParseSource(text string) (Source, error) {
 	file := Source{Type: SourceFile, Text: text}
@@ -56,6 +58,13 @@ func ParseSource(text string) (Source, error) {
 	}
 	if utf8.RuneCountInString(text) > maxSource {
 		return Source{}, fmt.Errorf("the source has more than %d characters, which is the limit", maxSource)
+	}
+	if start == "oci://" {
+		place, ref, err := parseOCI(text[len(start):])
+		if err != nil {
+			return Source{}, err
+		}
+		return Source{Type: SourceOCI, Text: text, Place: place, Ref: ref}, nil
 	}
 	if !strings.HasPrefix(start, "git+") {
 		return file, nil
@@ -91,7 +100,10 @@ func checkAuthority(start, rest string) error {
 		user := rest[:at]
 		host = rest[at+1:]
 		// A user name in a web address is often an access token.
-		if start != "git+ssh://" && start != "git+file://" && start != "oci://" {
+		if start == "oci://" {
+			return errors.New("a source holds no login: give the registry with no user name and no password")
+		}
+		if start != "git+ssh://" && start != "git+file://" {
 			return errors.New("a source holds no login: give the web address with no user name and no password")
 		}
 		if strings.Contains(user, ":") || strings.Contains(strings.ToLower(user), "%3a") {
