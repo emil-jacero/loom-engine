@@ -262,15 +262,15 @@ func (l *ociLogins) credential(ctx context.Context, _ string) (auth.Credential, 
 }
 
 // find returns the login of the first file that holds one that fits the
-// source. A file that cannot be read is noted and passed over. The errors of
-// the library are not passed on, because they can hold a part of a login.
+// source. A file that cannot be read, or not in full, is noted, and the login
+// that it gives is used all the same. The errors of the library are not passed
+// on, because they can hold a part of a login.
 func (l *ociLogins) find(ctx context.Context) auth.Credential {
 	l.asked = true
 	for _, file := range loginFiles() {
 		login, err := l.fromFile(ctx, file)
 		if err != nil {
 			l.unread = append(l.unread, file)
-			continue
 		}
 		if login != auth.EmptyCredential {
 			return login
@@ -289,7 +289,9 @@ type loginFile struct {
 
 // fromFile returns the login of one file for the source, as choose picks it.
 // An empty one says that the file holds none, or that the entry which decides
-// is empty.
+// is empty. An error says that the file could not be read in full: a login can
+// come with it, when a helper for every registry cannot be asked and an entry
+// of the file decides.
 func (l *ociLogins) fromFile(ctx context.Context, path string) (auth.Credential, error) {
 	// The store reads the helpers too, and entries reads the file only.
 	store, err := credentials.NewStore(path, credentials.StoreOptions{})
@@ -313,13 +315,19 @@ func (l *ociLogins) fromFile(ctx context.Context, path string) (auth.Credential,
 			return auth.EmptyCredential, err
 		}
 	}
+	var unasked error
 	for _, q := range l.choose(file, store, entries) {
 		login, err := q.store.Get(ctx, q.key)
-		if err != nil || login != auth.EmptyCredential {
-			return login, err
+		switch {
+		case err != nil && q.goOn:
+			unasked = err
+		case err != nil:
+			return auth.EmptyCredential, err
+		case login != auth.EmptyCredential:
+			return login, unasked
 		}
 	}
-	return auth.EmptyCredential, nil
+	return auth.EmptyCredential, unasked
 }
 
 // oldDockerHub is the key under which docker keeps the login of Docker Hub.
@@ -329,26 +337,32 @@ const oldDockerHub = "https://index.docker.io/v1/"
 type loginQuestion struct {
 	store credentials.Store
 	key   string
+	// goOn says that the next question follows when this one cannot be
+	// answered.
+	goOn bool
 }
 
-// choose says what to ask of one login file for the source, in order, as
-// podman chooses it (man containers-auth.json). A credential helper that the
-// file names for the registry is asked alone. Else the entry that fits best
-// decides, also when it is empty: that of the repository, then that of each
-// path above it, and that of the whole registry. The older names of the
-// registry count only when the file holds none of these, and one of them
-// decides too: the first that the file holds, also when it is empty. A helper
-// is never asked for a path.
+// choose says what to ask of one login file for the source, in order. The
+// first login that a question gives counts. A credential helper that the file
+// names for the registry is asked alone. Else the entry for the repository, or
+// for a path above it, decides, also when it is empty. Else a helper for every
+// registry is asked, and when it gives no login, the entry of the whole
+// registry decides, also when it is empty. The older names of the registry
+// count only when the file holds none of these, and one of them decides too:
+// the first that the file holds, also when it is empty. A helper is never asked
+// for a path.
 //
 // For a key that the file does not hold, the library takes any login of the
 // same host, such as one for another path. So entries is asked only for a key
 // that the file holds.
 //
-// Where docker differs from podman, Loom does as docker does: a helper for
-// every registry is asked for the whole registry, also beside an empty entry
-// for it, for Docker Hub under docker.io and then under its old key. When the
-// file holds nothing under docker.io, a helper for that old key is asked alone,
-// before the helper for every registry and the entries under older names.
+// The entries are chosen as podman chooses them (man containers-auth.json).
+// Where docker differs, Loom does as docker does: the helper for every registry
+// is asked for the whole registry, also beside an entry for it, for Docker Hub
+// under docker.io and then under its old key, unless the file names another
+// helper for that key. When the file holds nothing under docker.io, a helper
+// for that old key is asked alone, before the helper for every registry and the
+// entries under older names.
 func (l *ociLogins) choose(file loginFile, store, entries credentials.Store) []loginQuestion {
 	name, repository, _ := strings.Cut(l.place, "/")
 	hub := false
@@ -358,24 +372,26 @@ func (l *ociLogins) choose(file loginFile, store, entries credentials.Store) []l
 		name, hub = "docker.io", true
 	}
 	if file.CredHelpers[name] != "" {
-		return []loginQuestion{{store, name}}
+		return []loginQuestion{{store: store, key: name}}
 	}
 	for key := name + "/" + repository; key != name; key = key[:strings.LastIndex(key, "/")] {
 		if _, held := file.Auths[key]; held {
-			return []loginQuestion{{entries, key}}
+			return []loginQuestion{{store: entries, key: key}}
 		}
 	}
-	if _, held := file.Auths[name]; hub && !held && file.CredHelpers[oldDockerHub] != "" {
-		return []loginQuestion{{store, oldDockerHub}}
+	old := file.CredHelpers[oldDockerHub]
+	if _, held := file.Auths[name]; hub && !held && old != "" {
+		return []loginQuestion{{store: store, key: oldDockerHub}}
 	}
+	var questions []loginQuestion
 	if file.CredsStore != "" {
-		if hub {
-			return []loginQuestion{{store, name}, {store, oldDockerHub}}
+		questions = append(questions, loginQuestion{store: store, key: name, goOn: true})
+		if hub && (old == "" || old == file.CredsStore) {
+			questions = append(questions, loginQuestion{store: store, key: oldDockerHub, goOn: true})
 		}
-		return []loginQuestion{{store, name}}
 	}
 	if _, held := file.Auths[name]; held {
-		return []loginQuestion{{entries, name}}
+		return append(questions, loginQuestion{store: entries, key: name})
 	}
 	// Old files of docker name a whole registry with a scheme.
 	var older []string
@@ -391,10 +407,10 @@ func (l *ociLogins) choose(file loginFile, store, entries credentials.Store) []l
 	}
 	for _, key := range older {
 		if _, held := file.Auths[key]; held {
-			return []loginQuestion{{entries, key}}
+			return append(questions, loginQuestion{store: entries, key: key})
 		}
 	}
-	return nil
+	return questions
 }
 
 // oldKey says whether a key of a login file is an address of the whole
