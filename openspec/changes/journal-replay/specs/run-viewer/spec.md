@@ -165,3 +165,7 @@ A person SHALL be able to start a run of a workflow from the viewer, with its qu
 #### Scenario: A workflow path is refused
 - **WHEN** a person starts a workflow from the viewer by a folder path, such as `../other` or an absolute path, even one that holds a `workflow.json`
 - **THEN** the viewer refuses the start, and the store holds no new run
+
+#### Scenario: A start that is no single JSON object is refused
+- **WHEN** a person's page sends a start whose body is not of the type `application/json`, is larger than 1 MiB, or holds more than one JSON value
+- **THEN** the viewer refuses it, and the store holds no new run

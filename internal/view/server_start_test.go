@@ -347,3 +347,118 @@ func TestAStartOfAWorkflowPathReachesNoStart(t *testing.T) {
 		})
 	}
 }
+
+// A start that is no single JSON object is refused (fix round 2; design.md,
+// Interface sheet, Viewer server: the body is one JSON object of the type
+// application/json, at most 1 MiB, and 400 for any other).
+
+// sizedRun is a start of stub whose body is exactly size bytes: skyRun's
+// fields, with the question padded with the letter a.
+func sizedRun(t *testing.T, size int) string {
+	t.Helper()
+	head, tail := `{"workflow": "stub", "question": "`, `"}`
+	pad := size - len(head) - len(tail)
+	if pad < 0 {
+		t.Fatalf("a start of %d bytes is too small to hold a question", size)
+	}
+	return head + strings.Repeat("a", pad) + tail
+}
+
+func TestAJSONStartSentAsAnotherTypeStartsNothing(t *testing.T) {
+	// Scenario: A start that is no single JSON object is refused
+	// Fails when: a POST /api/runs whose body is a valid JSON object of a start, sent as text/plain or with no Content-Type, as a page of another site may send it with no preflight, reaches Start or is answered with another status than 400
+	for name, contentType := range map[string]string{
+		"text/plain":              "text/plain",
+		"text/plain with charset": "text/plain;charset=UTF-8",
+		"with no Content-Type":    "",
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, s := startOnLoopback(t)
+			r := postRuns(skyRun)
+			if contentType == "" {
+				r.Header.Del("Content-Type")
+			} else {
+				r.Header.Set("Content-Type", contentType)
+			}
+			status, raw := answer(serve(h, r))
+			if status != http.StatusBadRequest || len(s.calls()) != 0 {
+				t.Fatalf("POST /api/runs of a JSON object sent as %q: status %d and %d calls of Start, want 400 and none: %s", contentType, status, len(s.calls()), raw)
+			}
+		})
+	}
+}
+
+func TestAStartSentAsJSONWithACharsetIsQueued(t *testing.T) {
+	// Scenario: A start that is no single JSON object is refused
+	// Fails when: the server refuses a start sent as application/json with a parameter, as application/json; charset=utf-8, because it compares the whole Content-Type and not its media type
+	h, s := startOnLoopback(t)
+	r := postRuns(skyRun)
+	r.Header.Set("Content-Type", "application/json; charset=utf-8")
+	queuedID(t, serve(h, r))
+	if len(s.calls()) != 1 {
+		t.Fatalf("Start was called %d times, want once", len(s.calls()))
+	}
+}
+
+func TestABodyOverOneMiBStartsNothing(t *testing.T) {
+	// Scenario: A start that is no single JSON object is refused
+	// Fails when: a POST /api/runs whose body is a valid JSON object of 1 MiB and one byte reaches Start or is answered with another status than 400, as when the server reads a body of any size
+	h, s := startOnLoopback(t)
+	status, raw := answer(serve(h, postRuns(sizedRun(t, 1<<20+1))))
+	if len(raw) > 200 {
+		raw = raw[:200]
+	}
+	if status != http.StatusBadRequest || len(s.calls()) != 0 {
+		t.Fatalf("POST /api/runs with a body of 1 MiB and one byte: status %d and %d calls of Start, want 400 and none: %s", status, len(s.calls()), raw)
+	}
+}
+
+func TestABodyOfOneMiBIsQueued(t *testing.T) {
+	// Scenario: A start that is no single JSON object is refused
+	// Fails when: the server refuses a valid start whose body is exactly 1 MiB, as with a limit set lower than 1 MiB or off by one
+	h, s := startOnLoopback(t)
+	queuedID(t, serve(h, postRuns(sizedRun(t, 1<<20))))
+	if len(s.calls()) != 1 {
+		t.Fatalf("Start was called %d times, want once", len(s.calls()))
+	}
+}
+
+func TestABodyOfTwoJSONValuesStartsNothing(t *testing.T) {
+	// Scenario: A start that is no single JSON object is refused
+	// Fails when: a POST /api/runs whose body holds a JSON object of a start and then a second JSON value reaches Start with the first object, or is answered with another status than 400
+	for name, body := range map[string]string{
+		"two objects":            skyRun + skyRun,
+		"an object and a number": skyRun + " 1",
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, s := startOnLoopback(t)
+			status, raw := answer(serve(h, postRuns(body)))
+			if status != http.StatusBadRequest || len(s.calls()) != 0 {
+				t.Fatalf("POST /api/runs with the body %s: status %d and %d calls of Start, want 400 and none: %s", body, status, len(s.calls()), raw)
+			}
+		})
+	}
+}
+
+func TestAStartThatEndsInANewlineIsQueued(t *testing.T) {
+	// Scenario: A start that is no single JSON object is refused
+	// Fails when: the server refuses one JSON object of a start followed only by white space, as a body that ends with a newline, as if it held a second value
+	h, s := startOnLoopback(t)
+	queuedID(t, serve(h, postRuns(skyRun+"\n")))
+	if len(s.calls()) != 1 {
+		t.Fatalf("Start was called %d times, want once", len(s.calls()))
+	}
+}
+
+func TestAViewerWithNoStartAnswers501(t *testing.T) {
+	// Scenario: A refused start creates no run
+	// Fails when: a viewer built with no Start function answers a valid POST /api/runs with another status than 501, as 400, 201 or a crash on the missing function, or the store holds a new run after it
+	h := onLoopback(t)
+	status, raw := answer(serve(h, postRuns(skyRun)))
+	if status != http.StatusNotImplemented {
+		t.Fatalf("POST /api/runs to a viewer with no Start: status %d, want 501: %s", status, raw)
+	}
+	if rows, _ := runList(t, h); len(rows) != 0 {
+		t.Fatalf("after POST /api/runs to a viewer with no Start the store holds %d runs, want none: %+v", len(rows), rows)
+	}
+}

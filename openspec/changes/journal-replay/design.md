@@ -104,7 +104,7 @@ Settled at Program design.
   - `GET /api/bodies/{digest}`: the raw body. 404 for an unknown digest.
   - `GET /api/workflows`: each folder with its name, and its error when it does not load.
   - `GET /api/workflows/{name}/drawing`: the drawing. 404 for an unknown name, 422 for a folder that does not load.
-  - `POST /api/runs`: a JSON object with `workflow`, `question`, `prompt` and `memory` (a list of `<name>=<artifact>[@<revision>]`). The workflow is a name of the workflow list, never a path. 201 with `{id}`. 400 with the message of `loom start` when it refuses, and 400 for a workflow given as a path.
+  - `POST /api/runs`: a JSON object with `workflow`, `question`, `prompt` and `memory` (a list of `<name>=<artifact>[@<revision>]`). The workflow is a name of the workflow list, never a path. 201 with `{id}`. 400 with the message of `loom start` when it refuses, and 400 for a workflow given as a path. The body is one JSON object of the type `application/json`, at most 1 MiB: 400 for any other. 501 when the server has no Start function.
 - Guard: on a loopback address, 403 for a Host that is not the listen address and for an Origin that is not the page's own. With a token, 401 without the token or its cookie. The first request with `?token=` sets the cookie `loom_view`, HttpOnly and SameSite=Strict.
 - The API serves only the page of the same binary. It is no public contract.
 - Hides: the fold, the layout, the tail of the journal, the reads of the store.
