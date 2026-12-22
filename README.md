@@ -6,7 +6,7 @@ This repo is the engine of Loom: the `loom` command, written in Go, and the work
 
 ## Status
 
-Loom is early and experimental. Today it runs on one machine, for one person. Version 1 has twelve milestones, and the first three are closed: a first workflow that survives a long wait, feedback, and workflows as folders. Milestone 4, artifacts, has started: its first three changes, the artifact model, the sources outside Loom and the artifacts of what a run takes in, are built. [`docs/roadmap.md`](docs/roadmap.md) holds the plan, and what each closed milestone showed.
+Loom is early and experimental. Today it runs on one machine, for one person. Version 1 has twelve milestones, and the first three are closed: a first workflow that survives a long wait, feedback, and workflows as folders. Milestone 4, artifacts, has started. Its first three changes are built: the artifact model, the sources outside Loom and the artifacts of what a run takes in. [`docs/roadmap.md`](docs/roadmap.md) holds the plan, and what each closed milestone showed.
 
 [`docs/design.md`](docs/design.md) describes where Loom is going: a platform for teams. Most of that is not built yet.
 

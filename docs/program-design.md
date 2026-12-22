@@ -72,7 +72,7 @@ type Run struct {
     ID, Workflow, Module, ModuleDigest string // Module: the workflow folder
     Topology Topology           // copied at start
     Input    json.RawMessage    // the question
-    TookIn   []ArtifactRef      // set at creation: the stored contents that become artifacts of the run
+    TookIn   []ArtifactRef      // what the run takes in, as artifacts of the run
     State    string             // a step id
     Status   Status
     Visits   map[string]int     // times each step was entered
@@ -86,7 +86,7 @@ func Next(t Topology, state string, visits map[string]int, result string) (strin
 type Envelope struct{ /* the JSON below, field for field */ }
 
 type Store interface {
-    CreateRun(Run) error                 // the run, its start record and the revisions of what it takes in, together
+    CreateRun(Run) error
     Requeue() error                      // at startup: running -> ready
     NextReady(skip ...string) (Run, bool, error)
     Bundle(Run) ([]byte, error)          // the step's input, built from the store
@@ -124,7 +124,7 @@ func (WebReader) Read(ctx context.Context, address string) (content []byte, medi
 
 `revisions` holds one row for each revision of an artifact. `facts(artifact, number, name, value)` holds the open facts of a revision, one row for each fact, keyed by the artifact, the number and the name. The columns of a revision stay as they are. The storage kind, the place and the source of a revision are rows of `facts` too, written by the kernel as `loom.storage_kind`, `loom.place` and `loom.source`. A revision with no row for a storage kind is a file. The column of the digest of a pointer holds its content id, and the artifact directory holds no file for it.
 
-`runs` holds the fields of `Run`, one row per run. What a run takes in has no column there: it is rows of `revisions`, written in the transaction that creates the run, after each content is in the artifact directory. `journal(seq INTEGER PRIMARY KEY, run_id, time, event, step, attrs, body)` holds one row per record. `bodies(digest TEXT PRIMARY KEY, size, data)` holds the raw request and reply body of each model call once, gzip compressed, keyed by the SHA-256 digest of its raw bytes (ADR 0022).
+`runs` holds the fields of `Run`, one row per run. The artifacts of what a run takes in are rows of `revisions`. `journal(seq INTEGER PRIMARY KEY, run_id, time, event, step, attrs, body)` holds one row per record. `bodies(digest TEXT PRIMARY KEY, size, data)` holds the raw request and reply body of each model call once, gzip compressed, keyed by the SHA-256 digest of its raw bytes (ADR 0022).
 
 Events: `loom.run.start`, `loom.step.start` (the bundle), `loom.step.end` (outcome, output, conversations, tool calls, artifact digests), `loom.retry` (why a launch failed), `loom.gate.answer`, `loom.stop_request.start` (`by` and `reason`) and `loom.run.end` (the status, and `by` and `reason` for a run that a person ended). The model proxy writes two more for each model call (ADR 0021): `loom.model_call.start` (the call id, the model, whether the reply streams, and the request by digest and size) and `loom.model_call.end` (the model, the status, the HTTP status, the request id, the stop reason, the duration, the usage, a refused tool or an error, the reply by digest and size, and the thinking, text and tool calls of the reply).
 

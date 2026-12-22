@@ -2,7 +2,7 @@
 
 This file holds the decisions of the owner for milestone 4 that are no architectural decisions. The form of the address of an artifact has its own record, ADR 0024. The spec `artifact-revisions` holds the behaviour of the first change. This file holds the reasons and the forms that were not chosen.
 
-Decisions 1 to 15 were made on 2026-12-21, in the Idea phase of the change `artifact-model`. Decisions 16 to 20 were made on 2026-12-22, in the Idea phase of the change `run-inputs`. Each decision ends with who decided it: the owner, the agent as a default that the owner may change, or a rule of the repo.
+Decisions 1 to 15 were made on 2026-12-21, in the Idea phase of the change `artifact-model`. Decisions 16 and 17 were made on 2026-12-22, in the Idea phase of the change `run-inputs`. That change holds its other decisions in its own `decisions.md`. Each decision ends with who decided it: the owner, the agent as a default that the owner may change, or a rule of the repo.
 
 ## The milestone as a whole
 
@@ -19,7 +19,7 @@ Decisions 1 to 15 were made on 2026-12-21, in the Idea phase of the change `arti
 ## What a step takes in and gives out
 
 7. **A step gets only what it declares as its input.** The other form was everything, with the declaration as a record. A step could then read what it did not declare, so the record could be wrong and nothing would show it. Milestone 7 would have to make the rule strict anyway. (By: owner.)
-8. **The question and the prompt of a start, the frozen file of a snapshot, and the output that a step hands to later steps become artifacts.** The owner's aim is that every input and every output of a step is an artifact. The manifest and the step modules that a run used did not get picked. The output of a step for later steps waits for the fourth change (point 18). (By: owner.)
+8. **The question and the prompt of a start, the frozen file of a snapshot, and the output that a step hands to later steps become artifacts.** The owner's aim is that every input and every output of a step is an artifact. The manifest and the step modules that a run used did not get picked. The output of a step for later steps waits for the fourth change, as the decisions of the change `run-inputs` say. (By: owner.)
 9. **The rule covers what a step hands over: its data and its files.** A secret must never be stored as an artifact. The config of a step is a part of the manifest. The outcome, the error and the tool call counts steer or measure the run, and no later step takes them in. Whether the answer of a gate and the conversations with the model become artifacts is asked in the run of the change that adds the declarations, because the first change does not rest on it. (By: agent.)
 
 ## Facts and kinds
@@ -36,14 +36,5 @@ Decisions 1 to 15 were made on 2026-12-21, in the Idea phase of the change `arti
 
 ## What a run takes in
 
-16. **A thing is an artifact when two questions both get a yes.** Can it be kept so that it is the same tomorrow? Does somebody need to name it later? The first is needed because a revision never changes. The second keeps out what is stored and nobody opens. So these are no artifact: an address, a secret, something live, a setting, a signal and the history of a run. (By: the agent proposed the test, and the choice of the owner followed it.)
-17. **The third change names only what a run takes in already.** That is the question, the prompt and the frozen file of a snapshot. The other forms were named inputs together with a real workflow that uses them, which is much larger because the workflow needs a role, prompts and a check of its quality, and the earlier plan proven with the test workflow, which guesses a form that may have to change. (By: owner.)
-
-    This puts off the items below until a workflow needs them, because no workflow in the repo needs one now, so its form would be a guess. The owner answered the first questions on them before putting them off, and the change that takes them up starts from these answers:
-    - A workflow declares named inputs. Each one is required, unless the workflow marks it as optional.
-    - A step gets the files of a git commit or an OCI artifact in a folder. Loom fetches them at the start and keeps them until the run ends.
-    - A start takes a source from outside, which Loom adds to the artifact store by itself.
-    - An artifact that another run wrote can be an input.
-18. **A file that is no text from a step waits for the fourth change,** which designs what a step gives out. In this change it would make the form in which a step returns its results change twice. The data that a step hands to the next step waits for the fourth change too, so point 8 holds for it only from then. (By: the owner for the file, the agent for the data.)
-19. **The three artifacts of a run are named `question`, `prompt` and `snapshot`.** The other form was `question.txt`, `prompt.txt` and `snapshot.json`, which is longer and which a step can more easily choose too. (By: owner.)
-20. **A version of a website, such as test or staging, can become an artifact later,** as the storage kind "Web server" of the roadmap. (By: owner.)
+16. **A thing is an artifact when two questions both get a yes.** Can it be kept so that it is the same tomorrow? Does somebody need to name it later? The first is needed because a revision never changes. The second keeps out what is stored and nobody opens. So these are no artifact: an address, a secret, something live, a setting, a signal and the journal. (By: the agent proposed the test, and the choice of the owner followed it.)
+17. **A version of a website, such as test or staging, can become an artifact later,** as the storage kind "Web server" of the roadmap. (By: owner.)
