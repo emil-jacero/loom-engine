@@ -1,6 +1,7 @@
 package ociregistry
 
 import (
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
@@ -49,7 +50,26 @@ func NoLogins(t testing.TB) *Logins {
 // key, and sets the variable that names the place.
 func (l *Logins) Write(t testing.TB, place, key string, login Login) {
 	t.Helper()
-	l.WriteText(t, place, fmt.Sprintf("{\n\t\"auths\": {\n\t\t%q: {\n\t\t\t\"auth\": %q\n\t\t}\n\t}\n}", key, login.basic()))
+	l.WriteAll(t, place, map[string]Login{key: login})
+}
+
+// WriteAll writes a login file at one of the places, with each login under its
+// key, sets the variable that names the place, and returns the path of the
+// file.
+func (l *Logins) WriteAll(t testing.TB, place string, logins map[string]Login) string {
+	t.Helper()
+	type entry struct {
+		Auth string `json:"auth"`
+	}
+	entries := map[string]entry{}
+	for key, login := range logins {
+		entries[key] = entry{login.basic()}
+	}
+	text, err := json.MarshalIndent(map[string]any{"auths": entries}, "", "\t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l.WriteText(t, place, string(text))
 }
 
 // WriteText writes a login file with this text at one of the places, sets the

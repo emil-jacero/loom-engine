@@ -267,20 +267,20 @@ func TestOCIKindFollowsNoRedirectToAPlainAddress(t *testing.T) {
 // dockerHub is a stand-in for Docker Hub with the manifest App under the tag
 // 1.2 of ada/app, which needs the login of Ada. Docker Hub serves its
 // manifests at other names than docker.io, and gives a token at a third.
-func dockerHub(t *testing.T) *proxy {
+func dockerHub(t *testing.T) (*proxy, *ociregistry.Registry) {
 	t.Helper()
 	r := &ociregistry.Registry{Login: ociregistry.Ada, Realm: "https://auth.docker.io/token"}
 	r.Put("ada/app", "1.2", ociregistry.Manifest{MediaType: ociregistry.ImageManifest, Content: ociregistry.App})
 	return newProxy(t, map[string]http.Handler{
 		"registry-1.docker.io": r, "index.docker.io": r, "auth.docker.io": r,
-	})
+	}), r
 }
 
 func TestOCIKindReadsDockerHubWithTheLoginOfDocker(t *testing.T) {
 	// Scenario: A private registry is read with the login of docker
 	// Fails when: docker.io is not read at the address of Docker Hub, or the login that docker keeps for it, under https://index.docker.io/v1/, is not found
 	logins := ociregistry.NoLogins(t)
-	p := dockerHub(t)
+	p, _ := dockerHub(t)
 	logins.Write(t, ociregistry.DockerConfig, "https://index.docker.io/v1/", ociregistry.Ada)
 	if got, want := p.resolve(t, "oci://docker.io/ada/app:1.2"), "pointer: docker.io/ada/app "+ociregistry.AppDigest; got != want {
 		t.Errorf("the process printed %q, want %q", got, want)
@@ -291,7 +291,7 @@ func TestOCIKindReadsDockerHubWithTheLoginOfPodman(t *testing.T) {
 	// Scenario: A private registry is read with the login of podman
 	// Fails when: the login that podman keeps for Docker Hub, under docker.io, is not found
 	logins := ociregistry.NoLogins(t)
-	p := dockerHub(t)
+	p, _ := dockerHub(t)
 	logins.Write(t, ociregistry.PodmanFile, "docker.io", ociregistry.Ada)
 	if got, want := p.resolve(t, "oci://docker.io/ada/app:1.2"), "pointer: docker.io/ada/app "+ociregistry.AppDigest; got != want {
 		t.Errorf("the process printed %q, want %q", got, want)

@@ -166,6 +166,18 @@ Loom SHALL use the logins that the person's own tools hold: those of git for a c
 - **WHEN** a person adds a commit of a repository on a web server that needs a login, and git holds none
 - **THEN** the command fails and does not wait for an input
 
+### Requirement: A login for a path of a registry is used for that path only
+
+A login file can hold several logins for one registry, each for a path in it. Loom SHALL take the login from the first file that holds one that fits the source. In that file, the login that fits the most of the registry and the repository SHALL win, and the login of the whole registry comes last. Loom MUST NOT send a login that a file holds for another path.
+
+#### Scenario: The login for the path of the source is used
+- **WHEN** the file of podman holds a login for the registry, one for the path of the source and one for another path, and a person adds an artifact of that path
+- **THEN** a revision is added, and Loom sent only the login for the path of the source
+
+#### Scenario: A login for another path is not sent
+- **WHEN** a registry needs a login, and the files hold only a login for another path of it
+- **THEN** the command fails, says that a login is needed, and Loom sent no login
+
 ### Requirement: A login file that cannot be read does not stop a read
 
 When a login file of docker or podman cannot be read, Loom SHALL go on to the next file. When the registry then refuses the read, the message SHALL name the file.
@@ -224,7 +236,7 @@ A server can make git keep data in memory before a limit of size counts it, such
 
 ### Requirement: A failed read by git says why
 
-When git cannot read a place, the message SHALL repeat the line in which git, or the ssh program that git starts, says why. The line is in English and holds no login. A warning MUST NOT take its place.
+When git cannot read a place, the message SHALL repeat the line in which git, or the ssh program that git starts, says why. The line is in English and holds no login. A warning MUST NOT take its place: when ssh gives a warning and no reason, the message SHALL repeat the line of git.
 
 #### Scenario: A warning of git does not hide the cause
 - **WHEN** git prints a warning before the line that says why it failed
@@ -233,6 +245,10 @@ When git cannot read a place, the message SHALL repeat the line in which git, or
 #### Scenario: A warning of ssh does not hide the cause
 - **WHEN** the ssh program prints a warning, in any form, before the line that says why it failed
 - **THEN** the message holds the line with the cause, such as `Permission denied (publickey).`, and not the warning
+
+#### Scenario: A warning of ssh with no cause after it is not shown
+- **WHEN** the ssh program prints a warning and then ends without a line that says why
+- **THEN** the message holds the line of git that it could not read from the remote repository, and no line of the warning
 
 ### Requirement: A capture is a copy of what a web address sent
 

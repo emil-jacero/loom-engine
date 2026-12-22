@@ -140,6 +140,37 @@ func TestGitKindSaysTheCauseOfSSH(t *testing.T) {
 	}
 }
 
+// lostServer is what git says after ssh ended with a failure.
+const lostServer = "fatal: Could not read from remote repository."
+
+func TestGitKindShowsNoWarningOfSSHWithoutACause(t *testing.T) {
+	// Scenario: A warning of ssh with no cause after it is not shown
+	// Fails when: ssh prints one of its warnings of several lines, or two warnings, and ends without a line that says why, and the message holds a line of a warning, such as its last one, in place of the line of git that it could not read
+	for _, tc := range []struct {
+		name     string
+		warnings []string
+	}{
+		{"an old key exchange", keyExchangeWarning},
+		{"a private key that others can read", openKeyWarning},
+		// ssh goes on after this one when the person turned the strict check off.
+		{"a changed host key", hostKeyWarning},
+		{"a new host and an old key exchange", slices.Concat(newHostWarning, keyExchangeWarning)},
+		{"an old key exchange and an open private key", slices.Concat(keyExchangeWarning, openKeyWarning)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sshPrints(t, tc.warnings...)
+			mustSayTheCause(t, sshPlace, lostServer, tc.warnings...)
+		})
+	}
+}
+
+func TestGitKindShowsNoWarningOfANewHostWithoutACause(t *testing.T) {
+	// Scenario: A warning of ssh with no cause after it is not shown
+	// Fails when: ssh prints only its one line about a new host, which starts with "Warning:", and the message holds that line in place of the line of git that it could not read
+	sshPrints(t, newHostWarning...)
+	mustSayTheCause(t, sshPlace, lostServer, newHostWarning...)
+}
+
 func TestGitKindSaysTheCauseOfGitWithoutSSH(t *testing.T) {
 	// Scenario: A warning of git does not hide the cause
 	// Fails when: a read over http or from a folder, where the first line of git that starts with "fatal:" is the cause, gives another line, such as the one after it or none

@@ -379,6 +379,12 @@ The context tool printed this file from the log. Do not edit it: the next print 
 | Does Loom have to build on a Mac? | No, Loom is for Linux for now | owner |
 | Does the commit that corrects the decision record stay without a reason in its message? | Keep it as it is | owner |
 | Does the commit with the memory limit stay without a reason in its message? | Keep it as it is | owner |
+| Does Loom choose among several podman logins of one registry as podman does? | Yes, and the spec says so | owner |
+| Does Loom show the line of git when ssh gives only a warning and no reason? | Yes, fix it | owner |
+| Does the commit that added a git commit stay without the note on a breaking change? | Keep it as it is | owner |
+| Does the commit that added an OCI artifact stay without the note on a breaking change? | Keep it as it is | owner |
+| Does the commit that added a web page stay without the note on a breaking change? | Keep it as it is | owner |
+| Does the commit that changed a rule of the test strategy stay without a reason in its message? | Keep it as it is | owner |
 
 ### Which code reads an OCI artifact from a registry?
 
@@ -730,6 +736,78 @@ The context tool printed this file from the log. Do not edit it: the next print 
 ---
 
 ### Does the commit with the memory limit stay without a reason in its message?
+
+> Keep it as it is
+
+**Why:** 
+
+**Not chosen:**
+
+- Stop, and leave the point open: The verify step cannot pass while it is open.
+
+---
+
+### Does Loom choose among several podman logins of one registry as podman does?
+
+> Yes, and the spec says so
+
+**Why:** 
+
+**Not chosen:**
+
+- Leave it, and write it into the debt log: With several logins a read fails at random, and the message blames the login.
+
+---
+
+### Does Loom show the line of git when ssh gives only a warning and no reason?
+
+> Yes, fix it
+
+**Why:** 
+
+**Not chosen:**
+
+- Leave it, and write it into the debt log: A person can look for the fault in the wrong place.
+
+---
+
+### Does the commit that added a git commit stay without the note on a breaking change?
+
+> Keep it as it is
+
+**Why:** 
+
+**Not chosen:**
+
+- Stop, and leave the point open: The verify step cannot pass while it is open.
+
+---
+
+### Does the commit that added an OCI artifact stay without the note on a breaking change?
+
+> Keep it as it is
+
+**Why:** 
+
+**Not chosen:**
+
+- Stop, and leave the point open: The verify step cannot pass while it is open.
+
+---
+
+### Does the commit that added a web page stay without the note on a breaking change?
+
+> Keep it as it is
+
+**Why:** 
+
+**Not chosen:**
+
+- Stop, and leave the point open: The verify step cannot pass while it is open.
+
+---
+
+### Does the commit that changed a rule of the test strategy stay without a reason in its message?
 
 > Keep it as it is
 
