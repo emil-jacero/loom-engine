@@ -80,23 +80,23 @@ type Envelope struct{ /* the JSON below, field for field */ }
 
 type Store interface {
     CreateRun(Run) error
-    Requeue() error                      // at startup: running -> ready; stopping -> abandoned, as EndStopped
+    Requeue() error                      // at startup: running -> ready
     NextReady(skip ...string) (Run, bool, error)
     Bundle(Run) ([]byte, error)          // the step's input, built from the store
     Begin(Run, bundle []byte) error      // start record, status running, Launches+1
     Retry(Run, reason string) error      // loom.retry record, status ready
     Finish(Run, Record, state string, Status, visits map[string]int) error
     Answer(runID, answer, comment string) error // answer record and Next(), together
-    Abandon(run, by, reason string) (Status, error) // ready or waiting -> abandoned, with loom.run.end; running -> stopping, with loom.stop_request.start
-    EndStopped(run string) error         // stopping -> abandoned, with loom.run.end holding by and reason of the stop request
-    Get(id string) (Run, bool, error)    // one run; the watch of a launch reads its status
+    Abandon(run, by, reason string) (Status, error) // a person's end of an open run
+    EndStopped(run string) error         // the end of a stopping run
+    Get(id string) (Run, bool, error)    // one run
 }
 type Runner interface {
     Launch(ctx context.Context, module string, s Step, bundle []byte, snapshotFolder string) ([]byte, error)
 }
 ```
 
-`Begin`, `Retry`, `Finish`, `Answer`, `Abandon` and `EndStopped` are one transaction each. An error from `Launch` is a failed launch.
+`Begin`, `Retry`, `Finish` and `Answer` are one transaction each. An error from `Launch` is a failed launch.
 
 ## Store
 
@@ -104,7 +104,7 @@ type Runner interface {
 
 `runs` holds the fields of `Run`, one row per run. `journal(seq INTEGER PRIMARY KEY, run_id, time, event, step, attrs, body)` holds one row per record. `bodies(digest TEXT PRIMARY KEY, size, data)` holds the raw request and reply body of each model call once, gzip compressed, keyed by the SHA-256 digest of its raw bytes (ADR 0022).
 
-Events: `loom.run.start`, `loom.step.start` (the bundle), `loom.step.end` (outcome, output, conversations, tool calls, artifact digests), `loom.retry` (why a launch failed), `loom.gate.answer`, `loom.stop_request.start` and `loom.run.end`. `loom.stop_request.start` holds `by` and `reason` of a person's stop request of a running run. `loom.run.end` holds the status, and `by` and `reason` when a person ended the run. The model proxy writes two more for each model call (ADR 0021): `loom.model_call.start` (the call id, the model, whether the reply streams, and the request by digest and size) and `loom.model_call.end` (the model, the status, the HTTP status, the request id, the stop reason, the duration, the usage, a refused tool or an error, the reply by digest and size, and the thinking, text and tool calls of the reply).
+Events: `loom.run.start`, `loom.step.start` (the bundle), `loom.step.end` (outcome, output, conversations, tool calls, artifact digests), `loom.retry` (why a launch failed), `loom.gate.answer`, `loom.stop_request.start` (`by` and `reason`) and `loom.run.end` (the status, and `by` and `reason` for a run that a person ended). The model proxy writes two more for each model call (ADR 0021): `loom.model_call.start` (the call id, the model, whether the reply streams, and the request by digest and size) and `loom.model_call.end` (the model, the status, the HTTP status, the request id, the stop reason, the duration, the usage, a refused tool or an error, the reply by digest and size, and the thinking, text and tool calls of the reply).
 
 ## The bundle and the envelope
 
@@ -197,21 +197,18 @@ A role's reply is its output. `scope` replies with the plan as one JSON object, 
 
 ```
 loom serve
-├─ store.Requeue()                       # once, at startup; ends each stopping run
+├─ store.Requeue()                       # once, at startup
 └─ Tick()                                # repeated
    ├─ run := store.NextReady()
    ├─ if run.Launches == 2: store.Finish(run, invalid, …); return     # principle 2
    ├─ bundle := store.Bundle(run)
    ├─ store.Begin(run, bundle)
    ├─ out, err := runner.Launch(ctx, module, step, bundle)            # with a time limit
-   │  └─ watch: every Kernel.Poll, store.Get(run.ID); stopping: cancel ctx
-   ├─ if the watch cut the launch: store.EndStopped(run.ID); return
    ├─ env, err2 := ParseEnvelope(out)
    ├─ if err or err2: store.Retry(run, reason); return
    ├─ digests := artifacts.Put(env.Artifacts)
    ├─ state, status, visits := Next(run.Topology, run.State, run.Visits, env.Outcome)
-   ├─ store.Finish(run, endRecord(env, digests), state, status, visits)
-   └─ if Retry or Finish finds the run stopping: store.EndStopped(run.ID)
+   └─ store.Finish(run, endRecord(env, digests), state, status, visits)
 ```
 
 `loom answer` calls `store.Answer`, which applies `Next()` to the gate's answer. `loom abandon` and the viewer call `store.Abandon`.
