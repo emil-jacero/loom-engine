@@ -75,6 +75,12 @@ type Run struct {
 	// snapshot. Any read of a run leaves it nil: the status and the
 	// snapshot folder of a launch read that record (FrozenSnapshot).
 	Snapshot *SnapshotRef
+	// TookIn holds what the run takes in at its start as artifacts of its
+	// own: the question, the prompt and the frozen file of its snapshot.
+	// Each content is stored before the run is created, and CreateRun adds
+	// each one as a revision of <run>/<name> made by a person. Any read of a
+	// run leaves it empty: the store method TookIn reads those revisions.
+	TookIn []ArtifactRef
 	// Modules holds the resolved reference and digest of each module pinned
 	// when a manifest workflow run starts. It is set when the run is created,
 	// and CreateRun writes it into the run start record when non-empty.
@@ -113,8 +119,10 @@ type Record struct {
 }
 
 // MakerRun is the maker of a revision that a step of a run returned.
-// MakerPerson is the maker of a revision that a person saved in an editor.
-// A person has no name, as the author of a feedback record has none.
+// MakerPerson is the maker of a revision that a person saved in an editor or
+// added with a command, and of what a person gave a start, such as the
+// question. A person has no name, as the author of a feedback record has
+// none.
 const (
 	MakerRun    = "run"
 	MakerPerson = "person"
@@ -207,7 +215,8 @@ type Store interface {
 	// CreateRun writes the run's row and its start record, which holds what
 	// each bound memory holds, the pinned module references and digests of a
 	// manifest workflow run, and for a run with a snapshot the workflow that
-	// it learns from and the digest of its frozen file.
+	// it learns from and the digest of its frozen file. In the same
+	// transaction it adds a revision for each artifact that the run takes in.
 	CreateRun(Run) error
 	// Requeue runs once at startup. A run found running had an open launch
 	// when the kernel stopped. That launch has failed, and the run is ready

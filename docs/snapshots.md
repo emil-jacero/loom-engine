@@ -16,7 +16,7 @@ Three words go with it:
 | Frozen file | One JSON file that lists what the snapshot holds. Loom writes it once, when the run is created, and stores it under its digest. |
 | Snapshot folder | The form in which a step receives the snapshot: the frozen file, the journals and the artifacts that it points at. |
 
-A snapshot is not a revision. A revision is one state of an artifact. A snapshot is the reading material of one run.
+A snapshot is the reading material of one run. Its frozen file is also an artifact of that run, `<run>/snapshot` ("Artifacts and revisions" in `docs/reference.md`).
 
 ## Why it exists
 

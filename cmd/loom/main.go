@@ -252,6 +252,13 @@ func (f *promptFlag) check() error {
 // file of that workflow is stored before the run is created, and the run
 // start record names it. A name that no run in the store has creates no run.
 // The prompt is never read as a name.
+//
+// The question, and the prompt when one is given, become the artifacts
+// <run>/question and <run>/prompt of the new run, each with the text as the
+// person gave it. Their contents are stored after each check that can refuse
+// the start. The frozen file of a run with a snapshot, which is stored
+// already, becomes the artifact <run>/snapshot. The revisions are added
+// together with the run.
 func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args []string, out io.Writer) error {
 	return startWith(ctx, store, runner, args, out, workflowDir)
 }
@@ -327,6 +334,27 @@ func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 			return fmt.Errorf("start: the question %q names no workflow that has a run; the workflow %s reads a snapshot, so its question is the name of the workflow to learn from, as loom status lists it", name, topology.Name)
 		}
 		r.Snapshot = &frozen
+	}
+	takeIn := func(name, text string) error {
+		digest, err := store.Artifacts.Put([]byte(text))
+		if err != nil {
+			return err
+		}
+		r.TookIn = append(r.TookIn, kernel.ArtifactRef{Name: name, MediaType: "text/plain", Digest: digest,
+			Why: "The " + name + " of the run, as the person gave it."})
+		return nil
+	}
+	if err := takeIn(kernel.QuestionName, pos[1]); err != nil {
+		return err
+	}
+	if prompt.count > 0 {
+		if err := takeIn(kernel.PromptName, prompt.text); err != nil {
+			return err
+		}
+	}
+	if r.Snapshot != nil {
+		r.TookIn = append(r.TookIn, kernel.ArtifactRef{Name: kernel.SnapshotName, MediaType: "application/json", Digest: r.Snapshot.Digest,
+			Why: "The snapshot of the run, frozen to learn from the workflow " + r.Snapshot.Workflow + "."})
 	}
 	if err := store.CreateRun(r); err != nil {
 		return err

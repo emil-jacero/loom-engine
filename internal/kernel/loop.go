@@ -114,6 +114,9 @@ func (k *Kernel) recordLaunch(run Run, out []byte, err error) (bool, error) {
 	if err == nil {
 		err = CheckMemoryWrites(env.Artifacts, run.Topology, run.Memory)
 	}
+	if err == nil {
+		err = CheckLoomNames(env.Artifacts)
+	}
 	if err != nil {
 		return k.leaveEnded(run, k.Store.Retry(run, err.Error()))
 	}

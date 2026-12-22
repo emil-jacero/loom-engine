@@ -139,6 +139,32 @@ func CheckMemoryWrites(arts []Artifact, t Topology, bound map[string]BoundMemory
 	return nil
 }
 
+// The names of the artifacts of a run that say what the run took in at its
+// start. They belong to Loom.
+const (
+	QuestionName = "question"
+	PromptName   = "prompt"
+	SnapshotName = "snapshot"
+)
+
+// namesOfARunStart holds the three names, in the order in which a run lists
+// what it took in.
+var namesOfARunStart = []string{QuestionName, PromptName, SnapshotName}
+
+// CheckLoomNames refuses an artifact of an envelope that has one of the names
+// of Loom and names no memory, so that no step adds a revision to what its
+// run took in. An artifact that is written through a memory may have the
+// name, because its revision is one of a project artifact. An error means
+// that the envelope is not valid, so the launch failed.
+func CheckLoomNames(arts []Artifact) error {
+	for _, a := range arts {
+		if a.Memory == "" && slices.Contains(namesOfARunStart, a.Name) {
+			return fmt.Errorf("envelope: artifact %q: the name %s of an artifact of a run belongs to Loom; choose another name", a.Name, a.Name)
+		}
+	}
+	return nil
+}
+
 // ReadBoundMemory returns what each bound memory of a run holds, by memory
 // name, from the run start record in its journal (boundMemoryOfStart). A
 // run with no bound memory returns none.

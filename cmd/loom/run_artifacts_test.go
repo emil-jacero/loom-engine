@@ -1,19 +1,25 @@
 package main
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/emil-jacero/loom-engine/internal/kernel"
 )
 
 // The command tests of slice S6 of the change artifact-model: loom artifact
 // list --run <run> prints a header line, then one line for each revision
-// that the run took in when it started, then one line for each revision
-// that a step of the run wrote, in the order of the writes. Each line holds
-// the address, the number, in or out, the step or a hyphen, and the media
-// type. Each test runs the command entry with the stand-in for dagger, a
-// real store and real files in a temporary LOOM_HOME. A command that run
-// refuses exits 1 in main.
+// that the run took in at its start, then one line for each revision
+// that a step of the run wrote, in the order of the writes. What the run
+// took in is its question, its prompt, its snapshot and then its memories
+// (slices S1 and S2 of the change run-inputs). Each line holds the address,
+// the number, in or out, the step or a hyphen, and the media type. Each test
+// runs the command entry with the stand-in for dagger, a real store and real
+// files in a temporary LOOM_HOME. A command that run refuses exits 1 in main.
 
 // runRow is one line of loom artifact list --run after its header.
 type runRow struct {
@@ -57,6 +63,34 @@ func mustListRows(t *testing.T, id string, want []runRow) {
 	}
 }
 
+// tookIn is the line of the question or the prompt of the run id, by name.
+func tookIn(id, name string) runRow {
+	return runRow{"loom:" + id + "/" + name, "1", "in", "-", "text/plain"}
+}
+
+// runBeforeItsQuestionWasAnArtifact makes a run of the workflow stub as a
+// Loom made it before it kept the question as an artifact: through the store
+// that loom uses, with the question in the input of the run and with no
+// artifact that the run took in. It returns the id of the run.
+func runBeforeItsQuestionWasAnArtifact(t *testing.T) string {
+	t.Helper()
+	wf, err := kernel.LoadWorkflow(filepath.Join(os.Getenv("LOOM_WORKFLOWS"), "stub"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := kernel.OpenSQLite(filepath.Join(os.Getenv("LOOM_HOME"), "loom.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	r := kernel.NewRun(kernel.NewRunID(), wf.Dir, wf.Digest, wf.Topology, json.RawMessage(`{"question": "why is the sky blue?"}`))
+	r.Modules = wf.Modules
+	if err := store.CreateRun(r); err != nil {
+		t.Fatal(err)
+	}
+	return r.ID
+}
+
 // reportAndSource is an envelope of the step write with report.md and one
 // source file, sources.json, each with its own media type.
 const reportAndSource = `{"outcome": "done", "output": {"title": "sky"}, "artifacts": [` +
@@ -65,10 +99,11 @@ const reportAndSource = `{"outcome": "done", "output": {"title": "sky"}, "artifa
 
 func TestArtifactListRunPrintsTheRevisionsThatTheRunWrote(t *testing.T) {
 	// Scenario: The revisions that a run wrote
-	// Fails when: loom artifact list --run <run> does not print exactly two out lines, report.md then sources.json, each with its address, the number 1, the step write and its media type.
+	// Fails when: loom artifact list --run <run> does not print the in line of the question and then exactly two out lines, report.md then sources.json, each with its address, the number 1, the step write and its media type.
 	moduleEnv(t, writeTopology, map[string]string{"write.json": reportAndSource})
 	id := startToGate(t)
 	mustListRows(t, id, []runRow{
+		tookIn(id, "question"),
 		{"loom:" + id + "/report.md", "1", "out", "write", "text/markdown"},
 		{"loom:" + id + "/sources.json", "1", "out", "write", "application/json"},
 	})
@@ -79,6 +114,7 @@ func TestArtifactListRunPrintsAPlanThatIsWrittenTwiceOnTwoLines(t *testing.T) {
 	// Fails when: the list of a run whose step scope returned plan.md twice does not hold one out line for revision 1 and then one for revision 2 of loom:<run>/plan.md.
 	id := planTwice(t, firstPlan, firstWhy, secondPlan, secondWhy)
 	mustListRows(t, id, []runRow{
+		tookIn(id, "question"),
 		{"loom:" + id + "/plan.md", "1", "out", "scope", "text/markdown"},
 		{"loom:" + id + "/plan.md", "2", "out", "scope", "text/markdown"},
 	})
@@ -86,12 +122,12 @@ func TestArtifactListRunPrintsAPlanThatIsWrittenTwiceOnTwoLines(t *testing.T) {
 
 func TestArtifactListRunPrintsWhatTheRunTookIn(t *testing.T) {
 	// Scenario: What a run took in
-	// Fails when: a run that started on revision 2 of team-lessons, and wrote nothing, does not list one line loom:team-lessons, 2, in, a hyphen for the step, and its media type.
+	// Fails when: a run that started on revision 2 of team-lessons, and wrote nothing, does not list the line of its question and then one line loom:team-lessons, 2, in, a hyphen for the step, and its media type.
 	memoryEnv(t)
 	teamLessons(t)
 	id := startRun(t, "stub", "--memory", "recall=team-lessons", "why is the sky blue?")
 	loom(t, "serve", "--drain")
-	mustListRows(t, id, []runRow{{"loom:team-lessons", "2", "in", "-", editedMediaType}})
+	mustListRows(t, id, []runRow{tookIn(id, "question"), {"loom:team-lessons", "2", "in", "-", editedMediaType}})
 }
 
 func TestArtifactListRunPrintsTheRevisionThatTheRunWasStartedOnAndNotTheNewest(t *testing.T) {
@@ -101,7 +137,7 @@ func TestArtifactListRunPrintsTheRevisionThatTheRunWasStartedOnAndNotTheNewest(t
 	teamLessons(t)
 	id := startRun(t, "stub", "--memory", "recall=team-lessons@1", "why is the sky blue?")
 	loom(t, "serve", "--drain")
-	mustListRows(t, id, []runRow{{"loom:team-lessons", "1", "in", "-", editedMediaType}})
+	mustListRows(t, id, []runRow{tookIn(id, "question"), {"loom:team-lessons", "1", "in", "-", editedMediaType}})
 }
 
 func TestArtifactListRunPrintsARevisionThatTheRunWroteToAProjectArtifact(t *testing.T) {
@@ -118,10 +154,11 @@ func TestArtifactListRunPrintsARevisionThatTheRunWroteToAProjectArtifact(t *test
 
 func TestArtifactListRunPrintsWhatTheRunStartedOnAndThenWhatItWrote(t *testing.T) {
 	// Scenario: none, this test covers the Done when line of slice S6
-	// Done when: `loom artifact list --run <run>` prints one `in` line for the project artifact that the run started on and one `out` line for each revision that the run wrote.
-	// Fails when: the list of a run that started on revision 2 of team-lessons and wrote revision 3 is not the in line of revision 2 and then the out line of revision 3, and nothing else.
+	// Done when: `loom artifact list --run <run>` prints one `in` line for the question, one for the project artifact that the run started on and one `out` line for each revision that the run wrote.
+	// Fails when: the list of a run that started on revision 2 of team-lessons and wrote revision 3 is not the in line of the question, the in line of revision 2 and then the out line of revision 3, and nothing else.
 	id := writeThirdRevision(t)
 	mustListRows(t, id, []runRow{
+		tookIn(id, "question"),
 		{"loom:team-lessons", "2", "in", "-", editedMediaType},
 		{"loom:team-lessons", "3", "out", "scope", "text/markdown"},
 	})
@@ -149,23 +186,71 @@ func TestArtifactListRunRefusesARunAndANameTogether(t *testing.T) {
 	}
 }
 
-func TestArtifactListRunSaysThatARunWithNoArtifactHasNone(t *testing.T) {
-	// Scenario: A run with no artifact
-	// Fails when: loom artifact list --run <run> fails, or does not print no artifact, for a run that took in nothing and whose steps returned no artifact.
-	moduleEnv(t, writeTopology, map[string]string{"write.json": done})
-	id := startToGate(t)
-	mustContain(t, "the list", loom(t, "artifact", "list", "--run", id), "no artifact")
+func TestArtifactListRunPutsTheQuestionAndThePromptFirst(t *testing.T) {
+	// Scenario: The question and the prompt stand first
+	// Fails when: the list of a run with a question, a prompt and revision 2 of team-lessons is not the lines of the question, the prompt and team-lessons in this order, each with the word in and a hyphen for the step, before and after its steps have run
+	memoryEnv(t)
+	teamLessons(t)
+	id := startRun(t, "stub", "--memory", "recall=team-lessons", "--prompt", sourcesPrompt, blueQuestion)
+	want := []runRow{
+		tookIn(id, "question"),
+		tookIn(id, "prompt"),
+		{"loom:team-lessons", "2", "in", "-", editedMediaType},
+	}
+	mustListRows(t, id, want)
+	loom(t, "serve", "--drain")
+	mustListRows(t, id, want)
 }
 
-func TestArtifactListRunSaysThatARunBoundToANameWithNoRevisionHasNone(t *testing.T) {
-	// Scenario: A run with no artifact (a memory bound to a name with no revision takes in nothing)
-	// Fails when: a run whose memory recall is bound to new-lessons, which has no revision, and whose steps returned no artifact, gets a line for new-lessons in place of no artifact.
+func TestArtifactListRunPutsTheSnapshotBeforeTheMemory(t *testing.T) {
+	// Scenario: The list of the run holds the snapshot
+	// Fails when: the list of a run with a question, a snapshot and revision 2 of team-lessons, with or without a prompt, is not the lines of the question, the prompt when there is one, the snapshot and team-lessons in this order, each with the word in and a hyphen for the step, and after the step distill the out line of what it wrote
+	for name, c := range map[string]struct {
+		args  []string
+		texts []string // the names of the texts that the run took in
+	}{
+		"with no prompt": {nil, []string{"question"}},
+		"with a prompt":  {[]string{"--prompt", sourcesPrompt}, []string{"question", "prompt"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			snapshotEnv(t)
+			teamLessons(t)
+			startRun(t, researchModule, skyQuestion)
+			id := startRun(t, append([]string{learnModule, "--memory", "lessons=team-lessons", "deep-research"}, c.args...)...)
+			var want []runRow
+			for _, text := range c.texts {
+				want = append(want, tookIn(id, text))
+			}
+			want = append(want,
+				runRow{"loom:" + id + "/snapshot", "1", "in", "-", "application/json"},
+				runRow{"loom:team-lessons", "2", "in", "-", editedMediaType})
+			mustListRows(t, id, want)
+			loom(t, "serve", "--drain")
+			mustListRows(t, id, append(want, runRow{"loom:team-lessons", "3", "out", "distill", "text/markdown"}))
+		})
+	}
+}
+
+func TestArtifactListRunSaysThatARunWithNoArtifactHasNone(t *testing.T) {
+	// Scenario: A run with no artifact
+	// Guard: a run from before the change lists what it listed before.
+	// Fails when: loom artifact list --run <run> fails, or does not print no artifact, for a run that was made before Loom kept the question as an artifact, that took in no memory and whose step returned no artifact.
+	moduleEnv(t, writeTopology, map[string]string{"write.json": done})
+	id := runBeforeItsQuestionWasAnArtifact(t)
+	loom(t, "serve", "--drain")
+	if got := statusOf(t, id); got != "delivered" {
+		t.Fatalf("the run %s is %s, want delivered", id, got)
+	}
+	if list := strings.TrimSpace(loom(t, "artifact", "list", "--run", id)); list != "no artifact" {
+		t.Errorf("loom artifact list --run %s prints\n%s\nwant no artifact", id, list)
+	}
+}
+
+func TestArtifactListRunHasNoLineForAMemoryWithNoRevision(t *testing.T) {
+	// Scenario: What a run took in (the edge: a memory bound to a name with no revision takes in nothing)
+	// Fails when: a run whose memory recall is bound to new-lessons, which has no revision, and whose steps returned no artifact, gets a line for new-lessons, or any line but that of its question.
 	writesEnv(t, done)
 	id := startRun(t, "stub", "--memory", "recall=new-lessons", "why is the sky blue?")
 	loom(t, "serve", "--drain")
-	list := loom(t, "artifact", "list", "--run", id)
-	mustContain(t, "the list", list, "no artifact")
-	if strings.Contains(list, "new-lessons") {
-		t.Errorf("the list names new-lessons, which the run did not take in:\n%s", list)
-	}
+	mustListRows(t, id, []runRow{tookIn(id, "question")})
 }
