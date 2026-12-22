@@ -102,7 +102,7 @@ A page of `loom open` or `loom review` can be reached from your whole network. O
 ## Work on the code
 
 ```
-sh scripts/test.sh     # the unit and integration tests: needs a running Dagger engine, calls no model
+sh scripts/test.sh     # the unit and integration tests: needs a running Dagger engine and git, calls no model
 sh scripts/check.sh    # the static checks: needs Node and the pinned OpenSpec
 ```
 

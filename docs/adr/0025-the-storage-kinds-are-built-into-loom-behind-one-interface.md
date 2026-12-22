@@ -7,7 +7,7 @@ Status: decided by the owner, 2026-12-22, in the Idea phase of the change `outsi
 ## Decided
 
 1. **Each storage kind is Go code inside the `loom` program.**
-2. **All storage kinds stand behind one interface of the kernel with two calls.** The first turns a source into a place, a content id and a media type. The second reads the record of a content id at a place. The caller checks the record against the content id.
+2. **All storage kinds stand behind one interface of the kernel with two calls.** The first turns a source into a place, a content id and a media type. The second reads the record of a content id at a place. The storage kind checks the record against the content id.
 3. **The interface is internal.** It is no public contract, and a later change may change it.
 
 ## Considered

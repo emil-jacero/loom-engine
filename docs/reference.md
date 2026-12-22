@@ -155,7 +155,7 @@ A local file whose path starts like one of these sources is added as `./<path>`.
 **Pointers.** Loom turns the name into a content id at the add, and stores no content. A branch or a tag that moves later changes no revision, and a second add of it is the next revision.
 
 - The facts of a pointer are `loom.storage_kind` (`git` or `oci`), `loom.place` (the repository, or the registry and repository), `loom.source` (the source as typed) and `loom.digest` (the content id).
-- The media type is `text/x-git-commit` for a commit, and that of the manifest for an OCI artifact. `--media-type` is refused.
+- The media type is `text/x-git-commit` for a commit, and that of the manifest for an OCI artifact. For an OCI artifact it is the one that the registry names, with any parameter cut off. It is `application/octet-stream` when the registry names none, or a text that is no media type. `--media-type` is refused.
 - `loom artifact show` prints the commit object or the manifest, byte for byte. It reads the place again at each call and checks what it read against the content id. When the place cannot be reached or no longer holds the content, the command fails and names the place. The revision stays.
 - `loom artifact list` and `loom artifact facts` read the store only.
 - A run and the editor refuse a pointer for now. A snapshot lists a pointer and holds no file for it.
@@ -166,7 +166,7 @@ A local file whose path starts like one of these sources is added as `./<path>`.
 **Logins.** Loom stores no login, and writes none into a message.
 
 - For git, Loom runs the `git` program of the computer, so its settings, its credential helpers and your ssh keys apply. Git asks no question: a login that needs a prompt makes the command fail. So an ssh key with a passphrase needs an ssh agent.
-- For a registry, Loom reads the login files of docker and podman, and writes none. It reads `config.json` in `DOCKER_CONFIG`, else in `~/.docker`, and then the file that `REGISTRY_AUTH_FILE` names. With no `REGISTRY_AUTH_FILE`, it reads `containers/auth.json` in `XDG_RUNTIME_DIR` and then in `XDG_CONFIG_HOME`, else in `~/.config`. The first file that holds a login for the registry wins. A login file may name a credential helper, a program `docker-credential-<name>`, which Loom then runs.
+- For a registry, Loom reads the login files of docker and podman, and writes none. It reads `config.json` in `DOCKER_CONFIG`, else in `~/.docker`, and then the file that `REGISTRY_AUTH_FILE` names. With no `REGISTRY_AUTH_FILE`, it reads `containers/auth.json` in `XDG_RUNTIME_DIR` and then in `XDG_CONFIG_HOME`, else in `~/.config`. The first file that holds a login for the registry wins. A file that Loom cannot read a login from is passed over. When the registry then refuses the read, the message names that file. A login file may name a credential helper, a program `docker-credential-<name>`, which Loom then runs.
 - A web page is read without a login.
 - A source with a password is refused. So is a user name in a web or OCI address, also in `git+https://` and `git+http://`. `git+ssh://git@example.com/tool.git@main` is taken.
 
@@ -176,6 +176,7 @@ A local file whose path starts like one of these sources is added as `./<path>`.
 
 - One read of a web page, of a commit or of a manifest ends after 60 seconds.
 - A web page has at most 100 MiB. A commit object or a manifest has at most 4 MiB.
+- Loom asks a git server for a commit without its files. A server can send them in spite of that. So a download by git stops when it has more than 100 MiB, and the command fails and names the place and the limit.
 - Git uses only the transports `https`, `http`, `ssh` and `file`.
 - A registry on `localhost`, `127.0.0.1` or `::1` is read with plain `http`. Every other registry is read with `https` only, and so is each address on another computer that it sends Loom to.
 - A web page and a git repository are read over plain `http` when the source says `http://` or `git+http://`, from any computer. So is a web page when a redirect leads to an `http` address, also from an `https://` source. Nothing then proves who sent the content.
@@ -358,7 +359,7 @@ A run ends as `invalid` before any model call when it bound no memory, when the 
 
 ## Tests
 
-`sh scripts/test.sh` runs the unit tests and the integration tests in one go. It needs a running Dagger engine and calls no model. `sh scripts/check.sh` runs the static checks: the OpenSpec pin, the OpenSpec config, the generated skills, `go vet ./...` and `loom check` over every folder under `workflows/`. It runs no test. The levels, one by one:
+`sh scripts/test.sh` runs the unit tests and the integration tests in one go. It needs a running Dagger engine and git, and calls no model. `sh scripts/check.sh` runs the static checks: the OpenSpec pin, the OpenSpec config, the generated skills, `go vet ./...` and `loom check` over every folder under `workflows/`. It runs no test. The levels, one by one:
 
 | Level | Command | Needs |
 |---|---|---|
