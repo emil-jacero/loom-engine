@@ -239,3 +239,30 @@ Check command: sh scripts/check.sh, passed
 ### Answers
 
 - Answer: past | f08fac1f00590b802627f263916a9d7c636cc924 | keep | test commit that carries the principle 2 amendment, with no body line naming the owner's decision | 2026-12-22T14:40Z
+
+## Fix round
+
+Round 3, after verify pass 3 (full, 26fbe9c..1a35067). Four findings, all closed in this round.
+
+| Finding | Check | Route | Outcome |
+| --- | --- | --- | --- |
+| F63 Tick dropped the watch's read error when the write of the launch result failed too | code_review | test-first | fixed: c6ba486, 47b83b2 |
+| F58 ADR 0028 did not state the watch's failed read | adr | docs | fixed in a4515f7 |
+| F62 a stopping run with no stop request is ended as abandoned naming no one | unasked | owner | answered: kept, scenario "A stopping run with no stop request is still ended" added, with a guard test |
+| F64 in a replay the buttons follow the run as it is now | code_review | owner | answered: kept, scenario "In a replay the buttons follow the run as it is now" added, checklist step 14 |
+
+Questions put to the owner, both answered with the recommendation: keep ending a stopping run with no stop request; keep the buttons following the run as it is now in a replay.
+
+Commits of the round:
+- c6ba486 test(kernel): cover both errors of a failed read and write, and an end with no stop request (Tests-For: verify; carries the owner's spec edits)
+- 47b83b2 fix(kernel): return both errors when a watched launch cannot be recorded
+- a4515f7 docs(adr): state the watch's failed read in ADR 0028
+
+The red check of c6ba486 passed: 1 red, 1 guard (TestEndStoppedEndsAStoppingRunWithNoStopRequestWithNoOneWhoAsked, which failed under two breaks of EndStopped). The test lock against c6ba486 printed nothing. The whole suite and the check command passed after the fix and after the docs commit.
+
+The owner chose to leave the null body of the start route for later: debt D136.
+
+Leads of pass 3: F59 to F61, F67 and F68 (debt D131 to D135).
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+Check command: sh scripts/check.sh, passed

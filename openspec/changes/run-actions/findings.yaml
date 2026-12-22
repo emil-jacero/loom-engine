@@ -115,6 +115,58 @@ passes:
     F53). With only the duplicate drawEnd renamed in a scratch build: steps 1-7 and
     9-13 passed, step 8 passed only after forcing the hidden Abandon button, since
     the live page hides it (lead F55). Tasks 18/18; no other spec gaps beyond F54.'
+- number: 3
+  kind: full
+  base: 26fbe9c
+  rules: openspec/verify.md
+  from: 26fbe9cd5c6d27558373b6bc18a18dcd01996dea
+  to: 1a35067442cfbcd6205e9594ff3cc30a11b76e67
+  at: '2026-12-22T14:52:01Z'
+  ran:
+  - test
+  - verify_rules
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - decisions
+  - adr
+  - smell
+  - unasked
+  - docs
+  - code_review
+  - openspec
+  notes:
+  - 'Check 3: all six user stories covered by run-abandon and run-viewer requirements;
+    rule 1: i2c.yaml unchanged, test_files patterns tight; rule 2: proposal has a
+    User stories list; rule 3 and the test command left to the mechanical sub-agent.'
+  - Held the code to every decision row of decisions.md and the owner answers of both
+    fix rounds; no departure found.
+  - 'ADR 0028: Q1 passes (owner ticked it on the ADR card, decisions.md ''Which decisions
+    of Architecture design get a decision record''); number 0028 follows 0027 and
+    form matches 0027; Decided 1, Requeue, fold and page consequences match code;
+    Q2-Q4, Q6 pass, Q7 n/a (not on default branch before this change); one finding
+    F58 on the watch''s failed read; leads F2 and F3 not recorded again. Project rules:
+    i2c.yaml repo.adr_folder, repo.rules.decision_records'
+  - '3 leads, no CWE Top 25 finding: page renders run data through textContent and
+    input.value, abandon route sits behind the guard with a body limit, SQL is parameterised,
+    the watch goroutine is joined by stop()'
+  - Read the whole diff 26fbe9c..HEAD; F6, F7, F8 and F38 of earlier passes are now
+    asked by the specs; one new unasked behaviour.
+  - Read README.md, GLOSSARY.md, docs/reference.md, docs/program-design.md, docs/principles.md,
+    docs/architecture.md, docs/test-strategy.md, docs/snapshots.md, ADR 0028 against
+    the code; every sentence the change wrote or touched is true; F4 and F9 not recorded
+    again
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
+  - 'openspec comparison: 18/18 tasks, all ADDED requirements of run-abandon and run-viewer
+    found in code with tests, design followed, no CRITICAL or WARNING; page checklist
+    at 1a35067 in headless Chromium: 13 passed, 0 failed, 0 not run (step 8 done as
+    F55 says; step 11 question checked in the runs row as loom status prints none);
+    console clean apart from favicon 404; screenshots in scratchpad ra/checklist3'
 findings:
 - id: F1
   pass: 1
@@ -985,3 +1037,221 @@ findings:
   route: null
   outcome: null
   debt: D119
+- id: F56
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: '34b0af8: docs commit title with no scope (owner kept it, answered past)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F57
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'f08fac1: test commit carries the principle 2 amendment with no body line naming
+    the owner''s decision (owner kept it, answered past)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F58
+  pass: 3
+  check: adr
+  kind: finding
+  cites: 'Verify brief: does the ADR say what the code does (after fix round 2); ADR-FORMAT.md
+    Review question 5 (consequences stated as facts); code at internal/kernel/loop.go:85-97
+    and watch at internal/kernel/loop.go:140-185; spec run-abandon scenario ''A failed
+    read of the run''s status during a launch stops serve'''
+  why: Decided point 2 says serve watches the row of the run it launches and cuts
+    the launch when the row says stopping, with driver 2 a stop that serve sees within
+    its poll interval, but since fix round 2 the watch stops at its first failed read,
+    lets the launch run on uncut (a stop is then seen only at the write after the
+    launch, up to the timeout), and serve stops with the read's error after the result
+    is written; the ADR states neither this limit on its driver nor the stop of serve,
+    so it does not say what the code does.
+  where: docs/adr/0028-a-run-waits-for-its-stop-as-stopping.md:10
+  introduced_by: 5f97645
+  type: null
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F59
+  pass: 3
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Mysterious Name: ''stop := k.watch(run.ID, cancel)'' and ''stopped,
+    readErr := stop()'' use stop in two senses on adjacent lines, since stop() ends
+    the watch and reports a read error while stopped means a person''s stop request
+    cut the launch, so a reader takes stop() for the call that stops the launch.'
+  where: internal/kernel/loop.go:82
+  introduced_by: 5f97645
+  type: code
+  route: null
+  outcome: null
+  debt: D131
+- id: F60
+  pass: 3
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Sleepy Test and Magic Number: the launch waits with ''time.Sleep(5
+    * 20 * time.Millisecond) // a few reads of the watch'' while the test sets ''h.kernel.Poll
+    = 20 * time.Millisecond'' separately, so the link to the poll lives only in a
+    literal and the test does not know that any read happened (F27 names the same
+    pattern at line 312, this is a new place from fix round 2).'
+  where: internal/kernel/stop_loop_test.go:438
+  introduced_by: cc452d4
+  type: test
+  route: null
+  outcome: null
+  debt: D132
+- id: F61
+  pass: 3
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: TestAbandonWithASingleDashReasonPrintsItsUsageLine
+    repeats line for line the body of the table test right above it (''before, idBefore
+    := loom(t, "status"), recorded(t, id)'', the loomFails check against abandonUsage,
+    the status and recorded comparisons), when its two rows ''-reason with a text''
+    and ''-reason=<text>'' could be rows of TestAbandonWithAnUnknownFlagOrAReasonWithNoTextPrintsItsUsageLine.'
+  where: cmd/loom/abandon_test.go:234
+  introduced_by: cc452d4
+  type: test
+  route: null
+  outcome: null
+  debt: D133
+- id: F62
+  pass: 3
+  check: unasked
+  kind: finding
+  cites: 'Searched specs/run-abandon/spec.md (Requirement: loom serve ends each stopping
+    run when it starts; Requirement: loom serve cuts the launch of a stopping run;
+    Scenario: Only a stopping run is ended as stopped), the design.md interface sheet
+    (EndStopped: by and reason copied from the run''s newest loom.stop_request.start),
+    tasks.md 3.2, decisions.md (How does the kernel end a stopping run?) and both
+    Fix round sections of build-report.md: none says what EndStopped does for a stopping
+    run with no stop request entry; only the S3 code writer''s assumption in build-report.md
+    names it'
+  why: EndStopped ends a stopping run whose journal holds no loom.stop_request.start
+    as abandoned with a loom.run.end entry that names no one who asked, a fallback
+    that writes an end record outside the contract, which asks for who asked and the
+    reason copied from the stop request, and that no artifact asks for.
+  where: internal/kernel/sqlite.go:949
+  introduced_by: 8dec360
+  type: null
+  route: owner
+  outcome: answered
+  debt: null
+- id: F63
+  pass: 3
+  check: code_review
+  kind: finding
+  cites: 'docs/principles.md principle 2, Violation: an error that is logged and dropped'
+  why: When the write of the launch's result fails (or PutAll fails), Tick returns
+    that error and drops the watch's failed read with no log and no join, so the read
+    error that the decision of verify made Tick return is dropped on that path.
+  where: internal/kernel/loop.go:91
+  introduced_by: 5f97645
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F64
+  pass: 3
+  check: code_review
+  kind: finding
+  cites: 'docs/test-strategy.md Rules: the page of the viewer has no browser test;
+    its rules sit in Go, in the fold and the layout, where go test reaches them'
+  why: drawHead decides in the page that the Abandon and Start again buttons follow
+    the whole run document, not the replayed document whose run.abandonable the Go
+    fold gives for ?at=, a rule of the viewer that sits in JavaScript where go test
+    does not reach it.
+  where: internal/view/page/app.js:294
+  introduced_by: 018d2c0
+  type: code
+  route: owner
+  outcome: answered
+  debt: null
+- id: F65
+  pass: 3
+  check: code_review
+  kind: answered
+  cites: 'docs/commits.md: a docs commit takes the scope of the doc'
+  why: 'Past commit 34b0af8, title ''docs: describe the stop request and Start again
+    in the readme and glossary'', has no scope (docs/commits.md), and the owner kept
+    it (past record in build-report.md, fix round 1).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F66
+  pass: 3
+  check: code_review
+  kind: answered
+  cites: i2c.yaml repo.rules.release.typing (test) and repo.rules.commit.body
+  why: 'Past commit f08fac1, title ''test(view): cover the page rules of run-actions
+    in the run document'', is typed test but carries the principle 2 amendment with
+    no body line naming the owner''s decision, and the owner kept it (past record
+    in build-report.md, fix round 2).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F67
+  pass: 3
+  check: openspec
+  kind: lead
+  cites: null
+  why: The fold gives the new event loom.stop_request.start no label, so the run page
+    shows the raw event name in its lanes, its feed and its position line ('loom.stop_request.start
+    · the whole run'), while every other kernel event, loom.run.end too, has a plain
+    label such as 'run abandoned' (seen in the browser at checklist step 5).
+  where: internal/view/fold.go:367
+  introduced_by: b9ea405
+  type: code
+  route: null
+  outcome: null
+  debt: D134
+- id: F68
+  pass: 3
+  check: openspec
+  kind: lead
+  cites: null
+  why: Step 11 of the checklist checks that 'loom status lists it with the new question',
+    but neither loom status nor loom status <run> prints a question, so the check
+    cannot be done as written; the question was checked in the runs row and on the
+    page instead.
+  where: openspec/changes/run-actions/verify-checklist.md:17
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: D135
+- id: F69
+  pass: 3
+  check: code_review
+  kind: outside
+  cites: null
+  why: The start route takes a body of null as an empty start request and passes it
+    to loom start, where the abandon route refuses null with 400; the owner chose
+    in verify to leave it for later.
+  where: internal/view/server.go:197
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D136
