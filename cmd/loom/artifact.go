@@ -115,16 +115,17 @@ func pickRevision(store *kernel.SQLite, arg string) (string, kernel.Revision, er
 
 // showRevision prints the content of one revision and nothing else: the
 // revision after the last @, or the newest one. An @ that is not followed by
-// digits only is part of the name. For a pointer to a git commit the content
-// is the commit object, which is read from its place at each call.
+// digits only is part of the name. For a pointer the content is the record
+// that its place holds, the commit object or the manifest, which is read at
+// each call.
 func showRevision(ctx context.Context, store *kernel.SQLite, artifacts kernel.Artifacts, arg string, out io.Writer) error {
 	name, rev, err := pickRevision(store, arg)
 	if err != nil {
 		return err
 	}
 	var content []byte
-	if rev.StorageKind == kernel.StorageGit {
-		content, err = kernel.GitKind{}.Read(ctx, rev.Place, rev.Digest)
+	if rev.IsPointer() {
+		content, err = storageKinds[rev.StorageKind].Read(ctx, rev.Place, rev.Digest)
 	} else {
 		content, err = os.ReadFile(artifacts.Path(rev.Digest))
 	}
@@ -466,8 +467,8 @@ func (f factFlags) Set(text string) error {
 
 // addArtifact runs loom artifact add <name> <source> -m <why>. It adds the
 // next revision of the project artifact, made by a person, with the facts of
-// --fact. For a git source the revision is a pointer (addPointer). For a
-// local file it holds the bytes of the file, with the media type of
+// --fact. For a git or an OCI source the revision is a pointer (addPointer).
+// For a local file it holds the bytes of the file, with the media type of
 // --media-type, or of the ending of the file name. It prints the address and
 // the number of the revision. When nothing differs from the newest revision
 // (unchanged), it adds nothing and says so. Every refusal comes before the
@@ -509,7 +510,7 @@ func addArtifact(ctx context.Context, store *kernel.SQLite, artifacts kernel.Art
 	if err != nil {
 		return fmt.Errorf("artifact add %s: %w", name, err)
 	}
-	if src.Type == kernel.SourceGit {
+	if _, ok := storageKinds[string(src.Type)]; ok {
 		if *mediaType != "" {
 			return fmt.Errorf("artifact add %s: a pointer has the media type of its record, so --media-type is refused", name)
 		}
@@ -553,17 +554,24 @@ func addArtifact(ctx context.Context, store *kernel.SQLite, artifacts kernel.Art
 	return nil
 }
 
-// addPointer adds a git commit as the next revision of the artifact of v: a
-// pointer with the place, the id of the commit that the name stands for now
-// and the source as typed. No content is stored. It prints the address, the
+// storageKinds reads the record of a pointer, for each storage kind of one. A
+// source of a pointer has the type with the same name.
+var storageKinds = map[string]kernel.StorageKind{
+	kernel.StorageGit: kernel.GitKind{},
+	kernel.StorageOCI: kernel.OCIKind{},
+}
+
+// addPointer adds a git commit or an OCI artifact as the next revision of the
+// artifact of v: a pointer with the place, the content id that the name stands
+// for now and the source as typed. No content is stored. It prints the address, the
 // number, the storage kind and the content id, or that nothing changed.
 func addPointer(ctx context.Context, store *kernel.SQLite, src kernel.Source, v kernel.Revision, out io.Writer) error {
-	p, err := kernel.GitKind{}.Resolve(ctx, src)
+	p, err := storageKinds[string(src.Type)].Resolve(ctx, src)
 	if err != nil {
 		return fmt.Errorf("artifact add %s: %w", v.Artifact, err)
 	}
 	v.Digest, v.MediaType = p.ContentID, p.MediaType
-	v.StorageKind, v.Place, v.Source = kernel.StorageGit, p.Place, src.Text
+	v.StorageKind, v.Place, v.Source = string(src.Type), p.Place, src.Text
 	revs, err := store.Revisions(v.Artifact)
 	if err != nil {
 		return fmt.Errorf("artifact add %s: %w", v.Artifact, err)

@@ -64,9 +64,9 @@ const usage = `usage:
 ` + feedbackFlagsUsage + `
   loom artifact add <name> <source> -m "<why>" [--fact <name>=<value>]...
                                        add a file, or a pointer to a git
-                                       commit, as the next revision of a
-                                       project artifact, and print its
-                                       address and number
+                                       commit or to an OCI artifact, as the
+                                       next revision of a project artifact,
+                                       and print its address and number
   loom artifact facts <name>           print the address, the revision
                                        and the facts of the newest revision
   loom artifact edit <name> -m "<why>"  open the newest revision that
