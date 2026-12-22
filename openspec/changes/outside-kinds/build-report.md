@@ -351,3 +351,57 @@ Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text
 Check command: `sh scripts/check.sh`, exit 0 before the fix commits and before the docs commit.
 
 The leads of pass 3 stand in the debt log as D143 to D149.
+
+## Fix round 4
+
+Round 4, after pass 4 of verify (full, `26fbe9c..2972ddf`), which had 6 open findings. The three rounds that verify runs by itself were used up, so each finding went to the owner first. Every one is closed.
+
+| Finding | What it said | Route | Outcome |
+| --- | --- | --- | --- |
+| F102 | Podman can hold several logins for one registry, and Loom took one of them at random | Test first | Fixed: Loom chooses as podman does. The spec has a new requirement |
+| F103 | When ssh warned and gave no reason, the last line of the warning stood in its place | Test first | Fixed: Loom shows the line of git |
+| F83, F84, F85 | Three past commits make a breaking change and have no `BREAKING CHANGE:` footer | Past commit | Answered: keep all three. The pull request carries the note |
+| F86 | The message of a past commit does not say why a rule of the test strategy changed | Past commit | Answered: keep it |
+
+The lead F104 (D162) is the same point as F103, so it is fixed too.
+
+### Commits of round 4
+
+- `c2d258e` test(kernel): cover the podman logins for a path of a registry (`Tests-For: verify`, with the edits of the spec and the plan)
+- `2707991` test(kernel): cover the ssh warning on the key of an IP address (`Tests-For: verify`)
+- `9170df8` fix(kernel): choose the podman login that fits the repository
+- `ca041b6` fix(kernel): show no warning of ssh when no reason follows
+- `5016b4a` docs(kernel): describe which login of a registry Loom uses
+- `0b39247` chore(openspec): name the helper and the known reasons in the spec
+
+### Checks of round 4
+
+- Red check: eight tests were red, for the reasons of the two findings. Six guards passed, and the test writer showed each one red under a break in a scratch copy.
+- The code writer named one more ssh warning, on the key of an IP address, which broke the same rule. It got a red test row of its own before the fix.
+- Break check of the code writer: seven breaks, each red.
+- Test lock against `2707991`: no test file changed.
+- The whole suite passed after the fixes, without cached results. The git, web and registry tests passed twice with the race detector.
+- By hand: podman 6.2.0 chose the same login as the spec says for four made-up addresses of one login file.
+
+### Known limit
+
+After a warning of ssh in a frame, Loom shows only a reason that it knows, such as "Permission denied". Another reason gives the line of git, which says less but nothing wrong. The spec says so.
+
+### Questions to the owner in round 4
+
+Six, on 2026-12-22: the two points in the code and the four commits.
+
+### Answers
+
+- Answer: past | 999acf4823ac08a89e9b92b79b6692f93a6930c2 | keep | breaking change of the add command with no BREAKING CHANGE footer | 2026-12-22T15:41Z
+- Answer: past | a6597269f4d532b5c51ef091ff70c97f11b0c214 | keep | breaking change of the add command with no BREAKING CHANGE footer | 2026-12-22T15:41Z
+- Answer: past | bff4da1a66f4388a086ff7ef1170c66224c7df50 | keep | breaking change of the add command with no BREAKING CHANGE footer | 2026-12-22T15:41Z
+- Answer: past | 425e59b0cfbe064b259f2fbb2a30281aecef2c0f | keep | the message has no body that says why the rule of the test strategy changed | 2026-12-22T15:41Z
+
+### Rules of round 4
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+Check command: `sh scripts/check.sh`, exit 0 before the fix commits, the docs commit and the commit of the spec.
+
+The leads of pass 4 stand in the debt log as D151 to D162.
