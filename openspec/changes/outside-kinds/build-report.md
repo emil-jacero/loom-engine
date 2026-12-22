@@ -1,0 +1,215 @@
+# Build report: outside-kinds
+
+Base: main
+
+The build ran on the working branch `outside-kinds`, in the worktree `.claude/worktrees/outside-kinds` of loom-engine, on 2026-12-22. The repo rule says that work commits on `main`. The owner chose a worktree and a pull request for this build, because the build of `run-actions` runs in the primary checkout at the same time.
+
+The owner also asked that the build agents commit along the way, so that the progress can be followed in the pull request. So a slice has several tests commits and code commits, the writers made them, and each was pushed to the draft pull request 33 before the final review. Both are changes of the defaults of the flow, and both are the owner's word.
+
+## Set-up
+
+- Check command: exit 0, after the pinned OpenSpec was installed in the worktree with `npm ci --prefix tools/openspec`.
+- Test command: exit 1 at first. 15 tests of `cmd/loom` need port 7420, which the owner's own `loom view` held. The owner closed it. The whole suite then passed on a clean checkout of `26fbe9c`.
+
+## Slices and commits
+
+### S1: A person points at a git commit
+
+- Tests commit: `b4f6a7b` test(kernel): cover the text of a git source and of a local file
+- Tests commit: `ab15629` test(kernel): cover the read of a commit by the storage kind git
+- Tests commit: `55ceff8` test(kernel): cover a revision with a storage kind, a place and a source
+- Tests commit: `5744880` test(cli): cover the add, show, list and facts of a git commit
+- Code commit: `64d9d99` feat(kernel): read a git source and the commit of a branch
+- Code commit: `03f6cf2` feat(kernel): keep the storage kind, place and source of a revision
+- Code commit: `999acf4` feat(cli): add and show a pointer to a git commit
+- Tasks ticked: `14e4dc4` chore(openspec): tick the tasks of slice 1 of outside-kinds
+- Added to the test list: internal/kernel/{facts_store,old_store_facts,step_facts,old_record,memory_write}_test.go, cmd/loom/{artifact_add,old_store}_test.go.
+- Not tested: a git record that does not match its id (no scenario; git checks at the fetch); the one transaction of a revision and its rows; the usage text.
+- Checks: Test lock holds. Full suite passed (exit 0). Break check: three tests, each red under its break.
+
+### S2: A store from before keeps every revision
+
+- Tests commit: `9e90d8a` test(kernel): cover a store from before storage kinds
+- Tests commit: `7b9092d` test(cli): cover the commands on a store from before storage kinds
+- Tasks ticked: `39fddfe` chore(openspec): tick the task of slice 2 of outside-kinds
+
+### S3: The names, the limits and the refusals of git
+
+- Tests commit: `27213a4` test(kernel): cover the sources that are refused before any call
+- Tests commit: `631c317` test(kernel): cover the names, the places and the safety of git
+- Tests commit: `47cbb2d` test(cli): cover the sources that an add refuses before any call
+- Tests commit: `f866ef4` test(cli): cover the names, the moves and the refusals of a git commit
+- Code commit: `d6b8cad` feat(kernel): take tags and commit ids, and refuse unsafe sources
+- Code commit: `06585ae` feat(cli): refuse a media type and an unchanged add for a pointer
+- Tasks ticked: `6ade895` chore(openspec): tick the tasks of slice 3 of outside-kinds
+- Added to the test list: internal/kernel/{source,git_kind_integration}_test.go, cmd/loom/{artifact_git_integration,storage_kind,artifact_add,artifact_rules,store_before_storage_kinds_integration}_test.go.
+- Checks: Test lock holds. Full suite passed (exit 0). Break check: ten tests, each red under its break.
+
+### S4: A person points at an OCI artifact
+
+- Tests commit: `d96f3e5` test(kernel): cover the sources that name an OCI artifact
+- Tests commit: `d74969a` test(kernel): cover the read of a manifest by the storage kind oci
+- Tests commit: `db8e3f0` test(kernel): cover the logins of docker and podman for a registry
+- Tests commit: `d5a9c11` test(kernel): cover which registries are read with encryption
+- Tests commit: `fa4b384` test(cli): cover the add and the show of an OCI artifact
+- Code commit: `b1399db` feat(kernel): read a source that names an OCI artifact
+- Code commit: `7fb87ef` feat(kernel): read the manifest of an OCI artifact with a login
+- Code commit: `a659726` feat(cli): add and show an OCI artifact as a pointer
+- Code commit: `830465f` docs(cli): name what a source can be in the artifact usage
+- Tasks ticked: `05d0792` chore(openspec): tick the tasks of slice 4 of outside-kinds
+- Added to the test list: internal/kernel/{source,source_refused}_test.go, cmd/loom/{source_refused,artifact_git_integration,artifact_git_names_integration,artifact_add,artifact_rules}_test.go.
+- Not tested: the end after 60 seconds (a constant); a real credential helper; a token address with plain http on another computer; upper case and sha512 digests; a login file that is broken JSON; a refused docker login beside a good podman login; a podman login for a path of a registry.
+- Checks: Test lock holds. Full suite passed (exit 0). `go mod verify` and `go mod tidy` clean. Break check: 19 tests, each red under its break.
+
+### S5: A person captures a web page
+
+- Tests commit: `016a631` test(kernel): cover the sources that name a web page
+- Tests commit: `db437a9` test(kernel): cover the read of a web page and its limits
+- Tests commit: `7a8f8f5` test(cli): cover the capture of a web page
+- Code commit: `9afb734` feat(kernel): read a web page with a limit of time and size
+- Code commit: `bff4da1` feat(cli): add a web page as a capture
+- Tasks ticked: `bc7368e` chore(openspec): tick the tasks of slice 5 of outside-kinds
+- Added to the test list: none.
+- Not tested: the default values of 60 seconds and 100 MiB (read in the code). Leads: no limit on the length of the media type that a server names; compressed bytes that nobody asked for; a redirect from https to http; no largest number of redirects in the spec.
+- Checks: Test lock holds. Full suite passed (exit 0). Break check: 15 tests, each red under its break. The session read the two default limits: 60 seconds and 100 << 20 bytes.
+
+### S6: The other readers handle a pointer
+
+- Tests commit: `fbbb46d` test(cli): cover a start and an edit on a pointer
+- Tests commit: `f8fce1a` test(cli): cover a snapshot with a pointer among the revisions
+- Tests commit: `6ced200` test(recall): cover a pointer among the revisions of the lessons
+- Tests commit: `7c324a1` test(kernel): cover the distill step on a folder with a pointer
+- Code commit: `c164e1b` feat(kernel): refuse a pointer at the start of a run
+- Code commit: `2531f8d` feat(cli): refuse a pointer in artifact edit
+- Code commit: `26d70c9` feat(kernel): list a pointer in a snapshot with no file
+- Code commit: `6c1d847` feat(recall): skip a pointer among the revisions of the lessons
+- Tasks ticked: `14b79ab` chore(openspec): tick the tasks of slice 6 of outside-kinds
+- Checks: Test lock holds. Full suite passed (exit 0). `dagger generate -y` had nothing to write. No critical requirement, so no break.
+
+### S7: A broken address is refused as broken
+
+- Tests commit: `bbd65c0` test(kernel): cover a broken address with a revision number
+- Tests commit: `ecdd886` test(cli): cover the commands on a broken address with revision 0
+- Code commit: `3c9e90a` fix(kernel): refuse a broken address before its revision number
+- Tasks ticked: `5139d17` chore(openspec): tick the tasks of slice 7 of outside-kinds
+- Checks: Test lock holds. Full suite passed (exit 0). No critical requirement, so no break.
+
+### S8: Docs and records
+
+- Commit, text only: `46ed56b` docs(kernel): describe the sources outside loom
+- The docs writer showed the examples on local servers and a local repository; the https, ssh and public registry forms, the refusal of a start, real logins and the limits were not run by it (they come from the code, the specs and the tests).
+
+### S9: A page behind ten redirects is read
+
+- Tests commit: `c112400` test(kernel): cover a page behind ten and eleven redirects
+- Code commit: `27f744b` fix(kernel): follow ten redirects of a web page
+- Tasks ticked: `8964547` chore(openspec): tick the task of slice 9 of outside-kinds
+- Checks: Test lock holds. Full suite passed (exit 0). The Done when line was run by hand with the built program: /hop/10 gives `loom:r10@1 capture`, /hop/11 exits 1 with the message.
+
+The plan of the fix slice S9 is the commit `2f9ceea` chore(openspec): add the fix slice 9 to outside-kinds.
+
+## Assumptions
+
+No answer of the owner covers these. The writers and the session chose them.
+
+- S1, Assumptions of the test writer: Source.Type is a SourceType and Revision.StorageKind a plain string; `git+` with another transport (git+ftp) and `git+file:/` with one slash are local files, by "Any other text is a local file"; an empty storage kind counts as file; tests of the old store change in S1 because the new fact breaks their exact lists.
+- S1, Assumptions of the code writer: `http(s)://` and `oci://` are local files until S4 and S5; a local file gets no row for its storage kind; a git source with no name fails with `no branch ""` until S3; ProjectArtifacts fills the facts and the new fields; git also gets GIT_ASKPASS empty, SSH_ASKPASS_REQUIRE=never, GCM_INTERACTIVE=never, no GIT_DIR variables and no auto maintenance.
+- S2, Assumptions: the facts of a run's revision must stay too; the readers that count are Revisions, ProjectArtifacts and RunRevisions; the dump holds rows and no artifact files.
+- S3, Assumptions of the test writer: a lone user name in git+https and git+http is refused too (kept by the session, named to the owner in the slice report); a hyphen message holds the word "hyphen"; another why makes no new revision; the limit counts characters and not bytes; --media-type is refused for a pointer whatever its value; a password in an oci:// source is refused in this slice.
+- S3, Assumptions of the code writer: a port that is no number is refused in every outside source; `https://me:12/34@host` is a host with a port and a path; a lone user name in `oci://` and `git+file://` is taken (S4 must look at oci); `%3a` in an ssh user name counts as a password; an upper-case full id is lower-cased; 4 to 63 hex digits that match no name count as a short commit id; `WithoutLogin` is exported, which the interface sheet does not name.
+- S4, Assumptions of the test writer: a tag and a digest together are refused; the place is `<registry>/<repository>` without `oci://`; tag and repository hold the characters of the OCI rules; the limit reads `4 MiB`; a registry that names a wrong digest for a tag may be refused or the digest of the bytes taken; a user name in an OCI source is refused.
+- S4, Stricter than the words of the spec, by the session: http only to this computer also for a redirect and for the token address. The token address has no test; the code writer checked it by hand with a proxy, and the session read the guard in the transport.
+- S4, Assumptions of the code writer: a digest may be sha256, sha384 or sha512, and a tag always gives sha256; REGISTRY_AUTH_FILE replaces the other two files of podman; a login file that cannot be read is passed over and named only when a login is needed; a missing or malformed media type is `application/octet-stream`; the OCI artifact manifest is asked for too; a message shows only a status code or a local network error.
+- S5, Assumptions of the test writer: a success is a status of 200 to 299; the size limit is named in whole MiB; a message at the time limit holds the address and the word "time"; a failed redirect names the address as typed; a redirect to an address with a login is refused or followed without it; an endless redirect ends by a count or by the time; the size counts the bytes after decompression.
+- S5, Assumptions of the code writer: at most 10 redirects; when a redirect address holds an at sign and the read fails, the message gives a general cause; a proxy of the environment is used, with its login if it has one; an encoding that nobody asked for is stored as sent; the media type of a server is stored as sent; the connection has 30 seconds and the TLS handshake 10.
+- S6, Assumptions of the test writer: a run takes in an artifact only by `--memory` and by the form of the viewer; a pointer always counts, because only a person adds one; the messages name the artifact, the revision and the word pointer.
+- S6, Assumptions of the code writer: the refusal of a start suggests a revision that is a file; the usage text of edit does not name the refusal; edit checks EDITOR first.
+- S7, Assumptions of the test writer: the error holds the address, "broken" and "percent form"; `facts` and `list` follow the scenario of `show`; a number that is too large is treated like 0.
+- S7, Assumptions of the code writer: an address with no name and the revision 0 now says that it names no artifact, as with the revision 1; the message for a number that is too large shows the raw text, as before.
+- S8, Assumption: the README names the second change as built. The status "waits for the owner's review (pull request 33)" in the milestone README must change at Ship.
+
+## Bugs fixed, fix slices and leads
+
+- **Bug fixed, S7:** a broken address with the revision 0, such as `loom:no%zz@0`, was refused for its number and not as broken. It is the debt entry D30, from the change `artifact-model`.
+- **Bug fixed, fix slice S9:** the web reader of S5 followed nine redirects and its message said ten. The docs writer of S8 found it.
+
+Leads, which no scenario covers:
+
+- S3: a mistyped start with a password that holds a space, a quote or a slash, such as `HTTPS://me:a b@host/p`, is a local path by the spec. The error can print the password on the person's own screen. Nothing is stored.
+- S3: a git record over 4 MiB is refused by code that no test reaches.
+- S1 to S7: no test reads the exit code 1 itself. The tests read the error that `main` turns into it.
+- S4: no rule and no test for a login file that is broken JSON, a refused docker login beside a good podman login, and a podman login for a path of a registry. A real private registry was not tried.
+- S4: the refusal of a token address with plain http on another computer has no automatic test. It was checked by hand.
+- S5: no limit on the length of a media type that a server names. An encoding that nobody asked for is stored as sent.
+- S5: a web page that is named with `https://` may lead to plain `http`. Loom follows it, and `docs/reference.md` says so. The spec says only that a redirect is followed, and names no largest number.
+- S7: the spec does not say which message an address with no name and the revision 0 gives. It now says that the address names no artifact.
+- Docs pass: `AGENTS.md`, "Tests and checks", says that the test command needs a running Dagger engine. It now needs `git` too. The file holds the instructions of the agents, so the build left it to the owner.
+- S8: the status line of `docs/milestones/4-artifacts/README.md` says that the change waits for the owner's review. It goes stale at the merge.
+
+## Disputed tests
+
+None.
+
+## Guard tests
+
+A guard passes at the red check, because the behaviour exists already.
+
+- S1: `TestArtifactAddOfALocalFilePrintsOnlyTheAddressWithTheNumber`, for "Any other text is a local file".
+- S2: all seven tests, for the scenarios of a store from before the storage kinds. Each was red under a break.
+- S3: 23 of 45 tests. Each was red under its break.
+- S4: two subtests, `a_short_name` and the refusal of a login with an empty password. The session ran their breaks in a scratch copy. Both failed as they should.
+- S6: six tests: a file beside a pointer, a capture that is text and one that is not at a start, a file above a pointer and a capture in the editor, and a missing file of a revision that is no pointer in the distill step.
+- S7: four tests: a broken form with a good number, the revision 0 of a good text, a number that is too large after a good address, and `loom artifact show` with the revision 0.
+- S9: `TestWebReaderRefusesAPageBehindElevenRedirects`.
+
+## Base failures and checkout failures
+
+None open. The failure of the test command at the start came from port 7420, as Set-up says. No command ran in a changed form.
+
+## Failed checks
+
+- S4: the first break check of the two guard subtests did not compile and showed nothing. It was run again in a scratch copy and passed.
+- Every red check, test lock, test command and check command of the slices passed in round 1.
+
+## Stops
+
+- Set-up: the test command failed on port 7420. The owner answered "I close the viewer", and the build went on.
+- S6: the permission check of the agent tool denied one command of the test writer, which held commits, pushes and the removal of its own scratch copy. The commits were made without a push. The owner answered "Yes, push to that branch until the build ends". The work did not stop meanwhile.
+
+## Departures
+
+None. No writer departed from a choice in `decisions.md`.
+
+## Project rules
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+## Check command
+
+Check command: `sh scripts/check.sh`, exit 0 before each code commit, at each commit that ticks the tasks, at the commit of S8, at the docs commit and after it.
+
+## Docs commit
+
+- `4b2dd58` docs(kernel): name git for the tests and a redirect to plain http
+
+The docs pass made four small corrections in `README.md` and `docs/reference.md`. The whole suite and the check command passed after it.
+
+## Numbers
+
+| Slice | Scenarios | Tests | Seconds of its test list |
+| --- | --- | --- | --- |
+| S1 | 7 | 18 | 61.7 |
+| S2 | 2 | 7 | 58.4 |
+| S3 | 21 | 45 | 64 |
+| S4 | 18 | 50 | 64.2 |
+| S5 | 14 | 39 | 61.8 |
+| S6 | 6 | 20 | 72.9 |
+| S7 | 3 | 8 | 8.1 |
+| S9 | 1 | 2 | 4.5 |
+
+| Stage | Seconds of the whole suite |
+| --- | --- |
+| Set-up | 57.1 |
+| Set-up | 76.5 |
+| Whole suite and docs | 72.3 |
+| Whole suite and docs | 135.9 |
