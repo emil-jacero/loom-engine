@@ -134,7 +134,7 @@ func TestArtifactFactsSortsTheFactsByName(t *testing.T) {
 	for _, l := range factsLines(t, "notes")[2:] {
 		names = append(names, l.name)
 	}
-	want := []string{"loom.digest", "loom.maker", "loom.media_type", "loom.time", "loom.why", "source", "year"}
+	want := []string{"loom.digest", "loom.maker", "loom.media_type", "loom.storage_kind", "loom.time", "loom.why", "source", "year"}
 	if !slices.Equal(names, want) {
 		t.Errorf("the facts are printed in the order %v, want %v", names, want)
 	}

@@ -91,20 +91,22 @@ func TestArtifactFactsOfAnOldStoreShowsOnlyTheFactsOfTheKernel(t *testing.T) {
 	oldStoreEnv(t)
 	want := map[string]map[string]string{
 		"notes": {
-			"loom.digest":     "2222222222222222222222222222222222222222222222222222222222222222",
-			"loom.maker":      "person",
-			"loom.media_type": "text/markdown",
-			"loom.time":       "2026-12-01T10:15:00Z",
-			"loom.why":        "Fix a typo in the notes.",
+			"loom.digest":       "2222222222222222222222222222222222222222222222222222222222222222",
+			"loom.maker":        "person",
+			"loom.media_type":   "text/markdown",
+			"loom.storage_kind": "file",
+			"loom.time":         "2026-12-01T10:15:00Z",
+			"loom.why":          "Fix a typo in the notes.",
 		},
 		"r-1/report.md": {
-			"loom.digest":     "3333333333333333333333333333333333333333333333333333333333333333",
-			"loom.maker":      "run",
-			"loom.media_type": "text/markdown",
-			"loom.run":        "r-1",
-			"loom.step":       "write",
-			"loom.time":       "2026-12-02T11:30:00.25Z",
-			"loom.why":        "The report of the run.",
+			"loom.digest":       "3333333333333333333333333333333333333333333333333333333333333333",
+			"loom.maker":        "run",
+			"loom.media_type":   "text/markdown",
+			"loom.run":          "r-1",
+			"loom.step":         "write",
+			"loom.storage_kind": "file",
+			"loom.time":         "2026-12-02T11:30:00.25Z",
+			"loom.why":          "The report of the run.",
 		},
 	}
 	wantRevision := map[string]string{"notes": "2", "r-1/report.md": "1"}
