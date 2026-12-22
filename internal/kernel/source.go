@@ -1,5 +1,7 @@
 package kernel
 
+import "strings"
+
 // SourceType says what kind of thing a source names.
 type SourceType string
 
@@ -19,7 +21,28 @@ type Source struct {
 	Ref   string
 }
 
-// ParseSource reads what a person typed.
+// gitStarts are the starts of a git source.
+var gitStarts = []string{"git+https://", "git+http://", "git+ssh://", "git+file://"}
+
+// ParseSource reads what a person typed. A text that starts as a git source
+// is one: its place is the address without git+ and without the name, and its
+// name is the text after the last @ of the path. Every other text is a local
+// file. It makes no call and reads no file.
 func ParseSource(text string) (Source, error) {
-	panic("not implemented")
+	for _, start := range gitStarts {
+		if !strings.HasPrefix(text, start) {
+			continue
+		}
+		place, ref := strings.TrimPrefix(text, "git+"), ""
+		// The path starts at the first slash after the host, so an @ before
+		// a user name is no part of it.
+		host := len(start) - len("git+")
+		if slash := strings.Index(place[host:], "/"); slash >= 0 {
+			if at := strings.LastIndex(place, "@"); at > host+slash {
+				place, ref = place[:at], place[at+1:]
+			}
+		}
+		return Source{Type: SourceGit, Text: text, Place: place, Ref: ref}, nil
+	}
+	return Source{Type: SourceFile, Text: text}, nil
 }

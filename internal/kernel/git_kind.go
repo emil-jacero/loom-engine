@@ -1,18 +1,196 @@
 package kernel
 
-import "context"
+import (
+	"bytes"
+	"context"
+	"crypto/sha1"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"hash"
+	"os"
+	"os/exec"
+	"regexp"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+)
 
-// GitKind is the storage kind git.
+// GitKind is the storage kind git. It reads with the git program of the
+// computer (ADR 0026), with the logins, the ssh keys and the settings of the
+// person, and it fetches into a temporary repository that it removes.
 type GitKind struct{}
 
 var _ StorageKind = GitKind{}
 
-// Resolve turns the name in a git source into the id of a commit.
-func (GitKind) Resolve(ctx context.Context, src Source) (Pointer, error) {
-	panic("not implemented")
+// commitMediaType is the media type of a commit object.
+const commitMediaType = "text/x-git-commit"
+
+// commitID is a full commit id, of a SHA-1 or of a SHA-256 repository.
+var commitID = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
+
+// Resolve turns the name of a branch in a git source into the id of its
+// commit, and reads the commit.
+func (k GitKind) Resolve(ctx context.Context, src Source) (Pointer, error) {
+	ctx, cancel := context.WithTimeout(ctx, ReadTimeout)
+	defer cancel()
+	repo, remove, err := gitRepository(ctx, src.Place, "sha1")
+	if err != nil {
+		return Pointer{}, err
+	}
+	defer remove()
+	ref := "refs/heads/" + src.Ref
+	out, err := git(ctx, src.Place, repo, "ls-remote", "--", src.Place, ref)
+	if err != nil {
+		return Pointer{}, err
+	}
+	// git matches the end of a ref name and reads a pattern, so only the
+	// line with exactly this ref counts.
+	for line := range strings.Lines(string(out)) {
+		id, name, _ := strings.Cut(strings.TrimRight(line, "\n"), "\t")
+		if name != ref {
+			continue
+		}
+		if _, err := k.Read(ctx, src.Place, id); err != nil {
+			return Pointer{}, err
+		}
+		return Pointer{Place: src.Place, ContentID: id, MediaType: commitMediaType}, nil
+	}
+	return Pointer{}, fmt.Errorf("no branch %q at %s", src.Ref, withoutLogin(src.Place))
 }
 
 // Read returns the commit object with this id.
 func (GitKind) Read(ctx context.Context, place, contentID string) ([]byte, error) {
-	panic("not implemented")
+	if !commitID.MatchString(contentID) {
+		return nil, fmt.Errorf("%q is no full commit id", contentID)
+	}
+	ctx, cancel := context.WithTimeout(ctx, ReadTimeout)
+	defer cancel()
+	format, sum := "sha1", hash.Hash(sha1.New())
+	if len(contentID) == 2*sha256.Size {
+		format, sum = "sha256", sha256.New()
+	}
+	repo, remove, err := gitRepository(ctx, place, format)
+	if err != nil {
+		return nil, err
+	}
+	defer remove()
+	if _, err := git(ctx, place, repo, "fetch", "--quiet", "--depth=1", "--no-tags", "--", place, contentID); err != nil {
+		return nil, err
+	}
+	record, err := git(ctx, place, repo, "cat-file", "commit", contentID)
+	if err != nil {
+		return nil, err
+	}
+	fmt.Fprintf(sum, "commit %d\x00", len(record))
+	sum.Write(record)
+	if fmt.Sprintf("%x", sum.Sum(nil)) != contentID {
+		return nil, fmt.Errorf("the content at %s does not match the commit id %s", withoutLogin(place), contentID)
+	}
+	return record, nil
+}
+
+// gitRepository makes an empty repository in a temporary folder, with this
+// form of ids and with no template of the person. remove removes it.
+func gitRepository(ctx context.Context, place, format string) (dir string, remove func(), err error) {
+	dir, err = os.MkdirTemp("", "loom-git-*")
+	if err != nil {
+		return "", nil, err
+	}
+	remove = func() { os.RemoveAll(dir) }
+	if _, err := git(ctx, place, dir, "init", "--quiet", "--bare", "--template=", "--object-format="+format); err != nil {
+		remove()
+		return "", nil, err
+	}
+	return dir, remove, nil
+}
+
+// gitRepositoryVariables name a repository, or a part of one. Loom removes
+// them, so that git works in its temporary repository only.
+var gitRepositoryVariables = []string{
+	"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_NAMESPACE",
+	"GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_SHALLOW_FILE",
+}
+
+// gitEnvironment is the environment of the person, with the rules of Loom:
+// only four transports, and no question to the person. An empty GIT_ASKPASS
+// stops git from starting any program that asks for a login.
+func gitEnvironment() []string {
+	var env []string
+	for _, entry := range os.Environ() {
+		name, _, _ := strings.Cut(entry, "=")
+		if !slices.Contains(gitRepositoryVariables, name) {
+			env = append(env, entry)
+		}
+	}
+	// A later entry wins over an earlier one of the same name.
+	return append(env,
+		"GIT_ALLOW_PROTOCOL=https:http:ssh:file",
+		"GIT_TERMINAL_PROMPT=0",
+		"GIT_ASKPASS=",
+		"SSH_ASKPASS_REQUIRE=never",
+		"GCM_INTERACTIVE=never",
+	)
+}
+
+// git runs git in the repository at dir and returns what it printed, at most
+// MaxRecord bytes. The place is named in an error, with no login in it.
+func git(ctx context.Context, place, dir string, args ...string) ([]byte, error) {
+	bin, err := exec.LookPath("git")
+	if err != nil {
+		return nil, errors.New("git is missing: a git commit is read with the git program")
+	}
+	// No maintenance runs on after the command, which could write into the
+	// folder after it is removed.
+	cmd := exec.CommandContext(ctx, bin, append([]string{
+		"--git-dir=" + dir, "-c", "gc.auto=0", "-c", "maintenance.auto=false",
+	}, args...)...)
+	cmd.Dir, cmd.Env = dir, gitEnvironment()
+	stdout, stderr := &cappedBuffer{max: MaxRecord}, &cappedBuffer{max: 64 << 10}
+	cmd.Stdout, cmd.Stderr = stdout, stderr
+	// A session of its own has no terminal, so ssh cannot ask on it. It is
+	// also a process group, so the helpers of git end with git.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	cmd.WaitDelay = 5 * time.Second
+	err = cmd.Run()
+	switch {
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		return nil, fmt.Errorf("cannot read %s: the time of %s is over", withoutLogin(place), ReadTimeout)
+	case ctx.Err() != nil:
+		return nil, ctx.Err()
+	case stdout.over:
+		return nil, fmt.Errorf("cannot read %s: the record has more than %d MiB", withoutLogin(place), MaxRecord>>20)
+	case err != nil:
+		said, _, _ := strings.Cut(strings.TrimSpace(stderr.buf.String()), "\n")
+		if said == "" {
+			said = err.Error()
+		}
+		return nil, fmt.Errorf("cannot read %s: %s", withoutLogin(place), withoutLogin(said))
+	}
+	return stdout.buf.Bytes(), nil
+}
+
+// login is the user name and the password of an address.
+var login = regexp.MustCompile(`://[^/\s'"]*@`)
+
+// withoutLogin removes the login of each address in a text.
+func withoutLogin(text string) string {
+	return login.ReplaceAllString(text, "://")
+}
+
+// cappedBuffer keeps the first max bytes that are written to it, and notes
+// that there were more.
+type cappedBuffer struct {
+	buf  bytes.Buffer
+	max  int
+	over bool
+}
+
+func (b *cappedBuffer) Write(p []byte) (int, error) {
+	keep := min(len(p), b.max-b.buf.Len())
+	b.buf.Write(p[:keep])
+	b.over = b.over || keep < len(p)
+	return len(p), nil
 }
