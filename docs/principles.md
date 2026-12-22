@@ -26,7 +26,7 @@ Status: approved by the owner, 2026-11-21. MVP step 2 in `docs/mvp.md`. Every la
 8. **Model output is checked before it counts.** Structured output gets a JSON Schema, and a stricter check in code runs after it. The schema is never stricter than the check. Long prose, such as the report, is an artifact, and code checks its shape. A failed check goes back to the model once. A second failure ends the step as `invalid`.
    *Violation:* code that reads fields out of free model text, or a repair loop with no limit.
 
-9. **Artifacts never change.** The report and each raw source are stored once, under their SHA-256 digest, and the step's end record points to them. A conversation stays inline in the journal.
+9. **Artifacts never change.** The report and each raw source are stored once, under their SHA-256 digest, and the step's end record points to them. A pointer keeps no content in Loom, only the place and a content id that is made from the content, so it cannot change either. A conversation stays inline in the journal.
    *Violation:* code that overwrites or deletes a file in the artifact directory, or an artifact whose name is not its digest.
 
 10. **Boring tools.** The Go standard library, SQLite and subprocesses. A new dependency needs a reason, written in an ADR. When several libraries do the job, Loom takes the established one: it has stable versions and an active security team.

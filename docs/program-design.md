@@ -6,7 +6,7 @@ Status: approved by the owner, 2026-11-22. MVP step 2 in `docs/mvp.md`. Signatur
 
 ```
 loom-engine/
-├── go.mod                  # one dependency: modernc.org/sqlite (ADR 0006)
+├── go.mod                  # modernc.org/sqlite (ADR 0006), cuelang.org/go (ADR 0018), oras-go (ADR 0027)
 ├── cmd/loom/main.go        # start, status, answer, serve and the other commands
 ├── cmd/loom/view.go        # view: serves the viewer (ADR 0020, ADR 0023)
 ├── internal/kernel/
@@ -17,6 +17,11 @@ loom-engine/
 │   ├── store.go            # Store, Run, Record
 │   ├── sqlite.go           # Store on SQLite
 │   ├── artifacts.go        # files named by digest
+│   ├── source.go           # ParseSource: what a source of loom artifact add names
+│   ├── storage_kind.go     # StorageKind, Pointer and the limits of a record
+│   ├── git_kind.go         # GitKind: a git commit, read with the git program (ADR 0026)
+│   ├── oci_kind.go         # OCIKind: a manifest of a registry, with oras-go (ADR 0027)
+│   ├── web.go              # WebReader: a web page for a capture
 │   ├── runner.go           # Runner
 │   ├── dagger.go           # Runner: dagger api call
 │   ├── proxy.go            # ModelProxy: sets the tool list of every model call (ADR 0007) and records it (ADR 0021)
@@ -95,9 +100,24 @@ type Runner interface {
 
 `Begin`, `Retry`, `Finish` and `Answer` are one transaction each. An error from `Launch` is a failed launch.
 
+The storage kinds are Go code inside `loom`, behind one interface (ADR 0025). The store of files under their digest is the storage kind `file`, and has no implementation of the interface. A web page is no storage kind: it is read once and stored as a file.
+
+```go
+// ParseSource reads what a person typed. No I/O.
+func ParseSource(text string) (Source, error)
+
+type StorageKind interface { // GitKind, OCIKind
+    Resolve(ctx context.Context, src Source) (Pointer, error)         // a name to a place and a content id
+    Read(ctx context.Context, place, contentID string) ([]byte, error) // the record, checked against the id
+}
+
+type WebReader struct { Timeout time.Duration; MaxBytes int64 }
+func (WebReader) Read(ctx context.Context, address string) (content []byte, mediaType string, err error)
+```
+
 ## Store
 
-`revisions` holds one row for each revision of an artifact. `facts(artifact, number, name, value)` holds the open facts of a revision, one row for each fact, keyed by the artifact, the number and the name. The columns of a revision stay as they are.
+`revisions` holds one row for each revision of an artifact. `facts(artifact, number, name, value)` holds the open facts of a revision, one row for each fact, keyed by the artifact, the number and the name. The columns of a revision stay as they are. The storage kind, the place and the source of a revision are rows of `facts` too, written by the kernel as `loom.storage_kind`, `loom.place` and `loom.source`. A revision with no row for a storage kind is a file. The column of the digest of a pointer holds its content id, and the artifact directory holds no file for it.
 
 `runs` holds the fields of `Run`, one row per run. `journal(seq INTEGER PRIMARY KEY, run_id, time, event, step, attrs, body)` holds one row per record. `bodies(digest TEXT PRIMARY KEY, size, data)` holds the raw request and reply body of each model call once, gzip compressed, keyed by the SHA-256 digest of its raw bytes (ADR 0022).
 

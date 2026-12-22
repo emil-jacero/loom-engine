@@ -39,5 +39,5 @@
 
 ## 8. Docs and records
 
-- [ ] 8.1 Write each item of the New list of the Docs section into `docs/reference.md`, `README.md` and `docs/program-design.md`. Check that each example of a command runs as written on a test repository, registry or server.
-- [ ] 8.2 Change each item of the Changed list, with the sentence of principle 9 word for word, and the status of the milestone in `docs/milestones/4-artifacts/README.md`. Check that a search for each of its words finds no line that is still false, and that `sh scripts/check.sh` passes.
+- [x] 8.1 Write each item of the New list of the Docs section into `docs/reference.md`, `README.md` and `docs/program-design.md`. Check that each example of a command runs as written on a test repository, registry or server.
+- [x] 8.2 Change each item of the Changed list, with the sentence of principle 9 word for word, and the status of the milestone in `docs/milestones/4-artifacts/README.md`. Check that a search for each of its words finds no line that is still false, and that `sh scripts/check.sh` passes.
