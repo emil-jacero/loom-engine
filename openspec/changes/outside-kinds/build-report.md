@@ -263,3 +263,45 @@ Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text
 Check command: `sh scripts/check.sh`, exit 0 before the fix commit, before the docs commit and after it.
 
 The leads of pass 1 stand in the debt log as D90 to D110.
+
+## Fix round 2
+
+Round 2, after pass 2 of verify (full, `26fbe9c..6a88456`), which had 8 open findings of 4 different points. Every one is closed. No finding of pass 1 came back.
+
+| Finding | What it said | Route | Outcome |
+| --- | --- | --- | --- |
+| F45, F46, F56 | A hostile git server can make git fill the memory, with a long list of names or with a commit that unpacks to much (CWE-770) | Owner, then Test first | Fixed: on Linux, Loom stops git at 1 GiB of memory |
+| F40, F41 | Loom skips the warnings of git and shows its messages in English, and the plan did not say so | Owner, then Test first | Answered: keep it, and the spec says so |
+| F39 | An at sign in the address of a redirect hid the real cause of a failure | Test first | Fixed: the cause is named, and only an address that cannot be read is not repeated |
+| F44, F57 | `docs/test-strategy.md` put the tests of a web page and of a registry at the integration level | Docs | Fixed in the strategy: they are unit tests |
+
+### Commits of round 2
+
+- `df8a58f` test(kernel): cover the memory of git and the cause of a failure (`Tests-For: verify`, with the edits of the spec and the plan)
+- `54ad842` fix(kernel): stop a git that uses too much memory
+- `69a6b0b` fix(kernel): name the cause when a redirect holds an at sign
+- `425e59b` docs(kernel): describe the memory limit and the level of the tests
+
+### Checks of round 2
+
+- Red check: four tests were red, three for the memory and one for the redirect. The other new tests are guards, and the test writer showed the breaks that make them fail in a scratch copy. One new case of the redirect test, an address with no scheme, was not shown to fail on its own.
+- Break check of the code writer: three breaks, each red.
+- Test lock against `df8a58f`: no test file changed.
+- The whole suite passed after the fix, without cached results, and again after the docs commit. The git and web tests passed three times with the race detector.
+- By hand, with the built program: a server that sends a list of names of 600 MiB is stopped at 1 GiB after 0.9 seconds. A repository of 504 KB with a commit of 400 MiB stays under the limit, and is refused for its record of more than 4 MiB.
+
+### Questions to the owner in round 2
+
+Two, on 2026-12-22. Each got the recommended answer. `decisions.md` holds them.
+
+### Bugs left
+
+- `GOOS=darwin go build ./...` fails at `internal/kernel/dagger.go:258` (`Pdeathsig`). The line is on `main` too, so the change did not bring it.
+
+### Rules of round 2
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+Check command: `sh scripts/check.sh`, exit 0 before the fix commits and before the docs commit.
+
+The leads of pass 2 stand in the debt log as D120 to D130.

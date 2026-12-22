@@ -56,6 +56,74 @@ passes:
   - Read every changed code and test file in full against the three lists; the finding
     on the size of a git fetch was shown with a scratch build of loom and a local
     repository.
+- number: 2
+  kind: full
+  base: main
+  rules: openspec/verify.md
+  from: 26fbe9cd5c6d27558373b6bc18a18dcd01996dea
+  to: 6a88456b4797bc4e6f5b5bc12693ded325725d3a
+  at: '2026-12-22T14:47:34Z'
+  ran:
+  - test
+  - verify_rules
+  - check
+  - adr
+  - test_lock
+  - retired_name
+  - removed_link
+  - unasked
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - openspec
+  - past_commits
+  - docs
+  - smell
+  - decisions
+  - code_review
+  notes:
+  - exit 0, all Go and Python tests passed
+  - Each of the four user stories has a requirement in storage-kinds; the test_files
+    patterns are unchanged and tight, and match every test file of the diff; the proposal
+    has its user stories; the container of the Dagger engine is up (this check did
+    not run the test command).
+  - exit 0, all parts passed
+  - 'Read ADR 0025, the only ADR in the diff, with the seven questions of Review:
+    all pass. The one changed sentence is a correction of a fact that the owner approved,
+    and it agrees with GitKind.Read, OCIKind.Read and storage_kind.go.'
+  - no OFFENCE, UNCOMMITTED, ANSWERED or IGNORED RECORD line; the block against main
+    printed nothing
+  - findings.py docs exited 0 with no line
+  - findings.py docs exited 0 with no line
+  - Read the whole diff of the code, the spec deltas and the docs against the requirements,
+    scenarios, tasks and Done when lines; F4, F5 and F6 of pass 1 are now asked for
+    by the spec; the at sign message was shown with a scratch test through a Go overlay,
+    and no file of the repo changed.
+  - 209 tests added by the diff; 208 have a Scenario line. The one without (TestMain
+    in internal/kernel/oci_kind_encryption_test.go) is the test binary's entry hook,
+    not a test case, so it is no finding
+  - 208 of 209 added tests have a Fails when line (the TestMain hook has none, see
+    scenario_line); no two added tests share a Fails when line (the one shared line
+    is in tests from before the change)
+  - go.mod adds oras-go v2.7.1, go-digest v1.0.0, image-spec v1.1.1 and x/sync v0.25.0;
+    all four are named with the same versions in design.md Libraries
+  - 'openspec-verify-change: 19/19 tasks, 22 ADDED or MODIFIED requirements read against
+    the code, every new scenario has a test and a slice, no MODIFIED requirement drops
+    a scenario, openspec validate --strict passes; 0 CRITICAL, 1 WARNING. The missing
+    test of the 60 seconds for git and a registry is F36 of pass 1 already.'
+  - 'two committed past records, both kept by the owner: F42 and F43 recorded as answered'
+  - All New and Changed items of the Docs section are in place; docs/reference.md,
+    README.md, docs/program-design.md, docs/snapshots.md, docs/principles.md, ADR
+    0025 to 0027 and the milestone README were read against the code. F17, F18, F19
+    and F20 of pass 1 still stand and are not recorded again.
+  - Read every changed code and test file against the three lists; F45 and F46 were
+    shown with a scratch build of loom, a local server and a local repository. F22
+    to F29, F31, F33, F35, F37 and F38 of pass 1 still hold and were not recorded
+    again.
+  - Each decision was held against the code; the download limit was tried with a scratch
+    build of loom and a local fake git server.
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit, repo.rules.release'
 findings:
 - id: F1
   pass: 1
@@ -625,3 +693,359 @@ findings:
   route: null
   outcome: null
   debt: D110
+- id: F39
+  pass: 2
+  check: unasked
+  kind: finding
+  cites: 'storage-kinds, scenario "A page behind eleven redirects is refused": the
+    command says that the page was redirected more than 10 times. Searched also "Loom
+    keeps no login", "A capture is a copy of what a web address sent", tasks 5.1,
+    5.2 and 9.1 and the Done when lines of S5 and S9: none asks to replace the cause
+    of a failure because an address holds an at sign.'
+  why: When any redirect of a web page leads to an address with an at sign, also a
+    harmless one in the path such as /@me/page, Loom replaces the real cause of a
+    later failure with "the page leads to an address with an at sign, which cannot
+    be read", so a try with an endless redirect on such a path did not say that the
+    page was redirected more than 10 times, and a server that was down was not named
+    as the cause.
+  where: internal/kernel/web.go:71
+  introduced_by: 9afb734
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F40
+  pass: 2
+  check: unasked
+  kind: finding
+  cites: 'design.md, Interface sheet, Storage kind git: "the place cannot be read
+    (with the first line that git said, and no login in it)". Searched storage-kinds
+    "Loom limits what a read from outside can do" and "A source names exactly one
+    thing", tasks 3.1 to 3.3, the Done when line of S3 and the answer of the owner
+    on the download limit: none asks to skip warnings or to fix the language of git.'
+  why: 'The fix of the download limit also changed what a person reads when git fails:
+    Loom now skips the lines of git that start with "warning:" and runs git with LC_ALL=C,
+    so its messages are always in English, but the design still says that the message
+    holds the first line that git said, and no requirement, scenario or task asks
+    for either change.'
+  where: internal/kernel/git_kind.go:298
+  introduced_by: 4d50106
+  type: code
+  route: test-first
+  outcome: answered
+  debt: null
+- id: F41
+  pass: 2
+  check: openspec
+  kind: finding
+  cites: 'design.md, Interface sheet, Storage kind git, Errors: "the place cannot
+    be read (with the first line that git said, and no login in it)"'
+  why: The design says that the message for a place that cannot be read holds the
+    first line that git said, but since the fix of the download limit the code takes
+    the first line that is no warning, so the design must say this too.
+  where: internal/kernel/git_kind.go:298
+  introduced_by: 4d50106
+  type: docs
+  route: test-first
+  outcome: answered
+  debt: null
+- id: F42
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: owner answer, past, keep
+  why: 'Commit fc36be88ce8641ca8ac941f3917295e12268ac44 breaches the title rule: its
+    title has the type docs and not the words the repo gives for a build report. The
+    owner kept it on 2026-12-22.'
+  where: null
+  introduced_by: fc36be88ce8641ca8ac941f3917295e12268ac44
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F43
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: owner answer, past, keep
+  why: 'Commit 830465f2db9284358d95b05584ced52928845513 breaches the type rule: its
+    title has the type docs for a change to the usage text in Go code. The owner kept
+    it on 2026-12-22.'
+  where: null
+  introduced_by: 830465f2db9284358d95b05584ced52928845513
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F44
+  pass: 2
+  check: docs
+  kind: finding
+  cites: The diff adds internal/kernel/web_test.go, cmd/loom/web tests in cmd/loom/artifact_web_test.go,
+    internal/kernel/oci_kind_test.go and cmd/loom/artifact_oci_test.go with no integration
+    build tag, so go test ./... runs them; only cmd/loom/artifact_media_type_integration_test.go
+    reads an OCI registry with the tag, and no test with the tag reads a web page.
+  why: The table says that the integration tests cover the boundary of a URL and of
+    an OCI registry, but the change built the tests of the web reader, and all tests
+    of the OCI reader except one check of a media type, as unit tests against a local
+    server, so a reader looks for them at the wrong level.
+  where: docs/test-strategy.md:9
+  introduced_by: db437a9
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F45
+  pass: 2
+  check: smell
+  kind: finding
+  cites: CWE-770
+  why: 'The lookup of a name runs `git(ctx, src.Place, repo, "ls-remote", ...)` and
+    not `gitDownload`, so the limit of 100 MiB does not count what git downloads there:
+    in a check, a local server sent a list of 600 MiB of refs, no limit stopped it,
+    and the git processes used up to 1.3 GB of memory, so a hostile server can use
+    up the memory of the computer until the 60 seconds are over.'
+  where: internal/kernel/git_kind.go:74
+  introduced_by: d6b8cad
+  type: security
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F46
+  pass: 2
+  check: smell
+  kind: finding
+  cites: CWE-770
+  why: 'The limit of a download counts only the compressed files in the folder (`folderSize(dir)
+    > max`), while git unpacks a commit object in memory before Loom checks its 4
+    MiB: in a check, a repository of 504 KB with one commit object of 400 MiB passed
+    the download limit and made git use 405 MB of memory, so a pack under 100 MiB
+    from a hostile server can use up the memory of the computer.'
+  where: internal/kernel/git_kind.go:137-139
+  introduced_by: 4d50106
+  type: security
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F47
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Global Data: `var storageKinds = map[string]kernel.StorageKind{...}`
+    is a map of the whole package that any code can change, and the test of the download
+    limit writes `storageKinds[kernel.StorageGit] = kernel.GitKind{MaxDownload: 1
+    << 20}` into it, so tests that use it can never run side by side.'
+  where: cmd/loom/artifact.go:586-589
+  introduced_by: a659726
+  type: code
+  route: null
+  outcome: null
+  debt: D120
+- id: F48
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Primitive Obsession: the kind of a source is the type `SourceType`
+    and the storage kind of a revision is a plain string, and `storageKinds[string(src.Type)]`
+    works only because `SourceGit` and `StorageGit` happen to hold the same word,
+    so a change of one word breaks the lookup and the compiler says nothing.'
+  where: cmd/loom/artifact.go:521
+  introduced_by: 999acf4
+  type: code
+  route: null
+  outcome: null
+  debt: D121
+- id: F49
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Data Clumps: `place` and `dir` travel together through `git(ctx,
+    place, dir, args...)`, `gitDownload(ctx, place, dir, max, args...)` and each call
+    of them, and `place` serves only the text of an error, so a small type for the
+    temporary repository could hold both.'
+  where: internal/kernel/git_kind.go:271
+  introduced_by: 64d9d99
+  type: code
+  route: null
+  outcome: null
+  debt: D122
+- id: F50
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: `webTimeout  = 60 * time.Second` repeats `ReadTimeout
+    = 60 * time.Second` of storage_kind.go, although the spec has one limit of time
+    for every read from outside, so a change of the limit must be made in two places.'
+  where: internal/kernel/web.go:18
+  introduced_by: 9afb734
+  type: code
+  route: null
+  outcome: null
+  debt: D123
+- id: F51
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: the new helper `emptyTemp` does what `TestGitKindLeavesNoContentBehind`
+    still writes out by hand in the same package, and `TestArtifactAddRefusesAGitDownloadThatIsTooLarge`
+    in cmd/loom holds a third copy with the same message.'
+  where: internal/kernel/git_kind_download_integration_test.go:120-134
+  introduced_by: 8966a62
+  type: test
+  route: null
+  outcome: null
+  debt: D124
+- id: F52
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: `mustHoldNoArtifactFile` repeats line for
+    line the end of `TestAnOCIArtifactLeavesNoContentInTheStore` in artifact_oci_test.go,
+    which could call it.'
+  where: cmd/loom/artifact_web_test.go:128-137
+  introduced_by: 7a8f8f5
+  type: test
+  route: null
+  outcome: null
+  debt: D125
+- id: F53
+  pass: 2
+  check: smell
+  kind: outside
+  cites: null
+  why: 'Possible Duplicated Code in lines that the change did not touch: `bindMemory`
+    finds the number after the last at sign itself with `strings.LastIndex(name, "@")`
+    and `strconv.Atoi`, which `kernel.ParseArtifactRef` does too, so the rule for
+    a revision number stands in two places.'
+  where: cmd/loom/main.go:345-351
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D126
+- id: F54
+  pass: 2
+  check: smell
+  kind: outside
+  cites: null
+  why: 'Possible Long Function in code that the change did not touch: `status` has
+    about 100 lines that list all runs, or print the memory, the snapshot, the artifacts,
+    the journal and the last step of one run.'
+  where: cmd/loom/main.go:391-496
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D127
+- id: F55
+  pass: 2
+  check: smell
+  kind: outside
+  cites: null
+  why: 'Possible Duplicated Code in code that the change did not touch: `answer` reads
+    the flags `--comment` and `--feedback` by hand in a loop, although `parseInterspersed`
+    does this for `start`, `artifact add` and `artifact edit`.'
+  where: cmd/loom/main.go:498-522
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D128
+- id: F56
+  pass: 2
+  check: decisions
+  kind: finding
+  cites: 'Answer of the owner to "How much may git download when a person adds or
+    shows a git commit?": "Ask for the record only, and stop the download at 100 MiB"'
+  why: The limit of 100 MiB covers only the git fetch and not the git ls-remote that
+    looks up the name at each add, so in a try with a local fake server git took a
+    list of names of 300 MiB to its end, used about 350 MiB of memory, and Loom then
+    said only that the branch does not exist.
+  where: internal/kernel/git_kind.go:74
+  introduced_by: 4d50106
+  type: security
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F57
+  pass: 2
+  check: code_review
+  kind: finding
+  cites: 'docs/test-strategy.md, table row Integration: "storage kind boundaries (local
+    file, URL, Git commit and OCI in milestone 4)", and Rules: "Unit tests for decisions,
+    integration tests for boundaries"; openspec/config.yaml rules.design: "Pick each
+    slice''s test level by docs/test-strategy.md"'
+  why: The test strategy puts the boundary of a URL and of an OCI registry at the
+    integration level, but the tests that read a web page (internal/kernel/web_test.go,
+    cmd/loom/artifact_web_test.go) and a registry (internal/kernel/oci_kind_test.go,
+    oci_kind_login_test.go, oci_kind_encryption_test.go, oci_kind_broken_login_test.go,
+    cmd/loom/artifact_oci_test.go) have no integration tag and run as unit tests,
+    so either the tests or the strategy must change.
+  where: internal/kernel/web_test.go:1
+  introduced_by: db437a9
+  type: test
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F58
+  pass: 2
+  check: code_review
+  kind: answered
+  cites: 'build-report.md, Answers: past, keep; rule: i2c.yaml repo.rules.release.typing'
+  why: 'Past commit: fc36be8 "docs(openspec): add the build report of outside-kinds"
+    does not have the title that the repo gives for a build report, and the owner
+    decided to keep it.'
+  where: null
+  introduced_by: fc36be88ce8641ca8ac941f3917295e12268ac44
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F59
+  pass: 2
+  check: code_review
+  kind: answered
+  cites: 'build-report.md, Answers: past, keep; rule: i2c.yaml repo.rules.release.typing'
+  why: 'Past commit: 830465f "docs(cli): name what a source can be in the artifact
+    usage" has the type docs although it changes only Go code, and the owner decided
+    to keep it.'
+  where: null
+  introduced_by: 830465f2db9284358d95b05584ced52928845513
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F60
+  pass: 2
+  check: code_review
+  kind: outside
+  cites: null
+  why: The rule says that a slice block has exactly four fields, but the plugin now
+    also asks for a fifth field, Evidence, and the slices S1 to S8 of this change
+    have it, so the rule is out of date and a correct slice block breaks it.
+  where: openspec/config.yaml:40
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: D129
+- id: F61
+  pass: 2
+  check: code_review
+  kind: outside
+  cites: null
+  why: The guide tells an agent to start with the commands explore and propose of
+    the idea-to-code plugin, but the plugin no longer has them and has the one command
+    idea in their place, so the first two steps cannot be started as written.
+  where: AGENTS.md:9-10
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: D130
