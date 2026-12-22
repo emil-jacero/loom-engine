@@ -18,8 +18,8 @@
 
 ## 4. A person points at an OCI artifact
 
-- [ ] 4.1 Write the tests: unit tests of `kernel.ParseSource` for an OCI source, tests of `kernel.OCIKind` against a registry inside the test, public and private, with login files of docker and of podman in a temporary folder, and command tests in `cmd/loom`, covering the scenarios of S4.
-- [ ] 4.2 Add `oras.land/oras-go/v2` v2.7.1 to `go.mod`, and add `internal/kernel/oci_kind.go`. Check that the tests of 4.1 and `sh scripts/test.sh` pass.
+- [x] 4.1 Write the tests: unit tests of `kernel.ParseSource` for an OCI source, tests of `kernel.OCIKind` against a registry inside the test, public and private, with login files of docker and of podman in a temporary folder, and command tests in `cmd/loom`, covering the scenarios of S4.
+- [x] 4.2 Add `oras.land/oras-go/v2` v2.7.1 to `go.mod`, and add `internal/kernel/oci_kind.go`. Check that the tests of 4.1 and `sh scripts/test.sh` pass.
 
 ## 5. A person captures a web page
 
