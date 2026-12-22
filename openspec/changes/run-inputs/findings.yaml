@@ -163,6 +163,62 @@ passes:
   - all 42 added tests carry a Fails when line; no two share one
   - 'no dependency file changed in the diff; the proposal says Libraries: none'
   - build-report.md has no committed past record
+- number: 4
+  kind: scoped
+  base: origin/main
+  rules: openspec/verify.md
+  from: 03eada48bada9291ee0ce48a3127d186ef83dcc2
+  to: cadb58b2e1e0ce6e08050c9b2ca264cbca445974
+  at: '2026-12-22T19:47:16Z'
+  ran:
+  - unasked
+  - smell
+  - decisions
+  - verify_rules
+  - code_review
+  - openspec
+  - test
+  - docs
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  notes:
+  - 'The commits add no behaviour: only one line of docs/milestones/4-artifacts/README.md,
+    which names the third delta spec of the change, and the records build-report.md
+    and findings.yaml changed.'
+  - The patch of the pass touches only one line of a milestone page, build-report.md
+    and findings.yaml, with no code and no test, so there is nothing to judge for
+    smells, test smells or the CWE Top 25.
+  - 'The patch of the pass changes no code: one line of the milestone page and the
+    records. The line and the plan on that page agree with decisions.md and the three
+    delta specs, and no entry stands under Changed in the build.'
+  - Each of the three user stories has a requirement in the delta specs; the proposal
+    has its user stories; i2c.yaml and its test patterns are unchanged; the container
+    of the Dagger engine is up. The commits of the pass change docs and records only.
+    The mechanical check runs the test command.
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit, repo.rules.release'
+  - 7 of 7 tasks; openspec validate --strict passes; the pass changes no spec, task,
+    code or test, so the spec coverage of the passes before stands and was not checked
+    again; the corrected line of the milestone page names the three delta specs that
+    the change holds; the count of 33 added tests in build-report.md is right; no
+    design.md, so design adherence was not checked here; no CRITICAL and no WARNING.
+  - 'test command passed: all Go and Python suites OK'
+  - The line of the milestone page now names all three specs that the change modifies,
+    as the proposal and the delta specs do; the other docs that describe what a run
+    takes in are still true; D176, D223 and D226 are in the debt log already, so they
+    were not recorded again.
+  - 'findings.py docs exit 2: findings: the change run-inputs holds no design'
+  - 'findings.py docs exit 2: findings: the change run-inputs holds no design'
+  - all 33 added tests have a Scenario line before their first statement
+  - all 33 added tests have a Fails when line, none shared
+  - no dependency file changed in the diff; no design.md, so no Libraries section
+  - no committed past record in build-report.md at HEAD
 findings:
 - id: F1
   pass: 1
