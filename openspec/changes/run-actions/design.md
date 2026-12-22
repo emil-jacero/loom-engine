@@ -11,7 +11,7 @@ See `proposal.md` for why. The facts this design rests on, checked in the code a
 - The viewer (`internal/view/server.go`) queues a run through `POST /api/runs`, which calls the `Start` function that `cmd/loom/view.go` gives the server. Every request first passes the guard of Host, Origin and token. The stream of a run ends when the run's status is final. The fold shows a model call with no end entry as cut once its launch has ended or the run is not running.
 - `loom answer` (`cmd/loom/main.go`) takes one run, one answer and a flag that may come after them, and prints `<run>: <status> at <state>`.
 
-The design was held against the ten rules of `docs/principles.md`. Rule 1 holds: a person ends a run, never a model. Rule 2 holds: an abandon adds no outcome, and a launch cut by a stop is not launched again because its run has ended by a person's act. Rule 3 holds, and is why the stop request is a status (ADR 0028): the row says that a stop is pending, and no code replays the journal to learn it. `EndStopped` reads the stop request only for its text, who asked and why. Rule 4 holds: `Abandon` and `EndStopped` write the row and the entry in one transaction, in the kernel's store; the viewer calls the store through a function from `cmd/loom`, as it does for Start. Rules 5 to 10 are not touched: no model call, no step, no workflow name in the kernel, and no dependency. The new event follows the naming rule of journal events: `loom.stop_request.start`, from the glossary term Stop request.
+The design was held against the ten rules of `docs/principles.md`. Rule 1 holds: a person ends a run, never a model. Rule 2 holds as the owner amended it in verify (2026-12-22): when a person abandons a run, its open step ends with the run, with no outcome and no relaunch, and a write that the kernel skips because a person ended the run is no dropped error. Rule 3 holds, and is why the stop request is a status (ADR 0028): the row says that a stop is pending, and no code replays the journal to learn it. `EndStopped` reads the stop request only for its text, who asked and why. Rule 4 holds: `Abandon` and `EndStopped` write the row and the entry in one transaction, in the kernel's store; the viewer calls the store through a function from `cmd/loom`, as it does for Start. Rules 5 to 10 are not touched: no model call, no step, no workflow name in the kernel, and no dependency. The new event follows the naming rule of journal events: `loom.stop_request.start`, from the glossary term Stop request.
 
 ## Goals / Non-Goals
 
@@ -94,7 +94,7 @@ Settled at Program design.
 
 - `loom abandon <run> [--reason "<text>"]`. `--reason=<text>` works too, and the flag may come before or after the run, as in `loom answer`.
 - Output on standard output, one line: `<run>: abandoned at <state>` for a ready or waiting run, or `<run>: stopping, loom serve ends it` for a running run.
-- Exit codes: 0 when the run was abandoned or got its stop request. 1 with one line on standard error, after the `loom: ` that every error of `loom` has: `run <run>: not found`, `run <run>: has ended as <status>`, `run <run>: is already stopping`, or the usage line `usage: loom abandon <run> [--reason "<text>"]` for no run or more than one.
+- Exit codes: 0 when the run was abandoned or got its stop request. 1 with one line on standard error, after the `loom: ` that every error of `loom` has: `run <run>: not found`, `run <run>: has ended as <status>`, `run <run>: is already stopping`, or the usage line `usage: loom abandon <run> [--reason "<text>"]` for no run or more than one, for a flag other than `--reason`, or for `--reason` with no text after it.
 - `loom help` lists the command with its flag.
 - Who asked is always `cli`.
 - Hides: the call of `Store.Abandon`.
@@ -115,6 +115,10 @@ Settled at Program design.
   - `run.workflow_dir` is the name of the run's workflow folder when that folder lies right under `LOOM_WORKFLOWS` and holds a `workflow.json`, and `""` otherwise.
   - `run.end` is `{by, reason}` from the run's `loom.run.end` when that entry names who asked, and absent otherwise. With `?at=<seq>` it is there only once the end entry is among the entries up to `seq`.
   - A model call with no end entry of a stopping run is `open` while its launch has not ended.
+  - `run.abandonable` is true for a ready, running or waiting run, and false for a stopping, delivered or abandoned run. The page shows the Abandon button only when it is true.
+  - Each item of `run.input.memory` also holds `value`: `<name>=<artifact>@<revision>`, or `<name>=<artifact>` when the revision is 0. Start again puts it in the Start screen as it is.
+  - Each step visit holds `running`: true while its launch has not ended and the run is running or stopping. The step graph draws such a visit as running.
+  - These three rules sit in Go, where `go test` reaches them, as `docs/test-strategy.md` asks (owner, in verify, 2026-12-22, for the drawing of a stopping run).
 - The stream ends when the run is delivered or abandoned, as before: a stopping run is followed on.
 - The API serves only the page of the same binary. It is no public contract.
 - Hides: the mapping of the kernel's errors to statuses, the read of the memory from the start entry, and the match of the folder against `LOOM_WORKFLOWS`.
@@ -154,7 +158,7 @@ none
 
 ### S1: Abandon a waiting run
 
-Delivers: run-abandon "A waiting run is abandoned", "A ready run is abandoned", "An unknown run is refused", "A command with no run is refused", "The end entry names the command line and the reason", "An abandon with no reason holds no reason", "A run ended by its workflow names no one", "An abandoned run has one end", "An abandoned gate takes no answer", "A run abandoned before its launch is left alone"; run-viewer "A request from another site abandons nothing", "Another address needs the token to abandon", "A waiting run is abandoned from the viewer", "An abandon of an unknown run is not found", "An abandon that is no single JSON object is refused", "A viewer with no way to abandon abandons nothing", "An abandon that fails for another reason is a server error", "A confirmed abandon ends the run" (verify checklist), "A cancelled confirm changes nothing" (verify checklist).
+Delivers: run-abandon "A waiting run is abandoned", "A ready run is abandoned", "An unknown run is refused", "A command with no run is refused", "An unknown flag is refused", "The end entry names the command line and the reason", "An abandon with no reason holds no reason", "A run ended by its workflow names no one", "An abandoned run has one end", "An abandoned gate takes no answer", "A run abandoned before its launch is left alone"; run-viewer "A request from another site abandons nothing", "Another address needs the token to abandon", "A waiting run is abandoned from the viewer", "An abandon of an unknown run is not found", "An abandon that is no single JSON object is refused", "A viewer with no way to abandon abandons nothing", "An abandon that fails for another reason is a server error", "A confirmed abandon ends the run" (verify checklist), "A cancelled confirm changes nothing" (verify checklist), "Leaving the run closes the dialog" (verify checklist), "The run document says whether a run can be abandoned".
 Seam: Kernel store; Kernel loop; loom abandon command; Viewer server; Page (not proven by a test)
 Depends on: none
 Done when: `loom abandon` on a waiting run and `POST /api/runs/{id}/abandon` on a ready run each end the run as abandoned with one `loom.run.end` entry that names who asked, and `Kernel.Tick` goes on past a run that was abandoned between its pick and its launch.
@@ -162,7 +166,7 @@ Evidence: none
 
 ### S2: Request a stop of a running run
 
-Delivers: run-abandon "A running run gets a stop request", "An ended run is refused", "A stopping run is refused", "The stop request is recorded with the status", "loom status shows a stopping run"; run-viewer "A running run gets a stop request from the viewer", "An ended or stopping run is refused", "A stopping run is shown as stopping", "The stream follows a stopping run", "A call of a stopping run stays open".
+Delivers: run-abandon "A running run gets a stop request", "An ended run is refused", "A stopping run is refused", "The stop request is recorded with the status", "loom status shows a stopping run"; run-viewer "A running run gets a stop request from the viewer", "An ended or stopping run is refused", "A stopping run is shown as stopping", "The stream follows a stopping run", "A call of a stopping run stays open", "The open step of a stopping run is drawn as running".
 Seam: Kernel store; loom abandon command; Viewer server; Page (not proven by a test)
 Depends on: S1
 Done when: `loom abandon` on a running run sets it to `stopping` with a `loom.stop_request.start` entry, an abandon of a stopping or a delivered run is refused with exit 1 and with 409, and `loom status`, the run list and the run document give the status `stopping`.
@@ -178,7 +182,7 @@ Evidence: none
 
 ### S4: Start again
 
-Delivers: run-viewer "An abandoned run shows who ended it and why", "A run ended by its workflow shows no one", "The run document gives the inputs", "A run of a folder outside the list has no workflow name", "Start again fills the Start screen" (verify checklist).
+Delivers: run-viewer "An abandoned run shows who ended it and why", "A run ended by its workflow shows no one", "The run document gives the inputs", "A run of a folder outside the list has no workflow name", "Start again fills the Start screen" (verify checklist), "The run document gives each memory as Start again fills it".
 Seam: Viewer server; Page (not proven by a test)
 Depends on: S1
 Done when: `GET /api/runs/{id}` of a run abandoned with a reason gives its question, prompt, memory, workflow name, who asked and the reason, and the verify checklist passes for Start again and for who ended a run.

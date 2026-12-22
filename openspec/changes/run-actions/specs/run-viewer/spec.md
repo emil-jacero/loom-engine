@@ -58,6 +58,14 @@ The header of the run page SHALL offer an Abandon button for a run that is ready
 - **WHEN** a person presses Abandon on a waiting run and cancels the dialog
 - **THEN** no abandon is sent, and the run still waits
 
+#### Scenario: Leaving the run closes the dialog
+- **WHEN** a person opens the Abandon dialog of a run and then goes to another run before confirming
+- **THEN** the dialog closes, and no abandon is sent
+
+#### Scenario: The run document says whether a run can be abandoned
+- **WHEN** the viewer gives the run document of a run
+- **THEN** it says that the run can be abandoned when the run is ready, running or waiting, and that it cannot when the run is stopping, delivered or abandoned, and the page shows the Abandon button only for a run that can be abandoned
+
 ### Requirement: The viewer shows a stopping run
 
 The viewer SHALL show a stopping run with the status `stopping` in the run list and on the run page, and SHALL say on the run page that `loom serve` ends it. It SHALL go on following a stopping run until the run ends. A model call of a stopping run with no end entry SHALL be shown as open while its launch has not ended.
@@ -73,6 +81,10 @@ The viewer SHALL show a stopping run with the status `stopping` in the run list 
 #### Scenario: A call of a stopping run stays open
 - **WHEN** a stopping run holds a call start entry with no end entry in a launch that has not ended
 - **THEN** the viewer shows that call as open
+
+#### Scenario: The open step of a stopping run is drawn as running
+- **WHEN** a run is stopping, and the launch of its step has not ended
+- **THEN** the run document gives that step visit as running, and the step graph draws it as running
 
 ### Requirement: The viewer shows who ended a run and why
 
@@ -101,3 +113,7 @@ The run document SHALL hold the run's question, prompt and memory (each memory's
 #### Scenario: Start again fills the Start screen
 - **WHEN** a person opens an abandoned run of `stub` and presses Start again
 - **THEN** the Start screen shows `stub`, the run's question, its prompt and its memory, and the store holds no new run until the person starts it
+
+#### Scenario: The run document gives each memory as Start again fills it
+- **WHEN** a run bound the memory `notes` to revision 2 of `team-notes`, and the memory `refs` to `team-refs` with no revision yet
+- **THEN** the run document gives the memory `notes` as `notes=team-notes@2` and the memory `refs` as `refs=team-refs`, the text that Start again puts in the Start screen

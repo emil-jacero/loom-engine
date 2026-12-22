@@ -203,3 +203,30 @@ func TestAnAbandonedGateTakesNoAnswer(t *testing.T) {
 		t.Errorf("the refused answer changed the run:\nbefore %+v\nafter  %+v", before, after)
 	}
 }
+
+func TestAbandonWithAnUnknownFlagOrAReasonWithNoTextPrintsItsUsageLine(t *testing.T) {
+	// Scenario: An unknown flag is refused
+	// Guard: passes before the fix round by design, since abandon.go already refuses these; it guards the refusal that the owner kept in verify (finding F6)
+	// Fails when: loom abandon with a flag other than --reason (--force, -f, --why with a text), or with --reason as its last word and no text after it, succeeds, fails with another message than its usage line, or changes a run, as when an unknown flag is read as a run id or skipped
+	rows := map[string]func(id string) []string{
+		"--force after the run": func(id string) []string { return []string{"abandon", id, "--force"} },
+		"-f before the run":     func(id string) []string { return []string{"abandon", "-f", id} },
+		"--why with a text":     func(id string) []string { return []string{"abandon", id, "--why", "no longer needed"} },
+		"--reason with no text": func(id string) []string { return []string{"abandon", id, "--reason"} },
+	}
+	for name, args := range rows {
+		t.Run(name, func(t *testing.T) {
+			id := waitingStubRun(t)
+			before, idBefore := loom(t, "status"), recorded(t, id)
+			if got := loomFails(t, args(id)...); got != abandonUsage {
+				t.Errorf("loom %s failed with %q, want the usage line %q", strings.Join(args(id), " "), got, abandonUsage)
+			}
+			if after := loom(t, "status"); after != before {
+				t.Errorf("the run list changed:\nbefore\n%s\nafter\n%s", before, after)
+			}
+			if !reflect.DeepEqual(recorded(t, id), idBefore) {
+				t.Errorf("the run changed after the refused command")
+			}
+		})
+	}
+}

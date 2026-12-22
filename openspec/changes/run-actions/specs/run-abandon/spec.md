@@ -26,6 +26,10 @@ How a person ends an open run for good before it reaches its end: the command `l
 - **WHEN** a person runs `loom abandon` with no run id, or with two
 - **THEN** the command exits with 1, prints its usage line, and the store is the same as before
 
+#### Scenario: An unknown flag is refused
+- **WHEN** a person runs `loom abandon` with a flag other than `--reason`, or with `--reason` and no text after it
+- **THEN** the command exits with 1, prints its usage line, and the store is the same as before
+
 #### Scenario: A running run gets a stop request
 - **WHEN** a run is running, and a person runs `loom abandon <run> --reason "wrong question"`
 - **THEN** the command prints `<run>: stopping, loom serve ends it` and exits with 0, and the run's status is `stopping`

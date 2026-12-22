@@ -16,3 +16,4 @@ The fixture holds a run of `stub` that waits at the gate `plan`, a ready run of 
 10. Press Start again on that run. Check: the Start screen shows `stub`, the run's question, its prompt and its memory, and `loom status` lists no new run.
 11. Change the question and start the run. Check: the new run opens, is shown as waiting for `loom serve`, and `loom status` lists it with the new question.
 12. Open the run of the folder outside `LOOM_WORKFLOWS`. Check: the page says that it cannot be started again from the viewer, and Start again fills no Start screen.
+13. Open the waiting run of a fresh fixture, press Abandon, and with the dialog open go back to the run list. Check: the dialog is closed, and `loom status <run>` still shows `waiting` with no new journal entry.
