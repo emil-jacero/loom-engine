@@ -25,7 +25,7 @@ func refusedSource(t *testing.T, text string) string {
 func mustSay(t *testing.T, message string, parts ...string) {
 	t.Helper()
 	for _, part := range parts {
-		if !strings.Contains(strings.ToLower(message), part) {
+		if !strings.Contains(strings.ToLower(message), strings.ToLower(part)) {
 			t.Errorf("the message %q does not say %q", message, part)
 		}
 	}
