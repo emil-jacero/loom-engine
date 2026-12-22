@@ -157,7 +157,7 @@ A local file whose path starts like one of these sources is added as `./<path>`.
 - The facts of a pointer are `loom.storage_kind` (`git` or `oci`), `loom.place` (the repository, or the registry and repository), `loom.source` (the source as typed) and `loom.digest` (the content id).
 - The media type is `text/x-git-commit` for a commit, and that of the manifest for an OCI artifact. For an OCI artifact it is the one that the registry names, with any parameter cut off. It is `application/octet-stream` when the registry names none, or a text that is no media type. `--media-type` is refused.
 - `loom artifact show` prints the commit object or the manifest, byte for byte. It reads the place again at each call and checks what it read against the content id. When the place cannot be reached or no longer holds the content, the command fails and names the place. The revision stays.
-- When git cannot read a place, at `add` or at `show`, the message repeats the line in which git, or the ssh program that git starts, says why. The line is in English and holds no login. A warning does not take its place.
+- When git cannot read a place, at `add` or at `show`, the message repeats the line in which git, or the ssh program that git starts, says why. The line is in English and holds no login. A warning does not take its place: when ssh gives a warning and no reason that Loom knows, the message repeats the line of git, such as `fatal: Could not read from remote repository.`
 - `loom artifact list` and `loom artifact facts` read the store only.
 - A run and the editor refuse a pointer for now. A snapshot lists a pointer and holds no file for it.
 - A git commit needs the `git` program, for `add` and for `show`. No other command needs it.
@@ -167,7 +167,10 @@ A local file whose path starts like one of these sources is added as `./<path>`.
 **Logins.** Loom stores no login, and writes none into a message.
 
 - For git, Loom runs the `git` program of the computer, so its settings, its credential helpers and your ssh keys apply. Git asks no question: a login that needs a prompt makes the command fail. So an ssh key with a passphrase needs an ssh agent.
-- For a registry, Loom reads the login files of docker and podman, and writes none. It reads `config.json` in `DOCKER_CONFIG`, else in `~/.docker`, and then the file that `REGISTRY_AUTH_FILE` names. With no `REGISTRY_AUTH_FILE`, it reads `containers/auth.json` in `XDG_RUNTIME_DIR` and then in `XDG_CONFIG_HOME`, else in `~/.config`. The first file that holds a login for the registry wins. A file that Loom cannot read a login from is passed over. When the registry then refuses the read, the message names that file. A login file may name a credential helper, a program `docker-credential-<name>`, which Loom then runs.
+- For a registry, Loom reads the login files of docker and podman, and writes none. It reads `config.json` in `DOCKER_CONFIG`, else in `~/.docker`, and then the file that `REGISTRY_AUTH_FILE` names. With no `REGISTRY_AUTH_FILE`, it reads `containers/auth.json` in `XDG_RUNTIME_DIR` and then in `XDG_CONFIG_HOME`, else in `~/.config`. A file that Loom cannot read a login from is passed over. When the registry then refuses the read, the message names that file.
+  - The first file that holds a login that fits the source wins.
+  - A file can hold several logins for one registry, each for a path in it, such as `example.com/charts`. The login that fits the most of the registry and the repository wins, and the login of the whole registry comes last. A login for another path is never sent.
+  - A login file may name a credential helper, a program `docker-credential-<name>`, which Loom then runs. When a file names a helper for the registry under `credHelpers`, Loom uses none of the logins for a path in that file.
 - A web page is read without a login.
 - A source with a password is refused. So is a user name in a web or OCI address, also in `git+https://` and `git+http://`. `git+ssh://git@example.com/tool.git@main` is taken.
 
