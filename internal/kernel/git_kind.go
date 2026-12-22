@@ -79,14 +79,14 @@ func (k GitKind) Resolve(ctx context.Context, src Source) (Pointer, error) {
 		case commitID.MatchString(full):
 			id, what = full, "commit id"
 		case shortCommitID.MatchString(src.Ref):
-			return Pointer{}, fmt.Errorf("no branch or tag %q at %s, and a commit id must be given in full", src.Ref, withoutLogin(src.Place))
+			return Pointer{}, fmt.Errorf("no branch or tag %q at %s, and a commit id must be given in full", src.Ref, WithoutLogin(src.Place))
 		default:
-			return Pointer{}, fmt.Errorf("no branch or tag %q at %s", src.Ref, withoutLogin(src.Place))
+			return Pointer{}, fmt.Errorf("no branch or tag %q at %s", src.Ref, WithoutLogin(src.Place))
 		}
 	}
 	if _, err := k.Read(ctx, src.Place, id); err != nil {
 		if errors.Is(err, errNoCommit) {
-			return Pointer{}, fmt.Errorf("the %s %q at %s names no commit", what, src.Ref, withoutLogin(src.Place))
+			return Pointer{}, fmt.Errorf("the %s %q at %s names no commit", what, src.Ref, WithoutLogin(src.Place))
 		}
 		return Pointer{}, fmt.Errorf("the %s %q: %w", what, src.Ref, err)
 	}
@@ -117,7 +117,7 @@ func (GitKind) Read(ctx context.Context, place, contentID string) ([]byte, error
 		return nil, err
 	}
 	if strings.TrimSpace(string(kind)) != "commit" {
-		return nil, fmt.Errorf("%s at %s is %w", contentID, withoutLogin(place), errNoCommit)
+		return nil, fmt.Errorf("%s at %s is %w", contentID, WithoutLogin(place), errNoCommit)
 	}
 	record, err := git(ctx, place, repo, "cat-file", "commit", contentID)
 	if err != nil {
@@ -126,7 +126,7 @@ func (GitKind) Read(ctx context.Context, place, contentID string) ([]byte, error
 	fmt.Fprintf(sum, "commit %d\x00", len(record))
 	sum.Write(record)
 	if fmt.Sprintf("%x", sum.Sum(nil)) != contentID {
-		return nil, fmt.Errorf("the content at %s does not match the commit id %s", withoutLogin(place), contentID)
+		return nil, fmt.Errorf("the content at %s does not match the commit id %s", WithoutLogin(place), contentID)
 	}
 	return record, nil
 }
@@ -197,17 +197,17 @@ func git(ctx context.Context, place, dir string, args ...string) ([]byte, error)
 	err = cmd.Run()
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return nil, fmt.Errorf("cannot read %s: the time of %s is over", withoutLogin(place), ReadTimeout)
+		return nil, fmt.Errorf("cannot read %s: the time of %s is over", WithoutLogin(place), ReadTimeout)
 	case ctx.Err() != nil:
 		return nil, ctx.Err()
 	case stdout.over:
-		return nil, fmt.Errorf("cannot read %s: the record has more than %d MiB", withoutLogin(place), MaxRecord>>20)
+		return nil, fmt.Errorf("cannot read %s: the record has more than %d MiB", WithoutLogin(place), MaxRecord>>20)
 	case err != nil:
 		said, _, _ := strings.Cut(strings.TrimSpace(stderr.buf.String()), "\n")
 		if said == "" {
 			said = err.Error()
 		}
-		return nil, fmt.Errorf("cannot read %s: %s", withoutLogin(place), withoutLogin(said))
+		return nil, fmt.Errorf("cannot read %s: %s", WithoutLogin(place), WithoutLogin(said))
 	}
 	return stdout.buf.Bytes(), nil
 }
@@ -215,8 +215,9 @@ func git(ctx context.Context, place, dir string, args ...string) ([]byte, error)
 // login is the user name and the password of an address.
 var login = regexp.MustCompile(`://[^/\s'"]*@`)
 
-// withoutLogin removes the login of each address in a text.
-func withoutLogin(text string) string {
+// WithoutLogin removes the login of each address in a text, for a message
+// that repeats what a person typed.
+func WithoutLogin(text string) string {
 	return login.ReplaceAllString(text, "://")
 }
 

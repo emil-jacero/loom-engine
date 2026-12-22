@@ -469,10 +469,19 @@ func (f factFlags) Set(text string) error {
 // --fact. For a git source the revision is a pointer (addPointer). For a
 // local file it holds the bytes of the file, with the media type of
 // --media-type, or of the ending of the file name. It prints the address and
-// the number of the revision. When the content, the media type and the facts
-// of a file equal those of the newest revision, it adds nothing and says so.
-// Every refusal comes before the first write.
-func addArtifact(ctx context.Context, store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) error {
+// the number of the revision. When nothing differs from the newest revision
+// (unchanged), it adds nothing and says so. Every refusal comes before the
+// first write, and no message holds the login of an address.
+func addArtifact(ctx context.Context, store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) (err error) {
+	// A text with a login that is no source, such as one with a mistyped
+	// start, is read as a path or a name, which a message repeats.
+	defer func() {
+		if err != nil {
+			if text := err.Error(); kernel.WithoutLogin(text) != text {
+				err = errors.New(kernel.WithoutLogin(text))
+			}
+		}
+	}()
 	fs := flag.NewFlagSet("artifact add", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	why := fs.String("m", "", "")
@@ -501,6 +510,9 @@ func addArtifact(ctx context.Context, store *kernel.SQLite, artifacts kernel.Art
 		return fmt.Errorf("artifact add %s: %w", name, err)
 	}
 	if src.Type == kernel.SourceGit {
+		if *mediaType != "" {
+			return fmt.Errorf("artifact add %s: a pointer has the media type of its record, so --media-type is refused", name)
+		}
 		return addPointer(ctx, store, src, kernel.Revision{Artifact: name, Why: *why, Facts: facts}, out)
 	}
 	path := src.Text
@@ -529,14 +541,11 @@ func addArtifact(ctx context.Context, store *kernel.SQLite, artifacts kernel.Art
 	if err != nil {
 		return fmt.Errorf("artifact add %s: %w", name, err)
 	}
-	if n := len(revs); n > 0 {
-		newest := revs[n-1]
-		if newest.Digest == digest && newest.MediaType == *mediaType && maps.Equal(newest.Facts, map[string]string(facts)) {
-			_, err := fmt.Fprintf(out, "artifact %s: nothing changed, so no revision is added\n", name)
-			return err
-		}
+	v := kernel.Revision{Artifact: name, Digest: digest, MediaType: *mediaType, Why: *why, Facts: facts, StorageKind: kernel.StorageFile}
+	if unchanged(revs, v) {
+		return sayUnchanged(out, name)
 	}
-	rev, err := store.AddPersonRevision(kernel.Revision{Artifact: name, Digest: digest, MediaType: *mediaType, Why: *why, Facts: facts})
+	rev, err := store.AddPersonRevision(v)
 	if err != nil {
 		return fmt.Errorf("artifact add %s: %w", name, err)
 	}
@@ -547,7 +556,7 @@ func addArtifact(ctx context.Context, store *kernel.SQLite, artifacts kernel.Art
 // addPointer adds a git commit as the next revision of the artifact of v: a
 // pointer with the place, the id of the commit that the name stands for now
 // and the source as typed. No content is stored. It prints the address, the
-// number, the storage kind and the content id.
+// number, the storage kind and the content id, or that nothing changed.
 func addPointer(ctx context.Context, store *kernel.SQLite, src kernel.Source, v kernel.Revision, out io.Writer) error {
 	p, err := kernel.GitKind{}.Resolve(ctx, src)
 	if err != nil {
@@ -555,10 +564,35 @@ func addPointer(ctx context.Context, store *kernel.SQLite, src kernel.Source, v 
 	}
 	v.Digest, v.MediaType = p.ContentID, p.MediaType
 	v.StorageKind, v.Place, v.Source = kernel.StorageGit, p.Place, src.Text
+	revs, err := store.Revisions(v.Artifact)
+	if err != nil {
+		return fmt.Errorf("artifact add %s: %w", v.Artifact, err)
+	}
+	if unchanged(revs, v) {
+		return sayUnchanged(out, v.Artifact)
+	}
 	rev, err := store.AddPersonRevision(v)
 	if err != nil {
 		return fmt.Errorf("artifact add %s: %w", v.Artifact, err)
 	}
 	fmt.Fprintf(out, "%s@%d %s %s\n", kernel.Address(rev.Artifact), rev.Number, rev.StorageKind, rev.Digest)
 	return nil
+}
+
+// unchanged says whether v holds what the newest of the revisions holds: the
+// digest, the media type, the facts of the person, the storage kind, the place
+// and the source. The why does not count.
+func unchanged(revs []kernel.Revision, v kernel.Revision) bool {
+	if len(revs) == 0 {
+		return false
+	}
+	newest := revs[len(revs)-1]
+	return newest.Digest == v.Digest && newest.MediaType == v.MediaType && maps.Equal(newest.Facts, v.Facts) &&
+		newest.StorageKind == v.StorageKind && newest.Place == v.Place && newest.Source == v.Source
+}
+
+// sayUnchanged says that the add of the artifact added no revision.
+func sayUnchanged(out io.Writer, name string) error {
+	_, err := fmt.Fprintf(out, "artifact %s: nothing changed, so no revision is added\n", name)
+	return err
 }
