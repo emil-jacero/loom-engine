@@ -28,9 +28,9 @@
 
 ## 6. The other readers handle a pointer
 
-- [ ] 6.1 Write the tests: command tests in `cmd/loom` for a start, an edit and a snapshot with a pointer, and a Python unit test in `workflows/recall/modules/distill/tests/test_revision.py`, covering the scenarios of S6.
-- [ ] 6.2 Refuse a pointer at the start of a run and in `loom artifact edit`, and add `storage_kind` to the revision of a frozen file in `internal/kernel/snapshot.go`, with no file in the folder. Check that `go test ./...` passes.
-- [ ] 6.3 Skip a pointer in `highest` of `workflows/recall/modules/distill`, and run `dagger generate -y` for that module. Check that `sh scripts/test.sh` passes.
+- [x] 6.1 Write the tests: command tests in `cmd/loom` for a start, an edit and a snapshot with a pointer, and a Python unit test in `workflows/recall/modules/distill/tests/test_revision.py`, covering the scenarios of S6.
+- [x] 6.2 Refuse a pointer at the start of a run and in `loom artifact edit`, and add `storage_kind` to the revision of a frozen file in `internal/kernel/snapshot.go`, with no file in the folder. Check that `go test ./...` passes.
+- [x] 6.3 Skip a pointer in `highest` of `workflows/recall/modules/distill`, and run `dagger generate -y` for that module. Check that `sh scripts/test.sh` passes.
 
 ## 7. A broken address is refused as broken
 
