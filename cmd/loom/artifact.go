@@ -26,7 +26,9 @@ const artifactUsage = `usage:
   loom artifact edit <name> -m "<why>"
   loom artifact show <name|address>[@<revision>]
   loom artifact list [<name|address>]
-  loom artifact list --run <run>`
+  loom artifact list --run <run>
+a <source> is a file, a git commit (git+<address>@<name>) or an OCI artifact
+(oci://<registry>/<repository>:<tag>, or @<digest> in place of :<tag>)`
 
 // artifact runs the commands on the revisions of an artifact. add and edit
 // take a project artifact only. facts prints the facts of the newest
