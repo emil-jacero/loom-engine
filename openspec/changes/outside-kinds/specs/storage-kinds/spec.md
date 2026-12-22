@@ -192,7 +192,7 @@ When a login file names a credential helper for the registry, Loom SHALL ask the
 
 ### Requirement: Docker Hub has more than one name in a login file
 
-For Docker Hub, Loom SHALL look under `docker.io` first, and under an older name, such as `https://index.docker.io/v1/`, only when the file has no helper and no fitting entry under `docker.io`. Of several older names in a file only one counts: `https://index.docker.io/v1/` comes first, then `index.docker.io`.
+For Docker Hub, Loom SHALL look under `docker.io` first, and under an older name, such as `https://index.docker.io/v1/`, only when the file has no helper and no fitting entry under `docker.io`. Of several older names in a file only one counts: `https://index.docker.io/v1/` comes first, then `index.docker.io`. A helper for every registry is asked under `docker.io`, and then under `https://index.docker.io/v1/`.
 
 #### Scenario: The login under docker.io is used before the one under an older name
 - **WHEN** one login file holds a login for Docker Hub under `docker.io` and another one under `https://index.docker.io/v1/`, and a person adds an artifact of Docker Hub
