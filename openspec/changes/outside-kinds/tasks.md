@@ -34,8 +34,8 @@
 
 ## 7. A broken address is refused as broken
 
-- [ ] 7.1 Write the tests: a unit test of `kernel.ParseArtifactRef` and a command test in `cmd/loom`, covering the scenarios of S7.
-- [ ] 7.2 Check the percent form before the number in `kernel.ParseArtifactRef`. Check that `sh scripts/test.sh` passes.
+- [x] 7.1 Write the tests: a unit test of `kernel.ParseArtifactRef` and a command test in `cmd/loom`, covering the scenarios of S7.
+- [x] 7.2 Check the percent form before the number in `kernel.ParseArtifactRef`. Check that `sh scripts/test.sh` passes.
 
 ## 8. Docs and records
 
