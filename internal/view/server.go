@@ -42,6 +42,8 @@ type Server struct {
 	// it: loom serve runs it. cmd/loom gives it. It answers the id of the
 	// new run, or the error of loom start when it refuses.
 	Start func(ctx context.Context, req StartRequest) (runID string, err error)
+	// Abandon ends a run at the request of the page. cmd/loom gives it.
+	Abandon func(ctx context.Context, run, reason string) (status string, err error)
 }
 
 // StartRequest is the JSON object of POST /api/runs: the arguments of loom

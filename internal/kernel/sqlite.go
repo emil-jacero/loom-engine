@@ -826,6 +826,11 @@ func (s *SQLite) answer(runID, method, answer, comment string, rows []FeedbackRo
 	return ids, nil
 }
 
+// Abandon ends an open run for good at a person's request.
+func (s *SQLite) Abandon(run, by, reason string) (Status, error) {
+	panic("not implemented")
+}
+
 // move sets a run's new state in the transaction that holds the record of why.
 // A run that has ended also gets its end record.
 func move(tx *sql.Tx, now, runID, state string, status Status, visits string, from ...Status) error {

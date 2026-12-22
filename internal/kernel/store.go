@@ -26,6 +26,19 @@ const MaxLaunches = 2
 // launch was about to be recorded.
 var ErrNotReady = errors.New("run is not ready")
 
+// Who asked for the end of a run, in the attr by of its loom.run.end entry.
+const (
+	ByCLI    = "cli"
+	ByViewer = "viewer"
+)
+
+// ErrRunNotFound and ErrRunEnded are the refusals of Abandon, and ErrRunEnded
+// that of a guarded write that finds the run ended.
+var (
+	ErrRunNotFound = errors.New("not found")
+	ErrRunEnded    = errors.New("has ended")
+)
+
 // Run is one row of the runs table: where the run is. What happened is in the
 // journal.
 type Run struct {
