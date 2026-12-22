@@ -40,7 +40,8 @@ var outsideStarts = []string{"git+https://", "git+http://", "git+ssh://", "git+f
 // path. A git source with no name, or with a name that starts with a hyphen,
 // is refused. A text that starts with oci:// is an OCI artifact: its place is
 // the registry and the repository, and its name is a tag or a digest, one of
-// which it must have. Every other text is a local file. It makes no call and reads no
+// which it must have. A text that starts with https:// or http:// is a web
+// page, with no place and no name. Every other text is a local file. It makes no call and reads no
 // file. No error holds a part of the text.
 func ParseSource(text string) (Source, error) {
 	file := Source{Type: SourceFile, Text: text}
@@ -67,7 +68,7 @@ func ParseSource(text string) (Source, error) {
 		return Source{Type: SourceOCI, Text: text, Place: place, Ref: ref}, nil
 	}
 	if !strings.HasPrefix(start, "git+") {
-		return file, nil
+		return Source{Type: SourceWeb, Text: text}, nil
 	}
 
 	place, ref := strings.TrimPrefix(text, "git+"), ""
