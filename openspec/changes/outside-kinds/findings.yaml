@@ -352,6 +352,59 @@ passes:
     The introduced_by of F169 should be 1262a0b, not b8dc0e4.
   - Compared the choice of a login with podman 6.2.0 on 451 made-up login files, and
     tried the messages of ssh with a stand-in; each other decision holds in the code.
+- number: 7
+  kind: full
+  base: main
+  rules: openspec/verify.md
+  from: 26fbe9cd5c6d27558373b6bc18a18dcd01996dea
+  to: 00b52fe296bb11cade77b7468073e706723b4c61
+  at: '2026-12-22T17:03:56Z'
+  ran:
+  - test
+  - adr
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - verify_rules
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - docs
+  - code_review
+  - openspec
+  - smell
+  - unasked
+  - decisions
+  notes:
+  - ADR 0025 is the only ADR in the diff; its one changed sentence is a correction
+    of a fact that the owner approved, and it fits the code
+  - Each of the four user stories has a requirement that covers it, the test lock
+    patterns are unchanged and tight, the proposal has its list of stories, and the
+    container of the Dagger engine is up.
+  - One added Go function, TestMain of internal/kernel/oci_kind_encryption_test.go,
+    has no Scenario or Fails when line. It is the program entry hook that go test
+    calls, not a test case, so it is no finding.
+  - Four libraries are added to go.mod (oras-go, go-digest, image-spec, x/sync); all
+    four are named in the Libraries section of design.md.
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit, repo.rules.release'
+  - Tasks 19 of 19, 29 requirements read against the code, each scenario of the delta
+    specs has a test, and openspec validate --strict passes; two rare cases of a login
+    file with credsStore differ from the words of the spec, and no test covers them.
+  - Read every changed code and test file in full against the three lists; the two
+    leads on control characters in the web reader were shown with a scratch build
+    of loom and local servers.
+  - Read the whole diff of the code, the docs and the plan against the four delta
+    specs, tasks.md and the Done when lines; both findings were shown with a scratch
+    test through a Go overlay with stand-in helpers. The lead F7 of pass 1 still holds
+    and was not recorded again.
+  - Held the code, the tests and the docs of the whole diff to each decision; compared
+    the choice of a login with podman 6.2.0 on 175 made-up login files with no helper
+    (no difference) and one with a helper for every registry, and cut the answer of
+    a git server over a stand-in for ssh at 72 places in both versions of the protocol
+    of git.
 findings:
 - id: F1
   pass: 1
@@ -2975,3 +3028,561 @@ findings:
   route: test-first
   outcome: fixed
   debt: null
+- id: F176
+  pass: 7
+  check: code_review
+  kind: lead
+  cites: null
+  why: A server can send characters that change the direction of the text, such as
+    U+202E, and withoutControls keeps them, because they are format characters and
+    no control characters.
+  where: internal/kernel/git_kind.go:398
+  introduced_by: e4b0f78
+  type: security
+  route: null
+  outcome: null
+  debt: D190
+- id: F177
+  pass: 7
+  check: code_review
+  kind: lead
+  cites: null
+  why: 'Before fatal: early EOF git can print a line of its own with no fatal:, such
+    as one of fetch-pack, and that line can then stand behind The last line before
+    it.'
+  where: internal/kernel/git_kind.go:423
+  introduced_by: e4b0f78
+  type: code
+  route: null
+  outcome: null
+  debt: D191
+- id: F178
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: 'past record: keep'
+  why: Commit fc36be8 has the type docs, but its title does not use the words that
+    the repo gives for a build report; the owner kept it.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F179
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: 'past record: keep'
+  why: Commit 830465f has the type docs, but it changes the usage text in Go code;
+    the owner kept it.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F180
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: 'past record: keep'
+  why: Commit 1d7385c has a message with no body that says why the decision record
+    changed; the owner kept it.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F181
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: 'past record: keep'
+  why: Commit 54ad842 has a message with no body that says why the memory has a limit;
+    the owner kept it.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F182
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: 'past record: keep'
+  why: Commit 999acf4 is a breaking change of the add command with no BREAKING CHANGE
+    footer; the owner kept it.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F183
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: 'past record: keep'
+  why: Commit a659726 is a breaking change of the add command with no BREAKING CHANGE
+    footer; the owner kept it.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F184
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: 'past record: keep'
+  why: Commit bff4da1 is a breaking change of the add command with no BREAKING CHANGE
+    footer; the owner kept it.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F185
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: 'past record: keep'
+  why: Commit 425e59b has a message with no body that says why the rule of the test
+    strategy changed; the owner kept it.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F186
+  pass: 7
+  check: docs
+  kind: finding
+  cites: 'internal/kernel/oci_kind.go: with a credsStore, choose asks the store for
+    https://index.docker.io/v1/ also when the file holds an entry under docker.io,
+    and the store then runs the helper of credHelpers for that name'
+  why: The line says that what a login file holds under an older name of Docker Hub
+    counts only when the file holds nothing under docker.io, but when the file has
+    an empty entry for docker.io, a helper for every registry and another helper for
+    https://index.docker.io/v1/, Loom asks that other helper too, as a try with two
+    stand-in helpers showed.
+  where: docs/reference.md:177
+  introduced_by: f6ef161
+  type: docs
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F187
+  pass: 7
+  check: docs
+  kind: finding
+  cites: 'internal/kernel/oci_kind.go: with a credsStore, choose asks only the helper
+    for the whole registry and never reads the entry of the whole registry in auths'
+  why: 'The lines say that the entry which fits the most decides, down to the entry
+    of the whole registry, and name only an empty such entry as the case where a helper
+    for every registry is asked too, but when the file names such a helper, Loom ignores
+    also a whole-registry entry that holds a login, as a try with a stand-in helper
+    that knows no login showed: Loom found no login in that file.'
+  where: docs/reference.md:175-176
+  introduced_by: f1bb157
+  type: docs
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F188
+  pass: 7
+  check: code_review
+  kind: answered
+  cites: 'build-report.md, Answers: past, keep; rule: i2c.yaml repo.rules.release.typing'
+  why: 'Past commit: fc36be8 "docs(openspec): add the build report of outside-kinds"
+    does not have the title that the repo gives for a build report, and the owner
+    decided to keep it.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F189
+  pass: 7
+  check: code_review
+  kind: answered
+  cites: 'build-report.md, Answers: past, keep; rule: i2c.yaml repo.rules.release.typing'
+  why: 'Past commit: 830465f "docs(cli): name what a source can be in the artifact
+    usage" has the type docs although it changes only Go code, and the owner decided
+    to keep it.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F190
+  pass: 7
+  check: code_review
+  kind: answered
+  cites: 'build-report.md, Answers: past, keep; rule: i2c.yaml repo.rules.commit.body'
+  why: 'Past commit: 1d7385c "docs(kernel): describe the download limit and who checks
+    a record" has no body that says why the decision record changed, and the owner
+    decided to keep it.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F191
+  pass: 7
+  check: code_review
+  kind: answered
+  cites: 'build-report.md, Answers: past, keep; rule: i2c.yaml repo.rules.commit.body'
+  why: 'Past commit: 54ad842 "fix(kernel): stop a git that uses too much memory" has
+    no body that says why the memory has a limit, and the owner decided to keep it.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F192
+  pass: 7
+  check: code_review
+  kind: answered
+  cites: 'build-report.md, Answers: past, keep; rule: i2c.yaml repo.rules.release.breaking_footer'
+  why: 'Past commit: 999acf4 "feat(cli): add and show a pointer to a git commit" makes
+    a breaking change with no BREAKING CHANGE footer, and the owner decided to keep
+    it.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F193
+  pass: 7
+  check: code_review
+  kind: answered
+  cites: 'build-report.md, Answers: past, keep; rule: i2c.yaml repo.rules.release.breaking_footer'
+  why: 'Past commit: a659726 "feat(cli): add and show an OCI artifact as a pointer"
+    makes a breaking change with no BREAKING CHANGE footer, and the owner decided
+    to keep it.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F194
+  pass: 7
+  check: code_review
+  kind: answered
+  cites: 'build-report.md, Answers: past, keep; rule: i2c.yaml repo.rules.release.breaking_footer'
+  why: 'Past commit: bff4da1 "feat(cli): add a web page as a capture" makes a breaking
+    change with no BREAKING CHANGE footer, and the owner decided to keep it.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F195
+  pass: 7
+  check: code_review
+  kind: answered
+  cites: 'build-report.md, Answers: past, keep; rule: i2c.yaml repo.rules.commit.body'
+  why: 'Past commit: 425e59b "docs(kernel): describe the memory limit and the level
+    of the tests" has no body that says why the rule of the test strategy changed,
+    and the owner decided to keep it.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F196
+  pass: 7
+  check: smell
+  kind: lead
+  cites: null
+  why: The web reader ends with `return WithoutLogin(err.Error())`, and the error
+    of Go for a wrong certificate repeats the names in that certificate, so in a check
+    a local https server put a terminal code that clears the screen and a line break
+    into the message of `loom artifact add`, which the git reader now prevents with
+    `withoutControls`.
+  where: internal/kernel/web.go:134
+  introduced_by: 9afb734
+  type: security
+  route: null
+  outcome: null
+  debt: D192
+- id: F197
+  pass: 7
+  check: smell
+  kind: lead
+  cites: null
+  why: The media type of a web server is stored as it comes in `cmp.Or(resp.Header.Get("Content-Type"),
+    ...)`, and Go refuses only the ASCII control characters in it, so in a check a
+    server put the terminal code U+009B 2J and the direction sign U+202E into the
+    store, and `loom artifact facts` printed both.
+  where: internal/kernel/web.go:89
+  introduced_by: 9afb734
+  type: security
+  route: null
+  outcome: null
+  debt: D193
+- id: F198
+  pass: 7
+  check: openspec
+  kind: finding
+  cites: 'storage-kinds, requirement "Loom reads the entries of a login file as podman
+    does": "Else the entry that fits best SHALL decide", with a helper for every registry
+    asked "also beside an empty entry for it"'
+  why: When a login file holds a login for the whole registry and also names a helper
+    for every registry (credsStore), Loom asks only the helper, so in a try with a
+    stand-in helper that had no login Loom did not send the login of the file and
+    said that the files hold none, but the spec lets the helper come only before an
+    empty entry.
+  where: internal/kernel/oci_kind.go:371-376
+  introduced_by: bbb03de
+  type: null
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F199
+  pass: 7
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Primitive Obsession: `read` checks `!strings.HasPrefix(line, "remote:")`
+    and cuts the same start with `strings.TrimPrefix(line, "remote:")`, and `sshReason`
+    cuts it once more, because a line is a plain string that does not say whether
+    the server or the own computer wrote it, so each new rule for a text of a server
+    must remember the start again.'
+  where: internal/kernel/git_kind.go:438-461
+  introduced_by: e4b0f78
+  type: code
+  route: null
+  outcome: null
+  debt: D194
+- id: F200
+  pass: 7
+  check: openspec
+  kind: finding
+  cites: 'storage-kinds, requirement "Docker Hub has more than one name in a login
+    file": "under an older name, such as https://index.docker.io/v1/, only when the
+    file has no helper and no fitting entry under docker.io"'
+  why: When a login file holds an empty entry under docker.io and names a helper for
+    every registry, Loom asks the helper for docker.io and then also for https://index.docker.io/v1/,
+    as a try with a stand-in helper showed, but the spec allows the older name only
+    when the file has no fitting entry under docker.io.
+  where: internal/kernel/oci_kind.go:372-374
+  introduced_by: bbb03de
+  type: null
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F201
+  pass: 7
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: `sshBreaks` writes a file with the lines of
+    ssh, makes a script that ends with `exit 255` and sets `GIT_SSH_COMMAND` and `GIT_SSH_VARIANT`,
+    which `sshPrints` in git_kind_cause_integration_test.go does too, so one helper
+    could take what the stand-in for ssh sends first.'
+  where: internal/kernel/git_kind_broken_connection_integration_test.go:80-95
+  introduced_by: a1137b4
+  type: test
+  route: null
+  outcome: null
+  debt: D195
+- id: F202
+  pass: 7
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: the steps that read a commit, stop when `err
+    == nil`, and build `map[string]string{"Resolve": mustNotResolve(...), "Read":
+    err.Error()}` are written out in `mustHoldNoControl`, `mustSayTheCause`, `mustSayBothLines`
+    and `TestGitKindNamesTheCauseAtAServerThatSendsAllFiles`, although the OCI tests
+    have the helper `ociRefusals` for the same pair.'
+  where: internal/kernel/git_kind_control_integration_test.go:38-42
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D196
+- id: F203
+  pass: 7
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: `TestGitKindRepeatsTheCauseOfGitInEnglish`
+    makes a stand-in for git by hand, with the same `case` for init, the same `os.Rename(program,
+    ...)` and the same change of PATH as the newer helper `gitIs` in git_kind_cause_integration_test.go,
+    which it could call.'
+  where: internal/kernel/git_kind_safety_integration_test.go:258-262
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D197
+- id: F204
+  pass: 7
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Sensitive Equality: the table `breaks` holds whole lines of the installed
+    git, such as "fatal: expected flush after ref listing", and `mustEndWith` compares
+    the end of the message with them, so another version of git with other words fails
+    these tests although Loom does nothing wrong.'
+  where: internal/kernel/git_kind_broken_connection_integration_test.go:59-67
+  introduced_by: a1137b4
+  type: test
+  route: null
+  outcome: null
+  debt: D198
+- id: F205
+  pass: 7
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: `addPointerTo` adds the same git commit with
+    the same content id, place and source as `addPointer` in storage_kind_store_test.go,
+    and the two differ only in the name of the artifact, the why and one fact, so
+    one helper could serve both.'
+  where: internal/kernel/store_before_storage_kinds_test.go:176-186
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D199
+- id: F206
+  pass: 7
+  check: smell
+  kind: outside
+  cites: null
+  why: 'Possible Test Code Duplication from before the change: `endRecordArtifacts`
+    is the same as `endArtifacts` in memory_write_test.go but for the name of the
+    step, and `withArtifacts` and `throughMemory` build the same envelope but for
+    its output, so a change of the end record must be made in both files.'
+  where: internal/kernel/step_facts_test.go:170-193
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D200
+- id: F207
+  pass: 7
+  check: smell
+  kind: outside
+  cites: null
+  why: 'Possible Lazy Test from before the change: `TestArtifactShowOfAnAddressOfTheDoneWhenLine`
+    checks `show loom:notes@1` and `show loom:` once more, which `TestArtifactShowTakesAnAddressWithARevision`
+    and `TestArtifactShowRefusesAnAddressWithNoName` in the same file check already.'
+  where: cmd/loom/artifact_address_test.go:148-157
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D201
+- id: F208
+  pass: 7
+  check: unasked
+  kind: finding
+  cites: 'storage-kinds, requirement "Loom reads the entries of a login file as podman
+    does": "Else the entry that fits best SHALL decide", and a helper for every registry
+    is asked "also beside an empty entry for it", with no word on an entry that holds
+    a login. Searched also its scenarios, "Loom keeps no login", tasks 4.1 and 4.2,
+    the Done when line of S4, the interface sheet of the storage kind OCI and the
+    answers of the owner on podman: none asks to pass over a stored login of the whole
+    registry.'
+  why: When a login file names a helper for every registry (credsStore) and also holds
+    a filled login for the whole registry, Loom asks only the helper and never uses
+    the stored login, so in a try with a helper that had no login Loom refused the
+    read and said that the files of docker and podman hold no login for this repository,
+    although the file held the right one.
+  where: internal/kernel/oci_kind.go:371-376
+  introduced_by: bbb03de
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F209
+  pass: 7
+  check: unasked
+  kind: finding
+  cites: 'storage-kinds, requirement "Docker Hub has more than one name in a login
+    file": Loom looks under an older name "only when the file has no helper and no
+    fitting entry under docker.io", and its scenario asks the helper for both names
+    only when the file "holds nothing else for Docker Hub". Searched also the scenario
+    "The login under docker.io is used before the one under an older name", tasks
+    4.1 and 4.2, the Done when line of S4 and the interface sheet of the storage kind
+    OCI: none asks for the older name beside an entry under docker.io.'
+  why: When a login file names a helper for every registry (credsStore) and has an
+    entry under docker.io, Loom still asks the helper for the older name https://index.docker.io/v1/
+    after docker.io, so in a try with a stored login under docker.io Loom sent the
+    login that the helper keeps under the older name and not the one under docker.io.
+  where: internal/kernel/oci_kind.go:372-374
+  introduced_by: bbb03de
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F210
+  pass: 7
+  check: decisions
+  kind: finding
+  cites: 'decisions.md, answer of the owner to "What does Loom show when ssh ends
+    with a line that Loom does not know?": "Both lines: that of git, and then the
+    last one of ssh"'
+  why: 'When a connection over ssh breaks while the server sends the commit, git can
+    end with "fatal: protocol error: bad pack header" or "fatal: error in sideband
+    demultiplexer", which saysNoReason does not list, so in a try with a stand-in
+    for ssh Loom showed only that line and dropped the unknown last line of ssh.'
+  where: internal/kernel/git_kind.go:381
+  introduced_by: e4b0f78
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F211
+  pass: 7
+  check: decisions
+  kind: finding
+  cites: 'decisions.md, answers of the owner to "Can a person add a git commit or
+    an OCI artifact that needs a login?": "Yes, with the logins that the person''s
+    own tools hold", and to "Does Loom choose among several podman logins of one registry
+    as podman does?": "Yes, and the spec says so"'
+  why: When a login file names a helper for every registry (credsStore) and also holds
+    a login for the whole registry, podman 6.2.0 uses the stored login, but Loom asks
+    only the helper and finds no login when the helper has none, as a try with the
+    same made-up file for both programs showed; the spec names this difference only
+    for an empty entry.
+  where: internal/kernel/oci_kind.go:371
+  introduced_by: bbb03de
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F212
+  pass: 7
+  check: verify_rules
+  kind: lead
+  cites: null
+  why: The tests of the storage kind git cover a missing login and a refused one,
+    and no test reads a private repository with a login that a credential helper of
+    git holds; a try by hand with the built program and a private server on this computer
+    worked and kept no password.
+  where: internal/kernel/git_kind_safety_integration_test.go:88
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D202

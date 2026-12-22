@@ -502,3 +502,46 @@ Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text
 Check command: `sh scripts/check.sh`, exit 0 before the fix commits and before the docs commit.
 
 The leads of pass 6 stand in the debt log as D175 to D189.
+
+## Fix round 7
+
+Round 7, after pass 7 of verify (full, `26fbe9c..00b52fe`), which had 8 open findings on 2 points. The owner decided to fix them, and the control characters of the leads F196 and F197 with them.
+
+| Finding | What it said | Route | Outcome |
+| --- | --- | --- | --- |
+| F186, F187, F198, F200, F208, F209, F211 | With a helper for every registry in a login file, Loom did not use a login of the file for the registry, and the spec and the docs said otherwise | Test first | Fixed: the helper is asked first, and then the entry of the file decides |
+| F210 | Loom knew only some of the lines with which git ends a broken connection | Test first | Fixed: the rule needs no list any more |
+
+Four leads are fixed too: F196 and F197 (control characters of a web server, in an error and in a media type), F176 (characters for the direction of the text) and F177 (a line of `fetch-pack` as the last line of ssh). F176 and F177 were the bugs left of round 6.
+
+### Commits of round 7
+
+- `a5f82e1` test(kernel): cover the control characters of every kind of server (`Tests-For: verify`, with the edits of the spec and the plan)
+- `1973161` fix(kernel): use a stored login when a helper has none
+- `938b3e4` fix(kernel): repeat no control character of any server
+- `5863538` docs(kernel): give the order of the logins as a list
+- `3954f80` chore(openspec): name two rules of the code in the spec
+
+### Checks of round 7
+
+- Red check: twelve tests were red, for the reasons of the findings. The guards passed, and the test writer showed each one red under a break in a scratch copy.
+- Break check of the code writer: five breaks, each red.
+- Test lock against `a5f82e1`: no test file changed.
+- The whole suite passed after the fixes, without cached results. The git, web and registry tests passed twice with the race detector.
+- By hand, after pass 7: a private git repository on this computer, with a login from a credential helper of git. The add and the show worked, and the password was in no file of Loom. There is no test for it yet (lead F212, D202).
+
+### Bugs left
+
+None.
+
+### Questions to the owner in round 7
+
+Two, on 2026-12-22: the control characters of a web server and of a registry, and the order of a helper for every registry and a stored login.
+
+### Rules of round 7
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+Check command: `sh scripts/check.sh`, exit 0 before the fix commits, the docs commit and the commit of the spec.
+
+The leads of pass 7 stand in the debt log as D190 to D202.
