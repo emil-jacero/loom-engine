@@ -61,6 +61,9 @@ type Server struct {
 	// run that does not wait at a gate, or kernel.ErrAnswerRefused for an
 	// answer that the gate does not take.
 	Answer func(ctx context.Context, run string, a kernel.GateAnswer) (status, state string, err error)
+	// Page starts the page of the review gate at which a run waits, and
+	// answers its address on host. cmd/loom gives it. Not implemented yet.
+	Page func(ctx context.Context, run, host string) (address string, err error)
 }
 
 // StartRequest is the JSON object of POST /api/runs: the arguments of loom
