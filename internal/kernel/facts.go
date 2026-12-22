@@ -98,39 +98,37 @@ func (e *RevisionZeroError) Error() string {
 // name. In an address, the percent form is turned back into its characters,
 // so an escaped @ is part of the name. A name is taken as it is.
 //
+// The address is read before the number: one with no name or with a broken
+// percent form is refused as such, whatever number follows it.
+//
 // The text @0 is no revision. It fails with a *RevisionZeroError that
 // holds the name, so that a caller can tell it from a text with no @ and
 // say what the newest revision is.
 func ParseArtifactRef(text string) (name string, revision int, err error) {
 	rest, isAddress := strings.CutPrefix(text, "loom:")
-	if !isAddress {
-		rest = text
-	}
+	number := ""
 	if i := strings.LastIndex(rest, "@"); i >= 0 && strings.Trim(rest[i+1:], "0123456789") == "" && i+1 < len(rest) {
-		n, convErr := strconv.Atoi(rest[i+1:])
-		if convErr != nil {
-			return "", 0, fmt.Errorf("artifact %s: no revision %s", rest[:i], rest[i+1:])
+		rest, number = rest[:i], rest[i+1:]
+	}
+	name = rest
+	if isAddress {
+		if rest == "" {
+			return "", 0, fmt.Errorf("address %q names no artifact", text)
 		}
-		if n < 1 {
-			zeroName := rest[:i]
-			if isAddress {
-				if unescaped, uerr := url.PathUnescape(zeroName); uerr == nil {
-					zeroName = unescaped
-				}
-			}
-			return "", 0, &RevisionZeroError{Name: zeroName}
+		name, err = url.PathUnescape(rest)
+		if err != nil {
+			return "", 0, fmt.Errorf("address %q: a broken percent form: a percent sign is followed by two hex digits", text)
 		}
-		rest, revision = rest[:i], n
 	}
-	if !isAddress {
-		return rest, revision, nil
+	if number == "" {
+		return name, 0, nil
 	}
-	if rest == "" {
-		return "", 0, fmt.Errorf("address %q names no artifact", text)
-	}
-	name, err = url.PathUnescape(rest)
+	revision, err = strconv.Atoi(number)
 	if err != nil {
-		return "", 0, fmt.Errorf("address %q: a broken percent form: a percent sign is followed by two hex digits", text)
+		return "", 0, fmt.Errorf("artifact %s: no revision %s", rest, number)
+	}
+	if revision < 1 {
+		return "", 0, &RevisionZeroError{Name: name}
 	}
 	return name, revision, nil
 }
