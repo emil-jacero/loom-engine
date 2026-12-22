@@ -99,6 +99,9 @@ type Step struct {
 	Status string `json:"status,omitempty"`
 	// Answers are the answers a gate takes, as its manifest declares them.
 	Answers []string `json:"answers,omitempty"`
+	// GateKind is the gate kind of the gate that the run waits at
+	// (kernel.Step.GateKindOf), and empty otherwise.
+	GateKind string `json:"gate_kind,omitempty"`
 	// Answer and Method are the answer of a gate and how it came, from its
 	// loom.gate.answer entry.
 	Answer  string `json:"answer,omitempty"`
@@ -283,7 +286,7 @@ func (f *folder) launchEnded(step string) {
 }
 
 // waitingGate adds the gate that the run waits at after the last entry as
-// its last step. It adds none while a step visit is open, as when the
+// its last step, with its answers and its gate kind. It adds none while a step visit is open, as when the
 // status comes from the row of a run that the fold does not replay and the
 // row is ahead of the entries.
 func (f *folder) waitingGate() {
@@ -299,7 +302,7 @@ func (f *folder) waitingGate() {
 	}
 	f.doc.Steps = append(f.doc.Steps, Step{
 		ID: step.ID, Kind: kernel.KindGate, Status: string(kernel.Waiting), Answers: step.Answers,
-		Started: f.doc.Run.Updated, Launches: []Launch{},
+		GateKind: step.GateKindOf(), Started: f.doc.Run.Updated, Launches: []Launch{},
 	})
 }
 

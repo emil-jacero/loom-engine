@@ -472,8 +472,10 @@ type Step struct {
 	Answers   []string          `json:"answers,omitempty"`    // gate
 	On        map[string]string `json:"on,omitempty"`         // outcome or answer -> step id, deliver, or abandon
 
-	// Methods lists how a person answers the gate. It is optional. A gate
-	// with no list takes the command line only.
+	// Methods lists the methods of a gate in the old form. It is optional.
+	// GateKindOf reads it as a gate kind: a list that holds a method
+	// annotate is a review, and any other list, or none, a choice. The
+	// command line and the viewer serve every kind (GateMethods).
 	Methods []Method `json:"methods,omitempty"` // gate
 
 	// BuiltinTools names the tools of the runner's own that the step's model

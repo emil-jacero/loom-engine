@@ -29,7 +29,8 @@ const viewUsage = "usage: loom view [--addr <host:port>]"
 // of the page once it listens. On an --addr that is not a loopback address
 // it makes a new random token, and the URL holds it as ?token=. The Start of
 // the viewer queues a run through start, with runner, as loom start does,
-// and its Abandon ends a run through the store, as loom abandon does.
+// its Abandon ends a run through the store, as loom abandon does, and its
+// Answer answers a gate through the store with the method viewer.
 func serveView(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("view", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -53,7 +54,7 @@ func serveView(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 	srv := &http.Server{
 		Handler: view.Server{
 			Store: store, Workflows: env("LOOM_WORKFLOWS", "workflows"), Addr: *addr, Token: token,
-			Start: viewStart(store, runner), Abandon: viewAbandon(store),
+			Start: viewStart(store, runner), Abandon: viewAbandon(store), Answer: viewAnswer(store),
 		}.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		// Each request lives in ctx, so that the stream of a live run ends
@@ -115,6 +116,25 @@ func viewAbandon(store *kernel.SQLite) func(context.Context, string, string) (st
 	return func(_ context.Context, run, reason string) (string, error) {
 		status, err := store.Abandon(run, kernel.ByViewer, reason)
 		return string(status), err
+	}
+}
+
+// viewAnswer gives the Answer of the viewer: it answers the gate at which
+// the run waits through the store's AnswerGate, as loom answer does, with
+// the method that the viewer sets, and answers the run's new status and
+// state. A refusal of the store is its error, unchanged, so that the viewer
+// can tell an unknown run, a run that does not wait and a refused answer
+// apart.
+func viewAnswer(store *kernel.SQLite) func(context.Context, string, kernel.GateAnswer) (string, string, error) {
+	return func(_ context.Context, run string, a kernel.GateAnswer) (string, string, error) {
+		if _, err := store.AnswerGate(run, a); err != nil {
+			return "", "", err
+		}
+		r, _, err := store.Get(run)
+		if err != nil {
+			return "", "", err
+		}
+		return string(r.Status), r.State, nil
 	}
 }
 

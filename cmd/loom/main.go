@@ -453,8 +453,10 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 		fmt.Fprintf(out, "snapshot  %s, digest %s: %s\n", frozen.Workflow, frozen.Digest, artifacts.Path(frozen.Digest))
 	}
 	if step, _ := r.Topology.Step(r.State); r.Status == kernel.Waiting {
+		// The gate kind of the waiting gate, and the methods that serve it.
 		fmt.Fprintf(out, "answers   %s\n", strings.Join(step.Answers, ", "))
-		fmt.Fprintf(out, "methods   %s\n", strings.Join(kernel.MethodKinds(step.Methods), ", "))
+		fmt.Fprintf(out, "gate      %s\n", step.GateKindOf())
+		fmt.Fprintf(out, "methods   %s\n", strings.Join(step.GateMethods(), ", "))
 	}
 
 	// The last step that ended shows what a gate asks about, or why a run

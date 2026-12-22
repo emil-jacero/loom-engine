@@ -772,85 +772,21 @@ func (s *SQLite) ProjectArtifacts() ([]Revision, error) {
 	return revs, rows.Err()
 }
 
-// Answer records a gate's answer from the command line, stores it as a
-// feedback record of kind answer with the rows that come with it, and
-// applies Next, all in one transaction. A gate whose list of methods does
-// not hold the command line refuses it. A refused row, or an error from
-// Stop, saves nothing.
+// Answer records a gate's answer from the command line through AnswerGate,
+// with the method command: the answer, stored as a feedback record of kind
+// answer with the rows that come with it, and Next, all in one transaction.
+// A refused answer or row, or an error from Stop, saves nothing.
 func (s *SQLite) Answer(runID, answer, comment string, rows ...FeedbackRow) error {
-	_, err := s.answer(runID, MethodCommand, answer, comment, rows)
+	_, err := s.AnswerGate(runID, GateAnswer{Method: MethodCommand, Answer: answer, Comment: comment, Rows: rows})
 	return err
 }
 
 // AnswerFromPage records a gate's answer that a page of the kind annotate
-// handed in, with the page's records, as Answer does in one transaction. A
-// gate whose list of methods does not hold that kind refuses it. It returns
-// the ids of the rows given, in their order.
+// handed in, with the page's records, through AnswerGate with the method
+// annotate. A gate that the page does not serve refuses it. It returns the
+// ids of the rows given, in their order.
 func (s *SQLite) AnswerFromPage(runID, answer, comment string, rows ...FeedbackRow) ([]string, error) {
-	return s.answer(runID, MethodAnnotate, answer, comment, rows)
-}
-
-// answer records an answer that came through the method of the kind given,
-// and returns the ids of the rows given. The journal record names the
-// method (ADR 0009).
-func (s *SQLite) answer(runID, method, answer, comment string, rows []FeedbackRow) ([]string, error) {
-	var ids []string
-	stop := func() error {
-		if s.Stop != nil {
-			return s.Stop()
-		}
-		return nil
-	}
-	err := s.tx(func(tx *sql.Tx, now string) error {
-		r, err := scanRun(tx.QueryRow(`SELECT `+runRead+` FROM runs WHERE id = ?`, runID))
-		if errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("run %s: not found", runID)
-		}
-		if err != nil {
-			return err
-		}
-		step, _ := r.Topology.Step(r.State)
-		if r.Status != Waiting || step.Kind != KindGate {
-			return fmt.Errorf("run %s: not waiting for an answer (status %s at %s)", runID, r.Status, r.State)
-		}
-		if !AllowsMethod(step.Methods, method) {
-			return fmt.Errorf("run %s: gate %s does not allow %s (methods: %s)",
-				runID, step.ID, MethodName(method), strings.Join(MethodKinds(step.Methods), ", "))
-		}
-		if !slices.Contains(step.Answers, answer) {
-			return fmt.Errorf("run %s: %q is not an answer of %s (answers: %v)", runID, answer, step.ID, step.Answers)
-		}
-		err = record(tx, now, r.ID, EventGateAnswer, r.State,
-			map[string]any{"answer": answer, "method": method}, map[string]any{"comment": comment})
-		if err != nil {
-			return err
-		}
-		if err := stop(); err != nil {
-			return err
-		}
-		value, err := json.Marshal(answer)
-		if err != nil {
-			return err
-		}
-		own := FeedbackRow{Run: r.ID, Step: r.State, Kind: FeedbackAnswer, Value: value, Reason: comment,
-			Author: Author{Kind: AuthorPerson}}
-		if _, err := insertFeedback(tx, now, []FeedbackRow{own}, stop); err != nil {
-			return err
-		}
-		if ids, err = insertFeedback(tx, now, rows, stop); err != nil {
-			return err
-		}
-		state, status, visits := Next(r.Topology, r.State, r.Visits, answer)
-		v, err := json.Marshal(visits)
-		if err != nil {
-			return err
-		}
-		return move(tx, now, r.ID, state, status, string(v), Waiting)
-	})
-	if err != nil {
-		return nil, err
-	}
-	return ids, nil
+	return s.AnswerGate(runID, GateAnswer{Method: MethodAnnotate, Answer: answer, Comment: comment, Rows: rows})
 }
 
 // Abandon ends an open run for good at a person's request. A ready or

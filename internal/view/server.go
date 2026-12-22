@@ -25,10 +25,12 @@ import (
 var pageFiles embed.FS
 
 // Server serves the page and its HTTP API from the store and the workflow
-// folders. It only reads them, but for two writes, each through a function
-// that cmd/loom gives: POST /api/runs goes through Start, which queues a run
-// as loom start does, and POST /api/runs/{id}/abandon goes through Abandon,
-// which ends a run as loom abandon does.
+// folders. It only reads them, but for three writes, each through a
+// function that cmd/loom gives: POST /api/runs goes through Start, which
+// queues a run as loom start does, POST /api/runs/{id}/abandon goes through
+// Abandon, which ends a run as loom abandon does, and POST
+// /api/runs/{id}/answer goes through Answer, which answers the gate at
+// which a run waits, as loom answer does but with the method viewer.
 type Server struct {
 	Store     *kernel.SQLite
 	Workflows string // the folder of LOOM_WORKFLOWS
@@ -53,6 +55,11 @@ type Server struct {
 	// for a run that is already stopping.
 	Abandon func(ctx context.Context, run, reason string) (status string, err error)
 	// Answer answers the gate at which a run waits, with the method viewer.
+	// cmd/loom gives it. It answers the run's new status and state, or the
+	// error of the store when it refuses: one that wraps
+	// kernel.ErrRunNotFound for an unknown run, kernel.ErrNotWaiting for a
+	// run that does not wait at a gate, or kernel.ErrAnswerRefused for an
+	// answer that the gate does not take.
 	Answer func(ctx context.Context, run string, a kernel.GateAnswer) (status, state string, err error)
 }
 
@@ -92,6 +99,7 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/runs/{id}", s.runDoc)
 	mux.HandleFunc("GET /api/runs/{id}/stream", s.stream)
 	mux.HandleFunc("POST /api/runs/{id}/abandon", s.abandon)
+	mux.HandleFunc("POST /api/runs/{id}/answer", s.answer)
 	mux.HandleFunc("GET /api/bodies/{digest}", s.body)
 	mux.HandleFunc("GET /api/workflows", s.workflows)
 	mux.HandleFunc("GET /api/workflows/{name}/drawing", s.drawing)
@@ -276,6 +284,69 @@ func (s Server) abandon(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]string{"status": status})
+}
+
+// answerRequest is the JSON object of POST /api/runs/{id}/answer: the
+// answer of the gate, an optional comment, and the fields of the answer.
+type answerRequest struct {
+	Answer  string                     `json:"answer"`
+	Comment string                     `json:"comment"`
+	Fields  map[string]json.RawMessage `json:"fields"`
+}
+
+// answer answers the gate at which a run waits, at the request of the page:
+// POST /api/runs/{id}/answer. The body is one JSON object of an
+// answerRequest, sent as application/json and at most startBodyLimit long,
+// as the body of an abandon; any other body is answered with 400 and
+// reaches no Answer. Answer is called once, with the method viewer, never a
+// method that the body names. The run's new status and state are answered
+// with 200 and {status, state}. An error of Answer is answered with its
+// message alone: 404 for an unknown run, 409 for a run that does not wait
+// at a gate, 400 for an answer that the gate does not take, and 500 for any
+// other.
+func (s Server) answer(w http.ResponseWriter, r *http.Request) {
+	if s.Answer == nil {
+		http.Error(w, "this viewer answers no gate", http.StatusNotImplemented)
+		return
+	}
+	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
+		http.Error(w, "the body of an answer is a JSON object, sent as application/json", http.StatusBadRequest)
+		return
+	}
+	// req is a pointer so that the body null is seen and refused as no
+	// object, as in abandon.
+	var req *answerRequest
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, startBodyLimit))
+	if err := dec.Decode(&req); err != nil {
+		http.Error(w, "the body of an answer is not a JSON object of an answer, an optional comment and fields: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	if req == nil {
+		http.Error(w, "the body of an answer is not a JSON object of an answer, an optional comment and fields: null", http.StatusBadRequest)
+		return
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		http.Error(w, "the body of an answer holds more than one JSON object", http.StatusBadRequest)
+		return
+	}
+	status, state, err := s.Answer(r.Context(), r.PathValue("id"), kernel.GateAnswer{
+		Method: kernel.MethodViewer, Answer: req.Answer, Comment: req.Comment, Fields: req.Fields,
+	})
+	switch {
+	case errors.Is(err, kernel.ErrRunNotFound):
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	case errors.Is(err, kernel.ErrNotWaiting):
+		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	case errors.Is(err, kernel.ErrAnswerRefused):
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	case err != nil:
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, map[string]string{"status": status, "state": state})
 }
 
 // runDoc answers the view document of one run, with the status and the
