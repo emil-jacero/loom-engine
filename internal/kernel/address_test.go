@@ -1,6 +1,7 @@
 package kernel
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -179,5 +180,83 @@ func TestParseArtifactRefRefusesABrokenPercentForm(t *testing.T) {
 		if !strings.Contains(err.Error(), text) {
 			t.Errorf("ParseArtifactRef(%q) = %q, want an error that names the address", text, err)
 		}
+	}
+}
+
+// The unit tests of slice S7 of the change outside-kinds, at the seam Source
+// text: ParseArtifactRef refuses an address with a broken percent form before
+// it reads the number of the revision. An address with a good percent form,
+// and a name, are still refused for a number that is no revision.
+
+// tooLarge is a number that no integer of 64 bits holds.
+const tooLarge = "99999999999999999999"
+
+// refusedAsBroken checks that ParseArtifactRef refuses an address, names it
+// and says that its percent form is broken.
+func refusedAsBroken(t *testing.T, text string) {
+	t.Helper()
+	_, _, err := ParseArtifactRef(text)
+	if err == nil {
+		t.Fatalf("ParseArtifactRef(%q) took the text, want an error", text)
+	}
+	for _, part := range []string{text, "broken", "percent form"} {
+		if !strings.Contains(err.Error(), part) {
+			t.Errorf("ParseArtifactRef(%q) = %q, want an error that holds %q", text, err, part)
+		}
+	}
+}
+
+func TestParseArtifactRefRefusesABrokenPercentFormWithTheRevisionZero(t *testing.T) {
+	// Scenario: A broken percent form with the revision 0 is refused as broken
+	// Fails when: the number 0 is read before the percent form, so the error says that there is no revision 0
+	for _, text := range []string{"loom:no%zz@0", "loom:no%2@0", "loom:no%@0"} {
+		t.Run(text, func(t *testing.T) { refusedAsBroken(t, text) })
+	}
+}
+
+func TestParseArtifactRefRefusesABrokenPercentFormWithANumberThatIsTooLarge(t *testing.T) {
+	// Scenario: A broken percent form with the revision 0 is refused as broken
+	// Fails when: a number that no integer holds is read before the percent form, so the error says that there is no such revision
+	refusedAsBroken(t, "loom:no%zz@"+tooLarge)
+}
+
+func TestParseArtifactRefRefusesABrokenPercentFormWithAGoodNumber(t *testing.T) {
+	// Scenario: An address with a broken percent form is refused
+	// Fails when: a broken percent form before the number 1 is taken, or is refused without saying that it is broken
+	refusedAsBroken(t, "loom:no%zz@1")
+}
+
+func TestParseArtifactRefRefusesTheRevisionZeroOfAGoodText(t *testing.T) {
+	// Scenario: An address with the revision 0 is refused
+	// Fails when: the number 0 is taken after a good address or a name, is refused as a broken percent form, or the error holds another name than the one the text gives
+	for _, c := range []struct{ text, name string }{
+		{"loom:notes@0", "notes"},
+		{"loom:run-1/my%20plan.md@0", "run-1/my plan.md"},
+		// A name is no address, so its percent sign is part of the name.
+		{"notes%zz@0", "notes%zz"},
+	} {
+		t.Run(c.text, func(t *testing.T) {
+			_, _, err := ParseArtifactRef(c.text)
+			var zero *RevisionZeroError
+			if !errors.As(err, &zero) {
+				t.Fatalf("ParseArtifactRef(%q) = %v, want a *RevisionZeroError", c.text, err)
+			}
+			if zero.Name != c.name {
+				t.Errorf("ParseArtifactRef(%q) refuses the revision 0 of %q, want %q", c.text, zero.Name, c.name)
+			}
+		})
+	}
+}
+
+func TestParseArtifactRefRefusesANumberThatIsTooLargeAfterAGoodAddress(t *testing.T) {
+	// Scenario: An address with the revision 0 is refused
+	// Fails when: a number that no integer holds is taken after a good address, or is refused without saying that there is no such revision
+	text := "loom:notes@" + tooLarge
+	_, _, err := ParseArtifactRef(text)
+	if err == nil {
+		t.Fatalf("ParseArtifactRef(%q) took the text, want an error", text)
+	}
+	if want := "no revision " + tooLarge; !strings.Contains(err.Error(), want) {
+		t.Errorf("ParseArtifactRef(%q) = %q, want an error that holds %q", text, err, want)
 	}
 }
