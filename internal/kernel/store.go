@@ -212,4 +212,10 @@ type Store interface {
 	// gives a running run a stop request, which sets it to stopping. It
 	// returns the run's new status.
 	Abandon(run, by, reason string) (Status, error)
+	// EndStopped ends a stopping run as abandoned, with an end record that
+	// names who asked and the reason of its stop request.
+	EndStopped(run string) error
+	// Get returns one run. The loop reads the status of a run with it
+	// during the run's launch.
+	Get(id string) (Run, bool, error)
 }

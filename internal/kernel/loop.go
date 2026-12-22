@@ -15,6 +15,7 @@ type Kernel struct {
 	Runner    Runner
 	Artifacts Artifacts
 	Timeout   time.Duration // the time limit of one launch; 0 means none
+	Poll      time.Duration // how often a launch reads the status of its run; 0 means no watch
 
 	// skipped holds the ids of the stored runs that the kernel refused to
 	// launch, so that it looks past them and goes on with the next run.

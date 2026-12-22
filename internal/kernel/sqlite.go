@@ -900,6 +900,11 @@ func (s *SQLite) Abandon(run, by, reason string) (Status, error) {
 	return to, nil
 }
 
+// EndStopped ends a stopping run as abandoned (run-actions, slice S3).
+func (s *SQLite) EndStopped(run string) error {
+	panic("not implemented")
+}
+
 // statusOf returns the status of a run, and "" for a run that the store
 // does not hold. A guarded write reads it when its guard fails.
 func statusOf(tx *sql.Tx, runID string) (Status, error) {
