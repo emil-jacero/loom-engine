@@ -346,8 +346,9 @@ type loginQuestion struct {
 //
 // Where docker differs from podman, Loom does as docker does: a helper for
 // every registry is asked for the whole registry, also beside an empty entry
-// for it, for Docker Hub under docker.io and then under its old key. A helper
-// for that old key is asked alone, before the entries under older names.
+// for it, for Docker Hub under docker.io and then under its old key. When the
+// file holds nothing under docker.io, a helper for that old key is asked alone,
+// before the helper for every registry and the entries under older names.
 func (l *ociLogins) choose(file loginFile, store, entries credentials.Store) []loginQuestion {
 	name, repository, _ := strings.Cut(l.place, "/")
 	hub := false
@@ -364,6 +365,9 @@ func (l *ociLogins) choose(file loginFile, store, entries credentials.Store) []l
 			return []loginQuestion{{entries, key}}
 		}
 	}
+	if _, held := file.Auths[name]; hub && !held && file.CredHelpers[oldDockerHub] != "" {
+		return []loginQuestion{{store, oldDockerHub}}
+	}
 	if file.CredsStore != "" {
 		if hub {
 			return []loginQuestion{{store, name}, {store, oldDockerHub}}
@@ -377,11 +381,8 @@ func (l *ociLogins) choose(file loginFile, store, entries credentials.Store) []l
 	var older []string
 	hosts := []string{l.host}
 	if hub {
-		if file.CredHelpers[oldDockerHub] != "" {
-			return []loginQuestion{{store, oldDockerHub}}
-		}
 		older = []string{oldDockerHub, "index.docker.io", "registry-1.docker.io"}
-		hosts = []string{"index.docker.io", "registry-1.docker.io"}
+		hosts = []string{"docker.io", "index.docker.io", "registry-1.docker.io"}
 	}
 	for _, key := range slices.Sorted(maps.Keys(file.Auths)) {
 		if slices.ContainsFunc(hosts, func(host string) bool { return oldKey(key, host) }) {
