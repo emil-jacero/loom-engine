@@ -168,7 +168,7 @@ Loom SHALL use the logins that the person's own tools hold: those of git for a c
 
 ### Requirement: A login for a path of a registry is used for that path only
 
-A login file can hold several logins for one registry, each for a path in it. Loom SHALL take the login from the first file that holds one that fits the source. In that file, the login that fits the most of the registry and the repository SHALL win, and that of the whole registry comes last. When the file names a credential helper for the registry, Loom SHALL ask the helper only. Loom MUST NOT send a login that a file holds for another path.
+A login file can hold several logins for one registry, each for a path in it. Loom SHALL take the login from the first file that holds one that fits the source. In that file, the login that fits the most of the registry and the repository SHALL win, and that of the whole registry comes last. Loom MUST NOT send a login that a file holds for another path.
 
 #### Scenario: The login for the path of the source is used
 - **WHEN** the file of podman holds a login for the registry, one for the path of the source and one for another path, and a person adds an artifact of that path
@@ -177,6 +177,26 @@ A login file can hold several logins for one registry, each for a path in it. Lo
 #### Scenario: A login for another path is not sent
 - **WHEN** a registry needs a login, and the files hold only a login for another path of it
 - **THEN** the command fails, says that a login is needed, and Loom sent no login
+
+### Requirement: Loom reads the entries of a login file as podman does
+
+When a login file names a credential helper for the registry, Loom SHALL ask the helper only. Else the entry that fits best SHALL decide: when it holds no login, Loom takes no other one from that file. A helper for every registry is asked for the whole registry, also beside an empty entry for it, but not when an entry for a path fits.
+
+#### Scenario: Only the helper for the registry is asked
+- **WHEN** a login file names a credential helper for the registry and also holds a login that fits the source
+- **THEN** Loom asks the helper, and does not send the login of the file
+
+#### Scenario: An empty entry for the path ends the search in that file
+- **WHEN** a login file holds an empty entry for the path of the source and a login for the whole registry
+- **THEN** Loom does not send that login, and goes on to the next login file
+
+### Requirement: Docker Hub has more than one name in a login file
+
+For Docker Hub, Loom SHALL look under `docker.io` first, and under an older name, such as `https://index.docker.io/v1/`, only when the file has no helper and no fitting entry under `docker.io`.
+
+#### Scenario: The login under docker.io is used before the one under an older name
+- **WHEN** one login file holds a login for Docker Hub under `docker.io` and another one under `https://index.docker.io/v1/`, and a person adds an artifact of Docker Hub
+- **THEN** Loom sends only the login under `docker.io`
 
 ### Requirement: A login file that cannot be read does not stop a read
 
@@ -236,7 +256,7 @@ A server can make git keep data in memory before a limit of size counts it, such
 
 ### Requirement: A failed read by git says why
 
-When git cannot read a place, the message SHALL repeat the line in which git, or the ssh program that git starts, says why. The line is in English and holds no login. A warning MUST NOT take its place: when ssh gives a warning and no reason that Loom knows, the message SHALL repeat the line of git.
+When git cannot read a place, the message SHALL repeat the line in which git, or the ssh program that git starts, says why. The line is in English and holds no login. A warning MUST NOT take its place: when ssh gives no reason that Loom knows, the message SHALL give the line of git first. The last line of ssh SHALL follow it, unless it belongs to a warning that Loom knows, or comes after a warning in a frame.
 
 #### Scenario: A warning of git does not hide the cause
 - **WHEN** git prints a warning before the line that says why it failed
@@ -249,6 +269,10 @@ When git cannot read a place, the message SHALL repeat the line in which git, or
 #### Scenario: A warning of ssh with no cause after it is not shown
 - **WHEN** the ssh program prints a warning and then ends without a line that says why
 - **THEN** the message holds the line of git that it could not read from the remote repository, and no line of the warning
+
+#### Scenario: A last line of ssh that Loom does not know follows the line of git
+- **WHEN** the ssh program ends after a line that is no reason and no warning that Loom knows, such as `Failed to add the host to the list of known hosts`
+- **THEN** the message holds the line of git that it could not read from the remote repository, and after it that line of ssh
 
 ### Requirement: A capture is a copy of what a web address sent
 

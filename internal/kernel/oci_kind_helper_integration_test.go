@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -66,5 +67,170 @@ func TestOCIKindAsksACredentialHelperForTheRegistryOnly(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// mustBeAsked checks that the stand-in for the credential helper was asked for
+// these names, each at least once and in this order, and for no other name.
+// With no names, it checks that the helper was not asked.
+func mustBeAsked(t *testing.T, log string, names ...string) {
+	t.Helper()
+	text, err := os.ReadFile(log)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	// A read asks again for each call, so a name counts once.
+	var got, want []string
+	for line := range strings.Lines(string(text)) {
+		if line = strings.TrimSpace(line); !slices.Contains(got, line) {
+			got = append(got, line)
+		}
+	}
+	for _, name := range names {
+		want = append(want, "get "+name)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the helper was asked %q, want %q", got, want)
+	}
+}
+
+// helperFor are the settings of a login file that names the stand-in as the
+// credential helper for one registry.
+func helperFor(registry string) map[string]any {
+	return map[string]any{"credHelpers": map[string]string{registry: "loomtest"}}
+}
+
+// besideAHelper are the keys of a login that fits charts/app, in a file that
+// names a credential helper for the registry.
+var besideAHelper = []string{"HOST/charts/app", "HOST/charts", "HOST", "https://HOST/v1/"}
+
+func TestOCIKindAsksOnlyTheHelperForTheRegistry(t *testing.T) {
+	// Scenario: Only the helper for the registry is asked
+	// Fails when: a file names a credential helper for the registry and holds a login that fits the source, such as one for its path, and Loom sends that login, or does not ask the helper for the registry
+	for _, key := range besideAHelper {
+		t.Run(key, func(t *testing.T) {
+			r, logins := privateRegistry(t, false)
+			log := loginHelper(t, r.Host)
+			logins.WriteText(t, ociregistry.PodmanRun, loginText(t, r.Host,
+				map[string]ociregistry.Login{key: wrongLogin}, helperFor(r.Host)))
+			mustReadPrivateApp(t, r)
+			mustHoldNoLogin(t, "a call to the registry", wrongLogin, r.Logins()...)
+			mustBeAsked(t, log, r.Host)
+		})
+	}
+}
+
+func TestOCIKindTakesNoLoginBesideAHelperThatHasNone(t *testing.T) {
+	// Scenario: Only the helper for the registry is asked
+	// Fails when: the credential helper for the registry has no login, and Loom sends the login that the same file holds, or does not say that a login is needed
+	for _, key := range besideAHelper {
+		t.Run(key, func(t *testing.T) {
+			r, logins := privateRegistry(t, false)
+			log := loginHelper(t, "other.example")
+			path := logins.WriteText(t, ociregistry.PodmanRun, loginText(t, r.Host,
+				map[string]ociregistry.Login{key: ociregistry.Ada}, helperFor(r.Host)))
+			mustNeedALogin(t, r, path)
+			mustBeAsked(t, log, r.Host)
+		})
+	}
+}
+
+// besideAHubHelper are the keys of a login that fits ada/app of Docker Hub, in
+// a file that names a credential helper for docker.io.
+var besideAHubHelper = []string{oldHub, "index.docker.io", "docker.io", "docker.io/ada"}
+
+func TestOCIKindAsksOnlyTheHelperForDockerIO(t *testing.T) {
+	// Scenario: Only the helper for the registry is asked
+	// Fails when: a file names a credential helper for docker.io and holds a login for Docker Hub, such as one under an older name, and Loom sends that login, or does not ask the helper for docker.io only
+	for _, key := range besideAHubHelper {
+		t.Run(key, func(t *testing.T) {
+			logins := ociregistry.NoLogins(t)
+			p, r := dockerHub(t)
+			log := loginHelper(t, "docker.io")
+			logins.WriteText(t, ociregistry.PodmanFile, loginText(t, "",
+				map[string]ociregistry.Login{key: wrongLogin}, helperFor("docker.io")))
+			mustReadHubOnlyWithAda(t, p, r)
+			mustBeAsked(t, log, "docker.io")
+		})
+	}
+}
+
+func TestOCIKindTakesNoLoginOfDockerHubBesideAHelperThatHasNone(t *testing.T) {
+	// Scenario: Only the helper for the registry is asked
+	// Fails when: the credential helper for docker.io has no login, and Loom sends the login that the same file holds for Docker Hub, such as one under an older name
+	for _, key := range besideAHubHelper {
+		t.Run(key, func(t *testing.T) {
+			logins := ociregistry.NoLogins(t)
+			p, r := dockerHub(t)
+			log := loginHelper(t, "other.example")
+			logins.WriteText(t, ociregistry.PodmanFile, loginText(t, "",
+				map[string]ociregistry.Login{key: ociregistry.Ada}, helperFor("docker.io")))
+			mustNeedALoginForHub(t, p, r)
+			mustBeAsked(t, log, "docker.io")
+		})
+	}
+}
+
+func TestOCIKindTakesDockerIOBeforeAHelperForTheOlderName(t *testing.T) {
+	// Scenario: The login under docker.io is used before the one under an older name
+	// Fails when: a file names a credential helper for https://index.docker.io/v1/ and holds a login under docker.io that fits the source, and Loom asks the helper or does not send that login
+	for _, key := range []string{"docker.io", "docker.io/ada"} {
+		t.Run(key, func(t *testing.T) {
+			logins := ociregistry.NoLogins(t)
+			p, r := dockerHub(t)
+			log := loginHelper(t, oldHub)
+			logins.WriteText(t, ociregistry.PodmanFile, loginText(t, "",
+				map[string]ociregistry.Login{key: ociregistry.Ada}, helperFor(oldHub)))
+			mustReadHubOnlyWithAda(t, p, r)
+			mustBeAsked(t, log)
+		})
+	}
+}
+
+func TestOCIKindAsksTheHelperForTheOlderNameOfDockerHub(t *testing.T) {
+	// Scenario: Only the helper for the registry is asked
+	// Fails when: a file names a credential helper for https://index.docker.io/v1/ and has no entry under docker.io, and Loom does not ask the helper for that name, or sends the login that the file holds under it
+	for name, entries := range map[string]map[string]ociregistry.Login{
+		"only the helper":                 nil,
+		"a login under the same old name": {oldHub: wrongLogin},
+	} {
+		t.Run(name, func(t *testing.T) {
+			logins := ociregistry.NoLogins(t)
+			p, r := dockerHub(t)
+			log := loginHelper(t, oldHub)
+			logins.WriteText(t, ociregistry.DockerConfig, loginText(t, "", entries, helperFor(oldHub)))
+			mustReadHubOnlyWithAda(t, p, r)
+			mustBeAsked(t, log, oldHub)
+		})
+	}
+}
+
+func TestOCIKindAsksTheHelperForEveryRegistryForDockerIOFirst(t *testing.T) {
+	// Scenario: The login under docker.io is used before the one under an older name
+	// Fails when: a credential helper for every registry has the login of Docker Hub under docker.io, and Loom asks it for an older name first
+	logins := ociregistry.NoLogins(t)
+	p, r := dockerHub(t)
+	log := loginHelper(t, "docker.io")
+	logins.WriteText(t, ociregistry.PodmanFile, loginText(t, "", nil, map[string]any{"credsStore": "loomtest"}))
+	mustReadHubOnlyWithAda(t, p, r)
+	mustBeAsked(t, log, "docker.io")
+}
+
+func TestOCIKindAsksTheHelperForEveryRegistryForTheOlderNameToo(t *testing.T) {
+	// Scenario: The login under docker.io is used before the one under an older name
+	// Fails when: a credential helper for every registry has the login of Docker Hub under https://index.docker.io/v1/ only, where docker keeps it, and Loom does not ask for docker.io and then for that name
+	for name, entries := range map[string]map[string]ociregistry.Login{
+		"no entry": nil,
+		// docker keeps an empty entry for each registry that a helper holds.
+		"an empty entry": {oldHub: noLogin},
+	} {
+		t.Run(name, func(t *testing.T) {
+			logins := ociregistry.NoLogins(t)
+			p, r := dockerHub(t)
+			log := loginHelper(t, oldHub)
+			logins.WriteText(t, ociregistry.DockerConfig, loginText(t, "", entries, map[string]any{"credsStore": "loomtest"}))
+			mustReadHubOnlyWithAda(t, p, r)
+			mustBeAsked(t, log, "docker.io", oldHub)
+		})
 	}
 }

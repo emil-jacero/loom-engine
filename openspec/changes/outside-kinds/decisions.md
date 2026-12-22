@@ -385,6 +385,8 @@ The context tool printed this file from the log. Do not edit it: the next print 
 | Does the commit that added an OCI artifact stay without the note on a breaking change? | Keep it as it is | owner |
 | Does the commit that added a web page stay without the note on a breaking change? | Keep it as it is | owner |
 | Does the commit that changed a rule of the test strategy stay without a reason in its message? | Keep it as it is | owner |
+| Does Loom follow podman also in the last cases where the two differ? | Yes, in all three cases | owner |
+| What does Loom show when ssh ends with a line that Loom does not know? | Both lines: that of git, and then the last one of ssh | owner |
 
 ### Which code reads an OCI artifact from a registry?
 
@@ -816,6 +818,31 @@ The context tool printed this file from the log. Do not edit it: the next print 
 **Not chosen:**
 
 - Stop, and leave the point open: The verify step cannot pass while it is open.
+
+---
+
+### Does Loom follow podman also in the last cases where the two differ?
+
+> Yes, in all three cases
+
+**Why:** 
+
+**Not chosen:**
+
+- Leave it, and write it into the debt log: The spec says something that the code does not do in these cases.
+
+---
+
+### What does Loom show when ssh ends with a line that Loom does not know?
+
+> Both lines: that of git, and then the last one of ssh
+
+**Why:** 
+
+**Not chosen:**
+
+- Only the line of git: A reason that a git server gives in its own words is lost.
+- Leave it, and write it into the debt log: A line that is no reason can still be shown as the reason, against your earlier answer.
 
 ## Slices and tests
 
