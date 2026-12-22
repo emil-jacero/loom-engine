@@ -157,24 +157,36 @@ A local file whose path starts like one of these sources is added as `./<path>`.
 - The facts of a pointer are `loom.storage_kind` (`git` or `oci`), `loom.place` (the repository, or the registry and repository), `loom.source` (the source as typed) and `loom.digest` (the content id).
 - The media type is `text/x-git-commit` for a commit, and that of the manifest for an OCI artifact. For an OCI artifact it is the one that the registry names, with any parameter cut off. It is `application/octet-stream` when the registry names none, or a text that is no media type. `--media-type` is refused.
 - `loom artifact show` prints the commit object or the manifest, byte for byte. It reads the place again at each call and checks what it read against the content id. When the place cannot be reached or no longer holds the content, the command fails and names the place. The revision stays.
-- When git cannot read a place, at `add` or at `show`, the message repeats the line in which git, or the ssh program that git starts, says why. The line is in English and holds no login and no control character of a server.
+- When git cannot read a place, at `add` or at `show`, the message repeats the line in which git, or the ssh program that git starts, says why. The line is in English and holds no login.
   - A warning does not take its place. When git prints nothing but warnings, the message gives its exit status.
   - When ssh fails, git ends with a line of its own, such as `fatal: Could not read from remote repository.` When a connection breaks, it can be `fatal: the remote end hung up unexpectedly`. A reason of ssh that Loom knows stands in place of that line.
-  - With no such reason, the message gives the line of git. On a line of its own follows the last line of ssh that holds a letter or a digit, as `The last line before it: ...`, unless that line belongs to a warning that Loom knows. After a warning in a frame, each line that is no known reason counts as part of the warning.
+  - With no such reason, the message gives the line with which git ends, whichever it is. On a line of its own follows the last line of ssh that holds a letter or a digit, as `The last line before it: ...`, unless that line belongs to a warning that Loom knows. After a warning in a frame, each line that is no known reason counts as part of the warning.
+  - A line that starts with `remote:` is text of the server. It follows in this way only when git ends with `fatal: Could not read from remote repository.`
 - `loom artifact list` and `loom artifact facts` read the store only.
 - A run and the editor refuse a pointer for now. A snapshot lists a pointer and holds no file for it.
 - A git commit needs the `git` program, for `add` and for `show`. No other command needs it.
 
-**Captures.** A capture has the storage kind `file`, and the fact `loom.source` holds the address as typed. `show` prints the stored copy, also when the page has changed or is gone. The media type is the one that the server names, `application/octet-stream` when it names none, and `--media-type` wins over both. Loom follows at most ten redirects, and only to `http` and `https` addresses. An answer that is no success, and a page with no content, make the add fail.
+**Captures.** A capture has the storage kind `file`, and the fact `loom.source` holds the address as typed. `show` prints the stored copy, also when the page has changed or is gone. The media type is the one that the server names, without the characters that the next paragraph lists. It is `application/octet-stream` when the server names none, and `--media-type` wins over both. Loom follows at most ten redirects, and only to `http` and `https` addresses. An answer that is no success, and a page with no content, make the add fail.
+
+**Text of a server.** No message of Loom and no fact holds a control character, a terminal code or a character that changes the direction of the text from a server. The content that `show` prints stays as the server sent it.
 
 **Logins.** Loom stores no login, and writes none into a message.
 
 - For git, Loom runs the `git` program of the computer, so its settings, its credential helpers and your ssh keys apply. Git asks no question: a login that needs a prompt makes the command fail. So an ssh key with a passphrase needs an ssh agent.
-- For a registry, Loom reads the login files of docker and podman, and writes none. It reads `config.json` in `DOCKER_CONFIG`, else in `~/.docker`, and then the file that `REGISTRY_AUTH_FILE` names. With no `REGISTRY_AUTH_FILE`, it reads `containers/auth.json` in `XDG_RUNTIME_DIR` and then in `XDG_CONFIG_HOME`, else in `~/.config`. A file that Loom cannot read a login from is passed over. When the registry then refuses the read, the message names that file.
+- For a registry, Loom reads the login files of docker and podman, and writes none. It reads `config.json` in `DOCKER_CONFIG`, else in `~/.docker`, and then the file that `REGISTRY_AUTH_FILE` names. With no `REGISTRY_AUTH_FILE`, it reads `containers/auth.json` in `XDG_RUNTIME_DIR` and then in `XDG_CONFIG_HOME`, else in `~/.config`. A file that Loom cannot read a login from is passed over. When the registry then refuses the read, the message names that file. It also names a file whose helper for every registry Loom could not ask.
   - The first file that holds a login that fits the source wins.
-  - A file can hold several logins for one registry, each for a path in it, such as `example.com/charts`. The entry that fits the most of the registry and the repository decides, and the entry of the whole registry comes last. When the entry that decides is empty, Loom goes on to the next file. A login for another path is never sent.
-  - A login file may name a credential helper, a program `docker-credential-<name>`, which Loom then runs. A helper that the file names for the registry under `credHelpers` is asked alone. A helper for every registry, under `credsStore`, is asked for the whole registry, when no entry for a path fits. It is asked also beside an empty entry for the whole registry.
-  - For Docker Hub, what a file holds under `docker.io` comes first, and a helper for every registry is asked under that name and then under `https://index.docker.io/v1/`. What it holds under an older name, such as `https://index.docker.io/v1/`, `index.docker.io` or a key with a scheme like `https://docker.io`, counts only when it holds nothing under `docker.io`. In that case, a helper that `credHelpers` names under `https://index.docker.io/v1/` is asked alone, also before the helper for every registry. With neither of these helpers, one entry under an older name decides: `https://index.docker.io/v1/` first, then `index.docker.io`.
+  - A file can hold several logins for one registry, each for a path in it, such as `example.com/charts`. A login for another path is never sent.
+  - A login file may name a credential helper, a program `docker-credential-<name>`, which Loom then runs. A helper is asked for a registry and never for a path.
+  - In one file, Loom goes through these in order:
+    1. The helper that `credHelpers` names for the registry.
+    2. The entry for the repository, or else for the longest path above it.
+    3. The helper for every registry, under `credsStore`.
+    4. The entry of the whole registry. With no entry under the name of the registry, an entry with a scheme, such as `https://example.com`, stands here.
+  - The first of these that the file has decides, so the helper of step 1 is asked alone. The helper for every registry is the exception: when it has no login, or is not on the computer, step 4 follows. When what decides gives no login, such as an empty entry, Loom goes on to the next file.
+  - For Docker Hub, the name in these steps is `docker.io`. What a file holds under an older name, such as `https://index.docker.io/v1/`, `index.docker.io` or a key with a scheme like `https://docker.io`, counts only when it holds nothing under `docker.io` that fits the source.
+    - The helper for every registry is asked under `docker.io` and then under `https://index.docker.io/v1/`. It is not asked under the old address when `credHelpers` names another helper for that address.
+    - A helper that `credHelpers` names under `https://index.docker.io/v1/` is asked alone, before the helper for every registry, when the file holds nothing under `docker.io` that fits the source.
+    - In step 4, only one entry under an older name counts: `https://index.docker.io/v1/` first, then `index.docker.io`.
 - A web page is read without a login.
 - A source with a password is refused. So is a user name in a web or OCI address, also in `git+https://` and `git+http://`. `git+ssh://git@example.com/tool.git@main` is taken.
 
