@@ -231,3 +231,58 @@ func TestOCIKindGoesOnToTheNextFileAfterAnEmptyEntryOfDockerHub(t *testing.T) {
 		})
 	}
 }
+
+// endedByAnEmptyOldEntry are files with nothing under the name of the
+// registry, in which the first old entry is empty and a later one holds a
+// login. The names of Docker Hub have a fixed order, and the keys with a
+// scheme are sorted.
+var endedByAnEmptyOldEntry = []struct {
+	empty, held string
+	hub         bool
+}{
+	{oldHub, "index.docker.io", true},
+	{"index.docker.io", "registry-1.docker.io", true},
+	{"https://HOST/", "https://HOST/v1/", false},
+}
+
+func TestOCIKindTakesNoLoginAfterAnEmptyOldEntry(t *testing.T) {
+	// Scenario: An empty entry for the path ends the search in that file
+	// Fails when: a file holds nothing under the name of the registry, the first of its old entries holds no login, and Loom sends the login of a later old entry, or does not say that a login is needed
+	for _, tc := range endedByAnEmptyOldEntry {
+		t.Run(tc.empty+" before "+tc.held, func(t *testing.T) {
+			entries := map[string]ociregistry.Login{tc.empty: noLogin, tc.held: ociregistry.Ada}
+			if tc.hub {
+				logins := ociregistry.NoLogins(t)
+				p, r := dockerHub(t)
+				logins.WriteText(t, ociregistry.PodmanFile, loginText(t, "", entries, nil))
+				mustNeedALoginForHub(t, p, r)
+				return
+			}
+			r, logins := privateRegistry(t, false)
+			path := logins.WriteText(t, ociregistry.PodmanRun, loginText(t, r.Host, entries, nil))
+			mustNeedALogin(t, r, path)
+		})
+	}
+}
+
+func TestOCIKindGoesOnToTheNextFileAfterAnEmptyOldEntry(t *testing.T) {
+	// Scenario: An empty entry for the path ends the search in that file
+	// Fails when: the first of the old entries in the file of docker holds no login, and Loom sends the login of a later old entry of that file, or does not use the login in the file of podman
+	for _, tc := range endedByAnEmptyOldEntry {
+		t.Run(tc.empty+" before "+tc.held, func(t *testing.T) {
+			entries := map[string]ociregistry.Login{tc.empty: noLogin, tc.held: wrongLogin}
+			if tc.hub {
+				logins := ociregistry.NoLogins(t)
+				p, r := dockerHub(t)
+				logins.WriteText(t, ociregistry.DockerConfig, loginText(t, "", entries, nil))
+				logins.Write(t, ociregistry.PodmanFile, "docker.io", ociregistry.Ada)
+				mustReadHubOnlyWithAda(t, p, r)
+				return
+			}
+			r, logins := privateRegistry(t, false)
+			logins.WriteText(t, ociregistry.DockerConfig, loginText(t, r.Host, entries, nil))
+			logins.WriteAll(t, ociregistry.PodmanRun, oneRight(r.Host, "HOST"))
+			mustReadOnlyWithAda(t, r, "charts/app")
+		})
+	}
+}

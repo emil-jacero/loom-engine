@@ -234,3 +234,19 @@ func TestOCIKindAsksTheHelperForEveryRegistryForTheOlderNameToo(t *testing.T) {
 		})
 	}
 }
+
+func TestOCIKindTakesNoLoginBesideAHelperForTheOlderNameThatHasNone(t *testing.T) {
+	// Scenario: Only the helper for the registry is asked
+	// Fails when: a file names a credential helper for https://index.docker.io/v1/ and has no entry under docker.io, the helper has no login, and Loom sends the login that the file holds under an older name, or asks the helper for another name
+	for _, key := range []string{oldHub, "index.docker.io"} {
+		t.Run(key, func(t *testing.T) {
+			logins := ociregistry.NoLogins(t)
+			p, r := dockerHub(t)
+			log := loginHelper(t, "other.example")
+			logins.WriteText(t, ociregistry.DockerConfig, loginText(t, "",
+				map[string]ociregistry.Login{key: ociregistry.Ada}, helperFor(oldHub)))
+			mustNeedALoginForHub(t, p, r)
+			mustBeAsked(t, log, oldHub)
+		})
+	}
+}
