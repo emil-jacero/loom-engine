@@ -16,6 +16,9 @@ const (
 	EventRetry      = "loom.retry"
 	EventGateAnswer = "loom.gate.answer"
 	EventRunEnd     = "loom.run.end"
+	// EventStopRequestStart records a person's stop request of a running
+	// run, in the transaction that sets the run to stopping.
+	EventStopRequestStart = "loom.stop_request.start"
 )
 
 // MaxLaunches is how often one step is launched before the kernel ends it as
@@ -38,6 +41,9 @@ const (
 var (
 	ErrRunNotFound = errors.New("not found")
 	ErrRunEnded    = errors.New("has ended")
+	// ErrRunStopping is the refusal of an abandon of a stopping run, and is
+	// wrapped by Retry and Finish when their guard finds the run stopping.
+	ErrRunStopping = errors.New("is already stopping")
 )
 
 // Run is one row of the runs table: where the run is. What happened is in the

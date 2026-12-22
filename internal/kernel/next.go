@@ -30,6 +30,7 @@ const (
 	Waiting   Status = "waiting"   // a gate waits for an answer
 	Delivered Status = "delivered" // the run reached deliver or its last step ended as done
 	Abandoned Status = "abandoned" // a step ended with no way on
+	Stopping  Status = "stopping"  // a running run with a stop request that loom serve has not ended
 )
 
 // Final reports whether a run with this status never runs again.
