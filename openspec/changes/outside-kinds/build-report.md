@@ -213,3 +213,53 @@ The docs pass made four small corrections in `README.md` and `docs/reference.md`
 | Set-up | 76.5 |
 | Whole suite and docs | 72.3 |
 | Whole suite and docs | 135.9 |
+
+## Fix round
+
+Round 1, after pass 1 of verify (full, `26fbe9c..fc36be8`), which had 17 open findings of 14 different points. Every one is closed.
+
+| Finding | What it said | Route | Outcome |
+| --- | --- | --- | --- |
+| F1, F2, F3 | Three indirect libraries were missing in the section Libraries of `design.md` | Fix | Fixed: `design.md` names them. ADR 0027 already did |
+| F4, F30 | A lone user name is refused in a git web address and an OCI source, and the spec did not say so | Owner, then Test first | Answered: keep it, and the spec says so |
+| F5 | A manifest with no media type gets the general one, and the spec did not say so | Owner, then Test first | Answered: keep it, and the spec says so |
+| F6 | A login file that cannot be read is passed over, and the spec did not say so | Owner, then Test first | Answered: keep it, and the spec says so |
+| F9, F15, F32 | ADR 0025 said that the caller checks a record | Owner, then Docs | Fixed: the storage kind checks it |
+| F10, F11 | The titles of two past commits break a commit rule | Past commit | Answered: keep both |
+| F12 | The limit of ten redirects stood in the docs and not in the spec | Owner, then Test first | Fixed: the spec has the limit and two scenarios |
+| F13, F14 | Task 9.1 named no scenario, and slice S9 had a field too many | Fix | Fixed in `tasks.md` and `design.md` |
+| F16 | `docs/test-strategy.md` did not name git for the integration tests | Docs | Fixed there, in `README.md` and in `docs/reference.md` |
+| F21 | The fetch of a commit downloaded all its files with no limit of size (CWE-770) | Owner, then Test first | Fixed: Loom asks for the commit without its files, and a download stops at 100 MiB |
+
+### Commits of the round
+
+- `8966a62` test(kernel): cover the download limit and the refused logins (`Tests-For: verify`, with the edits of the spec and the plan)
+- `4d50106` fix(kernel): limit what git downloads for a commit
+- `1d7385c` docs(kernel): describe the download limit and who checks a record
+
+### Checks of the round
+
+- Red check: four tests were red, all for F21. The other new tests are guards, and the test writer showed each one red under a break in a scratch copy.
+- Break check of the code writer: four breaks for three tests, each red.
+- Test lock against `8966a62`: no test file changed.
+- The whole suite passed after the fix, without cached results, and again after the docs commit.
+- By hand, with the built program: a commit with 120 MiB of files is refused at 100 MiB and leaves no file behind. The same commit is added when the server can leave the files out.
+
+### Questions to the owner
+
+Eight, in one round on 2026-12-22. Each got the recommended answer. `decisions.md` holds them.
+
+One detail went into the spec with no question, and the owner was told: a media type loses its parameters. The code did it before.
+
+### Answers
+
+- Answer: past | fc36be88ce8641ca8ac941f3917295e12268ac44 | keep | the title has the type docs and not the words that the repo gives for a build report | 2026-12-22T14:47Z
+- Answer: past | 830465f2db9284358d95b05584ced52928845513 | keep | the title has the type docs for a change of the usage text in Go code | 2026-12-22T14:47Z
+
+### Rules
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+Check command: `sh scripts/check.sh`, exit 0 before the fix commit, before the docs commit and after it.
+
+The leads of pass 1 stand in the debt log as D90 to D110.
