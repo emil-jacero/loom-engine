@@ -20,6 +20,7 @@ loom-engine/
 │   ├── source.go           # ParseSource: what a source of loom artifact add names
 │   ├── storage_kind.go     # StorageKind, Pointer and the limits of a record
 │   ├── git_kind.go         # GitKind: a git commit, read with the git program (ADR 0026)
+│   ├── git_memory.go       # the memory of git and the programs that it starts, on Linux
 │   ├── oci_kind.go         # OCIKind: a manifest of a registry, with oras-go (ADR 0027)
 │   ├── web.go              # WebReader: a web page for a capture
 │   ├── runner.go           # Runner
