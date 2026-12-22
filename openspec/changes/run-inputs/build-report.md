@@ -99,3 +99,19 @@ Two limits of the test: it does not try a rating, a correction or an import, whi
 - `0740836` test(cli): cover that feedback stays on what a step returned
 
 The whole suite and the check command passed. The leads of pass 2 stand in the debt log as D224 to D226.
+
+## Fix round 3
+
+Round 3, after pass 3 of verify (scoped, `3d77d24..03eada4`), which had 1 finding, in a doc. No question went to the owner.
+
+| Finding | What it said | Outcome |
+| --- | --- | --- |
+| F20 | The page of the milestone listed two of the three specs that the change touches. Round 2 had added the third | Fixed: the line names `feedback-records` too |
+
+The docs writer also changed a sentence of `docs/loom-v1/feedback.md`. The session took that back, because the page is a design proposal of 2026-11-17 and not a description of what Loom does today.
+
+The notes of pass 3 say that the change adds 42 tests. It adds 33. The session counted them again: each has its scenario and its `Fails when:` line, and no two share one.
+
+- `58a708b` docs(kernel): name the third spec that run-inputs changes
+
+The whole suite and the check command passed. The one item outside the change stands in the debt log as D227.

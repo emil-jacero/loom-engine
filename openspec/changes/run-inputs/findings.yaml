@@ -105,6 +105,64 @@ passes:
   - Read each touched doc in full and searched the other docs and main specs; docs/architecture.md:17
     (D176) and docs/design.md:133 (D223) are in the debt log already, so they were
     not recorded again.
+- number: 3
+  kind: scoped
+  base: origin/main
+  rules: openspec/verify.md
+  from: 3d77d2402081ef93fc09da93bc6924efe5004f84
+  to: 03eada48bada9291ee0ce48a3127d186ef83dcc2
+  at: '2026-12-22T19:43:57Z'
+  ran:
+  - unasked
+  - test
+  - verify_rules
+  - decisions
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - code_review
+  - smell
+  - openspec
+  - docs
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  notes:
+  - 'The commits add no behaviour to the product code: only one guard test, two spec
+    requirements and the records changed; each case of the test traces to the added
+    requirement of feedback-records, and the refusal is in cmd/loom/feedback.go from
+    before.'
+  - all suites pass on the change; no base failure
+  - Each of the three user stories still has a requirement in the delta specs; the
+    proposal has its user stories; i2c.yaml and its test patterns are unchanged; the
+    container of the Dagger engine is up. The mechanical check runs the test command.
+  - The patch of the pass (one guard test, the delta spec feedback-records, one line
+    of the proposal and the records) was held against each decision of decisions.md;
+    it follows the decision that feedback stays on what a step returned and the test
+    seam of the commands, and no entry stands under Changed in the build.
+  - check command passes
+  - no offence, no uncommitted test-file change, no ignored record
+  - 'findings.py docs exit 2: findings: the change run-inputs holds no design'
+  - 'findings.py docs exit 2: findings: the change run-inputs holds no design'
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit, repo.rules.release'
+  - Read cmd/loom/run_inputs_test.go in full, with the helpers and the feedback command
+    that the new test calls; no smell in the new test worth a lead, and no weakness
+    of the CWE Top 25.
+  - 7 of 7 tasks; the two requirements of the new delta spec feedback-records (one
+    added, one modified) match find in cmd/loom/feedback.go, and their four scenarios
+    have tests; the modified requirement keeps all three scenarios of the main spec;
+    openspec validate --strict passes; no design.md, so decisions.md was used and
+    is followed; no CRITICAL and no WARNING.
+  - Read the scoped diff, the touched docs and the main specs; feedback-records now
+    bounds feedback to what a step returned, and docs/reference.md says the same;
+    D176, D223 and D226 are in the debt log already, so they were not recorded again.
+  - all 42 added tests carry a Scenario line before their first statement
+  - all 42 added tests carry a Fails when line; no two share one
+  - 'no dependency file changed in the diff; the proposal says Libraries: none'
+  - build-report.md has no committed past record
 findings:
 - id: F1
   pass: 1
@@ -387,3 +445,34 @@ findings:
   route: null
   outcome: null
   debt: D226
+- id: F19
+  pass: 3
+  check: smell
+  kind: outside
+  cites: null
+  why: 'Possible Repeated Switches in code that the change did not touch: `feedbackOne`
+    looks up the same `cmd` three times, in the map `want` of the argument counts,
+    in the map of the record kinds and in `switch cmd` for the value, and `feedback`
+    lists the four names once more, so a new feedback command needs an edit in four
+    places where one table could hold them.'
+  where: cmd/loom/feedback.go:239
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D227
+- id: F20
+  pass: 3
+  check: docs
+  kind: finding
+  cites: Commit 0740836 added the delta spec openspec/changes/run-inputs/specs/feedback-records/spec.md,
+    so the change now modifies three specs, as its proposal.md says.
+  why: The page of the milestone says that run-inputs changes the specs artifact-revisions
+    and snapshots, but since the last fix round the change also changes feedback-records,
+    so the list of specs leaves one out.
+  where: docs/milestones/4-artifacts/README.md:32
+  introduced_by: 0740836
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
