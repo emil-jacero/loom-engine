@@ -62,9 +62,10 @@ const usage = `usage:
   loom feedback import <run> <file>    store a file of records, all or none
   loom feedback fields <run>           list the fields the workflow declares
 ` + feedbackFlagsUsage + `
-  loom artifact add <name> <file> -m "<why>" [--fact <name>=<value>]...
-                                       add a file as the next revision
-                                       of a project artifact, and print its
+  loom artifact add <name> <source> -m "<why>" [--fact <name>=<value>]...
+                                       add a file, or a pointer to a git
+                                       commit, as the next revision of a
+                                       project artifact, and print its
                                        address and number
   loom artifact facts <name>           print the address, the revision
                                        and the facts of the newest revision
@@ -148,7 +149,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	case "feedback":
 		return feedback(store, rest, out)
 	case "artifact":
-		return artifact(store, artifacts, rest, out)
+		return artifact(ctx, store, artifacts, rest, out)
 	case "help", "-h", "--help":
 		fmt.Fprint(out, usage)
 		return nil

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -20,7 +21,7 @@ import (
 )
 
 const artifactUsage = `usage:
-  loom artifact add <name> <file> -m "<why>" [--fact <name>=<value>]... [--media-type <type>]
+  loom artifact add <name> <source> -m "<why>" [--fact <name>=<value>]... [--media-type <type>]
   loom artifact facts <name|address>[@<revision>]
   loom artifact edit <name> -m "<why>"
   loom artifact show <name|address>[@<revision>]
@@ -33,12 +34,12 @@ const artifactUsage = `usage:
 // facts and list take a name or an address, loom:<name>, and show and list
 // take a project artifact or a run's own artifact, <run>/<name>. list with no name prints the project
 // artifacts. list --run <run> prints what the run took in and what it wrote.
-func artifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) error {
+func artifact(ctx context.Context, store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) error {
 	if len(args) >= 1 && args[0] == "edit" {
 		return editArtifact(store, artifacts, args[1:], out)
 	}
 	if len(args) >= 1 && args[0] == "add" {
-		return addArtifact(store, artifacts, args[1:], out)
+		return addArtifact(ctx, store, artifacts, args[1:], out)
 	}
 	if len(args) >= 1 && args[0] == "list" && slices.Contains(args[1:], "--run") {
 		return listRunArtifacts(store, args[1:], out)
@@ -51,7 +52,7 @@ func artifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, o
 	}
 	switch args[0] {
 	case "show":
-		return showRevision(store, artifacts, args[1], out)
+		return showRevision(ctx, store, artifacts, args[1], out)
 	case "facts":
 		return showFacts(store, args[1], out)
 	case "list":
@@ -114,13 +115,19 @@ func pickRevision(store *kernel.SQLite, arg string) (string, kernel.Revision, er
 
 // showRevision prints the content of one revision and nothing else: the
 // revision after the last @, or the newest one. An @ that is not followed by
-// digits only is part of the name.
-func showRevision(store *kernel.SQLite, artifacts kernel.Artifacts, arg string, out io.Writer) error {
+// digits only is part of the name. For a pointer to a git commit the content
+// is the commit object, which is read from its place at each call.
+func showRevision(ctx context.Context, store *kernel.SQLite, artifacts kernel.Artifacts, arg string, out io.Writer) error {
 	name, rev, err := pickRevision(store, arg)
 	if err != nil {
 		return err
 	}
-	content, err := os.ReadFile(artifacts.Path(rev.Digest))
+	var content []byte
+	if rev.StorageKind == kernel.StorageGit {
+		content, err = kernel.GitKind{}.Read(ctx, rev.Place, rev.Digest)
+	} else {
+		content, err = os.ReadFile(artifacts.Path(rev.Digest))
+	}
 	if err != nil {
 		return fmt.Errorf("artifact %s@%d: %w", name, rev.Number, err)
 	}
@@ -457,14 +464,15 @@ func (f factFlags) Set(text string) error {
 	return nil
 }
 
-// addArtifact runs loom artifact add <name> <file> -m <why>. It adds the
-// bytes of the file as the next revision of the project artifact, made by a
-// person, with the facts of --fact and the media type of --media-type, or
-// of the ending of the file name. It prints the address and the number of
-// the revision. When the content, the media type and the facts equal those
-// of the newest revision, it adds nothing and says so. Every refusal comes
-// before the first write.
-func addArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) error {
+// addArtifact runs loom artifact add <name> <source> -m <why>. It adds the
+// next revision of the project artifact, made by a person, with the facts of
+// --fact. For a git source the revision is a pointer (addPointer). For a
+// local file it holds the bytes of the file, with the media type of
+// --media-type, or of the ending of the file name. It prints the address and
+// the number of the revision. When the content, the media type and the facts
+// of a file equal those of the newest revision, it adds nothing and says so.
+// Every refusal comes before the first write.
+func addArtifact(ctx context.Context, store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("artifact add", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	why := fs.String("m", "", "")
@@ -478,7 +486,7 @@ func addArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string
 	if len(pos) != 2 {
 		return fmt.Errorf("artifact add: wrong number of arguments\n%s", artifactUsage)
 	}
-	name, path := pos[0], pos[1]
+	name, text := pos[0], pos[1]
 	if strings.TrimSpace(*why) == "" {
 		return fmt.Errorf("artifact add %s: give the why of the add with -m \"<why>\"", name)
 	}
@@ -488,6 +496,14 @@ func addArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string
 	if err := kernel.CheckFacts(facts); err != nil {
 		return fmt.Errorf("artifact add %s: %w", name, err)
 	}
+	src, err := kernel.ParseSource(text)
+	if err != nil {
+		return fmt.Errorf("artifact add %s: %w", name, err)
+	}
+	if src.Type == kernel.SourceGit {
+		return addPointer(ctx, store, src, kernel.Revision{Artifact: name, Why: *why, Facts: facts}, out)
+	}
+	path := src.Text
 	info, err := os.Stat(path)
 	if err != nil {
 		return fmt.Errorf("artifact add %s: %w", name, err)
@@ -525,5 +541,24 @@ func addArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string
 		return fmt.Errorf("artifact add %s: %w", name, err)
 	}
 	fmt.Fprintf(out, "%s@%d\n", kernel.Address(rev.Artifact), rev.Number)
+	return nil
+}
+
+// addPointer adds a git commit as the next revision of the artifact of v: a
+// pointer with the place, the id of the commit that the name stands for now
+// and the source as typed. No content is stored. It prints the address, the
+// number, the storage kind and the content id.
+func addPointer(ctx context.Context, store *kernel.SQLite, src kernel.Source, v kernel.Revision, out io.Writer) error {
+	p, err := kernel.GitKind{}.Resolve(ctx, src)
+	if err != nil {
+		return fmt.Errorf("artifact add %s: %w", v.Artifact, err)
+	}
+	v.Digest, v.MediaType = p.ContentID, p.MediaType
+	v.StorageKind, v.Place, v.Source = kernel.StorageGit, p.Place, src.Text
+	rev, err := store.AddPersonRevision(v)
+	if err != nil {
+		return fmt.Errorf("artifact add %s: %w", v.Artifact, err)
+	}
+	fmt.Fprintf(out, "%s@%d %s %s\n", kernel.Address(rev.Artifact), rev.Number, rev.StorageKind, rev.Digest)
 	return nil
 }
