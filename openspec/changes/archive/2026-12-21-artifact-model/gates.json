@@ -1,0 +1,27 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "assumption",
+      "contract"
+    ],
+    "reason": "The change adds commands and options of loom artifact, an optional field of the envelope, a table of the store and the form of the address, which are public contracts. The plan also holds choices of the agent that no answer of the owner settled, listed in decisions.md.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-21T17:18:02Z"
+  },
+  "result": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "fix-round",
+      "open-finding"
+    ],
+    "reason": "Verify needed one fix round for six findings of pass 1, and fifteen leads stay in the report of pass 2, each with a debt entry. The build report names no disputed test, no bug and no stop, and the one replaced decision is of Program design.",
+    "result": "approve",
+    "comments": [],
+    "commit": "f0013ae2dfb64e4449142573bc65a03ef7c2f2d1",
+    "datetime": "2026-12-21T22:39:29Z"
+  }
+}

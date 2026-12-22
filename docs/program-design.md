@@ -97,6 +97,8 @@ type Runner interface {
 
 ## Store
 
+`revisions` holds one row for each revision of an artifact. `facts(artifact, number, name, value)` holds the open facts of a revision, one row for each fact, keyed by the artifact, the number and the name. The columns of a revision stay as they are.
+
 `runs` holds the fields of `Run`, one row per run. `journal(seq INTEGER PRIMARY KEY, run_id, time, event, step, attrs, body)` holds one row per record. `bodies(digest TEXT PRIMARY KEY, size, data)` holds the raw request and reply body of each model call once, gzip compressed, keyed by the SHA-256 digest of its raw bytes (ADR 0022).
 
 Events: `loom.run.start`, `loom.step.start` (the bundle), `loom.step.end` (outcome, output, conversations, tool calls, artifact digests), `loom.retry` (why a launch failed), `loom.gate.answer` and `loom.run.end`. The model proxy writes two more for each model call (ADR 0021): `loom.model_call.start` (the call id, the model, whether the reply streams, and the request by digest and size) and `loom.model_call.end` (the model, the status, the HTTP status, the request id, the stop reason, the duration, the usage, a refused tool or an error, the reply by digest and size, and the thinking, text and tool calls of the reply).
@@ -117,12 +119,14 @@ Every step gets the same bundle. The kernel fills it from the store without know
 ```json
 {"outcome": "done",
  "output": {"angles": [{"question": "…", "why": "…"}]},
- "artifacts": [{"name": "report.md", "media_type": "text/markdown", "content": "…"}],
+ "artifacts": [{"name": "report.md", "media_type": "text/markdown", "content": "…", "why": "…", "facts": {"topic": "sky"}}],
  "conversations": [{"model": "claude-opus-5-5", "system": "…", "tools": [], "messages": [],
                     "usage": {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}}],
  "tool_calls": {"search": 0, "fetch": 0},
  "error": ""}
 ```
+
+An artifact may hold `facts`, an optional object of text values.
 
 ## Python: signatures
 

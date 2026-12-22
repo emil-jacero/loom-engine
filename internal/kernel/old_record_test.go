@@ -55,7 +55,7 @@ func byPersonIn(t *testing.T, store *SQLite, artifact, content string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.AddPersonRevision(artifact, digest, "application/json", "a person wrote it"); err != nil {
+	if _, err := store.AddPersonRevision(artifact, digest, "application/json", "a person wrote it", nil); err != nil {
 		t.Fatal(err)
 	}
 	return digest
