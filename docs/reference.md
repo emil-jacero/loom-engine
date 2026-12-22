@@ -1,6 +1,6 @@
 # Reference
 
-Status: reference, 2026-12-22. This page holds the detail that the repo `README.md` leaves out: the commands, the files and the fields of what is built today. Its sections were in `README.md` until that day.
+Status: reference, 2026-12-22. This page holds the detail that the repo `README.md` leaves out: the commands, the files and the fields of what is built today. Its sections were in `README.md` until 2026-12-21.
 
 The exact behaviour of each feature, with its scenarios, is in `openspec/specs/`. Where this page and a spec differ, the spec holds.
 
@@ -178,7 +178,7 @@ A local file whose path starts like one of these sources is added as `./<path>`.
 - A web page has at most 100 MiB. A commit object or a manifest has at most 4 MiB.
 - Git uses only the transports `https`, `http`, `ssh` and `file`.
 - A registry on `localhost`, `127.0.0.1` or `::1` is read with plain `http`. Every other registry is read with `https` only, and so is each address on another computer that it sends Loom to.
-- A web page and a git repository are read over plain `http` when the source says `http://` or `git+http://`, from any computer. Nothing then proves who sent the content.
+- A web page and a git repository are read over plain `http` when the source says `http://` or `git+http://`, from any computer. So is a web page when a redirect leads to an `http` address, also from an `https://` source. Nothing then proves who sent the content.
 
 ## Memory
 
@@ -192,7 +192,7 @@ A workflow declares its memory in the `memory` block of its manifest. Each memor
 
 - `--memory <memory>=<name>` binds the newest revision that counts. A revision counts when a person made it, or when the run that wrote it is delivered. `--memory <memory>=<name>@<revision>` binds that revision, whoever made it.
 - The run keeps that revision to its end. Every step receives its content in the field `memory` of the bundle, also when a newer revision is added meanwhile.
-- Loom refuses a memory that the workflow does not declare, a memory named twice, a run's own artifact, and a name or a revision that does not exist. A memory with `write` also takes a name with no revision yet.
+- Loom refuses a memory that the workflow does not declare, a memory named twice, a run's own artifact, and a name or a revision that does not exist. It also refuses a revision that is a pointer or is not text ("Artifacts and revisions"). A memory with `write` also takes a name with no revision yet.
 - A step writes the next revision of the bound project artifact when an artifact in its envelope names the memory in its field `memory`. The end record of the step names the memory in the field `memory` of that artifact.
 - The run start record lists the bound memory under the key `memory`, with the `artifact`, the `revision` and the `digest` of each.
 - The old names are refused, each with an error that names the new word: the manifest key `slots`, the flag `--slot` and the envelope field `slot`.

@@ -16,7 +16,7 @@ Loom is early and experimental. Today it runs on one machine, for one person. Ve
 - Dagger v1.0.0-beta.28, both the CLI and the engine. Loom is pinned to this version.
 - Docker, which runs the Dagger engine.
 - Python 3, for the unit tests only.
-- git, only to add or show a git commit as an artifact.
+- git, to add or show a git commit as an artifact, and for the integration tests. No other command needs it.
 
 ## Try it
 
