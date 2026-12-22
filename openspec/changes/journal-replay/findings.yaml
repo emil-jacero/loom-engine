@@ -55,6 +55,60 @@ passes:
   - 'The page writes all store text with textContent and never as markup; the guard,
     the body route (text/plain, nosniff) and the workflow name check hold. Two findings:
     a workflow path through POST /api/runs, and an unbounded streamed reply buffer.'
+- number: 2
+  kind: full
+  base: fc762c8
+  rules: openspec/verify.md
+  from: fc762c8800b56eb560bb506905c469b7e41dcc86
+  to: 08e5ad17382b3cc33db1054334c3b2a9e82dfbbe
+  at: '2026-12-21T23:55:58Z'
+  ran:
+  - verify_rules
+  - decisions
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - docs
+  - openspec
+  - unasked
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - smell
+  - code_review
+  notes:
+  - 'User-story check: all 7 stories covered by requirements; rule 1: i2c.yaml test_files
+    unchanged and tight; rule 2: proposal has User stories; rule 3: test command run
+    by the mechanical sub-agent'
+  - decisions.md and context-print match; code held to every owner answer and agent
+    choice, with POST /api/runs held to the build entry startWith with the list lookup;
+    one departure found
+  - Every item of the Docs section is in its doc (reference.md, README.md, program-design.md,
+    architecture.md, design.md, AGENTS.md, principles.md, GLOSSARY.md); no doc outside
+    research, milestones and ADRs still says Loom has no UI, and the viewer, proxy
+    and model call sentences match the code.
+  - 24/24 tasks; 43 scenarios of 3 delta specs mapped to code and tests (page scenarios
+    by verify-checklist.md); design adherence followed; validate --strict passes;
+    no CRITICAL or WARNING
+  - Read the whole diff fc762c8..08e5ad1 against proposal, design (interface sheet,
+    slices), tasks, specs, decisions, verify-checklist, build-report and the mock
+    READMEs that the slices cite as evidence; page features follow the mocks; one
+    unasked set of refusals in POST /api/runs
+  - '162 added tests read (Go only); each has a Scenario: line, 8 table tests hold
+    it inside t.Run: the 7 of F3 (debt D33) and 1 new (F33); F4 (Scenario: Done when:,
+    debt D34) still stands'
+  - '162 added tests: each has a Fails when: line, no two share one'
+  - the diff changes no go.mod, go.sum, requirement file or package.json; design.md
+    Libraries says none
+  - 3 committed past records in build-report.md, each recorded as answered
+  - 'No CWE Top 25 weakness in the full diff: the page sets every store text as textContent,
+    bodies go out as text/plain with nosniff, workflow names refuse paths, the guard
+    and the JSON content type block cross-site starts; the pass 1 smell leads F9,
+    F13 to F20 and F24 to F28 still hold and are not recorded again.'
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
 findings:
 - id: F1
   pass: 1
@@ -505,4 +559,356 @@ findings:
   type: null
   route: test-first
   outcome: fixed
+  debt: null
+- id: F30
+  pass: 2
+  check: decisions
+  kind: finding
+  cites: 'Architecture design, agent: Where is the workflow drawing laid out? Go lays
+    out the shapes and lines; the page draws them as SVG'
+  why: The page places the memory marks of the workflow drawing and their lines to
+    the start mark itself, computing x and y from text widths and widening the drawing
+    past the Go layout's width, so a shape is laid out in JavaScript with no golden
+    test, while the Drawing type says the page places no shape of its own.
+  where: internal/view/page/app.js:1212
+  introduced_by: 7e82b41
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F31
+  pass: 2
+  check: openspec
+  kind: lead
+  cites: null
+  why: 'SUGGESTION of OpenSpec''s comparison: callEnd reads neither the refused_tool
+    nor the error attr of a loom.model_call.end entry into the view Call, so the viewer
+    shows a refused, error or cut call by its status alone and never names the refused
+    tool or why the call failed, though the kernel records both (no spec scenario
+    asks the viewer to show them)'
+  where: internal/view/fold.go:408
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D50
+- id: F32
+  pass: 2
+  check: unasked
+  kind: finding
+  cites: 'searched proposal.md, design.md (Interface sheet: POST /api/runs takes ''a
+    JSON object'', 201 or 400 for a refused start or a path; S9 Done when), specs/run-viewer/spec.md
+    (The viewer queues a new run), tasks.md 9.1 and 9.2, decisions.md (How does POST
+    /api/runs start a run?), verify-checklist.md item 16 and the build-report fix
+    round: none asks for a media type rule, a body cap, a one-value rule or 501; only
+    the S9 code writer''s assumption names them'
+  why: POST /api/runs refuses with 400 a start whose Content-Type is not application/json,
+    whose body is larger than 1 MiB or holds more than one JSON value, and answers
+    501 when the server has no Start; no requirement, scenario, task, Done when line,
+    interface sheet line or owner answer asks for these refusals, and no test covers
+    the Content-Type, size or second-value rule.
+  where: internal/view/server.go:182
+  introduced_by: 7b00a53
+  type: null
+  route: owner
+  outcome: answered
+  debt: null
+- id: F33
+  pass: 2
+  check: scenario_line
+  kind: lead
+  cites: null
+  why: 'The table test TestALaunchThatEndsWithACallInFlightReturnsOnlyAfterItsEndEntry,
+    added by the fix round, carries its Scenario: and Fails when: lines inside the
+    t.Run body after the for statement, not before the first statement of the test
+    function, the same form as the seven tests of pass 1 lead F3 (debt D33).'
+  where: internal/kernel/calls_write_test.go:340
+  introduced_by: 485cc57
+  type: test
+  route: null
+  outcome: null
+  debt: D51
+- id: F34
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 8cff4b40b6f1eccb43580001f812470c31034878, F10: a docs commit with no
+    scope (owner kept it).'
+  where: null
+  introduced_by: 8cff4b40b6f1eccb43580001f812470c31034878
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F35
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit feffacc4a0fc02f25df8cddccd46a579f54a96d5, F11: a docs commit with no
+    scope (owner kept it).'
+  where: null
+  introduced_by: feffacc4a0fc02f25df8cddccd46a579f54a96d5
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F36
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 74ece3642c26a905c6d53e03c120047b6c37d783, F12: the build report commit
+    is titled record the build, not record the build report (owner kept it).'
+  where: null
+  introduced_by: 74ece3642c26a905c6d53e03c120047b6c37d783
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F37
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Global Data and Mutable Data: "var maxModelBody int64 = 256 << 20
+    ... A variable, so that a test can lower it" is a package variable that ServeHTTP,
+    stream, readLine, firstBytes and streamReply.take all read, so a test that lowers
+    it changes every proxy in the package and cannot run in parallel with the others.'
+  where: internal/kernel/proxy.go:62
+  introduced_by: 485cc57
+  type: code
+  route: null
+  outcome: null
+  debt: D52
+- id: F38
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Data Clumps: Run, Step, Call and Model travel together in ModelCallStart
+    and again in ModelCallEnd, and recordEnd copies them across field by field ("end.Run,
+    end.Step, end.Call, end.Model = l.run, l.step, call.Call, call.Model"), where
+    one call identity value would carry them.'
+  where: internal/kernel/calls.go:57
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D53
+- id: F39
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Primitive Obsession: the status of a call is a bare string (CallOK
+    = "ok" and the others in calls.go), and the fold adds its own literals "open",
+    "cut" and "failed" (status := "cut"; l.Status, l.Reason, l.Ended = "failed", ...)
+    that app.js compares again as strings, so no type names the full set of call and
+    launch states.'
+  where: internal/view/fold.go:150
+  introduced_by: f26efbb
+  type: code
+  route: null
+  outcome: null
+  debt: D54
+- id: F40
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: listedWorkflowDir repeats view.Server.workflowFolder
+    (IsWorkflowName, filepath.Join with the root, os.Stat of workflow.json) and reads
+    env("LOOM_WORKFLOWS", "workflows") a second time, apart from the Workflows that
+    serveView gives the Server, so the list the page shows and the folder a start
+    resolves rest on two copies of one rule.'
+  where: cmd/loom/view.go:113
+  introduced_by: 347186d
+  type: code
+  route: null
+  outcome: null
+  debt: D55
+- id: F41
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Middle Man and Primitive Obsession: viewStart turns the typed StartRequest
+    back into command-line text ("--memory="+m, "--prompt="+req.Prompt, "--") for
+    startWith to parse again, and reads the run id back from the printed output (strings.TrimSpace(out.String())),
+    where a typed start function under both loom start and the viewer would skip the
+    round trip.'
+  where: cmd/loom/view.go:91
+  introduced_by: 7b00a53
+  type: code
+  route: null
+  outcome: null
+  debt: D56
+- id: F42
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Insider Trading: Launch decodes the bundle bytes ("var ids struct
+    { Run string; Step string } ... json.Unmarshal(bundle, &ids)") to learn the run
+    and the step of its own call, so it depends on the JSON shape that another part
+    of the kernel writes into the bundle instead of taking the ids as arguments.'
+  where: internal/kernel/dagger.go:117
+  introduced_by: 51b6172
+  type: code
+  route: null
+  outcome: null
+  debt: D57
+- id: F43
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Insider Trading: ModelProxy writes the fields of ProxyLaunch under
+    its own lock ("p.mu.Lock() ... if l.unrecorded == nil { l.unrecorded = ...}"),
+    and ProxyLaunch.refuse and Unrecorded take l.proxy.mu, so the state of a launch
+    is guarded by the mutex of another type.'
+  where: internal/kernel/proxy.go:292
+  introduced_by: 0ebb5e9
+  type: code
+  route: null
+  outcome: null
+  debt: D58
+- id: F44
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Magic Number: "quiet := time.Now().Add(3 * 250 * time.Millisecond)"
+    with the comment "Three reads of the journal pass" copies the unexported tail
+    of stream.go (250 ms) by hand, so a change of tail leaves the test waiting for
+    fewer or more reads than it says.'
+  where: internal/view/server_live_test.go:597
+  introduced_by: 042ac58
+  type: test
+  route: null
+  outcome: null
+  debt: D59
+- id: F45
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: one stand-in reply JSON with the same thinking
+    "The sky scatters blue light most." and text "Rayleigh scattering." is copied
+    as thinkingReply in internal/kernel/calls_test.go, stubReply in cmd/loom/view_test.go:120
+    and modelReply in internal/view/server_test.go:32, and the store helpers callStore
+    and emptyStore repeat each other across packages.'
+  where: internal/kernel/calls_test.go:30
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D60
+- id: F46
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Mystery Guest: the golden tests of the drawing load the repo own
+    workflow folders ("const repoWorkflows = \"../../workflows\""), so an edit of
+    a manifest under workflows/ fails a test of internal/view that names no such file.'
+  where: internal/view/layout_test.go:23
+  introduced_by: 30e019e
+  type: test
+  route: null
+  outcome: null
+  debt: D61
+- id: F47
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Resource Optimism: freeAddr listens on port 0, closes the listener
+    ("addr := ln.Addr().String(); ln.Close()") and returns the port, so another process
+    can take that port before loom view listens on it, and TestViewOnAnotherAddressPrintsANewTokenEachTime
+    takes two such ports in a row.'
+  where: cmd/loom/view_guard_test.go:19
+  introduced_by: e1a2969
+  type: test
+  route: null
+  outcome: null
+  debt: D62
+- id: F48
+  pass: 2
+  check: code_review
+  kind: finding
+  cites: 'docs/principles.md rule 5: ''Each model call is recorded whole ... Nothing
+    is redacted or shortened. Violation: a model call that cannot be rebuilt from
+    the journal alone.'''
+  why: 'stream keeps only the first maxModelBody bytes of a streamed reply in arrived
+    (firstBytes{left: maxModelBody}) while it passes every event within the cap on
+    to the engine whole, so a stream longer than the cap reaches the step whole but
+    is stored shortened, with a size that names only the kept bytes and no mark that
+    the rest is missing.'
+  where: internal/kernel/proxy.go:400
+  introduced_by: 347186d
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F49
+  pass: 2
+  check: code_review
+  kind: finding
+  cites: 'docs/principles.md rule 5: ''Nothing is redacted or shortened''; ADR 0006
+    Decided 4: ''a record holds complete messages'''
+  why: streamReply.take drops every content block, delta and usage key past maxModelBody
+    bytes from the end entry of a streamed call (used at lines 545, 559 and 577) while
+    those events still pass on to the engine, so the thinking, text and tool calls
+    of the end entry are shortened with no mark that they are.
+  where: internal/kernel/proxy.go:488
+  introduced_by: 347186d
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F50
+  pass: 2
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit 8cff4b4 ''docs: describe loom view and the recorded model calls''
+    has no scope (docs/commits.md, Scopes); the owner kept it (build-report.md Answers,
+    F10).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F51
+  pass: 2
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit feffacc ''docs: describe the viewer API, the call entries and
+    the view package'' has no scope (docs/commits.md, Scopes); the owner kept it (build-report.md
+    Answers, F11).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F52
+  pass: 2
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit 74ece36 ''chore(openspec): record the build of journal-replay''
+    holds only build-report.md, so i2c.yaml repo.rules.release.typing asks for ''record
+    the build report of journal-replay''; the owner kept it (build-report.md Answers,
+    F12).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
   debt: null

@@ -199,6 +199,34 @@ Leads (in the debt log, D33 to D49): F3, F4, F6 (fixed as F29), F9, F13 to F20, 
 Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
 Check command: sh scripts/check.sh, passed at 347186d, af14026 and d6c5ada
 
+Verify run 1, round 2, after pass 2 (full, fc762c8..08e5ad1).
+
+| Finding | Check | Route | Outcome |
+| --- | --- | --- | --- |
+| F30 | decisions | test-first | fixed: Layout places a mark for each declared memory and its line to the start mark, inside the size of the drawing; the page only draws them (c0cedca, 2e5c743) |
+| F32 | unasked | owner | answered: the owner chose "Keep them and write them in"; the run-viewer spec gained the scenario "A start that is no single JSON object is refused", the interface sheet names the 1 MiB cap and the 501, and seven guard tests cover them (8990d02) |
+| F48 | code_review | test-first | fixed: a stream past maxModelBody reaches the step only up to the cap and breaks off with status error; the stored body and the end entry hold exactly what the step got (c0cedca, 2e5c743, 177c27b) |
+| F49 | code_review | test-first | fixed: the end entry of such a stream holds no content past the cap; the parsed reply is capped on input, not trimmed after (c0cedca, 2e5c743) |
+
+Commits of the round:
+- c0cedca test(view): cover the findings of verify pass 2 of journal-replay (Tests-For: verify; it also carries the interface sheet lines on the memory marks and the size cap)
+- 8990d02 test(view): cover the refusals of a start that is no single JSON object (Tests-For: verify; guard tests, each broken once; it also carries the F32 scenario and its sheet line)
+- 2e5c743 fix(view): close the findings of verify pass 2 of journal-replay
+- 177c27b docs(view): describe the size cap of a model reply as a break
+
+Questions put to the owner: one, F32 (Keep them and write them in).
+
+Bugs fixed beyond the findings: a JSON reply past the cap was passed on shortened and recorded as ok; it now breaks off with status error, as a stream does (2e5c743).
+
+Assumptions of the writers:
+- Test writers: the memory marks are a top-level memory list of {name, write, x, y, w, h, points}; the error text of the cap gives the cap in bytes; 1 MiB is 1<<20 bytes and a body of exactly that size is queued; the 501 test serves "A refused start creates no run".
+- Code writer: the bytes up to the cap that reach the engine may end inside an event, which the SDK never acts on; the JSON path falls under the same rule; Layout sizes the start label by the folder name of the workflow.
+
+Leads (in the debt log, D50 to D62): F31, F33, F37 to F47.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+Check command: sh scripts/check.sh, passed at 2e5c743 and 177c27b
+
 ### Answers
 
 - Answer: past | 8cff4b40b6f1eccb43580001f812470c31034878 | keep | F10 docs commit with no scope | 2026-12-21T23:27:43Z
