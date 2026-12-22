@@ -242,6 +242,21 @@ Leads (in the debt log, D63 to D69): F53 to F59.
 Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
 Check command: sh scripts/check.sh
 
+Merge round at Ship, after the result gate (outside the count of three): origin/main moved to 0a96921 (PR 32, artifact-model).
+
+| Finding | Check | Route | Outcome |
+| --- | --- | --- | --- |
+| F71 | merge | merge | fixed: README.md and docs/program-design.md resolved to keep both changes; the merged tree first failed to build, because both branches add a test helper keysOf to package kernel, so the helper of this change was renamed namesOf in a tests commit before the merge (a04b301, 9acea74) |
+
+Commits of the round:
+- a04b301 test(kernel): rename the name helper of the snapshot tests (Tests-For: verify; a rename only, no assertion changed)
+- 9acea74 chore(merge): merge origin/main into main for journal-replay
+
+Assumptions of the merge writer: in a bullet that only one side changed, that side's wording wins; the loom view bullet stays after the journal bullet; the store section keeps the revisions and facts paragraph first, then runs, journal and bodies.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+Check command: sh scripts/check.sh, passed before 9acea74; the whole suite passed on the merged tree
+
 ### Answers
 
 - Answer: past | 8cff4b40b6f1eccb43580001f812470c31034878 | keep | F10 docs commit with no scope | 2026-12-21T23:27:43Z

@@ -1299,3 +1299,16 @@ findings:
   route: null
   outcome: null
   debt: null
+- id: F71
+  pass: 4
+  check: merge
+  kind: finding
+  cites: origin/main at 0a96921
+  why: 'main does not merge with origin/main: README.md and docs/program-design.md
+    conflict with the artifact-model work of PR 32'
+  where: null
+  introduced_by: null
+  type: null
+  route: merge
+  outcome: fixed
+  debt: null
