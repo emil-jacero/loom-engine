@@ -287,14 +287,9 @@ type loginFile struct {
 	CredHelpers map[string]string          `json:"credHelpers"`
 }
 
-// fromFile returns the login of one file for the source, as podman chooses it
-// (man containers-auth.json): the login of the repository, then that of each
-// path above it, and that of the whole registry last. A credential helper that
-// the file names for the registry stands in place of the logins for a path.
-// For a key that the file does not hold, the library takes any login of the
-// same host, such as one for another path, so it is asked only for a key that
-// the file holds, or that a helper answers for. A helper is never asked for a
-// path.
+// fromFile returns the login of one file for the source, as choose picks it.
+// An empty one says that the file holds none, or that the entry which decides
+// is empty.
 func (l *ociLogins) fromFile(ctx context.Context, path string) (auth.Credential, error) {
 	// The store reads the helpers too, and entries reads the file only.
 	store, err := credentials.NewStore(path, credentials.StoreOptions{})
@@ -318,47 +313,87 @@ func (l *ociLogins) fromFile(ctx context.Context, path string) (auth.Credential,
 			return auth.EmptyCredential, err
 		}
 	}
-	name, repository, _ := strings.Cut(l.place, "/")
-	// whole are the keys for the whole registry.
-	whole, hub := []string{l.host}, false
-	switch l.host {
-	case "docker.io", "index.docker.io", "registry-1.docker.io":
-		// The names of Docker Hub in the files of docker and of podman.
-		name, whole, hub = "docker.io", []string{"https://index.docker.io/v1/", "docker.io"}, true
-	}
-	helper := slices.ContainsFunc(whole, func(key string) bool { return file.CredHelpers[key] != "" })
-	type question struct {
-		store credentials.Store
-		key   string
-	}
-	var questions []question
-	if !helper {
-		for key := name + "/" + repository; key != name; key = key[:strings.LastIndex(key, "/")] {
-			if _, held := file.Auths[key]; held {
-				questions = append(questions, question{entries, key})
-			}
-		}
-	}
-	for _, key := range whole {
-		if _, held := file.Auths[key]; held || file.CredsStore != "" || file.CredHelpers[key] != "" {
-			questions = append(questions, question{store, key})
-		}
-	}
-	// Old files of docker name a whole registry with a scheme.
-	if !helper && file.CredsStore == "" && !hub {
-		for _, key := range slices.Sorted(maps.Keys(file.Auths)) {
-			if oldKey(key, l.host) {
-				questions = append(questions, question{entries, key})
-			}
-		}
-	}
-	for _, q := range questions {
+	for _, q := range l.choose(file, store, entries) {
 		login, err := q.store.Get(ctx, q.key)
 		if err != nil || login != auth.EmptyCredential {
 			return login, err
 		}
 	}
 	return auth.EmptyCredential, nil
+}
+
+// oldDockerHub is the key under which docker keeps the login of Docker Hub.
+const oldDockerHub = "https://index.docker.io/v1/"
+
+// loginQuestion is a key of a login file and the store that is asked for it.
+type loginQuestion struct {
+	store credentials.Store
+	key   string
+}
+
+// choose says what to ask of one login file for the source, in order, as
+// podman chooses it (man containers-auth.json). A credential helper that the
+// file names for the registry is asked alone. Else the entry that fits best
+// decides, also when it is empty: that of the repository, then that of each
+// path above it, and that of the whole registry. The older names of the
+// registry count only when the file holds none of these, and one of them
+// decides too: the first that the file holds, also when it is empty. A helper
+// is never asked for a path.
+//
+// For a key that the file does not hold, the library takes any login of the
+// same host, such as one for another path. So entries is asked only for a key
+// that the file holds.
+//
+// Where docker differs from podman, Loom does as docker does: a helper for
+// every registry is asked for the whole registry, also beside an empty entry
+// for it, for Docker Hub under docker.io and then under its old key. A helper
+// for that old key is asked alone, before the entries under older names.
+func (l *ociLogins) choose(file loginFile, store, entries credentials.Store) []loginQuestion {
+	name, repository, _ := strings.Cut(l.place, "/")
+	hub := false
+	switch l.host {
+	case "docker.io", "index.docker.io", "registry-1.docker.io":
+		// The files of docker and of podman name Docker Hub so.
+		name, hub = "docker.io", true
+	}
+	if file.CredHelpers[name] != "" {
+		return []loginQuestion{{store, name}}
+	}
+	for key := name + "/" + repository; key != name; key = key[:strings.LastIndex(key, "/")] {
+		if _, held := file.Auths[key]; held {
+			return []loginQuestion{{entries, key}}
+		}
+	}
+	if file.CredsStore != "" {
+		if hub {
+			return []loginQuestion{{store, name}, {store, oldDockerHub}}
+		}
+		return []loginQuestion{{store, name}}
+	}
+	if _, held := file.Auths[name]; held {
+		return []loginQuestion{{entries, name}}
+	}
+	// Old files of docker name a whole registry with a scheme.
+	var older []string
+	hosts := []string{l.host}
+	if hub {
+		if file.CredHelpers[oldDockerHub] != "" {
+			return []loginQuestion{{store, oldDockerHub}}
+		}
+		older = []string{oldDockerHub, "index.docker.io", "registry-1.docker.io"}
+		hosts = []string{"index.docker.io", "registry-1.docker.io"}
+	}
+	for _, key := range slices.Sorted(maps.Keys(file.Auths)) {
+		if slices.ContainsFunc(hosts, func(host string) bool { return oldKey(key, host) }) {
+			older = append(older, key)
+		}
+	}
+	for _, key := range older {
+		if _, held := file.Auths[key]; held {
+			return []loginQuestion{{entries, key}}
+		}
+	}
+	return nil
 }
 
 // oldKey says whether a key of a login file is an address of the whole
