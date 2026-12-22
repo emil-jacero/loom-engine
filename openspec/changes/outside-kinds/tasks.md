@@ -8,7 +8,7 @@
 
 ## 2. A store from before keeps every revision
 
-- [ ] 2.1 Write the tests: a store test in `internal/kernel` and a command test in `cmd/loom` on a store that a dump of the schema and rows of before this change fills, covering the scenarios of S2. Check that `sh scripts/test.sh` passes.
+- [x] 2.1 Write the tests: a store test in `internal/kernel` and a command test in `cmd/loom` on a store that a dump of the schema and rows of before this change fills, covering the scenarios of S2. Check that `sh scripts/test.sh` passes.
 
 ## 3. The names, the limits and the refusals of git
 
