@@ -52,6 +52,14 @@ _Avoid_: cancel, kill, delete
 The record that asks loom serve to cut the launch of a running run and end the run as abandoned.
 _Avoid_: force stop, kill signal
 
+**Gate kind**:
+What a gate decides and what its answer carries: choice, review or form. The workflow declares it.
+_Avoid_: Gate type, gate mode
+
+**Method**:
+A way through which a person answers a gate: the command line, the viewer or a page of a module. The journal names it with each answer.
+_Avoid_: Surface, channel, UI
+
 **Model call**:
 One request from a step to the model and its reply, kept in the journal as two entries: one before the request goes out, and one when the reply has ended or the call has failed. The second entry holds the model's thinking apart from its answer.
 _Avoid_: LLM call, completion, turn, span

@@ -1,0 +1,133 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: The viewer shows a run from its journal
+
+For one run, the viewer SHALL show the run's steps in the order of the journal, each with its launches, and each launch with its model calls. Each call SHALL show its thinking, its text, its tool calls, its usage, its duration and its status. The viewer SHALL show a retry, a launch that failed with no valid envelope, a gate that waits with its gate kind, the answer of a gate with its method, and the end of the run.
+
+#### Scenario: A delivered run is shown whole
+- **WHEN** a person opens a delivered run of three steps, one of them retried
+- **THEN** the viewer shows the three steps in order, the retried step with two launches, every model call of each launch, and the end of the run
+
+#### Scenario: A gate that waits is shown as waiting
+- **WHEN** a run has started a gate step that has no answer
+- **THEN** the viewer shows that gate as waiting, with its gate kind and its answers
+
+## ADDED Requirements
+
+### Requirement: The viewer answers a gate only for the person who started it
+
+The viewer SHALL answer a gate, and start the review page of a gate, only on a request to `POST /api/runs/{id}/answer` or `POST /api/runs/{id}/page` that passes the same Host, Origin and token checks as every other request. A request that fails them SHALL change nothing in the store and start no page.
+
+#### Scenario: A request from another site answers nothing
+- **WHEN** a request to answer a waiting gate names the Origin `http://evil.example`
+- **THEN** the viewer answers 403, and the run still waits with the same journal
+
+#### Scenario: Another address needs the token to answer
+- **WHEN** `loom view` runs with `--addr 100.64.0.1:7420`, and a request to answer a waiting gate carries neither the token nor its cookie
+- **THEN** the viewer answers 401, and the run still waits with the same journal
+
+#### Scenario: A request from another site starts no page
+- **WHEN** a request to start the page of a waiting review gate names the Origin `http://evil.example`
+- **THEN** the viewer answers 403, and starts no page
+
+### Requirement: The answer route answers with the run's new status
+
+The body of an answer SHALL be one JSON object of the type `application/json`, at most 1 MiB, with an `answer`, an optional `comment` and, at a form, optional `fields`. The viewer SHALL answer the gate through the kernel with the method `viewer`, and answer 200 with the run's new status and state; 404 for an unknown run; 409 for a run that does not wait at a gate; 400 for an answer or fields that the kernel refuses, and any other body; and 501 when it has no way to answer.
+
+#### Scenario: A waiting gate is answered from the viewer
+- **WHEN** a person's page sends the answer `approve` with the comment `looks right` to a run that waits at the gate `plan`
+- **THEN** the viewer answers 200 with the run's new status and state, and `loom feedback list <run>` shows the answer `approve` with the comment `looks right`
+
+#### Scenario: An answer of an unknown run is not found
+- **WHEN** a person's page sends an answer to a run id that the store does not hold
+- **THEN** the viewer answers 404, and the store is the same as before
+
+#### Scenario: An answer to a run that does not wait is refused
+- **WHEN** a person's page sends an answer to a delivered run
+- **THEN** the viewer answers 409 with a message that says why, and the run's row and journal are the same as before
+
+#### Scenario: An undeclared answer is refused
+- **WHEN** a person's page sends the answer `maybe` to a gate that declares `approve` and `revise`
+- **THEN** the viewer answers 400 with the gate's answers, and the run still waits with the same journal
+
+#### Scenario: A form answer with a bad field is refused
+- **WHEN** a person's page sends an answer to a form whose `number` field `budget` holds the text `five`
+- **THEN** the viewer answers 400, names the field, and the run still waits with the same journal
+
+#### Scenario: An answer that is no single JSON object is refused
+- **WHEN** a person's page sends an answer whose body is not of the type `application/json`, is larger than 1 MiB, holds more than one JSON value, or is `null`
+- **THEN** the viewer answers 400, and the run's row and journal are the same as before
+
+#### Scenario: A viewer with no way to answer answers nothing
+- **WHEN** the viewer was set up with no answer function, and a person's page sends an answer
+- **THEN** the viewer answers 501, and the store is the same as before
+
+#### Scenario: An answer that fails for another reason is a server error
+- **WHEN** a person's page sends an answer, and the answer function fails with an error that names no unknown run, no run that does not wait and no refused answer
+- **THEN** the viewer answers 500 with the error's message
+
+### Requirement: The viewer shows the artifacts of a run
+
+`GET /api/runs/{id}/artifacts/{name}` SHALL answer with the content of the newest artifact of that name that a step of the run delivered, and SHALL change nothing in the store. It SHALL answer 404 for an unknown run, and for a name that no step of the run delivered.
+
+#### Scenario: The artifact of a gate is shown
+- **WHEN** a run waits at a review gate that shows `plan.md`, and a person's page asks for `plan.md` of that run
+- **THEN** the viewer answers with the content of the `plan.md` that the run's step delivered, byte for byte
+
+#### Scenario: An artifact that the run did not deliver is not found
+- **WHEN** a person's page asks for `notes.md` of a run whose steps delivered no artifact of that name
+- **THEN** the viewer answers 404, and changes nothing
+
+### Requirement: The viewer opens the review page of a gate
+
+`POST /api/runs/{id}/page` SHALL start the page of the waiting review gate, as `loom open` does, and answer 200 with its address: the request's host and the page's port. While that page is open, it SHALL give the same address and start no other. It SHALL save the page's result with the method `annotate` and stop the page; a result with no decision stores nothing. It SHALL answer 404 for an unknown run, 409 when the run waits at no review gate with a page, and 501 when it cannot start a page.
+
+#### Scenario: The page of a waiting review is opened from the viewer
+- **WHEN** a run waits at a review gate whose page is `test/modules/stub-page`, and a person's page sends a page request
+- **THEN** the viewer answers 200 with an address on the host of the request, the stand-in page sends its canned result, the run moves on, the journal record of the answer names the method `annotate`, and the page's address no longer answers
+
+#### Scenario: A second page request gives the open page
+- **WHEN** a page of a waiting gate is open, and a person's page sends a second page request for that run
+- **THEN** the viewer answers 200 with the same address, and starts no second page
+
+#### Scenario: A page that hands in no decision stores nothing
+- **WHEN** the viewer opened the page of a waiting gate, and the page hands in the result `none`
+- **THEN** the run still waits with the same journal, and the page is stopped
+
+#### Scenario: A gate with no page is refused
+- **WHEN** a person's page sends a page request to a run that waits at a choice gate
+- **THEN** the viewer answers 409 with a message that says the gate has no page, and starts no page
+
+#### Scenario: A viewer with no way to start a page starts none
+- **WHEN** the viewer was set up with no page function, and a person's page sends a page request
+- **THEN** the viewer answers 501, and starts no page
+
+#### Scenario: A page that fails to start is a server error
+- **WHEN** a person's page sends a page request, and the page fails to start
+- **THEN** the viewer answers 500 with the error's message, and the run still waits with the same journal
+
+### Requirement: The run page answers a waiting gate
+
+For a waiting gate, the run page SHALL show its kind, the text of each artifact a review shows, a button per answer, a comment box, and an input per field of a form. A button SHALL open a confirm that names the answer, and only a confirm SHALL send it. A review with a page SHALL get a button that opens the page in a new tab. The run document SHALL give a waiting gate its kind, what it shows, its fields and whether it has a page. In a replay the controls follow the run as it is now.
+
+#### Scenario: A confirmed answer moves the run on
+- **WHEN** a person opens a run that waits at the gate `plan`, presses `approve`, types a comment and confirms
+- **THEN** the page shows the run moved on, and the gate's controls are gone
+
+#### Scenario: A cancelled answer changes nothing
+- **WHEN** a person presses an answer of a waiting gate and cancels the confirm
+- **THEN** no answer is sent, and the run still waits
+
+#### Scenario: The run document gives a waiting form its fields
+- **WHEN** the viewer gives the run document of a run that waits at a form with the fields `budget` and `model`
+- **THEN** the document gives the waiting gate the kind `form`, both fields with their types and the values of `model`, and no page
+
+#### Scenario: The run document of a waiting review gives what it shows and its page
+- **WHEN** the viewer gives the run document of a run that waits at a review that shows `plan.md` and names a page
+- **THEN** the document gives the waiting gate the kind `review`, the artifact `plan.md`, and that a page can be opened
+
+#### Scenario: In a replay the gate controls follow the run as it is now
+- **WHEN** a person replays a delivered run at the entry where it waited at its gate
+- **THEN** the page shows no answer buttons and no page button for that gate

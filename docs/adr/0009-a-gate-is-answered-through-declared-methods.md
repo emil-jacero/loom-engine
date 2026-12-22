@@ -1,6 +1,6 @@
 # A gate is answered through declared methods
 
-Status: decided by the owner, 2026-11-27. Milestone 2 in `docs/roadmap.md`. The first change that builds on it is `add-gate-ui`.
+Status: decided by the owner, 2026-11-27. Milestone 2 in `docs/roadmap.md`. The first change that builds on it is `add-gate-ui`. Points 2 and 3 are superseded by ADR 0029, 2026-12-22: a gate declares its kind, and each method serves the kinds it can.
 
 **Context.** A gate waits for a person's answer. Until now there was one way to give it: `loom answer` on the command line. Milestone 2 adds a second way, a page in the browser that shows an artifact and takes comments on it. Later workflows need more ways: a form with fields, and a gate card in a frontend. The owner wants this to be modular. A gate can be answered in several ways, and the workflow's author says which ways are allowed. The same holds for feedback on an artifact of a run that is delivered, such as a report. The kernel knows no workflow and names no product (principle 7). The wider design is in `docs/loom-v1/feedback-architecture.md`, and the store that every method writes to is in ADR 0008.
 
