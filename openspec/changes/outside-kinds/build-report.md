@@ -545,3 +545,16 @@ Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text
 Check command: `sh scripts/check.sh`, exit 0 before the fix commits, the docs commit and the commit of the spec.
 
 The leads of pass 7 stand in the debt log as D190 to D202.
+
+## Kept after pass 8
+
+Pass 8 of verify (full, `26fbe9c..0778d79`) had 4 findings, all on the text of an error in rare cases. The owner decided on 2026-12-22 that a rare point goes to the debt log, and that a point comes as a question only when it loses data, shows a login, breaks a normal read or breaks a decision of the owner. None of the four does, so each has the outcome `kept`. The check of the decisions had no finding in this pass.
+
+| Finding | What it says | Debt entry |
+| --- | --- | --- |
+| F221 | When a web server refuses a login, a line of git's own login helper can stand as the last line of ssh, or in place of the reason | D210 |
+| F236 | An unknown line of ssh before a known warning is not shown, and the spec reads as if it were | D211 |
+| F238 | A warning of git itself after the last line of ssh makes Loom leave that line out | D212 |
+| F239 | Loom gives the first `fatal:` line of git, and the docs say the last one | D213 |
+
+The leads of pass 8 stand in the debt log as D203 to D209.
