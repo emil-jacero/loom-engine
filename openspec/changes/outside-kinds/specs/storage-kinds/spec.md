@@ -192,7 +192,15 @@ When a login file names a credential helper for the registry, Loom SHALL ask the
 
 ### Requirement: Docker Hub has more than one name in a login file
 
-For Docker Hub, Loom SHALL look under `docker.io` first, and under an older name, such as `https://index.docker.io/v1/`, only when the file has no helper and no fitting entry under `docker.io`. Of several older names in a file only one counts: `https://index.docker.io/v1/` comes first, then `index.docker.io`. A helper for every registry is asked under `docker.io`, and then under `https://index.docker.io/v1/`.
+For Docker Hub, Loom SHALL look under `docker.io` first, and under an older name, such as `https://index.docker.io/v1/`, only when the file has no helper and no fitting entry under `docker.io`. A key with a scheme, such as `https://docker.io`, is an older name too. Of several older names in a file only one counts: `https://index.docker.io/v1/` comes first, then `index.docker.io`.
+
+#### Scenario: A helper for every registry is asked for both names of Docker Hub
+- **WHEN** a login file names a helper for every registry and holds nothing else for Docker Hub
+- **THEN** Loom asks it under `docker.io`, and then under `https://index.docker.io/v1/`
+
+#### Scenario: The helper for an older name comes before the helper for every registry
+- **WHEN** a login file names a helper for `https://index.docker.io/v1/` and another one for every registry, and holds nothing under `docker.io`
+- **THEN** Loom asks only the helper for `https://index.docker.io/v1/`
 
 #### Scenario: The login under docker.io is used before the one under an older name
 - **WHEN** one login file holds a login for Docker Hub under `docker.io` and another one under `https://index.docker.io/v1/`, and a person adds an artifact of Docker Hub
@@ -256,7 +264,7 @@ A server can make git keep data in memory before a limit of size counts it, such
 
 ### Requirement: A failed read by git says why
 
-When git cannot read a place, the message SHALL repeat the line in which git, or the ssh program that git starts, says why. The line is in English and holds no login. A warning MUST NOT take its place: when ssh gives no reason that Loom knows, the message SHALL give the line of git first. The last line of ssh SHALL follow it, unless it belongs to a warning that Loom knows, or comes after a warning in a frame.
+When git cannot read a place, the message SHALL repeat the line in which git, or the ssh program that git starts, says why. The line is in English and holds no login and no control character. A warning MUST NOT take its place. When git ends with nothing but warnings, the message SHALL give the exit status of git.
 
 #### Scenario: A warning of git does not hide the cause
 - **WHEN** git prints a warning before the line that says why it failed
@@ -265,6 +273,22 @@ When git cannot read a place, the message SHALL repeat the line in which git, or
 #### Scenario: A warning of ssh does not hide the cause
 - **WHEN** the ssh program prints a warning, in any form, before the line that says why it failed
 - **THEN** the message holds the line with the cause, such as `Permission denied (publickey).`, and not the warning
+
+#### Scenario: A git that only warns gives its exit status
+- **WHEN** git prints a warning and ends with a failure and no other line
+- **THEN** the message holds the exit status of git, and not the warning
+
+#### Scenario: A control character of a server is not repeated
+- **WHEN** a server sends a line with a control character, such as one that clears the screen, and that line stands in the message
+- **THEN** the message holds the words of the line, and no control character of it
+
+### Requirement: A message about ssh shows what Loom does not know as such
+
+When ssh fails, git ends with a line of its own, such as that it could not read from the remote repository, that the remote end hung up, or that it expected more. A reason of ssh that Loom knows SHALL stand in its place. With no such reason, the message SHALL give the line of git first. The last line of ssh that holds a letter or a digit SHALL follow it, unless it belongs to a warning that Loom knows, or comes after a warning in a frame.
+
+#### Scenario: A connection that breaks keeps the reason of ssh
+- **WHEN** the connection breaks in the middle of an answer, ssh says `Connection reset by 192.0.2.1 port 22`, and git ends with a line about the end of the answer, such as `fatal: the remote end hung up unexpectedly` or `fatal: expected flush after ref listing`
+- **THEN** the message holds the line of ssh, and not that line of git
 
 #### Scenario: A warning of ssh with no cause after it is not shown
 - **WHEN** the ssh program prints a warning and then ends without a line that says why

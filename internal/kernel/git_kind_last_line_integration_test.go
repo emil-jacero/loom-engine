@@ -35,11 +35,16 @@ func mustSayBothLines(t *testing.T, last string, others ...string) {
 		t.Fatal("Read gives no error")
 	}
 	for what, message := range map[string]string{"Resolve": mustNotResolve(t, sshPlace, "main"), "Read": err.Error()} {
-		lines := strings.Split(message, "\n")
-		git := slices.IndexFunc(lines, func(line string) bool { return strings.HasSuffix(line, lostServer) })
-		if ssh := slices.Index(lines, lastLine+last); git < 0 || ssh <= git {
-			t.Errorf("the message of %s is %q, want the line %q and after it the line %q", what, message, lostServer, lastLine+last)
-		}
+		mustEndWithBothLines(t, what, message, lostServer, last)
+	}
+}
+
+// mustEndWithBothLines checks that a message ends with this line of git and,
+// after it, on a line of its own, this last line of ssh.
+func mustEndWithBothLines(t *testing.T, what, message, ofGit, last string) {
+	t.Helper()
+	if !strings.HasSuffix(message, ": "+ofGit+"\n"+lastLine+last) {
+		t.Errorf("the message of %s is %q, want the line %q and after it the line %q", what, message, ofGit, lastLine+last)
 	}
 }
 
@@ -87,6 +92,35 @@ func TestGitKindSaysOnlyTheLastOfTheUnknownLines(t *testing.T) {
 	folder, host := unknownLines[2].line, unknownLines[0].line
 	sshPrints(t, folder, host)
 	mustSayBothLines(t, host, folder)
+}
+
+func TestGitKindSaysALastLineOfSSHWithADigitAndNoLetter(t *testing.T) {
+	// Scenario: A last line of ssh that Loom does not know follows the line of git
+	// Fails when: the last line of ssh holds a digit and no letter, and the message leaves it out or gives the line before it
+	const welcome = "Welcome to git.example"
+	for _, tc := range []struct{ name, last string }{
+		{"a number", "#403 (12-7)"},
+		{"a number in a frame", "=== 403 ==="},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sshPrints(t, welcome, tc.last)
+			mustSayBothLines(t, tc.last, welcome)
+		})
+	}
+}
+
+func TestGitKindPassesOverALineOfSSHWithNoLetterAndNoDigit(t *testing.T) {
+	// Scenario: A last line of ssh that Loom does not know follows the line of git
+	// Fails when: the last line of ssh holds signs only, and the message gives it as the last line, or leaves out the line with words before it
+	const words, signs = "Quota used up, ask Ada", "========"
+	t.Run("after a line with words", func(t *testing.T) {
+		sshPrints(t, signs, words, signs)
+		mustSayBothLines(t, words, signs)
+	})
+	t.Run("alone", func(t *testing.T) {
+		sshPrints(t, signs)
+		mustSayOnly(t, lostServer, signs)
+	})
 }
 
 func TestGitKindSaysTheLineOfGitWhenAWarningIsLast(t *testing.T) {

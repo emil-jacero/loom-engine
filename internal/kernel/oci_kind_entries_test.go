@@ -148,7 +148,7 @@ func TestOCIKindTakesTheRegistryBeforeAnOldEntry(t *testing.T) {
 }
 
 // olderHubNames are the names of Docker Hub in a login file beside docker.io.
-var olderHubNames = []string{oldHub, "index.docker.io", "registry-1.docker.io"}
+var olderHubNames = []string{oldHub, "index.docker.io", "registry-1.docker.io", "https://docker.io", "https://docker.io/v1/"}
 
 func TestOCIKindTakesDockerIOBeforeAnOlderName(t *testing.T) {
 	// Scenario: The login under docker.io is used before the one under an older name
@@ -242,6 +242,9 @@ var endedByAnEmptyOldEntry = []struct {
 }{
 	{oldHub, "index.docker.io", true},
 	{"index.docker.io", "registry-1.docker.io", true},
+	// By the alphabet, https://docker.io would come before the first two.
+	{oldHub, "https://docker.io", true},
+	{"index.docker.io", "https://docker.io", true},
 	{"https://HOST/", "https://HOST/v1/", false},
 }
 

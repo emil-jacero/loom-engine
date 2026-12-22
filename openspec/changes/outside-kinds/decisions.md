@@ -387,6 +387,8 @@ The context tool printed this file from the log. Do not edit it: the next print 
 | Does the commit that changed a rule of the test strategy stay without a reason in its message? | Keep it as it is | owner |
 | Does Loom follow podman also in the last cases where the two differ? | Yes, in all three cases | owner |
 | What does Loom show when ssh ends with a line that Loom does not know? | Both lines: that of git, and then the last one of ssh | owner |
+| Do I fix the six open points of the last check in one more round? | Yes, all six and the control characters | owner |
+| What happens with the points that the next check still finds? | Rare ones go to the debt log, and I see them in the final review | owner |
 
 ### Which code reads an OCI artifact from a registry?
 
@@ -843,6 +845,31 @@ The context tool printed this file from the log. Do not edit it: the next print 
 
 - Only the line of git: A reason that a git server gives in its own words is lost.
 - Leave it, and write it into the debt log: A line that is no reason can still be shown as the reason, against your earlier answer.
+
+---
+
+### Do I fix the six open points of the last check in one more round?
+
+> Yes, all six and the control characters
+
+**Why:** 
+
+**Not chosen:**
+
+- Only point 1, the two sentences and the control characters: Three rare differences stay in the debt log.
+- None, write all into the debt log: A broken connection over ssh gives a message without its reason.
+
+---
+
+### What happens with the points that the next check still finds?
+
+> Rare ones go to the debt log, and I see them in the final review
+
+**Why:** 
+
+**Not chosen:**
+
+- Each point comes to me as a question: There can be more rounds like the last ones.
 
 ## Slices and tests
 

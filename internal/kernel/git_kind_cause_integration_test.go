@@ -206,6 +206,38 @@ func TestGitKindSaysTheCauseOfGitWithoutSSH(t *testing.T) {
 	})
 }
 
+// gitIs puts a stand-in for git first on the PATH. It makes a repository
+// without a word, and runs the body for everything else.
+func gitIs(t *testing.T, body string) {
+	t.Helper()
+	gitSettings(t, "")
+	program, _ := script(t, "case \"$*\" in *\" init \"*) exit 0 ;; esac\n"+body)
+	folder := filepath.Dir(program)
+	if err := os.Rename(program, filepath.Join(folder, "git")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", folder+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+func TestGitKindSaysTheExitStatusOfAGitThatOnlyWarns(t *testing.T) {
+	// Scenario: A git that only warns gives its exit status
+	// Fails when: git prints nothing but warnings and ends with the exit status 128, and the message gives a warning as the cause or leaves out the exit status
+	const redirect = "warning: redirecting to https://git.example/tool.git/"
+	const filter = "warning: filtering not recognized by server, ignoring"
+	for _, tc := range []struct {
+		name     string
+		warnings []string
+	}{
+		{"one warning", []string{redirect}},
+		{"two warnings", []string{redirect, filter}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gitIs(t, "echo '"+strings.Join(tc.warnings, "\n")+"' >&2\nexit 128")
+			mustSayTheCause(t, "https://git.example/tool.git", "exit status 128", append(tc.warnings, "warning:")...)
+		})
+	}
+}
+
 func TestGitKindSaysTheCauseAfterATextOfAWebServer(t *testing.T) {
 	// Scenario: A warning of git does not hide the cause
 	// Fails when: a web server without the repository sends a text with its refusal, which git prints on lines that start with "remote:", and the message holds that text in place of the line in which git says why
