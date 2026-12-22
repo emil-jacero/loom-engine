@@ -140,10 +140,10 @@ func readManifest(ctx context.Context, place, ref string) ([]byte, string, error
 		case errors.Is(err, errPlainCall):
 			return nil, "", fmt.Errorf("cannot read %s: %w", place, errPlainCall)
 		case errors.Is(err, auth.ErrBasicCredentialNotFound):
-			return nil, "", logins.needed(place, name)
+			return nil, "", logins.needed(ctx, host, place, name)
 		case errors.As(err, &refused):
 			if refused.StatusCode == http.StatusUnauthorized || refused.StatusCode == http.StatusForbidden {
-				return nil, "", logins.needed(place, name)
+				return nil, "", logins.needed(ctx, host, place, name)
 			}
 			return nil, "", fmt.Errorf("cannot read %s: the address for tokens of the registry answered with the status %s", place, status(refused.StatusCode))
 		}
@@ -155,7 +155,7 @@ func readManifest(ctx context.Context, place, ref string) ([]byte, string, error
 	case http.StatusNotFound:
 		return nil, "", errNoManifest
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return nil, "", logins.needed(place, name)
+		return nil, "", logins.needed(ctx, host, place, name)
 	default:
 		return nil, "", fmt.Errorf("cannot read %s: the registry answered with the status %s", place, status(resp.StatusCode))
 	}
@@ -238,16 +238,26 @@ func (t guardedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 
 // ociLogins finds the login of a registry for one read.
 type ociLogins struct {
-	// sent says that a file held a login for the registry.
+	// asked says that the files were read for the registry.
+	asked bool
+	// sent says that the library got a login from a file, to send it.
 	sent bool
 	// unread are the login files that could not be read.
 	unread []string
 }
 
-// credential returns the login that the first file holds for this host. A
-// file that cannot be read is noted and passed over. The errors of the library
-// are not passed on, because they can hold a part of a login.
+// credential gives the library the login to send to this host.
 func (l *ociLogins) credential(ctx context.Context, host string) (auth.Credential, error) {
+	login := l.find(ctx, host)
+	l.sent = l.sent || login != auth.EmptyCredential
+	return login, nil
+}
+
+// find returns the login that the first file holds for this host. A file that
+// cannot be read is noted and passed over. The errors of the library are not
+// passed on, because they can hold a part of a login.
+func (l *ociLogins) find(ctx context.Context, host string) auth.Credential {
+	l.asked = true
 	keys := []string{host}
 	switch host {
 	case "docker.io", "index.docker.io", "registry-1.docker.io":
@@ -267,19 +277,24 @@ func (l *ociLogins) credential(ctx context.Context, host string) (auth.Credentia
 				break
 			}
 			if login != auth.EmptyCredential {
-				l.sent = true
-				return login, nil
+				return login
 			}
 		}
 	}
-	return auth.EmptyCredential, nil
+	return auth.EmptyCredential
 }
 
-// needed says that the registry gave nothing without a login that it takes.
-func (l *ociLogins) needed(place, name string) error {
+// needed says that the registry refused the read. The library reads no file
+// for a registry that asks for no login in a way that it knows, so the files
+// are read here then, to say what they hold. No login of them is sent.
+func (l *ociLogins) needed(ctx context.Context, host, place, name string) error {
+	held := !l.asked && l.find(ctx, host) != auth.EmptyCredential
 	said := "needs a login, and the files of docker and podman hold none for it"
-	if l.sent {
+	switch {
+	case l.sent:
 		said = "refuses the login that docker or podman keeps for it"
+	case held:
+		said = "refuses the read, and asks for no login that Loom can send"
 	}
 	if len(l.unread) > 0 {
 		said += "; Loom could not read a login from " + strings.Join(slices.Compact(slices.Sorted(slices.Values(l.unread))), " and ")
