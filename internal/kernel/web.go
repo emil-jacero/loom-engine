@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 )
 
@@ -68,8 +67,8 @@ func (r WebReader) Read(ctx context.Context, address string) (content []byte, me
 	if err != nil {
 		// The text of an error can repeat an address that the page leads to,
 		// or a part of one.
-		if seen.login {
-			return refused("the page leads to an address with an at sign, which cannot be read")
+		if seen.unreadable {
+			return refused("the page leads to an address that cannot be read")
 		}
 		return refused(webCause(err))
 	}
@@ -105,18 +104,22 @@ func followInWeb(req *http.Request, via []*http.Request) error {
 	return nil
 }
 
-// locations notes whether an answer leads to an address that can hold a
-// login: any address with an at sign, also one that cannot be read as an
-// address.
+// locations notes whether an answer leads to an address that cannot be read as
+// an address. Go repeats such an address in its error, whole or in part, and it
+// can hold a login. Of an address that can be read, an error holds no more than
+// the host and the port once the login is taken out.
 type locations struct {
-	next  http.RoundTripper
-	login bool
+	next       http.RoundTripper
+	unreadable bool
 }
 
 func (l *locations) RoundTrip(req *http.Request) (*http.Response, error) {
 	resp, err := l.next.RoundTrip(req)
-	if err == nil && strings.Contains(resp.Header.Get("Location"), "@") {
-		l.login = true
+	if err == nil {
+		// The client reads the address of a redirect in the same way.
+		if _, bad := req.URL.Parse(resp.Header.Get("Location")); bad != nil {
+			l.unreadable = true
+		}
 	}
 	return resp, err
 }
