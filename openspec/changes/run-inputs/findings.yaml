@@ -47,6 +47,64 @@ passes:
     is debt D176 already, so it was not recorded again.
   - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
     repo.rules.commit, repo.rules.release'
+- number: 2
+  kind: full
+  base: origin/main
+  rules: openspec/verify.md
+  from: 1d88c47b40cbaa7aaad2b0c2a1c820d2d8a6db89
+  to: 3d77d2402081ef93fc09da93bc6924efe5004f84
+  at: '2026-12-22T19:37:35Z'
+  ran:
+  - verify_rules
+  - test
+  - decisions
+  - unasked
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - libraries
+  - openspec
+  - scenario_line
+  - fails_when_line
+  - past_commits
+  - smell
+  - code_review
+  - docs
+  notes:
+  - Each of the three user stories has a requirement in the delta specs; the proposal
+    has its user stories; i2c.yaml and its test patterns are unchanged; the container
+    of the Dagger engine is up. The mechanical check runs the test command.
+  - whole test command passed through the runner; Go results were cached
+  - Each of the 24 decisions of decisions.md was held against the whole diff by reading,
+    and the code follows all of them; no entry stands under Changed in the build.
+  - Each behaviour that the diff adds traces to a requirement, a scenario or a task;
+    sharing insertRevision keeps AddPersonRevision and the revisions of a step as
+    they were, and the filter on the maker in TookIn follows from the in and out lines
+    of the requirement on the list of a run.
+  - check command passed with the repo's openspec on PATH
+  - 'test lock: no OFFENCE, UNCOMMITTED, ANSWERED or IGNORED RECORD line against origin/main'
+  - 'findings.py docs exited 2: the change run-inputs holds no design'
+  - 'findings.py docs exited 2: the change run-inputs holds no design'
+  - 'no dependency file (go.mod, go.sum, package or requirements file) changed in
+    the diff from the merge base: no library added'
+  - 7 of 7 tasks, 4 of 4 requirements and all 21 scenarios have code and a test; no
+    design.md, which openspec/config.yaml allows for two task sections, so decisions.md
+    was used and is followed; no CRITICAL and no WARNING. Task 2.3 still says that
+    the decisions file of the milestone holds what is put off, but the fix of F14
+    moved that to the README of the milestone and the change, as build-report.md records.
+  - 32 tests added by the change, each with a Scenario line before its first statement
+  - 32 tests added by the change, each with a Fails when line; no two share one line
+  - no committed past record in build-report.md at HEAD; no findings.yaml entry with
+    outcome kept
+  - Read every touched Go file in full and the test helpers it calls; no weakness
+    of the CWE Top 25 found; smells already named by F2 to F8 and by D10, D19, D24,
+    D102, D110, D151 and D161 were not recorded again.
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit, repo.rules.release'
+  - Read each touched doc in full and searched the other docs and main specs; docs/architecture.md:17
+    (D176) and docs/design.md:133 (D223) are in the debt log already, so they were
+    not recorded again.
 findings:
 - id: F1
   pass: 1
@@ -265,3 +323,67 @@ findings:
   route: docs
   outcome: fixed
   debt: null
+- id: F15
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Speculative Generality: `for _, a := range r.TookIn` in `CreateRun`
+    passes `a.Facts` on to `insertRevision`, although no caller sets facts on what
+    a run takes in, while the fields `Memory` and `Revision` of the same `ArtifactRef`
+    are ignored with no error, so the borrowed type offers more than a start uses
+    or honours.'
+  where: internal/kernel/sqlite.go:257
+  introduced_by: a2846a4
+  type: code
+  route: null
+  outcome: null
+  debt: D224
+- id: F16
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Lazy Test: the case `"a JSON object": jsonQuestion` of `TestAStartKeepsEachTextAsThePersonGaveIt`
+    checks `mustShow(t, id+"/question", text)` with the same text as `TestAQuestionThatIsJSONStaysText`
+    does a few lines above, so two tests check one behaviour of the question and only
+    the check of the prompt is new.'
+  where: cmd/loom/run_inputs_test.go:184
+  introduced_by: 593fd18
+  type: test
+  route: null
+  outcome: null
+  debt: D225
+- id: F17
+  pass: 2
+  check: docs
+  kind: finding
+  cites: The change made the question, the prompt and the snapshot artifacts of a
+    run in cmd/loom/main.go and internal/kernel/sqlite.go, and its decisions.md keeps
+    feedback on what a step returned, but its delta specs leave feedback-records as
+    it was.
+  why: The spec says that an accept is taken on every artifact of a run, but the question,
+    the prompt and the snapshot are now artifacts of a run too, and loom feedback
+    accept <run> question is refused because no step delivered it, so the sentence
+    should say every artifact that a step of the run returned.
+  where: openspec/specs/feedback-records/spec.md:107
+  introduced_by: a2846a4
+  type: docs
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F18
+  pass: 2
+  check: docs
+  kind: lead
+  cites: null
+  why: The message that refuses loom artifact edit or add on <run>/question says that
+    a run writes its own artifacts, but no step of the run wrote the question, the
+    start did, so the message and the two scenarios in openspec/specs/artifact-revisions/spec.md
+    that quote it no longer fit what docs/reference.md now says.
+  where: cmd/loom/artifact.go:289
+  introduced_by: a2846a4
+  type: docs
+  route: null
+  outcome: null
+  debt: D226

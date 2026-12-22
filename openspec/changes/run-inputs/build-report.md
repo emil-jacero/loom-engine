@@ -81,3 +81,21 @@ The session corrected one more thing: its brief for the docs writer named the co
 - `132b909` docs(kernel): keep behaviour and doubled decisions out of the docs
 
 The whole suite and the check command passed. The leads of pass 1 stand in the debt log as D215 to D223. The change settles the older entry D159, the insert of a revision that was written twice.
+
+## Fix round 2
+
+Round 2, after pass 2 of verify (full, `1d88c47..3d77d24`), which had 1 finding. No finding was in the code or the tests, and no question went to the owner.
+
+| Finding | What it said | Outcome |
+| --- | --- | --- |
+| F17 | The spec `feedback-records` said that an accept is taken on every artifact of a run. The question, the prompt and the snapshot are artifacts of a run now, and feedback on them is refused | Fixed: the change modifies that requirement, and adds one that states the refusal |
+
+The search of the specs in the Idea phase missed that sentence. The refusal itself stood in `decisions.md` already, and no code changed.
+
+One test was added, a guard: a comment and an accept on each of the three artifacts. It passed before and after, and failed under two breaks in a scratch copy. In the first, feedback found what the run took in. In the second, a refused record was stored.
+
+Two limits of the test: it does not try a rating, a correction or an import, which use the same lookup, and it does not name an artifact by its digest.
+
+- `0740836` test(cli): cover that feedback stays on what a step returned
+
+The whole suite and the check command passed. The leads of pass 2 stand in the debt log as D224 to D226.
