@@ -1,0 +1,231 @@
+# Spec Delta
+
+## Purpose
+
+How a person adds a thing that lives outside Loom as an artifact: a web page as a capture, and a git commit or an OCI artifact as a pointer. It says which sources exist, what Loom keeps, how it reads a pointer back, and how it handles a login.
+
+## ADDED Requirements
+
+### Requirement: An add takes a source outside Loom
+
+`loom artifact add <name> <source> -m "<why>"` SHALL tell the kind of the source by its start. A source that starts with `https://` or `http://` is a web page. A source that starts with `git+https://`, `git+http://`, `git+ssh://` or `git+file://` is a git commit. A source that starts with `oci://` is an OCI artifact. Any other text is a local file. An add that fails MUST add no revision.
+
+#### Scenario: A git commit becomes a pointer
+- **WHEN** a person runs `loom artifact add tool git+file:///srv/tool.git@main -m "The tool."` and no artifact `tool` exists
+- **THEN** the command prints `loom:tool@1`, the word `git` and the id of the commit that `main` names
+
+#### Scenario: An OCI artifact becomes a pointer
+- **WHEN** a person adds `oci://<registry>/charts/app:1.2`
+- **THEN** the command prints the address with the number 1, the word `oci` and the digest that the tag names
+
+#### Scenario: A web page becomes a capture
+- **WHEN** a person adds `http://<host>/advisory.html`
+- **THEN** the command prints the address with the number 1 and the word `capture`, and `loom artifact show <name>` prints the bytes that the server sent
+
+#### Scenario: One artifact holds revisions of different kinds
+- **WHEN** an artifact has a capture as revision 1, and a person adds a local file to it
+- **THEN** revision 2 is the local file, and `loom artifact show <name>@1` still prints the capture
+
+### Requirement: An add says what it made
+
+`loom artifact add` SHALL print the address of the artifact with the number of the revision on one line. For a pointer the line SHALL also hold the storage kind and the content id, and for a web page the word `capture`. For a local file it SHALL hold nothing more.
+
+#### Scenario: Any other text is a local file
+- **WHEN** a person adds `./notes.md`
+- **THEN** the command prints only the address with the number, as it did before
+
+### Requirement: A pointer keeps a content id and no content
+
+For a git commit and for an OCI artifact, Loom SHALL turn the name in the source into a content id at the add, and SHALL keep the place, the content id and the source. The content id of a git commit SHALL be the full id of the commit, also when the name is an annotated tag. The content id of an OCI artifact SHALL be the digest of its manifest. Loom SHALL store no content of a pointer. When the name later stands for other content, the revision SHALL NOT change.
+
+#### Scenario: A branch that moves changes no revision
+- **WHEN** a person adds a commit by the branch `main`, and the branch then gets another commit
+- **THEN** `loom artifact show <name>@1` still prints the first commit
+
+#### Scenario: A second add of a branch that moved is revision 2
+- **WHEN** a person adds a commit by the branch `main`, the branch gets another commit, and the person adds the same source again
+- **THEN** the artifact has a revision 2 with the id of the second commit
+
+#### Scenario: An annotated tag gives its commit
+- **WHEN** a person adds a commit by an annotated tag
+- **THEN** the content id is the id of the commit and not the id of the tag
+
+#### Scenario: A full commit id is taken
+- **WHEN** a person adds a commit by its full id, and that commit is no head of a branch
+- **THEN** a revision is added with that id
+
+#### Scenario: A digest is taken
+- **WHEN** a person adds `oci://<registry>/charts/app@sha256:<digest>`
+- **THEN** a revision is added with that digest
+
+#### Scenario: The store holds no content of a pointer
+- **WHEN** a person adds a git commit
+- **THEN** the folder of the artifacts holds no new file
+
+### Requirement: Loom reads the record of a pointer and checks it
+
+`loom artifact show` SHALL print the record of a pointer: the commit object of a git commit, and the manifest of an OCI artifact, each byte for byte. Loom SHALL read the record from the place at each call, and SHALL check it against the content id. A record that does not match MUST NOT be printed. When the place cannot be reached or no longer holds the content, the command SHALL fail and name the place, and the revision SHALL stay.
+
+#### Scenario: Show prints the commit
+- **WHEN** a person shows a pointer to a git commit
+- **THEN** the output is the commit object, with its tree, its author and its message
+
+#### Scenario: Show prints the manifest
+- **WHEN** a person shows a pointer to an OCI artifact
+- **THEN** the output is the manifest that the registry holds, byte for byte
+
+#### Scenario: A commit of a repository with SHA-256 ids is read
+- **WHEN** a person adds and shows a commit of a git repository that uses SHA-256
+- **THEN** the content id has 64 characters, and the output is the commit object
+
+#### Scenario: A manifest that does not match is refused
+- **WHEN** a registry answers with bytes whose digest is not the content id
+- **THEN** the command fails, says that the content does not match, and prints none of the bytes
+
+#### Scenario: A registry that cannot be reached is named
+- **WHEN** a person shows a pointer to an OCI artifact, and its registry is down
+- **THEN** the command fails and names the registry
+
+#### Scenario: A place that is gone fails and keeps the revision
+- **WHEN** the repository of a pointer no longer exists, and a person shows the artifact
+- **THEN** the command fails and names the place, and `loom artifact facts <name>` still prints the revision
+
+#### Scenario: A registry that leaves out the length is read
+- **WHEN** a registry sends a manifest without its length
+- **THEN** the pointer is added
+
+### Requirement: A source names exactly one thing
+
+A source that Loom cannot read as one thing MUST be refused before any call to the outside. A git source SHALL name a branch, a tag or a full commit id after the last `@`. An OCI source SHALL name a registry, a repository, and a tag or a digest. A source SHALL have at most 1000 characters. A name that the place does not hold SHALL make the add fail.
+
+#### Scenario: A git source with no name is refused
+- **WHEN** a person adds `git+https://<host>/tool.git`
+- **THEN** the command fails and says that a branch, a tag or a commit id is missing
+
+#### Scenario: A short commit id is refused
+- **WHEN** a person adds a commit by the first seven characters of its id, and no branch or tag has that name
+- **THEN** the command fails and says that a commit id must be given in full
+
+#### Scenario: A name that does not exist is refused
+- **WHEN** a person adds a commit by a branch that the repository does not have
+- **THEN** the command fails and names the branch and the place
+
+#### Scenario: A name that reads as an option is refused
+- **WHEN** a person adds a git source whose name starts with a hyphen
+- **THEN** the command fails, and git is not started
+
+#### Scenario: A source that is too long is refused
+- **WHEN** a person adds a web address of 1001 characters
+- **THEN** the command fails and names the limit, and no call is made
+
+#### Scenario: An OCI source with no tag is refused
+- **WHEN** a person adds `oci://<registry>/charts/app`
+- **THEN** the command fails and says that a tag or a digest is missing
+
+#### Scenario: A tag that does not exist is refused
+- **WHEN** a person adds an OCI source with a tag that the registry does not have
+- **THEN** the command fails and names the tag and the place
+
+### Requirement: Loom keeps no login
+
+Loom SHALL use the logins that the person's own tools hold: those of git for a commit, and those in the files of docker and podman for a registry. It MUST NOT write a login into its store or into a message. A source with a password in it, and a web address with a user name in it, MUST be refused before any call. A web page SHALL be read without a login.
+
+#### Scenario: A password in a source is refused
+- **WHEN** a person adds `git+https://me:secret@<host>/tool.git@main`
+- **THEN** the command fails, says that a source holds no login, does not print the password, and makes no call
+
+#### Scenario: A user name with no password in a web address is refused
+- **WHEN** a person adds `https://token@<host>/tool`
+- **THEN** the command fails, says that a source holds no login, and does not print the user name
+
+#### Scenario: The user name of an ssh address is taken
+- **WHEN** Loom reads the source `git+ssh://git@<host>/tool.git@main`
+- **THEN** the place is `ssh://git@<host>/tool.git` and the name is `main`
+
+#### Scenario: A private registry is read with the login of docker
+- **WHEN** a registry needs a login, the file of docker holds it, and a person adds an artifact of that registry
+- **THEN** a revision is added, and no fact of it holds the login
+
+#### Scenario: A private registry is read with the login of podman
+- **WHEN** a registry needs a login, only the file of podman holds it, and a person adds an artifact of that registry
+- **THEN** a revision is added
+
+#### Scenario: A private registry without a login is refused
+- **WHEN** a registry needs a login, and neither file holds one
+- **THEN** the command fails, names the registry and says that a login is needed
+
+#### Scenario: Git asks no question
+- **WHEN** a person adds a commit of a repository on a web server that needs a login, and git holds none
+- **THEN** the command fails and does not wait for an input
+
+### Requirement: Loom limits what a read from outside can do
+
+A read of a web page, of a commit or of a manifest SHALL end after 60 seconds. A web page SHALL have at most 100 MiB, and a record of a pointer at most 4 MiB. Git SHALL use only the transports https, http, ssh and file. A registry SHALL be read without encryption only on `localhost`, `127.0.0.1` and `::1`.
+
+#### Scenario: A place that does not answer ends the add
+- **WHEN** a web server takes the call and never answers
+- **THEN** the command fails at the limit and names the address
+
+#### Scenario: A page that is too large is refused
+- **WHEN** a web server sends more bytes than the limit
+- **THEN** the command fails and names the limit
+
+#### Scenario: A manifest that is too large is refused
+- **WHEN** a registry sends a manifest of more than 4 MiB
+- **THEN** the command fails and names the limit, and no revision is added
+
+#### Scenario: Another transport of git is refused
+- **WHEN** the settings of git turn the address of a source into one with the transport `ext`, which starts a program
+- **THEN** the command fails, and that program is not started
+
+#### Scenario: A registry on another computer is read with encryption
+- **WHEN** Loom reads the source `oci://registry.example/charts/app:1.2`
+- **THEN** the address of the call starts with `https://`
+
+### Requirement: A capture is a copy of what a web address sent
+
+For a web page, Loom SHALL store the bytes of the answer under their digest, as it stores a local file, and SHALL keep the address as the source. It SHALL follow a redirect. The media type SHALL be the one that the server names, and `application/octet-stream` when it names none. An answer that is no success, and an answer with no content, MUST make the add fail.
+
+#### Scenario: A capture stays when the page changes
+- **WHEN** a person adds a web page, and the page then changes
+- **THEN** `loom artifact show <name>` prints the content of the time of the add
+
+#### Scenario: A capture of a page that is gone is still read
+- **WHEN** a person adds a web page, and the server then stops
+- **THEN** `loom artifact show <name>` prints the captured content
+
+#### Scenario: The media type comes from the server
+- **WHEN** a web server names the media type `text/html; charset=utf-8`
+- **THEN** the fact `loom.media_type` has that value
+
+#### Scenario: A page that is not found is refused
+- **WHEN** a web server answers with the status 404
+- **THEN** the command fails and names the address and the status
+
+#### Scenario: A page with no content is refused
+- **WHEN** a web server answers with a success and no bytes
+- **THEN** the command fails and says that the page is empty
+
+### Requirement: Only a git commit needs the git program
+
+An add and a show of a git commit SHALL use the `git` program of the computer. When it is missing, both MUST fail with a message that says that git is missing. Every other command SHALL work without it.
+
+#### Scenario: A commit without git is refused
+- **WHEN** no `git` program is on the path, and a person adds a git source
+- **THEN** the command fails and says that git is missing
+
+#### Scenario: A web page is added without git
+- **WHEN** no `git` program is on the path, and a person adds a web page
+- **THEN** a revision is added
+
+### Requirement: A store made before storage kinds keeps every revision
+
+A store that an earlier Loom made SHALL open with no step by a person. Every revision in it SHALL keep its number, its digest, its maker, its time, its why and its facts, and SHALL have the storage kind `file`.
+
+#### Scenario: A revision of an earlier store has the storage kind file
+- **WHEN** Loom opens a store that was made before storage kinds
+- **THEN** `loom artifact facts <name>` shows `loom.storage_kind` with the value `file`, and every fact that the revision had
+
+#### Scenario: A pointer is added to an earlier store
+- **WHEN** a person adds a git commit to an artifact of a store that was made before storage kinds
+- **THEN** the new revision is a pointer, and `loom artifact show <name>@1` prints the content of revision 1 as before

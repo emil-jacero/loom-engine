@@ -1,0 +1,15 @@
+  address             Resolve external references only.
+  container           Creates a scratch container, with no image or metadata.
+  engine              The Dagger engine container configuration and state
+  git                 Queries a Git repository.
+  http                Returns a file containing an http remote url content.
+  serve-module        Load the module at the given address and serve its API in
+                           container://, tcp://, tls://, ssh://,
+  -i, --shell-on-error     Open a shell when a container exec fails
+                           (local path or git ref)
+○ .rootfs: Directory! 0.0s
+✘ .entries: [String!]! 0.0s ERROR
+! pull image "ghcr.io/stefanprodan/charts/podinfo:6.5.0@sha256:cf2a309ff69963ca768f6d454777f2204707618e6be27f551c72fca2894eba64": mismatched image rootfs and manifest layers: 0 diffIDs vs 1 layers
+
+
+Setup tracing by running "dagger cloud signup". To hide set DAGGER_NO_NAG=1

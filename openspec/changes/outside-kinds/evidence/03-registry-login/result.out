@@ -1,0 +1,6 @@
+=== RUN   TestLogin
+    main_test.go:69: no login: 401 Unauthorized: non-JSON error response ""; body ""
+    main_test.go:76: login of docker: sha256:9be3a4ecf02c5e6c3b818deac4ba1f208848f5601abbf1bafa0ebc04a9cdda22 <nil>
+--- PASS: TestLogin (0.00s)
+PASS
+ok  	ocilogin	0.012s

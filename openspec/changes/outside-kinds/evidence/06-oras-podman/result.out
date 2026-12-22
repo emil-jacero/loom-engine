@@ -1,0 +1,11 @@
+=== RUN   TestReads
+    main_test.go:97: bearer=false podman file second, no docker file, no length: true <nil>
+    main_test.go:102: bearer=false no login: GET "http://127.0.0.1:33633/v2/a/b/manifests/v1": basic credential not found
+    main_test.go:107: bearer=false a podman key with a path (host/a): <nil>
+    main_test.go:97: bearer=true podman file second, no docker file, no length: true <nil>
+    main_test.go:102: bearer=true no login: GET "http://127.0.0.1:44485/v2/a/b/manifests/v1": GET "http://127.0.0.1:44485/token?scope=repository%3Aa%2Fb%3Apull&service=s": response status code 401: Unauthorized
+    main_test.go:107: bearer=true a podman key with a path (host/a): <nil>
+    main_test.go:109: key of Docker Hub: "https://index.docker.io/v1/", "docker.io"
+--- PASS: TestReads (0.00s)
+PASS
+ok  	oraspodman	0.006s

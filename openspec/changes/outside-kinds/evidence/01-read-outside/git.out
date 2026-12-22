@@ -1,0 +1,12 @@
+github fetch 7fd1a60b01f91b314f59955a4e4d4e80d8edf11d exit=0 588ms type=commit size=100k 
+github fetch 553c2077f0edc3d5dc5d17262f6aa498e69d6f8e exit=0 526ms type=commit size=112k 
+gitlab fetch ddd0f15ae83993f5cb66a927a28673882e99100b exit=0 803ms type=commit size=100k 
+gitlab fetch 6f6d7e7ed97bb5f0054f2b1df789b39ca89b6ff9 exit=0 862ms type=commit size=112k 
+short id:
+fatal: couldn't find remote ref 553c207
+exit=128
+commit that does not exist:
+fatal: remote error: upload-pack: not our ref 0000000000000000000000000000000000000001
+exit=128
+file path:
+Hello World!

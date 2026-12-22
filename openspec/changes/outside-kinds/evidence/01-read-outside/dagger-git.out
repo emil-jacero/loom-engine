@@ -1,0 +1,8 @@
+.git/
+README
+
+Setup tracing by running "dagger cloud signup". To hide set DAGGER_NO_NAG=1
+
+real	0m1,261s
+user	0m0,158s
+sys	0m0,100s

@@ -75,3 +75,7 @@ _Avoid_: Backend, provider
 **Pointer**:
 A revision that keeps no content in Loom's own store, only the place of the content and its content id, such as a git commit id or an OCI digest.
 _Avoid_: Link, reference
+
+**Content id**:
+The id that is made from the content itself, such as the id of a git commit or the digest of an OCI artifact. One id always names the same content.
+_Avoid_: Hash, version, ref

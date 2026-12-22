@@ -1,0 +1,30 @@
+{
+  "system": "go",
+  "name": "github.com/google/go-containerregistry",
+  "version": "v0.22.1",
+  "version_taken": true,
+  "checked": "2026-12-22",
+  "found": true,
+  "not_found_in": [],
+  "unknown_services": [],
+  "facts": {
+    "Registry": "Go module proxy, https://pkg.go.dev/github.com/google/go-containerregistry",
+    "Source repository": "https://github.com/google/go-containerregistry",
+    "First release": "2018-03-14",
+    "Look-alike name": "for the reader",
+    "Last release": "2026-09-04",
+    "Release of this version": "2026-09-04",
+    "Maintainers": "not read: the script reads the maintainers from npm only",
+    "Withdrawn or deprecated": "no",
+    "Known vulnerabilities": "none known to OSV",
+    "Scorecard": "8.5 of 10, run on 2026-08-24",
+    "Security policy": "found, scorecard check 10 of 10",
+    "Licence": "Apache-2.0",
+    "Direct dependencies": "not read: deps.dev gives the dependencies of cargo, maven, npm and pypi only",
+    "All dependencies": "not read: deps.dev gives the dependencies of cargo, maven, npm and pypi only",
+    "Install scripts": "not read: the script reads the install scripts from npm only",
+    "Stars": "4184",
+    "Forks": "732"
+  },
+  "flags": []
+}

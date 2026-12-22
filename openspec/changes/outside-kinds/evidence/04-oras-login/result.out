@@ -1,0 +1,12 @@
+=== RUN   TestLogin
+    main_test.go:82: no login: GET "http://127.0.0.1:41415/v2/a/b/manifests/v1": basic credential not found
+    main_test.go:87: login: sha256:f9b8c0382d5e6e2009bf6bafe8d2ac7e632d74c5e1b432081f5ad279b973a2e5 <nil>
+--- PASS: TestLogin (0.00s)
+=== RUN   TestNoLength
+    main_test.go:95: no Content-Length: "" HEAD "http://127.0.0.1:39753/v2/a/b/manifests/v1": unknown response Content-Length
+--- PASS: TestNoLength (0.00s)
+=== RUN   TestTokenHost
+    main_test.go:106: token address on another host got a login: true (GET "http://127.0.0.1:36451/v2/a/b/manifests/v1": GET "http://127.0.0.1:42949/token?scope=repository%3Aa%2Fb%3Apull&service=s": response status code 401: Unauthorized)
+--- PASS: TestTokenHost (0.00s)
+PASS
+ok  	oraslogin	0.007s

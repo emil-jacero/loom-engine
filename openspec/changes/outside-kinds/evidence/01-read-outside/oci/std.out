@@ -1,0 +1,20 @@
+ghcr.io stefanprodan/charts/podinfo 6.5.0
+  1144ms application/vnd.oci.image.manifest.v1+json 770 bytes sha256:cf2a309ff69963ca768f6d454777f2204707618e6be27f551c72fca2894eba64
+  type="" config="application/vnd.cncf.helm.config.v1+json" layers=1 index=0
+  again by digest: same=true err=<nil>
+registry-1.docker.io library/alpine 3.20
+  1059ms application/vnd.oci.image.index.v1+json 9226 bytes sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+  type="" config="" layers=0 index=16
+  again by digest: same=true err=<nil>
+quay.io prometheus/node-exporter latest
+  507ms application/vnd.oci.image.index.v1+json 4642 bytes sha256:011e2d12c5bff759b90804bda642664775d7b4b127bf5148539bb82d3f590bb7
+  type="" config="" layers=0 index=12
+  again by digest: same=true err=<nil>
+registry.cue.works cue.dev/x/githubactions v0.1.0
+  303ms application/vnd.oci.image.manifest.v1+json 510 bytes sha256:32364622eff2ac7588ba3c1d66b354e8e89fb1161ad02aeb1260e5674d9c0bc3
+  type="" config="application/vnd.cue.module.v1+json" layers=2 index=0
+  again by digest: same=true err=<nil>
+ghcr.io oras-project/oras v1.2.0
+  1130ms application/vnd.oci.image.index.v1+json 3893 bytes sha256:0087224dd0decc354b5b0689068fbbc40cd5dc3dbf65fcb3868dfbd363dc790b
+  type="" config="" layers=0 index=10
+  again by digest: same=true err=<nil>

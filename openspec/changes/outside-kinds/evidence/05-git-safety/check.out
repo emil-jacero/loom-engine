@@ -1,0 +1,30 @@
+git version 2.56.1
+== sha1: names of the tag, with the peeled commit
+360f16da456ffeae962b27ab89da38be52bfe56f	refs/tags/v1
+2024960b9aab31f0d08a189761301cacd76e3c5d	refs/tags/v1^{}
+fetch of a commit that is no head: exit 0
+own hash equals the id
+== sha256: names of the tag, with the peeled commit
+5a63c38f5ccaff6c6571481043f991e5f17f5adf58ba78f629025e71954595f7	refs/tags/v1
+0190e93d996ba9e6e08ab166afe1cd16f93d77179162e1e1bd9943e6a3747dbb	refs/tags/v1^{}
+fetch of a commit that is no head: exit 0
+own hash equals the id
+== sha256 source into a sha1 repository
+fatal: couldn't find remote ref 600c419120658e81542d5d174791aa1a9fa1dd095ec57a816b89b3e92586432e
+exit 128
+== ext transport
+fatal: transport 'ext' not allowed
+exit 128
+no program ran
+== a name with a hyphen, as a full ref
+exit 0
+== a place with nothing there
+fatal: '<temporary folder>/none' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+exit 128
+== ssh prompt with no terminal
+Enter passphrase for "key": Load key "key": incorrect passphrase supplied to decrypt private key
+exit 255 (a key with a passphrase, no terminal)

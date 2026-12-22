@@ -29,7 +29,7 @@ Status: approved by the owner, 2026-11-21. MVP step 2 in `docs/mvp.md`. Every la
 9. **Artifacts never change.** The report and each raw source are stored once, under their SHA-256 digest, and the step's end record points to them. A conversation stays inline in the journal.
    *Violation:* code that overwrites or deletes a file in the artifact directory, or an artifact whose name is not its digest.
 
-10. **Boring tools.** The Go standard library, SQLite and subprocesses. A new dependency needs a reason, written in an ADR.
+10. **Boring tools.** The Go standard library, SQLite and subprocesses. A new dependency needs a reason, written in an ADR. When several libraries do the job, Loom takes the established one: it has stable versions and an active security team.
     *Violation:* a new line in `go.mod` or `pyproject.toml` that no ADR explains.
 
 ## Journal event names
