@@ -76,6 +76,9 @@ type FrozenRevision struct {
 	Maker    string `json:"maker"`
 	Time     string `json:"time"`
 	Why      string `json:"why"`
+	// StorageKind is set for a pointer only, so that a frozen file with no
+	// pointer keeps the bytes that its stored digest names.
+	StorageKind string `json:"storage_kind,omitempty"`
 }
 
 // digestPrefix starts the name of an artifact in the target of a frozen
@@ -155,9 +158,11 @@ func (s *SQLite) frozenFile(workflow string, bound map[string]BoundMemory) (Froz
 				return err
 			}
 			for _, v := range revs {
-				f.Revisions[name] = append(f.Revisions[name], FrozenRevision{
-					Revision: v.Number, Digest: v.Digest, Maker: v.MakerName(), Time: v.Time, Why: v.Why,
-				})
+				listed := FrozenRevision{Revision: v.Number, Digest: v.Digest, Maker: v.MakerName(), Time: v.Time, Why: v.Why}
+				if v.IsPointer() {
+					listed.StorageKind = v.StorageKind
+				}
+				f.Revisions[name] = append(f.Revisions[name], listed)
 			}
 		}
 		return nil
@@ -270,7 +275,7 @@ const (
 // frozen file as snapshot.json, journals/<run id>.jsonl for each listed run
 // with its journal records up to journal_end, and artifacts/<digest> with a
 // copy of each artifact that a listed feedback record or a listed revision
-// points at. Every file is a file of its own: the function of a step runs
+// points at. A revision that is a pointer has no file. Every file is a file of its own: the function of a step runs
 // in a container, which gets the folder and not what a link points at.
 //
 // All of it comes from the frozen file that the run start record of the run
@@ -337,7 +342,7 @@ func (s *SQLite) writeSnapshotFolder(ref SnapshotRef, dir string) error {
 
 // artifacts returns the digest of each artifact that a feedback record or a
 // revision in the frozen file points at, once each, sorted. A record on a
-// gate points at none.
+// gate points at none, and neither does a revision that is a pointer.
 func (f FrozenFile) artifacts() ([]string, error) {
 	found := map[string]bool{}
 	for _, rec := range f.Feedback {
@@ -355,6 +360,9 @@ func (f FrozenFile) artifacts() ([]string, error) {
 	}
 	for name, revs := range f.Revisions {
 		for _, v := range revs {
+			if v.StorageKind != "" {
+				continue
+			}
 			if err := checkFileName(v.Digest); err != nil {
 				return nil, fmt.Errorf("%s@%d: artifact %w", name, v.Revision, err)
 			}
