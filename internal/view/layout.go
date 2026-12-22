@@ -2,6 +2,7 @@ package view
 
 import (
 	"maps"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,11 +18,28 @@ type Drawing struct {
 	// mark above it.
 	Entry string `json:"entry"`
 	Start Point  `json:"start"`
-	Nodes []Node `json:"nodes"`
-	Edges []Edge `json:"edges"`
-	// Width and Height are the size of the whole drawing.
+	// Memory holds a mark for each memory the workflow declares, beside
+	// the start mark, by name.
+	Memory []MemoryMark `json:"memory"`
+	Nodes  []Node       `json:"nodes"`
+	Edges  []Edge       `json:"edges"`
+	// Width and Height are the size of the whole drawing: every shape and
+	// line lies inside it.
 	Width  int `json:"width"`
 	Height int `json:"height"`
+}
+
+// MemoryMark is the mark of a memory beside the start mark: its name, and
+// Write when the workflow declares it with write. X and Y are its top left
+// corner. Points is the route of its line from the start mark to it.
+type MemoryMark struct {
+	Name   string  `json:"name"`
+	Write  bool    `json:"write"`
+	X      int     `json:"x"`
+	Y      int     `json:"y"`
+	W      int     `json:"w"`
+	H      int     `json:"h"`
+	Points []Point `json:"points"`
 }
 
 // Node is one shape of a drawing: a step of the workflow, or one of the two
@@ -90,6 +108,8 @@ const (
 	colGap     = 80  // between two shapes of one row
 	startRoom  = 28  // the height of the start mark
 	memoryRow  = 50  // the height of each memory beside the start mark
+	memoryH    = 40  // the height of a memory mark: its icon and two lines
+	memoryText = 50  // left of a memory mark: its icon, before its text
 	startGap   = 46  // between the start row and the entry
 	loopRoom   = 120 // left of the shapes: the first loop line with its label
 	loopLane   = 44  // left of that: each further loop line
@@ -97,7 +117,8 @@ const (
 	glyphW     = 22  // one outcome mark in a cluster
 	railGap    = 40  // between the widest cluster and the line down to abandon
 	chipPad    = 18  // the padding of a label chip
-	startLabel = 300 // right of the start mark: its label and each memory
+	labelRoom  = 66  // right of the start mark, past its name: the word start
+	memoryGap  = 48  // between the label of the start mark and the memory marks
 )
 
 // exit is one way out of a step: its label and where it leads.
@@ -327,8 +348,19 @@ func Layout(wf kernel.LoadedWorkflow) Drawing {
 	} else {
 		out.Start = Point{centre, startY}
 	}
-	width := max(rail+endW/2, out.Start.X+startLabel) + margin
-	out.Width = width
+	// The memory marks stand right of the label of the start mark, one
+	// under another, each with a line from the end of that label.
+	label := out.Start.X + labelRoom + textWidth(filepath.Base(wf.Dir), 16)
+	wide := max(rail+endW/2, label)
+	out.Memory = []MemoryMark{}
+	for i, m := range memory {
+		mark := MemoryMark{Name: m.Name, Write: m.Write, X: label + memoryGap, Y: out.Start.Y - startRoom/2 - 4 + i*memoryRow, H: memoryH}
+		mark.W = memoryText + max(textWidth("memory "+m.Name, 14), textWidth(memorySub(m.Write), 12)) + 10
+		mark.Points = []Point{{label, out.Start.Y}, {mark.X, mark.Y + memoryH/2 - 2}}
+		out.Memory = append(out.Memory, mark)
+		wide = max(wide, mark.X+mark.W)
+	}
+	out.Width = wide + margin
 	ids := append(slices.Clone(order), kindDeliver, kindAbandon)
 	for _, id := range ids {
 		if n, ok := nodes[id]; ok {
@@ -381,6 +413,15 @@ func memoryUses(decl map[string]kernel.MemoryDecl) []MemoryUse {
 		out = append(out, MemoryUse{Name: name, Write: decl[name].Write})
 	}
 	return out
+}
+
+// memorySub is the line under the name of a memory mark. The page writes
+// the same text.
+func memorySub(write bool) string {
+	if write {
+		return "read and write"
+	}
+	return "read"
 }
 
 // stepNode makes the shape of a step, sized for what it shows. A gate

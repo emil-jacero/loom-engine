@@ -1206,19 +1206,13 @@ function drawDrawing(d, name) {
   const start = S("g", { class: "n n-start" }, S("title", { text: `a run starts at ${d.entry}` }), S("circle", { cx: st.x, cy: st.y, r: 13 }), icon("start", st.x - 6, st.y - 6, 12, "fill"));
   start.append(S("text", { x: st.x + 24, y: st.y + 5, class: "nm", text: name }), S("text", { x: st.x + 32 + textW(name, 16), y: st.y + 5, class: "sub", text: "start" }));
   g.append(start);
-  let right = d.width;
-  const memory = new Map();
-  for (const n of d.nodes) for (const m of n.memory || []) memory.set(m.name, memory.get(m.name) || m.write);
-  const mx = st.x + 80 + textW(name, 16) + 40;
-  [...memory].forEach(([m, write], i) => {
-    const y = st.y - 14 + i * 50;
-    line(g, [{ x: mx - 54, y: st.y }, { x: mx - 6, y: y + 14 }], "e-ip");
-    const n = S("g", { class: "mem" }, S("title", { text: write ? `memory ${m}: each step reads it, and a step writes its next revision` : `memory ${m}: bound at start, each step reads it` }), icon("memory", mx, y - 4, 36));
-    if (write) n.append(icon("write", mx + 24, y + 16, 16));
-    n.append(S("text", { x: mx + 44, y: y + 12, class: "mono", text: "memory " + m }), S("text", { x: mx + 44, y: y + 29, class: "sub", text: write ? "read and write" : "read" }));
+  for (const m of d.memory || []) {
+    line(g, m.points, "e-ip");
+    const n = S("g", { class: "mem" }, S("title", { text: m.write ? `memory ${m.name}: each step reads it, and a step writes its next revision` : `memory ${m.name}: bound at start, each step reads it` }), icon("memory", m.x + 6, m.y, 36));
+    if (m.write) n.append(icon("write", m.x + 30, m.y + 20, 16));
+    n.append(S("text", { x: m.x + 50, y: m.y + 16, class: "mono", text: "memory " + m.name }), S("text", { x: m.x + 50, y: m.y + 33, class: "sub", text: m.write ? "read and write" : "read" }));
     g.append(n);
-    right = Math.max(right, mx + 60 + textW("memory " + m, 14) + 20);
-  });
+  }
   const entry = nodes.get(d.entry);
   if (entry) line(g, [{ x: st.x, y: st.y + 17 }, { x: st.x, y: entry.y - 2 }], "e-fwd", "fwd");
 
@@ -1245,9 +1239,9 @@ function drawDrawing(d, name) {
     else drawEnd(g, n);
   }
   g.append(top);
-  svg.setAttribute("width", right);
+  svg.setAttribute("width", d.width);
   svg.setAttribute("height", d.height);
-  svg.setAttribute("viewBox", `0 0 ${right} ${d.height}`);
+  svg.setAttribute("viewBox", `0 0 ${d.width} ${d.height}`);
   $("wfdraw").replaceChildren(svg);
 }
 

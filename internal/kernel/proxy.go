@@ -224,7 +224,12 @@ func (p *ModelProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	reply, err := io.ReadAll(io.LimitReader(resp.Body, maxModelBody))
+	// One byte past the cap tells a reply past it from one of the cap.
+	reply, err := io.ReadAll(io.LimitReader(resp.Body, maxModelBody+1))
+	past := int64(len(reply)) > maxModelBody
+	if past {
+		reply = reply[:maxModelBody]
+	}
 	end := readReply(reply)
 	fromResponse(&end, resp)
 	if err != nil {
@@ -232,6 +237,16 @@ func (p *ModelProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		end.Status, end.Error = CallError, short("the reply could not be read: "+err.Error())
 		p.recordEnd(l, call, started, end, reply)
 		return
+	}
+	if past {
+		// As for a stream: the engine gets the bytes within the cap, and
+		// then sees that the reply did not end well.
+		w.WriteHeader(resp.StatusCode)
+		w.Write(reply)                        //nolint:errcheck // the reply is broken off either way
+		http.NewResponseController(w).Flush() //nolint:errcheck
+		end.Status, end.Error = CallError, pastCap()
+		p.recordEnd(l, call, started, end, reply)
+		panic(http.ErrAbortHandler)
 	}
 	if tool := calledInMessage(reply, l.keep); tool != "" {
 		l.refuse(tool)
@@ -387,27 +402,33 @@ func short(text string) string {
 // events together into the end entry of the call. An event that starts a
 // call to a tool the step does not allow is not passed on: the reply ends
 // there with an error, so Dagger never runs the tool. It returns the end
-// entry with its status, the first maxModelBody bytes that arrived from the
-// model API, as the JSON path keeps them, and whether the reply to the engine
-// must be broken off. Every event within the cap passes on, however long the
-// stream is; an event longer than maxModelBody breaks the reply off, so no
-// buffer of the proxy grows past the cap.
+// entry with its status, the bytes that arrived from the model API, and
+// whether the reply to the engine must be broken off.
+//
+// A stream reaches the engine only up to maxModelBody bytes. A stream past
+// the cap is passed on to its first maxModelBody bytes, the event where the
+// cap falls cut there, and then broken off. An event cut short is never
+// dispatched by the engine, so the end entry holds only the events before
+// it, and its status is error. So the stored reply and the end entry hold
+// what the step got, and no buffer of the proxy grows past the cap.
 func (p *ModelProxy) stream(w http.ResponseWriter, resp *http.Response, l *ProxyLaunch) (ModelCallEnd, []byte, bool) {
 	w.WriteHeader(resp.StatusCode)
 	flush := http.NewResponseController(w).Flush
 	in := bufio.NewReader(resp.Body)
 	var parsed streamReply
-	arrived := firstBytes{left: maxModelBody}
+	var arrived bytes.Buffer
 	var event []byte
 	for {
-		line, err := readLine(in, maxModelBody-int64(len(event)))
-		arrived.Write(line) //nolint:errcheck // it never fails
+		line, err := readLine(in, maxModelBody-int64(arrived.Len()))
+		arrived.Write(line) //nolint:errcheck // a bytes.Buffer never fails
 		event = append(event, line...)
-		if errors.Is(err, errLongEvent) {
-			// The event is not passed on: the engine must see that the
-			// reply did not end well.
+		if errors.Is(err, errPastCap) {
+			// The engine gets the bytes within the cap, and then sees that
+			// the reply did not end well.
+			w.Write(event) //nolint:errcheck // the reply is broken off either way
+			flush()        //nolint:errcheck
 			end := parsed.end()
-			end.Status, end.Error = CallError, short(fmt.Sprintf("an event of the stream is longer than %d bytes", maxModelBody))
+			end.Status, end.Error = CallError, pastCap()
 			return end, arrived.Bytes(), true
 		}
 		if blank := len(bytes.TrimRight(line, "\r\n")) == 0; blank || err != nil {
@@ -439,17 +460,24 @@ func (p *ModelProxy) stream(w http.ResponseWriter, resp *http.Response, l *Proxy
 	}
 }
 
-// errLongEvent means that one event of a stream is longer than maxModelBody.
-var errLongEvent = errors.New("the event is longer than the cap of the proxy")
+// errPastCap means that a reply goes on past maxModelBody bytes.
+var errPastCap = errors.New("the reply is longer than the cap of the proxy")
 
-// readLine reads one line, with its line end, of at most most bytes. A
-// longer line gives its first most bytes and errLongEvent.
+// pastCap is the error text of a reply that was broken off at the cap.
+func pastCap() string {
+	return fmt.Sprintf("the reply is longer than the cap of %d bytes, so it was broken off there", maxModelBody)
+}
+
+// readLine reads one line, with its line end, of at most most bytes. When
+// more bytes follow within the line or after it, it gives the first most
+// bytes and errPastCap. A reply that ends right at most bytes gives its
+// last line and io.EOF on the next read, so it is not past the cap.
 func readLine(in *bufio.Reader, most int64) ([]byte, error) {
 	var line []byte
 	for {
 		part, err := in.ReadSlice('\n')
 		if room := most - int64(len(line)); int64(len(part)) > room {
-			return append(line, part[:max(room, 0)]...), errLongEvent
+			return append(line, part[:max(room, 0)]...), errPastCap
 		}
 		line = append(line, part...)
 		if !errors.Is(err, bufio.ErrBufferFull) {
@@ -458,22 +486,8 @@ func readLine(in *bufio.Reader, most int64) ([]byte, error) {
 	}
 }
 
-// firstBytes keeps the first left bytes written to it and drops the rest.
-type firstBytes struct {
-	bytes.Buffer
-	left int64
-}
-
-func (f *firstBytes) Write(p []byte) (int, error) {
-	keep := p[:min(int64(len(p)), max(f.left, 0))]
-	f.Buffer.Write(keep) //nolint:errcheck // a bytes.Buffer never fails
-	f.left -= int64(len(keep))
-	return len(p), nil
-}
-
 // streamReply puts the events of a streamed reply together, as they arrive.
-// It keeps at most maxModelBody bytes of content blocks, deltas and usage:
-// past that, a stream's further content is passed on but not kept.
+// The stream it reads is at most maxModelBody bytes, so what it keeps is too.
 type streamReply struct {
 	blocks   []*streamBlock
 	at       map[int]*streamBlock // by the index of the event
@@ -481,16 +495,6 @@ type streamReply struct {
 	stop     string
 	stopped  bool   // message_stop has arrived
 	apiError string // the text of an error event
-	kept     int64  // the bytes of content and usage kept so far
-}
-
-// take counts n more bytes as kept, and says whether they fit in the cap.
-func (s *streamReply) take(n int) bool {
-	if s.kept+int64(n) > maxModelBody {
-		return false
-	}
-	s.kept += int64(n)
-	return true
 }
 
 // streamBlock is one content block of a stream, with the deltas of its tool
@@ -542,9 +546,6 @@ func (s *streamReply) add(event []byte) {
 	case "message_start":
 		s.usage = e.Message.Usage
 	case "content_block_start":
-		if !s.take(len(event)) {
-			return
-		}
 		b := &streamBlock{replyBlock: e.Block}
 		if s.at == nil {
 			s.at = map[int]*streamBlock{}
@@ -554,9 +555,6 @@ func (s *streamReply) add(event []byte) {
 	case "content_block_delta":
 		b := s.at[e.Index]
 		if b == nil {
-			return
-		}
-		if !s.take(len(e.Delta.Thinking) + len(e.Delta.Text) + len(e.Delta.PartialJSON)) {
 			return
 		}
 		switch e.Delta.Type {
@@ -574,9 +572,7 @@ func (s *streamReply) add(event []byte) {
 			s.usage = map[string]json.RawMessage{}
 		}
 		for k, v := range e.Usage {
-			if _, had := s.usage[k]; had || s.take(len(k)+len(v)) {
-				s.usage[k] = v
-			}
+			s.usage[k] = v
 		}
 	case "message_stop":
 		s.stopped = true
