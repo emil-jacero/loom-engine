@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"hash"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -19,6 +20,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unicode"
 )
 
 // GitKind is the storage kind git. It reads with the git program of the
@@ -41,6 +43,10 @@ const (
 	gitMaxDownload = 100 << 20
 	gitMaxMemory   = 1 << 30
 )
+
+// gitLine is the most bytes of one line of git that Loom keeps. It is far more
+// than a line with one of the names that a source can ask for.
+const gitLine = 64 << 10
 
 // gitLook is the time between two looks at a git that runs. A look costs
 // little, and in this time git grows only a little over a limit.
@@ -79,17 +85,20 @@ func (k GitKind) Resolve(ctx context.Context, src Source) (Pointer, error) {
 	branch, tag := "refs/heads/"+src.Ref, "refs/tags/"+src.Ref
 	// git gives the commit of an annotated tag on a line of its own.
 	peeled := tag + "^{}"
-	out, err := repo.git(ctx, "ls-remote", "--", src.Place, branch, tag, peeled)
-	if err != nil {
+	// git matches the end of a ref name and reads a pattern, so only a line
+	// with exactly one of these refs counts. The list of names can be long, so
+	// Loom reads it line by line and keeps these lines only.
+	refs := map[string]string{}
+	list := &lineWriter{each: func(line string) {
+		id, name, _ := strings.Cut(line, "\t")
+		if name == branch || name == tag || name == peeled {
+			refs[name] = id
+		}
+	}}
+	if err := repo.run(ctx, list, "ls-remote", "--", src.Place, branch, tag, peeled); err != nil {
 		return Pointer{}, err
 	}
-	// git matches the end of a ref name and reads a pattern, so only a line
-	// with exactly one of these refs counts.
-	refs := map[string]string{}
-	for line := range strings.Lines(string(out)) {
-		id, name, _ := strings.Cut(strings.TrimRight(line, "\n"), "\t")
-		refs[name] = id
-	}
+	list.end()
 	var id, what string
 	// A ref name of git never holds ^, so such a name is no branch and no tag.
 	if !strings.Contains(src.Ref, "^") {
@@ -204,7 +213,7 @@ var gitRepositoryVariables = []string{
 // only four transports, and no question to the person. An empty GIT_ASKPASS
 // stops git from starting any program that asks for a login. git never
 // fetches by itself an object that a filter left out. git speaks one fixed
-// language, because Loom tells a warning from a cause by the start of a line,
+// language, because Loom tells the cause of a failure by the start of a line,
 // and git translates that start.
 func gitEnvironment() []string {
 	var env []string
@@ -280,12 +289,30 @@ func folderSize(dir string) (sum int64) {
 }
 
 // git runs git in the temporary repository and returns what it printed, at most
-// MaxRecord bytes. It stops git at a limit of the download or of the memory.
-// The place is named in an error, with no login in it.
+// MaxRecord bytes.
 func (r tempRepository) git(ctx context.Context, args ...string) ([]byte, error) {
+	stdout := &cappedBuffer{max: MaxRecord}
+	if err := r.run(ctx, stdout, args...); err != nil {
+		return nil, err
+	}
+	if stdout.over {
+		return nil, r.refused("the record has more than %d MiB", MaxRecord>>20)
+	}
+	return stdout.buf.Bytes(), nil
+}
+
+// refused says why the place of the repository cannot be read, with no login
+// in the place.
+func (r tempRepository) refused(format string, values ...any) error {
+	return fmt.Errorf("cannot read %s: "+format, append([]any{WithoutLogin(r.place)}, values...)...)
+}
+
+// run runs git in the temporary repository and writes what it prints to stdout.
+// It stops git at a limit of the download or of the memory.
+func (r tempRepository) run(ctx context.Context, stdout io.Writer, args ...string) error {
 	bin, err := exec.LookPath("git")
 	if err != nil {
-		return nil, errors.New("git is missing: a git commit is read with the git program")
+		return errors.New("git is missing: a git commit is read with the git program")
 	}
 	// No maintenance runs on after the command, which could write into the
 	// folder after it is removed.
@@ -293,7 +320,8 @@ func (r tempRepository) git(ctx context.Context, args ...string) ([]byte, error)
 		"--git-dir=" + r.dir, "-c", "gc.auto=0", "-c", "maintenance.auto=false",
 	}, args...)...)
 	cmd.Dir, cmd.Env = r.dir, gitEnvironment()
-	stdout, stderr := &cappedBuffer{max: MaxRecord}, &cappedBuffer{max: 64 << 10}
+	var said gitReason
+	stderr := &lineWriter{each: said.read}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	// A session of its own has no terminal, so ssh cannot ask on it. It is
 	// also a process group, so the helpers of git end with git.
@@ -314,42 +342,84 @@ func (r tempRepository) git(ctx context.Context, args ...string) ([]byte, error)
 	if over == nil && folderSize(r.dir) > r.maxDownload {
 		over = errDownloadTooLarge
 	}
-	refused := func(format string, values ...any) ([]byte, error) {
-		return nil, fmt.Errorf("cannot read %s: "+format, append([]any{WithoutLogin(r.place)}, values...)...)
-	}
 	switch {
 	case over == errMemoryTooLarge:
-		return refused("git used more than %s of memory, which is the limit", size(r.maxMemory))
+		return r.refused("git used more than %s of memory, which is the limit", size(r.maxMemory))
 	case over == errDownloadTooLarge:
-		return refused("the download has more than %s, which is the limit", size(r.maxDownload))
+		return r.refused("the download has more than %s, which is the limit", size(r.maxDownload))
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return refused("the time of %s is over", ReadTimeout)
+		return r.refused("the time of %s is over", ReadTimeout)
 	case ctx.Err() != nil:
-		return nil, ctx.Err()
-	case stdout.over:
-		return refused("the record has more than %d MiB", MaxRecord>>20)
+		return ctx.Err()
 	case err != nil:
-		said := causeLine(stderr.buf.String())
-		if said == "" {
-			said = err.Error()
-		}
-		return refused("%s", WithoutLogin(said))
+		stderr.end()
+		return r.refused("%s", WithoutLogin(cmp.Or(said.line(), err.Error())))
 	}
-	return stdout.buf.Bytes(), nil
+	return nil
 }
 
-// causeLine is the line of the error output that says why git failed: the first
-// one that is no warning. git or ssh can warn before they fail, such as a git
-// that asks for a filter at a server that allows none. It is the first line
-// when all lines are warnings.
-func causeLine(output string) string {
-	lines := strings.Split(strings.TrimSpace(output), "\n")
-	for _, line := range lines {
-		if !strings.HasPrefix(strings.ToLower(line), "warning:") {
-			return line
+// gitReason finds, in the lines of the error output of git, the one that says why
+// git failed. git, ssh and a server can warn or explain before that line, in
+// many forms, and git starts its own reason with "fatal:" or "error:".
+type gitReason struct {
+	// found is the reason. before is the last line before it that has words.
+	// first and warning are for an output with no such reason.
+	found, before, first, warning string
+}
+
+// gitLostServer is what git says after ssh, or the server, failed. It names no
+// reason: the line before it does.
+const gitLostServer = "fatal: Could not read from remote repository."
+
+func (c *gitReason) read(line string) {
+	line = strings.TrimSpace(line)
+	switch {
+	case c.found != "" || line == "":
+	case strings.HasPrefix(strings.ToLower(line), "warning:"):
+		c.warning = cmp.Or(c.warning, line)
+	case line == gitLostServer:
+		c.found = cmp.Or(c.before, line)
+	case strings.HasPrefix(line, "fatal:") || strings.HasPrefix(line, "error:"):
+		c.found = line
+	default:
+		c.first = cmp.Or(c.first, line)
+		// A server can frame its text with lines that hold no word.
+		if strings.ContainsFunc(strings.TrimPrefix(line, "remote:"), unicode.IsLetter) {
+			c.before = line
 		}
 	}
-	return lines[0]
+}
+
+// line is the reason. With no line of git that gives one, it is the first line
+// that is no warning, and a warning when all lines are warnings.
+func (c *gitReason) line() string {
+	return cmp.Or(c.found, c.first, c.warning)
+}
+
+// lineWriter gives each line that is written to it to each, without the end of
+// the line. It keeps at most gitLine bytes of a line, and no line after it.
+type lineWriter struct {
+	each func(string)
+	line []byte
+}
+
+func (w *lineWriter) Write(p []byte) (int, error) {
+	written := len(p)
+	for {
+		part, rest, ends := bytes.Cut(p, []byte("\n"))
+		w.line = append(w.line, part[:min(len(part), gitLine-len(w.line))]...)
+		if !ends {
+			return written, nil
+		}
+		w.end()
+		p = rest
+	}
+}
+
+// end ends the line that is being written, such as a last one with no newline.
+func (w *lineWriter) end() {
+	w.each(string(w.line))
+	w.line = w.line[:0]
 }
 
 // login is the user name and the password of an address.
