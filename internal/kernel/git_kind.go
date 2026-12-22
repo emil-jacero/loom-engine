@@ -30,8 +30,16 @@ const commitMediaType = "text/x-git-commit"
 // commitID is a full commit id, of a SHA-1 or of a SHA-256 repository.
 var commitID = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 
-// Resolve turns the name of a branch in a git source into the id of its
-// commit, and reads the commit.
+// shortCommitID is hex digits that are too few, or too many, for a full
+// commit id, such as the start of one.
+var shortCommitID = regexp.MustCompile(`^[0-9a-fA-F]{4,63}$`)
+
+// errNoCommit says that a content id names an object that is no commit.
+var errNoCommit = errors.New("no commit")
+
+// Resolve turns the name in a git source into the id of a commit, and reads
+// the commit. The name is looked up as a branch, then as a tag, then taken as
+// a commit id when it has 40 or 64 hex digits.
 func (k GitKind) Resolve(ctx context.Context, src Source) (Pointer, error) {
 	ctx, cancel := context.WithTimeout(ctx, ReadTimeout)
 	defer cancel()
@@ -40,24 +48,49 @@ func (k GitKind) Resolve(ctx context.Context, src Source) (Pointer, error) {
 		return Pointer{}, err
 	}
 	defer remove()
-	ref := "refs/heads/" + src.Ref
-	out, err := git(ctx, src.Place, repo, "ls-remote", "--", src.Place, ref)
+	branch, tag := "refs/heads/"+src.Ref, "refs/tags/"+src.Ref
+	// git gives the commit of an annotated tag on a line of its own.
+	peeled := tag + "^{}"
+	out, err := git(ctx, src.Place, repo, "ls-remote", "--", src.Place, branch, tag, peeled)
 	if err != nil {
 		return Pointer{}, err
 	}
-	// git matches the end of a ref name and reads a pattern, so only the
-	// line with exactly this ref counts.
+	// git matches the end of a ref name and reads a pattern, so only a line
+	// with exactly one of these refs counts.
+	refs := map[string]string{}
 	for line := range strings.Lines(string(out)) {
 		id, name, _ := strings.Cut(strings.TrimRight(line, "\n"), "\t")
-		if name != ref {
-			continue
-		}
-		if _, err := k.Read(ctx, src.Place, id); err != nil {
-			return Pointer{}, err
-		}
-		return Pointer{Place: src.Place, ContentID: id, MediaType: commitMediaType}, nil
+		refs[name] = id
 	}
-	return Pointer{}, fmt.Errorf("no branch %q at %s", src.Ref, withoutLogin(src.Place))
+	var id, what string
+	// A ref name of git never holds ^, so such a name is no branch and no tag.
+	if !strings.Contains(src.Ref, "^") {
+		switch {
+		case refs[branch] != "":
+			id, what = refs[branch], "branch"
+		case refs[peeled] != "":
+			id, what = refs[peeled], "tag"
+		case refs[tag] != "":
+			id, what = refs[tag], "tag"
+		}
+	}
+	if id == "" {
+		switch full := strings.ToLower(src.Ref); {
+		case commitID.MatchString(full):
+			id, what = full, "commit id"
+		case shortCommitID.MatchString(src.Ref):
+			return Pointer{}, fmt.Errorf("no branch or tag %q at %s, and a commit id must be given in full", src.Ref, withoutLogin(src.Place))
+		default:
+			return Pointer{}, fmt.Errorf("no branch or tag %q at %s", src.Ref, withoutLogin(src.Place))
+		}
+	}
+	if _, err := k.Read(ctx, src.Place, id); err != nil {
+		if errors.Is(err, errNoCommit) {
+			return Pointer{}, fmt.Errorf("the %s %q at %s names no commit", what, src.Ref, withoutLogin(src.Place))
+		}
+		return Pointer{}, fmt.Errorf("the %s %q: %w", what, src.Ref, err)
+	}
+	return Pointer{Place: src.Place, ContentID: id, MediaType: commitMediaType}, nil
 }
 
 // Read returns the commit object with this id.
@@ -78,6 +111,13 @@ func (GitKind) Read(ctx context.Context, place, contentID string) ([]byte, error
 	defer remove()
 	if _, err := git(ctx, place, repo, "fetch", "--quiet", "--depth=1", "--no-tags", "--", place, contentID); err != nil {
 		return nil, err
+	}
+	kind, err := git(ctx, place, repo, "cat-file", "-t", contentID)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(string(kind)) != "commit" {
+		return nil, fmt.Errorf("%s at %s is %w", contentID, withoutLogin(place), errNoCommit)
 	}
 	record, err := git(ctx, place, repo, "cat-file", "commit", contentID)
 	if err != nil {
