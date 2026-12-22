@@ -100,6 +100,7 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/runs/{id}/stream", s.stream)
 	mux.HandleFunc("POST /api/runs/{id}/abandon", s.abandon)
 	mux.HandleFunc("POST /api/runs/{id}/answer", s.answer)
+	mux.HandleFunc("GET /api/runs/{id}/artifacts/{name}", s.artifact)
 	mux.HandleFunc("GET /api/bodies/{digest}", s.body)
 	mux.HandleFunc("GET /api/workflows", s.workflows)
 	mux.HandleFunc("GET /api/workflows/{name}/drawing", s.drawing)
@@ -347,6 +348,64 @@ func (s Server) answer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]string{"status": status, "state": state})
+}
+
+// artifact answers the newest artifact of the given name that a step of the
+// run delivered: GET /api/runs/{id}/artifacts/{name}. The name is looked up
+// in the loom.step.end entries of the run alone, never in the store's
+// artifacts, and the content is answered as it was stored, byte for byte,
+// as text/plain; charset=utf-8, so the page shows it as text. It answers
+// 404 for an unknown run and for a name that no step of the run delivered.
+// It reads the store and changes nothing.
+func (s Server) artifact(w http.ResponseWriter, r *http.Request) {
+	id, name := r.PathValue("id"), r.PathValue("name")
+	_, ok, err := s.Store.Get(id)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if !ok {
+		http.Error(w, "no run "+id, http.StatusNotFound)
+		return
+	}
+	entries, err := s.Store.Journal(id)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	digest := ""
+	for _, e := range entries {
+		if e.Event != kernel.EventStepEnd {
+			continue
+		}
+		var body struct {
+			Artifacts []kernel.ArtifactRef `json:"artifacts"`
+		}
+		if err := json.Unmarshal(e.Body, &body); err != nil {
+			continue
+		}
+		for _, a := range body.Artifacts {
+			if a.Name == name {
+				digest = a.Digest // the later delivery wins
+			}
+		}
+	}
+	if digest == "" || digest != filepath.Base(digest) {
+		http.Error(w, fmt.Sprintf("run %s delivered no artifact %q", id, name), http.StatusNotFound)
+		return
+	}
+	content, err := os.ReadFile(s.Store.Artifacts.Path(digest))
+	if errors.Is(err, fs.ErrNotExist) {
+		http.Error(w, fmt.Sprintf("the content of artifact %q of run %s is not in the store", name, id), http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Write(content) //nolint:errcheck // the page has gone away
 }
 
 // runDoc answers the view document of one run, with the status and the

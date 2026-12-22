@@ -23,7 +23,9 @@
 // waits there, a comment box and a button for each answer: a button opens a
 // confirm dialog that names the answer, and only its confirm sends POST
 // api/runs/{id}/answer, which answers the gate as loom answer does with the
-// method viewer; a refusal shows its message in the dialog. A replay of a
+// method viewer; a refusal shows its message in the dialog. A waiting
+// review also shows the text of each artifact that it shows, as plain text
+// in a scrollable block. A replay of a
 // run that no longer waits shows no controls. Start again opens the
 // Start screen filled with the run's workflow, question, prompt and memory,
 // from the run document; it queues nothing until the person presses Start
@@ -1878,8 +1880,30 @@ function gateControls(doc, s) {
     b.addEventListener("click", () => openAnswer(now.id, s.id, a));
     go.append(b);
   }
+  for (const name of s.shows || []) box.append(artifactText(now.id, name));
   box.append(lbl, ta, go);
   return box;
+}
+
+// artifactText shows an artifact that a waiting review shows, as plain text
+// in a scrollable block: its text comes from GET
+// api/runs/{id}/artifacts/{name} and is set as textContent, never as markup.
+function artifactText(run, name) {
+  const wrap = el("div", "artifact");
+  wrap.append(el("div", "artname", name));
+  const pre = el("pre", "arttext", "Loading...");
+  wrap.append(pre);
+  fetch("api/runs/" + encodeURIComponent(run) + "/artifacts/" + encodeURIComponent(name))
+    .then(async (resp) => {
+      const text = await resp.text();
+      pre.textContent = resp.ok ? text : `${resp.status}: ${text.trim()}`;
+      if (!resp.ok) pre.classList.add("err");
+    })
+    .catch((err) => {
+      pre.textContent = String(err.message || err);
+      pre.classList.add("err");
+    });
+  return wrap;
 }
 
 // openAnswer opens the confirm dialog of an answer, with the comment of the

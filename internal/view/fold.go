@@ -102,6 +102,11 @@ type Step struct {
 	// GateKind is the gate kind of the gate that the run waits at
 	// (kernel.Step.GateKindOf), and empty otherwise.
 	GateKind string `json:"gate_kind,omitempty"`
+	// Shows are the names of the artifacts that the waiting review shows
+	// (kernel.Step.GateShows), and Page is whether it has a page that can
+	// be opened (kernel.Step.GatePage). Both are left out for any other gate.
+	Shows []string `json:"shows,omitempty"`
+	Page  bool     `json:"page,omitempty"`
 	// Answer and Method are the answer of a gate and how it came, from its
 	// loom.gate.answer entry.
 	Answer  string `json:"answer,omitempty"`
@@ -286,7 +291,7 @@ func (f *folder) launchEnded(step string) {
 }
 
 // waitingGate adds the gate that the run waits at after the last entry as
-// its last step, with its answers and its gate kind. It adds none while a step visit is open, as when the
+// its last step, with its answers, its gate kind, what it shows and whether it has a page. It adds none while a step visit is open, as when the
 // status comes from the row of a run that the fold does not replay and the
 // row is ahead of the entries.
 func (f *folder) waitingGate() {
@@ -300,9 +305,10 @@ func (f *folder) waitingGate() {
 	if n := len(f.doc.Steps); n > 0 && f.doc.Steps[n-1].Ended == "" {
 		return
 	}
+	_, page := step.GatePage()
 	f.doc.Steps = append(f.doc.Steps, Step{
 		ID: step.ID, Kind: kernel.KindGate, Status: string(kernel.Waiting), Answers: step.Answers,
-		GateKind: step.GateKindOf(), Started: f.doc.Run.Updated, Launches: []Launch{},
+		GateKind: step.GateKindOf(), Shows: step.GateShows(), Page: page, Started: f.doc.Run.Updated, Launches: []Launch{},
 	})
 }
 

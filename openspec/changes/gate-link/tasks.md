@@ -21,9 +21,9 @@ The scenarios "A confirmed answer moves the run on", "A cancelled answer changes
 
 The page's text view of an artifact is proven by `verify-checklist.md`, not by a test.
 
-- [ ] 3.1 Write the tests: viewer server tests through `httptest` on a temp store for `GET /api/runs/{id}/artifacts/{name}` of a delivered artifact, an unknown run and an unknown name, and a fold test of the run document of a waiting review with `shows` and `page`; covering the scenarios of S3.
-- [ ] 3.2 Add `GET /api/runs/{id}/artifacts/{name}` to `internal/view/server.go`, and give a waiting gate `shows` and `page` in `internal/view/fold.go`. Check that the viewer tests of 3.1 pass.
-- [ ] 3.3 Show the text of each artifact that a waiting review shows on the run page in `internal/view/page`, as plain text. Check that `sh scripts/test.sh` passes.
+- [x] 3.1 Write the tests: viewer server tests through `httptest` on a temp store for `GET /api/runs/{id}/artifacts/{name}` of a delivered artifact, an unknown run and an unknown name, and a fold test of the run document of a waiting review with `shows` and `page`; covering the scenarios of S3.
+- [x] 3.2 Add `GET /api/runs/{id}/artifacts/{name}` to `internal/view/server.go`, and give a waiting gate `shows` and `page` in `internal/view/fold.go`. Check that the viewer tests of 3.1 pass.
+- [x] 3.3 Show the text of each artifact that a waiting review shows on the run page in `internal/view/page`, as plain text. Check that `sh scripts/test.sh` passes.
 
 ## 4. Open the review page from the viewer
 
