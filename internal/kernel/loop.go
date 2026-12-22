@@ -29,8 +29,11 @@ type Kernel struct {
 // run stopping, Tick ends the run as abandoned (EndStopped): no step result
 // is applied and no retry is written. A run that ended under it, as when a
 // person abandoned it between its pick and a write of the kernel, is left
-// alone: Tick prints one line on standard error and returns true. Any other
-// error of the store is returned.
+// alone: Tick prints one line on standard error and returns true. A read
+// of the run's status that fails during the launch stops the watch but not
+// the launch: Tick writes the launch's result as usual and then returns the
+// read's error, wrapped, or the error of that write when the write fails.
+// Any other error of the store is returned.
 func (k *Kernel) Tick(ctx context.Context) (bool, error) {
 	run, ok, err := k.Store.NextReady(k.skipped...)
 	if err != nil || !ok {
@@ -76,13 +79,27 @@ func (k *Kernel) Tick(ctx context.Context) (bool, error) {
 	} else {
 		launchCtx, cancel = context.WithCancel(ctx)
 	}
-	stopped := k.watch(run.ID, cancel)
+	stop := k.watch(run.ID, cancel)
 	out, err := k.Runner.Launch(launchCtx, run.Module, step, bundle, folder)
 	cancel()
-	if stopped() {
+	stopped, readErr := stop()
+	if stopped {
 		// A person asked to stop the run, and the launch was cut for it.
 		return k.leaveEnded(run, k.Store.EndStopped(run.ID))
 	}
+	worked, err := k.recordLaunch(run, out, err)
+	if err == nil && readErr != nil {
+		// The result of the launch is written; the failed read of the
+		// watch is returned now, as any other error of the store.
+		err = fmt.Errorf("run %s: read its status during the launch: %w", run.ID, readErr)
+	}
+	return worked, err
+}
+
+// recordLaunch writes the result of a launch of run that no stop cut: a
+// retry for a launch that failed or returned no valid envelope, and the
+// step's record otherwise, through leaveEnded.
+func (k *Kernel) recordLaunch(run Run, out []byte, err error) (bool, error) {
 	if err != nil {
 		return k.leaveEnded(run, k.Store.Retry(run, "launch: "+err.Error()))
 	}
@@ -112,40 +129,52 @@ func (k *Kernel) Tick(ctx context.Context) (bool, error) {
 // launch runs, and calls cancel when the run is stopping. It returns a
 // function that the kernel calls once the launch has returned: it ends the
 // watch, waits for the goroutine to end, and reports whether the watch cut
-// the launch. With Poll 0 there is no watch, and the launch is never cut.
+// the launch, and the error of a read that failed. With Poll 0 there is no
+// watch, and the launch is never cut.
 //
-// A read that fails is passed over: the write of the launch's result is
-// guarded by the run's status, so a stop that the watch misses still ends
-// the run after the launch. The store's one connection is held only for
-// the length of one read, so the watch never blocks the writes of the
-// model-call proxy during the launch for longer than that.
-func (k *Kernel) watch(runID string, cancel context.CancelFunc) func() bool {
+// The watch stops at its first read that fails, and leaves the launch to
+// run: the write of the launch's result is guarded by the run's status, so
+// a stop that the watch misses still ends the run after the launch. Tick
+// returns the read's error once that result is written. The store's one
+// connection is held only for the length of one read, so the watch never
+// blocks the writes of the model-call proxy during the launch for longer
+// than that.
+func (k *Kernel) watch(runID string, cancel context.CancelFunc) func() (bool, error) {
 	if k.Poll <= 0 {
-		return func() bool { return false }
+		return func() (bool, error) { return false, nil }
+	}
+	type end struct {
+		stopped bool
+		err     error
 	}
 	done := make(chan struct{})
-	ended := make(chan bool, 1)
+	ended := make(chan end, 1)
 	go func() {
 		ticker := time.NewTicker(k.Poll)
 		defer ticker.Stop()
 		for {
 			select {
 			case <-done:
-				ended <- false
+				ended <- end{}
 				return
 			case <-ticker.C:
 			}
 			r, ok, err := k.Store.Get(runID)
-			if err == nil && ok && r.Status == Stopping {
+			if err != nil {
+				ended <- end{err: err}
+				return
+			}
+			if ok && r.Status == Stopping {
 				cancel()
-				ended <- true
+				ended <- end{stopped: true}
 				return
 			}
 		}
 	}()
-	return func() bool {
+	return func() (bool, error) {
 		close(done)
-		return <-ended
+		e := <-ended
+		return e.stopped, e.err
 	}
 }
 

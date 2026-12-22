@@ -293,7 +293,7 @@ function drawHead(doc) {
   // earlier entry.
   const now = (view.whole || doc).run;
   $("run-abandon").hidden = !now.abandonable;
-  drawEnd(r.end);
+  drawRunEnd(r.end);
   drawAgain(now);
   $("run-question").textContent = (r.input && r.input.question) || "";
   $("run-duration").textContent = duration(ms(r.updated) - ms(r.started)) || "0 ms";
@@ -1740,10 +1740,10 @@ $("start-memadd").addEventListener("click", () => memoryRow("").focus());
 
 // --- Who ended a run, and Start again ---
 
-// drawEnd shows in the header who asked for the end of the run, and the
+// drawRunEnd shows in the header who asked for the end of the run, and the
 // reason, when the run document holds them. A run that its workflow ended,
 // or one that has not ended, shows nothing.
-function drawEnd(end) {
+function drawRunEnd(end) {
   const box = $("run-end");
   box.hidden = !end;
   if (!end) return;

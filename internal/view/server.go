@@ -245,10 +245,16 @@ func (s Server) abandon(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the body of an abandon is a JSON object, sent as application/json", http.StatusBadRequest)
 		return
 	}
-	var req abandonRequest
+	// req is a pointer so that the body null, which decodes into a struct
+	// as an empty object, is seen and refused as no object.
+	var req *abandonRequest
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, startBodyLimit))
 	if err := dec.Decode(&req); err != nil {
 		http.Error(w, "the body of an abandon is not a JSON object with an optional reason: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	if req == nil {
+		http.Error(w, "the body of an abandon is not a JSON object with an optional reason: null", http.StatusBadRequest)
 		return
 	}
 	if _, err := dec.Token(); err != io.EOF {
