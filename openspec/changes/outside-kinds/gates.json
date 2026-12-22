@@ -1,0 +1,14 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "assumption",
+      "contract"
+    ],
+    "reason": "The change alters what the loom artifact commands take and print, adds three facts of the kernel and an optional field of the frozen file, which are public contracts. The plan also holds choices of the agent that no answer of the owner settled, listed in decisions.md.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-22T12:17:02Z"
+  }
+}
