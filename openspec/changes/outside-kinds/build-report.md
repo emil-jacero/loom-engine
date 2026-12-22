@@ -449,3 +449,56 @@ Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text
 Check command: `sh scripts/check.sh`, exit 0 before the fix commits, the docs commit and the commit of the spec.
 
 The leads of pass 5 stand in the debt log as D163 to D174.
+
+## Fix round 6
+
+Round 6, after pass 6 of verify (full, `26fbe9c..32c92f5`), which had 6 open findings. The owner decided to fix all six, and the control characters of the lead F155 with them.
+
+| Finding | What it said | Route | Outcome |
+| --- | --- | --- | --- |
+| F174 | When a connection over ssh breaks, the reason of ssh was lost | Test first | Fixed: a reason of ssh stands in place of any later line of git |
+| F148 | A last line of ssh with no letter was skipped, and the spec did not say so | Test first | Fixed: a line with a letter or a digit counts, and the spec says so |
+| F149 | A git that only warns had its warning shown as the cause | Test first | Fixed: the message gives the exit status |
+| F150 | With two helpers in one login file, the wrong one was asked first | Test first | Fixed in the code, so the sentence of the docs is true |
+| F175 | A login under `https://docker.io` was not found | Test first | Fixed |
+| F147 | The plan said that an error has one line | Docs | Fixed in `design.md` |
+
+The lead F155 (control characters of a server in a message) is fixed too.
+
+### Commits of round 6
+
+- `a1137b4` test(kernel): cover a broken connection and the codes of a server (`Tests-For: verify`, with the edits of the spec and the plan)
+- `e4b0f78` fix(kernel): keep the reason of ssh when a connection breaks
+- `7eb43ac` fix(kernel): find Docker Hub under its name with a scheme
+- `f6ef161` docs(kernel): describe the message of a connection that breaks
+
+### Checks of round 6
+
+- Red check: nine tests were red, for the reasons of the findings. The guards passed, and the test writer showed each one red under a break in a scratch copy.
+- The test writer tried the real git with both versions of its protocol. That showed two more last lines of git than the finding named, and the rule covers them.
+- Break check of the code writer: five breaks, each red.
+- Test lock against `a1137b4`: no test file changed.
+- The whole suite passed after the fixes, without cached results. The git, web and registry tests passed twice with the race detector.
+
+### Bugs left
+
+Both are rare, so they go to the debt log, as the owner decided for such points.
+
+- A server can send characters that change the direction of the text, such as U+202E. They are no control characters, so they stay in a message.
+- Before `fatal: early EOF`, git can print a line of its own with no `fatal:`. It can then stand behind "The last line before it".
+
+### One more difference to podman
+
+For a key with a scheme and a path, such as `https://example.com/charts`, podman uses the login for the whole registry. Loom ignores the key, because a login for another path is never sent. The owner was told on 2026-12-22.
+
+### Questions to the owner in round 6
+
+Two, on 2026-12-22. All six points are fixed. And from the next pass on, a rare point goes to the debt log with the outcome `kept`, and the owner sees it in the final review. A point still goes to the owner as a question when it loses data, shows a login, breaks a normal read or breaks a decision of the owner.
+
+### Rules of round 6
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+Check command: `sh scripts/check.sh`, exit 0 before the fix commits and before the docs commit.
+
+The leads of pass 6 stand in the debt log as D175 to D189.

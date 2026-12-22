@@ -300,6 +300,58 @@ passes:
   - Held the code, the tests and the docs of the whole diff to each decision; compared
     the login choice with podman 6.2.0 on six made-up login files, and tried one more
     warning of the real ssh, with scratch tests through a Go overlay.
+- number: 6
+  kind: full
+  base: main
+  rules: openspec/verify.md
+  from: 26fbe9cd5c6d27558373b6bc18a18dcd01996dea
+  to: 32c92f56770d3f435d371412ffac0de4ba534138
+  at: '2026-12-22T16:32:47Z'
+  ran:
+  - verify_rules
+  - adr
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - openspec
+  - unasked
+  - docs
+  - code_review
+  - smell
+  - decisions
+  notes:
+  - Each of the four user stories has a requirement that covers it, i2c.yaml is unchanged,
+    and the container of the Dagger engine is up.
+  - 'Read ADR 0025, the only ADR in the diff, with the seven questions of Review:
+    all pass. The one changed sentence corrects who checks a record, and it agrees
+    with GitKind.Read, OCIKind.Read and storage_kind.go. Project rules: i2c.yaml repo.rules.decision_records'
+  - No OFFENCE, UNCOMMITTED or IGNORED RECORD line; the lock holds against main.
+  - Every added test has a Scenario line; TestMain in internal/kernel/oci_kind_encryption_test.go
+    is a Go test-program hook, not a test, and is left out.
+  - Every added test has a Fails when line; no two added tests share one.
+  - All four new or changed Go modules (oras-go v2.7.1, go-digest, image-spec, x/sync
+    v0.25.0) are named in the Libraries section of design.md.
+  - 19 of 19 tasks are done; each ADDED and MODIFIED requirement has code, and each
+    of the 121 scenarios has a test; openspec validate --strict passed; no CRITICAL
+    issue and one WARNING (F147)
+  - Read the whole diff of the code, the docs and the plan against the four delta
+    specs, tasks.md and the Done when lines, with a second look at the commits since
+    pass 5; both findings were shown with a scratch test through a Go overlay. F7
+    of pass 1 still holds and was not recorded again.
+  - Read every doc that the diff touched, and searched all docs for the changed commands,
+    facts, files and limits; one try with stand-in credential helpers.
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit, repo.rules.release'
+  - No CWE Top 25 weakness found; 11 leads and 2 items outside the change recorded.
+    The introduced_by of F169 should be 1262a0b, not b8dc0e4.
+  - Compared the choice of a login with podman 6.2.0 on 451 made-up login files, and
+    tried the messages of ssh with a stand-in; each other decision holds in the code.
 findings:
 - id: F1
   pass: 1
@@ -2377,6 +2429,548 @@ findings:
     line of git that it could not read from the remote repository.'
   where: internal/kernel/git_kind.go:394
   introduced_by: ca041b6
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F139
+  pass: 6
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit fc36be88ce8641ca8ac941f3917295e12268ac44 has the type docs in its title,
+    not the words the repo gives for a build report; the owner answered keep.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F140
+  pass: 6
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit 830465f2db9284358d95b05584ced52928845513 has the type docs for a change
+    to the usage text in Go code; the owner answered keep.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F141
+  pass: 6
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit 1d7385c53e72c7be48301296d71b43da33ca4e8f has no body that says why the
+    decision record changed; the owner answered keep.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F142
+  pass: 6
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit 54ad8426a1fb956944d0ec47d5e69453d9188e7c has no body that says why the
+    memory has a limit; the owner answered keep.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F143
+  pass: 6
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit 999acf4823ac08a89e9b92b79b6692f93a6930c2 is a breaking change of the
+    add command with no BREAKING CHANGE footer; the owner answered keep.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F144
+  pass: 6
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit a6597269f4d532b5c51ef091ff70c97f11b0c214 is a breaking change of the
+    add command with no BREAKING CHANGE footer; the owner answered keep.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F145
+  pass: 6
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit bff4da1a66f4388a086ff7ef1170c66224c7df50 is a breaking change of the
+    add command with no BREAKING CHANGE footer; the owner answered keep.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F146
+  pass: 6
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit 425e59b0cfbe064b259f2fbb2a30281aecef2c0f has no body that says why the
+    rule of the test strategy changed; the owner answered keep.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F147
+  pass: 6
+  check: openspec
+  kind: finding
+  cites: 'design.md, Interface sheet, Artifact commands: "Every command exits 0 when
+    it did what it says, and 1 with one line `loom: <message>` on standard error when
+    it refuses or fails."'
+  why: The design says that a command that fails prints one line, but since the last
+    fix the message for an unknown last line of ssh has two lines, as a try with a
+    stand-in for ssh showed, so the design must name this exception, which the owner
+    chose.
+  where: internal/kernel/git_kind.go:402
+  introduced_by: b8dc0e4
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F148
+  pass: 6
+  check: unasked
+  kind: finding
+  cites: 'storage-kinds, requirement "A failed read by git says why": "The last line
+    of ssh SHALL follow it, unless it belongs to a warning that Loom knows, or comes
+    after a warning in a frame." Searched also its four scenarios, the interface sheet
+    of the storage kind git, tasks 3.1 to 3.3, the Done when line of S3 and the answer
+    of the owner on the last line of ssh: none names a line without letters.'
+  why: Loom also skips a last line of ssh that holds no letter, which the spec does
+    not name as an exception, so in a try with a stand-in for ssh that printed a welcome
+    text and then "#403 (12-7)" the message gave the welcome text as "The last line
+    before it", and with only "=== 403 ===" it gave no line of ssh at all.
+  where: internal/kernel/git_kind.go:416
+  introduced_by: a157bc8
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F149
+  pass: 6
+  check: unasked
+  kind: finding
+  cites: 'storage-kinds, requirement "A failed read by git says why": "A warning MUST
+    NOT take its place". Searched also its four scenarios, the interface sheet of
+    the storage kind git, tasks 3.1 to 3.3 and the Done when line of S3: none asks
+    to show a warning when git ends with no line that says why.'
+  why: 'When git prints only a warning and ends without a reason, Loom shows that
+    warning as if it were the cause and leaves out how git ended, so in a try with
+    a stand-in for git that printed a warning and ended with the exit code 128 the
+    message was only "cannot read https://git.example/tool.git: warning: redirecting
+    to https://git.example/tool.git/".'
+  where: internal/kernel/git_kind.go:441
+  introduced_by: a157bc8
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F150
+  pass: 6
+  check: docs
+  kind: finding
+  cites: 'internal/kernel/oci_kind.go, choose: with credsStore in the file, the helper
+    for every registry is asked for docker.io before the helper that credHelpers names
+    for https://index.docker.io/v1/'
+  why: The line says that a helper which credHelpers names under https://index.docker.io/v1/
+    is asked alone, but when the same login file also names a helper for every registry
+    under credsStore, Loom asks that other helper for docker.io first, as a try with
+    two stand-in helpers showed.
+  where: docs/reference.md:174
+  introduced_by: f1bb157
+  type: docs
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F151
+  pass: 6
+  check: docs
+  kind: lead
+  cites: null
+  why: The prompt of the distiller tells the model that the snapshot folder holds
+    each artifact that the frozen file points at, but the folder now holds no file
+    for a revision that is a pointer, so the model can spend a call on a file that
+    is not there.
+  where: workflows/recall/modules/distill/src/recall_distill/prompts.py:41
+  introduced_by: 26d70c9
+  type: code
+  route: null
+  outcome: null
+  debt: D175
+- id: F152
+  pass: 6
+  check: docs
+  kind: outside
+  cites: null
+  why: The table says that the kernel loop is the only writer of the artifact directory,
+    but the commands loom artifact add and loom artifact edit write files there too,
+    and edit did so before this change.
+  where: docs/architecture.md:17
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: D176
+- id: F153
+  pass: 6
+  check: code_review
+  kind: answered
+  cites: 'build-report.md, Answers: past, keep; rule: i2c.yaml repo.rules.release.typing'
+  why: 'Past commit: fc36be8 "docs(openspec): add the build report of outside-kinds"
+    does not have the title that the repo gives for a build report, and the owner
+    decided to keep it.'
+  where: null
+  introduced_by: fc36be8
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F154
+  pass: 6
+  check: code_review
+  kind: answered
+  cites: 'build-report.md, Answers: past, keep; rule: i2c.yaml repo.rules.release.typing'
+  why: 'Past commit: 830465f "docs(cli): name what a source can be in the artifact
+    usage" has the type docs although it changes only Go code, and the owner decided
+    to keep it.'
+  where: null
+  introduced_by: 830465f
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F155
+  pass: 6
+  check: smell
+  kind: lead
+  cites: null
+  why: The message `c.found = line + "\n" + gitLastLine + c.last` repeats the last
+    line of ssh with its control characters, so in a check a line of a server with
+    a terminal code that clears the screen stood unchanged in the message, and a hostile
+    server can change what the person sees in the terminal.
+  where: internal/kernel/git_kind.go:402
+  introduced_by: b8dc0e4
+  type: security
+  route: null
+  outcome: null
+  debt: D177
+- id: F156
+  pass: 6
+  check: code_review
+  kind: answered
+  cites: 'build-report.md, Answers: past, keep; rule: i2c.yaml repo.rules.commit.body'
+  why: 'Past commit: 1d7385c "docs(kernel): describe the download limit and who checks
+    a record" has no body that says why the decision record changed, and the owner
+    decided to keep it.'
+  where: null
+  introduced_by: 1d7385c
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F157
+  pass: 6
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Temporary Field: `gitReason` keeps five texts and a flag, `found,
+    known, last, first, warning string` and `framed bool`, each of which counts only
+    for some orders of the lines, and `read` sets them in eight cases whose order
+    matters, so it is hard to see which line of ssh or git ends up in the message.'
+  where: internal/kernel/git_kind.go:364-419
+  introduced_by: b8dc0e4
+  type: code
+  route: null
+  outcome: null
+  debt: D178
+- id: F158
+  pass: 6
+  check: code_review
+  kind: answered
+  cites: 'build-report.md, Answers: past, keep; rule: i2c.yaml repo.rules.commit.body'
+  why: 'Past commit: 54ad842 "fix(kernel): stop a git that uses too much memory" has
+    no body that says why the memory has a limit, and the owner decided to keep it.'
+  where: null
+  introduced_by: 54ad842
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F159
+  pass: 6
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: `choose` writes the older names of Docker Hub three
+    times, in `case "docker.io", "index.docker.io", "registry-1.docker.io"`, in the
+    list `older` and in the list `hosts`, so a change of these names must be made
+    in three places of one function.'
+  where: internal/kernel/oci_kind.go:355-384
+  introduced_by: bbb03de
+  type: code
+  route: null
+  outcome: null
+  debt: D179
+- id: F160
+  pass: 6
+  check: code_review
+  kind: answered
+  cites: 'build-report.md, Answers: past, keep; rule: i2c.yaml repo.rules.release.breaking_footer'
+  why: 'Past commit: 999acf4 "feat(cli): add and show a pointer to a git commit" makes
+    a breaking change with no BREAKING CHANGE footer, and the owner decided to keep
+    it.'
+  where: null
+  introduced_by: 999acf4
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F161
+  pass: 6
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: `readManifest` writes the start of its message,
+    `fmt.Errorf("cannot read %s: ...", place, ...)`, nine times by hand, while the
+    git reader has the helper `refused` for the same start and the web reader has
+    another one, so the wording of a failed read has no single place.'
+  where: internal/kernel/oci_kind.go:128-176
+  introduced_by: 7fb87ef
+  type: code
+  route: null
+  outcome: null
+  debt: D180
+- id: F162
+  pass: 6
+  check: code_review
+  kind: answered
+  cites: 'build-report.md, Answers: past, keep; rule: i2c.yaml repo.rules.release.breaking_footer'
+  why: 'Past commit: a659726 "feat(cli): add and show an OCI artifact as a pointer"
+    makes a breaking change with no BREAKING CHANGE footer, and the owner decided
+    to keep it.'
+  where: null
+  introduced_by: a659726
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F163
+  pass: 6
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Feature Envy: `unchanged` in the command compares six fields of two
+    `kernel.Revision` values, as in `newest.StorageKind == v.StorageKind && newest.Place
+    == v.Place`, and uses no data of its own, so the rule for when two revisions hold
+    the same belongs beside the type, where a person who adds a field would see it.'
+  where: cmd/loom/artifact.go:623-630
+  introduced_by: 06585ae
+  type: code
+  route: null
+  outcome: null
+  debt: D181
+- id: F164
+  pass: 6
+  check: code_review
+  kind: answered
+  cites: 'build-report.md, Answers: past, keep; rule: i2c.yaml repo.rules.release.breaking_footer'
+  why: 'Past commit: bff4da1 "feat(cli): add a web page as a capture" makes a breaking
+    change with no BREAKING CHANGE footer, and the owner decided to keep it.'
+  where: null
+  introduced_by: bff4da1
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F165
+  pass: 6
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Conditional Test Logic: two tests branch on `if tc.hub { ... return
+    }` inside their loop, so each of them holds two different tests, one for Docker
+    Hub and one for another registry, with their own set-up and their own checks.'
+  where: internal/kernel/oci_kind_entries_test.go:254-285
+  introduced_by: 1262a0b
+  type: test
+  route: null
+  outcome: null
+  debt: D182
+- id: F166
+  pass: 6
+  check: code_review
+  kind: answered
+  cites: 'build-report.md, Answers: past, keep; rule: i2c.yaml repo.rules.commit.body'
+  why: 'Past commit: 425e59b "docs(kernel): describe the memory limit and the level
+    of the tests" has no body that says why the rule of the test strategy changed,
+    and the owner decided to keep it.'
+  where: null
+  introduced_by: 425e59b
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F167
+  pass: 6
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: the two tests of a path of Docker Hub write
+    out by hand what the newer helpers `mustReadHubOnlyWithAda` and `mustNeedALoginForHub`
+    do, and `TestOCIKindSaysThatALoginForAnotherPathIsNone` repeats the message check
+    of `mustNeedALogin`, so the same check stands in two forms.'
+  where: internal/kernel/oci_kind_path_login_test.go:207-233
+  introduced_by: 1262a0b
+  type: test
+  route: null
+  outcome: null
+  debt: D183
+- id: F168
+  pass: 6
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: `loginText` builds the text of a login file
+    and encodes `login.User + ":" + login.Password` itself, which `WriteAll` and `basic`
+    of the shared package `ociregistry` do already, so the form of a login file stands
+    in two places of the tests.'
+  where: internal/kernel/oci_kind_entries_test.go:24-44
+  introduced_by: 1262a0b
+  type: test
+  route: null
+  outcome: null
+  debt: D184
+- id: F169
+  pass: 6
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Lazy Test: `TestGitKindSaysNoLastLineOfSSHWhenThereIsNone` gives
+    ssh the same three warnings as `TestGitKindShowsNoWarningOfSSHWithoutACause` and
+    `TestGitKindShowsNoWarningOfANewHostWithoutACause` and checks the same message
+    with one more forbidden text, so several tests check one behaviour.'
+  where: internal/kernel/git_kind_last_line_integration_test.go:148-165
+  introduced_by: b8dc0e4
+  type: test
+  route: null
+  outcome: null
+  debt: D185
+- id: F170
+  pass: 6
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Ignored Test: `StartOn` calls `t.Skipf` at any failure of `net.Listen`,
+    also for 127.0.0.1, which every computer has, so when the registry of the tests
+    cannot start for another reason, the tests of the storage kind oci are skipped
+    and not failed.'
+  where: internal/kernel/testdata/ociregistry/registry.go:133-137
+  introduced_by: d74969a
+  type: test
+  route: null
+  outcome: null
+  debt: D186
+- id: F171
+  pass: 6
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: `startSite` repeats the loop of `noProxy`
+    that clears the six proxy variables, and the page `advisoryPage` is the same text
+    as in internal/kernel/web_test.go, so a change of either must be made in both
+    packages.'
+  where: cmd/loom/artifact_web_test.go:23-54
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D187
+- id: F172
+  pass: 6
+  check: smell
+  kind: outside
+  cites: null
+  why: 'Possible Long Function in code that the change did not touch: `Bundle` has
+    66 lines that read the config of the step, load the content of each bound memory,
+    and walk the journal with two cases that each unpack the attributes and the body
+    of a record with the same error text.'
+  where: internal/kernel/sqlite.go:423-488
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D188
+- id: F173
+  pass: 6
+  check: smell
+  kind: outside
+  cites: null
+  why: 'Possible Test Code Duplication from before the change: `gatedWriteManifest`
+    repeats the whole text of `gatedManifest` and differs only in `"write": true`
+    on the memory, so a change of the steps must be made in both texts.'
+  where: internal/kernel/old_record_test.go:24-49
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D189
+- id: F174
+  pass: 6
+  check: decisions
+  kind: finding
+  cites: 'Answer of the owner to "What does Loom show when ssh ends with a line that
+    Loom does not know?": "Both lines: that of git, and then the last one of ssh"'
+  why: 'When the call over ssh breaks in the middle of the answer of the server, git
+    ends with "fatal: the remote end hung up upon initial contact" and not with the
+    one line that Loom looks for, so in a try with a stand-in for ssh Loom showed
+    only that line and dropped the last line of ssh, both an unknown one such as "Quota
+    used up, ask Ada" and a known reason such as "Connection reset by 192.0.2.1 port
+    22".'
+  where: internal/kernel/git_kind.go:407
+  introduced_by: a157bc8
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F175
+  pass: 6
+  check: decisions
+  kind: finding
+  cites: 'Answer of the owner to "Does Loom choose among several podman logins of
+    one registry as podman does?": "Yes, and the spec says so"'
+  why: When a login file holds the login of Docker Hub under https://docker.io, podman
+    6.2.0 uses it, but Loom does not know this name and says that the files hold no
+    login, as a try with the same made-up file for both programs showed, and the spec
+    does not name this difference to podman.
+  where: internal/kernel/oci_kind.go:384
+  introduced_by: bbb03de
   type: code
   route: test-first
   outcome: fixed
