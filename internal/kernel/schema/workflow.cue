@@ -51,11 +51,19 @@ import "struct"
 }
 
 // #GateStep pauses the run until a person or caller supplies a declared answer.
+// A gate declares its gate kind; a gate with no gate_kind is a choice. A
+// review declares the artifacts it shows, and may name the page that serves
+// it. The Go checks after the schema refuse shows and page on a gate that is
+// not a review, a review that shows nothing, a page that shows other than
+// one artifact, and a page result that maps to an undeclared answer. A gate
+// lists no methods.
 #GateStep: {
 	kind:        "gate"
 	answers:     [string & !="", ...(string & !="")]
 	max_visits?: int & >0
-	methods?:    [#GateMethod, ...#GateMethod]
+	gate_kind?:  #GateKind
+	shows?:      [string & !="", ...(string & !="")]
+	page?:       #GatePage
 	on?: {
 		for a in answers {
 			(a)?: #Target
@@ -66,28 +74,27 @@ import "struct"
 	}
 }
 
-// #GateMethod is one way a person can answer a gate.
-#GateMethod: #CommandMethod | #GateAnnotateMethod
+// #GateKind is what a gate asks of a person.
+#GateKind: "choice" | "review"
 
-// #ArtifactMethod is one way a person can give feedback on an artifact.
-#ArtifactMethod: #CommandMethod | #ArtifactAnnotateMethod
-
-// #CommandMethod answers a gate or gives feedback through the command line.
-#CommandMethod: {
-	kind: "command"
-}
-
-// #GateAnnotateMethod serves a review page for a gate.
+// #GatePage is the page of a review gate: a module function that shows the
+// one artifact of the review and maps its results to answers of the gate.
 // Its function defaults to "annotate" when omitted.
-#GateAnnotateMethod: {
-	kind:     "annotate"
+#GatePage: {
 	module:   string & !=""
 	function: *"annotate" | (string & !="")
-	inputs:   [string & !=""]
 	results: {
 		approve:  string & !=""
 		feedback: string & !=""
 	}
+}
+
+// #ArtifactMethod is one way a person can give feedback on an artifact.
+#ArtifactMethod: #CommandMethod | #ArtifactAnnotateMethod
+
+// #CommandMethod gives feedback through the command line.
+#CommandMethod: {
+	kind: "command"
 }
 
 // #ArtifactAnnotateMethod serves a review page for an artifact.

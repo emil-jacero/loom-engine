@@ -8,8 +8,8 @@ The exact behaviour of each feature, with its scenarios, is in `openspec/specs/`
 
 - `loom start <workflow> "<question>"` creates a run and prints its id. `<workflow>` names a workflow folder, as "Workflow manifests" says.
 - `loom serve` runs the kernel loop. It launches the step of each run that is ready, records the result and picks the next step. `--drain` stops it when no run is ready. `--poll` sets how often it looks for a ready run (default `1s`). `--timeout` sets the time limit of one launch (default `30m`). During a launch it reads the status of the run every `--poll`. So it cuts the launch of a stopping run within about one poll interval. It then ends the run as `abandoned` at its step, with no retry and no result of the step. The end entry `loom.run.end` holds who asked and the reason of the stop request. A step that ends, or a launch that fails, after the stop request ends the run the same way. At its start it ends each stopping run the same way, with no launch. When a read of the status fails during a launch, `loom serve` reads no more for that launch. After that it sees a stop request only when it writes the result of the launch, which can be up to `--timeout` later. It writes that result, and then stops with the error of the read. When that write fails too, it stops with both errors.
-- `loom status` lists the runs. `loom status <run>` shows one run: its status, the step it is at, the answers and the methods of the gate at which it waits, the file of each artifact, the journal, and the output of the last step.
-- `loom answer <run> <answer>` answers the gate at which a run waits. `--comment "<text>"` adds a comment to the answer, and the step that runs next receives it.
+- `loom status` lists the runs. `loom status <run>` shows one run: its status, the step it is at, the answers, the gate kind and the methods of the gate at which it waits, the file of each artifact, the journal, and the output of the last step.
+- `loom answer <run> <answer>` answers the gate at which a run waits, at a gate of every kind. `--comment "<text>"` adds a comment to the answer, and the step that runs next receives it.
 - `loom abandon <run> [--reason "<text>"]` ends a ready or waiting run for good as `abandoned`, at the step it is at. It prints `<run>: abandoned at <state>`. The flag may come before or after the run, and `--reason=<text>` works too. The end entry `loom.run.end` of the run holds the status, who asked (`cli`) and the reason. It holds no reason when none is given. A running run gets a stop request instead. Its status becomes `stopping`, and the entry `loom.stop_request.start` holds who asked and the reason. The command then prints `<run>: stopping, loom serve ends it`. The command exits with 0. It refuses an unknown run with `run <run>: not found`. It refuses a run that has ended with `run <run>: has ended as <status>`, and a stopping run with `run <run>: is already stopping`. It refuses no run, more than one run and an unknown flag with its usage line. `-reason` with one dash is an unknown flag. A refusal exits with 1, writes its one line on standard error and changes nothing. A run that is abandoned is never launched, and takes no answer. `loom serve` leaves a run that was abandoned under it alone, and goes on with the next run.
 - `loom view` serves the viewer of the runs in the store, until it is stopped. "The viewer" says more.
 - `loom help` prints every command and every environment variable.
@@ -33,15 +33,62 @@ A workflow is a folder containing `workflow.json` and optional local step module
 - The kernel validates every manifest in-process against the embedded CUE schema (`internal/kernel/schema/workflow.cue`), then checks the graph (`entry` exists, all targets exist, all steps are reachable from `entry`, and every cycle has a step with `max_visits > 0`).
 - Each `agent` step names `"module"` (a local path relative to the workflow folder containing `dagger-module.toml`, or a pinned remote Git reference with `@ref`) and runs the fixed entry function `run`. An optional `"config"` JSON object on a step passes unchanged into `bundle.config`.
 - `loom check <workflow>` runs schema, graph, and module reference checks with no store write and no Dagger call. `sh scripts/check.sh` runs it over every folder under `workflows/`.
-- `loom start` pins every referenced module upfront, stores the combined digest in `module_digest`, and records per-step resolved refs and digests in `loom.run.start`. The digest leaves out a module that a step reaches through a Dagger client, such as `modules/tools` (`docs/program-design.md`). `loom serve` passes `--allow-llm` only for remote Git `agent` modules, never for local modules or `annotate` pages.
+- `loom start` pins every referenced module upfront, stores the combined digest in `module_digest`, and records per-step resolved refs and digests in `loom.run.start`. The digest leaves out a module that a step reaches through a Dagger client, such as `modules/tools` (`docs/program-design.md`). `loom serve` passes `--allow-llm` only for remote Git `agent` modules, never for local modules or the modules of pages.
 
-## Methods and pages
+## Gates, methods and pages
 
-A workflow lists the methods through which a person answers a gate or gives feedback on an artifact (ADR 0009). The method `command` is the command line. A method of the kind `annotate` is a page in the browser, served by a module function. `loom status <run>` prints the methods of the gate at which the run waits. `loom feedback fields <run>` prints the methods of each artifact. A gate or an artifact with no list takes the command line only. Loom refuses a method that the list does not name.
+A gate declares its gate kind in `workflow.json` (ADR 0029). The gate kind says what the gate asks of a person. A gate lists no methods: each method answers the kinds it can.
 
-The stub and the research workflow list both methods for the gate `plan` and for `report.md`. Their plan step delivers the plan as the artifact `plan.md`. The page is Plannotator, in `modules/plannotator` (ADR 0010).
+- `choice`: the gate takes one of its answers and a comment. A gate with no `gate_kind` is a choice.
+- `review`: the gate also shows artifacts. `shows` lists the names of one or more artifacts of the run. A review may name a `page`, a module function that shows the artifact in the browser and takes comments on its passages.
 
-- `loom open <run>` opens the page of the gate at which the run waits. It prints the page's address. It saves the answer and the comments that the page hands in.
+A method is one way a person answers a gate. The method `command` is the command line, `viewer` is the viewer, and `annotate` is the page of a module. The command line and the viewer answer a gate of every kind. The page answers a review that names one. The journal entry `loom.gate.answer` names the method of each answer.
+
+This is the gate `plan` of `workflows/stub`. It is a review that shows `plan.md`, with the page of Plannotator:
+
+```json
+"plan": {
+  "kind": "gate",
+  "answers": ["approve", "revise"],
+  "gate_kind": "review",
+  "shows": ["plan.md"],
+  "page": {
+    "module": "../../modules/plannotator",
+    "results": {"approve": "approve", "feedback": "revise"}
+  },
+  "on": {"approve": "research", "revise": "scope"}
+}
+```
+
+- `page.module` is a module reference, as the module of an agent step is. `loom start` resolves and pins it, and its digest is part of `module_digest`.
+- `page.function` names the function of the module that serves the page. It is `annotate` when the gate names none.
+- `page.results` maps each result of the page, `approve` and `feedback`, to an answer of the gate. Both are required.
+- A page shows exactly one artifact, so a review with a page has one name in `shows`. A review with no page may show more.
+
+`loom check` and `loom start` refuse a gate that breaks a rule of its form. The error names the gate, and no run is created. They refuse:
+
+- an unknown `gate_kind`. The gate kind `grant` is not built yet, so it is unknown too.
+- a list of `methods` on a gate. The error says that a gate declares its `gate_kind`.
+- `shows` or a `page` on a gate that is not a review.
+- a review that shows nothing.
+- a page that shows two or more artifacts, and a page with no module.
+- a page result other than `approve` and `feedback`, and a page result that maps to an answer that the gate does not declare.
+
+A run that started before gate kinds keeps the list of `methods` of its gate in its stored topology. Loom reads that list as a gate kind. A list with a method `annotate` is a review that shows the input of that method, with the page of that method. Any other list is a choice. Such a run still answers through every method that serves its kind.
+
+`loom status <run>` of a run that waits at a gate prints the gate's answers, its gate kind and the methods that serve it, in the order `command`, `viewer`, `annotate`. It names `annotate` only for a review with a page. For a run of the stub workflow that waits at `plan`:
+
+```text
+answers   approve, revise
+gate      review
+methods   command, viewer, annotate
+```
+
+An artifact in the `feedback` block may list the methods through which a person gives feedback on it (ADR 0009). There, the method `command` is the command line, and a method of the kind `annotate` is a page in the browser, served by a module function. `loom feedback fields <run>` prints the methods of each artifact. An artifact with no list takes the command line only. Loom refuses a record through a method that the artifact does not list.
+
+The stub and the research workflow declare the gate `plan` as a review that shows `plan.md`, and list both methods for `report.md`. Their plan step delivers the plan as the artifact `plan.md`. The recall workflow declares the gate `review` as a review that shows `review.md`. Each page is Plannotator, in `modules/plannotator` (ADR 0010).
+
+- `loom open <run>` starts the page of the review gate at which the run waits, on the artifact that the gate shows. It prints the page's address. It maps the page's result to an answer of the gate, as `page.results` says, and saves that answer and the comments that the page hands in, with the method `annotate`. At a gate with no page, a choice or a review that names none, it fails with `run <run>: gate <gate> has no page` and starts no page.
 - `loom review <run> <artifact>` opens the page of an artifact of a run. It stores the comments that the page hands in. An approve also stores an accept. It changes nothing in the run.
 - Both commands run until the page hands in its result, and then they stop the page. Ctrl-C stops the page and saves nothing.
 - A comment whose quote Loom does not find in the artifact is stored and marked as failed. The command prints it, with the `loom review` command that shows it again on the page.

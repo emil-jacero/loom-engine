@@ -57,7 +57,8 @@ const usage = `usage:
                                        serve ends; the journal names the
                                        command line as who asked, and the
                                        reason
-  loom open <run>                      open the page of a waiting gate, and
+  loom open <run>                      open the page of a waiting review
+                                       gate on the artifact it shows, and
                                        save the answer it hands in
   loom review <run> <artifact>         open the page of an artifact, and
                                        store the feedback it hands in
@@ -541,7 +542,8 @@ func answer(store *kernel.SQLite, args []string, out io.Writer) error {
 			return err
 		}
 	}
-	if err := store.Answer(pos[0], pos[1], comment, rows...); err != nil {
+	_, err := store.AnswerGate(pos[0], kernel.GateAnswer{Method: kernel.MethodCommand, Answer: pos[1], Comment: comment, Rows: rows})
+	if err != nil {
 		var refused *kernel.RefusedRow
 		if errors.As(err, &refused) {
 			return fmt.Errorf("feedback record: %w", refused)

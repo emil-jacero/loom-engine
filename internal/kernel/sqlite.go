@@ -772,23 +772,6 @@ func (s *SQLite) ProjectArtifacts() ([]Revision, error) {
 	return revs, rows.Err()
 }
 
-// Answer records a gate's answer from the command line through AnswerGate,
-// with the method command: the answer, stored as a feedback record of kind
-// answer with the rows that come with it, and Next, all in one transaction.
-// A refused answer or row, or an error from Stop, saves nothing.
-func (s *SQLite) Answer(runID, answer, comment string, rows ...FeedbackRow) error {
-	_, err := s.AnswerGate(runID, GateAnswer{Method: MethodCommand, Answer: answer, Comment: comment, Rows: rows})
-	return err
-}
-
-// AnswerFromPage records a gate's answer that a page of the kind annotate
-// handed in, with the page's records, through AnswerGate with the method
-// annotate. A gate that the page does not serve refuses it. It returns the
-// ids of the rows given, in their order.
-func (s *SQLite) AnswerFromPage(runID, answer, comment string, rows ...FeedbackRow) ([]string, error) {
-	return s.AnswerGate(runID, GateAnswer{Method: MethodAnnotate, Answer: answer, Comment: comment, Rows: rows})
-}
-
 // Abandon ends an open run for good at a person's request. A ready or
 // waiting run ends as abandoned at its state: its row and its loom.run.end
 // entry, which names who asked (ByCLI or ByViewer) and the reason when there

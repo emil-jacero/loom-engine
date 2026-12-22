@@ -9,16 +9,17 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
 )
 
-// open runs loom open <run>: it starts the page of the waiting gate, waits
-// for its one result, and saves the answer and the records of that result
-// in one transaction. It stops the page when the result is saved, and when
-// the command ends. It prints each marked comment of the result and the
-// command to review the artifact again.
+// open runs loom open <run>: it starts the page of the waiting review gate
+// on the artifact that the gate shows, waits for its one result, and saves
+// the answer and the records of that result in one transaction, through
+// AnswerGate with the method annotate. A gate with no page is refused. It
+// stops the page when the result is saved, and when the command ends. It
+// prints each marked comment of the result and the command to review the
+// artifact again.
 func open(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, args []string, out io.Writer) error {
 	if len(args) != 1 {
 		return errors.New("usage: loom open <run>")
@@ -32,23 +33,23 @@ func open(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, args 
 	if r.Status != kernel.Waiting || step.Kind != kernel.KindGate {
 		return fmt.Errorf("run %s: not waiting for an answer (status %s at %s)", r.ID, r.Status, r.State)
 	}
-	method, ok := firstPage(step.Methods)
-	if !ok {
-		return fmt.Errorf("run %s: gate %s has no page, because it does not list %s (methods: %s)",
-			r.ID, step.ID, kernel.MethodName(kernel.MethodAnnotate), strings.Join(kernel.MethodKinds(step.Methods), ", "))
+	gatePage, ok := step.GatePage()
+	shows := step.GateShows()
+	if !ok || len(shows) == 0 {
+		return fmt.Errorf("run %s: gate %s has no page", r.ID, step.ID)
 	}
-	// ParseManifest lets a page at a gate name exactly one input.
-	shown, err := fr.find(method.Inputs[0])
+	// ParseManifest lets a page show exactly one artifact.
+	shown, err := fr.find(shows[0])
 	if err != nil {
 		return fmt.Errorf("the page of gate %s: %w", step.ID, err)
 	}
-	module, err := pageModuleRef(method.Module)
+	module, err := pageModuleRef(gatePage.Module)
 	if err != nil {
 		return fmt.Errorf("the page of gate %s: %w", step.ID, err)
 	}
 
 	left := fmt.Sprintf("no answer was given, and run %s still waits at %s", r.ID, r.State)
-	page, err := startPage(ctx, store, runner, fr, method, module, shown, out)
+	page, err := startPage(ctx, store, runner, fr, gatePage.Function, module, shown, out)
 	if err != nil {
 		return interrupted(ctx, err, left)
 	}
@@ -66,8 +67,10 @@ func open(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, args 
 		fmt.Fprintf(out, "no answer was given: run %s still waits at %s\n", r.ID, r.State)
 		return nil
 	}
-	answer := method.Results[res.Result]
-	ids, err := store.AnswerFromPage(r.ID, answer, res.Comment, rows...)
+	answer := gatePage.Results[res.Result]
+	ids, err := store.AnswerGate(r.ID, kernel.GateAnswer{
+		Method: kernel.MethodAnnotate, Answer: answer, Comment: res.Comment, Rows: rows,
+	})
 	if err != nil {
 		var refused *kernel.RefusedRow
 		if errors.As(err, &refused) {
@@ -91,7 +94,7 @@ func open(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, args 
 	return nil
 }
 
-// pageModuleRef resolves the module reference of an annotate method. A remote
+// pageModuleRef resolves the module reference of a page. A remote
 // Git reference is returned verbatim. An absolute local path (resolved when a
 // manifest workflow started) is verified on disk. Any other reference is
 // refused.
@@ -119,18 +122,19 @@ func firstPage(methods []kernel.Method) (kernel.Method, bool) {
 	return kernel.Method{}, false
 }
 
-// startPage starts the page of a method on the artifact shown, from the
-// module's folder or remote reference, and prints the page's address. The page
-// is handed the marked comments of the run on the artifact's name that no
-// record repairs (assumption A21). The caller closes the page.
-func startPage(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, fr feedbackRun, method kernel.Method,
+// startPage starts the page function of a module on the artifact shown,
+// from the module's folder or remote reference, and prints the page's
+// address. The page is handed the marked comments of the run on the
+// artifact's name that no record repairs (assumption A21). The caller
+// closes the page.
+func startPage(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, fr feedbackRun, function string,
 	module string, shown deliveredArtifact, out io.Writer) (*kernel.Page, error) {
 	comments, err := fr.handedComments(store, shown.ref.Name)
 	if err != nil {
 		return nil, err
 	}
 	page, err := runner.OpenPage(ctx, kernel.PageRequest{
-		Module: module, Function: method.Function,
+		Module: module, Function: function,
 		Artifact: fr.artifacts.Path(shown.ref.Digest), Name: shown.ref.Name,
 		Comments: comments,
 	})

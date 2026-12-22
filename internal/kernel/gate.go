@@ -50,15 +50,16 @@ func Serves(method, gateKind string) bool {
 	return false
 }
 
-// GateKindOf returns the gate kind of a gate. A gate stored with a list of
-// methods, as a run from before gate kinds holds it, is a review when the
-// list holds a method annotate, and a choice otherwise. A gate with no list
-// is a choice.
+// GateKindOf returns the gate kind of a gate: its gate_kind, and a choice
+// when it declares none. A gate stored with a list of methods, as a run from
+// before gate kinds holds it, is a review when the list holds a method
+// annotate, and a choice otherwise.
 func (s Step) GateKindOf() string {
-	for _, m := range s.Methods {
-		if m.Kind == MethodAnnotate {
-			return GateReview
-		}
+	if s.GateKind != "" {
+		return s.GateKind
+	}
+	if _, ok := s.oldPage(); ok {
+		return GateReview
 	}
 	return GateChoice
 }
@@ -67,22 +68,64 @@ func (s Step) GateKindOf() string {
 var gateMethodOrder = []string{MethodCommand, MethodViewer, MethodAnnotate}
 
 // GateMethods returns the methods that serve the gate, in the order
-// command, viewer, annotate. A gate stored with a list of methods that does
-// not hold the command line still refuses the command line, as it did
-// before gate kinds.
+// command, viewer, annotate. The command line and the viewer serve every
+// kind, and the page serves a review that has one.
 func (s Step) GateMethods() []string {
 	kind := s.GateKindOf()
+	_, page := s.GatePage()
 	var out []string
 	for _, m := range gateMethodOrder {
-		if !Serves(m, kind) {
-			continue
-		}
-		if m == MethodCommand && s.Methods != nil && !AllowsMethod(s.Methods, MethodCommand) {
+		if !Serves(m, kind) || (m == MethodAnnotate && !page) {
 			continue
 		}
 		out = append(out, m)
 	}
 	return out
+}
+
+// GatePage returns the page of a review gate, from its page or, for a gate
+// stored with a list of methods, from its first method annotate, and
+// whether it has one.
+func (s Step) GatePage() (ReviewPage, bool) {
+	if s.GateKindOf() != GateReview {
+		return ReviewPage{}, false
+	}
+	if s.Page != nil {
+		return *s.Page, true
+	}
+	if s.GateKind != "" {
+		return ReviewPage{}, false
+	}
+	m, ok := s.oldPage()
+	if !ok {
+		return ReviewPage{}, false
+	}
+	return ReviewPage{Module: m.Module, Function: m.Function, Results: m.Results}, true
+}
+
+// GateShows returns the artifacts that a review gate shows, from its shows
+// or, for a gate stored with a list of methods, from the input of its first
+// method annotate. Any other gate shows nothing.
+func (s Step) GateShows() []string {
+	if s.GateKindOf() != GateReview {
+		return nil
+	}
+	if s.GateKind != "" {
+		return s.Shows
+	}
+	m, _ := s.oldPage()
+	return m.Inputs
+}
+
+// oldPage returns the first method annotate of a gate stored with a list
+// of methods.
+func (s Step) oldPage() (Method, bool) {
+	for _, m := range s.Methods {
+		if m.Kind == MethodAnnotate {
+			return m, true
+		}
+	}
+	return Method{}, false
 }
 
 // AnswerGate records the answer of the gate at which the run waits, in one
@@ -172,29 +215,9 @@ func (s Step) takes(a GateAnswer) error {
 
 // ReviewPage is the page of a review gate: the module that serves it, its
 // function, and the map of the page results approve and feedback to answers
-// of the gate.
-//
-// Compile-only stub of gate-link slice S2: the code writer fills it in.
+// of the gate. A workflow manifest that names no function gets annotate.
 type ReviewPage struct {
 	Module   string            `json:"module"`
 	Function string            `json:"function,omitempty"`
 	Results  map[string]string `json:"results,omitempty"`
-}
-
-// GatePage returns the page of a review gate, from its page or, for a gate
-// stored with a list of methods, from its method annotate, and whether it
-// has one.
-//
-// Compile-only stub of gate-link slice S2.
-func (s Step) GatePage() (ReviewPage, bool) {
-	panic("not implemented")
-}
-
-// GateShows returns the artifacts that a review gate shows, from its shows
-// or, for a gate stored with a list of methods, from the input of its method
-// annotate.
-//
-// Compile-only stub of gate-link slice S2.
-func (s Step) GateShows() []string {
-	panic("not implemented")
 }

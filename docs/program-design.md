@@ -56,7 +56,10 @@ type Step struct {
     Snapshot   string            // agent: the argument that takes the snapshot folder
     Answers    []string          // gate
     On         map[string]string // outcome or answer -> step id, "deliver" or "abandon"
-    Methods    []Method          // gate: how a person answers (optional)
+    GateKind   string            // gate: "choice" or "review"; absent means a choice
+    Shows      []string          // gate: the artifacts that a review shows
+    Page       *ReviewPage       // gate: the page of a review (optional): module, function, results
+    Methods    []Method          // gate: the old list of methods, read only from a stored run
 }
 
 type Outcome string // done, ask, escalate, limit, invalid
