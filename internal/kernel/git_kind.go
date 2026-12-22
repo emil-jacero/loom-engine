@@ -364,10 +364,10 @@ func (r tempRepository) run(ctx context.Context, stdout io.Writer, args ...strin
 type gitReason struct {
 	// found is the reason that a line of git ends the search with. known is the
 	// first line that is known to give a reason of ssh, or of a server through
-	// it. last is the last line so far when Loom knows it neither as a reason
-	// nor as a part of a warning. first and warning are for an output with no
-	// other reason.
-	found, known, last, first, warning string
+	// it, and local is the first such one that does not start with "remote:".
+	// last is the last line so far when Loom knows it neither as a reason nor
+	// as a part of a warning. first is for an output with no other reason.
+	found, known, local, last, first string
 	// framed says that a frame of at signs started a warning of ssh.
 	framed bool
 }
@@ -376,16 +376,42 @@ type gitReason struct {
 // reason: a line before it does.
 const gitLostServer = "fatal: Could not read from remote repository."
 
+// saysNoReason says whether a line of git says no more than that the answer of
+// the server ended.
+func saysNoReason(line string) bool {
+	return line == gitLostServer || slices.ContainsFunc([]string{
+		"fatal: the remote end hung up", "fatal: expected flush after", "fatal: early EOF",
+	}, func(start string) bool { return strings.HasPrefix(line, start) })
+}
+
 // gitLastLine starts the line of a reason that holds the last line before that
 // of git, which can say why or not.
 const gitLastLine = "The last line before it: "
 
+// terminalCode is a code that a terminal acts on: ESC and [, or U+009B, then
+// its parameters and its last letter.
+var terminalCode = regexp.MustCompile("(\x1b\\[|\u009b)[0-?]*[ -/]*[\\x40-~]")
+
+// withoutControls takes each terminal code and each other control character
+// out of a line, so that a message repeats none of a server. A tab stands
+// between words, so a space takes its place.
+func withoutControls(line string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '\t':
+			return ' '
+		case unicode.IsControl(r):
+			return -1
+		}
+		return r
+	}, terminalCode.ReplaceAllString(line, ""))
+}
+
 func (c *gitReason) read(line string) {
-	line = strings.TrimSpace(line)
+	line = strings.TrimSpace(withoutControls(line))
 	switch {
 	case c.found != "" || line == "":
 	case strings.HasPrefix(strings.ToLower(line), "warning:") || strings.HasPrefix(line, "** "):
-		c.warning = cmp.Or(c.warning, line)
 		c.last = ""
 	case strings.HasPrefix(line, "Offending key for ") || strings.HasPrefix(line, "Matching host key in "):
 		// ssh explains a warning about the key of an IP address with these
@@ -394,7 +420,7 @@ func (c *gitReason) read(line string) {
 	case strings.HasPrefix(line, "@@@"):
 		c.framed = true
 		c.last = ""
-	case line == gitLostServer:
+	case saysNoReason(line):
 		switch {
 		case c.known != "":
 			c.found = c.known
@@ -404,16 +430,23 @@ func (c *gitReason) read(line string) {
 			c.found = line
 		}
 	case strings.HasPrefix(line, "fatal:") || strings.HasPrefix(line, "error:"):
-		c.found = line
+		// A text of a web server, which git prints after "remote:", can look
+		// like a reason of ssh, so it does not stand in place of this line.
+		c.found = cmp.Or(c.local, line)
 	case sshReason(line):
 		c.known = cmp.Or(c.known, line)
+		if !strings.HasPrefix(line, "remote:") {
+			c.local = cmp.Or(c.local, line)
+		}
 	case c.framed:
 		// ssh explains its warning on more lines, in many forms, so after a
 		// frame only a line that is known to give a reason counts.
 	default:
 		c.first = cmp.Or(c.first, line)
-		// A server can frame its text with lines that hold no word.
-		if strings.ContainsFunc(strings.TrimPrefix(line, "remote:"), unicode.IsLetter) {
+		// A server can frame its text with lines of signs only.
+		if strings.ContainsFunc(strings.TrimPrefix(line, "remote:"), func(r rune) bool {
+			return unicode.IsLetter(r) || unicode.IsDigit(r)
+		}) {
 			c.last = line
 		}
 	}
@@ -435,10 +468,10 @@ func sshReason(line string) bool {
 
 // line is the reason, of one line or of two. With no line of git that ends the
 // search, it is the first line that is known to give a reason, else the first
-// line that is no warning and no explanation of one, and a warning when there
-// is no such line.
+// line that is no warning and no explanation of one. It is empty when there is
+// no such line.
 func (c *gitReason) line() string {
-	return cmp.Or(c.found, c.known, c.first, c.warning)
+	return cmp.Or(c.found, c.known, c.first)
 }
 
 // lineWriter gives each line that is written to it to each, without the end of
