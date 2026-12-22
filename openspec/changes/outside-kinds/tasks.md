@@ -23,8 +23,8 @@
 
 ## 5. A person captures a web page
 
-- [ ] 5.1 Write the tests: tests of `kernel.WebReader` against a web server inside the test, with small limits, and command tests in `cmd/loom`, covering the scenarios of S5.
-- [ ] 5.2 Add `internal/kernel/web.go`, and make `loom artifact add` store a capture. Check that `sh scripts/test.sh` passes.
+- [x] 5.1 Write the tests: tests of `kernel.WebReader` against a web server inside the test, with small limits, and command tests in `cmd/loom`, covering the scenarios of S5.
+- [x] 5.2 Add `internal/kernel/web.go`, and make `loom artifact add` store a capture. Check that `sh scripts/test.sh` passes.
 
 ## 6. The other readers handle a pointer
 
