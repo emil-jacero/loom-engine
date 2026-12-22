@@ -2,9 +2,9 @@
 
 ## 1. A person points at a git commit
 
-- [ ] 1.1 Write the tests: a unit test of `kernel.ParseSource` for a git source and a local path, an integration test of `kernel.GitKind` on a git repository in a temporary folder, a store test of `AddPersonRevision` with a storage kind, and command tests in `cmd/loom` for `add`, `show`, `list` and `facts`, covering the scenarios of S1.
-- [ ] 1.2 Add `internal/kernel/source.go`, `internal/kernel/storage_kind.go` and `internal/kernel/git_kind.go` as the interface sheet says, for a branch of a repository. Check that the kernel tests of 1.1 pass.
-- [ ] 1.3 Add the storage kind, the place and the source to `Revision`, `AllFacts` and `AddPersonRevision` in `internal/kernel`, and make `loom artifact add` and `show` in `cmd/loom/artifact.go` use them, with the usage text. Check that `sh scripts/test.sh` passes.
+- [x] 1.1 Write the tests: a unit test of `kernel.ParseSource` for a git source and a local path, an integration test of `kernel.GitKind` on a git repository in a temporary folder, a store test of `AddPersonRevision` with a storage kind, and command tests in `cmd/loom` for `add`, `show`, `list` and `facts`, covering the scenarios of S1.
+- [x] 1.2 Add `internal/kernel/source.go`, `internal/kernel/storage_kind.go` and `internal/kernel/git_kind.go` as the interface sheet says, for a branch of a repository. Check that the kernel tests of 1.1 pass.
+- [x] 1.3 Add the storage kind, the place and the source to `Revision`, `AllFacts` and `AddPersonRevision` in `internal/kernel`, and make `loom artifact add` and `show` in `cmd/loom/artifact.go` use them, with the usage text. Check that `sh scripts/test.sh` passes.
 
 ## 2. A store from before keeps every revision
 
