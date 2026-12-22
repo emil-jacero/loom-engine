@@ -5,7 +5,7 @@ Loom runs workflows. Code decides the order of the steps, models do the work of 
 ## Language
 
 **Artifact**:
-A named piece of work that a step or a person wrote. It has a name that is unique in the project, and a list of revisions.
+A named piece of work that a step or a person wrote, or that a run took in when it started. It has a name that is unique in the project, and a list of revisions.
 _Avoid_: File, output, document
 
 **Revision**:
