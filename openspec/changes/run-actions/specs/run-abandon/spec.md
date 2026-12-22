@@ -98,6 +98,10 @@ When `loom serve` starts, it SHALL end each stopping run as `abandoned`, with no
 - **WHEN** the kernel ends as stopped a run that is ready, running, waiting or ended
 - **THEN** it gets an error, and the run's row and journal are the same as before
 
+#### Scenario: A stopping run with no stop request is still ended
+- **WHEN** the kernel ends as stopped a stopping run whose journal holds no `loom.stop_request.start` entry
+- **THEN** the run ends as `abandoned`, and its `loom.run.end` entry names no one who asked and holds no reason
+
 ### Requirement: A run ends once, with its row and its journal in step
 
 Every end of a run SHALL set its status and write its one `loom.run.end` entry in one transaction. A run that has ended SHALL take no further end, stop request, answer or step result. When a run ended under `loom serve`, serve SHALL leave it alone and go on. When a step ends or a launch fails while its run is stopping, the run SHALL end as `abandoned`, and the step's result SHALL NOT be applied.

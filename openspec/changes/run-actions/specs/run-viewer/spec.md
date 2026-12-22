@@ -66,6 +66,10 @@ The header of the run page SHALL offer an Abandon button for a run that is ready
 - **WHEN** the viewer gives the run document of a run
 - **THEN** it says that the run can be abandoned when the run is ready, running or waiting, and that it cannot when the run is stopping, delivered or abandoned, and the page shows the Abandon button only for a run that can be abandoned
 
+#### Scenario: In a replay the buttons follow the run as it is now
+- **WHEN** a person replays a run that waits now, at an entry where its first step was still running
+- **THEN** the header shows the Abandon and Start again buttons as the run's document as it is now gives them, not as the replayed entry gives them, so a replay of an ended run never offers Abandon
+
 ### Requirement: The viewer shows a stopping run
 
 The viewer SHALL show a stopping run with the status `stopping` in the run list and on the run page, and SHALL say on the run page that `loom serve` ends it. It SHALL go on following a stopping run until the run ends. A model call of a stopping run with no end entry SHALL be shown as open while its launch has not ended.

@@ -126,3 +126,31 @@ func TestRequeueStillMakesARunningRunReadyBesideAStoppingRun(t *testing.T) {
 		t.Errorf("the stopping run is %s after Requeue, want it not running and not ready", got)
 	}
 }
+
+func TestEndStoppedEndsAStoppingRunWithNoStopRequestWithNoOneWhoAsked(t *testing.T) {
+	// Scenario: A stopping run with no stop request is still ended
+	// Guard: EndStopped already ends such a run; the owner kept this behaviour in verify.
+	// Fails when: EndStopped of a stopping run whose journal holds no loom.stop_request.start returns an error, leaves the row off abandoned at scope, or writes a loom.run.end with other attrs than exactly status abandoned, as when it names someone who asked or writes a reason
+	h, r := runningAtScope(t)
+	// The store writes a stop request with every stopping status, so the
+	// test sets the status alone on its own temporary store.
+	res, err := h.store.db.Exec(`UPDATE runs SET status = ? WHERE id = ?`, Stopping, r.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := res.RowsAffected(); err != nil || n != 1 {
+		t.Fatalf("set the status of %d runs (err %v), want 1", n, err)
+	}
+	h.expect(r.ID, Stopping, "scope")
+	if got, want := h.events(r.ID), []string{"loom.run.start scope", "loom.step.start scope"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("the test needs a journal with no stop request:\n got %v\nwant %v", got, want)
+	}
+	if err := h.store.EndStopped(r.ID); err != nil {
+		t.Fatalf("EndStopped of a stopping run with no stop request returned %v, want no error", err)
+	}
+	h.expect(r.ID, Abandoned, "scope")
+	want := map[string]any{"status": "abandoned"}
+	if got := jsonOf(t, h.theEnd(r.ID).Attrs); !reflect.DeepEqual(got, want) {
+		t.Errorf("the loom.run.end entry has the attrs %v, want %v", got, want)
+	}
+}

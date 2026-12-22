@@ -446,3 +446,46 @@ func TestTickUnderAWatchWhoseReadsAllSucceedReturnsNoError(t *testing.T) {
 	}
 	h.expect(r.ID, Waiting, "plan")
 }
+
+// errWrite is the error of a write of the store that fails, for a reason
+// other than the run's status.
+var errWrite = errors.New("disk I/O error")
+
+// finishFails is the stand-in store of readFails whose Finish fails with
+// errWrite, so that the write of a launch's result fails.
+type finishFails struct {
+	*readFails
+}
+
+func (s *finishFails) Finish(Run, Record, string, Status, map[string]int) error {
+	return errWrite
+}
+
+func TestAFailedReadOfTheWatchIsReturnedWithTheWriteErrorWhenTheStepResultCannotBeWritten(t *testing.T) {
+	// Scenario: F63, principle 2 (no error logged and dropped), near "A failed read of the run's status during a launch stops serve" of run-abandon: when the watch's read fails during the launch and the write of the launch's result fails too, Tick returns an error that wraps both
+	// Fails when: a read of the run's status by the watch fails during the launch, the write of the step's result (Finish) fails too, and Tick returns an error that does not wrap both the read error and the write error, as when it returns only the write error and drops the read error
+	h := newHarness(t, topology(t, research), researchReplies())
+	h.start()
+	reads := newReadFails(h.store)
+	h.kernel.Store = &finishFails{readFails: reads}
+	h.kernel.Poll = 20 * time.Millisecond
+	h.kernel.Runner = &stopRunner{fakeRunner: h.runner, first: func(context.Context) ([]byte, error) {
+		reads.setFailing(true)
+		defer reads.setFailing(false)
+		select {
+		case <-reads.failed:
+		case <-time.After(notCut):
+			t.Errorf("the watch read the run's status no time during the launch")
+		}
+		return scopeDone, nil
+	}}
+
+	_, err := tickWithin(t, h.kernel, 5*time.Second)
+
+	if !errors.Is(err, errWrite) {
+		t.Errorf("Tick returned %v after a failed write of the step's result, want an error that wraps %q", err, errWrite)
+	}
+	if !errors.Is(err, errRead) {
+		t.Errorf("Tick returned %v after a failed read of the watch and a failed write, want an error that wraps %q as well", err, errRead)
+	}
+}
