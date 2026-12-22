@@ -342,9 +342,10 @@ func listProjectArtifacts(store *kernel.SQLite, out io.Writer) error {
 
 // listRunArtifacts runs loom artifact list --run <run>. It prints a header
 // line, then one line for each revision that the run took in when it started,
-// then one line for each revision that a step of the run wrote, in the order
-// of the writes. A line holds the address, the number, in or out, the step or
-// a hyphen, and the media type. A run that took in nothing and wrote nothing
+// the question and the prompt first and the memories after them, then one
+// line for each revision that a step of the run wrote, in the order of the
+// writes. A line holds the address, the number, in or out, the step or a
+// hyphen, and the media type. A run that took in nothing and wrote nothing
 // gets the line no artifact. A name beside --run is refused.
 func listRunArtifacts(store *kernel.SQLite, args []string, out io.Writer) error {
 	var runID string
@@ -382,9 +383,16 @@ func listRunArtifacts(store *kernel.SQLite, args []string, out io.Writer) error 
 		address, number, way, step, mediaType string
 	}
 	var lines []line
-	// What the run took in: each memory that was bound to a revision when the
-	// run started, once for each revision. A memory bound to a name with no
-	// revision took in nothing.
+	// What the run took in: its own artifacts of the start, then each memory
+	// that was bound to a revision when the run started, once for each
+	// revision. A memory bound to a name with no revision took in nothing.
+	took, err := store.TookIn(r.ID)
+	if err != nil {
+		return err
+	}
+	for _, v := range took {
+		lines = append(lines, line{kernel.Address(v.Artifact), strconv.Itoa(v.Number), "in", "-", v.MediaType})
+	}
 	seen := map[string]bool{}
 	for _, name := range slices.Sorted(maps.Keys(bound)) {
 		m := bound[name]

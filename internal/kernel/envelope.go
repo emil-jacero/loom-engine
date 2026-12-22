@@ -25,7 +25,8 @@ type Envelope struct {
 // Why says why this revision was written, and it is required. Memory names
 // the memory that the artifact is written through: the revision is then one
 // of the project artifact that the run bound to that memory, and not one of
-// the run's own artifact. CheckMemoryWrites checks the memory.
+// the run's own artifact. CheckMemoryWrites checks the memory, and
+// CheckLoomNames the name of an artifact of the run's own.
 type Artifact struct {
 	Name      string            `json:"name"`
 	MediaType string            `json:"media_type"`

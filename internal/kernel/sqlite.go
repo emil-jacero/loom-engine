@@ -98,8 +98,9 @@ type SQLite struct {
 	db  *sql.DB
 	Now func() time.Time
 	// Artifacts is where Bundle reads the content of a bound memory, where
-	// Freeze stores a frozen file, and where WriteSnapshotFolder reads that
-	// file and the artifacts that it points at. OpenSQLite sets it to the
+	// loom start stores the question and the prompt, where Freeze stores a
+	// frozen file, and where WriteSnapshotFolder reads that file and the
+	// artifacts that it points at. OpenSQLite sets it to the
 	// folder artifacts beside the SQLite file, as loom lays out its local
 	// state.
 	Artifacts Artifacts
@@ -252,6 +253,12 @@ func (s *SQLite) CreateRun(r Run) error {
 			r.State, r.Status, string(visits), r.Launches, now, now)
 		if err != nil {
 			return err
+		}
+		for _, a := range r.TookIn {
+			v := Revision{Artifact: r.ID + "/" + a.Name, Digest: a.Digest, MediaType: a.MediaType, Maker: MakerPerson, Why: a.Why}
+			if _, err := insertRevision(tx, now, v, a.Facts); err != nil {
+				return err
+			}
 		}
 		body := map[string]any{"input": r.Input, "topology": r.Topology}
 		if len(r.Memory) > 0 {
@@ -592,26 +599,39 @@ func addRevisions(tx *sql.Tx, now string, r Run, arts []ArtifactRef) ([]Artifact
 			}
 			name = m.Artifact
 		}
-		var last int
-		if err := tx.QueryRow(`SELECT COALESCE(MAX(number), 0) FROM revisions WHERE artifact = ?`, name).Scan(&last); err != nil {
+		v := Revision{Artifact: name, Digest: a.Digest, MediaType: a.MediaType, Maker: MakerRun, Run: r.ID, Step: r.State, Why: a.Why}
+		var err error
+		if a.Revision, err = insertRevision(tx, now, v, a.Facts); err != nil {
 			return nil, err
-		}
-		a.Revision = last + 1
-		_, err := tx.Exec(`INSERT INTO revisions (artifact, number, digest, media_type, maker, run, step, why, time)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			name, a.Revision, a.Digest, a.MediaType, MakerRun, r.ID, r.State, a.Why, now)
-		if err != nil {
-			return nil, err
-		}
-		for _, fname := range slices.Sorted(maps.Keys(a.Facts)) {
-			if _, err := tx.Exec(`INSERT INTO facts (artifact, number, name, value) VALUES (?, ?, ?, ?)`,
-				name, a.Revision, fname, a.Facts[fname]); err != nil {
-				return nil, err
-			}
 		}
 		refs = append(refs, a)
 	}
 	return refs, nil
+}
+
+// insertRevision writes the next revision of the artifact of v, with the
+// time now, and the rows of its facts. It takes the artifact, the digest, the
+// media type, the maker, the run, the step and the why of v, and returns the
+// number of the revision. A name with no revision gets revision 1.
+func insertRevision(tx *sql.Tx, now string, v Revision, facts map[string]string) (int, error) {
+	var last int
+	if err := tx.QueryRow(`SELECT COALESCE(MAX(number), 0) FROM revisions WHERE artifact = ?`, v.Artifact).Scan(&last); err != nil {
+		return 0, err
+	}
+	number := last + 1
+	_, err := tx.Exec(`INSERT INTO revisions (artifact, number, digest, media_type, maker, run, step, why, time)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		v.Artifact, number, v.Digest, v.MediaType, v.Maker, v.Run, v.Step, v.Why, now)
+	if err != nil {
+		return 0, err
+	}
+	for _, name := range slices.Sorted(maps.Keys(facts)) {
+		if _, err := tx.Exec(`INSERT INTO facts (artifact, number, name, value) VALUES (?, ?, ?, ?)`,
+			v.Artifact, number, name, facts[name]); err != nil {
+			return 0, err
+		}
+	}
+	return number, nil
 }
 
 // Revisions returns the revisions of one artifact, oldest first. An artifact
@@ -714,24 +734,9 @@ func (s *SQLite) AddPersonRevision(v Revision) (Revision, error) {
 		rows[factSource] = v.Source
 	}
 	err := s.tx(func(tx *sql.Tx, now string) error {
-		var last int
-		if err := tx.QueryRow(`SELECT COALESCE(MAX(number), 0) FROM revisions WHERE artifact = ?`, artifact).Scan(&last); err != nil {
-			return err
-		}
-		v.Number, v.Time = last+1, now
-		_, err := tx.Exec(`INSERT INTO revisions (artifact, number, digest, media_type, maker, run, step, why, time)
-			VALUES (?, ?, ?, ?, ?, '', '', ?, ?)`,
-			artifact, v.Number, digest, mediaType, MakerPerson, why, now)
-		if err != nil {
-			return err
-		}
-		for name, value := range rows {
-			if _, err := tx.Exec(`INSERT INTO facts (artifact, number, name, value) VALUES (?, ?, ?, ?)`,
-				artifact, v.Number, name, value); err != nil {
-				return err
-			}
-		}
-		return nil
+		number, err := insertRevision(tx, now, v, rows)
+		v.Number, v.Time = number, now
+		return err
 	})
 	if err != nil {
 		return Revision{}, err
@@ -740,6 +745,28 @@ func (s *SQLite) AddPersonRevision(v Revision) (Revision, error) {
 		v.Facts = maps.Clone(facts)
 	}
 	return v, nil
+}
+
+// TookIn returns the revisions of what a run took in at its start as
+// artifacts of its own, in the order question, prompt, snapshot, with their
+// facts. It holds no memory, which the run start record names. Only a
+// revision that a person made counts, because a run from before the names
+// belonged to Loom may hold an artifact of a step under one of them. A run
+// from before the question was an artifact gets none.
+func (s *SQLite) TookIn(runID string) ([]Revision, error) {
+	var took []Revision
+	for _, name := range namesOfARunStart {
+		revs, err := s.Revisions(runID + "/" + name)
+		if err != nil {
+			return nil, err
+		}
+		for _, v := range revs {
+			if v.Maker == MakerPerson {
+				took = append(took, v)
+			}
+		}
+	}
+	return took, nil
 }
 
 // RunRevisions returns each revision that a step of the run wrote, in the
