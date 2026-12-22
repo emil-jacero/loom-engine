@@ -328,12 +328,12 @@ func (s snapshotOfACall) files(t *testing.T) map[string][]byte {
 		t.Fatal(err)
 	}
 	if _, ok := files[filepath.Join("journals", s.listed+".jsonl")]; !ok {
-		t.Fatalf("the folder holds no journal file of the listed run: %v", keysOf(files))
+		t.Fatalf("the folder holds no journal file of the listed run: %v", namesOf(files))
 	}
 	return files
 }
 
-func keysOf(files map[string][]byte) []string {
+func namesOf(files map[string][]byte) []string {
 	var names []string
 	for name := range files {
 		names = append(names, name)
