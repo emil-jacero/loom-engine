@@ -7,7 +7,7 @@ Status: decided by the owner, 2026-12-22, in the Idea phase of the change `run-a
 ## Decided
 
 1. **The abandon of a running run sets its status to `stopping`,** with a journal entry of the request in the same transaction.
-2. **`loom serve` watches the row of the run it launches,** cancels the launch when the row says `stopping`, and then ends the run as `abandoned`. A serve that starts ends each `stopping` run as `abandoned` with no launch.
+2. **`loom serve` watches the row of the run it launches,** cancels the launch when the row says `stopping`, and then ends the run as `abandoned`. The watch stops at its first read of the row that fails, and the launch goes on. A serve that starts ends each `stopping` run as `abandoned` with no launch.
 
 ## Considered
 
@@ -17,7 +17,8 @@ Status: decided by the owner, 2026-12-22, in the Idea phase of the change `run-a
 
 - Good: the row of the run says that a stop waits. `loom status` and the run list of the API read `stopping` from the row, as they read any status. The watch of serve reads the status of one row.
 - Bad: a sixth status value, which every status check of the kernel, the docs and the API must learn. The viewer has code of its own for it. The fold keeps the calls of a stopping run open and marks its open step as running. The page gives a stopping run its own row text, note and style.
-- Confirmation: tests of the store and of the loop end a stopping run as abandoned, and refuse a step end or a retry that would move it elsewhere.
+- Bad: after a failed read of the watch, serve sees a stop only when it writes the result of the launch. So a stopping run can go on until its launch ends, up to the launch timeout of `loom serve`. Then serve stops with the error of the read, joined with the error of that write when the write fails too. A person must start serve again.
+- Confirmation: tests of the store and of the loop end a stopping run as abandoned, and refuse a step end or a retry that would move it elsewhere. Tests of the loop return the error of a failed read after the write of the launch's result, and with the error of that write when it fails.
 
 ## Review when
 
