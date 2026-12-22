@@ -167,6 +167,57 @@ passes:
     at 1a35067 in headless Chromium: 13 passed, 0 failed, 0 not run (step 8 done as
     F55 says; step 11 question checked in the runs row as loom status prints none);
     console clean apart from favicon 404; screenshots in scratchpad ra/checklist3'
+- number: 4
+  kind: full
+  base: 26fbe9c
+  rules: openspec/verify.md
+  from: 26fbe9cd5c6d27558373b6bc18a18dcd01996dea
+  to: d565cc3210556c21a16de35c7ebe284342d516e0
+  at: '2026-12-22T15:08:46Z'
+  ran:
+  - verify_rules
+  - decisions
+  - smell
+  - unasked
+  - adr
+  - code_review
+  - docs
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - test
+  - check
+  - test_lock
+  - openspec
+  notes:
+  - 'user-story check: all six stories covered by run-abandon and run-viewer requirements;
+    rule 1: i2c.yaml test_files unchanged; rule 2: proposal has User stories; rule
+    3 and test/check commands left to the mechanical sub-agent'
+  - All owner answers and agent choices held; one lead on the skip of EndStopped's
+    ErrRunEnded.
+  - three new leads (F71 to F73); no CWE Top 25 weakness in the write route, page
+    script, watch goroutine or fold
+  - whole diff 26fbe9c..d565cc3 read; every added behaviour is asked by the specs,
+    the interface sheet, tasks or the three fix rounds
+  - ADR 0028 checked against Review questions 1-7, i2c.yaml decision_records (number
+    0028 next, form of 0027) and loop.go, sqlite.go, fold.go, app.js; Decided points
+    and consequences match the code
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
+  - Read README, GLOSSARY, principles, reference, program-design, ADR 0028, test-strategy,
+    architecture and the run-viewer spec against the code at d565cc3; each doc sentence
+    the change wrote is true, and no old name is left false; F4, F9, F5, F64 stay
+    as recorded
+  - findings.py docs printed no retired name line
+  - findings.py docs printed no link to removed line
+  - no dependency file changed; design.md Libraries says none
+  - '18/18 tasks done; all ADDED requirements and scenarios mapped to code and tests;
+    design followed; verify-checklist.md: 14 of 14 steps passed in headless Chromium
+    at d565cc3 (step 8 per lead F55, step 11 question checked in the runs row and
+    page per lead F68), 0 failed, 0 not run; console showed only the old favicon 404
+    and a form-field issue of the Start screen; no new finding'
 findings:
 - id: F1
   pass: 1
@@ -1255,3 +1306,194 @@ findings:
   route: null
   outcome: null
   debt: D136
+- id: F70
+  pass: 4
+  check: decisions
+  kind: lead
+  cites: Which errors may loom serve skip? Only ErrRunEnded and ErrRunStopping from
+    Begin, Retry and Finish; any other error still stops serve
+  why: leaveEnded also skips an ErrRunEnded that EndStopped returns, a store call
+    outside the Begin, Retry and Finish that the decision names as the only skipped
+    writes, though only a second serve (out of scope) could end a stopping run under
+    it.
+  where: internal/kernel/loop.go:196
+  introduced_by: 8dec360
+  type: code
+  route: null
+  outcome: null
+  debt: D137
+- id: F71
+  pass: 4
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Temporary Field (Fowler): ''const startForm = { pick: "", declared:
+    [], sending: false, ask: 0, fill: null }'' adds fill, which holds a value only
+    between startAgain and the next openStart (''startForm.fill = null; if (fill)
+    ...''), so the Start screen''s state carries a hand-off slot that is null at every
+    other time; passing the fill to openStart through the route would leave the form
+    state alone.'
+  where: internal/view/page/app.js:1574
+  introduced_by: 8c52601
+  type: code
+  route: null
+  outcome: null
+  debt: D138
+- id: F72
+  pass: 4
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: the new test repeats line for line the set-up
+    of TestAFailedReadOfTheWatchIsReturnedByTickAfterTheStepResultIsWritten at line
+    397 (''newReadFails(h.store)'', ''h.kernel.Poll = 20 * time.Millisecond'', the
+    stopRunner first that calls setFailing(true), waits on failed or notCut and returns
+    scopeDone), differing only in wrapping the store in finishFails; a shared helper
+    would keep the two in step.'
+  where: internal/kernel/stop_loop_test.go:464
+  introduced_by: c6ba486
+  type: test
+  route: null
+  outcome: null
+  debt: D139
+- id: F73
+  pass: 4
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Comments (Fowler): the rule ''Tick returns the read''s error after
+    the write, joined with the write''s error when the write fails'' is written three
+    times, in the doc of Tick (''when that write fails, it returns an error that wraps
+    both''), in the doc of watch (''Tick returns the read''s error after the write
+    of that result, joined with the write''s error'') and in the inline comment of
+    Tick, so the comments explain one block of Tick in three places that each fix
+    round must change together.'
+  where: internal/kernel/loop.go:33
+  introduced_by: 47b83b2
+  type: code
+  route: null
+  outcome: null
+  debt: D140
+- id: F74
+  pass: 4
+  check: adr
+  kind: finding
+  cites: 'ADR-FORMAT.md Review question 6: does the Confirmation say how a review
+    or a test checks the code against the decision; tests at internal/kernel/abandon_stop_test.go:67,82'
+  why: The Confirmation names tests for the end of a stopping run, the refused step
+    end or retry, and the watch's failed read, but no test or review for Decided point
+    1 (the abandon of a running run sets the row to stopping with its stop request
+    entry in the same transaction), although abandon_stop_test.go holds such tests.
+  where: docs/adr/0028-a-run-waits-for-its-stop-as-stopping.md:21
+  introduced_by: 9c54fa8
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F75
+  pass: 4
+  check: adr
+  kind: lead
+  cites: 'ADR-FORMAT.md Review question 2: is no valid option missing that the context
+    names'
+  why: Considered holds only a journal entry with the run left running, and leaves
+    out a stop request kept on the row beside the status (a column such as stop_requested,
+    with the status still running), which meets the first driver, one place that says
+    where a run is, without the sixth status value that the ADR lists as its bad consequence.
+  where: docs/adr/0028-a-run-waits-for-its-stop-as-stopping.md:14
+  introduced_by: 9c54fa8
+  type: docs
+  route: null
+  outcome: null
+  debt: D141
+- id: F76
+  pass: 4
+  check: adr
+  kind: lead
+  cites: openspec/changes/run-actions/decisions.md:457
+  why: The Status line says the owner decided the ADR, but the sentence that fix round
+    3 added to Decided point 2 (the watch stops at its first failed read and the launch
+    goes on, so serve then stops) is an agent decision of fix round 2 (decisions.md,
+    verify finding F49, By agent), which weakens the owner's second driver without
+    the owner's word.
+  where: docs/adr/0028-a-run-waits-for-its-stop-as-stopping.md:10
+  introduced_by: a4515f7
+  type: docs
+  route: null
+  outcome: null
+  debt: D142
+- id: F77
+  pass: 4
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.commit.body: write a body when the diff does not say
+    why, such as what the owner decided (''Decided by the owner.'')'
+  why: 'Past commit c6ba486, title ''test(kernel): cover both errors of a failed read
+    and write, and an end with no stop request'', carries the owner''s verify answers
+    as two new scenarios (a stopping run with no stop request is still ended; in a
+    replay the buttons follow the run as it is now) with a design.md and checklist
+    edit, and its body holds only the Tests-For line, with no line that says the owner
+    decided them.'
+  where: i2c.yaml:30
+  introduced_by: c6ba486
+  type: docs
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F78
+  pass: 4
+  check: code_review
+  kind: answered
+  cites: 'docs/commits.md: a docs commit takes the scope of the doc'
+  why: 'Past commit 34b0af8, title ''docs: describe the stop request and Start again
+    in the readme and glossary'', has no scope (docs/commits.md), and the owner kept
+    it (past record in build-report.md, fix round 1).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F79
+  pass: 4
+  check: code_review
+  kind: answered
+  cites: i2c.yaml repo.rules.release.typing (test is only tests) and repo.rules.commit.body
+    (what the owner decided)
+  why: 'Past commit f08fac1, title ''test(view): cover the page rules of run-actions
+    in the run document'', is typed test while it carries the owner''s amendment of
+    docs/principles.md, and has no body line naming that owner decision; the owner
+    kept it (past record in build-report.md, fix round 2).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F80
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 34b0af8612daf3c18590b94f24133027f754e9d9: docs commit title with no
+    scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F81
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit f08fac1f00590b802627f263916a9d7c636cc924: test commit that carries
+    the principle 2 amendment, with no body line naming the owner''s decision (owner
+    answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null

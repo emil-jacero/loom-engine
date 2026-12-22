@@ -266,3 +266,28 @@ Leads of pass 3: F59 to F61, F67 and F68 (debt D131 to D135).
 
 Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
 Check command: sh scripts/check.sh, passed
+
+## Fix round
+
+Round 4, after verify pass 4 (full, 26fbe9c..d565cc3). Three rounds had run, so both open findings went to the owner, who asked for a fix of F74 and kept F77. Both are closed.
+
+| Finding | Check | Route | Outcome |
+| --- | --- | --- | --- |
+| F74 the Confirmation of ADR 0028 named no test for its first point | adr | docs (owner: fix it) | fixed in 64d3e25 |
+| F77 commit c6ba486 has no body line naming the owner's two keeps of round 3 | code_review | past-commit | answered: kept |
+
+Questions put to the owner after the third round, both answered with the recommendation: fix F74; keep commit c6ba486 as it is.
+
+Commits of the round:
+- 64d3e25 docs(adr): name the store tests of the stop request in ADR 0028
+
+The whole suite and the check command passed after the docs commit.
+
+Leads of pass 4: debt D137 and D138 and D139 and D140 and D141 and D142.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+Check command: sh scripts/check.sh, passed
+
+### Answers
+
+- Answer: past | c6ba48641f30c70f728bcc56ec1ebb74a5f93d6c | keep | tests commit that carries the owner's two keeps of round 3, with no body line naming them | 2026-12-22T15:16Z
