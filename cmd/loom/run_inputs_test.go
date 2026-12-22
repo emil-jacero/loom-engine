@@ -312,3 +312,28 @@ func TestAStepCannotAddToWhatTheRunTookIn(t *testing.T) {
 		})
 	}
 }
+
+func TestFeedbackOnWhatTheRunTookInIsRefused(t *testing.T) {
+	// Scenario: Feedback on what the run took in is refused
+	// Guard: feedback finds only what a step returned, before the requirement and after it.
+	// Fails when: a comment or an accept on the question, the prompt or the snapshot of a run succeeds or stores a record, or its error does not name the artifact and say that no step delivered it
+	for _, name := range []string{"question", "prompt", "snapshot"} {
+		for command, text := range map[string][]string{"comment": {"too broad"}, "accept": nil} {
+			t.Run(command+" on "+name, func(t *testing.T) {
+				snapshotEnv(t)
+				startRun(t, researchModule, skyQuestion)
+				// The run waits at its gate: a step has returned an artifact,
+				// and nobody has answered, so the run holds no record.
+				id := atGate(t, learnModule, "--memory", "lessons=team-lessons", "deep-research", "--prompt", sourcesPrompt)
+				if got := revisionCount(t, id+"/"+name); got != 1 {
+					t.Fatalf("%s/%s has %d revisions, want 1: the test needs the artifact", id, name, got)
+				}
+				got := loomFails(t, append([]string{"feedback", command, id, name}, text...)...)
+				mustContain(t, "the error", got, "no step delivered", `"`+name+`"`)
+				if lines := feedbackLines(t, id); len(lines) != 0 {
+					t.Errorf("the refused %s left records on the run: %q", command, lines)
+				}
+			})
+		}
+	}
+}

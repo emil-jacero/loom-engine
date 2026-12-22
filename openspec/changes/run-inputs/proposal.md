@@ -35,6 +35,7 @@ None.
 
 - `artifact-revisions`: the question and the prompt of a start are artifacts of the run, three names belong to Loom, and the list of a run holds what the start gave it.
 - `snapshots`: the frozen file of a run is an artifact of the run.
+- `feedback-records`: feedback stays on what a step returned, now that a run has artifacts that no step returned.
 
 ## Impact
 
