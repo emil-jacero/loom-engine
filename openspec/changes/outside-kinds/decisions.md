@@ -389,6 +389,8 @@ The context tool printed this file from the log. Do not edit it: the next print 
 | What does Loom show when ssh ends with a line that Loom does not know? | Both lines: that of git, and then the last one of ssh | owner |
 | Do I fix the six open points of the last check in one more round? | Yes, all six and the control characters | owner |
 | What happens with the points that the next check still finds? | Rare ones go to the debt log, and I see them in the final review | owner |
+| Do I remove control characters also from what a web server and a registry send? | Yes, in one more small round | owner |
+| Which login does Loom use when a file names a helper program for all registries and also holds a login for the registry? | First the program, and then the login in the file | owner |
 
 ### Which code reads an OCI artifact from a registry?
 
@@ -870,6 +872,31 @@ The context tool printed this file from the log. Do not edit it: the next print 
 **Not chosen:**
 
 - Each point comes to me as a question: There can be more rounds like the last ones.
+
+---
+
+### Do I remove control characters also from what a web server and a registry send?
+
+> Yes, in one more small round
+
+**Why:** 
+
+**Not chosen:**
+
+- No, write it into the debt log: A hostile server can change what you see in the terminal.
+
+---
+
+### Which login does Loom use when a file names a helper program for all registries and also holds a login for the registry?
+
+> First the program, and then the login in the file
+
+**Why:** 
+
+**Not chosen:**
+
+- Only the program, as docker does: A read can fail although the file holds the right login.
+- Only the login in the file, as podman does: An old login that docker no longer uses can win over the right one.
 
 ## Slices and tests
 

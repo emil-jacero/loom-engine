@@ -180,7 +180,7 @@ A login file can hold several logins for one registry, each for a path in it. Lo
 
 ### Requirement: Loom reads the entries of a login file as podman does
 
-When a login file names a credential helper for the registry, Loom SHALL ask the helper only. Else the entry that fits best SHALL decide: when it holds no login, Loom takes no other one from that file. A helper for every registry is asked for the whole registry, also beside an empty entry for it, but not when an entry for a path fits.
+When a login file names a credential helper for the registry, Loom SHALL ask the helper only. Else the entry that fits best SHALL decide: when it holds no login, Loom takes no other one from that file.
 
 #### Scenario: Only the helper for the registry is asked
 - **WHEN** a login file names a credential helper for the registry and also holds a login that fits the source
@@ -190,13 +190,25 @@ When a login file names a credential helper for the registry, Loom SHALL ask the
 - **WHEN** a login file holds an empty entry for the path of the source and a login for the whole registry
 - **THEN** Loom does not send that login, and goes on to the next login file
 
+### Requirement: A helper for every registry comes before the entry of the whole registry
+
+docker can name one credential helper for every registry in its login file. When no helper for the registry and no entry for a path fits, Loom SHALL ask this helper first, for the whole registry. When the helper has no login, or cannot be asked, the entry of the file for the registry SHALL decide.
+
+#### Scenario: The helper for every registry comes before a stored login
+- **WHEN** a login file names a helper for every registry and holds a login for the registry, and both have one
+- **THEN** Loom sends only the login of the helper
+
+#### Scenario: A stored login is used when the helper for every registry has none
+- **WHEN** a login file names a helper for every registry that has no login for the registry, or that is not on the computer, and the file holds a login for the registry
+- **THEN** a revision is added, with the login of the file
+
 ### Requirement: Docker Hub has more than one name in a login file
 
-For Docker Hub, Loom SHALL look under `docker.io` first, and under an older name, such as `https://index.docker.io/v1/`, only when the file has no helper and no fitting entry under `docker.io`. A key with a scheme, such as `https://docker.io`, is an older name too. Of several older names in a file only one counts: `https://index.docker.io/v1/` comes first, then `index.docker.io`.
+For Docker Hub, an entry or a helper of a login file under an older name, such as `https://index.docker.io/v1/`, SHALL count only when the file has neither under `docker.io`. A key with a scheme, such as `https://docker.io`, is an older name too. Of several older names in a file only one counts: `https://index.docker.io/v1/` comes first, then `index.docker.io`.
 
 #### Scenario: A helper for every registry is asked for both names of Docker Hub
-- **WHEN** a login file names a helper for every registry and holds nothing else for Docker Hub
-- **THEN** Loom asks it under `docker.io`, and then under `https://index.docker.io/v1/`
+- **WHEN** a login file names a helper for every registry, and holds no other helper and no entry for a path for Docker Hub
+- **THEN** Loom asks it under `docker.io`, and then under `https://index.docker.io/v1/`, until it gives a login
 
 #### Scenario: The helper for an older name comes before the helper for every registry
 - **WHEN** a login file names a helper for `https://index.docker.io/v1/` and another one for every registry, and holds nothing under `docker.io`
@@ -217,6 +229,18 @@ When a login file of docker or podman cannot be read, Loom SHALL go on to the ne
 #### Scenario: A login file that cannot be read is named when the login is missing
 - **WHEN** a registry needs a login, the login file of docker is broken, and no other file holds a login for the registry
 - **THEN** the command fails, says that a login is needed, and names the file that cannot be read
+
+### Requirement: Loom repeats no control character of a server
+
+A server can send characters that clear or change what stands on a terminal, such as in a certificate, in the address of a redirect or in the media type of a page. No message of Loom and no fact of a revision SHALL hold a control character, a terminal code or a character that changes the direction of the text from a server. The content of an artifact stays as the server sent it.
+
+#### Scenario: The error of a web page holds no control character
+- **WHEN** a web server sends a certificate for a name with a terminal code in it, and a person adds a page of it
+- **THEN** the command fails, and the message holds no control character
+
+#### Scenario: The media type of a page holds no control character
+- **WHEN** a web server names a media type with a control character in it
+- **THEN** the fact `loom.media_type` holds the media type without that character
 
 ### Requirement: Loom limits what a read from outside can do
 
@@ -264,7 +288,7 @@ A server can make git keep data in memory before a limit of size counts it, such
 
 ### Requirement: A failed read by git says why
 
-When git cannot read a place, the message SHALL repeat the line in which git, or the ssh program that git starts, says why. The line is in English and holds no login and no control character. A warning MUST NOT take its place. When git ends with nothing but warnings, the message SHALL give the exit status of git.
+When git cannot read a place, the message SHALL repeat the line in which git, or the ssh program that git starts, says why. The line is in English and holds no login. A warning MUST NOT take its place. When git ends with nothing but warnings, the message SHALL give the exit status of git.
 
 #### Scenario: A warning of git does not hide the cause
 - **WHEN** git prints a warning before the line that says why it failed
@@ -284,7 +308,7 @@ When git cannot read a place, the message SHALL repeat the line in which git, or
 
 ### Requirement: A message about ssh shows what Loom does not know as such
 
-When ssh fails, git ends with a line of its own, such as that it could not read from the remote repository, that the remote end hung up, or that it expected more. A reason of ssh that Loom knows SHALL stand in its place. With no such reason, the message SHALL give the line of git first. The last line of ssh that holds a letter or a digit SHALL follow it, unless it belongs to a warning that Loom knows, or comes after a warning in a frame.
+When ssh fails, git ends with a line of its own, such as that it could not read from the remote repository, that the remote end hung up, or that it expected more. A reason of ssh that Loom knows SHALL stand in its place. With no such reason, the message SHALL give the line of git first. The last line of ssh that holds a letter or a digit SHALL follow it, and no other line of git, unless it belongs to a warning that Loom knows, or comes after a warning in a frame.
 
 #### Scenario: A connection that breaks keeps the reason of ssh
 - **WHEN** the connection breaks in the middle of an answer, ssh says `Connection reset by 192.0.2.1 port 22`, and git ends with a line about the end of the answer, such as `fatal: the remote end hung up unexpectedly` or `fatal: expected flush after ref listing`

@@ -52,18 +52,33 @@ type lineBreak struct {
 	// connection breaks after the next question of git.
 	inFirst           bool
 	ofResolve, ofRead string
+	// sent is what the server sends of its answer to a read before the
+	// connection breaks, after the list of names.
+	sent string
 }
 
-const hungUp = "fatal: the remote end hung up unexpectedly"
+// packStarts is the answer of a server that speaks version 0 to a read of the
+// commit of toolRepo, up to the pack: the end of the history, and that the
+// server knows no commit of Loom.
+const packStarts = "0034shallow " + toolCommitID + "0000" + "0008NAK\n"
+
+const (
+	hungUp  = "fatal: the remote end hung up unexpectedly"
+	badPack = "fatal: protocol error: bad pack header"
+)
 
 var breaks = []lineBreak{
 	{"protocol 0, in the list of names", 0, true,
-		"fatal: the remote end hung up upon initial contact", "fatal: the remote end hung up upon initial contact"},
-	{"protocol 0, after the list of names", 0, false, hungUp, hungUp},
+		"fatal: the remote end hung up upon initial contact", "fatal: the remote end hung up upon initial contact", ""},
+	{"protocol 0, after the list of names", 0, false, hungUp, hungUp, ""},
+	// A resolve reads the commit too. git says a line of its own before the
+	// last one here: "fetch-pack: unexpected disconnect while reading sideband
+	// packet". It is no line of ssh.
+	{"protocol 0, in the pack", 0, false, badPack, badPack, packStarts + "0009\x01PACK"},
 	{"protocol 2, in the first answer", 2, true,
-		"fatal: expected flush after capabilities", "fatal: expected flush after capabilities"},
+		"fatal: expected flush after capabilities", "fatal: expected flush after capabilities", ""},
 	// A read asks for no list of names, so it breaks at the commit.
-	{"protocol 2, after the first answer", 2, false, "fatal: expected flush after ref listing", hungUp},
+	{"protocol 2, after the first answer", 2, false, "fatal: expected flush after ref listing", hungUp, ""},
 }
 
 // sshBreaks makes a stand-in for ssh that sends the first answer of a real git,
@@ -79,8 +94,12 @@ func (at lineBreak) sshBreaks(t *testing.T, lines ...string) (resolve, read stri
 	}
 	gitSettings(t, "")
 	folder := t.TempDir()
-	sent, said := filepath.Join(folder, "sent"), filepath.Join(folder, "said")
-	for path, text := range map[string]string{sent: answer, said: strings.Join(append(lines, ""), "\r\n")} {
+	sent, said, pack := filepath.Join(folder, "sent"), filepath.Join(folder, "said"), filepath.Join(folder, "pack")
+	if at.sent != "" {
+		// git has asked all when it says "done".
+		wait += "cat '" + pack + "'\nsed -n '/done$/q'\n"
+	}
+	for path, text := range map[string]string{sent: answer, pack: at.sent, said: strings.Join(append(lines, ""), "\r\n")} {
 		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -139,6 +158,31 @@ func TestGitKindShowsNoWarningOfSSHWhenTheConnectionBreaks(t *testing.T) {
 			mustEndWith(t, "Read", read, at.ofRead)
 		})
 	}
+}
+
+func TestGitKindSaysNoLineOfGitAsTheLastOfSSHWhenThePackBreaks(t *testing.T) {
+	// Scenario: A last line of ssh that Loom does not know follows the line of git
+	// Fails when: the connection breaks after the head of the pack, git ends with more than one line, and the message gives a line of git as the last line before it, or not the last one of ssh after a line of git that starts with "fatal:"
+	const unknown = "Quota used up, ask Ada"
+	at := lineBreak{sent: packStarts + "0011\x01PACK\x00\x00\x00\x02\x00\x00\x00\x01"}
+	resolve, read := at.sshBreaks(t, unknown)
+	for what, message := range map[string]string{"Resolve": resolve, "Read": read} {
+		_, said, _ := strings.Cut(message, "cannot read "+sshPlace+": ")
+		ofGit, last, _ := strings.Cut(said, "\n")
+		if !strings.HasPrefix(ofGit, "fatal: ") || last != lastLine+unknown {
+			t.Errorf("the message of %s is %q, want a line of git and after it the line %q", what, message, lastLine+unknown)
+		}
+	}
+}
+
+func TestGitKindShowsNoTextOfTheServerWhenThePackBreaks(t *testing.T) {
+	// Scenario: A last line of ssh that Loom does not know follows the line of git
+	// Fails when: the server sends a text of its own, which git prints on a line that starts with "remote:", the connection breaks in the pack, ssh says nothing, and the message gives that text as the last line of ssh
+	text := "\x02Counting objects: 3, done.\n"
+	at := lineBreak{sent: packStarts + fmt.Sprintf("%04x%s", len(text)+4, text) + "0009\x01PACK"}
+	resolve, read := at.sshBreaks(t)
+	mustEndWith(t, "Resolve", resolve, badPack)
+	mustEndWith(t, "Read", read, badPack)
 }
 
 func TestGitKindSaysTheFirstLineOfGitWhenAWebServerBreaks(t *testing.T) {

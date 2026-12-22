@@ -247,6 +247,19 @@ func TestACaptureHasTheMediaTypeOfTheServer(t *testing.T) {
 	}
 }
 
+func TestACaptureHasNoControlCharacterInItsMediaType(t *testing.T) {
+	// Scenario: The media type of a page holds no control character
+	// Fails when: loom artifact facts prints a character that changes the direction of the text in the media type that the server names, or loom artifact show prints the page without such a character in its content
+	const page = "\x1b[2J<p>\u202eFixed in 1.2.\n"
+	s := startSite(t)
+	s.put("/advisory.html", webPage{mediaType: "text/ht\u202eml; charset=utf-8", content: page})
+	addAdvisory(t, s.URL+"/advisory.html", captureOfPage)
+	if got, want := mediaTypeOf(t, "advisory"), "text/html; charset=utf-8"; got != want {
+		t.Errorf("loom.media_type is %q, want %q", got, want)
+	}
+	mustShow(t, "advisory", page)
+}
+
 func TestTheMediaTypeOptionWinsOverTheServer(t *testing.T) {
 	// Scenario: The option wins over the server
 	// Fails when: an add of a web page with --media-type keeps the media type that the server names, or the general one when it names none, or is refused as it is for a pointer

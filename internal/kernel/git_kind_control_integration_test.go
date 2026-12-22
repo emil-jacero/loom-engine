@@ -8,26 +8,10 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"unicode"
 )
 
 // The integration tests of the storage kind git for a control character in a
-// line of a server. In a terminal, such a character can clear the screen or
-// change what stands on it.
-
-// controls are control characters and terminal codes as a server can send
-// them. All of a code must go, and not only its first character.
-var controls = []struct{ name, text string }{
-	{"a code that clears the screen", "\x1b[2J"},
-	{"a code for a colour", "\x1b[31m"},
-	{"a code with two numbers", "\x1b[1;31m"},
-	{"a code that starts with a C1 control", "\u009b2J"},
-	{"a C1 control", "\u0085"},
-	{"a bell", "\a"},
-	{"a DEL", "\x7f"},
-	{"a carriage return", "\r"},
-	{"a tab", "\t"},
-}
+// line of a server, with the characters that web_control_test.go lists.
 
 // mustHoldNoControl checks that a resolve and a read at the place both fail,
 // and that each message holds no control character but the newline before the
@@ -41,7 +25,7 @@ func mustHoldNoControl(t *testing.T, place string) (messages map[string]string) 
 	}
 	messages = map[string]string{"Resolve": mustNotResolve(t, place, "main"), "Read": err.Error()}
 	for what, message := range messages {
-		if strings.ContainsFunc(strings.Replace(message, "\n"+lastLine, "", 1), unicode.IsControl) {
+		if holdsControl(strings.Replace(message, "\n"+lastLine, "", 1)) {
 			t.Errorf("the message of %s holds a control character: %q", what, message)
 		}
 		messages[what] = strings.Join(strings.Fields(message), " ")
