@@ -157,7 +157,7 @@ A local file whose path starts like one of these sources is added as `./<path>`.
 - The facts of a pointer are `loom.storage_kind` (`git` or `oci`), `loom.place` (the repository, or the registry and repository), `loom.source` (the source as typed) and `loom.digest` (the content id).
 - The media type is `text/x-git-commit` for a commit, and that of the manifest for an OCI artifact. For an OCI artifact it is the one that the registry names, with any parameter cut off. It is `application/octet-stream` when the registry names none, or a text that is no media type. `--media-type` is refused.
 - `loom artifact show` prints the commit object or the manifest, byte for byte. It reads the place again at each call and checks what it read against the content id. When the place cannot be reached or no longer holds the content, the command fails and names the place. The revision stays.
-- When git cannot read a place, at `add` or at `show`, the message repeats the first line of git that is no warning. The line is in English and holds no login.
+- When git cannot read a place, at `add` or at `show`, the message repeats the line in which git, or the ssh program that git starts, says why. The line is in English and holds no login. A warning does not take its place.
 - `loom artifact list` and `loom artifact facts` read the store only.
 - A run and the editor refuse a pointer for now. A snapshot lists a pointer and holds no file for it.
 - A git commit needs the `git` program, for `add` and for `show`. No other command needs it.
@@ -181,7 +181,7 @@ A local file whose path starts like one of these sources is added as `./<path>`.
 - On Linux, git is also stopped when it and the programs that it starts use more than 1 GiB of memory together. The command fails and names the place and the limit. So a server cannot fill the memory, for example with a long list of names, which has no other limit of size.
 - Git uses only the transports `https`, `http`, `ssh` and `file`.
 - A registry on `localhost`, `127.0.0.1` or `::1` is read with plain `http`. Every other registry is read with `https` only, and so is each address on another computer that it sends Loom to.
-- A web page and a git repository are read over plain `http` when the source says `http://` or `git+http://`, from any computer. So is a web page when a redirect leads to an `http` address, also from an `https://` source. Nothing then proves who sent the content.
+- A web page and a git repository are read over plain `http` when the source says `http://` or `git+http://`, from any computer. So is each of them when a redirect of the server leads to an `http` address, also from an `https://` or a `git+https://` source. Nothing then proves who sent the content. To make git follow no redirect, set `http.followRedirects` to `false` in your git settings.
 
 ## Memory
 
