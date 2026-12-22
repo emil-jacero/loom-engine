@@ -54,7 +54,7 @@ A step SHALL NOT return an artifact with the name `question`, `prompt` or `snaps
 
 ### Requirement: A person lists the artifacts of a run
 
-`loom artifact list --run <run>` SHALL print one line for each revision that the run took in at its start, the question, the prompt and the snapshot before the memories, and then one line for each revision that a step of it wrote, in the order of the writes. Each line SHALL hold the address, the number, the word `in` or `out`, the step or a hyphen for a line of `in`, and the media type. It MUST fail for a run that does not exist, and for a name beside `--run`. A run with no such revision SHALL get the line `no artifact`.
+`loom artifact list --run <run>` SHALL print one line for each revision that the run took in at its start, the memories last, and then one line for each revision that a step of it wrote, in the order of the writes. Each line SHALL hold the address, the number, `in` or `out`, the step (a hyphen for `in`) and the media type. It MUST fail for a run that does not exist, and for a name beside `--run`. A run with no such revision SHALL get the line `no artifact`.
 
 #### Scenario: The revisions that a run wrote
 - **WHEN** the step `write` of a run returns `report.md` and one source file
