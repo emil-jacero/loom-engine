@@ -365,6 +365,8 @@ type gitReason struct {
 	// found is the reason. before is the last line before it that has words.
 	// first and warning are for an output with no such reason.
 	found, before, first, warning string
+	// framed says that a frame of at signs started a warning of ssh.
+	framed bool
 }
 
 // gitLostServer is what git says after ssh, or the server, failed. It names no
@@ -375,12 +377,20 @@ func (c *gitReason) read(line string) {
 	line = strings.TrimSpace(line)
 	switch {
 	case c.found != "" || line == "":
-	case strings.HasPrefix(strings.ToLower(line), "warning:"):
+	case strings.HasPrefix(strings.ToLower(line), "warning:") || strings.HasPrefix(line, "** "):
 		c.warning = cmp.Or(c.warning, line)
+	case strings.HasPrefix(line, "Offending key for ") || strings.HasPrefix(line, "Matching host key in "):
+		// ssh explains a warning about the key of an IP address with these
+		// lines, and no frame stands before them.
+	case strings.HasPrefix(line, "@@@"):
+		c.framed = true
 	case line == gitLostServer:
 		c.found = cmp.Or(c.before, line)
 	case strings.HasPrefix(line, "fatal:") || strings.HasPrefix(line, "error:"):
 		c.found = line
+	case c.framed && !sshReason(line):
+		// ssh explains its warning on more lines, in many forms, so after a
+		// frame only a line that is known to give a reason counts.
 	default:
 		c.first = cmp.Or(c.first, line)
 		// A server can frame its text with lines that hold no word.
@@ -390,8 +400,23 @@ func (c *gitReason) read(line string) {
 	}
 }
 
+// sshReason says whether a line is one in which ssh, or a server through it,
+// says why it failed.
+func sshReason(line string) bool {
+	if strings.Contains(line, "Permission denied (") {
+		return true
+	}
+	line = strings.TrimSpace(strings.TrimPrefix(line, "remote:"))
+	return slices.ContainsFunc([]string{
+		"ssh: ", "Host key verification failed", "Connection closed", "Connection reset",
+		"Connection timed out", "kex_exchange_identification", "Received disconnect",
+		"Disconnected from", "Unable to negotiate", "ERROR:",
+	}, func(start string) bool { return strings.HasPrefix(line, start) })
+}
+
 // line is the reason. With no line of git that gives one, it is the first line
-// that is no warning, and a warning when all lines are warnings.
+// that is no warning and no explanation of one, and a warning when there is no
+// such line.
 func (c *gitReason) line() string {
 	return cmp.Or(c.found, c.first, c.warning)
 }
