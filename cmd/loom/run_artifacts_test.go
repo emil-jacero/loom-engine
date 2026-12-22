@@ -15,12 +15,11 @@ import (
 // list --run <run> prints a header line, then one line for each revision
 // that the run took in at its start, then one line for each revision
 // that a step of the run wrote, in the order of the writes. What the run
-// took in is its question, its prompt and then its memories (slice S1 of the
-// change run-inputs). Each line holds
-// the address, the number, in or out, the step or a hyphen, and the media
-// type. Each test runs the command entry with the stand-in for dagger, a
-// real store and real files in a temporary LOOM_HOME. A command that run
-// refuses exits 1 in main.
+// took in is its question, its prompt, its snapshot and then its memories
+// (slices S1 and S2 of the change run-inputs). Each line holds the address,
+// the number, in or out, the step or a hyphen, and the media type. Each test
+// runs the command entry with the stand-in for dagger, a real store and real
+// files in a temporary LOOM_HOME. A command that run refuses exits 1 in main.
 
 // runRow is one line of loom artifact list --run after its header.
 type runRow struct {
@@ -201,6 +200,35 @@ func TestArtifactListRunPutsTheQuestionAndThePromptFirst(t *testing.T) {
 	mustListRows(t, id, want)
 	loom(t, "serve", "--drain")
 	mustListRows(t, id, want)
+}
+
+func TestArtifactListRunPutsTheSnapshotBeforeTheMemory(t *testing.T) {
+	// Scenario: The list of the run holds the snapshot
+	// Fails when: the list of a run with a question, a snapshot and revision 2 of team-lessons, with or without a prompt, is not the lines of the question, the prompt when there is one, the snapshot and team-lessons in this order, each with the word in and a hyphen for the step, and after the step distill the out line of what it wrote
+	for name, c := range map[string]struct {
+		args  []string
+		texts []string // the names of the texts that the run took in
+	}{
+		"with no prompt": {nil, []string{"question"}},
+		"with a prompt":  {[]string{"--prompt", sourcesPrompt}, []string{"question", "prompt"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			snapshotEnv(t)
+			teamLessons(t)
+			startRun(t, researchModule, skyQuestion)
+			id := startRun(t, append([]string{learnModule, "--memory", "lessons=team-lessons", "deep-research"}, c.args...)...)
+			var want []runRow
+			for _, text := range c.texts {
+				want = append(want, tookIn(id, text))
+			}
+			want = append(want,
+				runRow{"loom:" + id + "/snapshot", "1", "in", "-", "application/json"},
+				runRow{"loom:team-lessons", "2", "in", "-", editedMediaType})
+			mustListRows(t, id, want)
+			loom(t, "serve", "--drain")
+			mustListRows(t, id, append(want, runRow{"loom:team-lessons", "3", "out", "distill", "text/markdown"}))
+		})
+	}
 }
 
 func TestArtifactListRunSaysThatARunWithNoArtifactHasNone(t *testing.T) {

@@ -29,10 +29,18 @@ const (
 // writes it again changes its spaces, the order of its keys and its number.
 const jsonQuestion = `{ "topic":  "sky",` + "\n" + `  "about": ["blue", "red"], "year": 2026.0 }`
 
-// mustBeATextOfAPerson checks the facts of the run's own artifact name: it is
-// at revision 1, a file of the media type text/plain, made by a person and by
-// no step, with this digest and a why that says what the text is.
+// mustBeATextOfAPerson checks the facts of the question or the prompt of the
+// run id: what mustBeTakenIn checks, with the media type text/plain and a why
+// that says what the text is.
 func mustBeATextOfAPerson(t *testing.T, id, name, digest string) {
+	t.Helper()
+	mustBeTakenIn(t, id, name, "text/plain", digest, name)
+}
+
+// mustBeTakenIn checks the facts of the run's own artifact name: it is at
+// revision 1, a file of this media type, made by a person and by no step,
+// with this digest and a why that holds these words.
+func mustBeTakenIn(t *testing.T, id, name, mediaType, digest, words string) {
 	t.Helper()
 	lines := factsLines(t, id+"/"+name)
 	if lines[0] != (factLine{"address", "loom:" + id + "/" + name}) || lines[1] != (factLine{"revision", "1"}) {
@@ -41,7 +49,7 @@ func mustBeATextOfAPerson(t *testing.T, id, name, digest string) {
 	facts := factsOf(lines)
 	for fact, want := range map[string]string{
 		"loom.maker":        "person",
-		"loom.media_type":   "text/plain",
+		"loom.media_type":   mediaType,
 		"loom.digest":       digest,
 		"loom.storage_kind": "file",
 	} {
@@ -54,8 +62,8 @@ func mustBeATextOfAPerson(t *testing.T, id, name, digest string) {
 			t.Errorf("the fact %s is %q, want no such fact: no step wrote the artifact", fact, value)
 		}
 	}
-	if why := facts["loom.why"]; !strings.Contains(strings.ToLower(why), name) {
-		t.Errorf("the why is %q, want one that says that the text is the %s", why, name)
+	if why := facts["loom.why"]; !strings.Contains(strings.ToLower(why), words) {
+		t.Errorf("the why of %s is %q, want one that names %s", name, why, words)
 	}
 }
 
