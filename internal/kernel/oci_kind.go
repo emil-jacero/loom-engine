@@ -1,27 +1,317 @@
 package kernel
 
 import (
+	"cmp"
 	"context"
+	"crypto/sha256"
+	_ "crypto/sha512" // a digest of a manifest can be a SHA-512 one
+	"crypto/tls"
 	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 
 	"oras.land/oras-go/v2/registry"
+	"oras.land/oras-go/v2/registry/remote/auth"
+	"oras.land/oras-go/v2/registry/remote/credentials"
+	"oras.land/oras-go/v2/registry/remote/errcode"
 )
 
-// OCIKind is the storage kind oci.
+// OCIKind is the storage kind oci. It asks for a manifest itself, through the
+// login client of oras-go (ADR 0027), with the logins that docker and podman
+// keep, which it only reads.
 type OCIKind struct{}
 
 var _ StorageKind = OCIKind{}
 
+// manifestMediaTypes are the manifests that Loom asks for. A registry can hold
+// back a manifest whose media type the call does not name.
+var manifestMediaTypes = []string{
+	"application/vnd.oci.image.manifest.v1+json",
+	"application/vnd.oci.image.index.v1+json",
+	"application/vnd.docker.distribution.manifest.v2+json",
+	"application/vnd.docker.distribution.manifest.list.v2+json",
+	"application/vnd.oci.artifact.manifest.v1+json",
+}
+
+// mediaTypeName is a media type with no parameter.
+var mediaTypeName = regexp.MustCompile(`^[a-z0-9][a-z0-9!#$&^_.+-]{0,126}/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}$`)
+
+// errPlainCall says that a call to another computer would have no encryption.
+var errPlainCall = errors.New("the registry sends Loom to an address of another computer without encryption, which Loom does not call")
+
+// errNoManifest says that the registry does not hold what was asked for.
+var errNoManifest = errors.New("no manifest")
+
 // Resolve turns the tag or the digest in an OCI source into the digest of a
-// manifest.
+// manifest, and reads the manifest. The digest of a tag is that of the bytes
+// that were read, never one that the registry names.
 func (OCIKind) Resolve(ctx context.Context, src Source) (Pointer, error) {
-	panic("not implemented")
+	content, mediaType, err := readManifest(ctx, src.Place, src.Ref)
+	digest := src.Ref
+	// Only a digest holds a colon.
+	what := "digest " + src.Ref
+	if !strings.Contains(src.Ref, ":") {
+		what = fmt.Sprintf("tag %q", src.Ref)
+		digest = fmt.Sprintf("sha256:%x", sha256.Sum256(content))
+	}
+	switch {
+	case errors.Is(err, errNoManifest):
+		return Pointer{}, fmt.Errorf("the %s does not exist at %s", what, src.Place)
+	case err != nil:
+		return Pointer{}, fmt.Errorf("the %s: %w", what, err)
+	}
+	if err := checkDigest(src.Place, digest, content); err != nil {
+		return Pointer{}, err
+	}
+	return Pointer{Place: src.Place, ContentID: digest, MediaType: mediaType}, nil
 }
 
 // Read returns the manifest with this digest.
 func (OCIKind) Read(ctx context.Context, place, contentID string) ([]byte, error) {
-	panic("not implemented")
+	// Only a digest is asked for, so a content id is never read as a tag.
+	if _, err := (registry.Reference{Reference: contentID}).Digest(); err != nil {
+		return nil, fmt.Errorf("%q is no digest of a manifest", contentID)
+	}
+	content, _, err := readManifest(ctx, place, contentID)
+	switch {
+	case errors.Is(err, errNoManifest):
+		return nil, fmt.Errorf("%s no longer holds the manifest %s", place, contentID)
+	case err != nil:
+		return nil, err
+	}
+	if err := checkDigest(place, contentID, content); err != nil {
+		return nil, err
+	}
+	return content, nil
+}
+
+// checkDigest checks that the content has this digest.
+func checkDigest(place, digest string, content []byte) error {
+	d, err := registry.Reference{Reference: digest}.Digest()
+	if err != nil || d.Algorithm().FromBytes(content) != d {
+		return fmt.Errorf("the content at %s does not match the digest %s", place, digest)
+	}
+	return nil
+}
+
+// readManifest asks the registry of the place for the manifest of a tag or a
+// digest. It returns at most MaxRecord bytes and the media type that the
+// registry names. An error names the place. It holds no text that the
+// registry sent, because such a text can repeat a login.
+func readManifest(ctx context.Context, place, ref string) ([]byte, string, error) {
+	ctx, cancel := context.WithTimeout(ctx, ReadTimeout)
+	defer cancel()
+	name, repository, _ := strings.Cut(place, "/")
+	// Docker Hub serves its repositories at another name than docker.io.
+	host := registry.Reference{Registry: name}.Host()
+	// A registry on this computer is read with http, and every other one with
+	// https.
+	address := url.URL{Scheme: "https", Host: host, Path: "/v2/" + repository + "/manifests/" + ref}
+	if thisComputer(address.Hostname()) {
+		address.Scheme = "http"
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address.String(), nil)
+	if err != nil {
+		return nil, "", fmt.Errorf("cannot read %s: the address of the registry cannot be read", place)
+	}
+	req.Header.Set("Accept", strings.Join(manifestMediaTypes, ", "))
+	logins := &ociLogins{}
+	client := &auth.Client{
+		Client:     &http.Client{Transport: newGuardedTransport()},
+		Header:     http.Header{"User-Agent": {"loom"}},
+		Credential: logins.credential,
+	}
+	resp, err := client.Do(req)
+	if ctx.Err() == context.DeadlineExceeded {
+		return nil, "", fmt.Errorf("cannot read %s: the time of %s is over", place, ReadTimeout)
+	}
+	if err != nil {
+		var refused *errcode.ErrorResponse
+		switch {
+		case errors.Is(err, errPlainCall):
+			return nil, "", fmt.Errorf("cannot read %s: %w", place, errPlainCall)
+		case errors.Is(err, auth.ErrBasicCredentialNotFound):
+			return nil, "", logins.needed(place, name)
+		case errors.As(err, &refused):
+			if refused.StatusCode == http.StatusUnauthorized || refused.StatusCode == http.StatusForbidden {
+				return nil, "", logins.needed(place, name)
+			}
+			return nil, "", fmt.Errorf("cannot read %s: the address for tokens of the registry answered with the status %s", place, status(refused.StatusCode))
+		}
+		return nil, "", fmt.Errorf("cannot read %s: %s", place, cause(err))
+	}
+	defer resp.Body.Close()
+	switch resp.StatusCode {
+	case http.StatusOK:
+	case http.StatusNotFound:
+		return nil, "", errNoManifest
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return nil, "", logins.needed(place, name)
+	default:
+		return nil, "", fmt.Errorf("cannot read %s: the registry answered with the status %s", place, status(resp.StatusCode))
+	}
+	tooLarge := fmt.Errorf("cannot read %s: the manifest has more than %d MiB, which is the limit", place, MaxRecord>>20)
+	if resp.ContentLength > MaxRecord {
+		return nil, "", tooLarge
+	}
+	// A registry can leave out the length, so the read has a limit of its own.
+	content, err := io.ReadAll(io.LimitReader(resp.Body, MaxRecord+1))
+	switch {
+	case ctx.Err() == context.DeadlineExceeded:
+		return nil, "", fmt.Errorf("cannot read %s: the time of %s is over", place, ReadTimeout)
+	case err != nil:
+		return nil, "", fmt.Errorf("cannot read %s: the answer of the registry broke off", place)
+	case len(content) > MaxRecord:
+		return nil, "", tooLarge
+	}
+	mediaType, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	if err != nil || !mediaTypeName.MatchString(mediaType) {
+		mediaType = "application/octet-stream"
+	}
+	return content, mediaType, nil
+}
+
+// status is a status code with the standard text for it, not the text that
+// the server sent.
+func status(code int) string {
+	return strings.TrimSpace(fmt.Sprintf("%d %s", code, http.StatusText(code)))
+}
+
+// cause says why a call failed, with only the texts of this computer.
+func cause(err error) string {
+	var dns *net.DNSError
+	var system *os.SyscallError
+	var certificate *tls.CertificateVerificationError
+	switch {
+	case errors.As(err, &dns):
+		return "the registry cannot be reached: " + dns.Err
+	case errors.As(err, &system):
+		return "the registry cannot be reached: " + system.Error()
+	case errors.As(err, &certificate):
+		return "the registry cannot be reached: its certificate is not trusted"
+	}
+	return "the registry cannot be reached, or it gave an answer that Loom cannot use"
+}
+
+// thisComputer says whether a host is one that Loom calls without encryption.
+func thisComputer(host string) bool {
+	return host == "localhost" || host == "127.0.0.1" || host == "::1"
+}
+
+// guardedTransport is the transport of every call for a manifest: the manifest
+// itself, a redirect and the address for tokens that a registry names. It
+// refuses a call without encryption to another computer, so no login leaves
+// this computer in clear text.
+type guardedTransport struct {
+	encrypted http.RoundTripper
+	// plain uses no proxy, which could be another computer.
+	plain http.RoundTripper
+}
+
+func newGuardedTransport() guardedTransport {
+	plain := http.DefaultTransport.(*http.Transport).Clone()
+	plain.Proxy = nil
+	return guardedTransport{encrypted: http.DefaultTransport, plain: plain}
+}
+
+func (t guardedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	switch {
+	case req.URL.Scheme == "https":
+		return t.encrypted.RoundTrip(req)
+	case req.URL.Scheme == "http" && thisComputer(req.URL.Hostname()):
+		return t.plain.RoundTrip(req)
+	}
+	if req.Body != nil {
+		req.Body.Close()
+	}
+	return nil, errPlainCall
+}
+
+// ociLogins finds the login of a registry for one read.
+type ociLogins struct {
+	// sent says that a file held a login for the registry.
+	sent bool
+	// unread are the login files that could not be read.
+	unread []string
+}
+
+// credential returns the login that the first file holds for this host. A
+// file that cannot be read is noted and passed over. The errors of the library
+// are not passed on, because they can hold a part of a login.
+func (l *ociLogins) credential(ctx context.Context, host string) (auth.Credential, error) {
+	keys := []string{host}
+	switch host {
+	case "docker.io", "index.docker.io", "registry-1.docker.io":
+		// The names of Docker Hub in the files of docker and of podman.
+		keys = []string{"https://index.docker.io/v1/", "docker.io"}
+	}
+	for _, path := range loginFiles() {
+		store, err := credentials.NewStore(path, credentials.StoreOptions{})
+		if err != nil {
+			l.unread = append(l.unread, path)
+			continue
+		}
+		for _, key := range keys {
+			login, err := store.Get(ctx, key)
+			if err != nil {
+				l.unread = append(l.unread, path)
+				break
+			}
+			if login != auth.EmptyCredential {
+				l.sent = true
+				return login, nil
+			}
+		}
+	}
+	return auth.EmptyCredential, nil
+}
+
+// needed says that the registry gave nothing without a login that it takes.
+func (l *ociLogins) needed(place, name string) error {
+	said := "needs a login, and the files of docker and podman hold none for it"
+	if l.sent {
+		said = "refuses the login that docker or podman keeps for it"
+	}
+	if len(l.unread) > 0 {
+		said += "; Loom could not read a login from " + strings.Join(slices.Compact(slices.Sorted(slices.Values(l.unread))), " and ")
+	}
+	return fmt.Errorf("cannot read %s: the registry %s %s", place, name, said)
+}
+
+// loginFiles are the login files of docker and podman, in the order in which
+// Loom reads them: the file of docker, and then REGISTRY_AUTH_FILE, or else
+// the files of podman in the runtime folder and in the config folder.
+func loginFiles() []string {
+	var files []string
+	home := os.Getenv("HOME")
+	// add keeps a path under a folder that is known.
+	add := func(folder string, parts ...string) {
+		if folder != "" {
+			files = append(files, filepath.Join(append([]string{folder}, parts...)...))
+		}
+	}
+	under := func(parts ...string) string {
+		if home == "" {
+			return ""
+		}
+		return filepath.Join(append([]string{home}, parts...)...)
+	}
+	add(cmp.Or(os.Getenv("DOCKER_CONFIG"), under(".docker")), "config.json")
+	if file := os.Getenv("REGISTRY_AUTH_FILE"); file != "" {
+		return append(files, file)
+	}
+	add(os.Getenv("XDG_RUNTIME_DIR"), "containers", "auth.json")
+	add(cmp.Or(os.Getenv("XDG_CONFIG_HOME"), under(".config")), "containers", "auth.json")
+	return files
 }
 
 // parseOCI reads the part of an OCI source after oci://. The place is the
