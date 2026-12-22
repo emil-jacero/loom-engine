@@ -75,11 +75,11 @@ type Run struct {
 	// snapshot. Any read of a run leaves it nil: the status and the
 	// snapshot folder of a launch read that record (FrozenSnapshot).
 	Snapshot *SnapshotRef
-	// TookIn holds the texts that the run takes in at its start as artifacts
-	// of its own: the question and the prompt. Each content is stored before
-	// the run is created, and CreateRun adds each one as a revision of
-	// <run>/<name> made by a person. Any read of a run leaves it empty: the
-	// store method TookIn reads those revisions.
+	// TookIn holds what the run takes in at its start as artifacts of its
+	// own: the question, the prompt and the frozen file of its snapshot.
+	// Each content is stored before the run is created, and CreateRun adds
+	// each one as a revision of <run>/<name> made by a person. Any read of a
+	// run leaves it empty: the store method TookIn reads those revisions.
 	TookIn []ArtifactRef
 	// Modules holds the resolved reference and digest of each module pinned
 	// when a manifest workflow run starts. It is set when the run is created,

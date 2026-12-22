@@ -100,6 +100,15 @@ A person can leave feedback on a run. Loom stores each record with the run (ADR 
 An artifact has a name that is unique in the project, and a list of revisions (ADR 0011). A revision never changes. It records its content, who made it, when, and why. A pointer records a content id in place of the content ("Sources outside Loom"). The list only grows.
 
 - A run's own artifact is named `<run>/<name>`, such as `<run>/plan.md`. Each artifact that a step returns adds the next revision of it, also when the content is the same. Inside its run, the short name still finds the newest delivery.
+- A start gives a run up to three artifacts of its own: what the run took in. Each is revision 1, made by `person`, and its `loom.why` says what it is. Loom adds them together with the run, so a start that is refused adds none. A start from the viewer does the same. A run made before Loom kept these artifacts has none.
+
+  | Artifact | Content | Media type | A run has it |
+  |---|---|---|---|
+  | `<run>/question` | The question, as the person gave it | `text/plain`, also for a question that is JSON | Always |
+  | `<run>/prompt` | The text of `--prompt`, unchanged ("The prompt of a run") | `text/plain` | With `--prompt` |
+  | `<run>/snapshot` | The frozen file ("Snapshots") | `application/json` | When its workflow reads a snapshot |
+
+- A step cannot return an artifact with the name `question`, `prompt` or `snapshot`, whether or not the run has that artifact. Such an envelope is not valid, and the launch fails. A name with an ending, such as `question.md`, is free. So is an artifact that names a memory: it is a revision of a project artifact.
 - A project artifact is shared across runs. Its name holds lowercase letters, digits and hyphens, starts with a letter or a digit, and has at most 64 characters.
 - Each artifact in the envelope of a step has a field `why`, a text that says why this revision was written. An artifact with no `why`, or with an empty one, makes the envelope invalid, and the launch fails.
 - Each artifact in the envelope of a step may hold `facts`, an object that maps the name of each fact to its value as text. An artifact with no `facts` is valid. A fact that breaks the rules below, or a value that is no text, makes the envelope invalid, and the launch fails.
@@ -120,7 +129,7 @@ A person reads and edits revisions with `loom artifact`:
 - `loom artifact list` with no name lists the project artifacts, each with the number of its newest revision.
 - `loom artifact add <name> <source> -m "<why>" [--fact <name>=<value>]... [--media-type <type>]` adds the next revision of a project artifact, made by `person`. The source is a local file, a web page, a git commit or an OCI artifact ("Sources outside Loom"). The command prints the address with the number, such as `loom:notes@1`. It takes any file, text or not, and stores a copy under its digest, so a later change of the file changes no revision. `--fact` sets a fact and may be given more than once. Without `--media-type`, the type of a file comes from the ending of its name: `md`, `txt`, `json`, `html`, `csv`, `yaml`, `yml`, `pdf`, `png`, `jpg` and `jpeg` have a type, and any other ending gives `application/octet-stream`. The command fails, and adds no revision, for a missing why, a name that is no project artifact, a missing, empty or folder path, a source that cannot be read, and a fact that breaks a rule or is given twice. When the digest, the media type, the facts, the storage kind, the place and the source equal those of the newest revision, it says that nothing changed.
 - `loom artifact facts <name|address>[@<revision>]` prints the address, the number of the revision, and each fact with its name and value, one on a line, sorted by name. With no revision it prints the newest.
-- `loom artifact list --run <run>` prints one line for each revision that the run took in when it started, and then one for each revision that a step of the run wrote. A line holds the address, the number, `in` or `out`, the step (a hyphen for `in`) and the media type. It takes no name beside `--run`.
+- `loom artifact list --run <run>` prints one line for each revision that the run took in when it started, and then one for each revision that a step of the run wrote, in the order of the writes. What the run took in stands in this order: the question, the prompt, the snapshot, and then the revision of each bound memory. A line holds the address, the number, `in` or `out`, the step (a hyphen for `in`) and the media type. It takes no name beside `--run`.
 - `loom artifact edit <name> -m "<why>"` opens the newest revision that counts of a project artifact in `EDITOR`. A changed file that is not empty becomes the next revision, made by `person`, with the given why. A new name starts with an empty file. The command refuses a run's own artifact: a run writes its own artifacts. It also refuses a newest revision that counts and is a pointer, before the editor starts.
 
 A person can add any of these, but a run takes in only text in UTF-8 from a project artifact for now, and no pointer. A `loom start` that binds a pointer, or a revision that is not text, fails, names the artifact and the revision, and creates no run. `loom artifact edit` refuses such a revision too. A capture that is text works as a local file does.
@@ -237,7 +246,7 @@ Every workflow in the repo declares the memory `recall`. Only the recall workflo
 ./loom start workflows/deep-research "<question>" --prompt "Use primary sources where they exist."
 ```
 
-- The input of the run is then `{"question": "<question>", "prompt": "<text>"}`. Every step receives the input in its bundle. With no flag, the input has no field `prompt`.
+- The input of the run is then `{"question": "<question>", "prompt": "<text>"}`. Every step receives the input in its bundle. With no flag, the input has no field `prompt`. The text is also the artifact `<run>/prompt` ("Artifacts and revisions").
 - Loom stores and passes the text unchanged. It does not read it.
 - Loom refuses an empty text, a text that holds only spaces, a text that is not valid UTF-8, and a second `--prompt`. It then creates no run.
 - The flag works for every workflow. The roles of the stub and of the research workflow do not read the text yet.
@@ -287,7 +296,7 @@ The question of a run of such a workflow is the name of the workflow to learn fr
 - The text of `--prompt` is never read as a name.
 - For a workflow with no `snapshot` block, the question stays free text.
 
-When the run is created, Loom writes one file, the frozen file, and stores it under its digest in the artifact folder. The frozen file never changes. A feedback record that a person adds later is not in it. The run start record names the workflow and the digest, in the field `snapshot` of its attributes. `loom status <run>` prints one line for them:
+When the run is created, Loom writes one file, the frozen file, and stores it under its digest in the artifact folder. The file is the artifact `<run>/snapshot` of the run, and its `loom.why` names the workflow to learn from. `loom artifact show <run>/snapshot` prints it. The frozen file never changes. A feedback record that a person adds later is not in it. The run start record names the workflow and the digest, in the field `snapshot` of its attributes. `loom status <run>` prints one line for them:
 
 ```
 snapshot  <workflow>, digest <digest>: <artifact folder>/<digest>

@@ -2,7 +2,7 @@
 
 The roadmap describes this milestone in "4. Artifacts" (`docs/roadmap.md`).
 
-**Status:** started on 2026-12-21. The first change, `artifact-model`, is merged (pull request 32, 2026-12-21). The second change, `outside-kinds`, started on 2026-12-22. The owner approved its result on the same day (pull request 33).
+**Status:** started on 2026-12-21. The first change, `artifact-model`, is merged (pull request 32, 2026-12-21). The second change, `outside-kinds`, started on 2026-12-22. The owner approved its result on the same day (pull request 33). The third change, `run-inputs`, started on 2026-12-22 (pull request 34).
 
 ## The plan
 
@@ -10,8 +10,8 @@ The owner decided on 2026-12-21 that the milestone is built as four changes, one
 
 1. **`artifact-model`: the artifact model with the local file kind.** A revision has facts. An artifact has one address, `loom:` and its name. A person adds a file with `loom artifact add`, reads the facts with `loom artifact facts`, and lists what a run took in and wrote with `loom artifact list --run`. A step sets facts through the envelope. A run takes in only text from a project artifact for now.
 2. **The outside kinds.** A web address is the source of a capture, a copy of what was read. A git commit and an OCI artifact are pointers. This change builds the interface of the storage kinds with the first pointer.
-3. **The inputs of a run as artifacts.** The question and the prompt of a start, the frozen file of a snapshot, and the output that a step hands to later steps become artifacts. A person starts a run on a chosen revision of any kind.
-4. **The declarations of a step.** Every step declares what it takes in and what it gives out, and gets only what it declares. This change also decides whether the answer of a gate and the conversations with the model become artifacts.
+3. **`run-inputs`: what a run takes in gets a name.** The question and the prompt of a start and the frozen file of a snapshot are artifacts of the run. The owner made this change smaller on 2026-12-22 (`decisions.md`). Named inputs of a workflow, and a start on a chosen revision of any kind, are put off until a workflow needs them.
+4. **The declarations of a step.** Every step declares what it takes in and what it gives out, and gets only what it declares. The data that a step hands to later steps becomes an artifact here, and so does a file that is no text from a step. This change also decides whether the answer of a gate and the conversations with the model become artifacts.
 
 ## What this folder holds
 
@@ -25,5 +25,6 @@ The owner decided on 2026-12-21 that the milestone is built as four changes, one
 - **Changes:**
   - `artifact-model`, under `openspec/changes/archive/`. Its spec is `artifact-revisions`.
   - `outside-kinds`, under `openspec/changes/archive/`. Its new spec is `storage-kinds`. It also changes `artifact-revisions`, `snapshots` and `lesson-distilling`.
-  - Changes 3 and 4 are not started.
+  - `run-inputs`, under `openspec/changes/`, and under `openspec/changes/archive/` once it is archived. It changes `artifact-revisions` and `snapshots`.
+  - Change 4 is not started.
 - **Glossary:** the terms Fact, Capture, Storage kind and Pointer are in `GLOSSARY.md`.

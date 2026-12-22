@@ -256,7 +256,9 @@ func (f *promptFlag) check() error {
 // The question, and the prompt when one is given, become the artifacts
 // <run>/question and <run>/prompt of the new run, each with the text as the
 // person gave it. Their contents are stored after each check that can refuse
-// the start, and their revisions are added together with the run.
+// the start. The frozen file of a run with a snapshot, which is stored
+// already, becomes the artifact <run>/snapshot. The revisions are added
+// together with the run.
 func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args []string, out io.Writer) error {
 	return startWith(ctx, store, runner, args, out, workflowDir)
 }
@@ -349,6 +351,10 @@ func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 		if err := takeIn(kernel.PromptName, prompt.text); err != nil {
 			return err
 		}
+	}
+	if r.Snapshot != nil {
+		r.TookIn = append(r.TookIn, kernel.ArtifactRef{Name: kernel.SnapshotName, MediaType: "application/json", Digest: r.Snapshot.Digest,
+			Why: "The snapshot of the run, frozen to learn from the workflow " + r.Snapshot.Workflow + "."})
 	}
 	if err := store.CreateRun(r); err != nil {
 		return err

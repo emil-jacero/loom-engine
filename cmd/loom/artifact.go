@@ -342,11 +342,11 @@ func listProjectArtifacts(store *kernel.SQLite, out io.Writer) error {
 
 // listRunArtifacts runs loom artifact list --run <run>. It prints a header
 // line, then one line for each revision that the run took in when it started,
-// the question and the prompt first and the memories after them, then one
-// line for each revision that a step of the run wrote, in the order of the
-// writes. A line holds the address, the number, in or out, the step or a
-// hyphen, and the media type. A run that took in nothing and wrote nothing
-// gets the line no artifact. A name beside --run is refused.
+// the question, the prompt and the snapshot first and the memories after
+// them, then one line for each revision that a step of the run wrote, in the
+// order of the writes. A line holds the address, the number, in or out, the
+// step or a hyphen, and the media type. A run that took in nothing and wrote
+// nothing gets the line no artifact. A name beside --run is refused.
 func listRunArtifacts(store *kernel.SQLite, args []string, out io.Writer) error {
 	var runID string
 	var names []string
