@@ -32,7 +32,8 @@ type Kernel struct {
 // alone: Tick prints one line on standard error and returns true. A read
 // of the run's status that fails during the launch stops the watch but not
 // the launch: Tick writes the launch's result as usual and then returns the
-// read's error, wrapped, or the error of that write when the write fails.
+// read's error, wrapped; when that write fails, it returns an error that
+// wraps both the write's error and the read's error.
 // Any other error of the store is returned.
 func (k *Kernel) Tick(ctx context.Context) (bool, error) {
 	run, ok, err := k.Store.NextReady(k.skipped...)
@@ -88,10 +89,16 @@ func (k *Kernel) Tick(ctx context.Context) (bool, error) {
 		return k.leaveEnded(run, k.Store.EndStopped(run.ID))
 	}
 	worked, err := k.recordLaunch(run, out, err)
-	if err == nil && readErr != nil {
-		// The result of the launch is written; the failed read of the
-		// watch is returned now, as any other error of the store.
-		err = fmt.Errorf("run %s: read its status during the launch: %w", run.ID, readErr)
+	if readErr != nil {
+		// The write of the launch's result is done or has failed; the
+		// failed read of the watch is returned now, as any other error of
+		// the store, and with the write's error when the write failed.
+		readErr = fmt.Errorf("run %s: read its status during the launch: %w", run.ID, readErr)
+		if err == nil {
+			err = readErr
+		} else {
+			err = errors.Join(err, readErr)
+		}
 	}
 	return worked, err
 }
@@ -135,7 +142,8 @@ func (k *Kernel) recordLaunch(run Run, out []byte, err error) (bool, error) {
 // The watch stops at its first read that fails, and leaves the launch to
 // run: the write of the launch's result is guarded by the run's status, so
 // a stop that the watch misses still ends the run after the launch. Tick
-// returns the read's error once that result is written. The store's one
+// returns the read's error after the write of that result, joined with the
+// write's error when the write fails. The store's one
 // connection is held only for the length of one read, so the watch never
 // blocks the writes of the model-call proxy during the launch for longer
 // than that.
