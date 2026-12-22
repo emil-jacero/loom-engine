@@ -100,7 +100,7 @@ For each listed run, the frozen file SHALL hold its status, its module digest, i
 
 ### Requirement: The frozen file lists the revisions of each bound project artifact
 
-The frozen file SHALL hold each revision of each project artifact that the new run bound to a memory, whoever made the revision. For each revision it SHALL hold the number, the digest, the maker, the time and the why.
+The frozen file SHALL hold each revision of each project artifact that the new run bound to a memory, whoever made the revision. For each revision it SHALL hold the number, the digest, the maker, the time and the why. For a pointer it SHALL also hold the storage kind, and for any other revision no such field.
 
 #### Scenario: The revisions of a bound project artifact are listed
 - **WHEN** the new run bound a memory to a project artifact with two revisions
@@ -113,6 +113,10 @@ The frozen file SHALL hold each revision of each project artifact that the new r
 #### Scenario: A project artifact with no revision is listed with none
 - **WHEN** the new run bound a memory with `write` to a name that has no revision yet
 - **THEN** the frozen file names that project artifact with an empty list of revisions
+
+#### Scenario: A pointer is listed with its storage kind
+- **WHEN** the new run bound a memory to revision 1 of a project artifact, and revision 2 is a git commit
+- **THEN** the frozen file lists both revisions, revision 2 with the storage kind `git`, and revision 1 with no storage kind
 
 ### Requirement: A run records what it froze
 
@@ -160,7 +164,7 @@ The folder SHALL hold one file `journals/<run>.jsonl` for each listed run. The f
 
 ### Requirement: The folder holds the artifacts that the frozen file points at
 
-The folder SHALL hold one file `artifacts/<digest>` with the content of each artifact that a listed feedback record or a listed revision points at. It SHALL hold no file for any other artifact. The kernel SHALL NOT read or check the content of an artifact.
+The folder SHALL hold one file `artifacts/<digest>` with the content of each artifact that a listed feedback record or a listed revision points at. It SHALL hold no file for a revision that is a pointer. It SHALL hold no file for any other artifact. The kernel SHALL NOT read or check the content of an artifact.
 
 #### Scenario: The folder holds the artifact that a record points at
 - **WHEN** a listed feedback record points at a report of a listed run
@@ -173,6 +177,10 @@ The folder SHALL hold one file `artifacts/<digest>` with the content of each art
 #### Scenario: An artifact that nothing points at is left out
 - **WHEN** a listed run stored a source file, and no listed feedback record and no listed revision points at it
 - **THEN** the folder holds no file for that digest
+
+#### Scenario: A pointer has no file in the folder
+- **WHEN** the frozen file lists a revision that is a git commit
+- **THEN** the folder is written, it holds no file for that revision, and no call goes to the repository
 
 ### Requirement: A real Dagger call hands the folder to a module function
 

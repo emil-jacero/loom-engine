@@ -2,7 +2,7 @@
 
 The roadmap describes this milestone in "4. Artifacts" (`docs/roadmap.md`).
 
-**Status:** started on 2026-12-21. The first change, `artifact-model`, is merged (pull request 32, 2026-12-21). The second change, `outside-kinds`, started on 2026-12-22, is built and waits for the owner's review (pull request 33).
+**Status:** started on 2026-12-21. The first change, `artifact-model`, is merged (pull request 32, 2026-12-21). The second change, `outside-kinds`, started on 2026-12-22. The owner approved its result on the same day (pull request 33).
 
 ## The plan
 
@@ -24,6 +24,6 @@ The owner decided on 2026-12-21 that the milestone is built as four changes, one
 - **Roadmap:** "4. Artifacts" in `docs/roadmap.md`.
 - **Changes:**
   - `artifact-model`, under `openspec/changes/archive/`. Its spec is `artifact-revisions`.
-  - `outside-kinds`, under `openspec/changes/outside-kinds/`. Its new spec is `storage-kinds`. It also changes `artifact-revisions`, `snapshots` and `lesson-distilling`.
+  - `outside-kinds`, under `openspec/changes/archive/`. Its new spec is `storage-kinds`. It also changes `artifact-revisions`, `snapshots` and `lesson-distilling`.
   - Changes 3 and 4 are not started.
 - **Glossary:** the terms Fact, Capture, Storage kind and Pointer are in `GLOSSARY.md`.
