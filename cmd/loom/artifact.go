@@ -563,6 +563,9 @@ var storageKinds = map[string]kernel.StorageKind{
 	kernel.StorageOCI: kernel.OCIKind{},
 }
 
+// webReader reads a web page for a capture, with the limits of the spec.
+var webReader = kernel.WebReader{}
+
 // addPointer adds a git commit or an OCI artifact as the next revision of the
 // artifact of v: a pointer with the place, the content id that the name stands
 // for now and the source as typed. No content is stored. It prints the address, the
