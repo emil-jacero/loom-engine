@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -34,7 +35,8 @@ type WebReader struct {
 }
 
 // Read returns the content of the page at the address and the media type that
-// the server names, or application/octet-stream when it names none. It
+// the server names, with no control character and no character for the
+// direction of the text, or application/octet-stream when nothing is named. It
 // follows a redirect to an http or https address, and sends no login and no
 // cookie. It fails for an answer that is no success, for an answer with no
 // content and for a page over a limit. An error names the address as given,
@@ -86,7 +88,8 @@ func (r WebReader) Read(ctx context.Context, address string) (content []byte, me
 	case len(content) == 0:
 		return refused("the page is empty")
 	}
-	return content, cmp.Or(resp.Header.Get("Content-Type"), "application/octet-stream"), nil
+	mediaType = strings.TrimSpace(withoutControls(resp.Header.Get("Content-Type")))
+	return content, cmp.Or(mediaType, "application/octet-stream"), nil
 }
 
 // followInWeb follows a redirect to an http or https address, with the login
@@ -125,13 +128,14 @@ func (l *locations) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 // webCause says why a call failed, without the address that net/http puts in
-// front of it.
+// front of it. The error can repeat a name of a server, such as one of its
+// certificate, so it holds no control character of it.
 func webCause(err error) string {
 	var call *url.Error
 	if errors.As(err, &call) {
 		err = call.Err
 	}
-	return WithoutLogin(err.Error())
+	return WithoutLogin(withoutControls(err.Error()))
 }
 
 // size is a number of bytes for a message, in GiB or in MiB when it is a whole

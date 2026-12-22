@@ -365,9 +365,10 @@ type gitReason struct {
 	// found is the reason that a line of git ends the search with. known is the
 	// first line that is known to give a reason of ssh, or of a server through
 	// it, and local is the first such one that does not start with "remote:".
-	// last is the last line so far when Loom knows it neither as a reason nor
-	// as a part of a warning. first is for an output with no other reason.
-	found, known, local, last, first string
+	// last is the last line of ssh so far when Loom knows it neither as a
+	// reason nor as a part of a warning. remote is a line that starts with
+	// "remote:" and came after it. first is for an output with no other reason.
+	found, known, local, last, remote, first string
 	// framed says that a frame of at signs started a warning of ssh.
 	framed bool
 }
@@ -388,51 +389,37 @@ func saysNoReason(line string) bool {
 // of git, which can say why or not.
 const gitLastLine = "The last line before it: "
 
-// terminalCode is a code that a terminal acts on: ESC and [, or U+009B, then
-// its parameters and its last letter.
-var terminalCode = regexp.MustCompile("(\x1b\\[|\u009b)[0-?]*[ -/]*[\\x40-~]")
-
-// withoutControls takes each terminal code and each other control character
-// out of a line, so that a message repeats none of a server. A tab stands
-// between words, so a space takes its place.
-func withoutControls(line string) string {
-	return strings.Map(func(r rune) rune {
-		switch {
-		case r == '\t':
-			return ' '
-		case unicode.IsControl(r):
-			return -1
-		}
-		return r
-	}, terminalCode.ReplaceAllString(line, ""))
-}
-
 func (c *gitReason) read(line string) {
 	line = strings.TrimSpace(withoutControls(line))
 	switch {
 	case c.found != "" || line == "":
 	case strings.HasPrefix(strings.ToLower(line), "warning:") || strings.HasPrefix(line, "** "):
-		c.last = ""
+		c.last, c.remote = "", ""
 	case strings.HasPrefix(line, "Offending key for ") || strings.HasPrefix(line, "Matching host key in "):
 		// ssh explains a warning about the key of an IP address with these
 		// lines, and no frame stands before them.
-		c.last = ""
+		c.last, c.remote = "", ""
 	case strings.HasPrefix(line, "@@@"):
 		c.framed = true
-		c.last = ""
-	case saysNoReason(line):
-		switch {
-		case c.known != "":
-			c.found = c.known
-		case c.last != "":
-			c.found = line + "\n" + gitLastLine + c.last
-		default:
-			c.found = line
-		}
+		c.last, c.remote = "", ""
 	case strings.HasPrefix(line, "fatal:") || strings.HasPrefix(line, "error:"):
 		// A text of a web server, which git prints after "remote:", can look
-		// like a reason of ssh, so it does not stand in place of this line.
-		c.found = cmp.Or(c.local, line)
+		// like a reason of ssh, so it stands only in place of a line that says
+		// no reason. Such a text is the last line only before gitLostServer.
+		reason, last := c.local, c.last
+		if saysNoReason(line) {
+			reason = c.known
+		}
+		if line == gitLostServer {
+			last = cmp.Or(c.remote, last)
+		}
+		if reason == "" {
+			reason = line
+			if last != "" {
+				reason += "\n" + gitLastLine + last
+			}
+		}
+		c.found = reason
 	case sshReason(line):
 		c.known = cmp.Or(c.known, line)
 		if !strings.HasPrefix(line, "remote:") {
@@ -443,11 +430,17 @@ func (c *gitReason) read(line string) {
 		// frame only a line that is known to give a reason counts.
 	default:
 		c.first = cmp.Or(c.first, line)
+		text, ofServer := strings.CutPrefix(line, "remote:")
+		switch {
+		// A part of git prints a line with its name, which is no line of ssh.
 		// A server can frame its text with lines of signs only.
-		if strings.ContainsFunc(strings.TrimPrefix(line, "remote:"), func(r rune) bool {
+		case strings.HasPrefix(line, "fetch-pack:") || !strings.ContainsFunc(text, func(r rune) bool {
 			return unicode.IsLetter(r) || unicode.IsDigit(r)
-		}) {
-			c.last = line
+		}):
+		case ofServer:
+			c.remote = line
+		default:
+			c.last, c.remote = line, ""
 		}
 	}
 }
