@@ -738,6 +738,8 @@ The context tool printed this file from the log. Do not edit it: the next print 
 | F10: keep commit 8cff4b4 'docs: describe loom view and the recorded model calls' as it is? | Keep it as it is | owner |
 | F11: keep commit feffacc 'docs: describe the viewer API, the call entries and the view package' as it is? | Keep it as it is | owner |
 | F12: keep commit 74ece36 'chore(openspec): record the build of journal-replay' as it is? | Keep it as it is | owner |
+| F32: keep the extra refusals of POST /api/runs, and write them into the spec? | Keep them and write them in | owner |
+| F63: keep commit 177c27b with its scope view, or stop? | Keep it as it is | owner |
 
 ### How is the change cut into slices?
 
@@ -820,3 +822,27 @@ The context tool printed this file from the log. Do not edit it: the next print 
 **Not chosen:**
 
 - Stop: Verify cannot pass while it is open.
+
+---
+
+### F32: keep the extra refusals of POST /api/runs, and write them into the spec?
+
+> Keep them and write them in
+
+**Why:** 
+
+**Not chosen:**
+
+- Remove them: The route relies on the Origin check alone against a cross-site form, and reads a body of any size.
+
+---
+
+### F63: keep commit 177c27b with its scope view, or stop?
+
+> Keep it as it is
+
+**Why:** 
+
+**Not chosen:**
+
+- Stop: Verify cannot pass, and Ship waits.

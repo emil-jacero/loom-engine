@@ -109,6 +109,63 @@ passes:
     and the JSON content type block cross-site starts; the pass 1 smell leads F9,
     F13 to F20 and F24 to F28 still hold and are not recorded again.'
   - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
+- number: 3
+  kind: full
+  base: fc762c8
+  rules: openspec/verify.md
+  from: fc762c8800b56eb560bb506905c469b7e41dcc86
+  to: b50f2f9e54c13a819cb059a9d490c327b4ef756a
+  at: '2026-12-22T08:04:35Z'
+  ran:
+  - verify_rules
+  - unasked
+  - decisions
+  - test
+  - check
+  - docs
+  - openspec
+  - test_lock
+  - retired_name
+  - removed_link
+  - smell
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - code_review
+  notes:
+  - 'check 3: all seven stories covered by requirements; rule 1: i2c.yaml untouched,
+    test_files patterns tight; rule 2: proposal has a User stories list; rule 3: test
+    command run by the mechanical sub-agent'
+  - 'Read the whole diff fc762c8..b50f2f9 (proxy, calls, store, dagger, view fold/layout/server/stream,
+    page, cmd/loom view, docs) against proposal, design (interface sheet, slices),
+    tasks, specs, decisions, verify-checklist, build-report and the mock READMEs;
+    each added behaviour traces to one of them. Round 2 additions trace: the JSON
+    and stream reply cut at the cap to the Size cap line, the memory marks to the
+    Drawing line, and the F32 refusals to the new run-viewer scenario and sheet line.'
+  - context-print matches decisions.md but for the owner's F32 answer (keep the extra
+    refusals of POST /api/runs and write them in), which the code and the spec follow;
+    code held to every owner answer and agent choice, POST /api/runs to the build
+    entry startWith with the list lookup; no departure found
+  - 'Every doc is true: New, Changed and Retired items present; size cap and memory
+    marks checked against proxy.go and layout.go'
+  - 24/24 tasks; 3 capabilities, 23 ADDED requirements and 49 scenarios mapped to
+    code; every scenario has a test except the two panel scenarios that verify-checklist.md
+    covers; design and interface sheet followed, incl. the pass 2 fixes (stream cap,
+    memory marks laid out in Go, POST /api/runs body rules); validate --strict passes;
+    no CRITICAL or WARNING; earlier leads F6, F31 not recorded again
+  - Read the whole diff fc762c8..b50f2f9 with the page, server, stream, proxy, calls,
+    view.go in full; no CWE Top 25 weakness found (guard, CSRF, XSS sinks, SQL, path
+    and argument handling checked); 5 new leads, none repeating F13-F20, F24-F28 or
+    F37-F47
+  - '177 added Go tests read; each has a Scenario: line; the 8 table tests of F3 and
+    F33 hold it inside t.Run and were not recorded again; F4 not recorded again; one
+    more Scenario: Done when: line recorded as a lead'
+  - '177 added Go tests: each has a Fails when: line, no two share one'
+  - the diff changes no go.mod, go.sum, package.json or requirement file and adds
+    no third-party import; design.md Libraries says none
+  - 3 committed past records in build-report.md, each recorded as answered
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
 findings:
 - id: F1
   pass: 1
@@ -899,6 +956,220 @@ findings:
   debt: null
 - id: F52
   pass: 2
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit 74ece36 ''chore(openspec): record the build of journal-replay''
+    holds only build-report.md, so i2c.yaml repo.rules.release.typing asks for ''record
+    the build report of journal-replay''; the owner kept it (build-report.md Answers,
+    F12).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F53
+  pass: 3
+  check: openspec
+  kind: lead
+  cites: null
+  why: 'SUGGESTION of OpenSpec''s comparison: when loom serve stops on an interrupt,
+    the cancelled launch makes the engine drop its connection to the proxy, so the
+    handler of a call that waits for its reply goes on to recordEnd and may write
+    an end entry with the status error (''the model API could not be reached: context
+    canceled'') before the store closes, a race against the scenario ''A call cut
+    by a crash keeps its start entry'' (WHEN the kernel stops ... THEN no end entry)
+    and the docs/reference.md line ''A call cut off when the kernel stops keeps only
+    its start entry''; the test only covers a call that still hangs, never a stop'
+  where: internal/kernel/proxy.go:198
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D63
+- id: F54
+  pass: 3
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: the new past-cap branch of the JSON path ("if past
+    { w.WriteHeader(resp.StatusCode); w.Write(reply); http.NewResponseController(w).Flush();
+    end.Status, end.Error = CallError, pastCap(); p.recordEnd(...); panic(http.ErrAbortHandler)
+    }", its comment "As for a stream") repeats the errPastCap branch of stream (w.Write(event);
+    flush(); end.Status, end.Error = CallError, pastCap(); abort), so a change of
+    how a reply past the cap ends must land in both places.'
+  where: internal/kernel/proxy.go:241
+  introduced_by: 2e5c743
+  type: code
+  route: null
+  outcome: null
+  debt: D64
+- id: F55
+  pass: 3
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code and Shotgun Surgery across Go and JavaScript, a new
+    instance of lead F15: memorySub ("The page writes the same text") is written again
+    in app.js as m.write ? "read and write" : "read", and Layout sizes a memory mark
+    by memoryText = 50 and memoryH = 40 while drawDrawing places its text at "x: m.x
+    + 50, y: m.y + 16" and its icons at m.x + 6 and m.x + 30, so a change of the mark
+    must land in both files.'
+  where: internal/view/layout.go:420
+  introduced_by: 2e5c743
+  type: code
+  route: null
+  outcome: null
+  debt: D65
+- id: F56
+  pass: 3
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible misleading Comment, as lead F20: "// body loads a raw body once,
+    by its digest." sits above function loadBody, while body is the name of the detail
+    panel element that drawStepDetail and drawCallDetail take.'
+  where: internal/view/page/app.js:657
+  introduced_by: f26efbb
+  type: code
+  route: null
+  outcome: null
+  debt: D66
+- id: F57
+  pass: 3
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Insider Trading: callStart and callEnd decode the attrs of a model
+    call entry through their own anonymous structs with the literal keys ("call",
+    "status", "http_status", "request_id", "stop_reason", "duration_ms", "usage",
+    "reply") that kernel.CallEnd writes as a map[string]any, so the shape of a call
+    entry lives in two packages with no shared type, and a renamed key in calls.go
+    leaves the fold reading an empty field with no compile error.'
+  where: internal/view/fold.go:408
+  introduced_by: 51b6172
+  type: code
+  route: null
+  outcome: null
+  debt: D67
+- id: F58
+  pass: 3
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Sleepy Test: TestViewQueuesARunThatStaysReadyWithNoServe polls "deadline
+    := time.Now().Add(1500 * time.Millisecond)" with "time.Sleep(100 * time.Millisecond)"
+    to show that the queued run stays ready, so it always spends 1.5 seconds and passes
+    on a slow machine where a launch would start later than that.'
+  where: cmd/loom/view_start_test.go:251
+  introduced_by: 733f8f3
+  type: test
+  route: null
+  outcome: null
+  debt: D68
+- id: F59
+  pass: 3
+  check: scenario_line
+  kind: lead
+  cites: null
+  why: 'TestTheStreamSendsADocWithinOneSecondOfANewEntry has the line ''Scenario:
+    Done when: the stream sends a new document within one second of a new entry'',
+    which names the Done when line of design.md and no scenario of the spec, the same
+    form as the two tests of lead F4 that no earlier pass named here.'
+  where: internal/view/server_live_test.go:507
+  introduced_by: 042ac58
+  type: test
+  route: null
+  outcome: null
+  debt: D69
+- id: F60
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 8cff4b40b6f1eccb43580001f812470c31034878, F10: a docs commit with no
+    scope (owner kept it).'
+  where: null
+  introduced_by: 8cff4b40b6f1eccb43580001f812470c31034878
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F61
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit feffacc4a0fc02f25df8cddccd46a579f54a96d5, F11: a docs commit with no
+    scope (owner kept it).'
+  where: null
+  introduced_by: feffacc4a0fc02f25df8cddccd46a579f54a96d5
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F62
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 74ece3642c26a905c6d53e03c120047b6c37d783, F12: the build report commit
+    is titled record the build, not record the build report (owner kept it).'
+  where: null
+  introduced_by: 74ece3642c26a905c6d53e03c120047b6c37d783
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F63
+  pass: 3
+  check: code_review
+  kind: finding
+  cites: 'docs/commits.md, Scopes: ''A docs commit takes the scope of the doc, such
+    as docs(adr), docs(design) or docs(mvp), or the scope of the code that it documents'';
+    table row kernel = internal/kernel/'
+  why: 'Past commit 177c27b ''docs(view): describe the size cap of a model reply as
+    a break'' changes only the Model calls section of docs/reference.md, which documents
+    the model proxy in internal/kernel/proxy.go, so by the scope rule it takes the
+    scope of that code (docs(kernel)), not view, which is neither the doc nor the
+    code it documents.'
+  where: docs/reference.md:271
+  introduced_by: 177c27b
+  type: docs
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F64
+  pass: 3
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit 8cff4b4 ''docs: describe loom view and the recorded model calls''
+    has no scope (docs/commits.md, Scopes); the owner kept it (build-report.md Answers,
+    F10).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F65
+  pass: 3
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit feffacc ''docs: describe the viewer API, the call entries and
+    the view package'' has no scope (docs/commits.md, Scopes); the owner kept it (build-report.md
+    Answers, F11).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F66
+  pass: 3
   check: code_review
   kind: answered
   cites: null

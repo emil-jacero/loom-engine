@@ -227,8 +227,24 @@ Leads (in the debt log, D50 to D62): F31, F33, F37 to F47.
 Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
 Check command: sh scripts/check.sh, passed at 2e5c743 and 177c27b
 
+Verify run 1, round 3, after pass 3 (full, fc762c8..b50f2f9).
+
+| Finding | Check | Route | Outcome |
+| --- | --- | --- | --- |
+| F63 | code_review | past-commit | answered: the owner kept 177c27b |
+
+Commits of the round: this record only, with decisions.md printed again so that it holds the owner's F32 and F63 answers.
+
+Questions put to the owner: one, F63 (Keep it as it is).
+
+Leads (in the debt log, D63 to D69): F53 to F59.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+Check command: sh scripts/check.sh
+
 ### Answers
 
 - Answer: past | 8cff4b40b6f1eccb43580001f812470c31034878 | keep | F10 docs commit with no scope | 2026-12-21T23:27:43Z
 - Answer: past | feffacc4a0fc02f25df8cddccd46a579f54a96d5 | keep | F11 docs commit with no scope | 2026-12-21T23:27:43Z
 - Answer: past | 74ece3642c26a905c6d53e03c120047b6c37d783 | keep | F12 build report commit titled record the build, not record the build report | 2026-12-21T23:27:43Z
+- Answer: past | 177c27bd2958b1579683c61d6794f4f24c8314f4 | keep | F63 docs commit with scope view for a kernel doc | 2026-12-22T08:40:27Z
