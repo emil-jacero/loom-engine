@@ -174,7 +174,7 @@ Evidence: none
 
 ### S3: loom serve honours a stop
 
-Delivers: run-abandon "A running step is cut", "A cut launch leaves no retry", "A stop asked while no serve runs", "Only a stopping run is ended as stopped", "The stop wins over a step that ends", "A launch that fails while the run is stopping ends the run".
+Delivers: run-abandon "A running step is cut", "A cut launch leaves no retry", "A failed read of the run's status during a launch stops serve", "A stop asked while no serve runs", "Only a stopping run is ended as stopped", "The stop wins over a step that ends", "A launch that fails while the run is stopping ends the run".
 Seam: Kernel loop; Kernel store
 Depends on: S2
 Done when: with a fake Runner that blocks until its context is cancelled, a stop request ends the run as abandoned within one poll interval with who asked and the reason of the request, a step result that comes after a stop request is not applied, and `Serve` ends a stopping run at its start with no launch.

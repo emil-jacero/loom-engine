@@ -82,6 +82,10 @@ While `loom serve` launches a step of a run, it SHALL read the run's status at i
 - **WHEN** `loom serve` has cut the launch of a stopping run
 - **THEN** the run's journal holds no `loom.retry` entry for that launch, and `loom serve` goes on with the next ready run
 
+#### Scenario: A failed read of the run's status during a launch stops serve
+- **WHEN** `loom serve` cannot read the status of the run whose launch it watches
+- **THEN** it reads no more for that launch, writes the launch's result as usual, and then stops with the error of the read
+
 ### Requirement: loom serve ends each stopping run when it starts
 
 When `loom serve` starts, it SHALL end each stopping run as `abandoned`, with no launch, and with who asked and the reason of the run's stop request in its `loom.run.end` entry.
