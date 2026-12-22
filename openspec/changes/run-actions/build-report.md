@@ -201,3 +201,41 @@ Check command: sh scripts/check.sh, passed
 ### Answers
 
 - Answer: past | 34b0af8612daf3c18590b94f24133027f754e9d9 | keep | docs commit title with no scope | 2026-12-22T14:22Z
+
+## Fix round
+
+Round 2, after verify pass 2 (full, 26fbe9c..c1d790c). Fourteen findings, all closed in this round.
+
+| Finding | Check | Route | Outcome |
+| --- | --- | --- | --- |
+| F53 the page script declared drawEnd twice, so the browser refused it and the viewer showed nothing | openspec (browser checklist) | test-first | fixed: cc452d4, 5f97645 |
+| F54 the abandon route took the body null and abandoned the run | openspec | test-first | fixed: cc452d4, 5f97645 |
+| F49 the watch passed over a failed read of the store | code_review | test-first | fixed: cc452d4, 5f97645, by a decision of verify |
+| F38 loom abandon took -reason with one dash | unasked | test-first | fixed: cc452d4, 5f97645 |
+| F42 the model-calls section said only the kernel's stop or a timeout ends the wait for calls | docs | docs | fixed in dda48fd |
+| F43 to F48 the change wrote behaviour into docs/program-design.md | code_review | docs | fixed in dda48fd |
+| F50 commit f08fac1 is typed test but carries the principle 2 amendment | code_review | past-commit | answered: kept |
+| F51 commit f08fac1 has no body line naming the owner's amendment | code_review | past-commit | answered: kept |
+
+Decision of verify (agent): on a failed read of the run's status during a launch, the watch stops, the launch's result is written, and Tick returns the read error, so loom serve stops as on any other store error. Its scenario was added to run-abandon in 9c91950.
+
+Question put to the owner: keep commit f08fac1 as it is; answered keep.
+
+Commits of the round:
+- cc452d4 test(view): cover the page script, a null abandon, the watch's failed read and -reason (Tests-For: verify; carries decisions.md with the decision of verify)
+- 5f97645 fix(view): load the page again and close three gaps of run-actions
+- dda48fd docs(design): keep run-actions behaviour out of program design
+- 9c91950 docs(openspec): state the watch's failed read in run-actions
+
+The red check of cc452d4 passed: 4 red, 1 guard (TestTickUnderAWatchWhoseReadsAllSucceedReturnsNoError). The test lock against cc452d4 printed nothing. The whole suite and the check command passed after the fix and after the docs commits.
+
+Bugs left by the code writer: the start route (POST /api/runs) takes a body of null as an empty start request. It predates this change and goes to the owner as one question.
+
+Leads of pass 2: F33 to F37, F39 to F41 and F55 (debt D111 to D119).
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+Check command: sh scripts/check.sh, passed
+
+### Answers
+
+- Answer: past | f08fac1f00590b802627f263916a9d7c636cc924 | keep | test commit that carries the principle 2 amendment, with no body line naming the owner's decision | 2026-12-22T14:40Z

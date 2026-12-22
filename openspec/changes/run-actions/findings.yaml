@@ -57,6 +57,64 @@ passes:
     guard and a JSON-only body (no simple-form CSRF), the page renders the reason
     and who asked through textContent, SQL is parameterised, and the watch goroutine
     is always joined.'
+- number: 2
+  kind: full
+  base: 26fbe9c
+  rules: openspec/verify.md
+  from: 26fbe9cd5c6d27558373b6bc18a18dcd01996dea
+  to: c1d790c4a70f4760e8cb4706d7638adb78e4d040
+  at: '2026-12-22T14:23:11Z'
+  ran:
+  - verify_rules
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - adr
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - decisions
+  - unasked
+  - smell
+  - docs
+  - code_review
+  - openspec
+  notes:
+  - 'user-story check: all six stories covered by run-abandon and run-viewer requirements;
+    rule 1: i2c.yaml test_files unchanged and tight; rule 2: proposal has a User stories
+    list; rule 3 left to the mechanical sub-agent'
+  - All tests passed (Go and Python); no failure.
+  - 'scripts/check.sh passed: all parts passed.'
+  - No OFFENCE, UNCOMMITTED, ANSWERED or IGNORED RECORD line; SETUP ran with B=26fbe9c.
+  - findings.py docs printed no retired name line.
+  - findings.py docs printed no link to removed line.
+  - 'ADR 0028 passes Review 1-7: owner ticked it on the ADR card (decisions.md:215,373);
+    number 0028 follows 0027 and its form matches 0027; Decided 1-2, Considered and
+    the corrected consequences match sqlite.go Abandon/EndStopped/Requeue, loop.go
+    watch/leaveEnded, fold.go and the page; Confirmation tests exist (end_stopped_test.go,
+    stop_loop_test.go, abandon_stop_test.go); the fix-round edit is a correction of
+    a fact. Leads F2 and F3 not recorded again.'
+  - 'All 170 added Go tests carry a Scenario: line before their first statement.'
+  - 'All added Go tests carry a Fails when: line; no two share one line.'
+  - No dependency file is changed in the diff from 26fbe9c; no library is added.
+  - One committed past record, answered.
+  - All decisions and the fix round 1 owner answers held; no Changed in the build
+    section to apply
+  - Read the whole diff 26fbe9c..c1d790c; one unasked behaviour beyond the fix-round
+    answers F6, F7 and F8
+  - '8 leads (4 code, 4 test), no CWE Top 25 finding: abandon route behind the Host/Origin/token
+    guard with a JSON-only body, reason and memory rendered as text, SQL parameterised,
+    watch goroutine always joined'
+  - Every item of the four Docs lists is written; reference, README, glossary, program-design,
+    principles and ADR 0028 match the code but for one stale model-calls sentence
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
+  - 'Checklist on the built binary: 0 of 13 passed, 13 failed (app.js SyntaxError,
+    F53). With only the duplicate drawEnd renamed in a scratch build: steps 1-7 and
+    9-13 passed, step 8 passed only after forcing the hidden Abandon button, since
+    the live page hides it (lead F55). Tasks 18/18; no other spec gaps beyond F54.'
 findings:
 - id: F1
   pass: 1
@@ -539,3 +597,391 @@ findings:
   route: null
   outcome: null
   debt: D89
+- id: F32
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 34b0af8 breaches the commit rule: its docs commit title has no scope
+    (past record, owner kept it).'
+  where: null
+  introduced_by: 34b0af8612daf3c18590b94f24133027f754e9d9
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F33
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: the viewer''s ''func abandonable(s kernel.Status)
+    bool { return s == kernel.Ready || s == kernel.Running || s == kernel.Waiting
+    }'' restates the rule that SQLite.Abandon owns in its switch (''case Ready, Waiting:
+    ... case Running: ...''), so a status that the kernel later lets a person abandon
+    would leave the button hidden; a kernel method beside Status.Final() would keep
+    one copy.'
+  where: internal/view/fold.go:249
+  introduced_by: e81ca20
+  type: code
+  route: null
+  outcome: null
+  debt: D111
+- id: F34
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Repeated Switches: the test ''the run still runs'' is spelled out
+    twice in the fold, ''s == kernel.Running || s == kernel.Stopping'' in unended
+    (line 236) and ''s != kernel.Running && s != kernel.Stopping'' in running, and
+    a third time in Requeue''s ''status IN (?, ?)'', so a new status that runs must
+    be added in each place; one helper (as a Status method beside Final) would keep
+    them together.'
+  where: internal/view/fold.go:260
+  introduced_by: e81ca20
+  type: code
+  route: null
+  outcome: null
+  debt: D112
+- id: F35
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Temporary Field: RunInfo.WorkflowDir is a field that the fold always
+    leaves empty (''The fold leaves it "": the server ... sets it'') and that each
+    caller must fill afterwards with ''s.withWorkflowDir(FoldWhole(run, entries),
+    run)'', now at four call sites in server.go (306, 309) and stream.go (58, 92),
+    so a new path that folds a document and forgets the wrapper silently disables
+    Start again.'
+  where: internal/view/fold.go:33
+  introduced_by: 8c52601
+  type: code
+  route: null
+  outcome: null
+  debt: D113
+- id: F36
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: drawAgain repeats word for word the title ''Open
+    the Start screen filled with the workflow, the question, the prompt and the memory
+    of this run. Nothing is queued until you press Start there.'' that index.html:48
+    already sets on run-again, so the two copies can drift; since drawAgain always
+    sets the title, the copy in the HTML could go.'
+  where: internal/view/page/app.js:1763
+  introduced_by: 8c52601
+  type: code
+  route: null
+  outcome: null
+  debt: D114
+- id: F37
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Sensitive Equality: the tests compare values through their printed
+    form, ''if fmt.Sprint(got) != fmt.Sprint(want)'' for the visits here and again
+    at lines 247, 365, 409 and 412 for maps and visit lists, so equality rests on
+    fmt''s formatting of structs and maps; slices.Equal and maps.Equal (or reflect.DeepEqual)
+    would compare the values themselves.'
+  where: internal/view/server_page_rules_test.go:100
+  introduced_by: f08fac1
+  type: test
+  route: null
+  outcome: null
+  debt: D115
+- id: F38
+  pass: 2
+  check: unasked
+  kind: finding
+  cites: 'Searched specs/run-abandon/spec.md (Requirement: loom abandon ends an open
+    run, Scenario: An unknown flag is refused), the loom abandon command section of
+    the design.md interface sheet (names --reason and --reason=<text> only), tasks.md
+    1.3, decisions.md (What does loom abandon print and exit with?) and the build-report.md
+    Fix round (F6 kept the refusal of an unknown flag): none asks for -reason or -reason='
+  why: loom abandon accepts the single-dash spellings -reason <text> and -reason=<text>
+    as the reason flag, a spelling of the public command that no artifact asks for,
+    and the scenario An unknown flag is refused says a flag other than --reason is
+    refused with the usage line.
+  where: cmd/loom/abandon.go:29
+  introduced_by: 018d2c0
+  type: null
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F39
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: the replay test (lines 364-367) and the stream
+    test (line 412) restate mustShowVisits inline (''got := visitsOf(d); if want :=
+    []visit{...}; fmt.Sprint(got) != fmt.Sprint(want)''), the stop-then-EndStopped-then-Fatalf
+    block repeats at 300-303 and 334-337, and the ready/running/waiting and delivered/abandoned
+    tests (118 and 161) share one loop body that differs only in the wanted ''true''
+    or ''false'', which could be one table.'
+  where: internal/view/server_page_rules_test.go:364
+  introduced_by: f08fac1
+  type: test
+  route: null
+  outcome: null
+  debt: D116
+- id: F40
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Eager Test: TestTheStreamGivesTheThreeRulesAsTheRunDocumentDoes checks
+    run.abandonable, the memory values and the running of the visit of a running run,
+    then sends a stop request and checks run.abandonable again, so one failure name
+    covers four behaviours that the GET tests above already split.'
+  where: internal/view/server_page_rules_test.go:373
+  introduced_by: f08fac1
+  type: test
+  route: null
+  outcome: null
+  debt: D117
+- id: F41
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Sleepy Test: the new stream test waits with ''time.Sleep(settle)''
+    before ''stopped(t, store, r.ID)'', the same fixed wait that F25 names in server_stop_test.go,
+    here added again in the fix round; it follows server_live_test.go, so it is a
+    judgement call.'
+  where: internal/view/server_page_rules_test.go:416
+  introduced_by: f08fac1
+  type: test
+  route: null
+  outcome: null
+  debt: D118
+- id: F42
+  pass: 2
+  check: docs
+  kind: finding
+  cites: 'internal/kernel/loop.go Tick: the watch calls cancel() on the launch context
+    of a stopping run, then Store.EndStopped; internal/kernel/dagger.go waitForCalls
+    returns on ctx.Done()'
+  why: The model-calls section still says the wait for a launch's calls ends early
+    only when the kernel stops or the launch runs past its time limit, and that each
+    call's end entry comes before the end record of its launch, but a stop request
+    now cancels the launch context too, so the wait ends early and loom.run.end of
+    EndStopped can come before a call's end entry, or the call keeps only its start
+    entry.
+  where: docs/reference.md:295
+  introduced_by: 8dec360
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F43
+  pass: 2
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md:58 Standards and records: until the rewrite, a change built through
+    the flow writes its behaviour only in its delta spec, never in docs/program-design.md
+    or docs/architecture.md'
+  why: The Requeue comment now states the behaviour that a stopping run ends as abandoned
+    at startup, as EndStopped, which belongs only in the delta spec.
+  where: docs/program-design.md:83
+  introduced_by: 8dec360
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F44
+  pass: 2
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md:58 Standards and records: until the rewrite, a change built through
+    the flow writes its behaviour only in its delta spec, never in docs/program-design.md
+    or docs/architecture.md'
+  why: The Abandon comment states the status transitions of an abandon (ready or waiting
+    to abandoned with loom.run.end, running to stopping with loom.stop_request.start),
+    behaviour that belongs only in the delta spec.
+  where: docs/program-design.md:90
+  introduced_by: b9ea405
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F45
+  pass: 2
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md:58 Standards and records: until the rewrite, a change built through
+    the flow writes its behaviour only in its delta spec, never in docs/program-design.md
+    or docs/architecture.md'
+  why: The EndStopped comment states the behaviour that a stopping run becomes abandoned
+    with a loom.run.end entry that copies who asked and the reason, which belongs
+    only in the delta spec.
+  where: docs/program-design.md:91
+  introduced_by: 8dec360
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F46
+  pass: 2
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md:58 Standards and records: until the rewrite, a change built through
+    the flow writes its behaviour only in its delta spec, never in docs/program-design.md
+    or docs/architecture.md'
+  why: The loop drawing adds that Requeue ends each stopping run at startup, a behaviour
+    of the change written into program-design.md.
+  where: docs/program-design.md:200
+  introduced_by: 8dec360
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F47
+  pass: 2
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md:58 Standards and records: until the rewrite, a change built through
+    the flow writes its behaviour only in its delta spec, never in docs/program-design.md
+    or docs/architecture.md'
+  why: The loop drawing adds the stop behaviour of a launch (the watch reads the run
+    every Kernel.Poll, cancels on stopping, and the cut launch ends with EndStopped),
+    behaviour of the change written into program-design.md.
+  where: docs/program-design.md:207
+  introduced_by: 8dec360
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F48
+  pass: 2
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md:58 Standards and records: until the rewrite, a change built through
+    the flow writes its behaviour only in its delta spec, never in docs/program-design.md
+    or docs/architecture.md'
+  why: The loop drawing adds that a Retry or Finish that finds the run stopping ends
+    it with EndStopped, a behaviour of the change written into program-design.md.
+  where: docs/program-design.md:214
+  introduced_by: 8dec360
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F49
+  pass: 2
+  check: code_review
+  kind: finding
+  cites: 'docs/principles.md:8 principle 2, Violation: an error that is logged and
+    dropped (the amendment exempts only a write that the kernel skips because a person
+    ended the run)'
+  why: The watch of a launch drops every error of Store.Get without a log or a return,
+    and a failed read of the store is no write skipped because a person ended the
+    run, so the amended principle 2 does not cover it.
+  where: internal/kernel/loop.go:138
+  introduced_by: 8dec360
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F50
+  pass: 2
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.release.typing: test is only tests, test fixtures and
+    compile-only stubs'
+  why: 'Past commit f08fac1, title ''test(view): cover the page rules of run-actions
+    in the run document'', is typed test but carries the owner''s amendment of docs/principles.md,
+    a doc that no flow rule on spec edits covers.'
+  where: i2c.yaml:41
+  introduced_by: f08fac1
+  type: docs
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F51
+  pass: 2
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.commit.body: write a body when the diff does not say
+    why, such as what the owner decided (''Decided by the owner.'')'
+  why: 'Past commit f08fac1, title ''test(view): cover the page rules of run-actions
+    in the run document'', amends principle 2 of docs/principles.md on the owner''s
+    answer in verify and has no body that says the owner decided it.'
+  where: i2c.yaml:30
+  introduced_by: f08fac1
+  type: docs
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F52
+  pass: 2
+  check: code_review
+  kind: answered
+  cites: 'build-report.md ### Answers: past | 34b0af8612daf3c18590b94f24133027f754e9d9
+    | keep'
+  why: 'Past commit 34b0af8, title ''docs: describe the stop request and Start again
+    in the readme and glossary'', has no scope (docs/commits.md), and the owner answered
+    keep in fix round 1 (build-report.md Answers, past record).'
+  where: null
+  introduced_by: 34b0af8
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F53
+  pass: 2
+  check: openspec
+  kind: finding
+  cites: verify-checklist.md steps 1-13; run-viewer scenarios 'A confirmed abandon
+    ends the run', 'A cancelled confirm changes nothing', 'Leaving the run closes
+    the dialog', 'A stopping run is shown as stopping', 'An abandoned run shows who
+    ended it and why', 'Start again fills the Start screen', 'A run of a folder outside
+    the list has no workflow name'
+  why: 'The page script, loaded as type=module, declares a second top-level function
+    drawEnd beside the drawEnd(g, n) of the workflow drawing at line 1141, so the
+    browser refuses the whole script with ''SyntaxError: Identifier drawEnd has already
+    been declared'' (also node --check), and the viewer shows an empty run list and
+    no run screen: verify-checklist steps 1 to 13 all fail on the built binary.'
+  where: internal/view/page/app.js:1746
+  introduced_by: 8c52601
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F54
+  pass: 2
+  check: openspec
+  kind: finding
+  cites: 'run-viewer requirement ''The abandon route answers with the run''s new status''
+    (one JSON object, 400 for any other body); design.md interface sheet, Viewer server:
+    ''400 for a body ... that is no JSON object ... Abandon is not called'''
+  why: POST /api/runs/{id}/abandon with the body 'null' passes the body check and
+    calls Abandon (an unknown run answers 404, not 400; a real run would be abandoned
+    with no reason), though the body must be one JSON object and any other body gets
+    400 with Abandon not called.
+  where: internal/view/server.go:250
+  introduced_by: 018d2c0
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F55
+  pass: 2
+  check: openspec
+  kind: lead
+  cites: null
+  why: 'Step 8 cannot be done as written: the second tab follows the run live, so
+    after step 3 its header already shows abandoned and hides the Abandon button;
+    the refusal message could only be reached by opening the dialog first or forcing
+    the button, so the step should open the dialog in the second tab before step 3
+    and confirm it after.'
+  where: openspec/changes/run-actions/verify-checklist.md:14
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D119
