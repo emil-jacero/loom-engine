@@ -24,35 +24,18 @@ func open(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, args 
 	if len(args) != 1 {
 		return errors.New("usage: loom open <run>")
 	}
-	fr, err := loadFeedbackRun(store, args[0])
+	target, err := reviewTargetOf(store, args[0])
 	if err != nil {
 		return err
 	}
-	r := fr.run
-	step, _ := r.Topology.Step(r.State)
-	if r.Status != kernel.Waiting || step.Kind != kernel.KindGate {
-		return fmt.Errorf("run %s: not waiting for an answer (status %s at %s)", r.ID, r.Status, r.State)
-	}
-	gatePage, ok := step.GatePage()
-	shows := step.GateShows()
-	if !ok || len(shows) == 0 {
-		return fmt.Errorf("run %s: gate %s has no page", r.ID, step.ID)
-	}
-	// ParseManifest lets a page show exactly one artifact.
-	shown, err := fr.find(shows[0])
-	if err != nil {
-		return fmt.Errorf("the page of gate %s: %w", step.ID, err)
-	}
-	module, err := pageModuleRef(gatePage.Module)
-	if err != nil {
-		return fmt.Errorf("the page of gate %s: %w", step.ID, err)
-	}
+	fr, r, gatePage, shown := target.fr, target.fr.run, target.page, target.shown
 
 	left := fmt.Sprintf("no answer was given, and run %s still waits at %s", r.ID, r.State)
-	page, err := startPage(ctx, store, runner, fr, gatePage.Function, module, shown, out)
+	page, err := target.start(ctx, store, runner)
 	if err != nil {
 		return interrupted(ctx, err, left)
 	}
+	fmt.Fprintf(out, "page: http://%s\n", page.Addr)
 	defer page.Close()
 
 	res, rows, err := fr.waitPage(ctx, page, shown)
@@ -122,22 +105,76 @@ func firstPage(methods []kernel.Method) (kernel.Method, bool) {
 	return kernel.Method{}, false
 }
 
-// startPage starts the page function of a module on the artifact shown,
-// from the module's folder or remote reference, and prints the page's
-// address. The page is handed the marked comments of the run on the
-// artifact's name that no record repairs (assumption A21). The caller
+// reviewTarget is the page of the waiting review gate of a run, resolved:
+// what loom open and the viewer need to start it. loom open and the viewer
+// share it.
+type reviewTarget struct {
+	fr     feedbackRun
+	step   kernel.Step
+	page   kernel.ReviewPage
+	shown  deliveredArtifact
+	module string // the page's module, checked
+}
+
+// reviewTargetOf resolves the page of the review gate at which the run id
+// waits. A run that does not wait at a gate, and a gate with no page, are
+// refused, and so is a page whose artifact no step delivered or whose
+// module is not there.
+func reviewTargetOf(store *kernel.SQLite, id string) (reviewTarget, error) {
+	fr, err := loadFeedbackRun(store, id)
+	if err != nil {
+		return reviewTarget{}, err
+	}
+	r := fr.run
+	step, _ := r.Topology.Step(r.State)
+	if r.Status != kernel.Waiting || step.Kind != kernel.KindGate {
+		return reviewTarget{}, fmt.Errorf("run %s: not waiting for an answer (status %s at %s)", r.ID, r.Status, r.State)
+	}
+	gatePage, ok := step.GatePage()
+	shows := step.GateShows()
+	if !ok || len(shows) == 0 {
+		return reviewTarget{}, fmt.Errorf("run %s: gate %s has no page", r.ID, step.ID)
+	}
+	// ParseManifest lets a page show exactly one artifact.
+	shown, err := fr.find(shows[0])
+	if err != nil {
+		return reviewTarget{}, fmt.Errorf("the page of gate %s: %w", step.ID, err)
+	}
+	module, err := pageModuleRef(gatePage.Module)
+	if err != nil {
+		return reviewTarget{}, fmt.Errorf("the page of gate %s: %w", step.ID, err)
+	}
+	return reviewTarget{fr: fr, step: step, page: gatePage, shown: shown, module: module}, nil
+}
+
+// start starts the page of the target, and prints nothing. The caller
 // closes the page.
-func startPage(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, fr feedbackRun, function string,
-	module string, shown deliveredArtifact, out io.Writer) (*kernel.Page, error) {
+func (t reviewTarget) start(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger) (*kernel.Page, error) {
+	return openPage(ctx, store, runner, t.fr, t.page.Function, t.module, t.shown)
+}
+
+// openPage starts the page function of a module on the artifact shown, from
+// the module's folder or remote reference. The page is handed the marked
+// comments of the run on the artifact's name that no record repairs
+// (assumption A21). The caller closes the page.
+func openPage(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, fr feedbackRun, function string,
+	module string, shown deliveredArtifact) (*kernel.Page, error) {
 	comments, err := fr.handedComments(store, shown.ref.Name)
 	if err != nil {
 		return nil, err
 	}
-	page, err := runner.OpenPage(ctx, kernel.PageRequest{
+	return runner.OpenPage(ctx, kernel.PageRequest{
 		Module: module, Function: function,
 		Artifact: fr.artifacts.Path(shown.ref.Digest), Name: shown.ref.Name,
 		Comments: comments,
 	})
+}
+
+// startPage starts a page as openPage does and prints the page's address.
+// The caller closes the page.
+func startPage(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, fr feedbackRun, function string,
+	module string, shown deliveredArtifact, out io.Writer) (*kernel.Page, error) {
+	page, err := openPage(ctx, store, runner, fr, function, module, shown)
 	if err != nil {
 		return nil, err
 	}

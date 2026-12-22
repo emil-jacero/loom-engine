@@ -25,7 +25,11 @@
 // api/runs/{id}/answer, which answers the gate as loom answer does with the
 // method viewer; a refusal shows its message in the dialog. A waiting
 // review also shows the text of each artifact that it shows, as plain text
-// in a scrollable block. A replay of a
+// in a scrollable block, and, when it has a page, a button that opens the
+// review page in a new tab: it sends POST api/runs/{id}/page, which starts
+// the page as loom open does (or gives the page that is open), and the tab
+// goes to the address that the answer names, on the host of the viewer; a
+// refusal shows its message by the button. A replay of a
 // run that no longer waits shows no controls. Start again opens the
 // Start screen filled with the run's workflow, question, prompt and memory,
 // from the run document; it queues nothing until the person presses Start
@@ -1882,7 +1886,50 @@ function gateControls(doc, s) {
   }
   for (const name of s.shows || []) box.append(artifactText(now.id, name));
   box.append(lbl, ta, go);
+  if (s.page) box.append(pageButton(now.id, s.id));
   return box;
+}
+
+// pageButton gives the button that opens the review page of the gate in a
+// new tab, and the place by it for the message of a refusal. The tab is
+// opened on the click, before the answer is awaited, so that the browser
+// does not take it for a popup; it goes to the page's address when the answer
+// comes, and is closed when the request is refused.
+function pageButton(run, gate) {
+  const wrap = el("div", "pagectl");
+  const b = el("button", "btn", "Open the review page");
+  b.type = "button";
+  b.title = `Start the review page of the gate ${gate} and open it in a new tab`;
+  const msg = el("p", "pagemsg");
+  msg.hidden = true;
+  msg.setAttribute("role", "alert");
+  b.addEventListener("click", async () => {
+    if (b.disabled) return;
+    b.disabled = true;
+    msg.hidden = true;
+    const tab = window.open("", "_blank");
+    if (tab) tab.opener = null;
+    try {
+      const resp = await fetch("api/runs/" + encodeURIComponent(run) + "/page", { method: "POST", headers: { Accept: "application/json" } });
+      const text = await resp.text();
+      if (!resp.ok) throw new Error(`${resp.status}: ${text.trim()}`);
+      const address = JSON.parse(text).address;
+      if (!address) throw new Error("the viewer answered no address");
+      if (tab) tab.location.href = "http://" + address + "/";
+      else {
+        msg.textContent = `The page is open at http://${address}/ (the browser blocked the new tab).`;
+        msg.hidden = false;
+      }
+    } catch (err) {
+      if (tab) tab.close();
+      msg.textContent = String(err.message || err);
+      msg.hidden = false;
+    } finally {
+      b.disabled = false;
+    }
+  });
+  wrap.append(b, msg);
+  return wrap;
 }
 
 // artifactText shows an artifact that a waiting review shows, as plain text

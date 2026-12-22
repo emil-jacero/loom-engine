@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -12,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
@@ -30,8 +32,11 @@ const viewUsage = "usage: loom view [--addr <host:port>]"
 // it makes a new random token, and the URL holds it as ?token=. The Start of
 // the viewer queues a run through start, with runner, as loom start does,
 // its Abandon ends a run through the store, as loom abandon does, and its
-// Answer answers a gate through the store with the method viewer.
-func serveView(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args []string, out io.Writer) error {
+// Answer answers a gate through the store with the method viewer. Its Page
+// starts the review page of a gate (viewPage) and keeps it open until its
+// result is saved or loom view stops; loom view stops each open page when
+// it ends.
+func serveView(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("view", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	addr := fs.String("addr", viewAddr, "the address to listen on, as host:port")
@@ -51,10 +56,12 @@ func serveView(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 	if err != nil {
 		return fmt.Errorf("view: cannot listen on %s: %w", *addr, err)
 	}
+	pages := viewPage(store, runner)
+	defer pages.Close()
 	srv := &http.Server{
 		Handler: view.Server{
 			Store: store, Workflows: env("LOOM_WORKFLOWS", "workflows"), Addr: *addr, Token: token,
-			Start: viewStart(store, runner), Abandon: viewAbandon(store), Answer: viewAnswer(store),
+			Start: viewStart(store, runner), Abandon: viewAbandon(store), Answer: viewAnswer(store), Page: pages.Open,
 		}.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		// Each request lives in ctx, so that the stream of a live run ends
@@ -136,6 +143,209 @@ func viewAnswer(store *kernel.SQLite) func(context.Context, string, kernel.GateA
 		}
 		return string(r.Status), r.State, nil
 	}
+}
+
+// viewPages keeps the review pages that the viewer opened, one for each
+// run. A page stays open until its result is saved, until the gate it
+// shows no longer waits, until it ends on its own, and until Close.
+type viewPages struct {
+	store  *kernel.SQLite
+	runner kernel.Dagger
+	// ctx is the life of the open pages: Close ends it. A page must not live
+	// in the context of the request that opened it, which ends with the
+	// answer.
+	ctx    context.Context
+	cancel context.CancelFunc
+	// poll is how often a page looks for its gate still waiting.
+	poll time.Duration
+	logf func(format string, args ...any)
+
+	mu     sync.Mutex
+	open   map[string]*viewPageEntry // by run id
+	closed bool
+	wg     sync.WaitGroup
+}
+
+// viewPageEntry is one page of the viewer. ready is closed once the page has
+// started or failed; addr and err are set before.
+type viewPageEntry struct {
+	gate, digest string // the gate that the page serves and the artifact it shows
+	ready        chan struct{}
+	page         *kernel.Page
+	err          error
+	stop         context.CancelFunc // ends the wait for its result
+}
+
+// viewPage gives the pages of the viewer: its Open is the Page of the
+// viewer. It starts the review page of the gate at which a run waits, as
+// loom open does, answers its address on the host of the request, and keeps
+// one open page for each run: a second call for the same gate answers the
+// same address and starts no second page, also when the calls come at once.
+// It saves the result of the page in the background through AnswerGate with
+// the method annotate, then stops the page. The result none saves nothing
+// and stops the page. A page also stops when its gate no longer waits, when
+// it ends on its own, and when Close is called.
+func viewPage(store *kernel.SQLite, runner kernel.Dagger) *viewPages {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &viewPages{
+		store: store, runner: runner, ctx: ctx, cancel: cancel, poll: time.Second,
+		logf: func(format string, args ...any) { fmt.Fprintf(os.Stderr, format+"\n", args...) },
+		open: map[string]*viewPageEntry{},
+	}
+}
+
+// Open starts the page of the run's waiting review gate, or gives the page
+// that is open for it, and answers its address on host.
+func (v *viewPages) Open(_ context.Context, run, host string) (string, error) {
+	target, err := reviewTargetOf(v.store, run)
+	if err != nil {
+		return "", err
+	}
+	key := target.step.ID
+	digest := target.shown.ref.Digest
+
+	v.mu.Lock()
+	if v.closed {
+		v.mu.Unlock()
+		return "", errors.New("loom view is stopping")
+	}
+	op := v.open[run]
+	var stale *viewPageEntry
+	if op != nil && (op.gate != key || op.digest != digest) {
+		// The run waits at another gate, or at the same gate for another
+		// artifact: the open page is for what no longer waits.
+		stale, op = op, nil
+		delete(v.open, run)
+	}
+	starting := false
+	if op == nil {
+		op = &viewPageEntry{gate: key, digest: digest, ready: make(chan struct{})}
+		v.open[run] = op
+		starting = true
+		v.wg.Add(1)
+	}
+	v.mu.Unlock()
+	if stale != nil {
+		v.stopPage(stale)
+	}
+
+	if starting {
+		v.startPage(run, target, op)
+	} else {
+		<-op.ready
+	}
+	if op.err != nil {
+		return "", op.err
+	}
+	_, port, err := net.SplitHostPort(op.page.Addr)
+	if err != nil {
+		return "", err
+	}
+	return net.JoinHostPort(hostOf(host), port), nil
+}
+
+// hostOf is host without a port.
+func hostOf(host string) string {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		return h
+	}
+	return strings.Trim(host, "[]")
+}
+
+// startPage starts the page of op, and on success hands it to a goroutine
+// that waits for its result. The caller holds one count of wg for op.
+func (v *viewPages) startPage(run string, target reviewTarget, op *viewPageEntry) {
+	page, err := target.start(v.ctx, v.store, v.runner)
+	if err != nil {
+		op.err = err
+		v.mu.Lock()
+		if v.open[run] == op {
+			delete(v.open, run)
+		}
+		v.mu.Unlock()
+		close(op.ready)
+		v.wg.Done()
+		return
+	}
+	pctx, stop := context.WithCancel(v.ctx)
+	op.page, op.stop = page, stop
+	close(op.ready)
+	go func() {
+		defer v.wg.Done()
+		defer stop()
+		v.finish(pctx, run, target, op)
+	}()
+}
+
+// finish waits for the one result of the page of op, saves it, and stops the
+// page and forgets it.
+func (v *viewPages) finish(ctx context.Context, run string, target reviewTarget, op *viewPageEntry) {
+	defer func() {
+		op.page.Close()
+		v.mu.Lock()
+		if v.open[run] == op {
+			delete(v.open, run)
+		}
+		v.mu.Unlock()
+	}()
+	go v.watch(ctx, run, op)
+	res, rows, err := target.fr.waitPage(ctx, op.page, target.shown)
+	if err != nil {
+		if ctx.Err() == nil {
+			v.logf("the page of run %s: %v; nothing is saved", run, err)
+		}
+		return
+	}
+	if res.Result == kernel.PageNone {
+		return
+	}
+	if _, err := v.store.AnswerGate(run, kernel.GateAnswer{
+		Method: kernel.MethodAnnotate, Answer: target.page.Results[res.Result], Comment: res.Comment, Rows: rows,
+	}); err != nil {
+		v.logf("the page of run %s: the result is not saved: %v", run, err)
+	}
+}
+
+// watch ends the wait for the page's result when the run no longer waits
+// at the gate the page serves, and when the page's result was taken.
+func (v *viewPages) watch(ctx context.Context, run string, op *viewPageEntry) {
+	tick := time.NewTicker(v.poll)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		r, ok, err := v.store.Get(run)
+		if err != nil {
+			continue
+		}
+		step, _ := r.Topology.Step(r.State)
+		if !ok || r.Status != kernel.Waiting || step.ID != op.gate {
+			op.stop()
+			return
+		}
+	}
+}
+
+// stopPage ends the wait of a page that has started and waits until it is
+// gone. A page that failed to start has nothing to stop.
+func (v *viewPages) stopPage(op *viewPageEntry) {
+	<-op.ready
+	if op.stop != nil {
+		op.stop()
+	}
+}
+
+// Close stops each open page and waits until each is gone. loom view calls
+// it when it stops. A page that has handed in no result stores nothing.
+func (v *viewPages) Close() {
+	v.mu.Lock()
+	v.closed = true
+	v.mu.Unlock()
+	v.cancel()
+	v.wg.Wait()
 }
 
 // listedWorkflowDir resolves name only as a short name under LOOM_WORKFLOWS,

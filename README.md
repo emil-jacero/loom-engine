@@ -65,15 +65,15 @@ The run then goes on as in "Try it". It waits at the gate `plan` for `approve` o
 ## What Loom does today
 
 - **A workflow is a folder.** Its file `workflow.json` lists the steps and their order. Each step names its code, a module that is usually in the same folder. `loom check <workflow>` validates it and runs nothing.
-- **A gate waits for a person.** A gate declares its kind: a choice, or a review that shows an artifact. You answer with `loom answer`, or with `loom open` on the page of a review in the browser.
+- **A gate waits for a person.** A gate declares its kind: a choice, or a review that shows an artifact. You answer with `loom answer`, in the viewer, or with `loom open` on the page of a review in the browser.
 - **You can end a run.** `loom abandon <run>` ends a ready or waiting run for good, and `--reason` says why. A running run gets a stop request instead: `loom serve` cuts its step and ends the run. The viewer has an Abandon button too. Its Start again button fills in a new start with the question, the prompt and the memory of a run.
 - **Feedback is stored.** `loom feedback` stores a comment, a rating, a correction or an accept on a result. `loom review` takes comments on a page in the browser.
 - **Later runs learn from it.** The `recall` workflow writes lessons from the feedback. A later run reads them when you start it with `--memory recall=<name>`.
 - **Nothing is overwritten.** Each result is an artifact with a list of revisions. `loom artifact` adds a file, lists and shows revisions, and prints their facts.
 - **Every run is on record.** The journal of a run holds each step, each answer at a gate and each model call, with its request and reply.
-- **You can watch a run.** `loom view` serves a page on `http://127.0.0.1:7420/` with the runs, their steps and each model call, also while a run goes on. `--addr` serves it on another address, with a token in the URL it prints.
+- **You can watch a run.** `loom view` serves a page on `http://127.0.0.1:7420/` with the runs, their steps and each model call, also while a run goes on. At a waiting gate the page shows the artifact of a review, has a button for each answer with a confirm, and for a review with a page a button that opens the page in a new tab. `--addr` serves it on another address, with a token in the URL it prints.
 
-A page of `loom open` or `loom review` can be reached from your whole network. Open one only on a trusted network.
+A page of `loom open`, `loom review` or the viewer can be reached from your whole network. Open one only on a trusted network.
 
 [`docs/reference.md`](docs/reference.md) explains each of these in full.
 

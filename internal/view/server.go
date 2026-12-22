@@ -26,11 +26,14 @@ var pageFiles embed.FS
 
 // Server serves the page and its HTTP API from the store and the workflow
 // folders. It only reads them, but for three writes, each through a
-// function that cmd/loom gives: POST /api/runs goes through Start, which
-// queues a run as loom start does, POST /api/runs/{id}/abandon goes through
+// function that cmd/loom gives, and it starts a page: POST /api/runs goes
+// through Start, which queues a run as loom start does, POST /api/runs/{id}/abandon goes through
 // Abandon, which ends a run as loom abandon does, and POST
 // /api/runs/{id}/answer goes through Answer, which answers the gate at
-// which a run waits, as loom answer does but with the method viewer.
+// which a run waits, as loom answer does but with the method viewer. POST
+// /api/runs/{id}/page goes through Page, which starts the review page of
+// the gate at which a run waits, as loom open does; the page saves its own
+// result, with the method annotate.
 type Server struct {
 	Store     *kernel.SQLite
 	Workflows string // the folder of LOOM_WORKFLOWS
@@ -62,7 +65,11 @@ type Server struct {
 	// answer that the gate does not take.
 	Answer func(ctx context.Context, run string, a kernel.GateAnswer) (status, state string, err error)
 	// Page starts the page of the review gate at which a run waits, and
-	// answers its address on host. cmd/loom gives it. Not implemented yet.
+	// answers its address on host, the host of the request without its port.
+	// A second call for the run whose page is open answers the same address.
+	// cmd/loom gives it. The server calls it only for a run that waits at a
+	// review gate with a page. It answers the error of the start when the
+	// page does not start.
 	Page func(ctx context.Context, run, host string) (address string, err error)
 }
 
@@ -103,6 +110,7 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/runs/{id}/stream", s.stream)
 	mux.HandleFunc("POST /api/runs/{id}/abandon", s.abandon)
 	mux.HandleFunc("POST /api/runs/{id}/answer", s.answer)
+	mux.HandleFunc("POST /api/runs/{id}/page", s.page)
 	mux.HandleFunc("GET /api/runs/{id}/artifacts/{name}", s.artifact)
 	mux.HandleFunc("GET /api/bodies/{digest}", s.body)
 	mux.HandleFunc("GET /api/workflows", s.workflows)
@@ -351,6 +359,49 @@ func (s Server) answer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]string{"status": status, "state": state})
+}
+
+// page starts the review page of the gate at which a run waits, at the
+// request of the page: POST /api/runs/{id}/page. No body is read. The
+// store decides before Page is called: 404 for an unknown run, and 409 for a
+// run that does not wait at a review gate with a page, with a message that
+// says so. Page is called once, with the host of the request without its
+// port. Its address is answered with 200 and {address}; its error is
+// answered with 500 and its message alone.
+func (s Server) page(w http.ResponseWriter, r *http.Request) {
+	if s.Page == nil {
+		http.Error(w, "this viewer opens no page", http.StatusNotImplemented)
+		return
+	}
+	id := r.PathValue("id")
+	run, ok, err := s.Store.Get(id)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if !ok {
+		http.Error(w, "no run "+id, http.StatusNotFound)
+		return
+	}
+	step, _ := run.Topology.Step(run.State)
+	if run.Status != kernel.Waiting || step.Kind != kernel.KindGate {
+		http.Error(w, fmt.Sprintf("run %s: not waiting for an answer (status %s at %s)", run.ID, run.Status, run.State), http.StatusConflict)
+		return
+	}
+	if _, ok := step.GatePage(); !ok || len(step.GateShows()) == 0 {
+		http.Error(w, fmt.Sprintf("run %s: gate %s has no page", run.ID, step.ID), http.StatusConflict)
+		return
+	}
+	host := r.Host
+	if h, _, err := net.SplitHostPort(r.Host); err == nil {
+		host = h
+	}
+	address, err := s.Page(r.Context(), id, host)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, map[string]string{"address": address})
 }
 
 // artifact answers the newest artifact of the given name that a step of the
