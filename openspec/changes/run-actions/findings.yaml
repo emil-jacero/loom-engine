@@ -218,6 +218,47 @@ passes:
     at d565cc3 (step 8 per lead F55, step 11 question checked in the runs row and
     page per lead F68), 0 failed, 0 not run; console showed only the old favicon 404
     and a form-field issue of the Start screen; no new finding'
+- number: 5
+  kind: scoped
+  base: 26fbe9c
+  rules: openspec/verify.md
+  from: d565cc3210556c21a16de35c7ebe284342d516e0
+  to: 3dbed34bab4155626df716427a8d1e189ff3f1e1
+  at: '2026-12-22T15:17:14Z'
+  ran:
+  - test
+  - openspec
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - code_review
+  - smell
+  - unasked
+  - docs
+  - adr
+  - decisions
+  - verify_rules
+  - past_commits
+  notes:
+  - All Go and Python tests passed
+  - 'scoped d565cc3..3dbed34: tasks 18/18, openspec validate passes; the new ADR 0028
+    Confirmation sentence matches TestAStopRequestIsRecordedWithWhoAskedAndTheReason
+    and the stopping test in internal/kernel/abandon_stop_test.go; no code changed
+    since pass 4, whose browser checklist passed 14 of 14 at d565cc3, so the checklist
+    was not walked again'
+  - OpenSpec pin, config, generated skills, go vet and workflow manifests all passed
+  - No OFFENCE, UNCOMMITTED or IGNORED RECORD lines against 26fbe9c
+  - docs check printed no hits
+  - docs check printed no hits
+  - 106 added tests each have one Scenario line before the first statement
+  - 106 added tests each have one Fails when line; no duplicates
+  - No dependency file changed; design Libraries section says none
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
+  - Three past records, all answered as keep
 findings:
 - id: F1
   pass: 1
@@ -1493,6 +1534,60 @@ findings:
     answered keep)'
   where: null
   introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F82
+  pass: 5
+  check: adr
+  kind: lead
+  cites: null
+  why: The new Confirmation sentence checks the stopping row and the one stop request
+    entry after an abandon, but names no review or test for the same transaction of
+    Decided point 1, and the store tests it names would also pass if the row and the
+    entry were written in two transactions.
+  where: docs/adr/0028-a-run-waits-for-its-stop-as-stopping.md:21
+  introduced_by: 64d3e25
+  type: docs
+  route: null
+  outcome: null
+  debt: D150
+- id: F83
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit 34b0af8 is a docs commit with no scope; the owner kept it (build-report
+    past record)
+  where: null
+  introduced_by: 34b0af8612daf3c18590b94f24133027f754e9d9
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F84
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit f08fac1 is a test commit with the principle 2 amendment and no body
+    line naming the owner's decision; the owner kept it (build-report past record)
+  where: null
+  introduced_by: f08fac1f00590b802627f263916a9d7c636cc924
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F85
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit c6ba486 is a tests commit with the owner's two keeps of round 3 and
+    no body line naming them; the owner kept it (build-report past record)
+  where: null
+  introduced_by: c6ba48641f30c70f728bcc56ec1ebb74a5f93d6c
   type: null
   route: null
   outcome: null
