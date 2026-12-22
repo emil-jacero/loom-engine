@@ -224,11 +224,15 @@ A server can make git keep data in memory before a limit of size counts it, such
 
 ### Requirement: A failed read by git says why
 
-When git cannot read a place, the message SHALL repeat the first line of git that is no warning, in English and with no login in it.
+When git cannot read a place, the message SHALL repeat the line in which git, or the ssh program that git starts, says why. The line is in English and holds no login. A warning MUST NOT take its place.
 
 #### Scenario: A warning of git does not hide the cause
 - **WHEN** git prints a warning before the line that says why it failed
 - **THEN** the message holds the line with the cause, and not the warning
+
+#### Scenario: A warning of ssh does not hide the cause
+- **WHEN** the ssh program prints a warning, in any form, before the line that says why it failed
+- **THEN** the message holds the line with the cause, such as `Permission denied (publickey).`, and not the warning
 
 ### Requirement: A capture is a copy of what a web address sent
 

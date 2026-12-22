@@ -3,6 +3,7 @@
 package kernel
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -227,4 +228,51 @@ func TestGitKindNamesAPlaceThatIsGone(t *testing.T) {
 	inRepo(t, place, "init", "-q", "--object-format=sha1", "-b", "trunk")
 	inRepo(t, place, "commit", "-q", "--allow-empty", "-m", "Start again.")
 	t.Run("another repository", mustNameThePlace)
+}
+
+func TestGitKindFindsABranchInAListOfNamesOverTheLimitOfARecord(t *testing.T) {
+	// Scenario: A git commit becomes a pointer
+	// Fails when: the list of names has a limit of size of its own, such as the 4 MiB of a record, so that the branch main is refused or not found at a place where the names that end in refs/heads/main are more than that
+	place := toolRepo(t)
+	// git lists each ref whose name ends in the name that Loom asks for. A
+	// file of packed refs makes them all at once. The three branches of the
+	// repository stay in files of their own.
+	const names = 62_000
+	next := inRepo(t, place, "rev-parse", "next")
+	var packed strings.Builder
+	packed.WriteString("# pack-refs with: peeled fully-peeled sorted \n")
+	for i := range names {
+		fmt.Fprintf(&packed, "%s refs/x/%05d/refs/heads/main\n", next, i)
+	}
+	path := filepath.Join(strings.TrimPrefix(place, "file://"), ".git", "packed-refs")
+	if err := os.WriteFile(path, []byte(packed.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if list := inRepo(t, place, "ls-remote", place, "refs/heads/main"); len(list) < 4<<20+100_000 {
+		t.Fatalf("the list of names has %d bytes, want clearly more than 4 MiB", len(list))
+	}
+	mustResolve(t, place, "main", toolCommitID)
+}
+
+func TestGitKindLimitsTheRecordOfACommit(t *testing.T) {
+	// Scenario: A manifest that is too large is refused
+	// Fails when: the record of a commit has no limit, or another one than the 4 MiB that the requirement sets for the record of each pointer: a commit of 4 MiB and one byte is taken, one of exactly 4 MiB is refused or cut, or the message does not name the limit
+	head, _, _ := strings.Cut(toolCommit, "\n\n")
+	message := 4<<20 - len(head) - len("\n\n")
+	t.Run("4 MiB", func(t *testing.T) {
+		place, id := largeCommit(t, message)
+		mustResolve(t, place, "main", id)
+		if got, err := (GitKind{}).Read(t.Context(), place, id); err != nil || len(got) != 4<<20 {
+			t.Errorf("Read gives %d bytes (%v), want %d", len(got), err, 4<<20)
+		}
+	})
+	t.Run("one byte more", func(t *testing.T) {
+		place, id := largeCommit(t, message+1)
+		mustSay(t, mustNotResolve(t, place, "main"), place, "4 MiB")
+		if got, err := (GitKind{}).Read(t.Context(), place, id); err == nil {
+			t.Errorf("Read gives %d bytes, want an error", len(got))
+		} else {
+			mustSay(t, err.Error(), place, "4 MiB")
+		}
+	})
 }

@@ -2,6 +2,7 @@ package kernel
 
 import (
 	"encoding/base64"
+	"net/http"
 	"os"
 	"strings"
 	"testing"
@@ -144,5 +145,77 @@ func TestOCIKindNamesNoLoginFileThatItCouldRead(t *testing.T) {
 	mustSay(t, message, "needs a login")
 	if strings.Contains(message, path) {
 		t.Errorf("the message %q names the file %s, which is in order", message, path)
+	}
+}
+
+// refusalsWithNoQuestion are the ways in which a registry refuses a read
+// without a way to log in that Loom knows, so that no login is ever asked for.
+var refusalsWithNoQuestion = []struct {
+	name      string
+	status    int
+	challenge string
+}{
+	{"403", http.StatusForbidden, ""},
+	{"401 with no header", http.StatusUnauthorized, ""},
+	{"401 with a way that Loom does not know", http.StatusUnauthorized, "Negotiate"},
+}
+
+// ociRefusals returns the messages of a resolve and of a read of the app at a
+// registry that refuses both.
+func ociRefusals(t *testing.T, host string) map[string]string {
+	t.Helper()
+	return map[string]string{
+		"Resolve": ociRefused(t, host, "1.2"),
+		"Read":    ociReadRefused(t, host, ociregistry.AppDigest),
+	}
+}
+
+func TestOCIKindNamesABrokenLoginFileWhenTheRegistryAsksForNoLogin(t *testing.T) {
+	// Scenario: A login file that cannot be read is named when the login is missing
+	// Fails when: a registry refuses with 403, or with 401 and no way to log in that Loom knows, and the message does not name the broken login file, does not say that a login is needed, or holds a part of the login in the file
+	for _, refusal := range refusalsWithNoQuestion {
+		for i, file := range brokenFiles("") {
+			t.Run(refusal.name+"/"+file.name, func(t *testing.T) {
+				logins := ociregistry.NoLogins(t)
+				r := (&ociregistry.Registry{Refuse: refusal.status, Challenge: refusal.challenge}).Start(t)
+				path := writeBroken(t, logins, ociregistry.DockerConfig, brokenFiles(r.Host)[i])
+				for what, message := range ociRefusals(t, r.Host) {
+					mustSay(t, message, r.Host, "needs a login", path)
+					mustHoldNoLogin(t, "the message of "+what, ociregistry.Ada, message)
+				}
+			})
+		}
+	}
+}
+
+func TestOCIKindDoesNotDenyALoginThatAFileHolds(t *testing.T) {
+	// Scenario: A login file that cannot be read is named when the login is missing
+	// Fails when: a registry refuses with 403, or with 401 and no way to log in that Loom knows, and the message says that the files hold no login although one holds it, does not name a broken file before that one, or holds a part of the login
+	for _, refusal := range refusalsWithNoQuestion {
+		for _, tc := range []struct {
+			name, place string
+			broken      bool
+		}{
+			{"the file of docker holds it", ociregistry.DockerConfig, false},
+			{"the file of podman holds it", ociregistry.PodmanRun, false},
+			{"the file of podman holds it and that of docker is broken", ociregistry.PodmanRun, true},
+		} {
+			t.Run(refusal.name+"/"+tc.name, func(t *testing.T) {
+				logins := ociregistry.NoLogins(t)
+				r := (&ociregistry.Registry{Refuse: refusal.status, Challenge: refusal.challenge, Echo: true}).Start(t)
+				logins.Write(t, tc.place, r.Host, ociregistry.Ada)
+				want := []string{r.Host}
+				if tc.broken {
+					want = append(want, writeBroken(t, logins, ociregistry.DockerConfig, brokenFiles(r.Host)[0]))
+				}
+				for what, message := range ociRefusals(t, r.Host) {
+					mustSay(t, message, want...)
+					if strings.Contains(message, "hold no") {
+						t.Errorf("the message of %s says that no file holds a login, and one does: %q", what, message)
+					}
+					mustHoldNoLogin(t, "the message of "+what, ociregistry.Ada, message)
+				}
+			})
+		}
 	}
 }

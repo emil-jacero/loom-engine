@@ -376,6 +376,9 @@ The context tool printed this file from the log. Do not edit it: the next print 
 | Does the title of the commit with the usage text stay as it is? | Keep it as it is | owner |
 | Does Loom also stop git when git uses too much memory? | Yes, stop git at 1 GiB of memory | owner |
 | Does Loom show the messages of git in English, and skip its warnings? | Yes, and the spec says so | owner |
+| Does Loom have to build on a Mac? | No, Loom is for Linux for now | owner |
+| Does the commit that corrects the decision record stay without a reason in its message? | Keep it as it is | owner |
+| Does the commit with the memory limit stay without a reason in its message? | Keep it as it is | owner |
 
 ### Which code reads an OCI artifact from a registry?
 
@@ -699,6 +702,42 @@ The context tool printed this file from the log. Do not edit it: the next print 
 **Not chosen:**
 
 - No, repeat the first line in the language of the person: Often the line is only a warning about the server, and the real reason is lost.
+
+---
+
+### Does Loom have to build on a Mac?
+
+> No, Loom is for Linux for now
+
+**Why:** 
+
+**Not chosen:**
+
+- Yes, note it as work for later: Nobody here can test a Mac build today, so the fix may be half proven.
+
+---
+
+### Does the commit that corrects the decision record stay without a reason in its message?
+
+> Keep it as it is
+
+**Why:** 
+
+**Not chosen:**
+
+- Stop, and leave the point open: The verify step cannot pass while it is open.
+
+---
+
+### Does the commit with the memory limit stay without a reason in its message?
+
+> Keep it as it is
+
+**Why:** 
+
+**Not chosen:**
+
+- Stop, and leave the point open: The verify step cannot pass while it is open.
 
 ## Slices and tests
 

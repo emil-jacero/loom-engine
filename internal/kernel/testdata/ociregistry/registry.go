@@ -88,6 +88,11 @@ type Registry struct {
 	ContentType []string
 	// Redirect is an address that each read of a manifest is sent to.
 	Redirect string
+	// Refuse is a status that the registry refuses each call with when it is
+	// not 0, whatever login the call holds. Challenge is the header
+	// WWW-Authenticate of that answer. An empty one sends no such header.
+	Refuse    int
+	Challenge string
 
 	mu        sync.Mutex
 	manifests map[string]Manifest
@@ -180,6 +185,13 @@ func (r *Registry) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		r.logins = append(r.logins, user+":"+password)
 	}
 	r.mu.Unlock()
+	if r.Refuse != 0 {
+		if r.Challenge != "" {
+			w.Header().Set("WWW-Authenticate", r.Challenge)
+		}
+		r.refuse(w, r.Refuse, "DENIED", "the read is refused", header, user, password)
+		return
+	}
 	right := r.Login != Login{} && basic && Login{user, password} == r.Login
 
 	if r.Realm != "" && req.URL.Path == "/token" {
