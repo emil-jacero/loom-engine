@@ -161,7 +161,7 @@ A local file whose path starts like one of these sources is added as `./<path>`.
 - A run and the editor refuse a pointer for now. A snapshot lists a pointer and holds no file for it.
 - A git commit needs the `git` program, for `add` and for `show`. No other command needs it.
 
-**Captures.** A capture has the storage kind `file`, and the fact `loom.source` holds the address as typed. `show` prints the stored copy, also when the page has changed or is gone. The media type is the one that the server names, `application/octet-stream` when it names none, and `--media-type` wins over both. Loom follows at most nine redirects, and only to `http` and `https` addresses. An answer that is no success, and a page with no content, make the add fail.
+**Captures.** A capture has the storage kind `file`, and the fact `loom.source` holds the address as typed. `show` prints the stored copy, also when the page has changed or is gone. The media type is the one that the server names, `application/octet-stream` when it names none, and `--media-type` wins over both. Loom follows at most ten redirects, and only to `http` and `https` addresses. An answer that is no success, and a page with no content, make the add fail.
 
 **Logins.** Loom stores no login, and writes none into a message.
 

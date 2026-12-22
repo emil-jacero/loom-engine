@@ -96,7 +96,9 @@ func followInWeb(req *http.Request, via []*http.Request) error {
 	if req.URL.Scheme != "http" && req.URL.Scheme != "https" {
 		return errOutOfWeb
 	}
-	if len(via) >= maxRedirects {
+	// via also holds the first request, so its length is the number of the
+	// redirect at hand.
+	if len(via) > maxRedirects {
 		return fmt.Errorf("the page was redirected more than %d times", maxRedirects)
 	}
 	req.URL.User = nil
