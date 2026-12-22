@@ -27,7 +27,8 @@ const artifactUsage = `usage:
   loom artifact show <name|address>[@<revision>]
   loom artifact list [<name|address>]
   loom artifact list --run <run>
-a <source> is a file, a git commit (git+<address>@<name>) or an OCI artifact
+a <source> is a file, a web page (http:// or https://) of which Loom keeps a
+copy, a git commit (git+<address>@<name>) or an OCI artifact
 (oci://<registry>/<repository>:<tag>, or @<digest> in place of :<tag>)`
 
 // artifact runs the commands on the revisions of an artifact. add and edit
@@ -470,16 +471,20 @@ func (f factFlags) Set(text string) error {
 // addArtifact runs loom artifact add <name> <source> -m <why>. It adds the
 // next revision of the project artifact, made by a person, with the facts of
 // --fact. For a git or an OCI source the revision is a pointer (addPointer).
-// For a local file it holds the bytes of the file, with the media type of
-// --media-type, or of the ending of the file name. It prints the address and
-// the number of the revision. When nothing differs from the newest revision
+// For a local file it holds the bytes of the file, and for a web page a
+// capture: a copy of the bytes that the server sent, with the address as the
+// source. The media type is that of --media-type, or else of the ending of the
+// file name or the one that the server names. It prints the address and the
+// number of the revision, and the word capture for a web page. When nothing differs from the newest revision
 // (unchanged), it adds nothing and says so. Every refusal comes before the
 // first write, and no message holds the login of an address.
 func addArtifact(ctx context.Context, store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) (err error) {
 	// A text with a login that is no source, such as one with a mistyped
-	// start, is read as a path or a name, which a message repeats.
+	// start, is read as a path or a name, which a message repeats. A web
+	// address holds no login, and a message names it as typed.
+	var src kernel.Source
 	defer func() {
-		if err != nil {
+		if err != nil && src.Type != kernel.SourceWeb {
 			if text := err.Error(); kernel.WithoutLogin(text) != text {
 				err = errors.New(kernel.WithoutLogin(text))
 			}
@@ -508,7 +513,7 @@ func addArtifact(ctx context.Context, store *kernel.SQLite, artifacts kernel.Art
 	if err := kernel.CheckFacts(facts); err != nil {
 		return fmt.Errorf("artifact add %s: %w", name, err)
 	}
-	src, err := kernel.ParseSource(text)
+	src, err = kernel.ParseSource(text)
 	if err != nil {
 		return fmt.Errorf("artifact add %s: %w", name, err)
 	}
@@ -518,23 +523,16 @@ func addArtifact(ctx context.Context, store *kernel.SQLite, artifacts kernel.Art
 		}
 		return addPointer(ctx, store, src, kernel.Revision{Artifact: name, Why: *why, Facts: facts}, out)
 	}
-	path := src.Text
-	info, err := os.Stat(path)
+	read := readFile
+	if src.Type == kernel.SourceWeb {
+		read = webReader.Read
+	}
+	content, sourceType, err := read(ctx, src.Text)
 	if err != nil {
 		return fmt.Errorf("artifact add %s: %w", name, err)
-	}
-	if info.IsDir() {
-		return fmt.Errorf("artifact add %s: %s is a folder, and add takes a file", name, path)
-	}
-	content, err := os.ReadFile(path)
-	if err != nil {
-		return fmt.Errorf("artifact add %s: %w", name, err)
-	}
-	if len(content) == 0 {
-		return fmt.Errorf("artifact add %s: the file %s is empty", name, path)
 	}
 	if *mediaType == "" {
-		*mediaType = mediaTypeOfFile(path)
+		*mediaType = sourceType
 	}
 	revs, err := store.Revisions(name)
 	if err != nil {
@@ -545,6 +543,10 @@ func addArtifact(ctx context.Context, store *kernel.SQLite, artifacts kernel.Art
 		return fmt.Errorf("artifact add %s: %w", name, err)
 	}
 	v := kernel.Revision{Artifact: name, Digest: digest, MediaType: *mediaType, Why: *why, Facts: facts, StorageKind: kernel.StorageFile}
+	word := ""
+	if src.Type == kernel.SourceWeb {
+		v.Source, word = src.Text, " capture"
+	}
 	if unchanged(revs, v) {
 		return sayUnchanged(out, name)
 	}
@@ -552,8 +554,28 @@ func addArtifact(ctx context.Context, store *kernel.SQLite, artifacts kernel.Art
 	if err != nil {
 		return fmt.Errorf("artifact add %s: %w", name, err)
 	}
-	fmt.Fprintf(out, "%s@%d\n", kernel.Address(rev.Artifact), rev.Number)
+	fmt.Fprintf(out, "%s@%d%s\n", kernel.Address(rev.Artifact), rev.Number, word)
 	return nil
+}
+
+// readFile returns the content of a local file and the media type that the
+// ending of its name gives. It refuses a folder and an empty file.
+func readFile(_ context.Context, path string) ([]byte, string, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, "", err
+	}
+	if info.IsDir() {
+		return nil, "", fmt.Errorf("%s is a folder, and add takes a file", path)
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return nil, "", err
+	}
+	if len(content) == 0 {
+		return nil, "", fmt.Errorf("the file %s is empty", path)
+	}
+	return content, mediaTypeOfFile(path), nil
 }
 
 // storageKinds reads the record of a pointer, for each storage kind of one. A

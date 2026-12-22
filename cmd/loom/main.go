@@ -63,10 +63,12 @@ const usage = `usage:
   loom feedback fields <run>           list the fields the workflow declares
 ` + feedbackFlagsUsage + `
   loom artifact add <name> <source> -m "<why>" [--fact <name>=<value>]...
-                                       add a file, or a pointer to a git
-                                       commit or to an OCI artifact, as the
-                                       next revision of a project artifact,
-                                       and print its address and number
+                                       add a file, a copy of a web page
+                                       that Loom keeps, or a pointer to a
+                                       git commit or to an OCI artifact, as
+                                       the next revision of a project
+                                       artifact, and print its address and
+                                       number
   loom artifact facts <name>           print the address, the revision
                                        and the facts of the newest revision
   loom artifact edit <name> -m "<why>"  open the newest revision that
