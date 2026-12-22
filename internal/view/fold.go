@@ -107,6 +107,10 @@ type Step struct {
 	// be opened (kernel.Step.GatePage). Both are left out for any other gate.
 	Shows []string `json:"shows,omitempty"`
 	Page  bool     `json:"page,omitempty"`
+	// Fields are the fields of the waiting form (kernel.Step.Fields), each
+	// with its type, whether it is required and its values. They are left
+	// out for any other gate.
+	Fields map[string]Field `json:"fields,omitempty"`
 	// Answer and Method are the answer of a gate and how it came, from its
 	// loom.gate.answer entry.
 	Answer  string `json:"answer,omitempty"`
@@ -290,8 +294,16 @@ func (f *folder) launchEnded(step string) {
 	}
 }
 
+// Field is a field of a waiting form in the run document.
+type Field struct {
+	Type     string   `json:"type"`
+	Required bool     `json:"required"`
+	Values   []string `json:"values,omitempty"`
+}
+
 // waitingGate adds the gate that the run waits at after the last entry as
-// its last step, with its answers, its gate kind, what it shows and whether it has a page. It adds none while a step visit is open, as when the
+// its last step, with its answers, its gate kind, what it shows, whether it has a page and
+// its fields. It adds none while a step visit is open, as when the
 // status comes from the row of a run that the fold does not replay and the
 // row is ahead of the entries.
 func (f *folder) waitingGate() {
@@ -306,9 +318,16 @@ func (f *folder) waitingGate() {
 		return
 	}
 	_, page := step.GatePage()
+	var fields map[string]Field
+	if step.GateKindOf() == kernel.GateForm {
+		fields = make(map[string]Field, len(step.Fields))
+		for name, fd := range step.Fields {
+			fields[name] = Field{Type: fd.Type, Required: fd.Required, Values: fd.Values}
+		}
+	}
 	f.doc.Steps = append(f.doc.Steps, Step{
 		ID: step.ID, Kind: kernel.KindGate, Status: string(kernel.Waiting), Answers: step.Answers,
-		GateKind: step.GateKindOf(), Shows: step.GateShows(), Page: page, Started: f.doc.Run.Updated, Launches: []Launch{},
+		GateKind: step.GateKindOf(), Shows: step.GateShows(), Page: page, Fields: fields, Started: f.doc.Run.Updated, Launches: []Launch{},
 	})
 }
 

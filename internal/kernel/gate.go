@@ -1,10 +1,12 @@
 package kernel
 
 import (
+	"bytes"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -131,7 +133,7 @@ func (s Step) oldPage() (Method, bool) {
 // AnswerGate records the answer of the gate at which the run waits, in one
 // transaction: it checks that the run waits at a gate, that the method
 // serves the gate, the answer and the fields; writes loom.gate.answer with
-// the answer and the method; stores the answer as a feedback record of kind
+// the answer, the method and the fields when it has any; stores the answer as a feedback record of kind
 // answer with the rows given; and applies Next. It returns the ids of the
 // rows given, in their order. An unknown run is an error that wraps
 // ErrRunNotFound, a run that does not wait at a gate one that wraps
@@ -161,8 +163,11 @@ func (s *SQLite) AnswerGate(run string, a GateAnswer) ([]string, error) {
 		if err := step.takes(a); err != nil {
 			return fmt.Errorf("run %s: %w: %w", run, ErrAnswerRefused, err)
 		}
-		err = record(tx, now, r.ID, EventGateAnswer, r.State,
-			map[string]any{"answer": a.Answer, "method": a.Method}, map[string]any{"comment": a.Comment})
+		attrs := map[string]any{"answer": a.Answer, "method": a.Method}
+		if len(a.Fields) > 0 {
+			attrs["fields"] = a.Fields
+		}
+		err = record(tx, now, r.ID, EventGateAnswer, r.State, attrs, map[string]any{"comment": a.Comment})
 		if err != nil {
 			return err
 		}
@@ -196,8 +201,7 @@ func (s *SQLite) AnswerGate(run string, a GateAnswer) ([]string, error) {
 
 // takes refuses an answer that the gate does not take: one through a method
 // that does not serve the gate, an answer that the gate does not declare,
-// and fields, which no gate kind of a gate with no form takes. The error
-// says what is wrong.
+// and fields that do not fit the form. The error says what is wrong.
 func (s Step) takes(a GateAnswer) error {
 	methods := s.GateMethods()
 	if !slices.Contains(methods, a.Method) {
@@ -207,10 +211,72 @@ func (s Step) takes(a GateAnswer) error {
 	if !slices.Contains(s.Answers, a.Answer) {
 		return fmt.Errorf("%q is not an answer of %s (answers: %s)", a.Answer, s.ID, strings.Join(s.Answers, ", "))
 	}
-	if len(a.Fields) > 0 {
-		return fmt.Errorf("gate %s is a %s and takes no fields", s.ID, s.GateKindOf())
+	return s.takesFields(a.Fields)
+}
+
+// takesFields refuses fields that do not fit the gate: any field at a gate
+// that is not a form, and at a form a field that is not declared, a value
+// that is not of its field's JSON type or not a value of its pick, and a
+// required field with no value.
+func (s Step) takesFields(given map[string]json.RawMessage) error {
+	if s.GateKindOf() != GateForm {
+		if len(given) > 0 {
+			return fmt.Errorf("gate %s is a %s: only a form takes fields", s.ID, s.GateKindOf())
+		}
+		return nil
+	}
+	for _, name := range slices.Sorted(maps.Keys(given)) {
+		f, ok := s.Fields[name]
+		if !ok {
+			return fmt.Errorf("%q is not a field of %s (fields: %s)", name, s.ID, strings.Join(slices.Sorted(maps.Keys(s.Fields)), ", "))
+		}
+		if err := f.takes(name, given[name]); err != nil {
+			return err
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(s.Fields)) {
+		if _, ok := given[name]; !ok && s.Fields[name].Required {
+			return fmt.Errorf("the field %q of %s is required", name, s.ID)
+		}
 	}
 	return nil
+}
+
+// takes checks one value against the field: JSON types are strict, so a
+// text is no number and null is no value.
+func (f Field) takes(name string, raw json.RawMessage) error {
+	var err error
+	switch f.Type {
+	case FieldNumber:
+		var v float64
+		err = decodeStrict(raw, &v)
+	case FieldBoolean:
+		var v bool
+		err = decodeStrict(raw, &v)
+	case FieldText:
+		var v string
+		err = decodeStrict(raw, &v)
+	case FieldOneOf:
+		var v string
+		if err = decodeStrict(raw, &v); err == nil && !slices.Contains(f.Values, v) {
+			return fmt.Errorf("the field %q is a one_of and %q is not one of its values (values: %s)", name, v, strings.Join(f.Values, ", "))
+		}
+		if err != nil {
+			return fmt.Errorf("the field %q is a one_of and takes one of its values (values: %s)", name, strings.Join(f.Values, ", "))
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("the field %q is a %s and %s is not one", name, f.Type, raw)
+	}
+	return nil
+}
+
+// decodeStrict decodes a JSON value into v and refuses null.
+func decodeStrict(raw json.RawMessage, v any) error {
+	if string(bytes.TrimSpace(raw)) == "null" {
+		return errors.New("null")
+	}
+	return json.Unmarshal(raw, v)
 }
 
 // ReviewPage is the page of a review gate: the module that serves it, its

@@ -20,9 +20,11 @@
 // ends it, and no Abandon button. The header of a run that a person ended
 // shows who asked, cli or viewer, and the reason. A gate that the run
 // waits at shows its gate kind, and, while the run as it is now still
-// waits there, a comment box and a button for each answer: a button opens a
+// waits there, an input for each field of a form, a comment box and a button
+// for each answer: a button opens a
 // confirm dialog that names the answer, and only its confirm sends POST
-// api/runs/{id}/answer, which answers the gate as loom answer does with the
+// api/runs/{id}/answer, with the fields of a form, which answers the gate as
+// loom answer does with the
 // method viewer; a refusal shows its message in the dialog. A waiting
 // review also shows the text of each artifact that it shows, as plain text
 // in a scrollable block, and, when it has a page, a button that opens the
@@ -1853,10 +1855,10 @@ $("abandon-cancel").addEventListener("click", () => $("abandon").close());
 
 // gateForm keeps the comment that a person types at the waiting gate key,
 // <run>/<gate>, so that a new drawing of the run keeps it.
-const gateForm = { key: "", comment: "" };
+const gateForm = { key: "", comment: "", values: {} };
 
 // answerForm is the answer of the open confirm dialog.
-const answerForm = { run: "", gate: "", answer: "", sending: false };
+const answerForm = { run: "", gate: "", answer: "", fields: {}, sending: false };
 
 // gateControls gives the controls of the gate that the run waits at: a
 // comment box and a button for each answer. They follow the run as it is
@@ -1866,7 +1868,7 @@ function gateControls(doc, s) {
   const now = (view.whole || doc).run;
   if (s.status !== "waiting" || now.id !== doc.run.id || now.status !== "waiting" || now.state !== s.id) return null;
   const key = `${now.id}/${s.id}`;
-  if (gateForm.key !== key) Object.assign(gateForm, { key, comment: "" });
+  if (gateForm.key !== key) Object.assign(gateForm, { key, comment: "", values: {} });
   const box = el("div", "gatectl");
   box.append(el("p", "hint", `The run waits at the ${s.gate_kind || "choice"} gate ${s.id}. Pick an answer; a confirm names it before it is sent.`));
   const lbl = el("label", "lbl", "Comment ");
@@ -1881,13 +1883,72 @@ function gateControls(doc, s) {
     const b = el("button", "btn", a);
     b.type = "button";
     b.title = `Answer ${a} at the gate ${s.id}`;
-    b.addEventListener("click", () => openAnswer(now.id, s.id, a));
+    b.addEventListener("click", () => openAnswer(now.id, s.id, a, s.fields || {}));
     go.append(b);
   }
   for (const name of s.shows || []) box.append(artifactText(now.id, name));
-  box.append(lbl, ta, go);
+  box.append(fieldInputs(s.fields || {}), lbl, ta, go);
   if (s.page) box.append(pageButton(now.id, s.id));
   return box;
+}
+
+// fieldInputs gives an input for each field of a waiting form, by its type: a
+// number input, a checkbox, a select of the values of a pick, or a text
+// input. A required field is marked. What a person types is kept in
+// gateForm.values, and read again by fieldsOf when the answer is sent.
+function fieldInputs(fields) {
+  const names = Object.keys(fields).sort();
+  if (names.length === 0) return document.createDocumentFragment();
+  const wrap = el("div", "fields");
+  for (const name of names) {
+    const f = fields[name];
+    const lbl = el("label", "lbl", `${name} `);
+    lbl.append(el("span", "opt", `(${f.type}${f.required ? ", required" : ", optional"})`));
+    let input;
+    if (f.type === "one_of") {
+      input = el("select");
+      input.append(new Option("", ""));
+      for (const v of f.values || []) input.append(new Option(v, v));
+    } else {
+      input = el("input");
+      input.type = f.type === "number" ? "number" : f.type === "boolean" ? "checkbox" : "text";
+      if (f.type === "number") input.step = "any";
+    }
+    input.id = "field-" + name;
+    input.name = name;
+    if (f.required) input.setAttribute("aria-required", "true");
+    lbl.htmlFor = input.id;
+    const saved = gateForm.values[name];
+    if (f.type === "boolean") {
+      input.checked = saved === true;
+      input.addEventListener("change", () => { gateForm.values[name] = input.checked; });
+      lbl.classList.add("check");
+      wrap.append(input, lbl);
+      continue;
+    }
+    if (saved !== undefined) input.value = saved;
+    const keep = () => { gateForm.values[name] = input.value; };
+    input.addEventListener("input", keep);
+    input.addEventListener("change", keep);
+    wrap.append(lbl, input);
+  }
+  return wrap;
+}
+
+// fieldsOf reads the fields of the answer from what was typed. An empty
+// input is left out, and the server refuses a required field that is missing;
+// a text that is no number is sent as it is, and the server refuses it with
+// the name of the field. A boolean is always sent.
+function fieldsOf(defs) {
+  const out = {};
+  for (const [name, f] of Object.entries(defs)) {
+    const v = gateForm.values[name];
+    if (f.type === "boolean") out[name] = v === true;
+    else if (v === undefined || v === "") continue;
+    else if (f.type === "number" && v.trim() !== "" && !Number.isNaN(Number(v))) out[name] = Number(v);
+    else out[name] = v;
+  }
+  return out;
 }
 
 // pageButton gives the button that opens the review page of the gate in a
@@ -1954,9 +2015,10 @@ function artifactText(run, name) {
 }
 
 // openAnswer opens the confirm dialog of an answer, with the comment of the
-// gate's box. Nothing is sent until the person confirms.
-function openAnswer(run, gate, answer) {
-  Object.assign(answerForm, { run, gate, answer });
+// gate's box and the fields of the form, if there are any. Nothing is sent
+// until the person confirms.
+function openAnswer(run, gate, answer, fields) {
+  Object.assign(answerForm, { run, gate, answer, fields });
   $("answer-name").textContent = answer;
   $("answer-gate").textContent = gate;
   $("answer-go-name").textContent = answer;
@@ -1981,7 +2043,7 @@ async function sendAnswer(ev) {
     const resp = await fetch("api/runs/" + encodeURIComponent(id) + "/answer", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ answer: answerForm.answer, comment: $("answer-comment").value }),
+      body: JSON.stringify({ answer: answerForm.answer, comment: $("answer-comment").value, fields: fieldsOf(answerForm.fields) }),
     });
     if (resp.ok) {
       gateForm.key = ""; // the comment went with the answer

@@ -54,7 +54,9 @@ import "struct"
 // A gate declares its gate kind; a gate with no gate_kind is a choice. A
 // review declares the artifacts it shows, and may name the page that serves
 // it. The Go checks after the schema refuse shows and page on a gate that is
-// not a review, a review that shows nothing, a page that shows other than
+// not a review, fields on a gate that is not a form, a form with no field, a
+// pick with no values, values on a field that is not a pick, a review that
+// shows nothing, a page that shows other than
 // one artifact, and a page result that maps to an undeclared answer. A gate
 // lists no methods.
 #GateStep: {
@@ -64,6 +66,7 @@ import "struct"
 	gate_kind?:  #GateKind
 	shows?:      [string & !="", ...(string & !="")]
 	page?:       #GatePage
+	fields?:     {[string & !=""]: #GateField}
 	on?: {
 		for a in answers {
 			(a)?: #Target
@@ -75,7 +78,14 @@ import "struct"
 }
 
 // #GateKind is what a gate asks of a person.
-#GateKind: "choice" | "review"
+#GateKind: "choice" | "review" | "form"
+
+// #GateField is one field of a form gate.
+#GateField: {
+	type:      "text" | "number" | "boolean" | "one_of"
+	required?: bool
+	values?:   [...string]
+}
 
 // #GatePage is the page of a review gate: a module function that shows the
 // one artifact of the review and maps its results to answers of the gate.

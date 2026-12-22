@@ -403,6 +403,10 @@ dialog.confirm textarea { width: 100%; min-height: 56px; padding: 8px 10px; bord
 .gatectl { margin: 4px 0 10px 14px; padding: 10px 12px; border-radius: 8px; border: 1px dashed var(--loop); background: var(--surface); }
 .gatectl textarea { width: 100%; min-height: 48px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font: inherit; color: inherit; resize: vertical; }
 .gatectl .go { margin-top: 8px; }
+.gatectl .fields { margin-bottom: 8px; }
+.gatectl .fields input[type="text"], .gatectl .fields input[type="number"], .gatectl .fields select { display: block; width: 100%; max-width: 360px; margin: 2px 0 8px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font: inherit; color: inherit; }
+.gatectl .fields input[type="checkbox"] { margin: 0 6px 8px 0; }
+.gatectl .fields label.check { display: inline-block; margin-bottom: 8px; }
 #answer-go { min-height: 34px; padding: 0 12px; font-size: 14px; background: var(--ip); border-color: var(--ip); color: var(--surface); font-weight: 600; }
 
 /* The text of an artifact that a waiting review shows. */

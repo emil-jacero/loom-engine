@@ -422,7 +422,7 @@ func checkAnnotate(m Method) error {
 }
 
 // gateKinds are the gate kinds that a workflow may declare.
-var gateKinds = []string{GateChoice, GateReview}
+var gateKinds = []string{GateChoice, GateReview, GateForm}
 
 // check refuses a list of methods on any step, and a gate whose form is not
 // well formed: an unknown gate kind, shows or a page on a gate that is not
@@ -444,6 +444,18 @@ func (s Step) check() error {
 		return fmt.Errorf("topology: gate %q has the unknown gate_kind %q (gate kinds: %s)", s.ID, s.GateKind, strings.Join(gateKinds, ", "))
 	}
 	kind := s.GateKindOf()
+	if kind != GateForm && s.Fields != nil {
+		return fmt.Errorf("topology: gate %q is a %s and declares fields, and only a form takes fields", s.ID, kind)
+	}
+	if kind == GateForm {
+		if s.Shows != nil {
+			return fmt.Errorf("topology: gate %q is a form and declares shows, and only a review shows artifacts", s.ID)
+		}
+		if s.Page != nil {
+			return fmt.Errorf("topology: gate %q is a form and names a page, and only a review has a page", s.ID)
+		}
+		return s.checkFields()
+	}
 	if kind != GateReview {
 		if s.Shows != nil {
 			return fmt.Errorf("topology: gate %q is a %s and declares shows, and only a review shows artifacts", s.ID, kind)
@@ -469,6 +481,34 @@ func (s Step) check() error {
 	}
 	if err := s.Page.check(s.Answers); err != nil {
 		return fmt.Errorf("topology: the page of gate %q %w", s.ID, err)
+	}
+	return nil
+}
+
+// FieldTypes are the types of a field of a form.
+var FieldTypes = []string{FieldText, FieldNumber, FieldBoolean, FieldOneOf}
+
+// checkFields refuses a form that declares no field, a field of an unknown
+// type, a pick with no values, and values on a field that is not a pick. It
+// names the gate and the field.
+func (s Step) checkFields() error {
+	if len(s.Fields) == 0 {
+		return fmt.Errorf("topology: gate %q is a form and declares no field: a form declares fields, a map of one or more fields", s.ID)
+	}
+	for _, name := range slices.Sorted(maps.Keys(s.Fields)) {
+		f := s.Fields[name]
+		if strings.TrimSpace(name) == "" {
+			return fmt.Errorf("topology: gate %q declares a field with no name", s.ID)
+		}
+		if !slices.Contains(FieldTypes, f.Type) {
+			return fmt.Errorf("topology: gate %q: field %q has the unknown type %q (types: %s)", s.ID, name, f.Type, strings.Join(FieldTypes, ", "))
+		}
+		if f.Type == FieldOneOf && len(f.Values) == 0 {
+			return fmt.Errorf("topology: gate %q: field %q is a one_of and declares no values: a pick declares values, a list of one or more texts", s.ID, name)
+		}
+		if f.Type != FieldOneOf && f.Values != nil {
+			return fmt.Errorf("topology: gate %q: field %q is a %s and declares values, and only a one_of has values", s.ID, name, f.Type)
+		}
 	}
 	return nil
 }
@@ -501,6 +541,22 @@ func (p ReviewPage) check(answers []string) error {
 	return nil
 }
 
+// The types of a field of a form.
+const (
+	FieldText    = "text"
+	FieldNumber  = "number"
+	FieldBoolean = "boolean"
+	FieldOneOf   = "one_of"
+)
+
+// Field is one field of a form gate: its type, whether an answer must give
+// it, and for a one_of the values that it may take.
+type Field struct {
+	Type     string   `json:"type"`
+	Required bool     `json:"required,omitempty"`
+	Values   []string `json:"values,omitempty"`
+}
+
 // Step is one state of a run. An agent step is launched. A gate waits for an
 // answer.
 type Step struct {
@@ -515,11 +571,12 @@ type Step struct {
 
 	// GateKind is the gate kind of a gate: choice, review, or empty, which
 	// is a choice. Shows names the artifacts that a review shows, and Page
-	// is the page of a review, which is optional. GateKindOf, GateShows and
-	// GatePage read them.
-	GateKind string      `json:"gate_kind,omitempty"` // gate
-	Shows    []string    `json:"shows,omitempty"`     // gate: review
-	Page     *ReviewPage `json:"page,omitempty"`      // gate: review
+	// is the page of a review, which is optional. Fields declares the fields
+	// of a form. GateKindOf, GateShows and GatePage read them.
+	GateKind string           `json:"gate_kind,omitempty"` // gate
+	Shows    []string         `json:"shows,omitempty"`     // gate: review
+	Page     *ReviewPage      `json:"page,omitempty"`      // gate: review
+	Fields   map[string]Field `json:"fields,omitempty"`    // gate: form
 
 	// Methods lists the methods of a gate in the old form, as a run stored
 	// before gate kinds holds it. A workflow manifest may not declare it.

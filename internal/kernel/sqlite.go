@@ -419,6 +419,9 @@ type bundleAnswer struct {
 	Step    string `json:"step"`
 	Answer  string `json:"answer"`
 	Comment string `json:"comment"`
+	// Fields holds the fields of a form answer, and is left out when the
+	// answer has none.
+	Fields map[string]json.RawMessage `json:"fields,omitempty"`
 }
 
 // Bundle holds the run's input, the last output of each step that ended as
@@ -479,7 +482,8 @@ func (s *SQLite) Bundle(r Run) ([]byte, error) {
 			b.Outputs[e.Step] = body.Output
 		case EventGateAnswer:
 			var attrs struct {
-				Answer string `json:"answer"`
+				Answer string                     `json:"answer"`
+				Fields map[string]json.RawMessage `json:"fields"`
 			}
 			var body struct {
 				Comment string `json:"comment"`
@@ -490,7 +494,7 @@ func (s *SQLite) Bundle(r Run) ([]byte, error) {
 			if err := json.Unmarshal(e.Body, &body); err != nil {
 				return nil, fmt.Errorf("journal %d: %w", e.Seq, err)
 			}
-			b.Answer = &bundleAnswer{Step: e.Step, Answer: attrs.Answer, Comment: body.Comment}
+			b.Answer = &bundleAnswer{Step: e.Step, Answer: attrs.Answer, Comment: body.Comment, Fields: attrs.Fields}
 		}
 	}
 	return json.Marshal(b)
