@@ -655,8 +655,12 @@ func factsOf(q interface {
 // revision. A name with no revision gets revision 1. The facts are the ones
 // that the person set, and they are written with the revision in one
 // transaction.
-func (s *SQLite) AddPersonRevision(artifact, digest, mediaType, why string, facts map[string]string) (Revision, error) {
-	v := Revision{Artifact: artifact, Digest: digest, MediaType: mediaType, Maker: MakerPerson, Why: why}
+func (s *SQLite) AddPersonRevision(v Revision) (Revision, error) {
+	if v.StorageKind != "" || v.Place != "" || v.Source != "" {
+		panic("not implemented")
+	}
+	artifact, digest, mediaType, why, facts := v.Artifact, v.Digest, v.MediaType, v.Why, v.Facts
+	v = Revision{Artifact: artifact, Digest: digest, MediaType: mediaType, Maker: MakerPerson, Why: why}
 	err := s.tx(func(tx *sql.Tx, now string) error {
 		var last int
 		if err := tx.QueryRow(`SELECT COALESCE(MAX(number), 0) FROM revisions WHERE artifact = ?`, artifact).Scan(&last); err != nil {

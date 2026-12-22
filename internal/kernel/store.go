@@ -112,6 +112,16 @@ type Revision struct {
 	Time      string // RFC 3339
 	// Facts holds the facts that a step or a person set, by name.
 	Facts map[string]string
+	// StorageKind is file, git or oci. Place and Source are empty for a
+	// local file and for a revision that a step returned.
+	StorageKind string
+	Place       string
+	Source      string
+}
+
+// IsPointer reports whether Loom keeps no content of the revision.
+func (v Revision) IsPointer() bool {
+	panic("not implemented")
 }
 
 // AllFacts returns the facts of the kernel, read from the fields of the

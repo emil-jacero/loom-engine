@@ -61,7 +61,7 @@ func writeRun(t *testing.T, name string, before int, lessons reply) (*harness, R
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := h.store.AddPersonRevision(name, digest, "application/json", "a person wrote it", nil); err != nil {
+		if _, err := h.store.AddPersonRevision(Revision{Artifact: name, Digest: digest, MediaType: "application/json", Why: "a person wrote it"}); err != nil {
 			t.Fatal(err)
 		}
 	}
