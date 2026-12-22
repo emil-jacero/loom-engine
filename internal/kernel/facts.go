@@ -18,6 +18,14 @@ import (
 // FactPrefix starts the name of every fact that the kernel sets.
 const FactPrefix = "loom."
 
+// The facts of the kernel that the store keeps in the table facts. The other
+// facts of the kernel are read from the table of revisions.
+const (
+	factStorageKind = FactPrefix + "storage_kind"
+	factPlace       = FactPrefix + "place"
+	factSource      = FactPrefix + "source"
+)
+
 // Limits of a fact.
 const (
 	maxFactName  = 64
