@@ -405,3 +405,47 @@ Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text
 Check command: `sh scripts/check.sh`, exit 0 before the fix commits, the docs commit and the commit of the spec.
 
 The leads of pass 4 stand in the debt log as D151 to D162.
+
+## Fix round 5
+
+Round 5, after pass 5 of verify (full, `26fbe9c..cca70b4`), which had 6 open findings on 2 points. Both went to the owner first. Every finding is closed.
+
+| Finding | What it said | Route | Outcome |
+| --- | --- | --- | --- |
+| F113, F124, F136, F137 | For Docker Hub, which has several names in a login file, and beside a credential helper, Loom took another login than podman | Test first | Fixed: one entry decides, as in podman |
+| F125, F138 | A line of ssh that is no reason was shown as the reason | Test first | Fixed: the line of git comes first, and the unknown last line of ssh after it |
+
+The lead F126 (D165), a missing test of a helper beside a login for a path, is closed by a test of this round. The lead F127, a long function, is smaller now: the choice of the entry stands in a function of its own.
+
+### Commits of round 5
+
+- `1262a0b` test(kernel): cover the rare entries of a login file and of ssh (`Tests-For: verify`, with the edits of the spec and the plan)
+- `62372c7` test(kernel): cover the older names of Docker Hub in one file (`Tests-For: verify`)
+- `bbb03de` fix(kernel): let one entry of a login file decide
+- `b8dc0e4` fix(kernel): show an unknown last line of ssh after the line of git
+- `f1bb157` docs(kernel): describe which entry of a login file decides
+- `b7c13f6` chore(openspec): name the helper for every registry in the spec
+
+### Checks of round 5
+
+- The expected values of the login tests are what podman 6.2.0 did for 19 made-up login files, tried before the tests were written.
+- Red check: 20 tests were red, for the reasons of the findings. Nine guards passed, and the test writer showed each one red under a break in a scratch copy.
+- Break check of the code writer: nine breaks, each red. They ran before the last small edit of `choose`, which three red tests of their own cover.
+- Test lock against `62372c7`: no test file changed.
+- The whole suite passed after the fixes, without cached results. The git, web and registry tests passed twice with the race detector.
+
+### Where Loom does not do what podman does
+
+Loom reads the files of docker too. So it asks a helper that docker names for every registry (`credsStore`), which podman ignores, and a helper that is named only for `https://index.docker.io/v1/`. The order of several older names in one file is a choice of this round. The spec names all three.
+
+### Questions to the owner in round 5
+
+Two, on 2026-12-22: the last differences to podman, and the last line of ssh. No answer on a past commit was needed.
+
+### Rules of round 5
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+Check command: `sh scripts/check.sh`, exit 0 before the fix commits, the docs commit and the commit of the spec.
+
+The leads of pass 5 stand in the debt log as D163 to D174.
