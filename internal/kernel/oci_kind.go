@@ -1,14 +1,18 @@
 package kernel
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/sha256"
 	_ "crypto/sha512" // a digest of a manifest can be a SHA-512 one
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"maps"
 	"mime"
 	"net"
 	"net/http"
@@ -124,7 +128,7 @@ func readManifest(ctx context.Context, place, ref string) ([]byte, string, error
 		return nil, "", fmt.Errorf("cannot read %s: the address of the registry cannot be read", place)
 	}
 	req.Header.Set("Accept", strings.Join(manifestMediaTypes, ", "))
-	logins := &ociLogins{}
+	logins := &ociLogins{host: host, place: place}
 	client := &auth.Client{
 		Client:     &http.Client{Transport: newGuardedTransport()},
 		Header:     http.Header{"User-Agent": {"loom"}},
@@ -140,10 +144,10 @@ func readManifest(ctx context.Context, place, ref string) ([]byte, string, error
 		case errors.Is(err, errPlainCall):
 			return nil, "", fmt.Errorf("cannot read %s: %w", place, errPlainCall)
 		case errors.Is(err, auth.ErrBasicCredentialNotFound):
-			return nil, "", logins.needed(ctx, host, place, name)
+			return nil, "", logins.needed(ctx)
 		case errors.As(err, &refused):
 			if refused.StatusCode == http.StatusUnauthorized || refused.StatusCode == http.StatusForbidden {
-				return nil, "", logins.needed(ctx, host, place, name)
+				return nil, "", logins.needed(ctx)
 			}
 			return nil, "", fmt.Errorf("cannot read %s: the address for tokens of the registry answered with the status %s", place, status(refused.StatusCode))
 		}
@@ -155,7 +159,7 @@ func readManifest(ctx context.Context, place, ref string) ([]byte, string, error
 	case http.StatusNotFound:
 		return nil, "", errNoManifest
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return nil, "", logins.needed(ctx, host, place, name)
+		return nil, "", logins.needed(ctx)
 	default:
 		return nil, "", fmt.Errorf("cannot read %s: the registry answered with the status %s", place, status(resp.StatusCode))
 	}
@@ -236,8 +240,12 @@ func (t guardedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return nil, errPlainCall
 }
 
-// ociLogins finds the login of a registry for one read.
+// ociLogins finds the login for one read of a repository.
 type ociLogins struct {
+	// host is the name at which the registry is called.
+	host string
+	// place is the registry and the repository of the source.
+	place string
 	// asked says that the files were read for the registry.
 	asked bool
 	// sent says that the library got a login from a file, to send it.
@@ -246,50 +254,134 @@ type ociLogins struct {
 	unread []string
 }
 
-// credential gives the library the login to send to this host.
-func (l *ociLogins) credential(ctx context.Context, host string) (auth.Credential, error) {
-	login := l.find(ctx, host)
+// credential gives the library the login to send to the registry.
+func (l *ociLogins) credential(ctx context.Context, _ string) (auth.Credential, error) {
+	login := l.find(ctx)
 	l.sent = l.sent || login != auth.EmptyCredential
 	return login, nil
 }
 
-// find returns the login that the first file holds for this host. A file that
-// cannot be read is noted and passed over. The errors of the library are not
-// passed on, because they can hold a part of a login.
-func (l *ociLogins) find(ctx context.Context, host string) auth.Credential {
+// find returns the login of the first file that holds one that fits the
+// source. A file that cannot be read is noted and passed over. The errors of
+// the library are not passed on, because they can hold a part of a login.
+func (l *ociLogins) find(ctx context.Context) auth.Credential {
 	l.asked = true
-	keys := []string{host}
-	switch host {
-	case "docker.io", "index.docker.io", "registry-1.docker.io":
-		// The names of Docker Hub in the files of docker and of podman.
-		keys = []string{"https://index.docker.io/v1/", "docker.io"}
-	}
-	for _, path := range loginFiles() {
-		store, err := credentials.NewStore(path, credentials.StoreOptions{})
+	for _, file := range loginFiles() {
+		login, err := l.fromFile(ctx, file)
 		if err != nil {
-			l.unread = append(l.unread, path)
+			l.unread = append(l.unread, file)
 			continue
 		}
-		for _, key := range keys {
-			login, err := store.Get(ctx, key)
-			if err != nil {
-				l.unread = append(l.unread, path)
-				break
-			}
-			if login != auth.EmptyCredential {
-				return login
-			}
+		if login != auth.EmptyCredential {
+			return login
 		}
 	}
 	return auth.EmptyCredential
 }
 
+// loginFile is the part of a login file that says what the library can be
+// asked for.
+type loginFile struct {
+	Auths       map[string]json.RawMessage `json:"auths"`
+	CredsStore  string                     `json:"credsStore"`
+	CredHelpers map[string]string          `json:"credHelpers"`
+}
+
+// fromFile returns the login of one file for the source, as podman chooses it
+// (man containers-auth.json): the login of the repository, then that of each
+// path above it, and that of the whole registry last. A credential helper that
+// the file names for the registry stands in place of the logins for a path.
+// For a key that the file does not hold, the library takes any login of the
+// same host, such as one for another path, so it is asked only for a key that
+// the file holds, or that a helper answers for. A helper is never asked for a
+// path.
+func (l *ociLogins) fromFile(ctx context.Context, path string) (auth.Credential, error) {
+	// The store reads the helpers too, and entries reads the file only.
+	store, err := credentials.NewStore(path, credentials.StoreOptions{})
+	if err != nil {
+		return auth.EmptyCredential, err
+	}
+	entries, err := credentials.NewFileStore(path)
+	if err != nil {
+		return auth.EmptyCredential, err
+	}
+	var file loginFile
+	text, err := os.ReadFile(path)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return auth.EmptyCredential, err
+	default:
+		// As the library does, only the first value of the file is read, and
+		// an empty file holds nothing.
+		if err := json.NewDecoder(bytes.NewReader(text)).Decode(&file); err != nil && err != io.EOF {
+			return auth.EmptyCredential, err
+		}
+	}
+	name, repository, _ := strings.Cut(l.place, "/")
+	// whole are the keys for the whole registry.
+	whole, hub := []string{l.host}, false
+	switch l.host {
+	case "docker.io", "index.docker.io", "registry-1.docker.io":
+		// The names of Docker Hub in the files of docker and of podman.
+		name, whole, hub = "docker.io", []string{"https://index.docker.io/v1/", "docker.io"}, true
+	}
+	helper := slices.ContainsFunc(whole, func(key string) bool { return file.CredHelpers[key] != "" })
+	type question struct {
+		store credentials.Store
+		key   string
+	}
+	var questions []question
+	if !helper {
+		for key := name + "/" + repository; key != name; key = key[:strings.LastIndex(key, "/")] {
+			if _, held := file.Auths[key]; held {
+				questions = append(questions, question{entries, key})
+			}
+		}
+	}
+	for _, key := range whole {
+		if _, held := file.Auths[key]; held || file.CredsStore != "" || file.CredHelpers[key] != "" {
+			questions = append(questions, question{store, key})
+		}
+	}
+	// Old files of docker name a whole registry with a scheme.
+	if !helper && file.CredsStore == "" && !hub {
+		for _, key := range slices.Sorted(maps.Keys(file.Auths)) {
+			if oldKey(key, l.host) {
+				questions = append(questions, question{entries, key})
+			}
+		}
+	}
+	for _, q := range questions {
+		login, err := q.store.Get(ctx, q.key)
+		if err != nil || login != auth.EmptyCredential {
+			return login, err
+		}
+	}
+	return auth.EmptyCredential, nil
+}
+
+// oldKey says whether a key of a login file is an address of the whole
+// registry at this host: with a scheme, and with no path but that of the
+// registry service.
+func oldKey(key, host string) bool {
+	address, err := url.Parse(key)
+	if err != nil || (address.Scheme != "https" && address.Scheme != "http") || address.Host != host {
+		return false
+	}
+	switch strings.Trim(address.Path, "/") {
+	case "", "v1", "v2":
+		return true
+	}
+	return false
+}
+
 // needed says that the registry refused the read. The library reads no file
 // for a registry that asks for no login in a way that it knows, so the files
 // are read here then, to say what they hold. No login of them is sent.
-func (l *ociLogins) needed(ctx context.Context, host, place, name string) error {
-	held := !l.asked && l.find(ctx, host) != auth.EmptyCredential
-	said := "needs a login, and the files of docker and podman hold none for it"
+func (l *ociLogins) needed(ctx context.Context) error {
+	held := !l.asked && l.find(ctx) != auth.EmptyCredential
+	said := "needs a login, and the files of docker and podman hold none for this repository"
 	switch {
 	case l.sent:
 		said = "refuses the login that docker or podman keeps for it"
@@ -299,7 +391,8 @@ func (l *ociLogins) needed(ctx context.Context, host, place, name string) error 
 	if len(l.unread) > 0 {
 		said += "; Loom could not read a login from " + strings.Join(slices.Compact(slices.Sorted(slices.Values(l.unread))), " and ")
 	}
-	return fmt.Errorf("cannot read %s: the registry %s %s", place, name, said)
+	name, _, _ := strings.Cut(l.place, "/")
+	return fmt.Errorf("cannot read %s: the registry %s %s", l.place, name, said)
 }
 
 // loginFiles are the login files of docker and podman, in the order in which
