@@ -2,10 +2,27 @@
   "plan": {
     "outcome": "reviewed",
     "source": "criteria",
-    "criteria": ["assumption", "contract"],
+    "criteria": [
+      "assumption",
+      "contract"
+    ],
     "reason": "The program design and the slice cut are choices of the agent that no answer settles. The change adds the command loom abandon, the run status stopping and the journal event loom.stop_request.start.",
     "result": "approve",
     "comments": [],
     "datetime": "2026-12-22T12:31:01Z"
+  },
+  "result": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "fix-round",
+      "report",
+      "open-finding"
+    ],
+    "reason": "Verify needed four fix rounds; the build report names a bug left in fix round 2 (the start route takes a null body), which the owner left for later; leads remain in the debt log. One choice of the agent was made in verify (the watch's failed read), replacing no earlier decision.",
+    "result": "approve",
+    "comments": [],
+    "commit": "ea10f273658c2a910ad7383ae885b290d1f67b85",
+    "datetime": "2026-12-22T15:28:37Z"
   }
 }
