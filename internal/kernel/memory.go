@@ -32,8 +32,9 @@ func (m BoundMemory) Empty() bool { return m.Digest == "" }
 // name with no revision that counts to no revision, so that a step can
 // write its first revision through the memory. It refuses a memory that the
 // topology does not declare, a name that is no project artifact, a name
-// with no revision that counts for a memory without write, and a revision
-// that does not exist. Each error names what it refuses.
+// with no revision that counts for a memory without write, a revision that
+// does not exist, and a revision that is a pointer, which a step cannot read
+// for now. Each error names what it refuses.
 func (s *SQLite) BindMemory(t Topology, memory, artifact string, revision int) (BoundMemory, error) {
 	decl, ok := t.Memory[memory]
 	if !ok {
@@ -60,8 +61,7 @@ func (s *SQLite) BindMemory(t Topology, memory, artifact string, revision int) (
 		if revision < 1 || revision > len(revs) {
 			return BoundMemory{}, fmt.Errorf("memory %s: the project artifact %s has no revision %d (the newest is %d)", memory, artifact, revision, len(revs))
 		}
-		rev := revs[revision-1]
-		return BoundMemory{Artifact: artifact, Revision: rev.Number, Digest: rev.Digest}, nil
+		return bindRevision(memory, revs[revision-1])
 	}
 	rev, found, err := s.NewestThatCounts(artifact)
 	if err != nil {
@@ -69,7 +69,7 @@ func (s *SQLite) BindMemory(t Topology, memory, artifact string, revision int) (
 	}
 	switch {
 	case found:
-		return BoundMemory{Artifact: artifact, Revision: rev.Number, Digest: rev.Digest}, nil
+		return bindRevision(memory, rev)
 	case decl.Write:
 		return BoundMemory{Artifact: artifact}, nil
 	}
@@ -81,6 +81,16 @@ func (s *SQLite) BindMemory(t Topology, memory, artifact string, revision int) (
 		return BoundMemory{}, fmt.Errorf("memory %s: the project artifact %s has no revision, and only a memory with write takes a new name", memory, artifact)
 	}
 	return BoundMemory{}, fmt.Errorf("memory %s: the project artifact %s has no revision that counts: a revision counts when a person made it or its run is delivered; name one with %s@<revision>", memory, artifact, artifact)
+}
+
+// bindRevision binds a memory to one revision. It refuses a pointer: Loom
+// keeps no content of it, so a step has nothing to read.
+func bindRevision(memory string, rev Revision) (BoundMemory, error) {
+	if rev.IsPointer() {
+		return BoundMemory{}, fmt.Errorf("memory %s: revision %d of the project artifact %s is a pointer (storage kind %s), which a step cannot read for now; name a revision that is a file with %s@<revision>",
+			memory, rev.Number, rev.Artifact, rev.StorageKind, rev.Artifact)
+	}
+	return BoundMemory{Artifact: rev.Artifact, Revision: rev.Number, Digest: rev.Digest}, nil
 }
 
 // NewestThatCounts returns the newest revision of an artifact that counts:
@@ -97,6 +107,9 @@ func (s *SQLite) NewestThatCounts(artifact string) (Revision, bool, error) {
 		return Revision{}, false, nil
 	}
 	if err != nil {
+		return Revision{}, false, err
+	}
+	if err := readRevisionFacts(s.db, &v); err != nil {
 		return Revision{}, false, err
 	}
 	return v, true, nil

@@ -324,7 +324,8 @@ func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 // that counts. A memory with write takes a name with no revision that
 // counts, and then holds no revision. A memory named twice is refused.
 // An @ that is not followed by digits only is part of the name, which the
-// name rule then refuses. A bound revision must be text in UTF-8, whatever
+// name rule then refuses. A pointer is refused, as BindMemory does, before
+// any run is created. A bound revision must be text in UTF-8, whatever
 // its media type or file name says, because a step can read only text for
 // now: a revision that is not text is refused, and no run is created.
 func bindMemory(store *kernel.SQLite, artifacts kernel.Artifacts, t kernel.Topology, values []string) (map[string]kernel.BoundMemory, error) {
