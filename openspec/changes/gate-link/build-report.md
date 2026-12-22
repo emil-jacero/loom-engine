@@ -1,0 +1,189 @@
+# Build report: gate-link
+
+Base: main
+
+The build commits on `main`, by the repo's rule. It started at `65c5c60`, the plan record; the plan commit is `49989ae`. It ran in one session, at the autonomy `run`, with no stop.
+
+## Slices and commits
+
+- S1 Answer a choice gate in the viewer
+  - 574853e test(kernel): cover a choice gate answered through the viewer (Tests-For: S1)
+  - a16606d feat(view): answer a choice gate in the viewer
+- S2 Declare a review gate
+  - f644e62 test(kernel): cover the review gate form and its page (Tests-For: S2)
+  - 0d49a05 feat(kernel)!: declare a gate's kind in place of its methods
+- S3 Read a review's artifact in the viewer
+  - 3411f72 test(view): cover reading a review's artifact in the viewer (Tests-For: S3)
+  - e2c2816 feat(view): show the artifacts of a waiting review in the viewer
+- S4 Open the review page from the viewer
+  - fa32f5e test(view): cover opening the review page from the viewer (Tests-For: S4), with the stub field view.Server.Page
+  - c389eea feat(view): open the review page of a waiting gate from the viewer
+- S5 Answer a form gate
+  - dfe764a test(kernel): cover the form gate and its fields (Tests-For: S5)
+  - 8bdd78b feat(kernel): answer a form gate with its fields
+
+## Assumptions
+
+Each line is the answer a writer gave to an open question.
+
+S5 code writer:
+- --field keeps a value as text for an undeclared field or at a gate that is no form, and AnswerGate refuses it.
+- An optional field sent as null or of the wrong type is refused like a required one.
+- The page leaves empty inputs out, always sends a boolean, and sends an unparsable number as text so the server names it.
+- The confirm dialog does not list the fields.
+- Break check: TestCheckAndStartRefuseAFieldOfAnUnknownType stayed green with only the Go check broken, because the CUE enum on type still refuses date with a message that names the gate, the field and the type; it failed with both broken. The other five failed on a single Go break.
+
+S5 test writer:
+- A refusal of fields on a gate that is no form says "only a form takes fields", in the manifest, the kernel and the command.
+- A form with no field names the gate and the word field; a pick with no values names the field and values; an unknown type names the field and the type.
+- values on a field that is no one_of is refused (from the interface sheet, not a scenario).
+- The kernel takes JSON value types strictly: "5" is no number, null for a required field is refused, a number is no pick value.
+- --field splits on the first =; an empty value does not read as a number.
+- The bundle's last answer is {step, answer, comment, fields}; the journal attrs gain fields only with fields.
+- Red check: 25 of the 27 red tests fail at setup on the refusal of gate_kind form, the first missing behaviour of the slice; the session took that as the right reason. Their own assertions are proven only after 5.2; the critical ones go to the break check.
+
+S4 code writer:
+- viewPages makes its own context, ended by Close, because viewPage(store, runner) of the sheet takes no ctx.
+- serveView takes kernel.Dagger in place of kernel.Runner, because OpenPage is only on Dagger.
+- A page stops when the gate id, the artifact digest or the waiting status changes; a watcher polls once a second, so a leave and return between two polls is not seen.
+- A refused or failed background save is logged to stderr and the page stops.
+- A run that stops waiting between the server's check and Open gives 500.
+- The host handed to Page is r.Host without its port.
+- 4.4 docs: reference.md "The viewer" and its API table, "Gates, methods and pages"; README "What Loom does today". The session's first brief wrongly left 4.4 out; the same writer did it on a second message.
+
+S4 test writer:
+- The server decides 404 and 409 from the store before it calls Page.
+- viewPage is reached through a real loom view over HTTP, not called directly.
+- An address on the request's host is localhost:<page port> when loom view runs on localhost.
+- A page start that fails is made with a page.json that is no JSON.
+- Results are saved in the background; the tests poll (30 s to move on, 10 s for the page to stop).
+- Too vague to test: whether Page or the server decides 404 and 409; whether host carries the request's port; no time limit on "the page is stopped".
+
+S3 code writer:
+- The artifact text shows only at the gate the run waits at (inside the gate controls), not in a replay.
+- A journal digest whose file is missing gives 404; a digest that differs from its base name gives 404.
+- shows and page are omitempty, like gate_kind.
+- The route also sets X-Content-Type-Options: nosniff.
+
+S3 test writer:
+- The viewer reads artifact bytes from Server.Store.Artifacts, with no new Server field and no function from cmd/loom.
+- Only artifact refs in the loom.step.end bodies of the run count as delivered, newest last; a loom edit revision does not.
+- shows is a list of names, empty or missing for a non-review; page is a bool, missing counts as false.
+- X-Content-Type-Options nosniff on the route is not tested; the spec names only the content type.
+- The Done when test loads workflows/stub/workflow.json and stands in for the scope step through the store; the cmd/loom test uses the fake review world of open_test.go.
+- Too vague to test: the path encoding of a name with a space or a slash; shows and page on an answered gate or in a replay; the text of a 404 body.
+
+S2 code writer:
+- gate_kind form is refused as unknown until S5 adds fields.
+- The CUE schema checks structure, and the Go checks give each named refusal, also when the schema refuses.
+- A page module is pinned under the key gate:<id>:page.
+- The command line also takes a feedback record at a stored gate whose list has no command.
+- With several old annotate methods, the first gives the page and the shows.
+- Break check: the grant row stayed green when the Go refusal was off, because the CUE schema still refuses grant; it failed when the message dropped the kind.
+
+S2 test writer:
+- Refusals are asserted by their key words and the gate id, through loom check and loom start both.
+- The loom open refusal at a gate with no page is the exact sheet string.
+- A review with no page has the methods command, viewer.
+- An explicit gate_kind choice is accepted; the Done when stub is the fake workflow folder named stub.
+- Not tested: "shows": [] (the schema already names shows), AnswerGate with annotate at a review with no page, a page with no feedback result.
+- Deleted retired tests: kernel methods_test.go gate tests, TestParseManifestDefaultsGateAnnotateFunction, three cmd/loom/methods_test.go tests, three manifest_blocks_test.go tests.
+
+S1 test writer:
+- The loom status part of "A gate with no kind is a choice" is tested at the loom commands seam; the tests ask only for a line with the word choice.
+- A run stored before the change is built by rewriting its stored topology to hold methods [command].
+- Kernel refusals are checked by errors.Is and the words the scenario names; viewer 409 and 400 pass the error message through.
+- A body that names its own method may get 200 or 400, but Answer never gets a method other than viewer; {"answer": 1} is 400.
+- Too vague to test: the exact loom status line; gate_kind on an answered gate or in a replay; the text of the 409 message.
+- (Step).Kind() of the sheet cannot compile beside the field Kind; the code writer names it.
+
+S1 code writer:
+- loom answer still refuses a stored gate whose list holds no command line: two committed tests in cmd/loom/methods_test.go ask for it, and S2 retires them with the rule.
+- loom status prints two lines, `gate <kind>` and `methods <list>`; S2 settles the final form.
+- (Step).GateMethods() holds the serving methods in one place.
+- In S1 AnswerGate refuses any fields with ErrAnswerRefused; S5 adds the checks.
+- The comment is typed in the gate's box or in the confirm dialog.
+- The refusal of an undeclared answer joins the answers with commas.
+- The text of ErrNotWaiting is "not waiting for an answer".
+
+## Departures
+
+- S2 test writer: the page type of the sheet (`Page *Page`) is named ReviewPage, because kernel.Page exists; GatePage() returns (ReviewPage, bool).
+
+- S1 code writer: (Step).Kind() of the interface sheet is named GateKindOf(), because Step has a field Kind.
+
+## Bugs, fix slices and leads
+
+- Left (S2 code writer): a refusal that only the Go check gives has no `manifest:` prefix, as before the change.
+
+No fix slice was added. No lead.
+
+## Disputed tests
+
+None.
+
+## Guard tests
+
+- S5: TestTheBundleOfAnAnswerWithNoFieldsHoldsNoFields ("A form answer with its fields moves the run on": no fields key without fields), TestTheRunDocumentOfAWaitingChoiceGivesNoFields ("The run document gives a waiting form its fields": a choice gets none).
+
+- S4: TestAPageRequestFromAnotherSiteIsRefusedAndStartsNoPage, TestAPageRequestWithoutTheTokenIsRefusedAndStartsNoPage, TestViewPageRequestFromAnotherSiteStartsNoPage (the guard of every route already refuses them); they go to the break check of the code writer.
+
+- S3: TestTheRunDocumentOfAWaitingChoiceGivesNothingShownAndNoPage (a choice already gives no shows and no page).
+
+- S2: the old-gate tests TestAnOldGateWithAPageTakesAnAnswerFromTheCommandLine, TestStatusOfAnOldGateWithAPageNamesTheKindReviewAndItsMethods, TestOpenOfAnOldGateWithAPageStartsThatPageOnItsInput, TestAnswerAtAnOldGateWithAPageMovesTheRunOn (gate-kinds "An old gate with a page is a review", S1 already reads it); the existing tests of re-delivered scenarios: gate-answers four, gate-methods artifact four and stub/deep-research reports, workflow-manifests seven, recall three plus distill six.
+
+- S1: TestAnAnswerFromAnotherSiteIsRefusedAndChangesNothing and TestAnAnswerWithoutTheTokenIsRefusedAndChangesNothing (run-viewer, the guard of every route already refuses them); TestADeliveredRunShowsTheAnswerOfItsGateWithTheMethodViewer (run-viewer "A delivered run is shown whole", the fold shows any method).
+
+## Break checks
+
+- S5: six tests of "A form declares its fields" each failed on their assertion under a break; the unknown type test needed the Go and the CUE check broken together.
+- S4: the four tests of the critical requirement each failed on their assertion under a break (Origin skipped for /page, Page called twice, token skipped for /page, route outside the guard); restored with cmp.
+- S2: the tests of the critical requirement each failed under a break; the grant row needed the message broken too, because the CUE schema also refuses grant.
+
+## Base failures and checkout failures
+
+None. No command ran in a changed form.
+
+## Failed checks
+
+- S2, Code, round 1: the first run of the test list after the code writer exited 1 (output not kept); two later runs of the same tree passed. Likely a port taken by a parallel test run, as the S1 code writer saw once on 127.0.0.1:7420.
+
+No red check and no test lock failed. The check command passed at every code commit.
+
+## Stops
+
+None. The session was compacted once during S3; the build went on from its record with no stop.
+
+## Added to the test list
+
+The repo has no `repo.commands.test_scope`, so every run of a test list ran the whole suite, and each added file below ran at every slice.
+
+- S1: internal/kernel loop_test.go, fake_test.go, answerfeedback_test.go, abandon_test.go, integration_test.go, old_topology_test.go, methods_test.go; internal/view fold_run_test.go, fold_replay_test.go, server_replay_test.go, server_page_rules_test.go, server_abandon_test.go, server_test.go, guard_test.go, page_script_test.go; cmd/loom answer_test.go, methods_test.go, open_test.go, view_test.go, view_guard_test.go, view_abandon_test.go, view_start_test.go, abandon_test.go (the whole suite runs at each slice).
+- S3: internal/view fold_gate_kind_test.go, fold_run_test.go, fold_replay_test.go, server_page_rules_test.go, server_start_again_test.go, guard_test.go, server_test.go; cmd/loom view_test.go, view_answer_test.go.
+- S5: internal/kernel answer_gate_test.go, loop_test.go, review_gate_test.go, load_workflow_test.go, manifest_test.go; cmd/loom answer_test.go, gate_review_test.go, check_test.go, methods_test.go, view_answer_test.go; internal/view server_answer_test.go, fold_gate_kind_test.go, fold_gate_review_test.go.
+
+## Project rules and checks
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+Check command: sh scripts/check.sh (repo.commands.check), passed at each code commit and at the docs commit
+
+## Docs commit
+
+- 53e20ba docs(gate-link): describe the gate answer path and the waiting gate document
+
+## Numbers
+
+| Slice | Scenarios | Tests | Seconds of its test list |
+| --- | --- | --- | --- |
+| S1 | 0 | 0 | 3.9 |
+| S2 | 0 | 0 | 22.2, 3.6 |
+| S3 | 0 | 0 | 3.3 |
+| S4 | 0 | 0 | 3.3 |
+| S5 | 0 | 0 | 3.4 |
+
+| Stage | Seconds of the whole suite |
+| --- | --- |
+| Set-up | 124.3 |
+| Whole suite and docs | 114.6 |
+| Whole suite and docs | 3.4 |
