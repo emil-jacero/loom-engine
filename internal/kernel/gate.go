@@ -169,3 +169,32 @@ func (s Step) takes(a GateAnswer) error {
 	}
 	return nil
 }
+
+// ReviewPage is the page of a review gate: the module that serves it, its
+// function, and the map of the page results approve and feedback to answers
+// of the gate.
+//
+// Compile-only stub of gate-link slice S2: the code writer fills it in.
+type ReviewPage struct {
+	Module   string            `json:"module"`
+	Function string            `json:"function,omitempty"`
+	Results  map[string]string `json:"results,omitempty"`
+}
+
+// GatePage returns the page of a review gate, from its page or, for a gate
+// stored with a list of methods, from its method annotate, and whether it
+// has one.
+//
+// Compile-only stub of gate-link slice S2.
+func (s Step) GatePage() (ReviewPage, bool) {
+	panic("not implemented")
+}
+
+// GateShows returns the artifacts that a review gate shows, from its shows
+// or, for a gate stored with a list of methods, from the input of its method
+// annotate.
+//
+// Compile-only stub of gate-link slice S2.
+func (s Step) GateShows() []string {
+	panic("not implemented")
+}

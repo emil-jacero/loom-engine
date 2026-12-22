@@ -10,7 +10,8 @@ import (
 
 // The scenarios of the blocks of a topology that start from a workflow
 // manifest (change migrate-workflows-to-manifests, slice S5): feedback
-// fields, memory, gate methods and the snapshot. loom start reads a workflow
+// fields, memory and the snapshot. The gate kinds have their own tests
+// (gate_review_test.go). loom start reads a workflow
 // folder with no Dagger call, so these tests start real workflow folders of
 // the repo with a LOOM_DAGGER that does not exist. Each is a guard: the
 // kernel reads these blocks from a manifest already, and the tests keep it
@@ -31,7 +32,7 @@ func repoWorkflowsEnv(t *testing.T) {
 }
 
 // plainManifest declares no feedback block, no memory block, no snapshot
-// block, and a gate with no list of methods.
+// block, and a gate with no gate_kind.
 const plainManifest = `{
   "schema": "loom.workflow/v1",
   "name": "plain",
@@ -112,47 +113,6 @@ func TestStartOfAManifestWithNoMemoryBlockCreatesTheRun(t *testing.T) {
 	if n := runCount(t); n != 1 {
 		t.Errorf("loom status lists %d runs, want the first run only", n)
 	}
-}
-
-// Scenario (gate-methods): A gate with a well-formed list starts a run. The
-// gate plan of workflows/stub lists the method command, and a method
-// annotate with a module, the input plan.md, and a result for approve and
-// for feedback that the gate declares as answers. Its function is the
-// default, annotate.
-// Guard.
-func TestStartOfAManifestWithAGateThatListsMethodsCreatesTheRun(t *testing.T) {
-	repoWorkflowsEnv(t)
-	startsARun(t, "stub", "why is the sky blue?")
-}
-
-// Scenario (gate-methods): A gate with no list still starts.
-// Guard.
-func TestStartOfAManifestWithAGateWithNoMethodsCreatesTheRun(t *testing.T) {
-	plainEnv(t)
-	startsARun(t, "plain", "why is the sky blue?")
-}
-
-// Scenario (gate-methods): An unknown kind is refused. loom start fails,
-// names the kind, and creates no run.
-// Guard of the sentence of the requirement "A workflow declares the methods
-// of a gate": "The kernel MUST refuse a topology whose list is not well
-// formed, when the run starts."
-func TestStartOfAManifestWithAGateThatListsAnUnknownKindCreatesNoRun(t *testing.T) {
-	const manifest = `{
-  "schema": "loom.workflow/v1",
-  "name": "plain",
-  "entry": "write",
-  "steps": {
-    "write": {"kind": "agent", "module": "./modules/write", "on": {"done": "check"}},
-    "check": {"kind": "gate", "answers": ["approve", "revise"], "methods": [{"kind": "form"}], "on": {"approve": "deliver"}}
-  }
-}`
-	root := fakeWorkflowsEnv(t)
-	t.Setenv("LOOM_DAGGER", filepath.Join(t.TempDir(), "dagger-must-not-run"))
-	writeFakeWorkflow(t, filepath.Join(root, "plain"), manifest, fakeModules{"write": {}})
-	got := loomFails(t, "start", "plain", "why is the sky blue?")
-	mustContain(t, "the error", got, `"form"`)
-	mustCreateNoRun(t)
 }
 
 // Scenario (snapshots): A workflow with a snapshot block starts. A workflow

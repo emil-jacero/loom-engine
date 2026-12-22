@@ -20,28 +20,32 @@ import (
 // notesText is a second artifact of the run, which no page shows.
 const notesText = "# Notes\n\ndelta five.\n"
 
-// pageMethodFor is a page of a module at the gate review, in the form of
-// assumption A13. module is the module reference as the manifest names it.
-func pageMethodFor(module, input string) string {
-	return `{"kind": "annotate", "module": "` + module + `", "function": "page",
-		"inputs": ["` + input + `"], "results": {"approve": "approve", "feedback": "revise"}}`
+// reviewGateFor is the fields of the gate review as a review that shows the
+// artifact given, with the page of a module (gate-link, design.md, Interface
+// sheet, Manifest validation). module is the module reference as the
+// manifest names it.
+func reviewGateFor(module, shows string) string {
+	return `"gate_kind": "review", "shows": ["` + shows + `"],
+		"page": {"module": "` + module + `", "function": "page", "results": {"approve": "approve", "feedback": "revise"}}`
 }
 
-// The gate lists the command line, the page of the fake page module, and a
-// second page on the module nopage. loom open uses the first page.
-var pageMethods = commandMethod + ", " + pageMethodFor("./modules/fakepage", "report.md") + ", " + pageMethodFor("./modules/nopage", "report.md")
+// pageGate is the review that shows report.md with the page of the fake
+// page module.
+var pageGate = reviewGateFor("./modules/fakepage", "report.md")
 
 // pageTopology writes report.md and notes.md, then waits at the gate review
-// with the methods given.
-func pageTopology(methods string) string {
+// with the fields given. An empty text gives a choice.
+func pageTopology(gateFields string) string {
+	if gateFields != "" {
+		gateFields = ",\n     " + gateFields
+	}
 	return `{
   "schema": "loom.workflow/v1",
   "name": "review-flow",
   "entry": "write",
   "steps": {
     "write": {"kind": "agent", "module": "./modules/write", "max_visits": 3, "on": {"done": "review"}},
-    "review": {"kind": "gate", "answers": ["approve", "revise"], "on": {"approve": "publish", "revise": "write"},
-     "methods": [` + methods + `]},
+    "review": {"kind": "gate", "answers": ["approve", "revise"], "on": {"approve": "publish", "revise": "write"}` + gateFields + `},
     "publish": {"kind": "agent", "module": "./modules/publish", "on": {"done": "deliver"}}
   },
   "feedback": {
@@ -58,12 +62,12 @@ type pageWorld struct {
 	page string
 }
 
-// newPageWorld starts a run of pageTopology(methods) and serves it to the
+// newPageWorld starts a run of pageTopology(gateFields) and serves it to the
 // gate. The fake page module sends the posts given, a JSON list of
 // pagePost, when loom open starts it.
-func newPageWorld(t *testing.T, methods, posts string) pageWorld {
+func newPageWorld(t *testing.T, gateFields, posts string) pageWorld {
 	t.Helper()
-	w := servedPageWorld(t, pageTopology(methods), posts)
+	w := servedPageWorld(t, pageTopology(gateFields), posts)
 	w.stillWaits(t)
 	return w
 }
@@ -206,7 +210,9 @@ func commentLines(list string) []string {
 // Scenario: An approve on the page moves the run on. The page also stops
 // when its result is saved ("A page ends with its command").
 func TestOpenApproveOnThePageMovesTheRunOn(t *testing.T) {
-	w := newPageWorld(t, pageMethods, posts(result("approve", "")))
+	// Scenario: An approve on the page moves the run on
+	// Fails when: loom open on a run that waits at a review gate with a page does not print the page's address and the run's new status and state, the run still waits, or the page still answers after its result is saved
+	w := newPageWorld(t, pageGate, posts(result("approve", "")))
 	got := openSucceeds(t, w.run)
 	call := w.onlyCall(t)
 
@@ -224,7 +230,9 @@ func TestOpenApproveOnThePageMovesTheRunOn(t *testing.T) {
 // Done when: loom open on a run that waits at a toy gate saves the answer
 // and the records of a canned result.
 func TestOpenFeedbackOnThePageGivesTheMappedAnswerAndStoresTheComments(t *testing.T) {
-	w := newPageWorld(t, pageMethods, posts(result("feedback", "two remarks",
+	// Scenario: Feedback on the page gives the mapped answer and stores the comments
+	// Fails when: the result feedback of the page of a review does not store one record of kind answer with the mapped answer revise and the two comments on report.md, or the run still waits
+	w := newPageWorld(t, pageGate, posts(result("feedback", "two remarks",
 		pageComment("report.md", "gamma three", "too thin"),
 		pageComment("report.md", "alpha one", "needs a source"))))
 	openSucceeds(t, w.run)
@@ -246,7 +254,9 @@ func TestOpenFeedbackOnThePageGivesTheMappedAnswerAndStoresTheComments(t *testin
 
 // Scenario: The text of the page is the answer's comment.
 func TestOpenTextOfThePageIsTheAnswersComment(t *testing.T) {
-	w := newPageWorld(t, pageMethods, posts(result("approve", "the plan misses pricing")))
+	// Scenario: The text of the page is the answer's comment
+	// Fails when: the record of kind answer of a page's result does not hold the text of the result
+	w := newPageWorld(t, pageGate, posts(result("approve", "the plan misses pricing")))
 	openSucceeds(t, w.run)
 	answer := answerLines(loom(t, "feedback", "list", w.run))
 	if len(answer) != 1 {
@@ -259,7 +269,9 @@ func TestOpenTextOfThePageIsTheAnswersComment(t *testing.T) {
 // read through the store's public read of the journal, because no command
 // prints the attributes of a journal record.
 func TestOpenAnswerFromAPageRecordsItsMethod(t *testing.T) {
-	w := newPageWorld(t, pageMethods, posts(result("approve", "")))
+	// Scenario: An answer from a page records its method
+	// Fails when: the journal record of an answer through loom open at a review does not name the method annotate
+	w := newPageWorld(t, pageGate, posts(result("approve", "")))
 	openSucceeds(t, w.run)
 
 	store, err := kernel.OpenSQLite(filepath.Join(os.Getenv("LOOM_HOME"), "loom.db"))
@@ -293,7 +305,9 @@ func TestOpenAnswerFromAPageRecordsItsMethod(t *testing.T) {
 // does not say whether the command then succeeds, so the test reads its
 // output and its error together.
 func TestOpenPageClosedWithNoDecisionStoresNothing(t *testing.T) {
-	w := newPageWorld(t, pageMethods, posts(result("none", "")))
+	// Scenario: A page that is closed with no decision stores nothing
+	// Fails when: a result none of the page of a review does not say that no answer was given, moves the run on, or changes the feedback list
+	w := newPageWorld(t, pageGate, posts(result("none", "")))
 	before := loom(t, "feedback", "list", w.run)
 	out, err := loomOpen(t, w.run)
 	said := out
@@ -310,7 +324,9 @@ func TestOpenPageClosedWithNoDecisionStoresNothing(t *testing.T) {
 
 // Scenario: A run that is not waiting is refused.
 func TestOpenRunThatIsNotWaitingIsRefused(t *testing.T) {
-	w := newPageWorld(t, pageMethods, posts(result("approve", "")))
+	// Scenario: A run that is not waiting is refused
+	// Fails when: loom open on a delivered run of a workflow with a review gate starts a page or does not say that the run is not waiting for an answer
+	w := newPageWorld(t, pageGate, posts(result("approve", "")))
 	loom(t, "answer", w.run, "approve")
 	loom(t, "serve", "--drain")
 	if got := loom(t, "status", w.run); !strings.Contains(got, "delivered") {
@@ -321,28 +337,42 @@ func TestOpenRunThatIsNotWaitingIsRefused(t *testing.T) {
 	w.noPageStarted(t)
 }
 
-// Scenario: A gate with no page is refused.
 func TestOpenGateWithNoPageIsRefused(t *testing.T) {
-	w := newPageWorld(t, commandMethod, posts(result("approve", "")))
-	got := openFails(t, w.run)
-	mustContain(t, "the error", got, "command")
-	w.noPageStarted(t)
-	w.stillWaits(t)
+	// Scenario: A gate with no page is refused
+	// Fails when: loom open on a run that waits at a choice gate, or at a review gate that names no page, starts a page, does not fail with exactly "run <run>: gate review has no page" (design.md, Interface sheet, loom commands), or changes the run
+	rows := []struct{ name, gate string }{
+		{"a choice", ""},
+		{"a review with no page", `"gate_kind": "review", "shows": ["report.md"]`},
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			w := newPageWorld(t, row.gate, posts(result("approve", "")))
+			got := openFails(t, w.run)
+			if want := "run " + w.run + ": gate review has no page"; got != want {
+				t.Errorf("loom open failed with %q, want %q", got, want)
+			}
+			w.noPageStarted(t)
+			w.stillWaits(t)
+		})
+	}
 }
 
-// Scenario: An input that no step delivered is refused.
 func TestOpenInputThatNoStepDeliveredIsRefused(t *testing.T) {
-	w := newPageWorld(t, pageMethodFor("./modules/fakepage", "plan.md"), posts(result("approve", "")))
+	// Scenario: An input that no step delivered is refused
+	// Fails when: loom open on a review that shows plan.md, which no step of the run delivered, starts a page, gives an error that does not name plan.md, or changes the run
+	w := newPageWorld(t, reviewGateFor("./modules/fakepage", "plan.md"), posts(result("approve", "")))
 	got := openFails(t, w.run)
 	mustContain(t, "the error", got, "plan.md")
 	w.noPageStarted(t)
 	w.stillWaits(t)
 }
 
-// Scenario: A module that is not there is refused. loom start pins the
-// modules of a workflow folder, so the module nopage goes after the start.
+// loom start pins the modules of a workflow folder, so the module nopage
+// goes after the start.
 func TestOpenModuleThatIsNotThereIsRefused(t *testing.T) {
-	w := newPageWorld(t, pageMethodFor("./modules/nopage", "report.md"), posts(result("approve", "")))
+	// Scenario: A module that is not there is refused
+	// Fails when: loom open on a review whose page module is gone from its pinned path starts a page, gives an error that does not name the module nopage, or changes the run
+	w := newPageWorld(t, reviewGateFor("./modules/nopage", "report.md"), posts(result("approve", "")))
 	if err := os.RemoveAll(filepath.Join(filepath.Dir(w.page), "nopage")); err != nil {
 		t.Fatal(err)
 	}
@@ -359,7 +389,7 @@ func TestOpenModuleThatIsNotThereIsRefused(t *testing.T) {
 func TestOpenResultWithAWrongTokenIsNotSaved(t *testing.T) {
 	forged := `{"token": "not-the-page-token", "body": {"result": "approve", "comment": "forged",
 		"records": [` + pageComment("report.md", "gamma three", "a forged remark") + `]}}`
-	w := newPageWorld(t, pageMethods, posts(forged, result("none", "")))
+	w := newPageWorld(t, pageGate, posts(forged, result("none", "")))
 	before := loom(t, "feedback", "list", w.run)
 	loomOpen(t, w.run)
 
@@ -379,7 +409,7 @@ func TestOpenResultWithAWrongTokenIsNotSaved(t *testing.T) {
 // Scenario: A second result is refused. The page hands in approve, then
 // feedback with a comment, both with its own token.
 func TestOpenSecondResultIsRefused(t *testing.T) {
-	w := newPageWorld(t, pageMethods, posts(result("approve", ""),
+	w := newPageWorld(t, pageGate, posts(result("approve", ""),
 		result("feedback", "a late remark", pageComment("report.md", "gamma three", "too late"))))
 	openSucceeds(t, w.run)
 
@@ -405,7 +435,7 @@ func TestOpenSecondResultIsRefused(t *testing.T) {
 // Scenario: A body that is not JSON is refused. The page then hands in
 // approve.
 func TestOpenBodyThatIsNotJSONIsRefused(t *testing.T) {
-	w := newPageWorld(t, pageMethods, posts(`{"raw": "this is not JSON"}`, result("approve", "")))
+	w := newPageWorld(t, pageGate, posts(`{"raw": "this is not JSON"}`, result("approve", "")))
 	openSucceeds(t, w.run)
 
 	sent := w.posts(t)
@@ -422,7 +452,7 @@ func TestOpenBodyThatIsNotJSONIsRefused(t *testing.T) {
 // Scenario: A request that is not a POST is refused. The page then hands
 // in approve.
 func TestOpenRequestThatIsNotAPostIsRefused(t *testing.T) {
-	w := newPageWorld(t, pageMethods, posts(`{"method": "GET"}`, result("approve", "")))
+	w := newPageWorld(t, pageGate, posts(`{"method": "GET"}`, result("approve", "")))
 	openSucceeds(t, w.run)
 
 	sent := w.posts(t)
@@ -438,7 +468,7 @@ func TestOpenRequestThatIsNotAPostIsRefused(t *testing.T) {
 
 // Scenario: An unknown result is refused.
 func TestOpenUnknownResultIsRefused(t *testing.T) {
-	w := newPageWorld(t, pageMethods, posts(result("later", "")))
+	w := newPageWorld(t, pageGate, posts(result("later", "")))
 	before := loom(t, "feedback", "list", w.run)
 	got := openFails(t, w.run)
 	w.onlyCall(t)
@@ -452,7 +482,7 @@ func TestOpenUnknownResultIsRefused(t *testing.T) {
 // Scenario: A refused record saves nothing. The run has notes.md, and the
 // page shows report.md only.
 func TestOpenRefusedRecordSavesNothing(t *testing.T) {
-	w := newPageWorld(t, pageMethods, posts(result("feedback", "two remarks",
+	w := newPageWorld(t, pageGate, posts(result("feedback", "two remarks",
 		pageComment("report.md", "gamma three", "too thin"),
 		pageComment("notes.md", "delta five", "not on the page"))))
 	before := loom(t, "feedback", "list", w.run)
@@ -469,7 +499,9 @@ func TestOpenRefusedRecordSavesNothing(t *testing.T) {
 // result. The test cancels the command's context once it has printed the
 // page's address, as an interrupt does.
 func TestOpenInterruptedCommandStoresNothing(t *testing.T) {
-	w := newPageWorld(t, pageMethods, posts())
+	// Scenario: An interrupted command stores nothing
+	// Fails when: an interrupt of loom open at a review leaves the page answering, moves the run on, or changes the feedback list
+	w := newPageWorld(t, pageGate, posts())
 	before := loom(t, "feedback", "list", w.run)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -513,7 +545,7 @@ func TestOpenInterruptedCommandStoresNothing(t *testing.T) {
 // artifact as a file, its name, the listener as a service and its port, the
 // page's token, and `up --ports <host port>:8080`.
 func TestOpenHandsThePageTheArtifactTheListenerAndAToken(t *testing.T) {
-	w := newPageWorld(t, pageMethods, posts(result("approve", "")))
+	w := newPageWorld(t, pageGate, posts(result("approve", "")))
 	openSucceeds(t, w.run)
 	call := w.onlyCall(t)
 
@@ -540,7 +572,7 @@ func TestOpenHandsThePageTheArtifactTheListenerAndAToken(t *testing.T) {
 // Requirement: A page hands in its result with a token. Each page gets a
 // token of its own.
 func TestOpenGivesEachPageATokenOfItsOwn(t *testing.T) {
-	w := newPageWorld(t, pageMethods, posts(result("none", "")))
+	w := newPageWorld(t, pageGate, posts(result("none", "")))
 	loomOpen(t, w.run)
 	loomOpen(t, w.run)
 	calls := w.calls(t)

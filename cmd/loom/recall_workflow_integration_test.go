@@ -46,12 +46,14 @@ type recallStep struct {
 	MaxVisits int               `json:"max_visits"`
 	Answers   []string          `json:"answers"`
 	On        map[string]string `json:"on"`
-	Methods   []struct {
-		Kind    string            `json:"kind"`
-		Module  string            `json:"module"`
-		Inputs  []string          `json:"inputs"`
-		Results map[string]string `json:"results"`
-	} `json:"methods"`
+	Methods   json.RawMessage   `json:"methods"`
+	GateKind  string            `json:"gate_kind"`
+	Shows     []string          `json:"shows"`
+	Page      *struct {
+		Module   string            `json:"module"`
+		Function string            `json:"function"`
+		Results  map[string]string `json:"results"`
+	} `json:"page"`
 }
 
 // recallManifest is the part of workflows/recall/workflow.json that the
@@ -176,26 +178,24 @@ func TestRecallWorkflowReviseGoesBackToTheStepDistill(t *testing.T) {
 	}
 }
 
-// Scenario: The gate lists the command line and a page that shows the review
-// text.
 func TestRecallWorkflowGateListsTheCommandLineAndAPageThatShowsTheReviewText(t *testing.T) {
+	// Scenario: The gate lists the command line and a page that shows the review text
+	// Fails when: the gate review of workflows/recall still lists methods, or is not a review that shows review.md with a page of ../../modules/plannotator that maps approve to approve and feedback to revise
 	review := recallStepOf(t, "review")
-	var kinds []string
-	for _, m := range review.Methods {
-		kinds = append(kinds, m.Kind)
+	if review.Methods != nil {
+		t.Errorf("the gate review lists the methods %s, want none", review.Methods)
 	}
-	if want := []string{"command", "annotate"}; !slices.Equal(kinds, want) {
-		t.Fatalf("the gate review lists the methods %v, want %v", kinds, want)
+	if review.GateKind != "review" || !slices.Equal(review.Shows, []string{"review.md"}) {
+		t.Errorf("the gate review is of the gate kind %q and shows %v, want review and [review.md]", review.GateKind, review.Shows)
 	}
-	annotate := review.Methods[1]
-	if annotate.Module != "../../modules/plannotator" {
-		t.Errorf("the method annotate points to %q, want ../../modules/plannotator", annotate.Module)
+	if review.Page == nil {
+		t.Fatalf("the gate review names no page")
 	}
-	if want := []string{"review.md"}; !slices.Equal(annotate.Inputs, want) {
-		t.Errorf("the method annotate has the inputs %v, want %v", annotate.Inputs, want)
+	if review.Page.Module != "../../modules/plannotator" {
+		t.Errorf("the page of review points to %q, want ../../modules/plannotator", review.Page.Module)
 	}
-	if want := map[string]string{"approve": "approve", "feedback": "revise"}; !maps.Equal(annotate.Results, want) {
-		t.Errorf("the method annotate maps the results %v, want %v", annotate.Results, want)
+	if want := map[string]string{"approve": "approve", "feedback": "revise"}; !maps.Equal(review.Page.Results, want) {
+		t.Errorf("the page of review maps the results %v, want %v", review.Page.Results, want)
 	}
 }
 

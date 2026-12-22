@@ -102,15 +102,9 @@ func TestLoadWorkflowResolvesLocalPathsAndPinsRunStart(t *testing.T) {
 			"plan": {
 				"kind": "gate",
 				"answers": ["approve", "revise"],
-				"methods": [
-					{"kind": "command"},
-					{
-						"kind": "annotate",
-						"module": "../../modules/plannotator",
-						"inputs": ["plan.md"],
-						"results": {"approve": "approve", "feedback": "revise"}
-					}
-				],
+				"gate_kind": "review",
+				"shows": ["plan.md"],
+				"page": {"module": "../../modules/plannotator", "results": {"approve": "approve", "feedback": "revise"}},
 				"on": {"approve": "deliver", "revise": "scope"}
 			}
 		}
@@ -157,11 +151,12 @@ func TestLoadWorkflowResolvesLocalPathsAndPinsRunStart(t *testing.T) {
 	}
 
 	plan, ok := wf.Topology.Step("plan")
-	if !ok || len(plan.Methods) != 2 {
-		t.Fatalf("plan step = %+v (found=%v), want 2 methods", plan, ok)
+	if !ok {
+		t.Fatalf("missing step plan in loaded topology")
 	}
-	if !filepath.IsAbs(plan.Methods[1].Module) || plan.Methods[1].Module != absPlannotator {
-		t.Errorf("plan annotate method module = %q, want absolute path %q", plan.Methods[1].Module, absPlannotator)
+	page, ok := plan.GatePage()
+	if !ok || !filepath.IsAbs(page.Module) || page.Module != absPlannotator {
+		t.Errorf("plan page = %+v (found=%v), want module at the absolute path %q", page, ok, absPlannotator)
 	}
 
 	artMethods := wf.Topology.Feedback.Artifacts["report.md"].Methods
@@ -257,7 +252,7 @@ func TestLoadWorkflowRefusesMissingLocalModule(t *testing.T) {
 			wantParts: []string{"scope", "no-toml"},
 		},
 		{
-			name: "missing_gate_annotate_module",
+			name: "missing_gate_page_module",
 			manifest: `{
 				"schema": "loom.workflow/v1",
 				"name": "toy",
@@ -267,12 +262,9 @@ func TestLoadWorkflowRefusesMissingLocalModule(t *testing.T) {
 					"plan": {
 						"kind": "gate",
 						"answers": ["approve", "revise"],
-						"methods": [{
-							"kind": "annotate",
-							"module": "./modules/missing-page",
-							"inputs": ["plan.md"],
-							"results": {"approve": "approve", "feedback": "revise"}
-						}],
+						"gate_kind": "review",
+				"shows": ["plan.md"],
+				"page": {"module": "./modules/missing-page", "results": {"approve": "approve", "feedback": "revise"}},
 						"on": {"approve": "deliver", "revise": "abandon"}
 					}
 				}
@@ -283,7 +275,7 @@ func TestLoadWorkflowRefusesMissingLocalModule(t *testing.T) {
 			wantParts: []string{"plan", "missing-page"},
 		},
 		{
-			name: "gate_annotate_missing_dagger_module_toml",
+			name: "gate_page_missing_dagger_module_toml",
 			manifest: `{
 				"schema": "loom.workflow/v1",
 				"name": "toy",
@@ -293,12 +285,9 @@ func TestLoadWorkflowRefusesMissingLocalModule(t *testing.T) {
 					"plan": {
 						"kind": "gate",
 						"answers": ["approve", "revise"],
-						"methods": [{
-							"kind": "annotate",
-							"module": "./modules/no-toml",
-							"inputs": ["plan.md"],
-							"results": {"approve": "approve", "feedback": "revise"}
-						}],
+						"gate_kind": "review",
+				"shows": ["plan.md"],
+				"page": {"module": "./modules/no-toml", "results": {"approve": "approve", "feedback": "revise"}},
 						"on": {"approve": "deliver", "revise": "abandon"}
 					}
 				}
@@ -377,12 +366,9 @@ func TestLoadWorkflowAcceptsPinnedRemoteGitRef(t *testing.T) {
 				"plan": {
 					"kind": "gate",
 					"answers": ["approve", "revise"],
-					"methods": [{
-						"kind": "annotate",
-						"module": "` + remoteAnnotate + `",
-						"inputs": ["plan.md"],
-						"results": {"approve": "approve", "feedback": "revise"}
-					}],
+					"gate_kind": "review",
+				"shows": ["plan.md"],
+				"page": {"module": "` + remoteAnnotate + `", "results": {"approve": "approve", "feedback": "revise"}},
 					"on": {"approve": "deliver", "revise": "abandon"}
 				}
 			}
@@ -403,8 +389,11 @@ func TestLoadWorkflowAcceptsPinnedRemoteGitRef(t *testing.T) {
 		t.Errorf("scoper.Module = %q (found=%v), want %q", scoper.Module, ok, remoteStep)
 	}
 	plan, ok := wf.Topology.Step("plan")
-	if !ok || len(plan.Methods) != 1 || plan.Methods[0].Module != remoteAnnotate {
-		t.Errorf("plan annotate method = %+v (found=%v), want module %q", plan.Methods, ok, remoteAnnotate)
+	if !ok {
+		t.Fatalf("missing step plan in loaded topology")
+	}
+	if page, ok := plan.GatePage(); !ok || page.Module != remoteAnnotate {
+		t.Errorf("plan page = %+v (found=%v), want module %q", page, ok, remoteAnnotate)
 	}
 	if got := wf.Modules["scoper"]; got.Ref != remoteStep {
 		t.Errorf("wf.Modules[scoper] = %+v, want Ref %q", got, remoteStep)
@@ -501,7 +490,7 @@ func TestLoadWorkflowRefusesUnpinnedRemoteAndOCIRefs(t *testing.T) {
 			wantParts: []string{"scoper", "https://github.com/acme/loom-steps/scoper"},
 		},
 		{
-			name: "unpinned_gate_annotate",
+			name: "unpinned_gate_page",
 			manifest: `{
 				"schema": "loom.workflow/v1",
 				"name": "toy",
@@ -511,12 +500,9 @@ func TestLoadWorkflowRefusesUnpinnedRemoteAndOCIRefs(t *testing.T) {
 					"plan": {
 						"kind": "gate",
 						"answers": ["approve", "revise"],
-						"methods": [{
-							"kind": "annotate",
-							"module": "github.com/acme/loom-pages/plannotator",
-							"inputs": ["plan.md"],
-							"results": {"approve": "approve", "feedback": "revise"}
-						}],
+						"gate_kind": "review",
+				"shows": ["plan.md"],
+				"page": {"module": "github.com/acme/loom-pages/plannotator", "results": {"approve": "approve", "feedback": "revise"}},
 						"on": {"approve": "deliver", "revise": "abandon"}
 					}
 				}
@@ -527,7 +513,7 @@ func TestLoadWorkflowRefusesUnpinnedRemoteAndOCIRefs(t *testing.T) {
 			wantParts: []string{"plan", "github.com/acme/loom-pages/plannotator"},
 		},
 		{
-			name: "oci_gate_annotate",
+			name: "oci_gate_page",
 			manifest: `{
 				"schema": "loom.workflow/v1",
 				"name": "toy",
@@ -537,12 +523,9 @@ func TestLoadWorkflowRefusesUnpinnedRemoteAndOCIRefs(t *testing.T) {
 					"plan": {
 						"kind": "gate",
 						"answers": ["approve", "revise"],
-						"methods": [{
-							"kind": "annotate",
-							"module": "oci://ghcr.io/acme/plannotator:v1",
-							"inputs": ["plan.md"],
-							"results": {"approve": "approve", "feedback": "revise"}
-						}],
+						"gate_kind": "review",
+				"shows": ["plan.md"],
+				"page": {"module": "oci://ghcr.io/acme/plannotator:v1", "results": {"approve": "approve", "feedback": "revise"}},
 						"on": {"approve": "deliver", "revise": "abandon"}
 					}
 				}
@@ -597,12 +580,9 @@ func TestLoadWorkflowEditingLocalModuleChangesDigest(t *testing.T) {
 			"plan": {
 				"kind": "gate",
 				"answers": ["approve", "revise"],
-				"methods": [{
-					"kind": "annotate",
-					"module": "../../modules/plannotator",
-					"inputs": ["plan.md"],
-					"results": {"approve": "approve", "feedback": "revise"}
-				}],
+				"gate_kind": "review",
+				"shows": ["plan.md"],
+				"page": {"module": "../../modules/plannotator", "results": {"approve": "approve", "feedback": "revise"}},
 				"on": {"approve": "deliver", "revise": "abandon"}
 			}
 		}
@@ -645,7 +625,7 @@ func TestLoadWorkflowEditingLocalModuleChangesDigest(t *testing.T) {
 		t.Errorf("editing local step module did not change step digest (%s)", wf1.Modules["scope"].Digest)
 	}
 
-	// Editing a referenced local annotate module also changes module_digest.
+	// Editing a referenced local page module also changes module_digest.
 	writeFile(t, filepath.Join(plannotatorDir, "src", "main.py"), "def annotate(): return 'p2'\n")
 	wf4, err := LoadWorkflow(wfDir)
 	if err != nil {

@@ -132,7 +132,7 @@ func TestReviewNamesEachMarkedComment(t *testing.T) {
 // no longer waits after the answer, so the spec does not say which command
 // reviews again: loom review on the artifact or loom open on the run.
 func TestOpenNamesEachMarkedComment(t *testing.T) {
-	w := newPageWorld(t, pageMethods, posts(result("feedback", "one remark",
+	w := newPageWorld(t, pageGate, posts(result("feedback", "one remark",
 		pageComment("report.md", "omega nine", "this passage is gone"))))
 	got := openSucceeds(t, w.run)
 
@@ -166,7 +166,7 @@ func TestReviewHandsTheNextPageTheMarkedComments(t *testing.T) {
 // next page too: a page that loom open starts for report.md is handed the
 // marked comment that loom review stored on report.md.
 func TestOpenHandsThePageTheMarkedComments(t *testing.T) {
-	topology := strings.Replace(pageTopology(pageMethods),
+	topology := strings.Replace(pageTopology(pageGate),
 		`"report.md": {}`, `"report.md": {"methods": [`+artifactPageFor("./modules/fakepage")+`]}`, 1)
 	w := servedPageWorld(t, topology, posts(result("feedback", "one remark",
 		pageComment("report.md", "omega nine", "this passage is gone"))))

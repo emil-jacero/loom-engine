@@ -241,7 +241,8 @@ func TestAnAbandonedRunTakesNoFurtherEndAnswerOrStepResult(t *testing.T) {
 			return h.store.Finish(r, Record{Outcome: Done, Output: json.RawMessage(`{}`)}, state, status, visits)
 		}, true, ""},
 		{"an answer at the gate of a waiting run", true, func(h *harness, r Run) error {
-			return h.store.Answer(r.ID, "approve", "")
+			_, err := h.store.AnswerGate(r.ID, GateAnswer{Method: MethodCommand, Answer: "approve"})
+			return err
 		}, false, ""},
 	}
 	for _, row := range rows {

@@ -187,7 +187,7 @@ func (h *harness) drain() {
 
 func (h *harness) answer(id, answer, comment string) {
 	h.t.Helper()
-	if err := h.store.Answer(id, answer, comment); err != nil {
+	if _, err := h.store.AnswerGate(id, GateAnswer{Method: MethodCommand, Answer: answer, Comment: comment}); err != nil {
 		h.t.Fatal(err)
 	}
 }

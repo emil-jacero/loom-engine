@@ -20,26 +20,28 @@ var pageAddress = regexp.MustCompile(`page: http://(127\.0\.0\.1:\d+)`)
 // Dagger.
 //
 // The workflow folder of the test answers its steps from files, through the
-// stand-in for dagger. Its gate names the test module test/modules/stub-page
-// as its annotate method, with no function, so the page is the function
+// stand-in for dagger. Its gate is a review whose page names the test module
+// test/modules/stub-page, with no function, so the page is the function
 // annotate of that module. The stand-in hands the page to the real dagger
 // on a local engine, with the kernel's own arguments. The test asks the
 // stand-in page to send a canned result with POST /send (assumption of this
 // test, for A24). The page adds its token and posts the result to the
 // kernel's listener. No step calls a model.
 func TestOpenAPageFunctionOfAModuleReturnsItsResult(t *testing.T) {
+	// Scenario: A page function of a module returns its result
+	// Fails when: loom start refuses a review gate whose page names test/modules/stub-page, or the canned result of the stand-in page does not move the run on, store its answer and comment, or the page's address still answers after loom open ends
 	root := pageWorkflowsEnv(t)
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
 	stubPage, err := filepath.Abs("../../test/modules/stub-page")
 	if err != nil {
 		t.Fatal(err)
 	}
-	page := `{"kind": "annotate", "module": "` + stubPage + `", "inputs": ["report.md"],
-		"results": {"approve": "approve", "feedback": "revise"}}`
+	page := `"gate_kind": "review", "shows": ["report.md"],
+		"page": {"module": "` + stubPage + `", "results": {"approve": "approve", "feedback": "revise"}}`
 	toy := filepath.Join(root, "toy")
 	write := `{"outcome": "done", "output": {"title": "T"}, "artifacts": [
 		{"name": "report.md", "why": "The stand-in returns it.", "media_type": "text/markdown", "content": ` + jsonString(reportText) + `}]}`
-	writeFakeWorkflow(t, toy, pageTopology(commandMethod+", "+page), fakeModules{
+	writeFakeWorkflow(t, toy, pageTopology(page), fakeModules{
 		"write":   {"run.json": write},
 		"publish": {"run.json": `{"outcome": "done", "output": {"title": "T"}}`},
 	})

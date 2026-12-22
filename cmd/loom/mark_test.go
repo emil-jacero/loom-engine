@@ -29,7 +29,7 @@ func noMark(t *testing.T, what, line string) {
 // artifact saves every record, and loom feedback list shows that one with
 // its mark.
 func TestOpenPageResultWithOneQuoteThatIsNotFoundSavesEveryRecord(t *testing.T) {
-	w := newPageWorld(t, pageMethods, posts(result("feedback", "three remarks",
+	w := newPageWorld(t, pageGate, posts(result("feedback", "three remarks",
 		pageComment("report.md", "gamma three", "too thin"),
 		pageComment("report.md", "omega nine", "this passage is gone"),
 		pageComment("report.md", "alpha one", "needs a source"))))
@@ -53,7 +53,7 @@ func TestOpenPageResultWithOneQuoteThatIsNotFoundSavesEveryRecord(t *testing.T) 
 
 // Scenario: A marked comment is listed with its mark.
 func TestFeedbackListShowsAMarkedCommentWithItsMark(t *testing.T) {
-	w := newPageWorld(t, pageMethods, posts(result("feedback", "one remark",
+	w := newPageWorld(t, pageGate, posts(result("feedback", "one remark",
 		pageComment("report.md", "omega nine", "this passage is gone"))))
 	openSucceeds(t, w.run)
 
@@ -72,7 +72,7 @@ func TestFeedbackListShowsAMarkedCommentWithItsMark(t *testing.T) {
 // from the page and one from the command line, each on a quote that is in
 // the artifact once.
 func TestFeedbackListShowsACommentWithNoMarkAsBefore(t *testing.T) {
-	w := newPageWorld(t, pageMethods, posts(result("feedback", "one remark",
+	w := newPageWorld(t, pageGate, posts(result("feedback", "one remark",
 		pageComment("report.md", "gamma three", "too thin"))))
 	openSucceeds(t, w.run)
 	loom(t, "feedback", "comment", w.run, "report.md", "--quote", "alpha one", "needs a source")

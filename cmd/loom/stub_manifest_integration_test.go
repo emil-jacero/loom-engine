@@ -179,16 +179,7 @@ func TestStubManifestPassesCheckAndDeliversAcrossThreeStepModules(t *testing.T) 
 	if !strings.Contains(atGate, "answers   approve, revise") {
 		t.Errorf("status at plan gate does not list approve, revise:\n%s", atGate)
 	}
-	hasGateMethods := false
-	for line := range strings.SplitSeq(atGate, "\n") {
-		if strings.HasPrefix(line, "methods") && commandWord.MatchString(line) && strings.Contains(line, "annotate") {
-			hasGateMethods = true
-			break
-		}
-	}
-	if !hasGateMethods {
-		t.Errorf("status at plan gate does not list command and annotate methods:\n%s", atGate)
-	}
+	mustHaveLines(t, "status at plan gate", atGate, "gate      review", "methods   command, viewer, annotate")
 	planPath := artifactPathFromStatus(t, atGate, "plan.md", "scope")
 	planBytes, err := os.ReadFile(planPath)
 	if err != nil {
