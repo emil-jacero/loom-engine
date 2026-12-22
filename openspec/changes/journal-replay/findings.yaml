@@ -166,6 +166,70 @@ passes:
     no third-party import; design.md Libraries says none
   - 3 committed past records in build-report.md, each recorded as answered
   - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
+- number: 4
+  kind: scoped
+  base: fc762c8
+  rules: openspec/verify.md
+  from: b50f2f9e54c13a819cb059a9d490c327b4ef756a
+  to: c912f056992e2b77e70a4d8b8785169d02046f58
+  at: '2026-12-22T08:40:34Z'
+  ran:
+  - unasked
+  - smell
+  - verify_rules
+  - openspec
+  - decisions
+  - docs
+  - code_review
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  notes:
+  - 'Read the pass diff b50f2f9..c912f05 (one commit, c912f05): it touches only build-report.md,
+    decisions.md and findings.yaml of the change folder, records of fix round 3 and
+    the owner answers F32 and F63; it adds no code, test, doc or behaviour, so nothing
+    needs a requirement, scenario, task or Done when line.'
+  - 'Pass 4 (b50f2f9..c912f05) touches only build-report.md, decisions.md and findings.yaml
+    of the change: records, no code and no tests, so no smell, test smell or CWE Top
+    25 weakness applies.'
+  - 'scoped pass c912f05 touches only build-report.md, decisions.md and findings.yaml;
+    check 3: proposal (7 stories) and specs unchanged since pass 3, which found every
+    story covered; rule 1: i2c.yaml untouched; rule 2: proposal keeps its User stories
+    list; rule 3: test command left to the mechanical sub-agent'
+  - Scoped pass b50f2f9..c912f05 holds only run records (build-report.md, decisions.md,
+    findings.yaml); no spec, design, task, proposal or code change; 24/24 tasks; validate
+    --strict passes; the recorded F32 answer (keep the POST /api/runs refusals and
+    write them in) matches the run-viewer spec scenarios A workflow path is refused
+    and A start that is no single JSON object is refused; no CRITICAL, WARNING or
+    SUGGESTION; earlier lead F53 not recorded again
+  - Pass diff c912f05 holds only records (build-report, decisions.md, findings.yaml);
+    it adds the owner's F32 and F63 answers to decisions.md and the F63 keep answer
+    to build-report Answers, both match the owner's choices; F32 was written into
+    the spec in 8990d02; context-print decisions matches decisions.md exactly.
+  - Pass diff b50f2f9..c912f05 touches only build-report.md, decisions.md and findings.yaml
+    of the change; it changes no command, flag, key, file or behaviour, so no doc
+    of the repo turns false; the round 3 record is true (D63 to D69 are in the debt
+    log, the commit reprints decisions.md with F32 and F63).
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
+  - sh scripts/test.sh passed (exit 0); Go integration results came from the go test
+    cache
+  - sh scripts/check.sh passed (exit 0), with the pinned OpenSpec on PATH
+  - no OFFENCE, UNCOMMITTED or IGNORED RECORD line
+  - 'findings.py docs exit 0: no retired name line'
+  - 'findings.py docs exit 0: no link to removed line'
+  - '177 added Go tests read; each has a Scenario: line; the 8 table tests with the
+    lines inside t.Run (F3, F33) and the 3 Scenario: Done when: lines (F4, F59) not
+    recorded again'
+  - '177 added Go tests: each has a Fails when: line, no two share one'
+  - the diff changes no go.mod, go.sum, requirement file or package.json; design.md
+    Libraries says none
+  - '4 Answer: past records at HEAD, each recorded as answered (F67-F70)'
 findings:
 - id: F1
   pass: 1
@@ -1177,6 +1241,58 @@ findings:
     holds only build-report.md, so i2c.yaml repo.rules.release.typing asks for ''record
     the build report of journal-replay''; the owner kept it (build-report.md Answers,
     F12).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F67
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit 8cff4b40b6f1eccb43580001f812470c31034878 is a docs commit with no scope
+    (F10); the owner answered keep.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F68
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit feffacc4a0fc02f25df8cddccd46a579f54a96d5 is a docs commit with no scope
+    (F11); the owner answered keep.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F69
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit 74ece3642c26a905c6d53e03c120047b6c37d783 is a build report commit titled
+    record the build, not record the build report (F12); the owner answered keep.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F70
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: Commit 177c27bd2958b1579683c61d6794f4f24c8314f4 is a docs commit with the scope
+    view for a kernel doc (F63); the owner answered keep.
   where: null
   introduced_by: null
   type: null
