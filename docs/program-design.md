@@ -56,9 +56,10 @@ type Step struct {
     Snapshot   string            // agent: the argument that takes the snapshot folder
     Answers    []string          // gate
     On         map[string]string // outcome or answer -> step id, "deliver" or "abandon"
-    GateKind   string            // gate: "choice" or "review"; absent means a choice
+    GateKind   string            // gate: "choice", "review" or "form"; absent means a choice
     Shows      []string          // gate: the artifacts that a review shows
     Page       *ReviewPage       // gate: the page of a review (optional): module, function, results
+    Fields     map[string]Field  // gate: the fields of a form: type, required, values
     Methods    []Method          // gate: the old list of methods, read only from a stored run
 }
 
@@ -214,7 +215,7 @@ loom serve
    └─ store.Finish(run, endRecord(env, digests), state, status, visits)
 ```
 
-`loom answer` calls `store.Answer`, which applies `Next()` to the gate's answer. `loom abandon` and the viewer call `store.Abandon`.
+`loom answer` and the viewer call `store.AnswerGate`, which checks the gate kind, the method and the fields of the answer, and applies `Next()` to the gate's answer. The page of a review saves its result through the same call. `loom abandon` and the viewer call `store.Abandon`.
 
 ## Test expectations
 
