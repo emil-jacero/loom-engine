@@ -61,7 +61,7 @@ Showing a recorded run again from its journal, step by step, with nothing run ag
 _Avoid_: Playback (milestone 7: rewind and run again), rerun
 
 **Viewer**:
-The local web page of Loom that lists runs and workflows, starts a run and shows the replay of a run.
+The local web page of Loom that lists runs and workflows, starts and abandons a run, and shows the replay of a run.
 _Avoid_: UI, dashboard, frontend, run view
 
 **Workflow drawing**:
