@@ -185,15 +185,13 @@ func TestArtifactAddRefusesAnOCISourceBeforeAnyCall(t *testing.T) {
 }
 
 func TestArtifactAddRefusesAUserNameInAnOCISource(t *testing.T) {
-	// Scenario: A password in a source is refused
-	// Fails when: an add of an OCI source with a user name calls the registry or adds a revision, its message does not name the registry as the fault or say that a source holds no login, or the user name reaches the message or the store
+	// Scenario: A user name with no password in an OCI source is refused
+	// Fails when: an add of an OCI source with a user name calls the registry or adds a revision, its message does not say that a source holds no login, or the user name reaches the message or the store
 	projectEnv(t)
 	ociregistry.NoLogins(t)
 	o := newOutside(t)
 	refusal := sourceRefused(t, "oci://ada-token@"+o.host+"/charts/app:1.2")
-	if !strings.Contains(refusal, "login") && !strings.Contains(refusal, "registry") {
-		t.Errorf("the message %q names neither the login nor the registry", refusal)
-	}
+	mustContain(t, "the message", refusal, "holds no login")
 	if strings.Contains(refusal, "ada-token") {
 		t.Errorf("the message %q prints the user name", refusal)
 	}
@@ -209,6 +207,20 @@ func TestArtifactAddNamesATagThatDoesNotExist(t *testing.T) {
 	mustContain(t, "the message", sourceRefused(t, "oci://"+place+":nightly"), "nightly", place)
 	if len(r.Calls()) == 0 {
 		t.Error("the add did not ask the registry for the tag")
+	}
+}
+
+func TestArtifactAddOfAManifestWithNoMediaTypeStoresTheGeneralOne(t *testing.T) {
+	// Scenario: A manifest with no media type gets the general one
+	// Fails when: an add of a manifest is refused because the registry names no media type or a text that is none, or the fact loom.media_type is not application/octet-stream
+	for name, sent := range map[string][]string{"none": {}, "a text that is no media type": {"manifest"}} {
+		t.Run(name, func(t *testing.T) {
+			_, place := startApp(t, &ociregistry.Registry{ContentType: sent})
+			mustAddApp(t, "oci://"+place+":1.2")
+			if got := factsOf(factsLines(t, "app@1"))["loom.media_type"]; got != "application/octet-stream" {
+				t.Errorf("the media type of the revision is %q, want application/octet-stream", got)
+			}
+		})
 	}
 }
 
@@ -294,6 +306,34 @@ func TestArtifactAddSaysThatALoginIsNeeded(t *testing.T) {
 			mustContain(t, "the message", sourceRefused(t, "oci://"+place+":1.2"), r.Host, "login")
 		})
 	}
+}
+
+// brokenDockerFile writes a login file of docker that ends in the middle of
+// the login of Ada, and returns its path.
+func brokenDockerFile(t *testing.T, logins *ociregistry.Logins, host string) string {
+	t.Helper()
+	return logins.WriteText(t, ociregistry.DockerConfig, `{"auths": {"`+host+`": {"username": "ada-login", "password": "ada-password"`)
+}
+
+func TestArtifactAddPassesOverABrokenLoginFile(t *testing.T) {
+	// Scenario: A login file that cannot be read is passed over
+	// Fails when: an add from a private registry is refused because the login file of docker is broken, although the file of podman holds the login
+	r := &ociregistry.Registry{Login: ociregistry.Ada}
+	logins, place := startApp(t, r)
+	brokenDockerFile(t, logins, r.Host)
+	logins.Write(t, ociregistry.PodmanRun, r.Host, ociregistry.Ada)
+	mustAddApp(t, "oci://"+place+":1.2")
+}
+
+func TestArtifactAddNamesABrokenLoginFile(t *testing.T) {
+	// Scenario: A login file that cannot be read is named when the login is missing
+	// Fails when: an add from a private registry adds a revision although the only login file is broken, or its message does not say that a login is needed, does not name the file, or holds a part of the login in it
+	r := &ociregistry.Registry{Login: ociregistry.Ada}
+	logins, place := startApp(t, r)
+	path := brokenDockerFile(t, logins, r.Host)
+	refusal := sourceRefused(t, "oci://"+place+":1.2")
+	mustContain(t, "the message", refusal, r.Host, "needs a login", path)
+	mustHoldNoLogin(t, "the message", refusal, ociregistry.Ada)
 }
 
 func TestArtifactAddPrintsNoLoginThatARegistryRefuses(t *testing.T) {

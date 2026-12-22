@@ -183,8 +183,8 @@ func TestParseSourceRefusesAUserNameInAWebAddress(t *testing.T) {
 }
 
 func TestParseSourceRefusesAUserNameInAGitSourceOnTheWeb(t *testing.T) {
-	// Scenario: A user name with no password in a web address is refused
-	// Fails when: a token that stands as the user name of a git+https or a git+http address is taken, so that the store keeps it, or the message prints it
+	// Scenario: A user name with no password in a git web address is refused
+	// Fails when: a token that stands as the user name of a git+https or a git+http address is taken, so that the store keeps it, the message does not say that a source holds no login, or the message prints the token
 	for _, text := range []string{
 		"git+https://token@git.example/tool.git@main",
 		"git+http://token@git.example/tool.git@main",

@@ -178,7 +178,7 @@ The kernel SHALL set the fact `loom.storage_kind` on every revision, with the va
 
 ### Requirement: A source outside Loom has a media type
 
-For a web page, `--media-type` SHALL win over the media type that the server names. A pointer to a git commit SHALL have the media type `text/x-git-commit`, and a pointer to an OCI artifact the media type of its manifest. The option MUST be refused for a pointer.
+For a web page, `--media-type` SHALL win over the media type that the server names. A pointer to a git commit SHALL have the media type `text/x-git-commit`, and a pointer to an OCI artifact the media type that the registry names for its manifest, with no parameter. When the registry names none, or a text that is no media type, the pointer SHALL have `application/octet-stream`. The option MUST be refused for a pointer.
 
 #### Scenario: The option wins over the server
 - **WHEN** a person adds a web page with `--media-type text/markdown`, and the server names `text/plain`
@@ -187,6 +187,10 @@ For a web page, `--media-type` SHALL win over the media type that the server nam
 #### Scenario: A pointer has the media type of its record
 - **WHEN** a person adds a git commit and an OCI artifact
 - **THEN** their media types are `text/x-git-commit` and the media type that the manifest has at the registry
+
+#### Scenario: A manifest with no media type gets the general one
+- **WHEN** a registry names no media type for a manifest, or a text that is no media type, and a person adds the artifact
+- **THEN** a revision is added, and its media type is `application/octet-stream`
 
 #### Scenario: A media type for a pointer is refused
 - **WHEN** a person adds a git commit with `--media-type text/plain`

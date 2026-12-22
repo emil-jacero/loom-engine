@@ -128,6 +128,24 @@ func TestArtifactAddRefusesAUserNameInAWebAddress(t *testing.T) {
 	o.mustBeUntouched(t)
 }
 
+func TestArtifactAddRefusesAUserNameInAGitWebAddress(t *testing.T) {
+	// Scenario: A user name with no password in a git web address is refused
+	// Fails when: an add of a git+https or a git+http address with a user name calls the server, starts git or adds a revision, its message does not say that a source holds no login, or the user name reaches the message, the output or the store
+	for _, start := range []string{"git+https://", "git+http://"} {
+		t.Run(start, func(t *testing.T) {
+			projectEnv(t)
+			o := newOutside(t)
+			refusal := sourceRefused(t, start+"token@"+o.host+"/tool.git@main")
+			mustContain(t, "the message", refusal, "holds no login")
+			if strings.Contains(refusal, "token") {
+				t.Errorf("the message %q prints the user name", refusal)
+			}
+			mustNotBeInTheStore(t, "token@")
+			o.mustBeUntouched(t)
+		})
+	}
+}
+
 func TestArtifactAddRefusesAWebAddressOf1001Characters(t *testing.T) {
 	// Scenario: A source that is too long is refused
 	// Fails when: an add of a web address of 1001 characters calls the server or adds a revision, or its message does not name the limit of 1000

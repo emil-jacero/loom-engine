@@ -364,6 +364,16 @@ The context tool printed this file from the log. Do not edit it: the next print 
 | Which short forms of an OCI source does Loom take? | None: the source names the registry, the repository and a tag or a digest | agent |
 | Is "more established" a rule for each new library, or only for this one? | A rule of the repo | owner |
 | What does the recall workflow do with a pointer among the revisions of its lessons? | It skips the pointer when it looks for the highest number of a lesson | agent |
+| How do the tests of this build run while your run viewer is open? | I close the viewer | owner |
+| May I go on pushing the commits of this build to the branch `outside-kinds`, which pull request 33 shows? | Yes, push to that branch until the build ends | owner |
+| How much may git download when a person adds or shows a git commit? | Ask for the record only, and stop the download at 100 MiB | owner |
+| Does Loom go on refusing a user name without a password in a git web address and in a registry address? | Yes, and the spec says so | owner |
+| What does Loom do when a registry names no media type for an artifact, or one that is no media type? | It stores the general type, and the spec says so | owner |
+| What does Loom do when a login file of docker or podman is broken? | It goes on, and names the file when the read is refused, and the spec says so | owner |
+| Does the spec name the limit of ten redirects for a web page? | Yes, write ten into the spec | owner |
+| May I correct one sentence in the decision record on the storage kinds? | Yes, the record says that the storage kind checks it | owner |
+| Does the title of the commit that holds the build report stay as it is? | Keep it as it is | owner |
+| Does the title of the commit with the usage text stay as it is? | Keep it as it is | owner |
 
 ### Which code reads an OCI artifact from a registry?
 
@@ -541,6 +551,128 @@ The context tool printed this file from the log. Do not edit it: the next print 
 **Not chosen:**
 
 - It fails, because the folder holds no such file: One pointer that a person added by mistake would stop the workflow for good, because a revision is never removed.
+
+---
+
+### How do the tests of this build run while your run viewer is open?
+
+> I close the viewer
+
+**Why:** 
+
+**Note:** I closed it
+
+**Not chosen:**
+
+- Keep it open, and run those tests apart: The test command does not run in its normal form, and each report of the build says so.
+
+---
+
+### May I go on pushing the commits of this build to the branch `outside-kinds`, which pull request 33 shows?
+
+> Yes, push to that branch until the build ends
+
+**Why:** 
+
+**Not chosen:**
+
+- No, keep the commits on this computer: The pull request stays at slice 5 until then.
+
+---
+
+### How much may git download when a person adds or shows a git commit?
+
+> Ask for the record only, and stop the download at 100 MiB
+
+**Why:** 
+
+**Not chosen:**
+
+- Ask for the record only, with no limit of size: A server that sends all files anyway can still fill the disk for up to 60 seconds.
+
+---
+
+### Does Loom go on refusing a user name without a password in a git web address and in a registry address?
+
+> Yes, and the spec says so
+
+**Why:** 
+
+**Not chosen:**
+
+- No, take it in a git web address: A token in that place would be stored in Loom and shown by `loom artifact facts`.
+
+---
+
+### What does Loom do when a registry names no media type for an artifact, or one that is no media type?
+
+> It stores the general type, and the spec says so
+
+**Why:** 
+
+**Not chosen:**
+
+- It refuses the add: An artifact that Loom can point at correctly is refused for a detail.
+
+---
+
+### What does Loom do when a login file of docker or podman is broken?
+
+> It goes on, and names the file when the read is refused, and the spec says so
+
+**Why:** 
+
+**Not chosen:**
+
+- It stops at once and names the file: Every registry is blocked, a public one too, until the file is repaired.
+
+---
+
+### Does the spec name the limit of ten redirects for a web page?
+
+> Yes, write ten into the spec
+
+**Why:** 
+
+**Not chosen:**
+
+- No, take the number out of the docs: A person who meets the refusal finds no explanation in the docs.
+
+---
+
+### May I correct one sentence in the decision record on the storage kinds?
+
+> Yes, the record says that the storage kind checks it
+
+**Why:** 
+
+**Not chosen:**
+
+- No, change the code to fit the record: Each part of Loom that reads a pointer must then remember the check.
+
+---
+
+### Does the title of the commit that holds the build report stay as it is?
+
+> Keep it as it is
+
+**Why:** 
+
+**Not chosen:**
+
+- Stop, and leave the point open: The verify step cannot pass while it is open.
+
+---
+
+### Does the title of the commit with the usage text stay as it is?
+
+> Keep it as it is
+
+**Why:** 
+
+**Not chosen:**
+
+- Stop, and leave the point open: The verify step cannot pass while it is open.
 
 ## Slices and tests
 

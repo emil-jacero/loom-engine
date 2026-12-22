@@ -254,13 +254,13 @@ func hopServer(t *testing.T) string {
 }
 
 func TestWebReaderReadsAPageBehindTenRedirects(t *testing.T) {
-	// Scenario: none (fix slice S9)
+	// Scenario: A page behind ten redirects is read
 	// Fails when: the tenth redirect is refused, such as when the first request is counted as a redirect
 	mustReadPage(t, WebReader{}, hopServer(t)+"/hop/10", advisoryPage, "text/html")
 }
 
 func TestWebReaderRefusesAPageBehindElevenRedirects(t *testing.T) {
-	// Scenario: none (fix slice S9)
+	// Scenario: A page behind eleven redirects is refused
 	// Fails when: the eleventh redirect is followed, or the message does not name the limit of ten or the address that was typed
 	message := pageRefused(t, WebReader{}, hopServer(t)+"/hop/11")
 	if want := "the page was redirected more than 10 times"; !strings.Contains(message, want) {

@@ -49,11 +49,17 @@ func NoLogins(t testing.TB) *Logins {
 // key, and sets the variable that names the place.
 func (l *Logins) Write(t testing.TB, place, key string, login Login) {
 	t.Helper()
+	l.WriteText(t, place, fmt.Sprintf("{\n\t\"auths\": {\n\t\t%q: {\n\t\t\t\"auth\": %q\n\t\t}\n\t}\n}", key, login.basic()))
+}
+
+// WriteText writes a login file with this text at one of the places, sets the
+// variable that names the place, and returns the path of the file.
+func (l *Logins) WriteText(t testing.TB, place, text string) string {
+	t.Helper()
 	path := filepath.Join(l.root, place)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	text := fmt.Sprintf("{\n\t\"auths\": {\n\t\t%q: {\n\t\t\t\"auth\": %q\n\t\t}\n\t}\n}", key, login.basic())
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -65,6 +71,7 @@ func (l *Logins) Write(t testing.TB, place, key string, login Login) {
 	case PodmanConfig:
 		t.Setenv("XDG_CONFIG_HOME", filepath.Join(l.root, "config"))
 	}
+	return path
 }
 
 // Files returns every file and folder of the logins, with the mode, the time

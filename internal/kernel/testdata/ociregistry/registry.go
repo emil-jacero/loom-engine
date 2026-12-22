@@ -83,6 +83,9 @@ type Registry struct {
 	// Wrong is sent in place of the content of each manifest, under the
 	// digest of the right one, when it is not empty.
 	Wrong string
+	// ContentType is sent in place of the media type of each manifest when it
+	// is not nil. An empty slice sends no media type at all.
+	ContentType []string
 	// Redirect is an address that each read of a manifest is sent to.
 	Redirect string
 
@@ -239,6 +242,9 @@ func (r *Registry) serveManifest(w http.ResponseWriter, req *http.Request, repos
 		return
 	}
 	w.Header().Set("Content-Type", m.MediaType)
+	if r.ContentType != nil {
+		w.Header()["Content-Type"] = r.ContentType
+	}
 	w.Header().Set("Docker-Content-Digest", Digest(m.Content))
 	content := m.Content
 	if r.Wrong != "" {

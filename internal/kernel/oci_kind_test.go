@@ -113,6 +113,51 @@ func TestOCIKindGivesTheMediaTypeOfTheRegistry(t *testing.T) {
 	}
 }
 
+func TestOCIKindGivesTheGeneralMediaTypeForNone(t *testing.T) {
+	// Scenario: A manifest with no media type gets the general one
+	// Fails when: a manifest whose answer names no media type, or a text that is none, is refused, or its pointer has another media type than application/octet-stream, such as that text
+	for _, tc := range []struct {
+		name string
+		sent []string
+	}{
+		{"no header", []string{}},
+		{"an empty header", []string{""}},
+		{"one word", []string{"manifest"}},
+		{"nothing after the slash", []string{"application/"}},
+		{"nothing before the slash", []string{"/json"}},
+		{"a space inside", []string{"application/oci manifest"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := appRegistry(t, &ociregistry.Registry{ContentType: tc.sent})
+			mustResolveAs(t, r.Host, "application/octet-stream")
+		})
+	}
+}
+
+func TestOCIKindCutsTheParameterOfAMediaType(t *testing.T) {
+	// Scenario: A pointer has the media type of its record
+	// Fails when: a media type with a parameter keeps the parameter, or is taken for a text that is no media type
+	for _, sent := range []string{ociregistry.ImageManifest + "; charset=utf-8", ociregistry.ImageManifest + ";charset=utf-8;version=1"} {
+		t.Run(sent, func(t *testing.T) {
+			r := appRegistry(t, &ociregistry.Registry{ContentType: []string{sent}})
+			mustResolveAs(t, r.Host, "application/vnd.oci.image.manifest.v1+json")
+		})
+	}
+}
+
+// mustResolveAs checks that the tag 1.2 at the host is the manifest App with
+// this media type.
+func mustResolveAs(t *testing.T, host, mediaType string) {
+	t.Helper()
+	got, err := OCIKind{}.Resolve(t.Context(), ociSource(host, "1.2"))
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if got.MediaType != mediaType || got.ContentID != ociregistry.AppDigest {
+		t.Errorf("the pointer is %+v, want the media type %s and the digest %s", got, mediaType, ociregistry.AppDigest)
+	}
+}
+
 func TestOCIKindReadsTheManifestByteForByte(t *testing.T) {
 	// Scenario: Show prints the manifest
 	// Fails when: the record is not the content that the registry holds, such as one in another JSON form or with the empty line at its end cut off

@@ -44,4 +44,4 @@
 
 ## 9. A page behind ten redirects is read
 
-- [x] 9.1 Write a test in `internal/kernel` that reads a page behind ten redirects and refuses one behind eleven, make `followInWeb` in `internal/kernel/web.go` follow ten, and change `nine` to `ten` in `docs/reference.md`. Check that `sh scripts/test.sh` passes.
+- [x] 9.1 Write the tests in `internal/kernel` that cover the scenarios "A page behind ten redirects is read" and "A page behind eleven redirects is refused", make `followInWeb` in `internal/kernel/web.go` follow ten, and change `nine` to `ten` in `docs/reference.md`. Check that `sh scripts/test.sh` passes.

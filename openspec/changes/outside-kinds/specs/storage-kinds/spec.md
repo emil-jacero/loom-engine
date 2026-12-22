@@ -128,7 +128,7 @@ A source that Loom cannot read as one thing MUST be refused before any call to t
 
 ### Requirement: Loom keeps no login
 
-Loom SHALL use the logins that the person's own tools hold: those of git for a commit, and those in the files of docker and podman for a registry. It MUST NOT write a login into its store or into a message. A source with a password in it, and a web address with a user name in it, MUST be refused before any call. A web page SHALL be read without a login.
+Loom SHALL use the logins that the person's own tools hold: those of git for a commit, and those in the files of docker and podman for a registry. It MUST NOT write a login into its store or into a message. A source with a password in it MUST be refused before any call. So MUST a user name with no password in a web address, in a source that starts with `git+https://` or `git+http://`, and in an OCI source, because an access token is often written there. A web page SHALL be read without a login.
 
 #### Scenario: A password in a source is refused
 - **WHEN** a person adds `git+https://me:secret@<host>/tool.git@main`
@@ -137,6 +137,14 @@ Loom SHALL use the logins that the person's own tools hold: those of git for a c
 #### Scenario: A user name with no password in a web address is refused
 - **WHEN** a person adds `https://token@<host>/tool`
 - **THEN** the command fails, says that a source holds no login, and does not print the user name
+
+#### Scenario: A user name with no password in a git web address is refused
+- **WHEN** a person adds `git+https://token@<host>/tool.git@main`
+- **THEN** the command fails, says that a source holds no login, does not print the user name, and makes no call
+
+#### Scenario: A user name with no password in an OCI source is refused
+- **WHEN** a person adds `oci://token@<registry>/charts/app:1.2`
+- **THEN** the command fails, says that a source holds no login, does not print the user name, and makes no call
 
 #### Scenario: The user name of an ssh address is taken
 - **WHEN** Loom reads the source `git+ssh://git@<host>/tool.git@main`
@@ -158,9 +166,21 @@ Loom SHALL use the logins that the person's own tools hold: those of git for a c
 - **WHEN** a person adds a commit of a repository on a web server that needs a login, and git holds none
 - **THEN** the command fails and does not wait for an input
 
+### Requirement: A login file that cannot be read does not stop a read
+
+When a login file of docker or podman cannot be read, Loom SHALL go on to the next file. When the registry then refuses the read, the message SHALL name the file.
+
+#### Scenario: A login file that cannot be read is passed over
+- **WHEN** the login file of docker is broken, the file of podman holds the login of a registry, and a person adds an artifact of that registry
+- **THEN** a revision is added
+
+#### Scenario: A login file that cannot be read is named when the login is missing
+- **WHEN** a registry needs a login, the login file of docker is broken, and no other file holds a login for the registry
+- **THEN** the command fails, says that a login is needed, and names the file that cannot be read
+
 ### Requirement: Loom limits what a read from outside can do
 
-A read of a web page, of a commit or of a manifest SHALL end after 60 seconds. A web page SHALL have at most 100 MiB, and a record of a pointer at most 4 MiB. Git SHALL use only the transports https, http, ssh and file. A registry SHALL be read without encryption only on `localhost`, `127.0.0.1` and `::1`.
+A read of a web page, of a commit or of a manifest SHALL end after 60 seconds. A web page SHALL have at most 100 MiB, and a record of a pointer at most 4 MiB. For a commit, Loom SHALL ask the server for the commit without its files. A server can send the files in spite of that, so a download by git SHALL stop when it has more than 100 MiB. Git SHALL use only the transports https, http, ssh and file. A registry SHALL be read without encryption only on `localhost`, `127.0.0.1` and `::1`.
 
 #### Scenario: A place that does not answer ends the add
 - **WHEN** a web server takes the call and never answers
@@ -174,6 +194,14 @@ A read of a web page, of a commit or of a manifest SHALL end after 60 seconds. A
 - **WHEN** a registry sends a manifest of more than 4 MiB
 - **THEN** the command fails and names the limit, and no revision is added
 
+#### Scenario: A commit is read without its files
+- **WHEN** a server can leave out the files of a commit, and a person adds a commit whose files are larger than the limit of a download
+- **THEN** a revision is added
+
+#### Scenario: A download of git that is too large is stopped
+- **WHEN** a server sends all files of a commit, and they are larger than the limit of a download
+- **THEN** the command fails, names the place and the limit, adds no revision, and leaves no file of the download behind
+
 #### Scenario: Another transport of git is refused
 - **WHEN** the settings of git turn the address of a source into one with the transport `ext`, which starts a program
 - **THEN** the command fails, and that program is not started
@@ -184,7 +212,7 @@ A read of a web page, of a commit or of a manifest SHALL end after 60 seconds. A
 
 ### Requirement: A capture is a copy of what a web address sent
 
-For a web page, Loom SHALL store the bytes of the answer under their digest, as it stores a local file, and SHALL keep the address as the source. It SHALL follow a redirect. The media type SHALL be the one that the server names, and `application/octet-stream` when it names none. An answer that is no success, and an answer with no content, MUST make the add fail.
+For a web page, Loom SHALL store the bytes of the answer under their digest, as it stores a local file, and SHALL keep the address as the source. It SHALL follow at most ten redirects. The media type SHALL be the one that the server names, and `application/octet-stream` when it names none. An answer that is no success, and an answer with no content, MUST make the add fail.
 
 #### Scenario: A capture stays when the page changes
 - **WHEN** a person adds a web page, and the page then changes
@@ -197,6 +225,14 @@ For a web page, Loom SHALL store the bytes of the answer under their digest, as 
 #### Scenario: The media type comes from the server
 - **WHEN** a web server names the media type `text/html; charset=utf-8`
 - **THEN** the fact `loom.media_type` has that value
+
+#### Scenario: A page behind ten redirects is read
+- **WHEN** a web address leads to a page over ten redirects
+- **THEN** a revision is added, with the content of that page
+
+#### Scenario: A page behind eleven redirects is refused
+- **WHEN** a web address leads to a page over eleven redirects
+- **THEN** the command fails, names the address, and says that the page was redirected more than 10 times
 
 #### Scenario: A page that is not found is refused
 - **WHEN** a web server answers with the status 404

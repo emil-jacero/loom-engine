@@ -69,7 +69,7 @@ Settled at Program design.
 - `kernel.ParseSource(text string) (Source, error)` reads what a person typed. `Source` holds `Type` (`SourceFile`, `SourceWeb`, `SourceGit` or `SourceOCI`), `Text` (the text as typed), `Place` and `Ref`.
 - The place of a git source is the address without `git+` and without the name. The name is the text after the last `@` of the path. The place of an OCI source is the registry and the repository. The name is a tag or a digest. A web page and a file have no name.
 - It makes no call and reads no file.
-- Errors: a source with a password, a web address with a user name, a git source with no name, a name that starts with a hyphen, an OCI source with no registry, repository, tag or digest, and a source of more than 1000 characters. No error prints the password or the user name of a web address.
+- Errors: a source with a password, a user name in a web address, in a `git+https` or `git+http` source and in an OCI source, a git source with no name, a name that starts with a hyphen, an OCI source with no registry, repository, tag or digest, and a source of more than 1000 characters. No error prints the password or that user name.
 - `kernel.ParseArtifactRef` keeps its form. An address with a broken percent form is refused before its number is read.
 
 ### Storage kind git
@@ -77,25 +77,25 @@ Settled at Program design.
 - `kernel.StorageKind` is the interface of both kinds:
   - `Resolve(ctx context.Context, src Source) (Pointer, error)` turns the name in a source into a `Pointer` with `Place`, `ContentID` and `MediaType`. It has read and checked the record when it returns.
   - `Read(ctx context.Context, place, contentID string) ([]byte, error)` returns the record, checked against the content id.
-- `kernel.GitKind{}` is the kind `git`. A name is looked up as a branch, then as a tag, then taken as a commit id when it has 40 or 64 hex digits. An annotated tag gives its commit.
+- `kernel.GitKind{MaxDownload}` is the kind `git`. A field of zero means the limit of the spec, 100 MiB for all that git downloads in one read. A name is looked up as a branch, then as a tag, then taken as a commit id when it has 40 or 64 hex digits. An annotated tag gives its commit.
 - The media type is `text/x-git-commit`.
 - Each call ends after `kernel.ReadTimeout` (60 seconds), and a record has at most `kernel.MaxRecord` (4 MiB).
-- Errors: git is missing, the name does not exist at the place, a short commit id, the place cannot be read (with the first line that git said, and no login in it), the record does not match, and the time is over.
+- Errors: git is missing, the name does not exist at the place, a short commit id, the place cannot be read (with the first line that git said, and no login in it), the download is too large, the record does not match, and the time is over.
 - It hides the git program, its settings, the temporary repository and the hash of a commit.
 
 ### Storage kind OCI
 
 - `kernel.OCIKind{}` is the kind `oci`, with the interface above. It reads the login files from the environment of the program.
-- It looks for a login in the file of docker first (`DOCKER_CONFIG`, else `.docker` in the home folder), and then in the files of podman (`REGISTRY_AUTH_FILE`, else `containers/auth.json` in `XDG_RUNTIME_DIR` and in the config folder). It never writes one of them.
+- It looks for a login in the file of docker first (`DOCKER_CONFIG`, else `.docker` in the home folder), and then in the files of podman (`REGISTRY_AUTH_FILE`, else `containers/auth.json` in `XDG_RUNTIME_DIR` and in the config folder). It never writes one of them. It passes over a file that it cannot read, and names it when the registry then refuses the read.
 - The place is the registry and the repository. A registry on `localhost`, `127.0.0.1` or `::1` is read with http, and every other one with https.
-- The media type is the one that the registry names for the manifest.
+- The media type is the one that the registry names for the manifest, with no parameter, or `application/octet-stream` when it names none or a text that is no media type.
 - Errors: the tag or the digest does not exist, a login is needed, the registry cannot be reached, the content does not match, the record is too large, and the time is over. Each names the place.
 - It hides the library, the token exchange and the two names of Docker Hub.
 
 ### Web reader
 
 - `kernel.WebReader{Timeout, MaxBytes}` has one method, `Read(ctx context.Context, address string) (content []byte, mediaType string, err error)`. A field of zero means the limit of the spec: 60 seconds and 100 MiB.
-- Errors: the server cannot be reached, an answer that is no success (with its status), an answer with no content, too many bytes, and the time is over. Each names the address.
+- Errors: the server cannot be reached, an answer that is no success (with its status), an answer with no content, more than ten redirects, too many bytes, and the time is over. Each names the address.
 - It hides the redirects and how the limit is counted.
 
 ### Revision store
@@ -129,6 +129,9 @@ Every command exits 0 when it did what it says, and 1 with one line `loom: <mess
 Settled at Program design.
 
 - go, `oras.land/oras-go/v2`, v2.7.1, new, `evidence/02-oci-library/oras-go/sheet.md`
+- go, `github.com/opencontainers/go-digest`, v1.0.0, new, indirect: `oras-go` needs it (ADR 0027)
+- go, `github.com/opencontainers/image-spec`, v1.1.1, new, indirect: `oras-go` needs it (ADR 0027)
+- go, `golang.org/x/sync`, v0.25.0, new in `go.mod`, indirect: `oras-go` needs it (ADR 0027)
 
 ## Docs
 
@@ -179,7 +182,7 @@ Evidence: none
 
 ### S3: The names, the limits and the refusals of git
 
-Delivers: storage-kinds "A branch that moves changes no revision", "A second add of a branch that moved is revision 2", "An annotated tag gives its commit", "A full commit id is taken", "A commit of a repository with SHA-256 ids is read", "A place that is gone fails and keeps the revision", "A git source with no name is refused", "A short commit id is refused", "A name that does not exist is refused", "A name that reads as an option is refused", "A source that is too long is refused", "A password in a source is refused", "A user name with no password in a web address is refused", "The user name of an ssh address is taken", "Git asks no question", "Another transport of git is refused", "A commit without git is refused"; artifact-revisions "A media type for a pointer is refused", "The same source with the same content changes nothing", "The same commit by another name is a new revision", "A file whose name starts like a source is added by its path".
+Delivers: storage-kinds "A branch that moves changes no revision", "A second add of a branch that moved is revision 2", "An annotated tag gives its commit", "A full commit id is taken", "A commit of a repository with SHA-256 ids is read", "A place that is gone fails and keeps the revision", "A git source with no name is refused", "A short commit id is refused", "A name that does not exist is refused", "A name that reads as an option is refused", "A source that is too long is refused", "A password in a source is refused", "A user name with no password in a web address is refused", "A user name with no password in a git web address is refused", "The user name of an ssh address is taken", "Git asks no question", "Another transport of git is refused", "A commit is read without its files", "A download of git that is too large is stopped", "A commit without git is refused"; artifact-revisions "A media type for a pointer is refused", "The same source with the same content changes nothing", "The same commit by another name is a new revision", "A file whose name starts like a source is added by its path".
 Seam: Source text; Storage kind git; Artifact commands
 Depends on: S1
 Done when: each refused git source exits 1 with its message and adds no revision, and an add of a branch that moved is revision 2.
@@ -187,7 +190,7 @@ Evidence: evidence/05-git-safety/README.md (outside tool: names that do not exis
 
 ### S4: A person points at an OCI artifact
 
-Delivers: storage-kinds "An OCI artifact becomes a pointer", "Show prints the manifest", "A digest is taken", "A manifest that does not match is refused", "A manifest that is too large is refused", "A registry that cannot be reached is named", "A registry that leaves out the length is read", "An OCI source with no tag is refused", "A tag that does not exist is refused", "A private registry is read with the login of docker", "A private registry is read with the login of podman", "A private registry without a login is refused", "A registry on another computer is read with encryption"; artifact-revisions "A pointer has the media type of its record".
+Delivers: storage-kinds "An OCI artifact becomes a pointer", "Show prints the manifest", "A digest is taken", "A manifest that does not match is refused", "A manifest that is too large is refused", "A registry that cannot be reached is named", "A registry that leaves out the length is read", "An OCI source with no tag is refused", "A tag that does not exist is refused", "A private registry is read with the login of docker", "A private registry is read with the login of podman", "A private registry without a login is refused", "A user name with no password in an OCI source is refused", "A login file that cannot be read is passed over", "A login file that cannot be read is named when the login is missing", "A registry on another computer is read with encryption"; artifact-revisions "A pointer has the media type of its record", "A manifest with no media type gets the general one".
 Seam: Source text; Storage kind OCI; Artifact commands
 Depends on: S1
 Done when: an add of `oci://<registry>/charts/app:1.2` prints the digest, `loom artifact show` prints the manifest byte for byte, and a private registry is read with a login file of docker and with one of podman.
@@ -229,8 +232,7 @@ Evidence: none
 
 A fix slice for a bug that the docs writer of S8 found in the code of S5: the reader follows nine redirects, and its message says that ten are allowed.
 
-Delivers: a page behind ten redirects is read, and a page behind eleven is refused with a message that names the limit of ten.
+Delivers: storage-kinds "A page behind ten redirects is read", "A page behind eleven redirects is refused".
 Seam: Web reader
 Depends on: S5
 Done when: with a local server on which `/hop/<n>` redirects n times, `loom artifact add r10 http://127.0.0.1:<port>/hop/10 -m "x"` prints `loom:r10@1 capture`, `/hop/11` fails with "the page was redirected more than 10 times", and `docs/reference.md` says ten.
-Evidence: none

@@ -97,8 +97,8 @@ func TestParseSourceRefusesAnOCISourceThatIsNotOneThing(t *testing.T) {
 }
 
 func TestParseSourceRefusesAUserNameInAnOCISource(t *testing.T) {
-	// Scenario: A password in a source is refused
-	// Fails when: a user name before the registry of an OCI source is taken as a part of the registry, or the message prints it
+	// Scenario: A user name with no password in an OCI source is refused
+	// Fails when: a user name before the registry of an OCI source is taken as a part of the registry, the message does not say that a source holds no login, or the message prints the user name
 	for _, text := range []string{
 		"oci://token@registry.example/charts/app:1.2",
 		"oci://token@registry.example/charts/app@" + appDigest,
@@ -106,7 +106,9 @@ func TestParseSourceRefusesAUserNameInAnOCISource(t *testing.T) {
 		"oci://token:@registry.example/charts/app:1.2",
 	} {
 		t.Run(text, func(t *testing.T) {
-			if message := refusedSource(t, text); strings.Contains(message, "token") {
+			message := refusedSource(t, text)
+			mustSay(t, message, "holds no login")
+			if strings.Contains(message, "token") {
 				t.Errorf("the message %q prints the user name", message)
 			}
 		})

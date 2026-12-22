@@ -20,7 +20,11 @@ import (
 // GitKind is the storage kind git. It reads with the git program of the
 // computer (ADR 0026), with the logins, the ssh keys and the settings of the
 // person, and it fetches into a temporary repository that it removes.
-type GitKind struct{}
+type GitKind struct {
+	// MaxDownload is the most bytes that git downloads in one read. Zero
+	// means 100 MiB.
+	MaxDownload int64
+}
 
 var _ StorageKind = GitKind{}
 
