@@ -740,6 +740,7 @@ The context tool printed this file from the log. Do not edit it: the next print 
 | F12: keep commit 74ece36 'chore(openspec): record the build of journal-replay' as it is? | Keep it as it is | owner |
 | F32: keep the extra refusals of POST /api/runs, and write them into the spec? | Keep them and write them in | owner |
 | F63: keep commit 177c27b with its scope view, or stop? | Keep it as it is | owner |
+| F72: keep merge commit 9acea74 with its scope merge, or stop? | Keep it as it is | owner |
 
 ### How is the change cut into slices?
 
@@ -846,3 +847,15 @@ The context tool printed this file from the log. Do not edit it: the next print 
 **Not chosen:**
 
 - Stop: Verify cannot pass, and Ship waits.
+
+---
+
+### F72: keep merge commit 9acea74 with its scope merge, or stop?
+
+> Keep it as it is
+
+**Why:** 
+
+**Not chosen:**
+
+- Stop: Verify cannot pass, and the push waits.

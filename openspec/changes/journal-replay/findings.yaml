@@ -230,6 +230,77 @@ passes:
   - the diff changes no go.mod, go.sum, requirement file or package.json; design.md
     Libraries says none
   - '4 Answer: past records at HEAD, each recorded as answered (F67-F70)'
+- number: 5
+  kind: scoped
+  base: origin/main
+  rules: openspec/verify.md
+  from: c912f056992e2b77e70a4d8b8785169d02046f58
+  to: ec03218b7720e4a31b93ca2f0532c12541189761
+  at: '2026-12-22T09:09:08Z'
+  ran:
+  - unasked
+  - smell
+  - verify_rules
+  - decisions
+  - openspec
+  - code_review
+  - docs
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  notes:
+  - 'Read the scoped diff c912f05..ec03218: README.md and docs/program-design.md merge
+    resolutions keep the wording each side already had (artifact bullet and revisions/facts
+    paragraph from origin/main, journal, view and bodies text from this change), snapshot_test.go
+    renames the helper keysOf to namesOf with no assertion changed, and build-report.md,
+    findings.yaml and gates.json add run records; no new behaviour, so nothing needs
+    a requirement, scenario, task or Done when line.'
+  - 'Pass 5 (c912f05..ec03218): the only code change is the rename keysOf to namesOf
+    in internal/kernel/snapshot_test.go (a04b301), read in full; it resolves a name
+    clash with keysOf(revs []Revision) of run_revisions_test.go from origin/main,
+    so no duplicate helper remains; the rest are merged docs (no conflict markers
+    left) and run records; no Fowler smell, test smell or CWE Top 25 weakness.'
+  - 'scoped pass c912f05..ec03218 (records, the merge of origin/main with README.md
+    and docs/program-design.md resolved, the keysOf to namesOf test rename); check
+    3: proposal (7 stories) and specs not touched by the pass, pass 3 found every
+    story covered; rule 1: i2c.yaml untouched, test_files patterns all hold a slash
+    and none starts with **; rule 2: proposal keeps its User stories list; rule 3:
+    test command left to the mechanical sub-agent'
+  - 'Pass diff c912f05..ec03218: the merge resolution keeps the bodies(digest, size,
+    data) gzip SHA-256 paragraph of docs/program-design.md (body table schema, agent)
+    and the loom view bullet on 127.0.0.1:7420 with --addr and token (default address
+    and token, agent); the namesOf rename leaves the snapshot scenario (digests, no
+    bodies) unchanged; no decision of the build or verify phase added; context-print
+    decisions matches decisions.md exactly.'
+  - Scoped pass c912f05..ec03218 holds records (build-report, findings.yaml, gates.json),
+    the merge resolution of README.md and docs/program-design.md, and the test helper
+    rename keysOf to namesOf; no spec, design, task or proposal change; 24/24 tasks;
+    validate --strict passes; no conflict marker at HEAD; tasks 11.1 (events and bodies
+    table in program-design.md) and 11.2 (loom view and --addr in README.md and reference.md)
+    still hold after the merge; no CRITICAL, WARNING or SUGGESTION
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
+  - 'Merge 9acea74 resolutions in README.md and docs/program-design.md checked against
+    cmd/loom/artifact.go, cmd/loom/view.go, cmd/loom/main.go and internal/kernel/sqlite.go:
+    the viewer, model call entries, bodies table, revisions, facts table and loom
+    artifact commands are all stated truly; reference.md, architecture.md and snapshots.md
+    agree.'
+  - sh scripts/test.sh passed through runner.py at ec03218 (unit, Python and Go integration
+    tests).
+  - sh scripts/check.sh passed through runner.py at ec03218.
+  - No OFFENCE, UNCOMMITTED, ANSWERED or IGNORED RECORD line; B=0a96921.
+  - findings.py docs exit 0, no retired name line.
+  - findings.py docs exit 0, no link to removed line.
+  - Only the table tests of F3, F4, F33 and F59 lack the line before the first statement;
+    not recorded again.
+  - Every added test has a Fails when line; no two added tests share one.
+  - The diff changes no dependency file; design.md Libraries says none.
+  - 'Four past records answered: F10, F11, F12, F63.'
 findings:
 - id: F1
   pass: 1
@@ -1311,4 +1382,73 @@ findings:
   type: null
   route: merge
   outcome: fixed
+  debt: null
+- id: F72
+  pass: 5
+  check: code_review
+  kind: finding
+  cites: 'docs/commits.md ## Scopes (table and line 30), read before a scope by i2c.yaml
+    repo.rules.commit.read'
+  why: 'Past commit 9acea74 ''chore(merge): merge origin/main into main for journal-replay''
+    uses the scope merge, which the scope table of docs/commits.md does not hold;
+    that table names each scope by a path, and a commit spanning scopes takes the
+    scope the change is about (here openspec or one of the scopes the merge touches).'
+  where: docs/commits.md:5
+  introduced_by: 9acea741eb8d8b23a92b27e80a627edd2831db9f
+  type: null
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F73
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 8cff4b40b6f1eccb43580001f812470c31034878, F10: a docs commit with no
+    scope; the owner kept it (past record in build-report.md).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F74
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit feffacc4a0fc02f25df8cddccd46a579f54a96d5, F11: a docs commit with no
+    scope; the owner kept it (past record in build-report.md).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F75
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 74ece3642c26a905c6d53e03c120047b6c37d783, F12: the build report commit
+    is titled record the build, not record the build report; the owner kept it (past
+    record in build-report.md).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F76
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 177c27bd2958b1579683c61d6794f4f24c8314f4, F63: a docs commit with the
+    scope view for a kernel doc; the owner kept it (past record in build-report.md).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
   debt: null

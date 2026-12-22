@@ -257,9 +257,12 @@ Assumptions of the merge writer: in a bullet that only one side changed, that si
 Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
 Check command: sh scripts/check.sh, passed before 9acea74; the whole suite passed on the merged tree
 
+After pass 5 (scoped, c912f05..ec03218), on the merge round: F72 (code_review, past-commit) answered, the owner kept 9acea74 with its scope merge. Commits: this record only, with decisions.md printed again.
+
 ### Answers
 
 - Answer: past | 8cff4b40b6f1eccb43580001f812470c31034878 | keep | F10 docs commit with no scope | 2026-12-21T23:27:43Z
 - Answer: past | feffacc4a0fc02f25df8cddccd46a579f54a96d5 | keep | F11 docs commit with no scope | 2026-12-21T23:27:43Z
 - Answer: past | 74ece3642c26a905c6d53e03c120047b6c37d783 | keep | F12 build report commit titled record the build, not record the build report | 2026-12-21T23:27:43Z
 - Answer: past | 177c27bd2958b1579683c61d6794f4f24c8314f4 | keep | F63 docs commit with scope view for a kernel doc | 2026-12-22T08:40:27Z
+- Answer: past | 9acea741eb8d8b23a92b27e80a627edd2831db9f | keep | F72 merge commit with scope merge, which docs/commits.md does not list | 2026-12-22T09:58:41Z
