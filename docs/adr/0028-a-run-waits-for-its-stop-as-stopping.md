@@ -2,7 +2,7 @@
 
 Status: decided by the owner, 2026-12-22, in the Idea phase of the change `run-actions`. The change `run-actions` builds it.
 
-**Context.** A person can abandon an open run from the viewer or with `loom abandon`. A ready or waiting run holds no process, so it ends at once. A running run has a launch open in `loom serve`, which only serve can cut. So the abandon of a running run is a request that waits until serve acts on it. The row of a run is the one place that says where the run is, and the kernel never works out a run's state by replaying the journal (principle 3). This decision binds the store, the loop of `loom serve`, `loom status`, the viewer and its API. The drivers, in order, are: one place that says where a run is, and a stop that serve sees within its poll interval.
+**Context.** A person can abandon an open run from the viewer or with `loom abandon`. A ready or waiting run holds no process, so it ends at once. A running run has a launch open in `loom serve`, which only serve can cut. So the abandon of a running run is a request that waits until serve acts on it. The row of a run is the one place that says where the run is. The kernel never works out a run's state by replaying the journal (principle 3). This decision binds the store, the loop of `loom serve`, `loom status`, the viewer and its API. The drivers, in order, are: one place that says where a run is, and a stop that serve sees within its poll interval.
 
 ## Decided
 
@@ -15,8 +15,8 @@ Status: decided by the owner, 2026-12-22, in the Idea phase of the change `run-a
 
 ## Consequences
 
-- Good: `loom status`, the run list and the viewer show a pending stop with no new logic, and serve reads one column.
-- Bad: a sixth status value, which every status check of the kernel, the docs and the API must learn.
+- Good: the row of the run says that a stop waits. `loom status` and the run list of the API read `stopping` from the row, as they read any status. The watch of serve reads the status of one row.
+- Bad: a sixth status value, which every status check of the kernel, the docs and the API must learn. The viewer has code of its own for it. The fold keeps the calls of a stopping run open and marks its open step as running. The page gives a stopping run its own row text, note and style.
 - Confirmation: tests of the store and of the loop end a stopping run as abandoned, and refuse a step end or a retry that would move it elsewhere.
 
 ## Review when
