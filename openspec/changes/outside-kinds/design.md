@@ -224,3 +224,13 @@ Seam: Docs and records
 Depends on: S1, S2, S3, S4, S5, S6, S7
 Done when: each item of the Docs section is true in the docs.
 Evidence: none
+
+### S9: A page behind ten redirects is read
+
+A fix slice for a bug that the docs writer of S8 found in the code of S5: the reader follows nine redirects, and its message says that ten are allowed.
+
+Delivers: a page behind ten redirects is read, and a page behind eleven is refused with a message that names the limit of ten.
+Seam: Web reader
+Depends on: S5
+Done when: with a local server on which `/hop/<n>` redirects n times, `loom artifact add r10 http://127.0.0.1:<port>/hop/10 -m "x"` prints `loom:r10@1 capture`, `/hop/11` fails with "the page was redirected more than 10 times", and `docs/reference.md` says ten.
+Evidence: none
