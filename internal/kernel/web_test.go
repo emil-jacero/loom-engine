@@ -234,6 +234,40 @@ func TestWebReaderFollowsARedirect(t *testing.T) {
 	}
 }
 
+// hopServer starts a web server on which /hop/<n> redirects n times before it
+// gives the advisory page.
+func hopServer(t *testing.T) string {
+	t.Helper()
+	return webServer(t, map[string]http.HandlerFunc{
+		"/hop/{n}": func(w http.ResponseWriter, r *http.Request) {
+			n, err := strconv.Atoi(r.PathValue("n"))
+			switch {
+			case err != nil || n < 0:
+				http.NotFound(w, r)
+			case n == 0:
+				answer(http.StatusOK, "text/html", advisoryPage)(w, r)
+			default:
+				redirect(http.StatusFound, "/hop/"+strconv.Itoa(n-1))(w, r)
+			}
+		},
+	})
+}
+
+func TestWebReaderReadsAPageBehindTenRedirects(t *testing.T) {
+	// Scenario: none (fix slice S9)
+	// Fails when: the tenth redirect is refused, such as when the first request is counted as a redirect
+	mustReadPage(t, WebReader{}, hopServer(t)+"/hop/10", advisoryPage, "text/html")
+}
+
+func TestWebReaderRefusesAPageBehindElevenRedirects(t *testing.T) {
+	// Scenario: none (fix slice S9)
+	// Fails when: the eleventh redirect is followed, or the message does not name the limit of ten or the address that was typed
+	message := pageRefused(t, WebReader{}, hopServer(t)+"/hop/11")
+	if want := "the page was redirected more than 10 times"; !strings.Contains(message, want) {
+		t.Errorf("the message %q does not hold %q", message, want)
+	}
+}
+
 func TestWebReaderEndsAnEndlessRedirect(t *testing.T) {
 	// Scenario: A place that does not answer ends the add
 	// Fails when: a page that leads to itself, or to a new address each time, is followed past the time limit, or the message does not name the address that was typed
