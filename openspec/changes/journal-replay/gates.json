@@ -19,10 +19,10 @@
       "report",
       "open-finding"
     ],
-    "reason": "Verify needed three fix rounds, the build report names bugs it fixed (S5 fold, the JSON reply past the cap) and fix slice S12, and 37 leads stand in the debt log. The one replaced decision is a Program design choice, so changed-decision did not hold.",
+    "reason": "Verify needed three fix rounds, the build report names bugs it fixed (S5 fold, the JSON reply past the cap) and fix slice S12, and 37 leads stand in the debt log. The one replaced decision is a Program design choice, so changed-decision did not hold. A second review of the commits after the first approval (the merge with origin/main, a test helper rename and records) was approved at 35e6c33.",
     "result": "approve",
     "comments": [],
-    "commit": "b7c312905f2d487efa45cff500e76432538ec534",
-    "datetime": "2026-12-22T09:05:32Z"
+    "commit": "35e6c33dd52419064aea11cd33680ab5376ebd8b",
+    "datetime": "2026-12-22T10:20:17Z"
   }
 }
