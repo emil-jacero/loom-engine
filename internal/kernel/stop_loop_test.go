@@ -352,3 +352,97 @@ func TestALaunchCutByItsTimeoutIsStillRetried(t *testing.T) {
 		t.Errorf("journal:\n got %v\nwant %v", got, want)
 	}
 }
+
+// errRead is the error of a read of the store that fails, as a busy store
+// does.
+var errRead = errors.New("database is locked")
+
+// readFails is a stand-in for the store whose Get fails with errRead while
+// failing is on, and is the real store for every other call. Each failed
+// Get is signalled on failed, so that a launch can wait for one.
+type readFails struct {
+	*SQLite
+	mu      sync.Mutex
+	failing bool
+	failed  chan struct{}
+}
+
+func newReadFails(store *SQLite) *readFails {
+	return &readFails{SQLite: store, failed: make(chan struct{}, 1)}
+}
+
+func (s *readFails) setFailing(on bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.failing = on
+}
+
+func (s *readFails) Get(id string) (Run, bool, error) {
+	s.mu.Lock()
+	failing := s.failing
+	s.mu.Unlock()
+	if failing {
+		select {
+		case s.failed <- struct{}{}:
+		default:
+		}
+		return Run{}, false, errRead
+	}
+	return s.SQLite.Get(id)
+}
+
+// scopeDone is a valid envelope of the step scope of research.
+var scopeDone = []byte(`{"outcome": "done", "output": {"angles": [{"question": "what?", "why": "because"}]}}`)
+
+func TestAFailedReadOfTheWatchIsReturnedByTickAfterTheStepResultIsWritten(t *testing.T) {
+	// Scenario: F49, decision of verify: the watch stops at its first failed read, and Tick returns that read error once the launch has returned and its result is written as usual
+	// Fails when: a read of the run's status by the watch fails during the launch and Tick returns no error or one that does not wrap the read error, as when the watch drops it; or the step's result is not written, so the run does not wait at the gate plan with a loom.step.end entry of scope
+	h := newHarness(t, topology(t, research), researchReplies())
+	r := h.start()
+	store := newReadFails(h.store)
+	h.kernel.Store = store
+	h.kernel.Poll = 20 * time.Millisecond
+	h.kernel.Runner = &stopRunner{fakeRunner: h.runner, first: func(context.Context) ([]byte, error) {
+		store.setFailing(true)
+		defer store.setFailing(false)
+		select {
+		case <-store.failed:
+		case <-time.After(notCut):
+			t.Errorf("the watch read the run's status no time during the launch")
+		}
+		return scopeDone, nil
+	}}
+
+	_, err := tickWithin(t, h.kernel, 5*time.Second)
+
+	if !errors.Is(err, errRead) {
+		t.Errorf("Tick returned %v after a failed read of the watch, want an error that wraps %q", err, errRead)
+	}
+	h.expect(r.ID, Waiting, "plan")
+	want := []string{"loom.run.start scope", "loom.step.start scope", "loom.step.end scope"}
+	if got := h.events(r.ID); len(got) < len(want) || !reflect.DeepEqual(got[:len(want)], want) {
+		t.Errorf("journal:\n got %v\nwant it to start with %v", got, want)
+	}
+}
+
+func TestTickUnderAWatchWhoseReadsAllSucceedReturnsNoError(t *testing.T) {
+	// Scenario: F49, decision of verify: the watch stops at its first failed read, and Tick returns that read error once the launch has returned and its result is written as usual
+	// Guard: the watch of today passes over read errors, so this passes before the fix; it guards that the fix returns only a read that failed.
+	// Fails when: Tick returns an error for a launch whose every read of the run's status by the watch succeeded, through the same stand-in store, as when the end of the watch at the launch's return is taken for a failed read
+	h := newHarness(t, topology(t, research), researchReplies())
+	r := h.start()
+	store := newReadFails(h.store)
+	h.kernel.Store = store
+	h.kernel.Poll = 20 * time.Millisecond
+	h.kernel.Runner = &stopRunner{fakeRunner: h.runner, first: func(context.Context) ([]byte, error) {
+		time.Sleep(5 * 20 * time.Millisecond) // a few reads of the watch
+		return scopeDone, nil
+	}}
+
+	worked, err := tickWithin(t, h.kernel, 5*time.Second)
+
+	if err != nil || !worked {
+		t.Fatalf("Tick returned %v, %v under a watch whose reads all succeeded, want true and no error", worked, err)
+	}
+	h.expect(r.ID, Waiting, "plan")
+}

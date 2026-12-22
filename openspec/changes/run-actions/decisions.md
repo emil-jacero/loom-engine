@@ -94,6 +94,12 @@ The context tool printed this file from the log. Do not edit it: the next print 
 
 **Doubt:** S3 touches the loop of loom serve, the riskiest part; a fault there could stop serve or lose a step's result.
 
+### What does the watch of a launch do with a failed read of the store (verify finding F49, principle 2)?
+
+> Stop the watch and have Tick return the read error after the launch result is written
+
+**Doubt:** A passing read error (a busy store) now stops serve where the build passed it over
+
 ## Product design
 
 | Decision | Decided | By |
@@ -105,6 +111,9 @@ The context tool printed this file from the log. Do not edit it: the next print 
 | Does Abandon ask for a confirm? | Yes, a confirm dialog that names the run | agent |
 | What does the page show between a stop request and the end of a running run? | The run as stopping, until loom serve ends it | agent |
 | Which new terms of Product design go into GLOSSARY.md? | Abandon; Stop request | owner |
+| Should loom abandon refuse an unknown flag, and a --reason with no value, with its usage line? | Keep the refusal and write it into the spec | owner |
+| Should the step graph draw the open step of a stopping run as running? | Keep it and write it into the spec | owner |
+| Should the abandon dialog close when you move to another run? | Keep it and write it into the spec | owner |
 
 ### What does Start again do when you press it?
 
@@ -185,6 +194,42 @@ The context tool printed this file from the log. Do not edit it: the next print 
 
 **Note:** The owner gave no note.
 
+---
+
+### Should loom abandon refuse an unknown flag, and a --reason with no value, with its usage line?
+
+> Keep the refusal and write it into the spec
+
+**Why:** 
+
+**Not chosen:**
+
+- Take an unknown flag as the run id: `loom abandon --force r-1` would look up a run called --force and fail with a confusing not-found message.
+
+---
+
+### Should the step graph draw the open step of a stopping run as running?
+
+> Keep it and write it into the spec
+
+**Why:** 
+
+**Not chosen:**
+
+- Remove it: The open step of a stopping run would show as idle while it still runs.
+
+---
+
+### Should the abandon dialog close when you move to another run?
+
+> Keep it and write it into the spec
+
+**Why:** 
+
+**Not chosen:**
+
+- Remove it: A dialog left open could confirm an abandon of a run you left.
+
 ### Critical behaviours
 
 | Behaviour | Criterion | Why | Marked by |
@@ -213,6 +258,7 @@ The context tool printed this file from the log. Do not edit it: the next print 
 | Seam: the page buttons, the stopping display and Start again | Not proven by a test: checked in a browser by the change's verify checklist, as the page of journal-replay was | agent |
 | Gap check: is the cut of a real dagger launch proven? | Not proven by a new test: the stop cancels the same launch context as the timeout, which test/stop.sh and the launch tests prove | agent |
 | Which decisions of Architecture design get a decision record (ADR)? | A run waits for its stop as stopping | owner |
+| How should a step cut by a stop square with principle 2? | Amend principle 2 for a person's abandon | owner |
 
 ### Where does a stop request for a running run live?
 
@@ -376,6 +422,18 @@ The context tool printed this file from the log. Do not edit it: the next print 
 
 **Note:** The owner gave no note.
 
+---
+
+### How should a step cut by a stop square with principle 2?
+
+> Amend principle 2 for a person's abandon
+
+**Why:** 
+
+**Not chosen:**
+
+- Write a step end with the outcome invalid: The journal would say the step was invalid when a person stopped it; and the skip of a run ended before launch still logs and drops.
+
 ## Program design
 
 | Decision | Decided | By |
@@ -396,6 +454,7 @@ The context tool printed this file from the log. Do not edit it: the next print 
 | How does the fold show a call with no end entry in a stopping run? | Open while its launch has not ended; cut once the run has ended | agent |
 | Which runs offer Start again? | Every run that has a workflow folder name in the list, ended or not; otherwise the page says it cannot be started again | agent |
 | What happens to a stopping run under an older loom serve? | It is left alone: an older serve picks only ready runs and requeues only running ones | agent |
+| What does the watch of a launch do with a failed read of the store (verify finding F49, principle 2)? | Stop the watch and have Tick return the read error after the launch result is written | agent |
 
 ### Which journal event records a stop request?
 
@@ -526,6 +585,19 @@ The context tool printed this file from the log. Do not edit it: the next print 
 > It is left alone: an older serve picks only ready runs and requeues only running ones
 
 **Why:** The new status is unknown to it, so it neither launches nor ends the run.
+
+---
+
+### What does the watch of a launch do with a failed read of the store (verify finding F49, principle 2)?
+
+> Stop the watch and have Tick return the read error after the launch result is written
+
+**Why:** Tick already returns every other store error and serve stops on it; writing the launch result first keeps the run whole, and the error is not dropped
+
+**Not chosen:**
+
+- Log the error and keep watching: principle 2 names a logged and dropped error as a violation
+- Cancel the launch on a failed read: a read error would cut a launch that nobody asked to stop
 
 ## Slices and tests
 

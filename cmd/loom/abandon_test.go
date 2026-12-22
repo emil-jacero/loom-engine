@@ -230,3 +230,27 @@ func TestAbandonWithAnUnknownFlagOrAReasonWithNoTextPrintsItsUsageLine(t *testin
 		})
 	}
 }
+
+func TestAbandonWithASingleDashReasonPrintsItsUsageLine(t *testing.T) {
+	// Scenario: An unknown flag is refused
+	// Fails when: loom abandon with the single-dash flag -reason, as -reason <text> or as -reason=<text>, succeeds, fails with another message than its usage line, or changes a run, as when -reason is taken as a spelling of --reason
+	rows := map[string]func(id string) []string{
+		"-reason with a text": func(id string) []string { return []string{"abandon", id, "-reason", "no longer needed"} },
+		"-reason=<text>":      func(id string) []string { return []string{"abandon", id, "-reason=no longer needed"} },
+	}
+	for name, args := range rows {
+		t.Run(name, func(t *testing.T) {
+			id := waitingStubRun(t)
+			before, idBefore := loom(t, "status"), recorded(t, id)
+			if got := loomFails(t, args(id)...); got != abandonUsage {
+				t.Errorf("loom %s failed with %q, want the usage line %q", strings.Join(args(id), " "), got, abandonUsage)
+			}
+			if after := loom(t, "status"); after != before {
+				t.Errorf("the run list changed:\nbefore\n%s\nafter\n%s", before, after)
+			}
+			if !reflect.DeepEqual(recorded(t, id), idBefore) {
+				t.Errorf("the run changed after the refused command")
+			}
+		})
+	}
+}

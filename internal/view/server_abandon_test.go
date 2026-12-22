@@ -324,3 +324,29 @@ func TestAnAbandonThatEndsInANewlineEndsTheRun(t *testing.T) {
 		t.Fatalf("Abandon was called %d times, want once", len(a.calls()))
 	}
 }
+
+func TestAnAbandonOfNullOrAnotherJSONValueThatIsNoObjectIsRefused(t *testing.T) {
+	// Scenario: An abandon that is no single JSON object is refused
+	// Guard: the rows [], "x" and 1 are refused already; the row null is the one of finding F54.
+	// Fails when: an abandon of a waiting run whose body is one JSON value that is no object (null, an empty list, a string or a number), sent as application/json, reaches Abandon, is answered with another status than 400, or changes the run's row or journal, as when null is decoded into the request as an empty object
+	rows := []struct{ name, body string }{
+		{"null", `null`},
+		{"an empty list", `[]`},
+		{"a string", `"x"`},
+		{"a number", `1`},
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			h, a, id := abandonOnLoopback(t)
+			before := storedOf(t, a.store, id)
+			if before.run.Status != kernel.Waiting {
+				t.Fatalf("the run is %s before the abandon, want it waiting", before.run.Status)
+			}
+			status, raw := answer(serve(h, postAbandonOf(id, row.body)))
+			if status != http.StatusBadRequest || len(a.calls()) != 0 {
+				t.Fatalf("an abandon with the body %s: status %d and %d calls of Abandon, want 400 and none: %s", row.body, status, len(a.calls()), raw)
+			}
+			sameStore(t, before, storedOf(t, a.store, id))
+		})
+	}
+}
