@@ -380,3 +380,13 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 /* A ready run on the run screen: queued, and waiting for loom serve. */
 .waitmark { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border-radius: 6px; border: 1px dashed var(--low); color: var(--low); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .note.queued { color: var(--ink-2); font-size: 14px; }
+
+/* The Abandon button of the run header and its confirm dialog. */
+.btn.danger { color: var(--crit); border-color: var(--crit); }
+.btn.danger:hover { background: var(--crit-tint); border-color: var(--crit); }
+#abandon-go { min-height: 34px; padding: 0 12px; font-size: 14px; background: var(--crit); border-color: var(--crit); color: var(--surface); font-weight: 600; }
+dialog.confirm { width: min(520px, calc(100vw - 32px)); padding: 16px 18px 18px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+dialog.confirm::backdrop { background: rgba(42, 35, 27, .35); }
+dialog.confirm h2 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+dialog.confirm h2 code { font-family: var(--font-mono); }
+dialog.confirm textarea { width: 100%; min-height: 56px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font: inherit; color: inherit; resize: vertical; }

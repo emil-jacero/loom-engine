@@ -32,8 +32,9 @@ const (
 	ByViewer = "viewer"
 )
 
-// ErrRunNotFound and ErrRunEnded are the refusals of Abandon, and ErrRunEnded
-// that of a guarded write that finds the run ended.
+// ErrRunNotFound and ErrRunEnded are the refusals of Abandon. ErrRunEnded is
+// also wrapped by Begin, Retry and Finish when their guard finds the run
+// ended, as when a person abandoned it under the kernel.
 var (
 	ErrRunNotFound = errors.New("not found")
 	ErrRunEnded    = errors.New("has ended")
@@ -166,9 +167,9 @@ type Entry struct {
 	Body  json.RawMessage
 }
 
-// Store holds the runs and the journal. Begin, Retry, Finish and Answer are
-// one transaction each, so a change of state and its record land together
-// (principle 4).
+// Store holds the runs and the journal. Begin, Retry, Finish, Answer and
+// Abandon are one transaction each, so a change of state and its record land
+// together (principle 4).
 type Store interface {
 	// CreateRun writes the run's row and its start record, which holds what
 	// each bound memory holds, the pinned module references and digests of a
@@ -199,4 +200,7 @@ type Store interface {
 	Finish(run Run, rec Record, state string, status Status, visits map[string]int) error
 	// Answer records a gate's answer and applies Next to it.
 	Answer(runID, answer, comment string, rows ...FeedbackRow) error
+	// Abandon ends a ready or waiting run as abandoned at a person's
+	// request, with an end record that names who asked and the reason.
+	Abandon(run, by, reason string) (Status, error)
 }

@@ -11,6 +11,10 @@
 // shapes and lines that api/workflows/{name}/drawing has placed. The Start
 // screen sends a start to POST api/runs, which queues the run as loom start
 // does; the new run opens, and a refusal shows the message of loom start.
+// The Abandon button in the header of a run that has not ended opens a
+// confirm dialog that names the run and takes an optional reason; only its
+// confirm sends POST api/runs/{id}/abandon, which ends the run as loom
+// abandon does, and a refusal shows its message in the dialog.
 
 const $ = (id) => document.getElementById(id);
 
@@ -273,6 +277,10 @@ function drawHead(doc) {
   $("run-status").textContent = r.status;
   $("run-status").className = "st " + r.status;
   $("run-wait").hidden = r.status !== "ready";
+  // The button goes by the run as it is now, also while a replay shows an
+  // earlier entry.
+  const now = (view.whole || doc).run;
+  $("run-abandon").hidden = !abandonable(now.status);
   $("run-question").textContent = (r.input && r.input.question) || "";
   $("run-duration").textContent = duration(ms(r.updated) - ms(r.started)) || "0 ms";
   let tokens = 0;
@@ -871,6 +879,7 @@ async function route() {
   const sc = screen();
   const id = sc.name === "run" ? sc.id : "";
   $("error").hidden = true;
+  if ($("abandon").open && abandonForm.run !== id) $("abandon").close();
   $("list").hidden = sc.name !== "runs";
   $("run").hidden = sc.name !== "run";
   $("wflist").hidden = sc.name !== "workflows";
@@ -1700,6 +1709,64 @@ $("startform").addEventListener("submit", sendStart);
 $("start-q").addEventListener("input", drawCommand);
 $("start-p").addEventListener("input", drawCommand);
 $("start-memadd").addEventListener("click", () => memoryRow("").focus());
+
+// --- Abandon ---
+
+// abandonable reports whether a run of the status can be abandoned: a run
+// that is ready, running or waiting.
+function abandonable(status) {
+  return status === "ready" || status === "running" || status === "waiting";
+}
+
+const abandonForm = { run: "", sending: false };
+
+// openAbandon opens the confirm dialog for the run on the screen, with an
+// empty reason. Nothing is sent until the person confirms.
+function openAbandon() {
+  if (!view.whole) return;
+  abandonForm.run = view.whole.run.id;
+  $("abandon-run").textContent = abandonForm.run;
+  $("abandon-reason").value = "";
+  $("abandon-refused").hidden = true;
+  $("abandon").showModal();
+  $("abandon-reason").focus();
+}
+
+// sendAbandon sends the abandon of the confirmed dialog once. A run that
+// was abandoned is read again, so that the screen shows its new status; a
+// refusal shows its message in the dialog, which stays open.
+async function sendAbandon(ev) {
+  ev.preventDefault();
+  if (abandonForm.sending) return;
+  const id = abandonForm.run;
+  abandonForm.sending = true;
+  $("abandon-go").disabled = true;
+  $("abandon-refused").hidden = true;
+  try {
+    const resp = await fetch("api/runs/" + encodeURIComponent(id) + "/abandon", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ reason: $("abandon-reason").value }),
+    });
+    if (resp.ok) {
+      $("abandon").close();
+      if (selected() === id) await route();
+      return;
+    }
+    $("abandon-msg").textContent = `${resp.status}: ${(await resp.text()).trim()}`;
+    $("abandon-refused").hidden = false;
+  } catch (err) {
+    $("abandon-msg").textContent = String(err.message || err);
+    $("abandon-refused").hidden = false;
+  } finally {
+    abandonForm.sending = false;
+    $("abandon-go").disabled = false;
+  }
+}
+
+$("run-abandon").addEventListener("click", openAbandon);
+$("abandonform").addEventListener("submit", (ev) => sendAbandon(ev).catch(showError));
+$("abandon-cancel").addEventListener("click", () => $("abandon").close());
 
 window.addEventListener("hashchange", () => route().catch(showError));
 route().catch(showError);

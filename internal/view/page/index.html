@@ -42,6 +42,7 @@
     <span id="run-status" class="st"></span>
     <span id="run-wait" class="waitmark" hidden title="A ready run is queued. loom serve runs it; until then nothing runs and nothing is spent.">waits for <code>loom serve</code></span>
     <span id="run-live" class="livemark" hidden title="The page follows the journal of this run."><i></i>live</span>
+    <button id="run-abandon" class="btn danger" type="button" hidden title="End this run for good as abandoned">Abandon</button>
     <span id="run-question" class="q"></span>
     <span class="stats">
       <span>Duration <b id="run-duration"></b></span>
@@ -178,5 +179,23 @@
     </div>
   </div>
 </main>
+
+<dialog id="abandon" class="confirm" aria-labelledby="abandon-title">
+  <form id="abandonform" novalidate>
+    <h2 id="abandon-title">Abandon the run <code id="abandon-run"></code>?</h2>
+    <p class="hint">The run ends for good as <code>abandoned</code>, at the step it is at. It cannot be resumed. This is <code>loom abandon</code>.</p>
+    <label class="lbl" for="abandon-reason">Reason <span class="opt">(optional)</span></label>
+    <p class="hint">The journal keeps it with the end of the run. This is <code>--reason</code>; leave it empty for none.</p>
+    <textarea id="abandon-reason"></textarea>
+    <div id="abandon-refused" class="refused" role="alert" hidden>
+      <b>The abandon was refused</b>
+      <pre id="abandon-msg"></pre>
+    </div>
+    <div class="go">
+      <button id="abandon-go" class="btn danger" type="submit">Abandon the run</button>
+      <button id="abandon-cancel" class="btn" type="button">Cancel</button>
+    </div>
+  </form>
+</dialog>
 </body>
 </html>

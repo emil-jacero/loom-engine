@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -24,8 +25,10 @@ import (
 var pageFiles embed.FS
 
 // Server serves the page and its HTTP API from the store and the workflow
-// folders. It only reads them: the one write, POST /api/runs, goes through
-// Start, which queues a run as loom start does.
+// folders. It only reads them, but for two writes, each through a function
+// that cmd/loom gives: POST /api/runs goes through Start, which queues a run
+// as loom start does, and POST /api/runs/{id}/abandon goes through Abandon,
+// which ends a run as loom abandon does.
 type Server struct {
 	Store     *kernel.SQLite
 	Workflows string // the folder of LOOM_WORKFLOWS
@@ -42,7 +45,11 @@ type Server struct {
 	// it: loom serve runs it. cmd/loom gives it. It answers the id of the
 	// new run, or the error of loom start when it refuses.
 	Start func(ctx context.Context, req StartRequest) (runID string, err error)
-	// Abandon ends a run at the request of the page. cmd/loom gives it.
+	// Abandon ends a run at the request of the page, as loom abandon does
+	// with who asked viewer. cmd/loom gives it. It answers the run's new
+	// status, or the error of the store when it refuses: one that wraps
+	// kernel.ErrRunNotFound for an unknown run, or kernel.ErrRunEnded for
+	// a run that has ended.
 	Abandon func(ctx context.Context, run, reason string) (status string, err error)
 }
 
@@ -81,6 +88,7 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/runs", s.start)
 	mux.HandleFunc("GET /api/runs/{id}", s.runDoc)
 	mux.HandleFunc("GET /api/runs/{id}/stream", s.stream)
+	mux.HandleFunc("POST /api/runs/{id}/abandon", s.abandon)
 	mux.HandleFunc("GET /api/bodies/{digest}", s.body)
 	mux.HandleFunc("GET /api/workflows", s.workflows)
 	mux.HandleFunc("GET /api/workflows/{name}/drawing", s.drawing)
@@ -211,6 +219,53 @@ func (s Server) start(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(map[string]string{"id": id}) //nolint:errcheck // the page has gone away
+}
+
+// abandonRequest is the JSON object of POST /api/runs/{id}/abandon: the
+// reason of the person, which may be empty or left out.
+type abandonRequest struct {
+	Reason string `json:"reason"`
+}
+
+// abandon ends a run at the request of the page: POST
+// /api/runs/{id}/abandon. The body is one JSON object of an abandonRequest,
+// sent as application/json and at most startBodyLimit long, as the body of
+// a start; any other body is answered with 400 and reaches no Abandon.
+// Abandon is called once. The new status is answered with 200 and
+// {status}. An error of Abandon is answered with its message alone: 404
+// for an unknown run, 409 for a run that has ended, and 500 for any other.
+func (s Server) abandon(w http.ResponseWriter, r *http.Request) {
+	if s.Abandon == nil {
+		http.Error(w, "this viewer abandons no run", http.StatusNotImplemented)
+		return
+	}
+	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
+		http.Error(w, "the body of an abandon is a JSON object, sent as application/json", http.StatusBadRequest)
+		return
+	}
+	var req abandonRequest
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, startBodyLimit))
+	if err := dec.Decode(&req); err != nil {
+		http.Error(w, "the body of an abandon is not a JSON object with an optional reason: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		http.Error(w, "the body of an abandon holds more than one JSON object", http.StatusBadRequest)
+		return
+	}
+	status, err := s.Abandon(r.Context(), r.PathValue("id"), req.Reason)
+	switch {
+	case errors.Is(err, kernel.ErrRunNotFound):
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	case errors.Is(err, kernel.ErrRunEnded):
+		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	case err != nil:
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, map[string]string{"status": status})
 }
 
 // runDoc answers the view document of one run, with the status and the

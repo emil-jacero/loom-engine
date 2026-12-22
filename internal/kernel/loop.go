@@ -2,6 +2,7 @@ package kernel
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -21,6 +22,9 @@ type Kernel struct {
 }
 
 // Tick does one launch for one run. It returns false when no run is ready.
+// A run that ended under it, as when a person abandoned it between its pick
+// and a write of the kernel, is left alone: Tick prints one line on standard
+// error and returns true. Any other error of the store is returned.
 func (k *Kernel) Tick(ctx context.Context) (bool, error) {
 	run, ok, err := k.Store.NextReady(k.skipped...)
 	if err != nil || !ok {
@@ -40,7 +44,7 @@ func (k *Kernel) Tick(ctx context.Context) (bool, error) {
 
 	if run.Launches >= MaxLaunches {
 		rec := Record{Outcome: Invalid, Error: fmt.Sprintf("%d launches returned no valid envelope", run.Launches)}
-		return true, k.finish(run, rec)
+		return k.leaveEnded(run, k.finish(run, rec))
 	}
 
 	bundle, err := k.Store.Bundle(run)
@@ -53,6 +57,9 @@ func (k *Kernel) Tick(ctx context.Context) (bool, error) {
 	}
 	defer remove()
 	if err := k.Store.Begin(run, bundle); err != nil {
+		if errors.Is(err, ErrRunEnded) {
+			return k.leaveEnded(run, err)
+		}
 		return false, err
 	}
 
@@ -63,28 +70,40 @@ func (k *Kernel) Tick(ctx context.Context) (bool, error) {
 	out, err := k.Runner.Launch(launchCtx, run.Module, step, bundle, folder)
 	cancel()
 	if err != nil {
-		return true, k.Store.Retry(run, "launch: "+err.Error())
+		return k.leaveEnded(run, k.Store.Retry(run, "launch: "+err.Error()))
 	}
 	env, err := ParseEnvelope(out)
 	if err == nil {
 		err = CheckMemoryWrites(env.Artifacts, run.Topology, run.Memory)
 	}
 	if err != nil {
-		return true, k.Store.Retry(run, err.Error())
+		return k.leaveEnded(run, k.Store.Retry(run, err.Error()))
 	}
 
 	refs, err := k.Artifacts.PutAll(env.Artifacts)
 	if err != nil {
 		return false, err
 	}
-	return true, k.finish(run, Record{
+	return k.leaveEnded(run, k.finish(run, Record{
 		Outcome:       env.Outcome,
 		Output:        env.Output,
 		Conversations: env.Conversations,
 		ToolCalls:     env.ToolCalls,
 		Artifacts:     refs,
 		Error:         env.Error,
-	})
+	}))
+}
+
+// leaveEnded is the answer of Tick to the error of a write of the store
+// that recorded the work on run. A run that ended under the kernel, whose
+// error wraps ErrRunEnded, is left alone with one line on standard error,
+// and Tick goes on. Any other error is returned as it is.
+func (k *Kernel) leaveEnded(run Run, err error) (bool, error) {
+	if errors.Is(err, ErrRunEnded) {
+		fmt.Fprintf(os.Stderr, "loom: run %s is left alone: %v\n", run.ID, err)
+		return true, nil
+	}
+	return true, err
 }
 
 // snapshotFolder writes the snapshot folder of one launch, for a step that
@@ -121,7 +140,8 @@ func (k *Kernel) finish(run Run, rec Record) error {
 }
 
 // Serve makes interrupted runs ready again, then ticks until ctx ends. With
-// drain it returns as soon as no run is ready.
+// drain it returns as soon as no run is ready. A run that ended under it is
+// left alone (Tick); any other error ends it.
 func (k *Kernel) Serve(ctx context.Context, poll time.Duration, drain bool) error {
 	if err := k.Store.Requeue(); err != nil {
 		return err

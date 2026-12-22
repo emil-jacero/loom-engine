@@ -494,6 +494,13 @@ func (s *SQLite) Begin(r Run, bundle []byte) error {
 			return err
 		}
 		if n, _ := res.RowsAffected(); n != 1 {
+			status, err := endedAs(tx, r.ID)
+			if err != nil {
+				return err
+			}
+			if status != "" {
+				return fmt.Errorf("run %s: %w: %w as %s", r.ID, ErrNotReady, ErrRunEnded, status)
+			}
 			return fmt.Errorf("run %s: %w", r.ID, ErrNotReady)
 		}
 		launch, err := launches(tx, r.ID)
@@ -517,6 +524,13 @@ func (s *SQLite) Retry(r Run, reason string) error {
 			return err
 		}
 		if n, _ := res.RowsAffected(); n != 1 {
+			status, err := endedAs(tx, r.ID)
+			if err != nil {
+				return err
+			}
+			if status != "" {
+				return ended(r.ID, status)
+			}
 			return fmt.Errorf("run %s: retry: the run is not running", r.ID)
 		}
 		return record(tx, now, r.ID, EventRetry, r.State,
@@ -826,9 +840,72 @@ func (s *SQLite) answer(runID, method, answer, comment string, rows []FeedbackRo
 	return ids, nil
 }
 
-// Abandon ends an open run for good at a person's request.
+// Abandon ends an open run for good at a person's request. A ready or
+// waiting run ends as abandoned at its state: its row and its loom.run.end
+// entry, which names who asked (ByCLI or ByViewer) and the reason when there
+// is one, are written in one transaction. The state, the visits and the
+// launches of the row stay as they are. An unknown run is an error that
+// wraps ErrRunNotFound, an ended run one that wraps ErrRunEnded, and a
+// running run is refused too. A refusal writes nothing.
 func (s *SQLite) Abandon(run, by, reason string) (Status, error) {
-	panic("not implemented")
+	err := s.tx(func(tx *sql.Tx, now string) error {
+		var state string
+		var status Status
+		err := tx.QueryRow(`SELECT state, status FROM runs WHERE id = ?`, run).Scan(&state, &status)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("run %s: %w", run, ErrRunNotFound)
+		}
+		if err != nil {
+			return err
+		}
+		if status.Final() {
+			return ended(run, status)
+		}
+		if status != Ready && status != Waiting {
+			return fmt.Errorf("run %s: is %s, and only a ready or waiting run can be abandoned", run, status)
+		}
+		res, err := tx.Exec(`UPDATE runs SET status = ?, updated = ? WHERE id = ? AND status = ?`,
+			Abandoned, now, run, status)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n != 1 {
+			return fmt.Errorf("run %s: its status changed under the abandon", run)
+		}
+		attrs := map[string]any{"status": Abandoned, "by": by}
+		if reason != "" {
+			attrs["reason"] = reason
+		}
+		return record(tx, now, run, EventRunEnd, state, attrs, map[string]any{})
+	})
+	if err != nil {
+		return "", err
+	}
+	return Abandoned, nil
+}
+
+// endedAs returns the status of a run that has ended, and "" for a run that
+// is open or that the store does not hold. A guarded write reads it when its
+// guard fails, to tell a run that ended under it from any other change.
+func endedAs(tx *sql.Tx, runID string) (Status, error) {
+	var status Status
+	err := tx.QueryRow(`SELECT status FROM runs WHERE id = ?`, runID).Scan(&status)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if status.Final() {
+		return status, nil
+	}
+	return "", nil
+}
+
+// ended is the error of a write that finds the run ended: it wraps
+// ErrRunEnded and names the status the run ended as.
+func ended(runID string, status Status) error {
+	return fmt.Errorf("run %s: %w as %s", runID, ErrRunEnded, status)
 }
 
 // move sets a run's new state in the transaction that holds the record of why.
@@ -848,6 +925,13 @@ func move(tx *sql.Tx, now, runID, state string, status Status, visits string, fr
 		return err
 	}
 	if n, _ := res.RowsAffected(); n != 1 {
+		was, err := endedAs(tx, runID)
+		if err != nil {
+			return err
+		}
+		if was != "" {
+			return ended(runID, was)
+		}
 		return fmt.Errorf("run %s: its status changed under the kernel", runID)
 	}
 	if status.Final() {

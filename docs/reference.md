@@ -10,6 +10,7 @@ The exact behaviour of each feature, with its scenarios, is in `openspec/specs/`
 - `loom serve` runs the kernel loop. It launches the step of each run that is ready, records the result and picks the next step. `--drain` stops it when no run is ready. `--poll` sets how often it looks for a ready run (default `1s`). `--timeout` sets the time limit of one launch (default `30m`).
 - `loom status` lists the runs. `loom status <run>` shows one run: its status, the step it is at, the answers and the methods of the gate at which it waits, the file of each artifact, the journal, and the output of the last step.
 - `loom answer <run> <answer>` answers the gate at which a run waits. `--comment "<text>"` adds a comment to the answer, and the step that runs next receives it.
+- `loom abandon <run> [--reason "<text>"]` ends a ready or waiting run for good as `abandoned`, at the step it is at, and prints `<run>: abandoned at <state>`. The flag may come before or after the run, and `--reason=<text>` works too. The end entry `loom.run.end` of the run holds the status, who asked (`cli`) and the reason, or no reason when none is given. The command exits with 0. It exits with 1 and one line on standard error for an unknown run (`run <run>: not found`), for a run that has ended (`run <run>: has ended as <status>`), and with its usage line for no run or more than one, and then it changes nothing. A run that is abandoned is never launched, and takes no answer. `loom serve` leaves a run that was abandoned under it alone, and goes on with the next run.
 - `loom view` serves the viewer of the runs in the store, until it is stopped. "The viewer" says more.
 - `loom help` prints every command and every environment variable.
 
@@ -19,7 +20,7 @@ A run has one of five statuses:
 - `running`: a launch is open.
 - `waiting`: a gate waits for an answer. A waiting run holds no process, so `loom serve` and the Dagger engine can stop and start again.
 - `delivered`: the run reached its end.
-- `abandoned`: a step ended with no way on.
+- `abandoned`: a step ended with no way on, or a person abandoned the run with `loom abandon` or in the viewer.
 
 The store (`loom.db`) and the artifacts (`artifacts/`) are in `.loom/`. `LOOM_HOME` names another folder.
 
@@ -53,13 +54,14 @@ The page listens on a random port on every network interface, not only on the lo
 - It lists the runs, the newest first. For one run it shows the steps, the lanes, the feed of entries and a detail panel. A model call shows its thinking, its text and its tool calls, and its raw request and reply on demand.
 - A run that is still going is followed live. The page replays a run entry by entry: it asks `api/runs/<run>?at=<seq>` for the run as it stood after each entry. Showing a run and replaying it change nothing in the store.
 - It lists each workflow folder under `LOOM_WORKFLOWS` and draws each one. A folder whose `workflow.json` does not load is listed with its error, and has no drawing.
-- Its Start screen queues a run as `loom start` does, and refuses a start with the same message. It takes a workflow only by its name in the list, never by a path. It never runs the run: `loom serve` does.
+- It writes the store in two ways only: a start and an abandon. Its Start screen queues a run as `loom start` does, and refuses a start with the same message. It takes a workflow only by its name in the list, never by a path. A start never runs the run: `loom serve` does.
+- The header of a run that is ready, running or waiting has an Abandon button. It opens a confirm dialog that names the run and takes an optional reason. Only a confirm ends the run, as `loom abandon` does, with who asked `viewer`. A cancel sends nothing. A refused abandon shows its message in the dialog.
 - `loom view` runs until it is stopped. Ctrl-C ends it with the exit code 0. It ends with 1 and an error when it cannot listen on the address or open the store.
 
 `--addr <host:port>` sets another address (ADR 0023).
 
 - On a loopback address, the default, the viewer refuses a request whose Host or Origin is not its own, with the HTTP status 403.
-- On any other address, `loom view` makes a new token, and the URL it prints holds it as `?token=`. A request with the token gets the cookie `loom_view`, which is HttpOnly and SameSite=Strict. A request with neither the token nor the cookie is refused with the HTTP status 401. Whoever has the URL can read every prompt and start runs.
+- On any other address, `loom view` makes a new token, and the URL it prints holds it as `?token=`. A request with the token gets the cookie `loom_view`, which is HttpOnly and SameSite=Strict. A request with neither the token nor the cookie is refused with the HTTP status 401. Whoever has the URL can read every prompt, and start and abandon runs.
 
 The page reads the HTTP API of the viewer:
 
@@ -67,6 +69,7 @@ The page reads the HTTP API of the viewer:
 |---|---|
 | `GET /api/runs` | The run list: the id, the workflow, the status, the step and the times of each run. |
 | `POST /api/runs` | Queues a run. The body is a JSON object with `workflow`, `question`, `prompt` and a list `memory`, as the arguments of `loom start`. `workflow` is the name of a workflow of the list, a folder right under `LOOM_WORKFLOWS`. It answers 201 with the id of the run, or 400 with the message of `loom start`. A path as `workflow` gets 400, also a path to a folder that holds a `workflow.json`. |
+| `POST /api/runs/<run>/abandon` | Abandons a run, as `loom abandon` does with who asked `viewer`. The body is a JSON object with an optional `reason`, sent as `application/json`, at most 1 MiB; `{}` is an abandon with no reason. It answers 200 with the new `status`, 404 for an unknown run, 409 for a run that has ended, 400 for any other body, and 500 with the message of any other error. A refused abandon changes nothing. |
 | `GET /api/runs/<run>` | The run as a document of its steps, launches, model calls and entries. Its status and its current step are those of the run's row. `?at=<seq>` gives it as it stood after that entry, with the status and the step that the entries up to it give. |
 | `GET /api/runs/<run>/stream` | The same document as server-sent events, each time the run changes, until the run is delivered or abandoned. |
 | `GET /api/bodies/<digest>` | The raw request or reply body of a model call, as it was stored. |

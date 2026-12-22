@@ -87,13 +87,14 @@ type Store interface {
     Retry(Run, reason string) error      // loom.retry record, status ready
     Finish(Run, Record, state string, Status, visits map[string]int) error
     Answer(runID, answer, comment string) error // answer record and Next(), together
+    Abandon(run, by, reason string) (Status, error) // ready or waiting -> abandoned, with loom.run.end
 }
 type Runner interface {
     Launch(ctx context.Context, module string, s Step, bundle []byte, snapshotFolder string) ([]byte, error)
 }
 ```
 
-`Begin`, `Retry`, `Finish` and `Answer` are one transaction each. An error from `Launch` is a failed launch.
+`Begin`, `Retry`, `Finish`, `Answer` and `Abandon` are one transaction each. An error from `Launch` is a failed launch.
 
 ## Store
 
@@ -101,7 +102,7 @@ type Runner interface {
 
 `runs` holds the fields of `Run`, one row per run. `journal(seq INTEGER PRIMARY KEY, run_id, time, event, step, attrs, body)` holds one row per record. `bodies(digest TEXT PRIMARY KEY, size, data)` holds the raw request and reply body of each model call once, gzip compressed, keyed by the SHA-256 digest of its raw bytes (ADR 0022).
 
-Events: `loom.run.start`, `loom.step.start` (the bundle), `loom.step.end` (outcome, output, conversations, tool calls, artifact digests), `loom.retry` (why a launch failed), `loom.gate.answer` and `loom.run.end`. The model proxy writes two more for each model call (ADR 0021): `loom.model_call.start` (the call id, the model, whether the reply streams, and the request by digest and size) and `loom.model_call.end` (the model, the status, the HTTP status, the request id, the stop reason, the duration, the usage, a refused tool or an error, the reply by digest and size, and the thinking, text and tool calls of the reply).
+Events: `loom.run.start`, `loom.step.start` (the bundle), `loom.step.end` (outcome, output, conversations, tool calls, artifact digests), `loom.retry` (why a launch failed), `loom.gate.answer` and `loom.run.end` (the status, and `by` and `reason` when a person ended the run). The model proxy writes two more for each model call (ADR 0021): `loom.model_call.start` (the call id, the model, whether the reply streams, and the request by digest and size) and `loom.model_call.end` (the model, the status, the HTTP status, the request id, the stop reason, the duration, the usage, a refused tool or an error, the reply by digest and size, and the thinking, text and tool calls of the reply).
 
 ## The bundle and the envelope
 
@@ -208,7 +209,7 @@ loom serve
    └─ store.Finish(run, endRecord(env, digests), state, status, visits)
 ```
 
-`loom answer` calls `store.Answer`, which applies `Next()` to the gate's answer.
+`loom answer` calls `store.Answer`, which applies `Next()` to the gate's answer. `loom abandon` and the viewer call `store.Abandon`.
 
 ## Test expectations
 

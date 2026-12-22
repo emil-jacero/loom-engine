@@ -1,6 +1,6 @@
 // Command loom checks workflow folders, starts runs, shows them, answers their
-// gates on the command line or on a page, reads the revisions of artifacts,
-// runs the kernel loop, and serves the viewer of the runs.
+// gates on the command line or on a page, abandons them, reads the revisions
+// of artifacts, runs the kernel loop, and serves the viewer of the runs.
 package main
 
 import (
@@ -50,6 +50,11 @@ const usage = `usage:
                                        workflow has to exist
   loom status [run]                    list the runs, or show one
   loom answer <run> <answer> [--comment "..."] [--feedback <file>]
+  loom abandon <run> [--reason "<text>"]
+                                       end a ready or waiting run for good
+                                       as abandoned, at its state; the
+                                       journal names the command line as
+                                       who asked, and the reason
   loom open <run>                      open the page of a waiting gate, and
                                        save the answer it hands in
   loom review <run> <artifact>         open the page of an artifact, and
@@ -137,6 +142,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return status(store, artifacts, rest, out)
 	case "answer":
 		return answer(store, rest, out)
+	case "abandon":
+		return abandon(store, rest, out)
 	case "open":
 		return open(ctx, store, runner, rest, out)
 	case "review":

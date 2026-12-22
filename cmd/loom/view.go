@@ -28,7 +28,8 @@ const viewUsage = "usage: loom view [--addr <host:port>]"
 // serveView serves the viewer until ctx ends: loom view. It prints the URL
 // of the page once it listens. On an --addr that is not a loopback address
 // it makes a new random token, and the URL holds it as ?token=. The Start of
-// the viewer queues a run through start, with runner, as loom start does.
+// the viewer queues a run through start, with runner, as loom start does,
+// and its Abandon ends a run through the store, as loom abandon does.
 func serveView(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("view", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -52,7 +53,7 @@ func serveView(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 	srv := &http.Server{
 		Handler: view.Server{
 			Store: store, Workflows: env("LOOM_WORKFLOWS", "workflows"), Addr: *addr, Token: token,
-			Start: viewStart(store, runner),
+			Start: viewStart(store, runner), Abandon: viewAbandon(store),
 		}.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		// Each request lives in ctx, so that the stream of a live run ends
@@ -103,6 +104,17 @@ func viewStart(store *kernel.SQLite, runner kernel.Runner) func(context.Context,
 			return "", err
 		}
 		return strings.TrimSpace(out.String()), nil
+	}
+}
+
+// viewAbandon gives the Abandon of the viewer: it ends the run through the
+// store, as loom abandon does, with who asked viewer, and answers the run's
+// new status. A refusal of the store is its error, unchanged, so that the
+// viewer can tell an unknown run from an ended one.
+func viewAbandon(store *kernel.SQLite) func(context.Context, string, string) (string, error) {
+	return func(_ context.Context, run, reason string) (string, error) {
+		status, err := store.Abandon(run, kernel.ByViewer, reason)
+		return string(status), err
 	}
 }
 
