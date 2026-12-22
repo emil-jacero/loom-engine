@@ -1,0 +1,13 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "contract"
+    ],
+    "reason": "The change adds lines to the output of loom artifact list --run and refuses an envelope with one of three artifact names, which are public contracts. At the autonomy run the plan is shown in any case.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-22T18:56:11Z"
+  }
+}
