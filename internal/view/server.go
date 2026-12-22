@@ -52,6 +52,8 @@ type Server struct {
 	// kernel.ErrRunEnded for a run that has ended, or kernel.ErrRunStopping
 	// for a run that is already stopping.
 	Abandon func(ctx context.Context, run, reason string) (status string, err error)
+	// Answer answers the gate at which a run waits, with the method viewer.
+	Answer func(ctx context.Context, run string, a kernel.GateAnswer) (status, state string, err error)
 }
 
 // StartRequest is the JSON object of POST /api/runs: the arguments of loom
