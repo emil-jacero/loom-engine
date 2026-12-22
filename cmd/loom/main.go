@@ -89,6 +89,13 @@ const usage = `usage:
   loom artifact list --run <run>       list what a run took in when it
                                        started and each revision it wrote
   loom serve [--drain] [--poll 1s] [--timeout 30m]
+                                       launch the steps of ready runs. Every
+                                       --poll it looks for a ready run, and
+                                       reads the status of the run whose step
+                                       is launched: it cuts the launch of a
+                                       stopping run and ends the run as
+                                       abandoned. At its start it ends each
+                                       stopping run as abandoned
   loom view [--addr <host:port>]       serve the viewer of the runs of
                                        LOOM_HOME on http://127.0.0.1:7420/,
                                        or on --addr, until it is stopped.
@@ -550,7 +557,7 @@ func answer(store *kernel.SQLite, args []string, out io.Writer) error {
 func serve(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, artifacts kernel.Artifacts, args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	drain := fs.Bool("drain", false, "stop when no run is ready")
-	poll := fs.Duration("poll", time.Second, "how often to look for a ready run")
+	poll := fs.Duration("poll", time.Second, "how often to look for a ready run, and to read the status of a launched run")
 	timeout := fs.Duration("timeout", 30*time.Minute, "the time limit of one launch")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -564,7 +571,7 @@ func serve(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, arti
 	}
 	defer proxy.Close()
 	runner.Proxy = proxy
-	k := kernel.Kernel{Store: store, Runner: runner, Artifacts: artifacts, Timeout: *timeout}
+	k := kernel.Kernel{Store: store, Runner: runner, Artifacts: artifacts, Timeout: *timeout, Poll: *poll}
 	return k.Serve(ctx, *poll, *drain)
 }
 

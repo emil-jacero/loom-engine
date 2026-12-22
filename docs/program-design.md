@@ -80,7 +80,7 @@ type Envelope struct{ /* the JSON below, field for field */ }
 
 type Store interface {
     CreateRun(Run) error
-    Requeue() error                      // at startup: running -> ready
+    Requeue() error                      // at startup: running -> ready; stopping -> abandoned, as EndStopped
     NextReady(skip ...string) (Run, bool, error)
     Bundle(Run) ([]byte, error)          // the step's input, built from the store
     Begin(Run, bundle []byte) error      // start record, status running, Launches+1
@@ -88,13 +88,15 @@ type Store interface {
     Finish(Run, Record, state string, Status, visits map[string]int) error
     Answer(runID, answer, comment string) error // answer record and Next(), together
     Abandon(run, by, reason string) (Status, error) // ready or waiting -> abandoned, with loom.run.end; running -> stopping, with loom.stop_request.start
+    EndStopped(run string) error         // stopping -> abandoned, with loom.run.end holding by and reason of the stop request
+    Get(id string) (Run, bool, error)    // one run; the watch of a launch reads its status
 }
 type Runner interface {
     Launch(ctx context.Context, module string, s Step, bundle []byte, snapshotFolder string) ([]byte, error)
 }
 ```
 
-`Begin`, `Retry`, `Finish`, `Answer` and `Abandon` are one transaction each. An error from `Launch` is a failed launch.
+`Begin`, `Retry`, `Finish`, `Answer`, `Abandon` and `EndStopped` are one transaction each. An error from `Launch` is a failed launch.
 
 ## Store
 
@@ -195,18 +197,21 @@ A role's reply is its output. `scope` replies with the plan as one JSON object, 
 
 ```
 loom serve
-├─ store.Requeue()                       # once, at startup
+├─ store.Requeue()                       # once, at startup; ends each stopping run
 └─ Tick()                                # repeated
    ├─ run := store.NextReady()
    ├─ if run.Launches == 2: store.Finish(run, invalid, …); return     # principle 2
    ├─ bundle := store.Bundle(run)
    ├─ store.Begin(run, bundle)
    ├─ out, err := runner.Launch(ctx, module, step, bundle)            # with a time limit
+   │  └─ watch: every Kernel.Poll, store.Get(run.ID); stopping: cancel ctx
+   ├─ if the watch cut the launch: store.EndStopped(run.ID); return
    ├─ env, err2 := ParseEnvelope(out)
    ├─ if err or err2: store.Retry(run, reason); return
    ├─ digests := artifacts.Put(env.Artifacts)
    ├─ state, status, visits := Next(run.Topology, run.State, run.Visits, env.Outcome)
-   └─ store.Finish(run, endRecord(env, digests), state, status, visits)
+   ├─ store.Finish(run, endRecord(env, digests), state, status, visits)
+   └─ if Retry or Finish finds the run stopping: store.EndStopped(run.ID)
 ```
 
 `loom answer` calls `store.Answer`, which applies `Next()` to the gate's answer. `loom abandon` and the viewer call `store.Abandon`.

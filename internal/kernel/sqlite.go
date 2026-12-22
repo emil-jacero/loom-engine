@@ -267,20 +267,24 @@ func (s *SQLite) CreateRun(r Run) error {
 	})
 }
 
+// Requeue makes each running run ready again with a loom.retry entry, and
+// ends each stopping run as abandoned as EndStopped does, all in one
+// transaction.
 func (s *SQLite) Requeue() error {
 	return s.tx(func(tx *sql.Tx, now string) error {
-		rows, err := tx.Query(`SELECT id, state, launches FROM runs WHERE status = ? ORDER BY rowid`, Running)
+		rows, err := tx.Query(`SELECT id, state, status, launches FROM runs WHERE status IN (?, ?) ORDER BY rowid`, Running, Stopping)
 		if err != nil {
 			return err
 		}
 		type open struct {
 			id, state string
+			status    Status
 			launches  int
 		}
 		var found []open
 		for rows.Next() {
 			var o open
-			if err := rows.Scan(&o.id, &o.state, &o.launches); err != nil {
+			if err := rows.Scan(&o.id, &o.state, &o.status, &o.launches); err != nil {
 				rows.Close()
 				return err
 			}
@@ -290,6 +294,12 @@ func (s *SQLite) Requeue() error {
 			return err
 		}
 		for _, o := range found {
+			if o.status == Stopping {
+				if err := endStopped(tx, now, o.id); err != nil {
+					return err
+				}
+				continue
+			}
 			err := record(tx, now, o.id, EventRetry, o.state,
 				map[string]any{"launch": o.launches},
 				map[string]any{"reason": "the kernel stopped during this launch"})
@@ -900,9 +910,72 @@ func (s *SQLite) Abandon(run, by, reason string) (Status, error) {
 	return to, nil
 }
 
-// EndStopped ends a stopping run as abandoned (run-actions, slice S3).
+// EndStopped ends a stopping run as abandoned at its state: its row and its
+// loom.run.end entry are written in one transaction. The entry names who
+// asked and the reason, copied from the run's newest loom.stop_request.start
+// (the reason is left out when the request had none). The state, the visits
+// and the launches of the row stay as they are. An unknown run is an error
+// that wraps ErrRunNotFound, an ended run one that wraps ErrRunEnded, and an
+// open run that is not stopping one that names its status. A refusal writes
+// nothing.
 func (s *SQLite) EndStopped(run string) error {
-	panic("not implemented")
+	return s.tx(func(tx *sql.Tx, now string) error {
+		return endStopped(tx, now, run)
+	})
+}
+
+// endStopped is EndStopped in the transaction tx, which Requeue shares.
+func endStopped(tx *sql.Tx, now, run string) error {
+	var state string
+	var status Status
+	err := tx.QueryRow(`SELECT state, status FROM runs WHERE id = ?`, run).Scan(&state, &status)
+	if errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("run %s: %w", run, ErrRunNotFound)
+	}
+	if err != nil {
+		return err
+	}
+	if status.Final() {
+		return ended(run, status)
+	}
+	if status != Stopping {
+		return fmt.Errorf("run %s: is %s, and only a stopping run is ended as stopped", run, status)
+	}
+	attrs := map[string]any{"status": Abandoned}
+	var raw string
+	err = tx.QueryRow(`SELECT attrs FROM journal WHERE run_id = ? AND event = ? ORDER BY seq DESC LIMIT 1`,
+		run, EventStopRequestStart).Scan(&raw)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		// A stopping run always has its stop request, written with the
+		// status. A journal that lacks it gives no one who asked, and the
+		// run still ends.
+	case err != nil:
+		return err
+	default:
+		var request struct {
+			By     string `json:"by"`
+			Reason string `json:"reason"`
+		}
+		if err := json.Unmarshal([]byte(raw), &request); err != nil {
+			return fmt.Errorf("run %s: the stop request: %w", run, err)
+		}
+		if request.By != "" {
+			attrs["by"] = request.By
+		}
+		if request.Reason != "" {
+			attrs["reason"] = request.Reason
+		}
+	}
+	res, err := tx.Exec(`UPDATE runs SET status = ?, updated = ? WHERE id = ? AND status = ?`,
+		Abandoned, now, run, Stopping)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return fmt.Errorf("run %s: its status changed under the end of its stop", run)
+	}
+	return record(tx, now, run, EventRunEnd, state, attrs, map[string]any{})
 }
 
 // statusOf returns the status of a run, and "" for a run that the store

@@ -174,8 +174,8 @@ type Entry struct {
 	Body  json.RawMessage
 }
 
-// Store holds the runs and the journal. Begin, Retry, Finish, Answer and
-// Abandon are one transaction each, so a change of state and its record land
+// Store holds the runs and the journal. Begin, Retry, Finish, Answer,
+// Abandon and EndStopped are one transaction each, so a change of state and its record land
 // together (principle 4).
 type Store interface {
 	// CreateRun writes the run's row and its start record, which holds what
@@ -185,7 +185,8 @@ type Store interface {
 	CreateRun(Run) error
 	// Requeue runs once at startup. A run found running had an open launch
 	// when the kernel stopped. That launch has failed, and the run is ready
-	// again.
+	// again. A run found stopping got a stop request that no kernel acted
+	// on, and it ends as abandoned as EndStopped ends it, with no launch.
 	Requeue() error
 	// NextReady returns the oldest ready run, with its bound memory. It
 	// passes over the runs whose ids are in skip.

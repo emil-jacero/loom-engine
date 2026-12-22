@@ -22,10 +22,10 @@ The page part of the scenario "A stopping run is shown as stopping" is proven by
 
 ## 3. loom serve honours a stop
 
-- [ ] 3.1 Write the tests: loop tests in `internal/kernel` with a fake runner that blocks until its context is cancelled, on a real store, for a stop during a launch, a step that returns a valid envelope after a stop request, a launch that fails after a stop request, and `Serve` on a store that holds a stopping run; store tests for `EndStopped` and for `Requeue` on a stopping run; covering the scenarios of S3.
-- [ ] 3.2 Add `EndStopped` to `internal/kernel/sqlite.go` and the `Store` interface, with who asked and the reason from the newest stop request; make `Requeue` end each stopping run; add `Get` to the `Store` interface. Check that the store tests of 3.1 pass.
-- [ ] 3.3 Add `Poll` to `Kernel` and the watcher to `Tick` in `internal/kernel/loop.go`, which cancels the launch context of a stopping run, and call `EndStopped` after a cut launch and after an error of `Retry` or `Finish` that wraps `ErrRunStopping`; set `Poll` from `--poll` in `loom serve`. Check that `sh scripts/test.sh` passes.
-- [ ] 3.4 Say at `loom serve` in `docs/reference.md` that it cuts the launch of a stopping run within about one poll interval, and ends each stopping run at its start; add `EndStopped` to the store of `docs/program-design.md`.
+- [x] 3.1 Write the tests: loop tests in `internal/kernel` with a fake runner that blocks until its context is cancelled, on a real store, for a stop during a launch, a step that returns a valid envelope after a stop request, a launch that fails after a stop request, and `Serve` on a store that holds a stopping run; store tests for `EndStopped` and for `Requeue` on a stopping run; covering the scenarios of S3.
+- [x] 3.2 Add `EndStopped` to `internal/kernel/sqlite.go` and the `Store` interface, with who asked and the reason from the newest stop request; make `Requeue` end each stopping run; add `Get` to the `Store` interface. Check that the store tests of 3.1 pass.
+- [x] 3.3 Add `Poll` to `Kernel` and the watcher to `Tick` in `internal/kernel/loop.go`, which cancels the launch context of a stopping run, and call `EndStopped` after a cut launch and after an error of `Retry` or `Finish` that wraps `ErrRunStopping`; set `Poll` from `--poll` in `loom serve`. Check that `sh scripts/test.sh` passes.
+- [x] 3.4 Say at `loom serve` in `docs/reference.md` that it cuts the launch of a stopping run within about one poll interval, and ends each stopping run at its start; add `EndStopped` to the store of `docs/program-design.md`.
 
 ## 4. Start again
 
