@@ -305,3 +305,49 @@ Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text
 Check command: `sh scripts/check.sh`, exit 0 before the fix commits and before the docs commit.
 
 The leads of pass 2 stand in the debt log as D120 to D130.
+
+## Fix round 3
+
+Round 3, after pass 3 of verify (full, `26fbe9c..5106ac9`), which had 6 open findings. Every one is closed. No finding of an earlier pass came back.
+
+| Finding | What it said | Route | Outcome |
+| --- | --- | --- | --- |
+| F64 | The list of names of a git server was cut at 4 MiB, and the spec limits it by the memory only | Test first | Fixed: Loom reads the list line by line |
+| F66 | The docs did not say that git follows a redirect to plain http | Docs | Fixed in `docs/reference.md` |
+| F67 | Warnings of ssh hid the cause of a failure | Test first | Fixed: the message holds the line in which git or ssh says why. The spec names ssh now |
+| F68 | A broken login file was not named when a registry refuses with 403, or with 401 and no way to log in | Test first | Fixed: the files are read before the message is written |
+| F74, F75 | The messages of two past commits do not say why | Past commit | Answered: keep both |
+
+The lead F65, a wrong word in a sentence of the delta spec, is corrected too.
+
+### Commits of round 3
+
+- `6e3848b` test(kernel): cover the cause that ssh and a registry give (`Tests-For: verify`, with the edits of the spec and the plan)
+- `a157bc8` fix(kernel): say why git failed and read a long list of names
+- `9e99dd9` fix(kernel): name a broken login file at every refusal of a registry
+- `f67c1d6` docs(kernel): say that git follows a redirect to plain http
+
+### Checks of round 3
+
+- Red check: five tests were red. One of them covers the text of a web server, which hid the cause in the same way as F67. The other new tests are guards, and the test writer showed each one red under a break in a scratch copy.
+- Break check of the code writer: three breaks, each red.
+- Test lock against `6e3848b`: no test file changed.
+- The whole suite passed after the fix, without cached results, and again after the docs commit. The git, web and registry tests passed twice with the race detector.
+- By hand, with the built program and the real ssh: a server that cannot be reached gives "Connection refused". The refused key and the changed host key are tested with a stand-in that prints the texts of ssh.
+
+### Questions to the owner in round 3
+
+Two, on 2026-12-22, on the two commits. The owner also answered that Loom is for Linux for now, so the macOS build under Bugs left of round 2 needs no work.
+
+### Answers
+
+- Answer: past | 1d7385c53e72c7be48301296d71b43da33ca4e8f | keep | the message has no body that says why the decision record changed | 2026-12-22T15:20Z
+- Answer: past | 54ad8426a1fb956944d0ec47d5e69453d9188e7c | keep | the message has no body that says why the memory has a limit | 2026-12-22T15:20Z
+
+### Rules of round 3
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+Check command: `sh scripts/check.sh`, exit 0 before the fix commits and before the docs commit.
+
+The leads of pass 3 stand in the debt log as D143 to D149.
