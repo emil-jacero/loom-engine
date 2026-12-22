@@ -2,7 +2,7 @@
 
 The roadmap describes this milestone in "4. Artifacts" (`docs/roadmap.md`).
 
-**Status:** started on 2026-12-21. The first change, `artifact-model`, is merged (pull request 32, 2026-12-21). The second change, `outside-kinds`, started on 2026-12-22. The owner approved its result on the same day (pull request 33). The third change, `run-inputs`, started on 2026-12-22 (pull request 34).
+**Status:** started on 2026-12-21. The first change, `artifact-model`, is merged (pull request 32, 2026-12-21). The second change, `outside-kinds`, is merged (pull request 33, 2026-12-22). The third change, `run-inputs`, started on 2026-12-22. The owner approved its result on the same day (pull request 34).
 
 ## The plan
 
@@ -10,7 +10,7 @@ The owner decided on 2026-12-21 that the milestone is built as four changes, one
 
 1. **`artifact-model`: the artifact model with the local file kind.** A revision has facts. An artifact has one address, `loom:` and its name. A person adds a file with `loom artifact add`, reads the facts with `loom artifact facts`, and lists what a run took in and wrote with `loom artifact list --run`. A step sets facts through the envelope. A run takes in only text from a project artifact for now.
 2. **The outside kinds.** A web address is the source of a capture, a copy of what was read. A git commit and an OCI artifact are pointers. This change builds the interface of the storage kinds with the first pointer.
-3. **`run-inputs`: what a run takes in gets a name.** The question and the prompt of a start and the frozen file of a snapshot are artifacts of the run. The owner made this change smaller on 2026-12-22. The answers of the owner are in the decisions of the change `run-inputs`, under `openspec/changes/archive/` once it is archived. Four things wait for a workflow that needs them:
+3. **`run-inputs`: what a run takes in gets a name.** The question and the prompt of a start and the frozen file of a snapshot are artifacts of the run. The owner made this change smaller on 2026-12-22. The answers of the owner are in the decisions of the change `run-inputs`, under `openspec/changes/archive/`. Four things wait for a workflow that needs them:
    - named inputs of a workflow
    - the files of a git commit or an OCI artifact for a step
    - a source from outside that is given at a start
@@ -29,6 +29,6 @@ The owner decided on 2026-12-21 that the milestone is built as four changes, one
 - **Changes:**
   - `artifact-model`, under `openspec/changes/archive/`. Its spec is `artifact-revisions`.
   - `outside-kinds`, under `openspec/changes/archive/`. Its new spec is `storage-kinds`. It also changes `artifact-revisions`, `snapshots` and `lesson-distilling`.
-  - `run-inputs`, under `openspec/changes/`, and under `openspec/changes/archive/` once it is archived. It changes `artifact-revisions`, `snapshots` and `feedback-records`.
+  - `run-inputs`, under `openspec/changes/archive/`. It changes `artifact-revisions`, `snapshots` and `feedback-records`.
   - Change 4 is not started.
 - **Glossary:** the terms Fact, Capture, Storage kind and Pointer are in `GLOSSARY.md`.
