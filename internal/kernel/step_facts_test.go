@@ -194,7 +194,7 @@ func endRecordArtifacts(t *testing.T, h *harness, runID string) map[string]map[s
 
 // kernelFactNames are the names of the facts that the kernel sets on a
 // revision that a step returned, sorted.
-var kernelFactNames = []string{"loom.digest", "loom.maker", "loom.media_type", "loom.run", "loom.step", "loom.time", "loom.why"}
+var kernelFactNames = []string{"loom.digest", "loom.maker", "loom.media_type", "loom.run", "loom.step", "loom.storage_kind", "loom.time", "loom.why"}
 
 func TestAFactOfAStepIsAFactOfTheRevision(t *testing.T) {
 	// Scenario: A fact of a step is a fact of the revision

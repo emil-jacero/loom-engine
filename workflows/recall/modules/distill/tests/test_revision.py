@@ -432,6 +432,29 @@ def frozen_with_no_revision():
     return frozen
 
 
+def pointer(number, storage_kind, digest):
+    """Return the entry of a revision that is a pointer, as the frozen file lists it (change outside-kinds). The sample folder holds no file for it."""
+    return {
+        "revision": number,
+        "digest": digest,
+        "maker": "person",
+        "time": "2026-12-22T09:00:00Z",
+        "why": "The lessons moved to the repository of the tool.",
+        "storage_kind": storage_kind,
+    }
+
+
+GIT_COMMIT = pointer(2, "git", "c0ffee00aa11bb22cc33dd44ee55ff6677889900")
+OCI_ARTIFACT = pointer(3, "oci", "sha256:feedface00112233445566778899aabbccddeeff00112233445566778899aabb")
+
+
+def frozen_with(*entries):
+    """Return a copy of the sample frozen file that lists these revisions of team-lessons."""
+    frozen = copy.deepcopy(FROZEN)
+    frozen["revisions"][ARTIFACT] = list(entries)
+    return frozen
+
+
 class CodeGivesEachNewLessonAnIdThatWasNeverUsed(DistillCase):
     """Requirement: Code gives each new lesson an id that was never used."""
 
@@ -470,6 +493,34 @@ class CodeGivesEachNewLessonAnIdThatWasNeverUsed(DistillCase):
         _, value = build(read(REVISION_2_TEXT), reply, ids)
         self.assertEqual(lesson_of(value, "lesson-5")["text"], "Give the unit of each figure.")
         self.assertEqual(lesson_of(value, "lesson-6")["text"], "Name the test that gives a number.")
+
+    def test_a_pointer_among_the_revisions_is_skipped(self):
+        # Scenario: A pointer among the revisions is skipped
+        # Fails when: a git commit as revision 2 ends the step because the folder holds no file for it, or the new lesson gets another id than lesson-5
+        revision_1 = FROZEN["revisions"][ARTIFACT][0]  # it holds lesson-1 to lesson-4
+        ids = revision.new_ids([new_lesson(["f-12"])], frozen_with(revision_1, GIT_COMMIT), ARTIFACT, read_file)
+        self.assertEqual(ids, ["lesson-5"])
+
+    def test_the_revisions_after_a_pointer_still_count(self):
+        # Scenario: A pointer among the revisions is skipped
+        # Fails when: a git commit or an OCI artifact that comes before the revision with lesson-1 to lesson-4 ends the step or the search, so that a number is given twice
+        file = {**FROZEN["revisions"][ARTIFACT][0], "revision": 4}
+        ids = revision.new_ids([new_lesson(["f-12"])], frozen_with(GIT_COMMIT, OCI_ARTIFACT, file), ARTIFACT, read_file)
+        self.assertEqual(ids, ["lesson-5"])
+
+    def test_a_pointer_leaves_the_numbers_of_the_earlier_draft(self):
+        # Scenario: A pointer among the revisions is skipped
+        # Fails when: with only pointers listed, the highest number is another one than the 6 that the earlier draft used
+        self.assertEqual(revision.highest(frozen_with(GIT_COMMIT, OCI_ARTIFACT), ARTIFACT, read_file, 6), 6)
+
+    def test_a_missing_file_of_a_revision_that_is_no_pointer_still_fails(self):
+        # Scenario: A pointer among the revisions is skipped
+        # Guard: a missing file fails before the change too.
+        # Fails when: code skips every revision whose file is missing, so that a number of a lost revision is given twice
+        lost = {name: value for name, value in GIT_COMMIT.items() if name != "storage_kind"}
+        revision_1 = FROZEN["revisions"][ARTIFACT][0]
+        with self.assertRaises(OSError):
+            revision.new_ids([new_lesson(["f-12"])], frozen_with(revision_1, lost), ARTIFACT, read_file)
 
 
 if __name__ == "__main__":

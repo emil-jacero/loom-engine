@@ -80,11 +80,11 @@ Loom reads the store once, in one transaction, and writes the frozen file. The f
 | `workflow` | The name of the workflow to learn from. |
 | `runs` | Every run of that workflow, in any status, with what it was started with and the number of its last journal record, `journal_end`. |
 | `feedback` | The feedback records of those runs, in the order of the store. |
-| `revisions` | Every revision, with its maker and its why, of each project artifact that the new run bound to a memory. |
+| `revisions` | Every revision, with its maker and its why, of each project artifact that the new run bound to a memory. A pointer also has its storage kind, `git` or `oci`. |
 
 Loom stores the frozen file in the artifact folder under its digest, before it creates the run. The file never changes. It holds no time of its own, so two runs that freeze the same content name the same digest.
 
-Only this one file is copied. A journal only grows, and an artifact never changes. So a journal up to a named record, and a file under its digest, are already frozen. The frozen file points at them.
+Only this one file is copied. A journal only grows, and an artifact never changes. So a journal up to a named record, and a file under its digest, are already frozen. The frozen file points at them. A pointer has no file. The frozen file holds its content id, which cannot change.
 
 ### 4. The run records what it froze
 
@@ -108,7 +108,7 @@ artifacts/<digest>        the content of one artifact
 
 - Loom builds the folder from the run start record, never from the newest state of the store. So a second launch gets the same content as the first.
 - A journal file holds the model call entries of its run with the digests of their bodies. The folder holds no body of a model call (ADR 0022).
-- `artifacts` holds each artifact that a listed feedback record or a listed revision points at. Any other artifact is left out.
+- `artifacts` holds each artifact that a listed feedback record or a listed revision points at, except for a pointer, which has no file. Any other artifact is left out.
 - Loom removes the folder after the launch.
 - The function takes the folder as an argument of the Dagger type `Directory`. A step that names no argument gets the bundle only.
 

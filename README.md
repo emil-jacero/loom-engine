@@ -6,7 +6,7 @@ This repo is the engine of Loom: the `loom` command, written in Go, and the work
 
 ## Status
 
-Loom is early and experimental. Today it runs on one machine, for one person. Version 1 has twelve milestones, and the first three are closed: a first workflow that survives a long wait, feedback, and workflows as folders. Milestone 4, artifacts, has started: its first change, the artifact model, is built. [`docs/roadmap.md`](docs/roadmap.md) holds the plan, and what each closed milestone showed.
+Loom is early and experimental. Today it runs on one machine, for one person. Version 1 has twelve milestones, and the first three are closed: a first workflow that survives a long wait, feedback, and workflows as folders. Milestone 4, artifacts, has started: its first two changes, the artifact model and the sources outside Loom, are built. [`docs/roadmap.md`](docs/roadmap.md) holds the plan, and what each closed milestone showed.
 
 [`docs/design.md`](docs/design.md) describes where Loom is going: a platform for teams. Most of that is not built yet.
 
@@ -16,6 +16,7 @@ Loom is early and experimental. Today it runs on one machine, for one person. Ve
 - Dagger v1.0.0-beta.28, both the CLI and the engine. Loom is pinned to this version.
 - Docker, which runs the Dagger engine.
 - Python 3, for the unit tests only.
+- git, to add or show a git commit as an artifact, and for the integration tests. No other command needs it.
 
 ## Try it
 
@@ -69,7 +70,7 @@ The run then goes on as in "Try it". It waits at the gate `plan` for `approve` o
 - **You can end a run.** `loom abandon <run>` ends a ready or waiting run for good, and `--reason` says why. A running run gets a stop request instead: `loom serve` cuts its step and ends the run. The viewer has an Abandon button too. Its Start again button fills in a new start with the question, the prompt and the memory of a run.
 - **Feedback is stored.** `loom feedback` stores a comment, a rating, a correction or an accept on a result. `loom review` takes comments on a page in the browser.
 - **Later runs learn from it.** The `recall` workflow writes lessons from the feedback. A later run reads them when you start it with `--memory recall=<name>`.
-- **Nothing is overwritten.** Each result is an artifact with a list of revisions. `loom artifact` adds a file, lists and shows revisions, and prints their facts.
+- **Nothing is overwritten.** Each result is an artifact with a list of revisions. `loom artifact` adds a file, a web page, a git commit or an OCI artifact, lists and shows revisions, and prints their facts.
 - **Every run is on record.** The journal of a run holds each step, each answer at a gate and each model call, with its request and reply.
 - **You can watch a run.** `loom view` serves a page on `http://127.0.0.1:7420/` with the runs, their steps and each model call, also while a run goes on. `--addr` serves it on another address, with a token in the URL it prints.
 
@@ -102,7 +103,7 @@ A page of `loom open` or `loom review` can be reached from your whole network. O
 ## Work on the code
 
 ```
-sh scripts/test.sh     # the unit and integration tests: needs a running Dagger engine, calls no model
+sh scripts/test.sh     # the unit and integration tests: needs a running Dagger engine and git, calls no model
 sh scripts/check.sh    # the static checks: needs Node and the pinned OpenSpec
 ```
 

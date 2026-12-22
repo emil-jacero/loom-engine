@@ -1,6 +1,6 @@
 # Reference
 
-Status: reference, 2026-12-21. This page holds the detail that the repo `README.md` leaves out: the commands, the files and the fields of what is built today. Its sections were in `README.md` until that day.
+Status: reference, 2026-12-22. This page holds the detail that the repo `README.md` leaves out: the commands, the files and the fields of what is built today. Its sections were in `README.md` until 2026-12-21.
 
 The exact behaviour of each feature, with its scenarios, is in `openspec/specs/`. Where this page and a spec differ, the spec holds.
 
@@ -97,7 +97,7 @@ A person can leave feedback on a run. Loom stores each record with the run (ADR 
 
 ## Artifacts and revisions
 
-An artifact has a name that is unique in the project, and a list of revisions (ADR 0011). A revision never changes. It records its content, who made it, when, and why. The list only grows.
+An artifact has a name that is unique in the project, and a list of revisions (ADR 0011). A revision never changes. It records its content, who made it, when, and why. A pointer records a content id in place of the content ("Sources outside Loom"). The list only grows.
 
 - A run's own artifact is named `<run>/<name>`, such as `<run>/plan.md`. Each artifact that a step returns adds the next revision of it, also when the content is the same. Inside its run, the short name still finds the newest delivery.
 - A project artifact is shared across runs. Its name holds lowercase letters, digits and hyphens, starts with a letter or a digit, and has at most 64 characters.
@@ -106,24 +106,108 @@ An artifact has a name that is unique in the project, and a list of revisions (A
 
 A revision has facts: named values that are fixed when the revision is written. Nothing changes, adds or deletes a fact of a written revision.
 
-- The kernel sets `loom.digest`, `loom.maker`, `loom.media_type`, `loom.time` and `loom.why` on every revision. It also sets `loom.run` and `loom.step` on a revision that a step returned.
+- The kernel sets `loom.digest`, `loom.maker`, `loom.media_type`, `loom.storage_kind`, `loom.time` and `loom.why` on every revision. `loom.storage_kind` is `file`, `git` or `oci`. It also sets `loom.run` and `loom.step` on a revision that a step returned, `loom.source` on a capture and on a pointer, and `loom.place` on a pointer.
 - A step or a person may set more facts. A name holds lowercase letters, digits, dots, hyphens and underscores, starts with a letter and has at most 64 characters. It must not start with `loom.`, because those names belong to the kernel. A value is text of one line, not empty, with at most 1000 characters.
 - The stub workflow sets the fact `workflow` with the value `stub` on `report.md`.
-- A store that an earlier Loom made opens as it is. Its revisions keep their number, digest, maker, time and why, and show the facts of the kernel only.
+- A store that an earlier Loom made opens as it is. Its revisions keep their number, digest, maker, time, why and facts, and have the storage kind `file`.
 
 An artifact has one address: `loom:` and its name, such as `loom:team-lessons` or `loom:<run>/report.md` (ADR 0024). Each character of the name other than a letter, a digit, a hyphen, a dot, an underscore, a tilde and a slash is written in the percent form of a URI, so the artifact `my plan.md` of a run has the address `loom:<run>/my%20plan.md`. The address is the same for every revision. A number after `@` picks a revision, as in `loom:team-lessons@2`. `loom artifact show`, `loom artifact list` and `loom artifact facts` take an address where they take a name.
 
 A person reads and edits revisions with `loom artifact`:
 
-- `loom artifact show <name>[@<revision>]` prints the content of a revision, the newest by default. It takes a project artifact and a run's own artifact.
-- `loom artifact list <name>` lists the revisions of an artifact, oldest first, each with its number, maker, time, why and digest.
+- `loom artifact show <name>[@<revision>]` prints the content of a revision, the newest by default, and nothing else. It takes a project artifact and a run's own artifact. For a pointer it prints the record that its place holds, the commit object or the manifest.
+- `loom artifact list <name>` lists the revisions of an artifact, oldest first, each with its number, maker, time, why and digest. The digest of a pointer is its content id.
 - `loom artifact list` with no name lists the project artifacts, each with the number of its newest revision.
-- `loom artifact add <name> <file> -m "<why>" [--fact <name>=<value>]... [--media-type <type>]` adds the file as the next revision of a project artifact, made by `person`, and prints the address with the number, such as `loom:notes@1`. It takes any file, text or not, and stores a copy under its digest, so a later change of the file changes no revision. `--fact` sets a fact and may be given more than once. Without `--media-type`, the type comes from the ending of the file name: `md`, `txt`, `json`, `html`, `csv`, `yaml`, `yml`, `pdf`, `png`, `jpg` and `jpeg` have a type, and any other ending gives `application/octet-stream`. The command fails, and adds no revision, for a missing why, a name that is no project artifact, a missing, empty or folder path, and a fact that breaks a rule or is given twice. When the content, the media type and the facts equal those of the newest revision, it says that nothing changed.
+- `loom artifact add <name> <source> -m "<why>" [--fact <name>=<value>]... [--media-type <type>]` adds the next revision of a project artifact, made by `person`. The source is a local file, a web page, a git commit or an OCI artifact ("Sources outside Loom"). The command prints the address with the number, such as `loom:notes@1`. It takes any file, text or not, and stores a copy under its digest, so a later change of the file changes no revision. `--fact` sets a fact and may be given more than once. Without `--media-type`, the type of a file comes from the ending of its name: `md`, `txt`, `json`, `html`, `csv`, `yaml`, `yml`, `pdf`, `png`, `jpg` and `jpeg` have a type, and any other ending gives `application/octet-stream`. The command fails, and adds no revision, for a missing why, a name that is no project artifact, a missing, empty or folder path, a source that cannot be read, and a fact that breaks a rule or is given twice. When the digest, the media type, the facts, the storage kind, the place and the source equal those of the newest revision, it says that nothing changed.
 - `loom artifact facts <name|address>[@<revision>]` prints the address, the number of the revision, and each fact with its name and value, one on a line, sorted by name. With no revision it prints the newest.
 - `loom artifact list --run <run>` prints one line for each revision that the run took in when it started, and then one for each revision that a step of the run wrote. A line holds the address, the number, `in` or `out`, the step (a hyphen for `in`) and the media type. It takes no name beside `--run`.
-- `loom artifact edit <name> -m "<why>"` opens the newest revision that counts of a project artifact in `EDITOR`. A changed file that is not empty becomes the next revision, made by `person`, with the given why. A new name starts with an empty file. The command refuses a run's own artifact: a run writes its own artifacts.
+- `loom artifact edit <name> -m "<why>"` opens the newest revision that counts of a project artifact in `EDITOR`. A changed file that is not empty becomes the next revision, made by `person`, with the given why. A new name starts with an empty file. The command refuses a run's own artifact: a run writes its own artifacts. It also refuses a newest revision that counts and is a pointer, before the editor starts.
 
-A person can add any file, but a run takes in only text in UTF-8 from a project artifact for now. A `loom start` that binds a revision that is not text fails, names the artifact and the revision, and creates no run. `loom artifact edit` refuses such a revision too.
+A person can add any of these, but a run takes in only text in UTF-8 from a project artifact for now, and no pointer. A `loom start` that binds a pointer, or a revision that is not text, fails, names the artifact and the revision, and creates no run. `loom artifact edit` refuses such a revision too. A capture that is text works as a local file does.
+
+### Sources outside Loom
+
+The start of the source says what it is. These starts are read in lowercase only.
+
+| A source that starts with | Is | Loom keeps |
+|---|---|---|
+| `https://` or `http://` | A web page | A capture: a copy of what the server sent |
+| `git+https://`, `git+http://`, `git+ssh://` or `git+file://` | A git commit | A pointer: the repository and the commit id |
+| `oci://` | An OCI artifact | A pointer: the registry, the repository and the digest |
+| Anything else | A local file | A copy of the file |
+
+```
+./loom artifact add notes ./notes.md -m "The notes."
+./loom artifact add advisory https://example.com/advisory.html -m "The advisory."
+./loom artifact add tool git+https://example.com/tool.git@main -m "The tool."
+./loom artifact add chart oci://example.com/charts/app:1.2 -m "The chart."
+```
+
+The line that `add` prints also says what it made:
+
+```
+loom:notes@1
+loom:advisory@1 capture
+loom:tool@1 git <commit id>
+loom:chart@1 oci sha256:<digest>
+```
+
+A local file whose path starts like one of these sources is added as `./<path>`.
+
+**Names.** A source outside Loom names exactly one thing and has at most 1000 characters.
+
+- A git source ends with `@` and a branch, a tag or a full commit id of 40 or 64 hex digits. Loom looks for a branch first, then for a tag. An annotated tag gives its commit. A short commit id is refused.
+- An OCI source names a registry, a repository, and a tag (`app:1.2`) or a digest (`app@sha256:<digest>`).
+
+**Pointers.** Loom turns the name into a content id at the add, and stores no content. A branch or a tag that moves later changes no revision, and a second add of it is the next revision.
+
+- The facts of a pointer are `loom.storage_kind` (`git` or `oci`), `loom.place` (the repository, or the registry and repository), `loom.source` (the source as typed) and `loom.digest` (the content id).
+- The media type is `text/x-git-commit` for a commit, and that of the manifest for an OCI artifact. For an OCI artifact it is the one that the registry names, with any parameter cut off. It is `application/octet-stream` when the registry names none, or a text that is no media type. `--media-type` is refused.
+- `loom artifact show` prints the commit object or the manifest, byte for byte. It reads the place again at each call and checks what it read against the content id. When the place cannot be reached or no longer holds the content, the command fails and names the place. The revision stays.
+- When git cannot read a place, at `add` or at `show`, the message repeats the line in which git, or the ssh program that git starts, says why. The line is in English and holds no login.
+  - A warning does not take its place. When git prints nothing but warnings, the message gives its exit status.
+  - When ssh fails, git ends with a line of its own, such as `fatal: Could not read from remote repository.` When a connection breaks, it can be `fatal: the remote end hung up unexpectedly`. A reason of ssh that Loom knows stands in place of that line.
+  - With no such reason, the message gives the line with which git ends, whichever it is. On a line of its own follows the last line of ssh that holds a letter or a digit, as `The last line before it: ...`, unless that line belongs to a warning that Loom knows. After a warning in a frame, each line that is no known reason counts as part of the warning.
+  - A line that starts with `remote:` is text of the server. It follows in this way only when git ends with `fatal: Could not read from remote repository.`
+- `loom artifact list` and `loom artifact facts` read the store only.
+- A run and the editor refuse a pointer for now. A snapshot lists a pointer and holds no file for it.
+- A git commit needs the `git` program, for `add` and for `show`. No other command needs it.
+
+**Captures.** A capture has the storage kind `file`, and the fact `loom.source` holds the address as typed. `show` prints the stored copy, also when the page has changed or is gone. The media type is the one that the server names, without the characters that the next paragraph lists. It is `application/octet-stream` when the server names none, and `--media-type` wins over both. Loom follows at most ten redirects, and only to `http` and `https` addresses. An answer that is no success, and a page with no content, make the add fail.
+
+**Text of a server.** No message of Loom and no fact holds a control character, a terminal code or a character that changes the direction of the text from a server. The content that `show` prints stays as the server sent it.
+
+**Logins.** Loom stores no login, and writes none into a message.
+
+- For git, Loom runs the `git` program of the computer, so its settings, its credential helpers and your ssh keys apply. Git asks no question: a login that needs a prompt makes the command fail. So an ssh key with a passphrase needs an ssh agent.
+- For a registry, Loom reads the login files of docker and podman, and writes none. It reads `config.json` in `DOCKER_CONFIG`, else in `~/.docker`, and then the file that `REGISTRY_AUTH_FILE` names. With no `REGISTRY_AUTH_FILE`, it reads `containers/auth.json` in `XDG_RUNTIME_DIR` and then in `XDG_CONFIG_HOME`, else in `~/.config`. A file that Loom cannot read a login from is passed over. When the registry then refuses the read, the message names that file. It also names a file whose helper for every registry Loom could not ask.
+  - The first file that holds a login that fits the source wins.
+  - A file can hold several logins for one registry, each for a path in it, such as `example.com/charts`. A login for another path is never sent.
+  - A login file may name a credential helper, a program `docker-credential-<name>`, which Loom then runs. A helper is asked for a registry and never for a path.
+  - In one file, Loom goes through these in order:
+    1. The helper that `credHelpers` names for the registry.
+    2. The entry for the repository, or else for the longest path above it.
+    3. The helper for every registry, under `credsStore`.
+    4. The entry of the whole registry. With no entry under the name of the registry, an entry with a scheme, such as `https://example.com`, stands here.
+  - The first of these that the file has decides, so the helper of step 1 is asked alone. The helper for every registry is the exception: when it has no login, or is not on the computer, step 4 follows. When what decides gives no login, such as an empty entry, Loom goes on to the next file.
+  - For Docker Hub, the name in these steps is `docker.io`. What a file holds under an older name, such as `https://index.docker.io/v1/`, `index.docker.io` or a key with a scheme like `https://docker.io`, counts only when it holds nothing under `docker.io` that fits the source.
+    - The helper for every registry is asked under `docker.io` and then under `https://index.docker.io/v1/`. It is not asked under the old address when `credHelpers` names another helper for that address.
+    - A helper that `credHelpers` names under `https://index.docker.io/v1/` is asked alone, before the helper for every registry, when the file holds nothing under `docker.io` that fits the source.
+    - In step 4, only one entry under an older name counts: `https://index.docker.io/v1/` first, then `index.docker.io`.
+- A web page is read without a login.
+- A source with a password is refused. So is a user name in a web or OCI address, also in `git+https://` and `git+http://`. `git+ssh://git@example.com/tool.git@main` is taken.
+
+> **A secret in the query of a web address is kept.** Loom cannot tell it from any other part. It stores the source with the revision for good, and `loom artifact facts` shows it. Do not add a signed link that must stay secret.
+
+**Limits and encryption.**
+
+- One read of a web page, of a commit or of a manifest ends after 60 seconds.
+- A web page has at most 100 MiB. A commit object or a manifest has at most 4 MiB.
+- Loom asks a git server for a commit without its files. A server can send them in spite of that. So a download by git stops when it has more than 100 MiB, and the command fails and names the place and the limit.
+- On Linux, git is also stopped when it and the programs that it starts use more than 1 GiB of memory together. The command fails and names the place and the limit. So a server cannot fill the memory, for example with a long list of names, which has no other limit of size.
+- Git uses only the transports `https`, `http`, `ssh` and `file`.
+- A registry on `localhost`, `127.0.0.1` or `::1` is read with plain `http`. Every other registry is read with `https` only, and so is each address on another computer that it sends Loom to.
+- A web page and a git repository are read over plain `http` when the source says `http://` or `git+http://`, from any computer. So is each of them when a redirect of the server leads to an `http` address, also from an `https://` or a `git+https://` source. Nothing then proves who sent the content. To make git follow no redirect, set `http.followRedirects` to `false` in your git settings.
 
 ## Memory
 
@@ -137,7 +221,7 @@ A workflow declares its memory in the `memory` block of its manifest. Each memor
 
 - `--memory <memory>=<name>` binds the newest revision that counts. A revision counts when a person made it, or when the run that wrote it is delivered. `--memory <memory>=<name>@<revision>` binds that revision, whoever made it.
 - The run keeps that revision to its end. Every step receives its content in the field `memory` of the bundle, also when a newer revision is added meanwhile.
-- Loom refuses a memory that the workflow does not declare, a memory named twice, a run's own artifact, and a name or a revision that does not exist. A memory with `write` also takes a name with no revision yet.
+- Loom refuses a memory that the workflow does not declare, a memory named twice, a run's own artifact, and a name or a revision that does not exist. It also refuses a revision that is a pointer or is not text ("Artifacts and revisions"). A memory with `write` also takes a name with no revision yet.
 - A step writes the next revision of the bound project artifact when an artifact in its envelope names the memory in its field `memory`. The end record of the step names the memory in the field `memory` of that artifact.
 - The run start record lists the bound memory under the key `memory`, with the `artifact`, the `revision` and the `digest` of each.
 - The old names are refused, each with an error that names the new word: the manifest key `slots`, the flag `--slot` and the envelope field `slot`.
@@ -214,7 +298,7 @@ The frozen file is one JSON object with four fields:
 - `workflow` is the name of the workflow to learn from.
 - `runs` lists every run of that workflow, in any status, in the order of creation. Each entry holds `id`, `status`, `module_digest`, `input`, `created`, `memory` and `journal_end`. `memory` is an object by the name of each memory. For each memory that the run bound, it holds the `artifact`, the `revision` and the `digest`. A run whose start record lists its bound memory under `slots` gets it under `memory` here too. The recall step also reads a frozen file made before the rename, whose runs list it under `slots`. `journal_end` is the number of the last journal record of that run when the snapshot was frozen.
 - `feedback` lists the feedback records of those runs, in the order of the store. Each entry is the record in the JSON format of a feedback record, with its `id`, its `time`, and the `run` and the `step` that it belongs to. A record on an artifact names it in `target.artifact` as `sha256:<digest>`. A record on a gate names the run and the gate in its target. A record that Loom marked as failed keeps its mark.
-- `revisions` is an object by the name of each project artifact that the new run bound to a memory. Each value lists every revision of that project artifact, whoever made it. Each entry holds `revision`, `digest`, `maker`, `time` and `why`. `maker` is `person` or `<run>/<step>`. A memory with `write` that is bound to a new name gives that name with an empty list. A run that bound no memory gets an empty object.
+- `revisions` is an object by the name of each project artifact that the new run bound to a memory. Each value lists every revision of that project artifact, whoever made it. Each entry holds `revision`, `digest`, `maker`, `time` and `why`. The entry of a pointer also holds `storage_kind`, `git` or `oci`, and its `digest` is the content id. `maker` is `person` or `<run>/<step>`. A memory with `write` that is bound to a new name gives that name with an empty list. A run that bound no memory gets an empty object.
 
 The frozen file holds no time of its own. So two runs that freeze the same content name the same digest, and the artifact folder holds the frozen file once.
 
@@ -227,7 +311,7 @@ artifacts/<digest>        the content of one artifact
 ```
 
 - `journals` holds one file for each listed run. Each line is one JSON object with `seq`, `time`, `event`, `step`, `attrs` and `body`. The lines are in the order of the journal, and they end at the record that `journal_end` names. The model call entries are lines like any other, with the digests and the sizes of their bodies. The folder holds no request body and no reply body of a model call.
-- `artifacts` holds one file for each artifact that a listed feedback record points at, and one for each listed revision. `<digest>` is the name of that file in the artifact folder, with no `sha256:` before it. An artifact that no listed record and no listed revision points at is not in the folder, also when a listed journal names it.
+- `artifacts` holds one file for each artifact that a listed feedback record points at, and one for each listed revision that is not a pointer. Loom calls no repository and no registry for a pointer. `<digest>` is the name of that file in the artifact folder, with no `sha256:` before it. An artifact that no listed record and no listed revision points at is not in the folder, also when a listed journal names it.
 - Loom writes the folder again for each launch of such a step, and removes it after the launch. It builds the folder from the run start record, so every launch of a run gets the same content.
 - Loom passes the folder as `--<argument> <absolute folder>`, with each underscore of the argument written as a hyphen. The function takes an argument of the Dagger type `Directory`.
 - A step that names no snapshot argument gets the bundle only.
@@ -261,7 +345,7 @@ The limits of one call: `files` lists at most 300 files, `read` returns at most 
 
 The recall artifact is one JSON object with three lists:
 
-- `lessons`: each lesson has an `id` of the form `lesson-<n>`, `observed`, `why`, `scope`, `records`, `text` and `expects`. A role of the workflow reads only the `text`. Code gives each new lesson an id that no revision used.
+- `lessons`: each lesson has an `id` of the form `lesson-<n>`, `observed`, `why`, `scope`, `records`, `text` and `expects`. A role of the workflow reads only the `text`. Code gives each new lesson an id that no revision used. It skips a revision that is a pointer, which holds no lessons in the snapshot folder.
 - `links`: each entry links a `record` to a `lesson`.
 - `set_aside`: each entry names a `record` and the `reason` why it fits no lesson.
 
@@ -303,13 +387,13 @@ A run ends as `invalid` before any model call when it bound no memory, when the 
 
 ## Tests
 
-`sh scripts/test.sh` runs the unit tests and the integration tests in one go. It needs a running Dagger engine and calls no model. `sh scripts/check.sh` runs the static checks: the OpenSpec pin, the OpenSpec config, the generated skills, `go vet ./...` and `loom check` over every folder under `workflows/`. It runs no test. The levels, one by one:
+`sh scripts/test.sh` runs the unit tests and the integration tests in one go. It needs a running Dagger engine and git, and calls no model. `sh scripts/check.sh` runs the static checks: the OpenSpec pin, the OpenSpec config, the generated skills, `go vet ./...` and `loom check` over every folder under `workflows/`. It runs no test. The levels, one by one:
 
 | Level | Command | Needs |
 |---|---|---|
 | Unit | `go test ./...` | Go |
 | Unit, Python | `python3 -m unittest discover -s modules/tools/tests`, the same for `workflows/deep-research/modules/scope/tests`, `workflows/deep-research/modules/research/tests`, `workflows/deep-research/modules/write/tests`, `modules/plannotator/tests`, `workflows/cve/modules/rate/tests`, `workflows/tender/modules/sort/tests`, `modules/role/tests`, `modules/snapshot/tests` and `workflows/recall/modules/distill/tests` | Python 3 |
-| Integration | `go test -tags integration ./...` | A local Dagger engine |
+| Integration | `go test -tags integration ./...` | A local Dagger engine and git |
 | End to end | `sh test/restart.sh` and `sh test/stop.sh` | Dagger and Docker |
 
 `workflows/stub/` holds the research workflow with canned steps, in three step modules (`scope`, `research` and `write`). It calls no model, and the tests run on it. The helper modules of the tests are in `test/modules/`: `stub-page`, `read-snapshot` and `probe`.

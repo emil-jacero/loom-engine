@@ -36,7 +36,7 @@ func addNotes(t *testing.T, store *SQLite, facts map[string]string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.AddPersonRevision("notes", digest, "text/markdown", notesWhy, facts); err != nil {
+	if _, err := store.AddPersonRevision(Revision{Artifact: "notes", Digest: digest, MediaType: "text/markdown", Why: notesWhy, Facts: facts}); err != nil {
 		t.Fatal(err)
 	}
 	return digest
@@ -67,7 +67,7 @@ func TestRevisionOfAPersonHasTheFactsOfTheKernel(t *testing.T) {
 		names = append(names, name)
 	}
 	slices.Sort(names)
-	want := []string{"loom.digest", "loom.maker", "loom.media_type", "loom.time", "loom.why"}
+	want := []string{"loom.digest", "loom.maker", "loom.media_type", "loom.storage_kind", "loom.time", "loom.why"}
 	if !slices.Equal(names, want) {
 		t.Fatalf("the facts of the revision are %v, want %v", names, want)
 	}

@@ -364,6 +364,33 @@ The context tool printed this file from the log. Do not edit it: the next print 
 | Which short forms of an OCI source does Loom take? | None: the source names the registry, the repository and a tag or a digest | agent |
 | Is "more established" a rule for each new library, or only for this one? | A rule of the repo | owner |
 | What does the recall workflow do with a pointer among the revisions of its lessons? | It skips the pointer when it looks for the highest number of a lesson | agent |
+| How do the tests of this build run while your run viewer is open? | I close the viewer | owner |
+| May I go on pushing the commits of this build to the branch `outside-kinds`, which pull request 33 shows? | Yes, push to that branch until the build ends | owner |
+| How much may git download when a person adds or shows a git commit? | Ask for the record only, and stop the download at 100 MiB | owner |
+| Does Loom go on refusing a user name without a password in a git web address and in a registry address? | Yes, and the spec says so | owner |
+| What does Loom do when a registry names no media type for an artifact, or one that is no media type? | It stores the general type, and the spec says so | owner |
+| What does Loom do when a login file of docker or podman is broken? | It goes on, and names the file when the read is refused, and the spec says so | owner |
+| Does the spec name the limit of ten redirects for a web page? | Yes, write ten into the spec | owner |
+| May I correct one sentence in the decision record on the storage kinds? | Yes, the record says that the storage kind checks it | owner |
+| Does the title of the commit that holds the build report stay as it is? | Keep it as it is | owner |
+| Does the title of the commit with the usage text stay as it is? | Keep it as it is | owner |
+| Does Loom also stop git when git uses too much memory? | Yes, stop git at 1 GiB of memory | owner |
+| Does Loom show the messages of git in English, and skip its warnings? | Yes, and the spec says so | owner |
+| Does Loom have to build on a Mac? | No, Loom is for Linux for now | owner |
+| Does the commit that corrects the decision record stay without a reason in its message? | Keep it as it is | owner |
+| Does the commit with the memory limit stay without a reason in its message? | Keep it as it is | owner |
+| Does Loom choose among several podman logins of one registry as podman does? | Yes, and the spec says so | owner |
+| Does Loom show the line of git when ssh gives only a warning and no reason? | Yes, fix it | owner |
+| Does the commit that added a git commit stay without the note on a breaking change? | Keep it as it is | owner |
+| Does the commit that added an OCI artifact stay without the note on a breaking change? | Keep it as it is | owner |
+| Does the commit that added a web page stay without the note on a breaking change? | Keep it as it is | owner |
+| Does the commit that changed a rule of the test strategy stay without a reason in its message? | Keep it as it is | owner |
+| Does Loom follow podman also in the last cases where the two differ? | Yes, in all three cases | owner |
+| What does Loom show when ssh ends with a line that Loom does not know? | Both lines: that of git, and then the last one of ssh | owner |
+| Do I fix the six open points of the last check in one more round? | Yes, all six and the control characters | owner |
+| What happens with the points that the next check still finds? | Rare ones go to the debt log, and I see them in the final review | owner |
+| Do I remove control characters also from what a web server and a registry send? | Yes, in one more small round | owner |
+| Which login does Loom use when a file names a helper program for all registries and also holds a login for the registry? | First the program, and then the login in the file | owner |
 
 ### Which code reads an OCI artifact from a registry?
 
@@ -541,6 +568,335 @@ The context tool printed this file from the log. Do not edit it: the next print 
 **Not chosen:**
 
 - It fails, because the folder holds no such file: One pointer that a person added by mistake would stop the workflow for good, because a revision is never removed.
+
+---
+
+### How do the tests of this build run while your run viewer is open?
+
+> I close the viewer
+
+**Why:** 
+
+**Note:** I closed it
+
+**Not chosen:**
+
+- Keep it open, and run those tests apart: The test command does not run in its normal form, and each report of the build says so.
+
+---
+
+### May I go on pushing the commits of this build to the branch `outside-kinds`, which pull request 33 shows?
+
+> Yes, push to that branch until the build ends
+
+**Why:** 
+
+**Not chosen:**
+
+- No, keep the commits on this computer: The pull request stays at slice 5 until then.
+
+---
+
+### How much may git download when a person adds or shows a git commit?
+
+> Ask for the record only, and stop the download at 100 MiB
+
+**Why:** 
+
+**Not chosen:**
+
+- Ask for the record only, with no limit of size: A server that sends all files anyway can still fill the disk for up to 60 seconds.
+
+---
+
+### Does Loom go on refusing a user name without a password in a git web address and in a registry address?
+
+> Yes, and the spec says so
+
+**Why:** 
+
+**Not chosen:**
+
+- No, take it in a git web address: A token in that place would be stored in Loom and shown by `loom artifact facts`.
+
+---
+
+### What does Loom do when a registry names no media type for an artifact, or one that is no media type?
+
+> It stores the general type, and the spec says so
+
+**Why:** 
+
+**Not chosen:**
+
+- It refuses the add: An artifact that Loom can point at correctly is refused for a detail.
+
+---
+
+### What does Loom do when a login file of docker or podman is broken?
+
+> It goes on, and names the file when the read is refused, and the spec says so
+
+**Why:** 
+
+**Not chosen:**
+
+- It stops at once and names the file: Every registry is blocked, a public one too, until the file is repaired.
+
+---
+
+### Does the spec name the limit of ten redirects for a web page?
+
+> Yes, write ten into the spec
+
+**Why:** 
+
+**Not chosen:**
+
+- No, take the number out of the docs: A person who meets the refusal finds no explanation in the docs.
+
+---
+
+### May I correct one sentence in the decision record on the storage kinds?
+
+> Yes, the record says that the storage kind checks it
+
+**Why:** 
+
+**Not chosen:**
+
+- No, change the code to fit the record: Each part of Loom that reads a pointer must then remember the check.
+
+---
+
+### Does the title of the commit that holds the build report stay as it is?
+
+> Keep it as it is
+
+**Why:** 
+
+**Not chosen:**
+
+- Stop, and leave the point open: The verify step cannot pass while it is open.
+
+---
+
+### Does the title of the commit with the usage text stay as it is?
+
+> Keep it as it is
+
+**Why:** 
+
+**Not chosen:**
+
+- Stop, and leave the point open: The verify step cannot pass while it is open.
+
+---
+
+### Does Loom also stop git when git uses too much memory?
+
+> Yes, stop git at 1 GiB of memory
+
+**Why:** 
+
+**Not chosen:**
+
+- No, the 60 seconds are enough: A hostile server can slow down or freeze the computer for up to a minute.
+
+---
+
+### Does Loom show the messages of git in English, and skip its warnings?
+
+> Yes, and the spec says so
+
+**Why:** 
+
+**Not chosen:**
+
+- No, repeat the first line in the language of the person: Often the line is only a warning about the server, and the real reason is lost.
+
+---
+
+### Does Loom have to build on a Mac?
+
+> No, Loom is for Linux for now
+
+**Why:** 
+
+**Not chosen:**
+
+- Yes, note it as work for later: Nobody here can test a Mac build today, so the fix may be half proven.
+
+---
+
+### Does the commit that corrects the decision record stay without a reason in its message?
+
+> Keep it as it is
+
+**Why:** 
+
+**Not chosen:**
+
+- Stop, and leave the point open: The verify step cannot pass while it is open.
+
+---
+
+### Does the commit with the memory limit stay without a reason in its message?
+
+> Keep it as it is
+
+**Why:** 
+
+**Not chosen:**
+
+- Stop, and leave the point open: The verify step cannot pass while it is open.
+
+---
+
+### Does Loom choose among several podman logins of one registry as podman does?
+
+> Yes, and the spec says so
+
+**Why:** 
+
+**Not chosen:**
+
+- Leave it, and write it into the debt log: With several logins a read fails at random, and the message blames the login.
+
+---
+
+### Does Loom show the line of git when ssh gives only a warning and no reason?
+
+> Yes, fix it
+
+**Why:** 
+
+**Not chosen:**
+
+- Leave it, and write it into the debt log: A person can look for the fault in the wrong place.
+
+---
+
+### Does the commit that added a git commit stay without the note on a breaking change?
+
+> Keep it as it is
+
+**Why:** 
+
+**Not chosen:**
+
+- Stop, and leave the point open: The verify step cannot pass while it is open.
+
+---
+
+### Does the commit that added an OCI artifact stay without the note on a breaking change?
+
+> Keep it as it is
+
+**Why:** 
+
+**Not chosen:**
+
+- Stop, and leave the point open: The verify step cannot pass while it is open.
+
+---
+
+### Does the commit that added a web page stay without the note on a breaking change?
+
+> Keep it as it is
+
+**Why:** 
+
+**Not chosen:**
+
+- Stop, and leave the point open: The verify step cannot pass while it is open.
+
+---
+
+### Does the commit that changed a rule of the test strategy stay without a reason in its message?
+
+> Keep it as it is
+
+**Why:** 
+
+**Not chosen:**
+
+- Stop, and leave the point open: The verify step cannot pass while it is open.
+
+---
+
+### Does Loom follow podman also in the last cases where the two differ?
+
+> Yes, in all three cases
+
+**Why:** 
+
+**Not chosen:**
+
+- Leave it, and write it into the debt log: The spec says something that the code does not do in these cases.
+
+---
+
+### What does Loom show when ssh ends with a line that Loom does not know?
+
+> Both lines: that of git, and then the last one of ssh
+
+**Why:** 
+
+**Not chosen:**
+
+- Only the line of git: A reason that a git server gives in its own words is lost.
+- Leave it, and write it into the debt log: A line that is no reason can still be shown as the reason, against your earlier answer.
+
+---
+
+### Do I fix the six open points of the last check in one more round?
+
+> Yes, all six and the control characters
+
+**Why:** 
+
+**Not chosen:**
+
+- Only point 1, the two sentences and the control characters: Three rare differences stay in the debt log.
+- None, write all into the debt log: A broken connection over ssh gives a message without its reason.
+
+---
+
+### What happens with the points that the next check still finds?
+
+> Rare ones go to the debt log, and I see them in the final review
+
+**Why:** 
+
+**Not chosen:**
+
+- Each point comes to me as a question: There can be more rounds like the last ones.
+
+---
+
+### Do I remove control characters also from what a web server and a registry send?
+
+> Yes, in one more small round
+
+**Why:** 
+
+**Not chosen:**
+
+- No, write it into the debt log: A hostile server can change what you see in the terminal.
+
+---
+
+### Which login does Loom use when a file names a helper program for all registries and also holds a login for the registry?
+
+> First the program, and then the login in the file
+
+**Why:** 
+
+**Not chosen:**
+
+- Only the program, as docker does: A read can fail although the file holds the right login.
+- Only the login in the file, as podman does: An old login that docker no longer uses can win over the right one.
 
 ## Slices and tests
 

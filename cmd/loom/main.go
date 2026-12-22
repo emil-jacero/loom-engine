@@ -69,10 +69,13 @@ const usage = `usage:
   loom feedback import <run> <file>    store a file of records, all or none
   loom feedback fields <run>           list the fields the workflow declares
 ` + feedbackFlagsUsage + `
-  loom artifact add <name> <file> -m "<why>" [--fact <name>=<value>]...
-                                       add a file as the next revision
-                                       of a project artifact, and print its
-                                       address and number
+  loom artifact add <name> <source> -m "<why>" [--fact <name>=<value>]...
+                                       add a file, a copy of a web page
+                                       that Loom keeps, or a pointer to a
+                                       git commit or to an OCI artifact, as
+                                       the next revision of a project
+                                       artifact, and print its address and
+                                       number
   loom artifact facts <name>           print the address, the revision
                                        and the facts of the newest revision
   loom artifact edit <name> -m "<why>"  open the newest revision that
@@ -164,7 +167,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	case "feedback":
 		return feedback(store, rest, out)
 	case "artifact":
-		return artifact(store, artifacts, rest, out)
+		return artifact(ctx, store, artifacts, rest, out)
 	case "help", "-h", "--help":
 		fmt.Fprint(out, usage)
 		return nil
@@ -337,7 +340,8 @@ func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 // that counts. A memory with write takes a name with no revision that
 // counts, and then holds no revision. A memory named twice is refused.
 // An @ that is not followed by digits only is part of the name, which the
-// name rule then refuses. A bound revision must be text in UTF-8, whatever
+// name rule then refuses. A pointer is refused, as BindMemory does, before
+// any run is created. A bound revision must be text in UTF-8, whatever
 // its media type or file name says, because a step can read only text for
 // now: a revision that is not text is refused, and no run is created.
 func bindMemory(store *kernel.SQLite, artifacts kernel.Artifacts, t kernel.Topology, values []string) (map[string]kernel.BoundMemory, error) {

@@ -133,20 +133,22 @@ func TestOldStoreRevisionsShowOnlyTheFactsOfTheKernel(t *testing.T) {
 	store := openOldStore(t)
 	want := map[string]map[string]string{
 		"notes": {
-			"loom.digest":     "2222222222222222222222222222222222222222222222222222222222222222",
-			"loom.maker":      "person",
-			"loom.media_type": "text/markdown",
-			"loom.time":       "2026-12-01T10:15:00Z",
-			"loom.why":        "Fix a typo in the notes.",
+			"loom.digest":       "2222222222222222222222222222222222222222222222222222222222222222",
+			"loom.maker":        "person",
+			"loom.media_type":   "text/markdown",
+			"loom.storage_kind": "file",
+			"loom.time":         "2026-12-01T10:15:00Z",
+			"loom.why":          "Fix a typo in the notes.",
 		},
 		"r-1/report.md": {
-			"loom.digest":     "3333333333333333333333333333333333333333333333333333333333333333",
-			"loom.maker":      "run",
-			"loom.media_type": "text/markdown",
-			"loom.run":        "r-1",
-			"loom.step":       "write",
-			"loom.time":       "2026-12-02T11:30:00.25Z",
-			"loom.why":        "The report of the run.",
+			"loom.digest":       "3333333333333333333333333333333333333333333333333333333333333333",
+			"loom.maker":        "run",
+			"loom.media_type":   "text/markdown",
+			"loom.run":          "r-1",
+			"loom.step":         "write",
+			"loom.storage_kind": "file",
+			"loom.time":         "2026-12-02T11:30:00.25Z",
+			"loom.why":          "The report of the run.",
 		},
 	}
 	for artifact, facts := range want {
@@ -171,7 +173,7 @@ func TestOldStoreTakesFactsOnANewRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.AddPersonRevision("notes", digest, "text/markdown", "Add a source.", map[string]string{"source": "feed"}); err != nil {
+	if _, err := store.AddPersonRevision(Revision{Artifact: "notes", Digest: digest, MediaType: "text/markdown", Why: "Add a source.", Facts: map[string]string{"source": "feed"}}); err != nil {
 		t.Fatalf("add a revision to the old store: %v", err)
 	}
 	revs, err := store.Revisions("notes")

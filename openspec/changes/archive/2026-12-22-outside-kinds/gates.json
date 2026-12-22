@@ -1,0 +1,28 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "assumption",
+      "contract"
+    ],
+    "reason": "The change alters what the loom artifact commands take and print, adds three facts of the kernel and an optional field of the frozen file, which are public contracts. The plan also holds choices of the agent that no answer of the owner settled, listed in decisions.md.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-22T12:17:02Z"
+  },
+  "result": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "fix-round",
+      "report",
+      "open-finding"
+    ],
+    "reason": "Verify needed seven fix rounds. The build report names two fixed bugs and two stops. Leads are still open in the debt log, and four rare findings were kept there by the rule of the owner. No decision on the product or the architecture was changed in the build.",
+    "result": "approve",
+    "comments": [],
+    "commit": "ba8e654422d9a1e4ab77aafc1e9d99dd92de2c2d",
+    "datetime": "2026-12-22T18:15:24Z"
+  }
+}

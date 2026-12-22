@@ -230,3 +230,43 @@ func TestArtifactListOfAnAddressWithARevisionFails(t *testing.T) {
 		t.Errorf("loom artifact list loom:notes@1 printed %d revision lines, want none:\n%s", len(lines), printed)
 	}
 }
+
+// The command tests of slice S7 of the change outside-kinds: an address with
+// a broken percent form is refused as broken, whatever number follows it.
+
+func TestArtifactShowRefusesABrokenPercentFormWithTheRevisionZero(t *testing.T) {
+	// Scenario: A broken percent form with the revision 0 is refused as broken
+	// Fails when: loom artifact show loom:no%zz@0 is refused as an artifact with no revision, or its error does not name the address and say that its percent form is broken
+	projectEnv(t)
+	printed, got := loomRefused(t, "artifact", "show", "loom:no%zz@0")
+	mustContain(t, "the error", got, "loom:no%zz@0", "broken", "percent form")
+	if printed != "" {
+		t.Errorf("loom artifact show loom:no%%zz@0 printed %q, want nothing", printed)
+	}
+}
+
+func TestArtifactFactsAndListRefuseABrokenPercentFormWithTheRevisionZero(t *testing.T) {
+	// Scenario: A broken percent form with the revision 0 is refused as broken
+	// Fails when: loom artifact facts or list refuses loom:no%zz@0 for its number, and does not say that its percent form is broken
+	for _, command := range []string{"facts", "list"} {
+		t.Run(command, func(t *testing.T) {
+			projectEnv(t)
+			_, got := loomRefused(t, "artifact", command, "loom:no%zz@0")
+			mustContain(t, "the error", got, "loom:no%zz@0", "broken", "percent form")
+		})
+	}
+}
+
+func TestArtifactShowRefusesTheRevisionZeroOfAnAddress(t *testing.T) {
+	// Scenario: An address with the revision 0 is refused
+	// Fails when: loom artifact show loom:notes@0 prints a revision, or is refused with another error than artifact notes: no revision 0 (the newest is 2)
+	projectEnv(t)
+	notesTwice(t)
+	printed, got := loomRefused(t, "artifact", "show", "loom:notes@0")
+	if want := "artifact notes: no revision 0 (the newest is 2)"; got != want {
+		t.Errorf("loom artifact show loom:notes@0 failed with %q, want %q", got, want)
+	}
+	if printed != "" {
+		t.Errorf("loom artifact show loom:notes@0 printed %q, want nothing", printed)
+	}
+}

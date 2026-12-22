@@ -40,7 +40,7 @@ A revision SHALL hold its number, the digest of its content, its maker, its time
 
 ### Requirement: A person adds a local file as an artifact
 
-`loom artifact add <name> <file> -m "<why>"` SHALL add the next revision of the project artifact `<name>`, made by a person, with the content of the file. A text that starts as a source outside Loom does names no local file; every other text does. The kernel SHALL store a copy of the content under its digest, so a later change of the file changes no revision. The command SHALL take any file, text or not. It SHALL print the address of the artifact with the number of the revision.
+`loom artifact add <name> <file> -m "<why>"` SHALL add the next revision of the project artifact `<name>`, made by a person, with the content of the file. A text that starts as a source outside Loom names no local file; every other text does. The kernel SHALL store a copy of the content under its digest, so a later change of the file changes no revision. The command SHALL take any file, text or not. It SHALL print the address of the artifact with the number of the revision.
 
 #### Scenario: A file becomes revision 1
 - **WHEN** a person runs `loom artifact add notes ./notes.md -m "The first notes."` and no artifact `notes` exists
@@ -178,7 +178,7 @@ The kernel SHALL set the fact `loom.storage_kind` on every revision, with the va
 
 ### Requirement: A source outside Loom has a media type
 
-For a web page, `--media-type` SHALL win over the media type that the server names. A pointer to a git commit SHALL have the media type `text/x-git-commit`, and a pointer to an OCI artifact the media type of its manifest. The option MUST be refused for a pointer.
+For a web page, `--media-type` SHALL win over the media type that the server names. A pointer to a git commit SHALL have the media type `text/x-git-commit`, and a pointer to an OCI artifact the media type that the registry names for its manifest, with no parameter. When the registry names none, or a text that is no media type, the pointer SHALL have `application/octet-stream`. The option MUST be refused for a pointer.
 
 #### Scenario: The option wins over the server
 - **WHEN** a person adds a web page with `--media-type text/markdown`, and the server names `text/plain`
@@ -187,6 +187,10 @@ For a web page, `--media-type` SHALL win over the media type that the server nam
 #### Scenario: A pointer has the media type of its record
 - **WHEN** a person adds a git commit and an OCI artifact
 - **THEN** their media types are `text/x-git-commit` and the media type that the manifest has at the registry
+
+#### Scenario: A manifest with no media type gets the general one
+- **WHEN** a registry names no media type for a manifest, or a text that is no media type, and a person adds the artifact
+- **THEN** a revision is added, and its media type is `application/octet-stream`
 
 #### Scenario: A media type for a pointer is refused
 - **WHEN** a person adds a git commit with `--media-type text/plain`

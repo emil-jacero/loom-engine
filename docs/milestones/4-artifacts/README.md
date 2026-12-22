@@ -2,7 +2,7 @@
 
 The roadmap describes this milestone in "4. Artifacts" (`docs/roadmap.md`).
 
-**Status:** started on 2026-12-21. The first change, `artifact-model`, is built and waits for review.
+**Status:** started on 2026-12-21. The first change, `artifact-model`, is merged (pull request 32, 2026-12-21). The second change, `outside-kinds`, started on 2026-12-22. The owner approved its result on the same day (pull request 33).
 
 ## The plan
 
@@ -16,9 +16,14 @@ The owner decided on 2026-12-21 that the milestone is built as four changes, one
 ## What this folder holds
 
 - **Decisions that are no ADRs:** `decisions.md`. It holds the choices of the owner on the whole milestone, with the forms that were not chosen.
-- **ADR:** 0024, "The address of an artifact is the scheme loom and its name", in `docs/adr/0024-the-address-of-an-artifact-is-the-scheme-loom-and-its-name.md`.
+- **ADRs,** in `docs/adr/`:
+  - 0024, "The address of an artifact is the scheme loom and its name".
+  - 0025, "The storage kinds are built into Loom behind one interface".
+  - 0026, "Loom reads a git commit with the git program".
+  - 0027, "Loom reads an OCI registry with the library oras-go".
 - **Roadmap:** "4. Artifacts" in `docs/roadmap.md`.
 - **Changes:**
   - `artifact-model`, under `openspec/changes/archive/`. Its spec is `artifact-revisions`.
-  - The other three changes are not started.
+  - `outside-kinds`, under `openspec/changes/archive/`. Its new spec is `storage-kinds`. It also changes `artifact-revisions`, `snapshots` and `lesson-distilling`.
+  - Changes 3 and 4 are not started.
 - **Glossary:** the terms Fact, Capture, Storage kind and Pointer are in `GLOSSARY.md`.

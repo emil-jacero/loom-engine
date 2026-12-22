@@ -1,6 +1,7 @@
 package kernel
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -119,9 +120,17 @@ const (
 	MakerPerson = "person"
 )
 
+// The storage kinds of a revision: where its content is. Loom keeps the
+// content of a file. A git commit and an OCI artifact are pointers.
+const (
+	StorageFile = "file"
+	StorageGit  = "git"
+	StorageOCI  = "oci"
+)
+
 // Revision is one state of an artifact (ADR 0011). It never changes. A run's
 // own artifact is named <run>/<name>. The numbers of one artifact count from
-// 1 with no gap.
+// 1 with no gap. The digest of a pointer is its content id.
 type Revision struct {
 	Artifact  string
 	Number    int
@@ -133,6 +142,16 @@ type Revision struct {
 	Time      string // RFC 3339
 	// Facts holds the facts that a step or a person set, by name.
 	Facts map[string]string
+	// StorageKind is file, git or oci. Place and Source are empty for a
+	// local file and for a revision that a step returned.
+	StorageKind string
+	Place       string
+	Source      string
+}
+
+// IsPointer reports whether Loom keeps no content of the revision.
+func (v Revision) IsPointer() bool {
+	return v.StorageKind == StorageGit || v.StorageKind == StorageOCI
 }
 
 // AllFacts returns the facts of the kernel, read from the fields of the
@@ -147,6 +166,13 @@ func (v Revision) AllFacts() map[string]string {
 	all[FactPrefix+"media_type"] = v.MediaType
 	all[FactPrefix+"time"] = v.Time
 	all[FactPrefix+"why"] = v.Why
+	all[factStorageKind] = cmp.Or(v.StorageKind, StorageFile)
+	if v.Place != "" {
+		all[factPlace] = v.Place
+	}
+	if v.Source != "" {
+		all[factSource] = v.Source
+	}
 	if v.Maker == MakerRun {
 		all[FactPrefix+"run"] = v.Run
 		all[FactPrefix+"step"] = v.Step
