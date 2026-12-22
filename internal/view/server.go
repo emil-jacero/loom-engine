@@ -47,9 +47,10 @@ type Server struct {
 	Start func(ctx context.Context, req StartRequest) (runID string, err error)
 	// Abandon ends a run at the request of the page, as loom abandon does
 	// with who asked viewer. cmd/loom gives it. It answers the run's new
-	// status, or the error of the store when it refuses: one that wraps
-	// kernel.ErrRunNotFound for an unknown run, or kernel.ErrRunEnded for
-	// a run that has ended.
+	// status, abandoned or stopping, or the error of the store when it
+	// refuses: one that wraps kernel.ErrRunNotFound for an unknown run,
+	// kernel.ErrRunEnded for a run that has ended, or kernel.ErrRunStopping
+	// for a run that is already stopping.
 	Abandon func(ctx context.Context, run, reason string) (status string, err error)
 }
 
@@ -233,7 +234,8 @@ type abandonRequest struct {
 // a start; any other body is answered with 400 and reaches no Abandon.
 // Abandon is called once. The new status is answered with 200 and
 // {status}. An error of Abandon is answered with its message alone: 404
-// for an unknown run, 409 for a run that has ended, and 500 for any other.
+// for an unknown run, 409 for a run that has ended or is already stopping,
+// and 500 for any other.
 func (s Server) abandon(w http.ResponseWriter, r *http.Request) {
 	if s.Abandon == nil {
 		http.Error(w, "this viewer abandons no run", http.StatusNotImplemented)
@@ -258,7 +260,7 @@ func (s Server) abandon(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, kernel.ErrRunNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
-	case errors.Is(err, kernel.ErrRunEnded):
+	case errors.Is(err, kernel.ErrRunEnded), errors.Is(err, kernel.ErrRunStopping):
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	case err != nil:

@@ -80,7 +80,7 @@ td.time { color: var(--muted); white-space: nowrap; }
 .livemark i { width: 7px; height: 7px; border-radius: 50%; background: var(--ip); animation: pulse 1.4s ease-in-out infinite; }
 .livemark.off { border-color: var(--line); color: var(--muted); }
 .livemark.off i { background: var(--muted); animation: none; }
-@media (prefers-reduced-motion: reduce) { .livemark i, .st.running::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .livemark i, .st.running::before, .st.stopping::before { animation: none; } }
 
 /* A run status: the five names of the kernel. */
 .st { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
@@ -92,6 +92,8 @@ td.time { color: var(--muted); white-space: nowrap; }
 .st.waiting { background: var(--loop-tint); color: var(--loop); }
 .st.delivered { background: var(--en-tint); color: var(--en); }
 .st.abandoned { background: var(--crit-tint); color: var(--crit); }
+.st.stopping { background: var(--crit-tint); color: var(--crit); }
+.st.stopping::before { animation: pulse 1.4s ease-in-out infinite; }
 
 .error { margin: 0; padding: 8px 20px; color: var(--crit); background: var(--crit-tint); border-bottom: 1px solid var(--line); }
 
@@ -380,6 +382,8 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 /* A ready run on the run screen: queued, and waiting for loom serve. */
 .waitmark { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border-radius: 6px; border: 1px dashed var(--low); color: var(--low); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .note.queued { color: var(--ink-2); font-size: 14px; }
+/* A stopping run on the run screen: its stop request waits for loom serve. */
+.stopmark { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border-radius: 6px; border: 1px dashed var(--crit); color: var(--crit); font-size: 12px; font-weight: 600; white-space: nowrap; }
 
 /* The Abandon button of the run header and its confirm dialog. */
 .btn.danger { color: var(--crit); border-color: var(--crit); }

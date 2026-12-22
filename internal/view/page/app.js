@@ -11,10 +11,12 @@
 // shapes and lines that api/workflows/{name}/drawing has placed. The Start
 // screen sends a start to POST api/runs, which queues the run as loom start
 // does; the new run opens, and a refusal shows the message of loom start.
-// The Abandon button in the header of a run that has not ended opens a
-// confirm dialog that names the run and takes an optional reason; only its
-// confirm sends POST api/runs/{id}/abandon, which ends the run as loom
-// abandon does, and a refusal shows its message in the dialog.
+// The Abandon button in the header of a ready, running or waiting run opens
+// a confirm dialog that names the run and takes an optional reason; only
+// its confirm sends POST api/runs/{id}/abandon, which ends the run or gives
+// a running run its stop request as loom abandon does, and a refusal shows
+// its message in the dialog. A stopping run shows the note that loom serve
+// ends it, and no Abandon button.
 
 const $ = (id) => document.getElementById(id);
 
@@ -133,6 +135,9 @@ function nowCell(r) {
     case "running":
       td.append(el("b", "", r.state), el("small", "", "running"));
       break;
+    case "stopping":
+      td.append(el("b", "", r.state), el("small", "", "stopping, loom serve ends it"));
+      break;
     case "waiting": {
       td.append(el("b", "", r.state));
       const ask = el("span", "ask", "waits for you");
@@ -247,7 +252,7 @@ function stepState(s, run) {
   if (s.kind === "gate" && s.answer) return "done";
   if (s.outcome === "done") return "done";
   if (s.outcome) return "failed";
-  if (!s.ended) return run.status === "running" ? "running" : "";
+  if (!s.ended) return run.status === "running" || run.status === "stopping" ? "running" : "";
   return "";
 }
 
@@ -277,6 +282,7 @@ function drawHead(doc) {
   $("run-status").textContent = r.status;
   $("run-status").className = "st " + r.status;
   $("run-wait").hidden = r.status !== "ready";
+  $("run-stop").hidden = r.status !== "stopping";
   // The button goes by the run as it is now, also while a replay shows an
   // earlier entry.
   const now = (view.whole || doc).run;
@@ -1713,7 +1719,8 @@ $("start-memadd").addEventListener("click", () => memoryRow("").focus());
 // --- Abandon ---
 
 // abandonable reports whether a run of the status can be abandoned: a run
-// that is ready, running or waiting.
+// that is ready, running or waiting. A stopping run has its stop request
+// already, and an ended run has ended.
 function abandonable(status) {
   return status === "ready" || status === "running" || status === "waiting";
 }

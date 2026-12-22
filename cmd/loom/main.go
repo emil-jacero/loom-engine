@@ -52,9 +52,11 @@ const usage = `usage:
   loom answer <run> <answer> [--comment "..."] [--feedback <file>]
   loom abandon <run> [--reason "<text>"]
                                        end a ready or waiting run for good
-                                       as abandoned, at its state; the
-                                       journal names the command line as
-                                       who asked, and the reason
+                                       as abandoned, at its state, or set a
+                                       running run to stopping, which loom
+                                       serve ends; the journal names the
+                                       command line as who asked, and the
+                                       reason
   loom open <run>                      open the page of a waiting gate, and
                                        save the answer it hands in
   loom review <run> <artifact>         open the page of an artifact, and

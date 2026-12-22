@@ -15,9 +15,11 @@ const abandonLine = `usage: loom abandon <run> [--reason "<text>"]`
 // abandon ends an open run for good at the request of the person on the
 // command line: loom abandon <run> [--reason "<text>"]. The reason flag may
 // come before or after the run, as the flags of loom answer do, and as
-// --reason=<text> too. Who asked is always the command line. It prints
-// "<run>: abandoned at <state>". The refusals of the store, an unknown or an
-// ended run, are its errors.
+// --reason=<text> too. Who asked is always the command line. A ready or
+// waiting run ends at once, and it prints "<run>: abandoned at <state>". A
+// running run gets a stop request, and it prints "<run>: stopping, loom
+// serve ends it". The refusals of the store, an unknown, an ended or a
+// stopping run, are its errors.
 func abandon(store *kernel.SQLite, args []string, out io.Writer) error {
 	var pos []string
 	reason := ""
@@ -44,6 +46,10 @@ func abandon(store *kernel.SQLite, args []string, out io.Writer) error {
 	status, err := store.Abandon(pos[0], kernel.ByCLI, reason)
 	if err != nil {
 		return err
+	}
+	if status == kernel.Stopping {
+		fmt.Fprintf(out, "%s: stopping, loom serve ends it\n", pos[0])
+		return nil
 	}
 	r, _, err := store.Get(pos[0])
 	if err != nil {

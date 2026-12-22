@@ -62,10 +62,10 @@ type Launch struct {
 }
 
 // Call is one model call of a launch, from its start and its end entry.
-// A call with no end entry is open while the run's status is running and
-// its launch is still at work, and cut once its launch has ended (a later
-// loom.retry, loom.step.end or loom.step.start of the same step) or the run
-// no longer runs.
+// A call with no end entry is open while the run's status is running or
+// stopping and its launch is still at work, and cut once its launch has
+// ended (a later loom.retry, loom.step.end or loom.step.start of the same
+// step) or the run no longer runs.
 type Call struct {
 	ID         string            `json:"id"`
 	Status     string            `json:"status,omitempty"` // of its end entry, or open or cut
@@ -144,11 +144,12 @@ func fold(run kernel.Run, entries []kernel.Entry, replay bool) Doc {
 }
 
 // unended marks each call with no end entry whose launch is still at work:
-// open while the run runs after the last entry, and cut once it no longer
+// open while the run runs after the last entry, also while it is stopping,
+// since loom serve has not cut its launch yet, and cut once it no longer
 // runs. A call whose launch has ended is already cut by launchEnded.
 func (f *folder) unended() {
 	status := "cut"
-	if f.doc.Run.Status == string(kernel.Running) {
+	if s := kernel.Status(f.doc.Run.Status); s == kernel.Running || s == kernel.Stopping {
 		status = "open"
 	}
 	for _, at := range f.calls {
@@ -224,6 +225,8 @@ func (f *folder) transit(e kernel.Entry) {
 		status = kernel.Running
 	case kernel.EventRetry:
 		status = kernel.Ready
+	case kernel.EventStopRequestStart:
+		status = kernel.Stopping
 	case kernel.EventStepEnd:
 		json.Unmarshal(e.Attrs, &a) //nolint:errcheck // no outcome takes no way on, as in the kernel
 		state, status, f.visits = kernel.Next(f.run.Topology, e.Step, f.visits, a.Outcome)

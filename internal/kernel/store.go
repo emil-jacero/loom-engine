@@ -35,14 +35,15 @@ const (
 	ByViewer = "viewer"
 )
 
-// ErrRunNotFound and ErrRunEnded are the refusals of Abandon. ErrRunEnded is
-// also wrapped by Begin, Retry and Finish when their guard finds the run
-// ended, as when a person abandoned it under the kernel.
+// ErrRunNotFound, ErrRunEnded and ErrRunStopping are the refusals of
+// Abandon. ErrRunEnded is also wrapped by Begin, Retry and Finish when their
+// guard finds the run ended, as when a person abandoned it under the kernel.
 var (
 	ErrRunNotFound = errors.New("not found")
 	ErrRunEnded    = errors.New("has ended")
 	// ErrRunStopping is the refusal of an abandon of a stopping run, and is
-	// wrapped by Retry and Finish when their guard finds the run stopping.
+	// wrapped by Begin, Retry and Finish when their guard finds the run
+	// stopping, as when a person asked to stop it under the kernel.
 	ErrRunStopping = errors.New("is already stopping")
 )
 
@@ -207,6 +208,8 @@ type Store interface {
 	// Answer records a gate's answer and applies Next to it.
 	Answer(runID, answer, comment string, rows ...FeedbackRow) error
 	// Abandon ends a ready or waiting run as abandoned at a person's
-	// request, with an end record that names who asked and the reason.
+	// request, with an end record that names who asked and the reason, and
+	// gives a running run a stop request, which sets it to stopping. It
+	// returns the run's new status.
 	Abandon(run, by, reason string) (Status, error)
 }
