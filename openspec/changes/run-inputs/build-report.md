@@ -63,3 +63,21 @@ None. No writer departed from a choice in `decisions.md`.
 Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
 
 Check command: `sh scripts/check.sh`, exit 0 at each code commit and docs commit. The first plan commit, `f19003a`, was made before the check command had run, because the session gave the runner a stage name that it does not know. The check passed on the next commit, `04ac010`.
+
+## Fix round
+
+Round 1, after pass 1 of verify (full, `1d88c47..42c2452`), which had 5 findings, all in docs. No finding was in the code or the tests, and no question went to the owner.
+
+| Finding | What it said | Outcome |
+| --- | --- | --- |
+| F9 | `docs/program-design.md` said that what a run takes in has no column in the table `runs`, but the question and the prompt have one | Fixed: the sentence is gone |
+| F11 | The same doc said when the revisions are written, which is behaviour | Fixed: it holds structure only |
+| F12 | Two sentences were too long | Fixed, and three more that the change had made longer |
+| F13 | The decisions of the milestone used a word that the glossary avoids for the journal | Fixed |
+| F14 | Three decisions stood in the file of the milestone and in the change | Fixed: they stand in the change only |
+
+The session corrected one more thing: its brief for the docs writer named the conversations with the model as no artifact. That is open for the fourth change, so the text does not say it.
+
+- `132b909` docs(kernel): keep behaviour and doubled decisions out of the docs
+
+The whole suite and the check command passed. The leads of pass 1 stand in the debt log as D215 to D223. The change settles the older entry D159, the insert of a revision that was written twice.
