@@ -29,6 +29,6 @@ The owner decided on 2026-12-21 that the milestone is built as four changes, one
 - **Changes:**
   - `artifact-model`, under `openspec/changes/archive/`. Its spec is `artifact-revisions`.
   - `outside-kinds`, under `openspec/changes/archive/`. Its new spec is `storage-kinds`. It also changes `artifact-revisions`, `snapshots` and `lesson-distilling`.
-  - `run-inputs`, under `openspec/changes/`, and under `openspec/changes/archive/` once it is archived. It changes `artifact-revisions` and `snapshots`.
+  - `run-inputs`, under `openspec/changes/`, and under `openspec/changes/archive/` once it is archived. It changes `artifact-revisions`, `snapshots` and `feedback-records`.
   - Change 4 is not started.
 - **Glossary:** the terms Fact, Capture, Storage kind and Pointer are in `GLOSSARY.md`.
