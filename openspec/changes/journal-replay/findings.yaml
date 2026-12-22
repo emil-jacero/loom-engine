@@ -301,6 +301,76 @@ passes:
   - Every added test has a Fails when line; no two added tests share one.
   - The diff changes no dependency file; design.md Libraries says none.
   - 'Four past records answered: F10, F11, F12, F63.'
+- number: 6
+  kind: scoped
+  base: origin/main
+  rules: openspec/verify.md
+  from: ec03218b7720e4a31b93ca2f0532c12541189761
+  to: 8e7c34a6a9b25b5f441bd6e71b3a04c02069cdf0
+  at: '2026-12-22T09:58:49Z'
+  ran:
+  - unasked
+  - docs
+  - smell
+  - verify_rules
+  - decisions
+  - openspec
+  - code_review
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  notes:
+  - 'Read the scoped diff ec03218..8e7c34a: build-report.md adds the pass 5 line and
+    the F72 Answer: past record, decisions.md is printed again with the F72 answer,
+    findings.yaml adds the pass 5 records and F72-F76; run records only, no new behaviour,
+    so nothing needs a requirement, scenario, task or Done when line.'
+  - Scoped diff ec03218..8e7c34a touches only run records of openspec/changes/journal-replay
+    (build-report.md past answer for F72, decisions.md printed again, findings.yaml
+    pass 5 and F72-F76); it changes no command, flag, key, file or behaviour, so no
+    doc of the repo names anything it changed; the new build-report line matches the
+    commit; the Docs lists of design.md (New, Changed, Retired, Removed) are untouched
+    by the pass.
+  - Scoped pass ec03218..8e7c34a holds only run records (build-report.md Answer line
+    for F72, decisions.md printed again with F72, findings.yaml pass 5 and F72-F76);
+    no code or test file touched, so no Fowler smell, test smell or CWE Top 25 weakness.
+  - 'scoped pass ec03218..8e7c34a (records only: build-report.md F72 past answer,
+    decisions.md reprint, findings.yaml pass 5 records); check 3: proposal (7 stories)
+    and specs untouched by the pass, earlier passes found every story covered; rule
+    1: i2c.yaml unchanged in the whole change, test_files patterns all hold a slash
+    and none starts with **; rule 2: proposal keeps its User stories list; rule 3:
+    test command left to the mechanical sub-agent'
+  - 'Pass diff ec03218..8e7c34a holds only records (build-report.md, decisions.md,
+    findings.yaml); it adds the owner F72 answer (keep merge commit 9acea74 with scope
+    merge) as a table row and an entry, matched by the Answer: past line in build-report.md;
+    no code change and no decision of the build or verify phase added; context-print
+    decisions matches decisions.md exactly.'
+  - Scoped pass ec03218..8e7c34a holds only run records (build-report.md past answer
+    for F72, decisions.md printed again, findings.yaml pass 5); no proposal, spec,
+    design, task or code change; 24/24 tasks; validate --strict passes; no CRITICAL,
+    WARNING or SUGGESTION
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
+  - sh scripts/test.sh passed (exit 0) through the runner; Go integration results
+    came from the go test cache
+  - sh scripts/check.sh passed (exit 0) with the pinned openspec first on the PATH
+  - 'Test lock at verify against 0a96921 printed no line: no OFFENCE, no ANSWERED,
+    no UNCOMMITTED, no IGNORED RECORD; a04b301 carries Tests-For: verify and the merge
+    9acea74 is not read'
+  - findings.py docs exited 0 with no retired name line
+  - findings.py docs exited 0 with no link to removed line
+  - '156 added tests read; only the 8 table tests that leads F3 and F33 already name
+    lack a Scenario line before the first statement; F4 and F59 cover the Scenario:
+    Done when: lines'
+  - 156 added tests read; every one has a Fails when line (the 8 table tests inside
+    t.Run, leads F3 and F33); no two added tests share a Fails when line
+  - the diff from 0a96921 changes no dependency file
+  - '5 committed past records (F10, F11, F12, F63, F72) recorded as answered: F77
+    to F81'
 findings:
 - id: F1
   pass: 1
@@ -1448,6 +1518,73 @@ findings:
     scope view for a kernel doc; the owner kept it (past record in build-report.md).'
   where: null
   introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F77
+  pass: 6
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 8cff4b40b6f1eccb43580001f812470c31034878, F10: a docs commit with no
+    scope; the owner answered keep (past record).'
+  where: null
+  introduced_by: 8cff4b40b6f1eccb43580001f812470c31034878
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F78
+  pass: 6
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit feffacc4a0fc02f25df8cddccd46a579f54a96d5, F11: a docs commit with no
+    scope; the owner answered keep (past record).'
+  where: null
+  introduced_by: feffacc4a0fc02f25df8cddccd46a579f54a96d5
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F79
+  pass: 6
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 74ece3642c26a905c6d53e03c120047b6c37d783, F12: the build report commit
+    is titled record the build, not record the build report; the owner answered keep
+    (past record).'
+  where: null
+  introduced_by: 74ece3642c26a905c6d53e03c120047b6c37d783
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F80
+  pass: 6
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 177c27bd2958b1579683c61d6794f4f24c8314f4, F63: a docs commit with the
+    scope view for a kernel doc; the owner answered keep (past record).'
+  where: null
+  introduced_by: 177c27bd2958b1579683c61d6794f4f24c8314f4
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F81
+  pass: 6
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 9acea741eb8d8b23a92b27e80a627edd2831db9f, F72: a merge commit with
+    the scope merge, which docs/commits.md does not list; the owner answered keep
+    (past record).'
+  where: null
+  introduced_by: 9acea741eb8d8b23a92b27e80a627edd2831db9f
   type: null
   route: null
   outcome: null
