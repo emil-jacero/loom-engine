@@ -12,9 +12,9 @@
 
 ## 3. The names, the limits and the refusals of git
 
-- [ ] 3.1 Write the tests: unit tests of `kernel.ParseSource` for each refused form, integration tests of `kernel.GitKind` for tags, full ids, SHA-256 repositories, moved branches, missing names and places, a web server that asks for a login, and a transport that is not allowed, and command tests in `cmd/loom`, covering the scenarios of S3.
-- [ ] 3.2 Complete `kernel.ParseSource` and `kernel.GitKind`: the names, the settings that git gets, the limits, and the errors with no login in them. Check that the kernel tests of 3.1 pass.
-- [ ] 3.3 Complete `loom artifact add` for a pointer: the refusal of `--media-type` and the add that changes nothing. Check that `sh scripts/test.sh` passes.
+- [x] 3.1 Write the tests: unit tests of `kernel.ParseSource` for each refused form, integration tests of `kernel.GitKind` for tags, full ids, SHA-256 repositories, moved branches, missing names and places, a web server that asks for a login, and a transport that is not allowed, and command tests in `cmd/loom`, covering the scenarios of S3.
+- [x] 3.2 Complete `kernel.ParseSource` and `kernel.GitKind`: the names, the settings that git gets, the limits, and the errors with no login in them. Check that the kernel tests of 3.1 pass.
+- [x] 3.3 Complete `loom artifact add` for a pointer: the refusal of `--media-type` and the add that changes nothing. Check that `sh scripts/test.sh` passes.
 
 ## 4. A person points at an OCI artifact
 
