@@ -31,6 +31,12 @@ type RunInfo struct {
 	// Start again can name it, and "" otherwise. The fold leaves it "": the
 	// server, which knows LOOM_WORKFLOWS, sets it.
 	WorkflowDir string `json:"workflow_dir"`
+	// Abandonable is whether a person can abandon the run: true for a
+	// ready, running or waiting run, and false for a stopping run, which
+	// has its stop request already, and for a delivered or abandoned run,
+	// which has ended. The page shows the Abandon button only when it is
+	// true.
+	Abandonable bool `json:"abandonable"`
 	// End is who asked for the end of the run and why, from its
 	// loom.run.end entry when that entry names who asked. It is nil for a
 	// run that has not ended, and for one that its workflow ended.
@@ -51,11 +57,25 @@ type RunInput struct {
 
 // InputMemory is one bound memory of a run: its name, and the project
 // artifact and the revision it was bound to. A revision of 0 means that the
-// memory was bound to the artifact with no revision yet.
+// memory was bound to the artifact with no revision yet. Value is the
+// memory as a value of --memory, which Start again puts in the Start screen
+// as it is: <name>=<artifact>@<revision>, or <name>=<artifact> when the
+// revision is 0.
 type InputMemory struct {
 	Name     string `json:"name"`
 	Artifact string `json:"artifact"`
 	Revision int    `json:"revision"`
+	Value    string `json:"value"`
+}
+
+// memoryValue gives a bound memory as a value of --memory:
+// <name>=<artifact>@<revision>, or <name>=<artifact> when the memory was
+// bound to the artifact with no revision yet.
+func memoryValue(name string, m kernel.BoundMemory) string {
+	if m.Revision == 0 {
+		return name + "=" + m.Artifact
+	}
+	return fmt.Sprintf("%s=%s@%d", name, m.Artifact, m.Revision)
 }
 
 // RunEnd is who asked for the end of a run, cli or viewer, and the reason
@@ -81,10 +101,16 @@ type Step struct {
 	Answers []string `json:"answers,omitempty"`
 	// Answer and Method are the answer of a gate and how it came, from its
 	// loom.gate.answer entry.
-	Answer   string   `json:"answer,omitempty"`
-	Method   string   `json:"method,omitempty"`
-	Started  string   `json:"started,omitempty"`
-	Ended    string   `json:"ended,omitempty"`
+	Answer  string `json:"answer,omitempty"`
+	Method  string `json:"method,omitempty"`
+	Started string `json:"started,omitempty"`
+	Ended   string `json:"ended,omitempty"`
+	// Running is whether the visit runs: true while its launch has not
+	// ended and the run, as the document gives it, is running or stopping,
+	// since loom serve has not cut the launch of a stopping run yet. It is
+	// false otherwise, and always false for a gate, which has no launch.
+	// The step graph draws a visit as running from it.
+	Running  bool     `json:"running"`
 	Launches []Launch `json:"launches"`
 }
 
@@ -144,9 +170,9 @@ type Event struct {
 // the run in the transaction of the last entry: the fold replays the
 // kernel's own transition, kernel.Next, over the entries, so the document
 // of a prefix shows the status of that time. That status says whether a
-// call with no end entry of a launch still at work is open or cut, and
-// which gate the run waits at, since the kernel writes no entry when it
-// enters a gate. A run whose topology is no loom.workflow/v1 manifest,
+// call with no end entry of a launch still at work is open or cut, whether
+// a step visit runs, whether the run can be abandoned, and which gate the
+// run waits at, since the kernel writes no entry when it enters a gate. A run whose topology is no loom.workflow/v1 manifest,
 // which the kernel no longer runs, has no transition to replay: its
 // document takes the status and the current step from the row. The
 // document of the whole journal is FoldWhole's.
@@ -181,6 +207,8 @@ func fold(run kernel.Run, entries []kernel.Entry, replay bool) Doc {
 	}
 	f.unended()
 	f.waitingGate()
+	f.running()
+	f.doc.Run.Abandonable = abandonable(kernel.Status(f.doc.Run.Status))
 	return f.doc
 }
 
@@ -194,7 +222,7 @@ func inputOf(run kernel.Run, entries []kernel.Entry) RunInput {
 	bound, _ := kernel.ReadBoundMemory(entries) // a start entry that does not read shows no memory
 	for _, name := range slices.Sorted(maps.Keys(bound)) {
 		m := bound[name]
-		in.Memory = append(in.Memory, InputMemory{Name: name, Artifact: m.Artifact, Revision: m.Revision})
+		in.Memory = append(in.Memory, InputMemory{Name: name, Artifact: m.Artifact, Revision: m.Revision, Value: memoryValue(name, m)})
 	}
 	return in
 }
@@ -212,6 +240,32 @@ func (f *folder) unended() {
 		if c := &f.doc.Steps[at.step].Launches[at.launch].Calls[at.call]; c.Status == "" {
 			c.Status = status
 		}
+	}
+}
+
+// abandonable reports whether a person can abandon a run of the status: a
+// run that is ready, running or waiting. A stopping run has its stop
+// request already, and a delivered or abandoned run has ended.
+func abandonable(s kernel.Status) bool {
+	return s == kernel.Ready || s == kernel.Running || s == kernel.Waiting
+}
+
+// running marks the visit whose launch is still at work after the last
+// entry as running, while the run is running or stopping. That is the open
+// visit of an agent step (the last visit of its step, with no end entry)
+// whose last launch has not ended: a loom.retry, a loom.step.end or a
+// later loom.step.start of the same step ends a launch. A gate has no
+// launch, so it never runs.
+func (f *folder) running() {
+	if s := kernel.Status(f.doc.Run.Status); s != kernel.Running && s != kernel.Stopping {
+		return
+	}
+	for i := range f.doc.Steps {
+		s := &f.doc.Steps[i]
+		if s.Kind == kernel.KindGate || f.openVisitAt(s.ID) != i || len(s.Launches) == 0 {
+			continue
+		}
+		s.Running = s.Launches[len(s.Launches)-1].Ended == ""
 	}
 }
 

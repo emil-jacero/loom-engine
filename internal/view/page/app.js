@@ -11,7 +11,8 @@
 // shapes and lines that api/workflows/{name}/drawing has placed. The Start
 // screen sends a start to POST api/runs, which queues the run as loom start
 // does; the new run opens, and a refusal shows the message of loom start.
-// The Abandon button in the header of a ready, running or waiting run opens
+// The Abandon button in the header of a run that the run document gives as
+// abandonable (a ready, running or waiting run) opens
 // a confirm dialog that names the run and takes an optional reason; only
 // its confirm sends POST api/runs/{id}/abandon, which ends the run or gives
 // a running run its stop request as loom abandon does, and a refusal shows
@@ -251,14 +252,14 @@ const replay = { at: null, playing: false, timer: 0, ask: 0 };
 const frameEvery = 700;
 
 // stepState gives the state of a step visit for its dot: done, failed,
-// waiting, running or none.
-function stepState(s, run) {
+// waiting, running or none. Whether a visit runs comes from the run
+// document, which gives it as running.
+function stepState(s) {
   if (s.status === "waiting") return "waiting";
   if (s.kind === "gate" && s.answer) return "done";
   if (s.outcome === "done") return "done";
   if (s.outcome) return "failed";
-  if (!s.ended) return run.status === "running" || run.status === "stopping" ? "running" : "";
-  return "";
+  return s.running ? "running" : "";
 }
 
 // visitNames gives each step visit its name in the lanes: the step id, and
@@ -291,7 +292,7 @@ function drawHead(doc) {
   // The button goes by the run as it is now, also while a replay shows an
   // earlier entry.
   const now = (view.whole || doc).run;
-  $("run-abandon").hidden = !abandonable(now.status);
+  $("run-abandon").hidden = !now.abandonable;
   drawEnd(r.end);
   drawAgain(now);
   $("run-question").textContent = (r.input && r.input.question) || "";
@@ -462,7 +463,7 @@ function drawTree(doc) {
     const row = el("button", "nrow");
     row.type = "button";
     row.dataset.visit = String(i);
-    row.append(el("span", "dot " + stepState(s, doc.run)), el("span", "nm", s.id));
+    row.append(el("span", "dot " + stepState(s)), el("span", "nm", s.id));
     row.append(el("span", "kd", names[i].visit > 1 ? `${s.kind} visit ${names[i].visit}` : s.kind));
     if (s.kind === "gate") {
       if (s.answer) row.append(el("span", "ans", s.answer));
@@ -482,7 +483,7 @@ function drawTree(doc) {
     s.launches.forEach((l, li) => {
       const lr = el("button", "nrow l1");
       lr.type = "button";
-      lr.append(el("span", "dot " + (l.status === "failed" ? "failed" : l.status === "done" ? "done" : l.ended ? "" : stepState(s, doc.run))));
+      lr.append(el("span", "dot " + (l.status === "failed" ? "failed" : l.status === "done" ? "done" : l.ended ? "" : stepState(s))));
       lr.append(el("span", "", `launch ${l.launch}`));
       if (l.status === "failed") lr.append(el("span", "bad", "failed, retried"));
       else if (l.status && l.status !== "done") lr.append(el("span", "bad", l.status));
@@ -1750,13 +1751,6 @@ function drawEnd(end) {
   if (end.reason) box.append(": " + end.reason);
 }
 
-// memoryValue gives a bound memory of a run as a value of --memory:
-// <name>=<artifact>@<revision>, or <name>=<artifact> when the memory was
-// bound to the artifact with no revision yet.
-function memoryValue(m) {
-  return m.revision ? `${m.name}=${m.artifact}@${m.revision}` : `${m.name}=${m.artifact}`;
-}
-
 // drawAgain sets the Start again button for the run as it is now. A run
 // whose workflow folder is not in the workflow list cannot be started
 // again from the viewer, and the button says so.
@@ -1780,7 +1774,7 @@ function startAgain() {
     workflow: r.workflow_dir,
     question: input.question || "",
     prompt: input.prompt || "",
-    memory: (input.memory || []).map(memoryValue),
+    memory: (input.memory || []).map((m) => m.value),
   };
   location.hash = "#start";
 }
@@ -1788,13 +1782,6 @@ function startAgain() {
 $("run-again").addEventListener("click", startAgain);
 
 // --- Abandon ---
-
-// abandonable reports whether a run of the status can be abandoned: a run
-// that is ready, running or waiting. A stopping run has its stop request
-// already, and an ended run has ended.
-function abandonable(status) {
-  return status === "ready" || status === "running" || status === "waiting";
-}
 
 const abandonForm = { run: "", sending: false };
 
