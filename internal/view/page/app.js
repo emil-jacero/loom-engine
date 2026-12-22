@@ -16,7 +16,12 @@
 // its confirm sends POST api/runs/{id}/abandon, which ends the run or gives
 // a running run its stop request as loom abandon does, and a refusal shows
 // its message in the dialog. A stopping run shows the note that loom serve
-// ends it, and no Abandon button.
+// ends it, and no Abandon button. The header of a run that a person ended
+// shows who asked, cli or viewer, and the reason. Start again opens the
+// Start screen filled with the run's workflow, question, prompt and memory,
+// from the run document; it queues nothing until the person presses Start
+// there. A run whose workflow folder is not in the workflow list cannot be
+// started again from the viewer, and its button says so.
 
 const $ = (id) => document.getElementById(id);
 
@@ -287,6 +292,8 @@ function drawHead(doc) {
   // earlier entry.
   const now = (view.whole || doc).run;
   $("run-abandon").hidden = !abandonable(now.status);
+  drawEnd(r.end);
+  drawAgain(now);
   $("run-question").textContent = (r.input && r.input.question) || "";
   $("run-duration").textContent = duration(ms(r.updated) - ms(r.started)) || "0 ms";
   let tokens = 0;
@@ -1558,10 +1565,12 @@ applyLayout();
 // api/runs as they are: the server checks them as loom start does. The
 // memory that the picked workflow declares comes from its drawing. On 201
 // the new run opens; on 400 the message of loom start shows, as text.
+// Start again on a run screen opens it filled with that run's inputs.
 
 // startForm is what the Start screen holds: the picked workflow, the memory it
-// declares, and whether a start is on its way.
-const startForm = { pick: "", declared: [], sending: false, ask: 0 };
+// declares, and whether a start is on its way. fill is the start that Start
+// again asked the Start screen to show, until the screen opens.
+const startForm = { pick: "", declared: [], sending: false, ask: 0, fill: null };
 
 // shellWord quotes a word for the command line, when it needs it.
 function shellWord(w) {
@@ -1676,9 +1685,21 @@ async function drawPick() {
   drawCommand();
 }
 
+// openStart opens the Start screen. After Start again it shows the
+// workflow, the question, the prompt and the memory values of that run in
+// place of what the form held, and sends nothing.
 async function openStart() {
   $("start-refused").hidden = true;
+  const fill = startForm.fill;
+  startForm.fill = null;
+  if (fill) startForm.pick = fill.workflow;
   await drawPick();
+  if (!fill || screen().name !== "start") return;
+  $("start-q").value = fill.question;
+  $("start-p").value = fill.prompt;
+  $("start-mem").replaceChildren();
+  for (const m of fill.memory) memoryRow(m);
+  drawCommand();
 }
 
 // sendStart sends the form to POST api/runs once, and opens the new run, or
@@ -1715,6 +1736,56 @@ $("startform").addEventListener("submit", sendStart);
 $("start-q").addEventListener("input", drawCommand);
 $("start-p").addEventListener("input", drawCommand);
 $("start-memadd").addEventListener("click", () => memoryRow("").focus());
+
+// --- Who ended a run, and Start again ---
+
+// drawEnd shows in the header who asked for the end of the run, and the
+// reason, when the run document holds them. A run that its workflow ended,
+// or one that has not ended, shows nothing.
+function drawEnd(end) {
+  const box = $("run-end");
+  box.hidden = !end;
+  if (!end) return;
+  box.replaceChildren("ended by ", el("b", "", end.by));
+  if (end.reason) box.append(": " + end.reason);
+}
+
+// memoryValue gives a bound memory of a run as a value of --memory:
+// <name>=<artifact>@<revision>, or <name>=<artifact> when the memory was
+// bound to the artifact with no revision yet.
+function memoryValue(m) {
+  return m.revision ? `${m.name}=${m.artifact}@${m.revision}` : `${m.name}=${m.artifact}`;
+}
+
+// drawAgain sets the Start again button for the run as it is now. A run
+// whose workflow folder is not in the workflow list cannot be started
+// again from the viewer, and the button says so.
+function drawAgain(run) {
+  const b = $("run-again");
+  const can = !!run.workflow_dir;
+  b.disabled = !can;
+  b.textContent = can ? "Start again" : "Cannot start again from the viewer";
+  b.title = can
+    ? "Open the Start screen filled with the workflow, the question, the prompt and the memory of this run. Nothing is queued until you press Start there."
+    : "The workflow folder of this run is not in the workflow list (a folder right under LOOM_WORKFLOWS), so the viewer cannot start it again. loom start still takes its folder.";
+}
+
+// startAgain opens the Start screen filled with the inputs of the run on
+// the screen. It queues nothing: the person presses Start there.
+function startAgain() {
+  if (!view.whole || !view.whole.run.workflow_dir) return;
+  const r = view.whole.run;
+  const input = r.input || {};
+  startForm.fill = {
+    workflow: r.workflow_dir,
+    question: input.question || "",
+    prompt: input.prompt || "",
+    memory: (input.memory || []).map(memoryValue),
+  };
+  location.hash = "#start";
+}
+
+$("run-again").addEventListener("click", startAgain);
 
 // --- Abandon ---
 

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The viewer: the command `loom view` and the local page it serves, which lists runs and workflows, replays a run from its journal, follows a live run, draws a workflow and queues a new run.
+The viewer: the command `loom view` and the local page it serves, which lists runs and workflows, replays a run from its journal, follows a live run, draws a workflow, queues a new run, and abandons a run and starts it again.
 
 ## Requirements
 

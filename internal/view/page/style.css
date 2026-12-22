@@ -385,6 +385,10 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 /* A stopping run on the run screen: its stop request waits for loom serve. */
 .stopmark { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border-radius: 6px; border: 1px dashed var(--crit); color: var(--crit); font-size: 12px; font-weight: 600; white-space: nowrap; }
 
+/* An ended run on the run screen: who asked for its end, and why. */
+.endmark { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border-radius: 6px; border: 1px solid var(--line); color: var(--ink-2); font-size: 12px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.endmark b { font-weight: 600; color: var(--ink); }
+
 /* The Abandon button of the run header and its confirm dialog. */
 .btn.danger { color: var(--crit); border-color: var(--crit); }
 .btn.danger:hover { background: var(--crit-tint); border-color: var(--crit); }

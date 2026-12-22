@@ -271,7 +271,8 @@ func (s Server) abandon(w http.ResponseWriter, r *http.Request) {
 }
 
 // runDoc answers the view document of one run, with the status and the
-// current step of its row (FoldWhole). With ?at=<seq> it answers the
+// current step of its row (FoldWhole), and the workflow name of the run
+// (workflowDir). With ?at=<seq> it answers the
 // document as it stood after that entry of the run, from a replay of the
 // entries up to it (Fold): 400 when the value is not a whole number, and
 // 404 when no entry of the run has that seq.
@@ -302,10 +303,38 @@ func (s Server) runDoc(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, fmt.Sprintf("run %s has no entry %d", id, at), http.StatusNotFound)
 			return
 		}
-		writeJSON(w, Fold(run, entries[:n+1]))
+		writeJSON(w, s.withWorkflowDir(Fold(run, entries[:n+1]), run))
 		return
 	}
-	writeJSON(w, FoldWhole(run, entries))
+	writeJSON(w, s.withWorkflowDir(FoldWhole(run, entries), run))
+}
+
+// withWorkflowDir sets the workflow name of the run in its view document.
+func (s Server) withWorkflowDir(d Doc, run kernel.Run) Doc {
+	d.Run.WorkflowDir = s.workflowDir(run)
+	return d
+}
+
+// workflowDir gives the name of the run's workflow folder when that folder
+// lies right under Workflows and holds a workflow.json, as a name of the
+// workflow list, and "" otherwise: for a folder elsewhere or deeper under
+// Workflows, or one that no longer holds a workflow.json. The run's folder
+// is absolute, and Workflows may be relative to the working folder, so
+// both are compared as absolute paths.
+func (s Server) workflowDir(run kernel.Run) string {
+	root, err := filepath.Abs(s.Workflows)
+	if err != nil || run.Module == "" {
+		return ""
+	}
+	dir, err := filepath.Abs(run.Module)
+	if err != nil || filepath.Dir(dir) != root {
+		return ""
+	}
+	name := filepath.Base(dir)
+	if _, ok := s.workflowFolder(name); !ok {
+		return ""
+	}
+	return name
 }
 
 // body answers the raw body of a model call by its digest, byte for byte.

@@ -43,7 +43,9 @@
     <span id="run-wait" class="waitmark" hidden title="A ready run is queued. loom serve runs it; until then nothing runs and nothing is spent.">waits for <code>loom serve</code></span>
     <span id="run-stop" class="stopmark" hidden title="A person asked to stop this run. loom serve cuts its launch and ends it as abandoned; with no loom serve running, it ends when loom serve starts.">stopping, <code>loom serve</code> ends it</span>
     <span id="run-live" class="livemark" hidden title="The page follows the journal of this run."><i></i>live</span>
+    <span id="run-end" class="endmark" hidden title="Who asked for the end of this run, and the reason they gave."></span>
     <button id="run-abandon" class="btn danger" type="button" hidden title="End this run for good as abandoned">Abandon</button>
+    <button id="run-again" class="btn" type="button" title="Open the Start screen filled with the workflow, the question, the prompt and the memory of this run. Nothing is queued until you press Start there.">Start again</button>
     <span id="run-question" class="q"></span>
     <span class="stats">
       <span>Duration <b id="run-duration"></b></span>

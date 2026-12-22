@@ -11,7 +11,7 @@ import (
 const tail = 250 * time.Millisecond
 
 // stream follows one run as server-sent events. It sends the event doc,
-// with the whole view document, when it opens and each time the journal of
+// with the whole view document and the workflow name of the run, when it opens and each time the journal of
 // the run grows or its runs row changes, and reads the store every tail.
 // When the run is delivered or abandoned it sends the event end and
 // closes. A run that waits at a gate has not ended, so the stream goes on.
@@ -55,7 +55,7 @@ func (s Server) stream(w http.ResponseWriter, r *http.Request) {
 		return rc.Flush() == nil
 	}
 
-	if !send("doc", FoldWhole(run, entries)) {
+	if !send("doc", s.withWorkflowDir(FoldWhole(run, entries), run)) {
 		return
 	}
 	ticker := time.NewTicker(tail)
@@ -89,7 +89,7 @@ func (s Server) stream(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		run, entries = next, append(entries, more...)
-		if !send("doc", FoldWhole(run, entries)) {
+		if !send("doc", s.withWorkflowDir(FoldWhole(run, entries), run)) {
 			return
 		}
 	}

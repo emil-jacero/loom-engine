@@ -5,6 +5,8 @@ package view
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
 )
@@ -19,13 +21,48 @@ type Doc struct {
 
 // RunInfo is the run of a view document.
 type RunInfo struct {
-	ID       string          `json:"id"`
-	Workflow string          `json:"workflow"`
-	Status   string          `json:"status"`
-	State    string          `json:"state"`
-	Input    json.RawMessage `json:"input,omitempty"`
-	Started  string          `json:"started,omitempty"` // the time of the first entry
-	Updated  string          `json:"updated,omitempty"` // the time of the last entry
+	ID       string   `json:"id"`
+	Workflow string   `json:"workflow"`
+	Status   string   `json:"status"`
+	State    string   `json:"state"`
+	Input    RunInput `json:"input"`
+	// WorkflowDir is the name of the run's workflow folder when that folder
+	// lies right under LOOM_WORKFLOWS and holds a workflow.json, so that
+	// Start again can name it, and "" otherwise. The fold leaves it "": the
+	// server, which knows LOOM_WORKFLOWS, sets it.
+	WorkflowDir string `json:"workflow_dir"`
+	// End is who asked for the end of the run and why, from its
+	// loom.run.end entry when that entry names who asked. It is nil for a
+	// run that has not ended, and for one that its workflow ended.
+	End     *RunEnd `json:"end,omitempty"`
+	Started string  `json:"started,omitempty"` // the time of the first entry
+	Updated string  `json:"updated,omitempty"` // the time of the last entry
+}
+
+// RunInput is the input of a run: the question and the prompt of its row,
+// and the memory that its loom.run.start entry bound. Prompt is "" for a
+// run started with no prompt. Memory is sorted by name, and is an empty
+// list for a run with no bound memory.
+type RunInput struct {
+	Question string        `json:"question"`
+	Prompt   string        `json:"prompt"`
+	Memory   []InputMemory `json:"memory"`
+}
+
+// InputMemory is one bound memory of a run: its name, and the project
+// artifact and the revision it was bound to. A revision of 0 means that the
+// memory was bound to the artifact with no revision yet.
+type InputMemory struct {
+	Name     string `json:"name"`
+	Artifact string `json:"artifact"`
+	Revision int    `json:"revision"`
+}
+
+// RunEnd is who asked for the end of a run, cli or viewer, and the reason
+// they gave, which may be empty.
+type RunEnd struct {
+	By     string `json:"by"`
+	Reason string `json:"reason,omitempty"`
 }
 
 // Step is one visit of a step. An agent step runs its launches from its
@@ -99,7 +136,10 @@ type Event struct {
 // the last of them, which is the replay. An entry of an event it does not
 // know is kept in the events and changes nothing else.
 //
-// The run's row gives the id, the workflow, the input and the topology. The
+// The run's row gives the id, the workflow, the question, the prompt and
+// the topology, and the run's loom.run.start entry gives its bound memory.
+// The loom.run.end entry gives who asked for the end and why, when it
+// names who asked. The
 // status and the current step of the run are those that the kernel gave
 // the run in the transaction of the last entry: the fold replays the
 // kernel's own transition, kernel.Next, over the entries, so the document
@@ -129,7 +169,8 @@ func FoldWhole(run kernel.Run, entries []kernel.Entry) Doc {
 func fold(run kernel.Run, entries []kernel.Entry, replay bool) Doc {
 	f := folder{doc: Doc{
 		Run: RunInfo{
-			ID: run.ID, Workflow: run.Workflow, Status: string(run.Status), State: run.State, Input: run.Input,
+			ID: run.ID, Workflow: run.Workflow, Status: string(run.Status), State: run.State,
+			Input: inputOf(run, entries),
 		},
 		Steps:  []Step{},
 		Events: []Event{},
@@ -141,6 +182,21 @@ func fold(run kernel.Run, entries []kernel.Entry, replay bool) Doc {
 	f.unended()
 	f.waitingGate()
 	return f.doc
+}
+
+// inputOf gives the input of the run: the question and the prompt of its
+// row, and the memory of its loom.run.start entry among the entries. A row
+// input or a start entry that does not read gives what could be read.
+func inputOf(run kernel.Run, entries []kernel.Entry) RunInput {
+	var in RunInput
+	json.Unmarshal(run.Input, &in) //nolint:errcheck // the page then shows what could be read
+	in.Memory = []InputMemory{}
+	bound, _ := kernel.ReadBoundMemory(entries) // a start entry that does not read shows no memory
+	for _, name := range slices.Sorted(maps.Keys(bound)) {
+		m := bound[name]
+		in.Memory = append(in.Memory, InputMemory{Name: name, Artifact: m.Artifact, Revision: m.Revision})
+	}
+	return in
 }
 
 // unended marks each call with no end entry whose launch is still at work:
@@ -271,13 +327,25 @@ func (f *folder) add(e kernel.Entry) {
 	case kernel.EventGateAnswer:
 		label = f.gateAnswer(e, before)
 	case kernel.EventRunEnd:
-		var a struct {
-			Status string `json:"status"`
-		}
-		json.Unmarshal(e.Attrs, &a) //nolint:errcheck // the label then names no status
-		label = "run " + a.Status
+		label = f.runEnd(e)
 	}
 	f.doc.Events = append(f.doc.Events, Event{Seq: e.Seq, Time: e.Time, Event: e.Event, Step: e.Step, Label: label})
+}
+
+// runEnd takes who asked for the end of the run and why from its end
+// entry. An entry that names no one who asked, as the kernel writes when a
+// step took no way on, leaves the end of the document nil.
+func (f *folder) runEnd(e kernel.Entry) string {
+	var a struct {
+		Status string `json:"status"`
+		By     string `json:"by"`
+		Reason string `json:"reason"`
+	}
+	json.Unmarshal(e.Attrs, &a) //nolint:errcheck // the label then names no status, and no one asked
+	if a.By != "" {
+		f.doc.Run.End = &RunEnd{By: a.By, Reason: a.Reason}
+	}
+	return "run " + a.Status
 }
 
 // stepStart opens a launch. The first launch of a step opens a new visit of
