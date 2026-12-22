@@ -36,16 +36,21 @@ type GitKind struct {
 
 var _ StorageKind = GitKind{}
 
-// gitMaxDownload is the limit of one download for a GitKind that sets none.
-const gitMaxDownload = 100 << 20
+// The limits of one git for a GitKind that sets none.
+const (
+	gitMaxDownload = 100 << 20
+	gitMaxMemory   = 1 << 30
+)
 
-// downloadLook is the time between two looks at the size of a download. A look
-// at the few files of the temporary repository costs little, and in this time a
-// download grows only a little over the limit.
-const downloadLook = 10 * time.Millisecond
+// gitLook is the time between two looks at a git that runs. A look costs
+// little, and in this time git grows only a little over a limit.
+const gitLook = 10 * time.Millisecond
 
-// errDownloadTooLarge ends a git that downloads more than the limit.
-var errDownloadTooLarge = errors.New("the download is too large")
+// The limit that a git went over.
+var (
+	errDownloadTooLarge = errors.New("the download is too large")
+	errMemoryTooLarge   = errors.New("git uses too much memory")
+)
 
 // commitMediaType is the media type of a commit object.
 const commitMediaType = "text/x-git-commit"
@@ -66,7 +71,7 @@ var errNoCommit = errors.New("no commit")
 func (k GitKind) Resolve(ctx context.Context, src Source) (Pointer, error) {
 	ctx, cancel := context.WithTimeout(ctx, ReadTimeout)
 	defer cancel()
-	repo, remove, err := gitRepository(ctx, src.Place, "sha1")
+	repo, remove, err := k.repository(ctx, src.Place, "sha1")
 	if err != nil {
 		return Pointer{}, err
 	}
@@ -74,7 +79,7 @@ func (k GitKind) Resolve(ctx context.Context, src Source) (Pointer, error) {
 	branch, tag := "refs/heads/"+src.Ref, "refs/tags/"+src.Ref
 	// git gives the commit of an annotated tag on a line of its own.
 	peeled := tag + "^{}"
-	out, err := git(ctx, src.Place, repo, "ls-remote", "--", src.Place, branch, tag, peeled)
+	out, err := repo.git(ctx, "ls-remote", "--", src.Place, branch, tag, peeled)
 	if err != nil {
 		return Pointer{}, err
 	}
@@ -127,7 +132,7 @@ func (k GitKind) Read(ctx context.Context, place, contentID string) ([]byte, err
 	if len(contentID) == 2*sha256.Size {
 		format, sum = "sha256", sha256.New()
 	}
-	repo, remove, err := gitRepository(ctx, place, format)
+	repo, remove, err := k.repository(ctx, place, format)
 	if err != nil {
 		return nil, err
 	}
@@ -137,20 +142,19 @@ func (k GitKind) Read(ctx context.Context, place, contentID string) ([]byte, err
 	// git keeps what it gets as one pack, and does not unpack a small one
 	// into a file for each object, so the folder has about the size of what
 	// the server sent.
-	err = gitDownload(ctx, place, repo, cmp.Or(k.MaxDownload, gitMaxDownload),
-		"-c", "fetch.unpackLimit=1",
+	_, err = repo.git(ctx, "-c", "fetch.unpackLimit=1",
 		"fetch", "--quiet", "--depth=1", "--no-tags", "--filter=tree:0", "--", place, contentID)
 	if err != nil {
 		return nil, err
 	}
-	kind, err := git(ctx, place, repo, "cat-file", "-t", contentID)
+	kind, err := repo.git(ctx, "cat-file", "-t", contentID)
 	if err != nil {
 		return nil, err
 	}
 	if strings.TrimSpace(string(kind)) != "commit" {
 		return nil, fmt.Errorf("%s at %s is %w", contentID, WithoutLogin(place), errNoCommit)
 	}
-	record, err := git(ctx, place, repo, "cat-file", "commit", contentID)
+	record, err := repo.git(ctx, "cat-file", "commit", contentID)
 	if err != nil {
 		return nil, err
 	}
@@ -162,19 +166,31 @@ func (k GitKind) Read(ctx context.Context, place, contentID string) ([]byte, err
 	return record, nil
 }
 
-// gitRepository makes an empty repository in a temporary folder, with this
-// form of ids and with no template of the person. remove removes it.
-func gitRepository(ctx context.Context, place, format string) (dir string, remove func(), err error) {
-	dir, err = os.MkdirTemp("", "loom-git-*")
+// tempRepository is the temporary repository of one read, with the place that
+// the read is from and the limits of each git that works in it.
+type tempRepository struct {
+	place, dir             string
+	maxDownload, maxMemory int64
+}
+
+// repository makes an empty repository in a temporary folder, with this form of
+// ids and with no template of the person. remove removes it.
+func (k GitKind) repository(ctx context.Context, place, format string) (repo tempRepository, remove func(), err error) {
+	dir, err := os.MkdirTemp("", "loom-git-*")
 	if err != nil {
-		return "", nil, err
+		return tempRepository{}, nil, err
+	}
+	repo = tempRepository{
+		place: place, dir: dir,
+		maxDownload: cmp.Or(k.MaxDownload, gitMaxDownload),
+		maxMemory:   cmp.Or(k.MaxMemory, gitMaxMemory),
 	}
 	remove = func() { os.RemoveAll(dir) }
-	if _, err := git(ctx, place, dir, "init", "--quiet", "--bare", "--template=", "--object-format="+format); err != nil {
+	if _, err := repo.git(ctx, "init", "--quiet", "--bare", "--template=", "--object-format="+format); err != nil {
 		remove()
-		return "", nil, err
+		return tempRepository{}, nil, err
 	}
-	return dir, remove, nil
+	return repo, remove, nil
 }
 
 // gitRepositoryVariables name a repository, or a part of one. Loom removes
@@ -210,38 +226,32 @@ func gitEnvironment() []string {
 	)
 }
 
-// gitDownload runs a git command that downloads into the repository at dir. It
-// ends git when the folder has more than max bytes, while git runs, and it
-// refuses a download that is over max when git has ended.
-func gitDownload(ctx context.Context, place, dir string, max int64, args ...string) error {
-	watched, stop := context.WithCancelCause(ctx)
-	defer stop(nil)
-	done := make(chan struct{})
-	var watch sync.WaitGroup
-	watch.Go(func() {
-		look := time.NewTicker(downloadLook)
-		defer look.Stop()
-		for {
-			select {
-			case <-done:
-				return
-			case <-look.C:
-				if folderSize(dir) > max {
-					stop(errDownloadTooLarge)
-					return
-				}
-			}
+// watch looks at a git that runs, which leads the process group with this
+// number, until done is closed. It kills the group when the repository has more
+// bytes than a download may have, or when git and the programs that it starts
+// use more memory than the limit, and returns which of the two it was.
+func (r tempRepository) watch(group int, done <-chan struct{}) error {
+	look := time.NewTicker(gitLook)
+	defer look.Stop()
+	memory := sessionMemory{session: group}
+	for {
+		select {
+		case <-done:
+			return nil
+		case <-look.C:
 		}
-	})
-	_, err := git(watched, place, dir, args...)
-	close(done)
-	watch.Wait()
-	// A fast download can end between two looks, so the size is looked at
-	// once more. The limit is said before what git made of its end.
-	if errors.Is(context.Cause(watched), errDownloadTooLarge) || folderSize(dir) > max {
-		return fmt.Errorf("cannot read %s: the download has more than %s, which is the limit", WithoutLogin(place), size(max))
+		var over error
+		switch {
+		case memory.bytes() > r.maxMemory:
+			over = errMemoryTooLarge
+		case folderSize(r.dir) > r.maxDownload:
+			over = errDownloadTooLarge
+		default:
+			continue
+		}
+		syscall.Kill(-group, syscall.SIGKILL)
+		return over
 	}
-	return err
 }
 
 // folderSize is the number of bytes of the files in a folder. git can write
@@ -269,9 +279,10 @@ func folderSize(dir string) (sum int64) {
 	return sum
 }
 
-// git runs git in the repository at dir and returns what it printed, at most
-// MaxRecord bytes. The place is named in an error, with no login in it.
-func git(ctx context.Context, place, dir string, args ...string) ([]byte, error) {
+// git runs git in the temporary repository and returns what it printed, at most
+// MaxRecord bytes. It stops git at a limit of the download or of the memory.
+// The place is named in an error, with no login in it.
+func (r tempRepository) git(ctx context.Context, args ...string) ([]byte, error) {
 	bin, err := exec.LookPath("git")
 	if err != nil {
 		return nil, errors.New("git is missing: a git commit is read with the git program")
@@ -279,9 +290,9 @@ func git(ctx context.Context, place, dir string, args ...string) ([]byte, error)
 	// No maintenance runs on after the command, which could write into the
 	// folder after it is removed.
 	cmd := exec.CommandContext(ctx, bin, append([]string{
-		"--git-dir=" + dir, "-c", "gc.auto=0", "-c", "maintenance.auto=false",
+		"--git-dir=" + r.dir, "-c", "gc.auto=0", "-c", "maintenance.auto=false",
 	}, args...)...)
-	cmd.Dir, cmd.Env = dir, gitEnvironment()
+	cmd.Dir, cmd.Env = r.dir, gitEnvironment()
 	stdout, stderr := &cappedBuffer{max: MaxRecord}, &cappedBuffer{max: 64 << 10}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	// A session of its own has no terminal, so ssh cannot ask on it. It is
@@ -289,20 +300,40 @@ func git(ctx context.Context, place, dir string, args ...string) ([]byte, error)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = 5 * time.Second
-	err = cmd.Run()
+	var over error
+	if err = cmd.Start(); err == nil {
+		done := make(chan struct{})
+		var watch sync.WaitGroup
+		watch.Go(func() { over = r.watch(cmd.Process.Pid, done) })
+		err = cmd.Wait()
+		close(done)
+		watch.Wait()
+	}
+	// A fast download can end between two looks, so the size is looked at
+	// once more. A limit is said before what git made of its end.
+	if over == nil && folderSize(r.dir) > r.maxDownload {
+		over = errDownloadTooLarge
+	}
+	refused := func(format string, values ...any) ([]byte, error) {
+		return nil, fmt.Errorf("cannot read %s: "+format, append([]any{WithoutLogin(r.place)}, values...)...)
+	}
 	switch {
+	case over == errMemoryTooLarge:
+		return refused("git used more than %s of memory, which is the limit", size(r.maxMemory))
+	case over == errDownloadTooLarge:
+		return refused("the download has more than %s, which is the limit", size(r.maxDownload))
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return nil, fmt.Errorf("cannot read %s: the time of %s is over", WithoutLogin(place), ReadTimeout)
+		return refused("the time of %s is over", ReadTimeout)
 	case ctx.Err() != nil:
 		return nil, ctx.Err()
 	case stdout.over:
-		return nil, fmt.Errorf("cannot read %s: the record has more than %d MiB", WithoutLogin(place), MaxRecord>>20)
+		return refused("the record has more than %d MiB", MaxRecord>>20)
 	case err != nil:
 		said := causeLine(stderr.buf.String())
 		if said == "" {
 			said = err.Error()
 		}
-		return nil, fmt.Errorf("cannot read %s: %s", WithoutLogin(place), WithoutLogin(said))
+		return refused("%s", WithoutLogin(said))
 	}
 	return stdout.buf.Bytes(), nil
 }

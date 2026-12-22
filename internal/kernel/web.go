@@ -131,9 +131,12 @@ func webCause(err error) string {
 	return WithoutLogin(err.Error())
 }
 
-// size is a number of bytes for a message, in MiB when it is a whole number
-// of them.
+// size is a number of bytes for a message, in GiB or in MiB when it is a whole
+// number of them.
 func size(bytes int64) string {
+	if bytes%(1<<30) == 0 {
+		return fmt.Sprintf("%d GiB", bytes>>30)
+	}
 	if bytes%(1<<20) == 0 {
 		return fmt.Sprintf("%d MiB", bytes>>20)
 	}
