@@ -165,3 +165,39 @@ No test proves the page parts (the Abandon button and its confirm, the stopping 
 | Whole suite and docs | 63.3 |
 
 The runner counts scenarios and tests from `main..HEAD`, which is empty when the build commits on `main`, so its scenario and test columns read 0. The slices added 37, 23, 15 and 16 tests.
+
+## Fix round
+
+Round 1, after verify pass 1 (full, 26fbe9c..0129d1c). Eleven findings, all closed in this round.
+
+| Finding | Check | Route | Outcome |
+| --- | --- | --- | --- |
+| F1 ADR 0028 claimed a pending stop shows "with no new logic" | adr | docs | fixed in 211b748 |
+| F6 loom abandon refuses an unknown flag with its usage line | unasked | owner | answered: kept, scenario "An unknown flag is refused" added |
+| F7 the open step of a stopping run is drawn as running | unasked | owner | answered: kept, scenario "The open step of a stopping run is drawn as running" added |
+| F8 the abandon dialog closes when the person leaves the run | unasked | owner | answered: kept, scenario "Leaving the run closes the dialog" added, checklist step 13 |
+| F10 a write skipped because a person ended the run is logged and dropped | code_review | owner | answered: principle 2 amended |
+| F11 a step cut by a stop has no closed outcome | code_review | owner | answered: principle 2 amended |
+| F12 abandonable decided in the page | code_review | test-first | fixed: run.abandonable in the run document (f08fac1, e81ca20) |
+| F13 the --memory text of Start again built in the page | code_review | test-first | fixed: value on each memory item (f08fac1, e81ca20) |
+| F14 the running step decided in the page | code_review | test-first | fixed: running on each step visit (f08fac1, e81ca20) |
+| F15 long sentences in docs/reference.md | code_review | docs | fixed in 211b748 |
+| F16 commit 34b0af8 has no scope | code_review | past-commit | answered: kept |
+
+Questions put to the owner, all answered with the recommendation: keep the refusal of an unknown flag; keep the step graph drawing a stopping run's open step as running; keep the closing of the dialog; amend principle 2 for a person's abandon; keep commit 34b0af8 as it is.
+
+Commits of the round:
+- f08fac1 test(view): cover the page rules of run-actions in the run document (Tests-For: verify; carries the owner's spec edits and the principle 2 amendment)
+- e81ca20 fix(view): give the page rules of run-actions in the run document
+- 211b748 docs(reference): correct ADR 0028 and shorten the run-actions docs
+
+The red check of f08fac1 passed: 9 red, 1 guard (TestAbandonWithAnUnknownFlagOrAReasonWithNoTextPrintsItsUsageLine guards the kept refusal). The test lock against f08fac1 printed nothing. The whole suite and the check command passed after the fix and after the docs commit.
+
+Leads of pass 1: F2, F3, F4, F5, F9, F17 to F30 (debt D70 to D88), and F31 outside the change (D89).
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+Check command: sh scripts/check.sh, passed
+
+### Answers
+
+- Answer: past | 34b0af8612daf3c18590b94f24133027f754e9d9 | keep | docs commit title with no scope | 2026-12-22T14:22Z

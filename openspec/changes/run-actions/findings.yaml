@@ -1,0 +1,541 @@
+passes:
+- number: 1
+  kind: full
+  base: 26fbe9c
+  rules: openspec/verify.md
+  from: 26fbe9cd5c6d27558373b6bc18a18dcd01996dea
+  to: 0129d1c64a81a5fd45320e27138dfcef3a1c7a63
+  at: '2026-12-22T13:57:04Z'
+  ran:
+  - verify_rules
+  - test
+  - check
+  - test_lock
+  - decisions
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - adr
+  - openspec
+  - unasked
+  - docs
+  - code_review
+  - smell
+  notes:
+  - 'user-story check: all 6 stories covered by run-abandon and run-viewer requirements;
+    rule 1: i2c.yaml test_files unchanged and tight; rule 2: proposal has User stories;
+    rule 3 left to the mechanical sub-agent'
+  - test command passed through the runner
+  - check command passed through the runner
+  - lock block printed no OFFENCE, UNCOMMITTED, ANSWERED or IGNORED line
+  - All owner answers and agent choices of decisions.md hold in the diff; no Changed
+    in the build section.
+  - findings.py docs printed no hit, exit 0
+  - findings.py docs printed no hit, exit 0
+  - all 89 Test functions of the 12 new test files carry a Scenario line before their
+    first statement
+  - all 89 new tests carry a Fails when line; none repeats another
+  - no dependency file (go.mod, go.sum, package files, pyproject) is in the diff from
+    26fbe9c
+  - 'no Answer: past record in the committed build report'
+  - 'ADR 0028: Q1 passes (owner ticked it on the ADR card); number and form match
+    i2c.yaml and ADR 0027; Decided points match loop.go and sqlite.go; Confirmation
+    tests exist.'
+  - 18/18 tasks; 13 run-abandon and 19 run-viewer scenarios mapped to code and tests;
+    page scenarios rest on verify-checklist.md by design; design and interface sheet
+    followed; no CRITICAL or WARNING
+  - Kernel, command, viewer server, fold and page behaviours were matched to the specs,
+    interface sheet, tasks and decisions; three small unasked behaviours recorded.
+  - All New and Changed items of the design's Docs list are written; reference, README,
+    GLOSSARY and program-design match the code; no stale sentence found outside history
+    docs.
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
+  - 'No CWE Top 25 weakness found: the abandon route sits behind the existing Host/Origin/token
+    guard and a JSON-only body (no simple-form CSRF), the page renders the reason
+    and who asked through textContent, SQL is parameterised, and the watch goroutine
+    is always joined.'
+findings:
+- id: F1
+  pass: 1
+  check: adr
+  kind: finding
+  cites: 'ADR-FORMAT.md Review question 5: are the good and the bad consequences stated
+    as facts; code at internal/view/fold.go:208 and internal/view/page/app.js:143,260,290'
+  why: The good consequence says loom status, the run list and the viewer show a pending
+    stop with no new logic, but the change added stopping-specific code to the viewer
+    (fold.go keeps the calls of a stopping run open, app.js gives stopping its own
+    row text, run mark and live check, style.css its own badge), so the line is no
+    fact and contradicts the bad consequence below it.
+  where: docs/adr/0028-a-run-waits-for-its-stop-as-stopping.md:18
+  introduced_by: 9c54fa8
+  type: null
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F2
+  pass: 1
+  check: adr
+  kind: lead
+  cites: null
+  why: Decided point 2 (serve polls the row of the run it launches and cuts the launch)
+    has no considered option of its own, and the second driver, a stop that serve
+    sees within its poll interval, already presumes polling, so the record does not
+    show why polling was chosen over another way to reach serve.
+  where: docs/adr/0028-a-run-waits-for-its-stop-as-stopping.md:5
+  introduced_by: 9c54fa8
+  type: docs
+  route: null
+  outcome: null
+  debt: D70
+- id: F3
+  pass: 1
+  check: adr
+  kind: lead
+  cites: null
+  why: 'The consequences leave out the bad consequence that decisions.md lists under
+    Least confident: with no loom serve running a run stays stopping until serve starts
+    again, and an older serve leaves a stopping run alone; a future reader of the
+    ADR would not learn of it.'
+  where: docs/adr/0028-a-run-waits-for-its-stop-as-stopping.md:19
+  introduced_by: 9c54fa8
+  type: docs
+  route: null
+  outcome: null
+  debt: D71
+- id: F4
+  pass: 1
+  check: openspec
+  kind: lead
+  cites: null
+  why: The reference row of POST /api/runs/<run>/abandon lists 200, 404, 409, 400
+    and 500 but leaves out the 501 that the interface sheet and the run-viewer scenario
+    'A viewer with no way to abandon abandons nothing' give, so the table is not the
+    full list of its answers.
+  where: docs/reference.md:76
+  introduced_by: 018d2c0
+  type: docs
+  route: null
+  outcome: null
+  debt: D72
+- id: F5
+  pass: 1
+  check: openspec
+  kind: lead
+  cites: null
+  why: The comment above the run status styles still says 'the five names of the kernel',
+    while the change adds the sixth status stopping and its .st.stopping style right
+    below it.
+  where: internal/view/page/style.css:85
+  introduced_by: b9ea405
+  type: code
+  route: null
+  outcome: null
+  debt: D73
+- id: F6
+  pass: 1
+  check: unasked
+  kind: finding
+  cites: 'Searched specs/run-abandon/spec.md (Requirement: loom abandon ends an open
+    run, Scenario: A command with no run is refused), the loom abandon command section
+    of the design.md interface sheet, tasks.md 1.3 and decisions.md (What does loom
+    abandon print and exit with?): none asks for a refusal of an unknown flag or of
+    a --reason with no value'
+  why: 'loom abandon refuses any flag other than --reason, and a --reason with no
+    value, with its usage line and exit 1, a refusal of the public contract that no
+    artifact names: they name the usage line only for no run or more than one.'
+  where: cmd/loom/abandon.go:37
+  introduced_by: 018d2c0
+  type: null
+  route: owner
+  outcome: answered
+  debt: null
+- id: F7
+  pass: 1
+  check: unasked
+  kind: finding
+  cites: 'Searched specs/run-viewer/spec.md (Requirement: The viewer shows a stopping
+    run), design.md interface sheet (Viewer server) and Page seam row, tasks.md 2.3
+    and decisions.md (How does the fold show a call with no end entry in a stopping
+    run?): none asks how the step of a stopping run is drawn'
+  why: 'The run page draws the open step of a stopping run as running in its step
+    graph, a display that no artifact asks for: they ask only for the status stopping,
+    the note that loom serve ends it, and an open model call.'
+  where: internal/view/page/app.js:260
+  introduced_by: b9ea405
+  type: null
+  route: owner
+  outcome: answered
+  debt: null
+- id: F8
+  pass: 1
+  check: unasked
+  kind: finding
+  cites: 'Searched specs/run-viewer/spec.md (Requirement: The run page abandons a
+    run after a confirm), design.md Page seam row and Docs, tasks.md 1.5 and decisions.md
+    (Does Abandon ask for a confirm?): none says what the dialog does when the person
+    leaves the run'
+  why: The page closes an open abandon dialog when the route moves to another run,
+    a behaviour of the confirm dialog that no artifact asks for.
+  where: internal/view/page/app.js:895
+  introduced_by: 018d2c0
+  type: null
+  route: owner
+  outcome: answered
+  debt: null
+- id: F9
+  pass: 1
+  check: docs
+  kind: lead
+  cites: 'cmd/loom/main.go main: fmt.Fprintln(os.Stderr, "loom:", err); internal/kernel/sqlite.go
+    Abandon errors ''run %s: not found'' / ended() / closedTo()'
+  why: 'The refusal lines of loom abandon are given as the line on standard error,
+    but main prints every error with the prefix ''loom: '', so the real line is ''loom:
+    run <run>: not found'' (and so on); say the line starts with ''loom: '' or call
+    the quoted text the message.'
+  where: docs/reference.md:13
+  introduced_by: 018d2c0
+  type: docs
+  route: null
+  outcome: null
+  debt: D74
+- id: F10
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'docs/principles.md rule 2, Violation: an error that is logged and dropped'
+  why: leaveEnded prints an ErrRunEnded refusal of Begin, Retry or Finish to standard
+    error and returns nil, so the launch's result or failure is logged and dropped,
+    which principle 2 names as a violation; design.md says rule 2 holds, but no owner
+    decision exempts it.
+  where: internal/kernel/loop.go:164
+  introduced_by: 018d2c0
+  type: null
+  route: owner
+  outcome: answered
+  debt: null
+- id: F11
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'docs/principles.md rule 2: Every step ends in a closed outcome'
+  why: A launch cut by the watch goes straight to EndStopped, so its step keeps a
+    loom.step.start with no loom.step.end and no closed outcome, against principle
+    2; ADR 0028 decides the run ends abandoned but does not put the break of rule
+    2 to the owner, as openspec/config.yaml design rules ask.
+  where: internal/kernel/loop.go:82
+  introduced_by: 8dec360
+  type: null
+  route: owner
+  outcome: answered
+  debt: null
+- id: F12
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'docs/test-strategy.md, Rules: The page of the viewer has no browser test.
+    Its rules sit in Go, in the fold and the layout, where go test reaches them'
+  why: abandonable() decides in the page which run statuses get the Abandon button,
+    a rule of the viewer that sits in JavaScript where go test does not reach it,
+    not in the Go fold.
+  where: internal/view/page/app.js:1795
+  introduced_by: 018d2c0
+  type: null
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F13
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'docs/test-strategy.md, Rules: The page of the viewer has no browser test.
+    Its rules sit in Go, in the fold and the layout, where go test reaches them'
+  why: memoryValue() decides in the page how a bound memory becomes a --memory value
+    for Start again (with or without @revision, revision 0 as none), a rule of the
+    spec that sits in JavaScript where go test does not reach it.
+  where: internal/view/page/app.js:1756
+  introduced_by: 8c52601
+  type: null
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F14
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'docs/test-strategy.md, Rules: The page of the viewer has no browser test.
+    Its rules sit in Go, in the fold and the layout, where go test reaches them'
+  why: stepState() now decides in the page that the open step of a stopping run shows
+    as running, a display rule added in JavaScript where go test does not reach it,
+    not in the Go fold.
+  where: internal/view/page/app.js:260
+  introduced_by: b9ea405
+  type: null
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F15
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md, Standards and records: Docs are plain English with short sentences'
+  why: The loom abandon entry holds a sentence of about 55 words on the exit codes,
+    and the API row of the abandon request one of about 40 words, against the docs
+    rule of short sentences.
+  where: docs/reference.md:13
+  introduced_by: 018d2c0
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F16
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.commit read docs/commits.md (before: pick a scope):
+    A docs commit takes the scope of the doc; example ''feat: updates'' is bad for
+    no scope'
+  why: 'Past commit 34b0af8, title ''docs: describe the stop request and Start again
+    in the readme and glossary'', has no scope, but a docs commit takes the scope
+    of the doc or of the code it documents.'
+  where: docs/commits.md:28
+  introduced_by: 34b0af8
+  type: null
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F17
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: the failed-guard block ''status, err := statusOf(tx,
+    r.ID) ... closedTo(r.ID, status)'' is repeated in Retry (line 540) and move (line
+    1030), and Begin re-implements closedTo inline (''case status.Final(): ... ErrRunEnded
+    ... case status == Stopping: ... ErrRunStopping'') only to add ErrNotReady, so
+    the ended/stopping refusal lives in three copies.'
+  where: internal/kernel/sqlite.go:507
+  introduced_by: b9ea405
+  type: code
+  route: null
+  outcome: null
+  debt: D75
+- id: F18
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: endStopped repeats Abandon''s skeleton (''SELECT
+    state, status FROM runs WHERE id = ?'' with sql.ErrNoRows mapped to ErrRunNotFound,
+    then a guarded ''UPDATE runs SET status = ?, updated = ? WHERE id = ? AND status
+    = ?'', a RowsAffected check and a loom.run.end record), so a change to how a person''s
+    end is written must be made twice.'
+  where: internal/kernel/sqlite.go:928
+  introduced_by: 8dec360
+  type: code
+  route: null
+  outcome: null
+  debt: D76
+- id: F19
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code and Mysterious Name: abandon copies start''s body
+    handling line for line (mime.ParseMediaType check, ''json.NewDecoder(http.MaxBytesReader(w,
+    r.Body, startBodyLimit))'', Decode, ''dec.Token() != io.EOF'') and reuses a limit
+    named startBodyLimit for a route that is not start; one shared decodeJSONBody
+    helper with a neutral limit name would remove both.'
+  where: internal/view/server.go:244
+  introduced_by: 018d2c0
+  type: code
+  route: null
+  outcome: null
+  debt: D77
+- id: F20
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code / Alternative Classes with Different Interfaces:
+    abandon hand-rolls a second flag loop (''case arg == "--reason" || arg == "-reason":
+    ... case strings.HasPrefix(arg, "--reason=")'') beside answer''s loop in main.go,
+    in a different style and with different rules (abandon refuses an unknown flag,
+    answer takes it as a positional), so the two commands parse late flags differently.'
+  where: cmd/loom/abandon.go:26
+  introduced_by: 018d2c0
+  type: code
+  route: null
+  outcome: null
+  debt: D78
+- id: F21
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Primitive Obsession: ''Abandon(run, by, reason string) (Status, error)''
+    takes three adjacent strings, with who asked as an untyped string (ByCLI, ByViewer
+    are plain string constants), so a swapped by and reason compiles; a small type
+    for who asked would let the compiler catch it, and Server.Abandon also turns the
+    Status back into a bare string.'
+  where: internal/kernel/store.go:215
+  introduced_by: 018d2c0
+  type: code
+  route: null
+  outcome: null
+  debt: D79
+- id: F22
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Speculative Generality: Abandon is added to the Store interface that
+    only Kernel consumes, yet Kernel never calls it (cmd/loom and the viewer call
+    it on the concrete *kernel.SQLite), so every Store stand-in must carry a method
+    the loop does not need; Answer already sets this precedent, which makes it a judgement
+    call.'
+  where: internal/kernel/store.go:215
+  introduced_by: 018d2c0
+  type: code
+  route: null
+  outcome: null
+  debt: D80
+- id: F23
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Data Clumps / Duplicated parameter: the one --poll value now goes
+    into the kernel twice, ''kernel.Kernel{..., Poll: *poll}'' and ''k.Serve(ctx,
+    *poll, *drain)'', so Kernel.Poll and Serve''s poll argument can drift apart; Serve
+    could read k.Poll.'
+  where: cmd/loom/main.go:574
+  introduced_by: 8dec360
+  type: code
+  route: null
+  outcome: null
+  debt: D81
+- id: F24
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Mysterious Name: leaveEnded now wraps every write of Tick, success
+    paths included (''return k.leaveEnded(run, k.finish(run, Record{...}))''), and
+    it also ends a stopping run through EndStopped, so the name says less than half
+    of what it does (it maps a write''s result to Tick''s answer).'
+  where: internal/kernel/loop.go:159
+  introduced_by: 018d2c0
+  type: code
+  route: null
+  outcome: null
+  debt: D82
+- id: F25
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Sleepy Test and Magic Number: the stream test waits with ''time.Sleep(settle)''
+    before the stop request, and then ''quiet := time.Now().Add(3 * 250 * time.Millisecond)''
+    restates the stream''s private tail of 250ms as a bare number, so the test silently
+    stops covering three reads if tail changes (the settle sleep follows server_live_test.go).'
+  where: internal/view/server_stop_test.go:188
+  introduced_by: e5f2a33
+  type: test
+  route: null
+  outcome: null
+  debt: D83
+- id: F26
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Resource Optimism: the tests assert wall-clock latency (''after >
+    cutWithin'', 500ms after the stop request, and in cmd/loom/serve_stop_test.go:61
+    ''took > 2*time.Second''), which a loaded CI machine or the race detector can
+    miss without any fault in the watch.'
+  where: internal/kernel/stop_loop_test.go:173
+  introduced_by: c1c4fa1
+  type: test
+  route: null
+  outcome: null
+  debt: D84
+- id: F27
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Magic Number: the launch that must not be cut lasts ''time.After(10
+    * 20 * time.Millisecond)'' while the test sets ''h.kernel.Poll = 20 * time.Millisecond''
+    separately, so the link ''ten poll intervals'' lives only in the literal; a named
+    constant derived from the poll would keep them together.'
+  where: internal/kernel/stop_loop_test.go:312
+  introduced_by: c1c4fa1
+  type: test
+  route: null
+  outcome: null
+  debt: D85
+- id: F28
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Conditional Test Logic: the table test branches on the row''s label
+    to build its body (''if row.name == "a body of 1 MiB and one byte" { body = sizedAbandon(t,
+    1<<20+1) }'') and on an empty contentType to delete the header, so renaming a
+    row silently changes what it sends; the body could be built in the row.'
+  where: internal/view/server_abandon_test.go:275
+  introduced_by: 8dc183f
+  type: test
+  route: null
+  outcome: null
+  debt: D86
+- id: F29
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Conditional Test Logic: TestAnAbandonedRunTakesNoFurtherEndAnswerOrStepResult
+    drives its set-up and its assertions from row flags (''if row.waiting {...} else
+    {...}'', ''if row.ended && ...'', ''if row.message != ""''), so each row checks
+    a different subset and a row with ended false and no message asserts only that
+    some error came back.'
+  where: internal/kernel/abandon_test.go:251
+  introduced_by: 8dc183f
+  type: test
+  route: null
+  outcome: null
+  debt: D87
+- id: F30
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: the journal list ''loom.run.start scope, loom.step.start
+    scope, loom.stop_request.start scope, loom.run.end scope'' restates stopEndedJournal
+    of stop_loop_test.go in the same package, and the block ''want := map[string]any{"status":
+    "abandoned", "by": ...}; jsonOf(t, h.theEnd(r.ID).Attrs)'' is repeated in about
+    eight kernel tests where a helper such as h.endAttrs(id, by, reason) would do.'
+  where: internal/kernel/end_stopped_test.go:98
+  introduced_by: c1c4fa1
+  type: test
+  route: null
+  outcome: null
+  debt: D88
+- id: F31
+  pass: 1
+  check: smell
+  kind: outside
+  cites: null
+  why: 'Possible Duplicated Code outside the change: answer still builds its own ''fmt.Errorf("run
+    %s: not found", runID)'' that wraps no ErrRunNotFound, now that the change added
+    that sentinel for the same refusal, so a caller cannot tell an unknown run by
+    errors.Is on the answer path.'
+  where: internal/kernel/sqlite.go:807
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D89
