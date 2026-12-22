@@ -52,6 +52,13 @@ var (
 	newHostWarning = []string{
 		"Warning: Permanently added 'git.example' (ED25519) to the list of known hosts.",
 	}
+	// addressKeyWarning is about a server whose name and whose IP address have
+	// different keys in the file of known hosts.
+	addressKeyWarning = []string{
+		"Warning: the ED25519 host key for 'git.example' differs from the key for the IP address '192.0.2.1'",
+		"Offending key for IP in /srv/ssh/known_hosts:2",
+		"Matching host key in /srv/ssh/known_hosts:1",
+	}
 )
 
 // sshPrints makes a stand-in for ssh that prints these lines as OpenSSH does,
@@ -111,6 +118,7 @@ func TestGitKindSaysTheCauseAfterAWarningOfSSH(t *testing.T) {
 		{"a changed host key", hostKeyWarning, "Host key verification failed."},
 		{"a private key that others can read", openKeyWarning, refusedKey},
 		{"two warnings", slices.Concat(newHostWarning, keyExchangeWarning), refusedKey},
+		{"another key for the IP address", addressKeyWarning, refusedKey},
 		// The git of the other computer says this one, through ssh.
 		{"a repository that is not there", keyExchangeWarning, "fatal: '/tool.git' does not appear to be a git repository"},
 	} {
@@ -154,6 +162,7 @@ func TestGitKindShowsNoWarningOfSSHWithoutACause(t *testing.T) {
 		{"a private key that others can read", openKeyWarning},
 		// ssh goes on after this one when the person turned the strict check off.
 		{"a changed host key", hostKeyWarning},
+		{"another key for the IP address", addressKeyWarning},
 		{"a new host and an old key exchange", slices.Concat(newHostWarning, keyExchangeWarning)},
 		{"an old key exchange and an open private key", slices.Concat(keyExchangeWarning, openKeyWarning)},
 	} {
