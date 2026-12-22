@@ -75,6 +75,7 @@ Settled at Program design.
   - `loom.model_call.end`: attrs `call`, `model` (the model of the request, as in the start entry), `status` (`ok`, `error`, `refused` or `cut`), `http_status`, `request_id`, `stop_reason`, `duration_ms`, `usage` (as the model API gives it), `reply` (`digest`, `size`, or absent with no body), `refused_tool` (with `refused` only), `error` (a short text, with `error` and `cut` only). Body `thinking` (a list of `{text}` or `{redacted: true}`), `text` (a list of texts), `tool_calls` (a list of `{id, name, input}`).
 - Order: the start entry is written before the request goes out. The end entry is written after the last byte of the reply has been passed on, or when the call fails.
 - Errors: a start entry that cannot be written answers the step with HTTP 500 and `api_error`, and nothing goes out. An end entry that cannot be written marks the launch failed, and `Dagger.Launch` returns an error that names the call, so the kernel retries the launch.
+- Size cap: a request or a reply is read up to 256 MiB. A reply past the cap reaches the step only up to the cap and then breaks off, and its end entry has the status `error`. The stored body and the end entry hold what the step got, so nothing is shortened behind its back.
 - Hides: the tool filter, the parse of a stream into thinking, text and tool calls, the digest and the compression of bodies.
 
 ### Fold
@@ -88,7 +89,7 @@ Settled at Program design.
 ### Drawing layout
 
 - `view.Layout(wf kernel.LoadedWorkflow) Drawing`, from `kernel.LoadWorkflow`.
-- `Drawing` holds `nodes` (id, kind `agent`, `gate`, `deliver` or `abandon`, position and size, and for an agent its memory, secrets and tools), `edges` (from, to, label, and `back: true` for a loop, with the target's `max_visits`) and the size of the whole.
+- `Drawing` holds `nodes` (id, kind `agent`, `gate`, `deliver` or `abandon`, position and size, and for an agent its memory, secrets and tools), `edges` (from, to, label, and `back: true` for a loop, with the target's `max_visits`) and the size of the whole. It also holds `memory`: a placed mark for each memory the workflow declares (name, whether it is written, position and size, and the points of its line to the start mark). Every shape and line lies inside the size of the whole: the page places nothing of its own.
 - Errors: none. A workflow that does not load never reaches the layout.
 - Hides: the placement of nodes and the routing of lines.
 

@@ -9,6 +9,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -646,4 +648,113 @@ func (c *capped) Write(p []byte) (int, error) {
 	n, err := c.w.Write(p)
 	c.left -= int64(n)
 	return n, err
+}
+
+// A stream past the cap (fix round 2, F48 and F49). The journal holds what
+// the model saw, and the step sees only what the proxy passes on: a stream
+// longer than maxModelBody is passed on to the engine only up to the cap and
+// then broken off, the call ends with status error, the stored reply body is
+// the bytes the engine got, and the end entry holds the content of those
+// bytes and of no byte past them. Each test lowers maxModelBody to smallCap
+// for its own run, as TestAStreamPastTheCapKeepsOnlyTheCapOfItsBytes does.
+
+// lowerCap sets maxModelBody to smallCap for the rest of the test. Call it
+// before the proxy starts, so that its cleanup runs after the proxy has
+// closed.
+func lowerCap(t *testing.T) {
+	t.Helper()
+	was := maxModelBody
+	t.Cleanup(func() { maxModelBody = was })
+	maxModelBody = smallCap
+}
+
+// textPastTheCap is a stream whose text block starts with "Rayleigh "
+// within the cap, and whose second delta "scattering.", stop reason and
+// output usage come after padding that goes past it. Only message_start,
+// the start of the text block and its first delta lie within the cap.
+func textPastTheCap() []string {
+	parts := []string{
+		sse("message_start", `{"type":"message_start","message":{"id":"msg_3","type":"message","role":"assistant","model":"claude-opus-5-5","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":12,"output_tokens":1}}}`),
+		sse("content_block_start", `{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`),
+		sse("content_block_delta", `{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Rayleigh "}}`),
+	}
+	for range smallCap/len(padEvent) + 2 {
+		parts = append(parts, padEvent)
+	}
+	return append(parts,
+		sse("content_block_delta", `{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"scattering."}}`),
+		sse("content_block_stop", `{"type":"content_block_stop","index":0}`),
+		sse("message_delta", `{"type":"message_delta","delta":{"type":"message_delta","stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":34}}`),
+		sse("message_stop", `{"type":"message_stop"}`),
+	)
+}
+
+func TestAStreamPastTheCapStoresTheBytesTheEngineGot(t *testing.T) {
+	// Scenario: A streamed reply gives the same entry
+	// Fails when: the bytes that the engine gets of a stream longer than maxModelBody differ from the stored reply body, as when the proxy passes the whole stream on to the step but keeps only its first maxModelBody bytes
+	lowerCap(t)
+	store := callStore(t)
+	_, got, _ := post(t, recordedLaunch(t, longStreamModel(t).URL, store).URL+"/v1/messages", streamRequest) // the proxy breaks the reply off
+	a := decode[endAttrs](t, awaitEnd(t, store).Attrs)
+	if a.Reply == nil {
+		t.Fatalf("the end entry names no reply, want the %d bytes the engine got", len(got))
+	}
+	if stored := storedBody(t, store, a.Reply); string(stored) != got {
+		t.Fatalf("the stored reply is %d bytes and the engine got %d bytes of the stream, want the same bytes", len(stored), len(got))
+	}
+}
+
+func TestAStreamPastTheCapEndsAsAnErrorThatNamesTheCap(t *testing.T) {
+	// Scenario: A streamed reply gives the same entry
+	// Fails when: the end entry of a stream longer than maxModelBody gives another status than error, or an error text that does not give the cap of maxModelBody bytes, so the record does not say that the reply was broken off at the cap
+	lowerCap(t)
+	store := callStore(t)
+	sendDiscarding(t, recordedLaunch(t, longStreamModel(t).URL, store), streamRequest)
+	e := awaitEnd(t, store)
+	a := decode[endAttrs](t, e.Attrs)
+	var text string
+	if raw, ok := endKeys(t, e)["error"]; ok {
+		json.Unmarshal(raw, &text) //nolint:errcheck // a text that is no string stays empty
+	}
+	if a.Status != "error" || !strings.Contains(text, strconv.FormatInt(smallCap, 10)) {
+		t.Fatalf("the end entry gives the status %q and the error %q, want error and a text that gives the cap of %d bytes", a.Status, text, smallCap)
+	}
+}
+
+func TestTheEndEntryOfAStreamPastTheCapHoldsOnlyWhatTheEngineGot(t *testing.T) {
+	// Scenario: A streamed reply gives the same entry
+	// Fails when: the end entry of a stream longer than maxModelBody holds a delta, a stop reason or a usage that came past the cap, which the engine never got, or leaves out the text that came within it
+	lowerCap(t)
+	store := callStore(t)
+	model := scriptedModel(t, http.StatusOK, "text/event-stream", textPastTheCap(), false)
+	sendDiscarding(t, recordedLaunch(t, model.URL, store), streamRequest)
+	e := awaitEnd(t, store)
+	b, a := decode[endBody](t, e.Body), decode[endAttrs](t, e.Attrs)
+	if !slices.Equal(b.Text, []string{"Rayleigh "}) || a.StopReason != "" || !jsonEqual(t, a.Usage, `{"input_tokens":12,"output_tokens":1}`) {
+		t.Fatalf("the end entry holds the text %q, the stop reason %q and the usage %s, want [\"Rayleigh \"], none and {\"input_tokens\":12,\"output_tokens\":1}: only what came within the cap", b.Text, a.StopReason, a.Usage)
+	}
+}
+
+func TestAStreamOfExactlyTheCapPassesOnWholeAndEndsOK(t *testing.T) {
+	// Scenario: A streamed reply gives the same entry
+	// Guard: the proxy passes on and keeps a stream within the cap whole before the fix; this holds the boundary for the fix
+	// Fails when: a stream exactly maxModelBody bytes long, which ends within the cap, is broken off, reaches the engine or the store shortened, or ends with another status than ok
+	lowerCap(t)
+	whole := strings.Join(fullStream, "")
+	pad := ": " + strings.Repeat("x", smallCap-len(whole)-4) + "\n\n"
+	parts := append([]string{fullStream[0], pad}, fullStream[1:]...)
+	sent := strings.Join(parts, "")
+	if len(sent) != smallCap {
+		t.Fatalf("the stream is %d bytes, want exactly the cap of %d", len(sent), smallCap)
+	}
+	store := callStore(t)
+	model := scriptedModel(t, http.StatusOK, "text/event-stream", parts, false)
+	_, got, err := post(t, recordedLaunch(t, model.URL, store).URL+"/v1/messages", streamRequest)
+	if err != nil || got != sent {
+		t.Fatalf("the engine got %d bytes and the error %v, want the whole stream of %d bytes and no error", len(got), err, len(sent))
+	}
+	a := decode[endAttrs](t, awaitEnd(t, store).Attrs)
+	if a.Status != "ok" || a.Reply == nil || string(storedBody(t, store, a.Reply)) != sent {
+		t.Fatalf("the end entry gives the status %q and the reply %+v, want ok and the whole stream of %d bytes", a.Status, a.Reply, len(sent))
+	}
 }

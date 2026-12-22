@@ -323,3 +323,199 @@ func TestAStepShowsItsMemoryItsSecretsAndItsTools(t *testing.T) {
 		})
 	}
 }
+
+// The memory marks beside the start mark (fix round 2, F30). Go places
+// every shape and line of a drawing, the page places none: so the drawing
+// gives a placed mark for each memory that the workflow declares, with the
+// line from it to the start mark, and its width and height hold every mark
+// and line. These tests read positions and sizes, but only to say where a
+// shape must lie (inside the drawing, a line from a mark to the start), not
+// how the drawing looks.
+
+// placed is a drawing with the positions and sizes of its shapes and the
+// routes of its lines: memory is the top-level list of memory marks, each
+// with points, the route of its line to the start mark.
+type placed struct {
+	Start  point        `json:"start"`
+	Memory []memoryMark `json:"memory"`
+	Nodes  []placedNode `json:"nodes"`
+	Edges  []placedEdge `json:"edges"`
+	Width  int          `json:"width"`
+	Height int          `json:"height"`
+}
+
+type point struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+
+// box is a placed shape: its top left corner and its size.
+type box struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+	W int `json:"w"`
+	H int `json:"h"`
+}
+
+type memoryMark struct {
+	Name  string `json:"name"`
+	Write bool   `json:"write"`
+	box
+	Points []point `json:"points"`
+}
+
+type placedNode struct {
+	ID string `json:"id"`
+	box
+}
+
+type placedEdge struct {
+	From   string  `json:"from"`
+	Label  string  `json:"label"`
+	Points []point `json:"points"`
+}
+
+// startRow is half the height of the start mark: a line ends at the start
+// mark when its end lies that close to the height of the start, and right
+// of its left edge.
+const startRow = 14
+
+// placedLayout lays out a loaded workflow and reads it with its positions.
+func placedLayout(t *testing.T, wf kernel.LoadedWorkflow) placed {
+	t.Helper()
+	raw, err := json.Marshal(view.Layout(wf))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var p placed
+	if err := json.Unmarshal(raw, &p); err != nil {
+		t.Fatalf("the drawing %s: %v", raw, err)
+	}
+	return p
+}
+
+// loadFolder loads a workflow folder as the kernel loads it.
+func loadFolder(t *testing.T, dir string) kernel.LoadedWorkflow {
+	t.Helper()
+	wf, err := kernel.LoadWorkflow(dir)
+	if err != nil {
+		t.Fatalf("load %s: %v", dir, err)
+	}
+	return wf
+}
+
+// marks gives the name and write of each memory mark, by name.
+func marks(p placed) []drawnMemory {
+	var out []drawnMemory
+	for _, m := range p.Memory {
+		out = append(out, drawnMemory{Name: m.Name, Write: m.Write})
+	}
+	slices.SortFunc(out, func(a, b drawnMemory) int { return cmp.Compare(a.Name, b.Name) })
+	return out
+}
+
+func (b box) holds(q point) bool {
+	return q.X >= b.X && q.X <= b.X+b.W && q.Y >= b.Y && q.Y <= b.Y+b.H
+}
+
+// inside reports whether a point lies in a drawing of the size w by h.
+func inside(q point, w, h int) bool { return q.X >= 0 && q.Y >= 0 && q.X <= w && q.Y <= h }
+
+// boxInside reports whether a shape lies whole in a drawing of the size w by h.
+func boxInside(b box, w, h int) bool {
+	return inside(point{b.X, b.Y}, w, h) && inside(point{b.X + b.W, b.Y + b.H}, w, h)
+}
+
+func TestTheDrawingPlacesAMarkForEachMemoryOfTheWorkflow(t *testing.T) {
+	// Scenario: A gate and a loop are drawn
+	// Fails when: the drawing of gate-loop gives no placed memory mark for its memory lessons or notes, a mark of a memory it does not declare, a mark with no size, or shows lessons as only read or notes as written, so the page must place the memory marks itself
+	p := placedLayout(t, loadFolder(t, workflowFolder(t, t.TempDir(), "gate-loop", gateLoop, "draft", "publish")))
+	want := []drawnMemory{{Name: "lessons", Write: true}, {Name: "notes"}}
+	if got := marks(p); !slices.Equal(got, want) {
+		t.Fatalf("the memory marks are %+v, want %+v", got, want)
+	}
+	for _, m := range p.Memory {
+		if m.W <= 0 || m.H <= 0 {
+			t.Errorf("the memory mark %s has the size %d by %d, want a size", m.Name, m.W, m.H)
+		}
+	}
+}
+
+func TestTheDrawingOfRecallPlacesAMarkForItsWrittenMemory(t *testing.T) {
+	// Scenario: Every workflow of the repo is drawn
+	// Fails when: the drawing of the repo workflow recall gives no placed mark of its memory recall, more than that one, a mark with no size, or shows recall, which recall declares with write, as only read
+	p := placedLayout(t, loadFolder(t, filepath.Join(repoWorkflows, "recall")))
+	if got, want := marks(p), []drawnMemory{{Name: "recall", Write: true}}; !slices.Equal(got, want) {
+		t.Fatalf("the memory marks are %+v, want %+v", got, want)
+	}
+	if m := p.Memory[0]; m.W <= 0 || m.H <= 0 {
+		t.Fatalf("the memory mark recall has the size %d by %d, want a size", m.W, m.H)
+	}
+}
+
+func TestEachMemoryMarkHasALineToTheStartMark(t *testing.T) {
+	// Scenario: A gate and a loop are drawn
+	// Fails when: a memory mark of gate-loop has no line of its own, or its line does not run from the mark (one end on or in its box) to the start mark (the other end at the height of the start and right of its left edge)
+	p := placedLayout(t, loadFolder(t, workflowFolder(t, t.TempDir(), "gate-loop", gateLoop, "draft", "publish")))
+	if len(p.Memory) != 2 {
+		t.Fatalf("the drawing gives %d memory marks, want 2, for lessons and notes", len(p.Memory))
+	}
+	atStart := func(q point) bool {
+		return q.Y >= p.Start.Y-startRow && q.Y <= p.Start.Y+startRow && q.X >= p.Start.X-startRow
+	}
+	for _, m := range p.Memory {
+		n := len(m.Points)
+		if n < 2 {
+			t.Errorf("the memory mark %s has the line %v, want a line of at least two points", m.Name, m.Points)
+			continue
+		}
+		first, last := m.Points[0], m.Points[n-1]
+		if !(m.holds(first) && atStart(last)) && !(m.holds(last) && atStart(first)) {
+			t.Errorf("the line of the memory mark %s at %+v runs %v, want it from the mark to the start mark at %+v", m.Name, m.box, m.Points, p.Start)
+		}
+	}
+}
+
+func TestEveryMarkAndLineOfADrawingLiesInsideItsSize(t *testing.T) {
+	// Scenario: Every workflow of the repo is drawn
+	// Fails when: a workflow that declares memory gets fewer memory marks than it declares, or a memory mark, the line of one, a shape or a line of an edge lies past the width or height that Layout gives, so the page must widen the drawing to fit it
+	dirs := map[string]string{"gate-loop": workflowFolder(t, t.TempDir(), "gate-loop", gateLoop, "draft", "publish")}
+	for _, name := range repoFolders(t) {
+		dirs[name] = filepath.Join(repoWorkflows, name)
+	}
+	for name, dir := range dirs {
+		t.Run(name, func(t *testing.T) {
+			wf := loadFolder(t, dir)
+			p := placedLayout(t, wf)
+			if len(p.Memory) != len(wf.Topology.Memory) {
+				t.Fatalf("the drawing gives %d memory marks, want one for each of the %d memories the workflow declares", len(p.Memory), len(wf.Topology.Memory))
+			}
+			w, h := p.Width, p.Height
+			for _, m := range p.Memory {
+				if !boxInside(m.box, w, h) {
+					t.Errorf("the memory mark %s at %+v lies past the drawing of %d by %d", m.Name, m.box, w, h)
+				}
+				for _, q := range m.Points {
+					if !inside(q, w, h) {
+						t.Errorf("the line of the memory mark %s runs to %+v, past the drawing of %d by %d", m.Name, q, w, h)
+					}
+				}
+			}
+			if !inside(p.Start, w, h) {
+				t.Errorf("the start mark at %+v lies past the drawing of %d by %d", p.Start, w, h)
+			}
+			for _, n := range p.Nodes {
+				if !boxInside(n.box, w, h) {
+					t.Errorf("the shape %s at %+v lies past the drawing of %d by %d", n.ID, n.box, w, h)
+				}
+			}
+			for _, e := range p.Edges {
+				for _, q := range e.Points {
+					if !inside(q, w, h) {
+						t.Errorf("the line %s %s runs to %+v, past the drawing of %d by %d", e.From, e.Label, q, w, h)
+					}
+				}
+			}
+		})
+	}
+}
