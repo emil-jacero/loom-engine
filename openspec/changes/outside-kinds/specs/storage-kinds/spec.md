@@ -180,7 +180,7 @@ When a login file of docker or podman cannot be read, Loom SHALL go on to the ne
 
 ### Requirement: Loom limits what a read from outside can do
 
-A read of a web page, of a commit or of a manifest SHALL end after 60 seconds. A web page SHALL have at most 100 MiB, and a record of a pointer at most 4 MiB. For a commit, Loom SHALL ask the server for the commit without its files. A server can send the files in spite of that, so a download by git SHALL stop when it has more than 100 MiB. Git SHALL use only the transports https, http, ssh and file. A registry SHALL be read without encryption only on `localhost`, `127.0.0.1` and `::1`.
+A read of a web page, of a commit or of a manifest SHALL end after 60 seconds. A web page SHALL have at most 100 MiB, and a record of a pointer at most 4 MiB. For a commit, Loom SHALL ask the server for the commit without its files. A server can send them anyway, so git SHALL stop when a download takes more than 100 MiB on disk. Git SHALL use only the transports https, http, ssh and file. A registry SHALL be read without encryption only on `localhost`, `127.0.0.1` and `::1`.
 
 #### Scenario: A place that does not answer ends the add
 - **WHEN** a web server takes the call and never answers
@@ -209,6 +209,26 @@ A read of a web page, of a commit or of a manifest SHALL end after 60 seconds. A
 #### Scenario: A registry on another computer is read with encryption
 - **WHEN** Loom reads the source `oci://registry.example/charts/app:1.2`
 - **THEN** the address of the call starts with `https://`
+
+### Requirement: Git stops when it uses too much memory
+
+A server can make git keep data in memory before a limit of size counts it, such as a long list of names. So on Linux, Loom SHALL stop git when git and the programs that it starts use more than 1 GiB of memory together. The list of names has no other limit of size.
+
+#### Scenario: A list of names that fills the memory is stopped
+- **WHEN** a server answers with a list of names that makes git use more memory than the limit
+- **THEN** the command fails, names the place and the limit, adds no revision, and leaves no process of git behind
+
+#### Scenario: A commit that unpacks to more than the memory limit is stopped
+- **WHEN** a small download holds a commit that makes git use more memory than the limit
+- **THEN** the command fails, names the place and the limit, and adds no revision
+
+### Requirement: A failed read by git says why
+
+When git cannot read a place, the message SHALL repeat the first line of git that is no warning, in English and with no login in it.
+
+#### Scenario: A warning of git does not hide the cause
+- **WHEN** git prints a warning before the line that says why it failed
+- **THEN** the message holds the line with the cause, and not the warning
 
 ### Requirement: A capture is a copy of what a web address sent
 

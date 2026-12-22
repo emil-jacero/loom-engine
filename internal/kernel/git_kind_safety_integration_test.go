@@ -221,3 +221,54 @@ func TestGitKindSaysThatGitIsMissing(t *testing.T) {
 		mustSay(t, err.Error(), "git is missing")
 	}
 }
+
+func TestGitKindRepeatsTheCauseOfGitInEnglish(t *testing.T) {
+	// Scenario: A warning of git does not hide the cause
+	// Fails when: git gets the language of the person, so that its message is not in English and its warning is not known as one, or the message holds the warning, a line after the cause or a login that git prints
+	//
+	// The stand-in for git picks its language as git does: LC_ALL comes
+	// before LC_MESSAGES, which comes before LANG, and LANGUAGE counts when
+	// that language is not C.
+	const body = `case "$*" in *" init "*) exit 0 ;; esac
+language="${LC_ALL:-${LC_MESSAGES:-${LANG:-C}}}"
+case "$language" in C | POSIX) ;; *) language="${LANGUAGE:-$language}" ;; esac
+case "$language" in
+C | C.* | POSIX | en*)
+	echo "warning: the server knows no filter" >&2
+	echo "fatal: the disk of http://me:secret@git.example/tool.git is broken" >&2
+	echo "fatal: the second line" >&2 ;;
+*)
+	echo "Warnung: Der Server kennt keinen Filter" >&2
+	echo "Schwerwiegend: Die Platte ist kaputt" >&2 ;;
+esac
+exit 128`
+	for _, tc := range []struct{ name, all, messages, lang, language string }{
+		{"LC_ALL", "de_DE.UTF-8", "", "", ""},
+		{"LC_MESSAGES", "", "de_DE.UTF-8", "C", ""},
+		{"LANG", "", "", "de_DE.UTF-8", ""},
+		{"LANGUAGE", "", "", "en_US.UTF-8", "de"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gitSettings(t, "")
+			for name, value := range map[string]string{
+				"LC_ALL": tc.all, "LC_MESSAGES": tc.messages, "LANG": tc.lang, "LANGUAGE": tc.language,
+			} {
+				t.Setenv(name, value)
+			}
+			program, _ := script(t, body)
+			if err := os.Rename(program, filepath.Join(filepath.Dir(program), "git")); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", filepath.Dir(program)+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+			message := mustNotResolve(t, "http://git.example/tool.git", "main")
+
+			mustSay(t, message, "fatal: the disk of http://git.example/tool.git is broken")
+			for _, part := range []string{"filter", "second line", "secret"} {
+				if strings.Contains(message, part) {
+					t.Errorf("the message %q holds %q", message, part)
+				}
+			}
+		})
+	}
+}

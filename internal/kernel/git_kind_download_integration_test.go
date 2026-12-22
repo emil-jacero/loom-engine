@@ -258,7 +258,7 @@ func TestGitKindTakesADownloadUnderTheLimit(t *testing.T) {
 }
 
 func TestGitKindNamesTheCauseAtAServerThatSendsAllFiles(t *testing.T) {
-	// Scenario: A name that does not exist is refused
+	// Scenario: A warning of git does not hide the cause
 	// Fails when: a server that cannot leave out files does not hold the commit id, and the message repeats the warning of git about the filter in place of the cause
 	place := toolRepo(t)
 	gitSettings(t, "")

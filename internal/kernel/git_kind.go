@@ -29,6 +29,9 @@ type GitKind struct {
 	// MaxDownload is the most bytes that git downloads in one read. Zero
 	// means 100 MiB.
 	MaxDownload int64
+	// MaxMemory is the most bytes of memory that git and the programs that it
+	// starts use together. Zero means 1 GiB. It is read on Linux only.
+	MaxMemory int64
 }
 
 var _ StorageKind = GitKind{}

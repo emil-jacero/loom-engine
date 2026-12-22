@@ -313,10 +313,35 @@ func TestWebReaderFollowsNoRedirectOutOfTheWeb(t *testing.T) {
 	}
 }
 
+func TestWebReaderNamesTheCauseBehindAHarmlessAtSign(t *testing.T) {
+	// Scenario: A page behind eleven redirects is refused
+	// Fails when: a redirect leads to an address with an at sign that is no part of a login, and the message of a later failure names the at sign and not the cause
+	closed := closedAddress(t)
+	for _, tc := range []struct{ name, location, want string }{
+		{"too many redirects, in the path", "/@me/page", "the page was redirected more than 10 times"},
+		{"too many redirects, in the query", "/page?to=me@mail.example", "the page was redirected more than 10 times"},
+		{"a server that is down, in the path", closed + "/@me/page", "connection refused"},
+		{"a server that is down, in the query", closed + "/page?to=me@mail.example", "connection refused"},
+		{"another scheme, in the path", "ftp://127.0.0.1/@me/page", "not http or https"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Each page of the server leads to the location, so a location on
+			// the server itself has no end.
+			host := webServer(t, map[string]http.HandlerFunc{"/": redirect(http.StatusFound, tc.location)})
+			mustSay(t, pageRefused(t, WebReader{Timeout: 5 * time.Second}, host+"/start"), tc.want)
+		})
+	}
+}
+
 func TestWebReaderPrintsNoLoginOfARedirect(t *testing.T) {
 	// Scenario: A password in a source is refused
 	// Fails when: a redirect names an address with a login, and the message of the failure prints the user name or a part of the password, or does not name the address that was typed
-	target := strings.TrimPrefix(webServer(t, map[string]http.HandlerFunc{"/": http.NotFound}), "http://")
+	target := strings.TrimPrefix(webServer(t, map[string]http.HandlerFunc{
+		"/": http.NotFound,
+		"/loop": func(w http.ResponseWriter, r *http.Request) {
+			redirect(http.StatusFound, "http://eve-login:eve-password@"+r.Host+"/loop")(w, r)
+		},
+	}), "http://")
 	closed := strings.TrimPrefix(closedAddress(t), "http://")
 	for _, tc := range []struct{ name, location string }{
 		{"a page that is not found", "http://eve-login:eve-password@" + target + "/page"},
@@ -327,11 +352,17 @@ func TestWebReaderPrintsNoLoginOfARedirect(t *testing.T) {
 		{"a broken percent form", "http://eve-login:eve%zz-password@" + target + "/page"},
 		{"a slash in the password", "http://eve-login:eve/-password@" + target + "/page"},
 		{"a space in the password", "http://eve-login:eve -password@" + target + "/page"},
+		{"no scheme", "//eve-login:eve-password@" + closed + "/page"},
+		{"no scheme and a broken percent form", "//eve-login:eve%zz-password@" + target + "/page"},
+		{"no scheme and no slashes", "eve-login:eve-password@" + target + "/page"},
+		{"too many redirects", "http://eve-login:eve-password@" + target + "/loop"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			host := webServer(t, map[string]http.HandlerFunc{"/page": redirect(http.StatusFound, tc.location)})
 			message := pageRefused(t, WebReader{Timeout: 5 * time.Second}, host+"/page")
-			for _, part := range []string{"eve-login", "-password"} {
+			// An error of Go can repeat the end of a broken address alone, such
+			// as the port ":eve" or the percent form "%zz".
+			for _, part := range []string{"eve-login", "-password", ":eve", "%zz"} {
 				if strings.Contains(message, part) {
 					t.Errorf("the message %q holds %q of the login", message, part)
 				}

@@ -374,6 +374,8 @@ The context tool printed this file from the log. Do not edit it: the next print 
 | May I correct one sentence in the decision record on the storage kinds? | Yes, the record says that the storage kind checks it | owner |
 | Does the title of the commit that holds the build report stay as it is? | Keep it as it is | owner |
 | Does the title of the commit with the usage text stay as it is? | Keep it as it is | owner |
+| Does Loom also stop git when git uses too much memory? | Yes, stop git at 1 GiB of memory | owner |
+| Does Loom show the messages of git in English, and skip its warnings? | Yes, and the spec says so | owner |
 
 ### Which code reads an OCI artifact from a registry?
 
@@ -673,6 +675,30 @@ The context tool printed this file from the log. Do not edit it: the next print 
 **Not chosen:**
 
 - Stop, and leave the point open: The verify step cannot pass while it is open.
+
+---
+
+### Does Loom also stop git when git uses too much memory?
+
+> Yes, stop git at 1 GiB of memory
+
+**Why:** 
+
+**Not chosen:**
+
+- No, the 60 seconds are enough: A hostile server can slow down or freeze the computer for up to a minute.
+
+---
+
+### Does Loom show the messages of git in English, and skip its warnings?
+
+> Yes, and the spec says so
+
+**Why:** 
+
+**Not chosen:**
+
+- No, repeat the first line in the language of the person: Often the line is only a warning about the server, and the real reason is lost.
 
 ## Slices and tests
 
