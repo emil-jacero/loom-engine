@@ -1,0 +1,167 @@
+# Build report: run-actions
+
+Base: main
+
+The build commits directly on `main`, by the repo's rule (owner, 2026-12-13). It started at `d4c9375`, the plan gate record.
+
+Set-up: test command passed, check command passed (both with the pinned openspec first on the PATH).
+
+## Slices and commits
+
+- S1 Abandon a waiting run
+  - 8dc183f test(kernel): cover the abandon of a ready or waiting run (Tests-For: S1)
+  - 018d2c0 feat(kernel): abandon a ready or waiting run from the CLI and the viewer
+- S2 Request a stop of a running run
+  - e5f2a33 test(kernel): cover the stop request of a running run (Tests-For: S2)
+  - b9ea405 feat(kernel): mark a running run as stopping when it is abandoned
+- S3 loom serve honours a stop
+  - c1c4fa1 test(kernel): cover loom serve ending a stopping run (Tests-For: S3)
+  - 8dec360 feat(kernel): let loom serve cut the launch of a stopping run
+- S4 Start again
+  - 9c29830 test(view): cover the inputs and the end of a run in its document (Tests-For: S4)
+  - 8c52601 feat(view): start a run again from its inputs and show who ended it
+
+- Docs: 34b0af8 docs: describe the stop request and Start again in the readme and glossary
+
+## Assumptions
+
+S1 test writer:
+- A test store embeds the real SQLite store and overrides Bundle (the one call between NextReady and Begin) to abandon the run there, to reach the case of a run abandoned between its pick and its launch.
+- The viewer's fake abandon function records each call and calls the real store.Abandon unless an error is injected.
+- The command tests compare the whole run() error against the interface sheet messages.
+- An empty body, a JSON list and a JSON string are refused with 400.
+- A second Abandon, Begin, Retry and Finish of an abandoned run wrap ErrRunEnded; an Answer keeps its "not waiting for an answer" message.
+- The line that Tick prints for a skipped run is not tested (no scenario).
+- Vague: the JSON literal null as a body; the visits and launches kept by Abandon; loom help listing loom abandon. No test for these.
+
+S1 code writer:
+- S1 Abandon of a running run returns a plain error, nothing written (S2 replaces it); through the viewer a 500.
+- The route answers 409 for ErrRunEnded already in S1.
+- Begin wraps both ErrNotReady and ErrRunEnded with two %w.
+- The guard of move (Finish) gets the typed wrap; answer keeps its own message.
+- loom abandon with an unknown flag or a trailing --reason gives the usage line.
+- The skip in Tick does not add the run to the skipped list (an ended run is never ready again).
+- The reference does not name the 501 answer (loom view always gives Abandon).
+- The page was not clicked in a browser (no Chrome DevTools server); the verify checklist covers it.
+- Break check: 19 of 19 listed tests failed under their break.
+
+S2 test writer:
+- The replay (?at=) shows stopping after the stop request entry, so transit in fold.go handles loom.stop_request.start (one line more than the design names).
+- ErrRunStopping is "is already stopping", wrapped as run <run>: %w.
+- Begin on a stopping run is left out (only Retry and Finish are named).
+- A running run is put in place with Begin; who asked viewer is proven at cmd/loom.
+- Vague: "a message that says why" taken as the store's error text; "a launch that has not ended" taken as the fold's rule.
+
+S2 code writer:
+- Begin also wraps ErrRunStopping, beside ErrNotReady (the interface sheet names Begin, Retry and Finish).
+- README.md not changed in S2; its line "ends a ready or waiting run" is now incomplete: for the docs pass.
+- The S2 docs do not describe the cut of a launch (S3).
+- The stream needed no change (it ends only on Final()).
+- Break check: 7 of 7 listed tests failed under their break.
+- Bug left (expected until S3): Retry or Finish of a stopping run returns ErrRunStopping, which Tick does not skip, so loom serve stops.
+
+S3 test writer:
+- The --poll wiring gets a test through run() in cmd/loom (cmd/loom/serve_stop_test.go), a seam outside the S3 Seam line, because no kernel loop test can show it.
+- "Within about one poll interval" is taken as 5 x Poll in the kernel test, and 2 s at --poll 200ms in the cmd test.
+- The step-end and failed-launch tests use Poll 0 (no watch) to reach the Finish and Retry paths.
+- "Not launched again" is shown by a later Serve drain and a count of launches.
+- An error of EndStopped on an open run names its status word; on an ended run it wraps ErrRunEnded.
+- Vague: EndStopped of an unknown run; "newest" stop request (cannot be made through the API); a stderr line when Tick ends a stopping run. No test for these.
+
+S3 code writer:
+- The watch passes over a failed Store.Get and keeps polling; the guarded write after the launch still finds the stopping run.
+- EndStopped of a stopping run with no loom.stop_request.start ends it with status only (an error would stop every serve start through Requeue).
+- EndStopped leaves state, visits and launches as they are.
+- Begin's ErrRunStopping does not lead to EndStopped (a ready run cannot become stopping).
+- When the watch cancels just as a valid envelope returns, the stop wins.
+- Break check: 2 of 2 listed tests failed under their break. Also -race -count=3 passed on the S3 tests.
+
+S4 test writer:
+- run.workflow_dir is present as "" when there is no match.
+- With no reason, reason may be left out or "".
+- input and workflow_dir hold for ?at= and the stream too; only end waits for its entry.
+- A run with bound memory is made by setting Run.Memory before CreateRun.
+- A run ended by EndStopped is an abandoned run whose run.end shows who asked.
+- A relative LOOM_WORKFLOWS is its own edge.
+- Vague: the prompt of a run with none; the revision of a memory with no revision yet; run.end of a stopping run; extra keys in memory items. No test for these.
+
+S4 code writer:
+- run.input is a typed object {question, prompt, memory}, prompt always present ("" when none).
+- Memories sorted by name.
+- With an empty workflow_dir the Start again button is disabled, labelled "Cannot start again from the viewer".
+- Start again replaces the question, prompt and memory rows of the Start screen.
+- Who ended a run follows the document on screen; Start again follows the run as it is now.
+- The folder is matched with filepath.Abs on both sides, no symlink resolution.
+- A row input or start entry that does not parse shows what could be read and an empty memory list.
+
+## Departures
+
+S1: none.
+S2: none.
+S3: none.
+S4: none.
+
+## Bugs, fix slices and leads
+
+No bug was fixed and no fix slice was added. The S2 code writer left one expected gap, closed by S3: a retry or step end of a stopping run stopped `loom serve` until S3 handled it.
+
+## Disputed tests
+
+None.
+
+## Guard tests
+
+- S4 TestARunEndedByItsWorkflowShowsNoOneWhoAsked: "A run ended by its workflow shows no one".
+
+- S3 TestTheWatcherLeavesTheLaunchOfARunWithNoStopRequestAlone, TestALaunchCutByItsTimeoutIsStillRetried, TestRequeueStillMakesARunningRunReadyBesideAStoppingRun: existing behaviour beside the stop.
+
+- S2 TestAbandonOfADeliveredRunIsRefusedAndWritesNothing, TestAbandonOfADeliveredRunIsRefused, TestAnAbandonOfADeliveredRunAnswers409AndChangesNothing: "An ended run is refused" / "An ended or stopping run is refused", built in S1.
+
+- S1 TestARunEndedByItsWorkflowNamesNoOne: "A run ended by its workflow names no one".
+- S1 TestServeStillStopsAtAnotherErrorOfBegin: the skip covers only ErrRunEnded (part of "A run abandoned before its launch is left alone").
+- S1 TestAnAbandonFromAnotherSiteIsRefusedAndChangesNothing: "A request from another site abandons nothing".
+- S1 TestAnAbandonWithoutTheTokenIsRefusedAndChangesNothing: "Another address needs the token to abandon".
+
+## Failed checks
+
+S1 red check: passed, 33 red for the right reason, 4 guards.
+S2 red check: passed, 20 red (most fail where they make a stopping run, on the missing stop request), 3 guards.
+S3 red check: passed, 12 red, 3 guards.
+S4 red check: passed, 15 red, 1 guard.
+
+## Base and checkout failures
+
+None.
+
+## Stops
+
+None. The build ran from S1 to S4 in one session.
+
+## Project rules
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+## Check command
+
+Check command: sh scripts/check.sh, passed before each code commit and the docs commit (run with the pinned openspec first on the PATH).
+
+## Page checks
+
+No test proves the page parts (the Abandon button and its confirm, the stopping display, who ended a run, Start again). No writer clicked them in a browser. Verify runs `verify-checklist.md` for them.
+
+## Numbers
+
+| Slice | Scenarios | Tests | Seconds of its test list |
+| --- | --- | --- | --- |
+| S1 | 0 | 0 | 3.6 |
+| S2 | 0 | 0 | 3.6 |
+| S3 | 0 | 0 | 3.7 |
+| S4 | 0 | 0 | 4 |
+
+| Stage | Seconds of the whole suite |
+| --- | --- |
+| Set-up | 125.7 |
+| Whole suite and docs | 3.7 |
+| Whole suite and docs | 63.3 |
+
+The runner counts scenarios and tests from `main..HEAD`, which is empty when the build commits on `main`, so its scenario and test columns read 0. The slices added 37, 23, 15 and 16 tests.
