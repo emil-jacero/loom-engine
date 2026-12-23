@@ -192,6 +192,14 @@ When a page that the viewer opened fails, or the result that it handed in cannot
 - **WHEN** the page of a waiting review gate failed, and the run is then answered another way and waits at a later review gate
 - **THEN** the run document gives the later gate no `page_error`
 
+### Requirement: The viewer shows an error of reading the run
+
+While a page of a run is open, when the viewer cannot read that run from the store, it SHALL give that error to the waiting gate as `page_error`, after the error of a page where there is one, and SHALL drop it once the run can be read again.
+
+#### Scenario: A run that the viewer cannot read is shown on the run page
+- **WHEN** a page of a waiting gate is open, and the viewer cannot read its run from the store
+- **THEN** the run document gives the waiting gate a `page_error` that says the viewer cannot read the run, and once the run can be read again it gives that error no more
+
 ### Requirement: The viewer stops a page whose gate no longer waits
 
 While a page that the viewer opened is open, the viewer SHALL stop it within a few seconds once its run no longer waits at the gate that the page serves: the gate was answered another way, the run was abandoned, or the run is gone. A result that the page hands in after that SHALL store nothing.
@@ -206,7 +214,7 @@ While a page that the viewer opened is open, the viewer SHALL stop it within a f
 
 ### Requirement: The run page tells a person without the token what to do
 
-Once the run page has kept the token of its URL, it SHALL take `?token=` off the address bar, so that the token stays out of the browser's history. When the viewer answers a request of the run page with 401, the page SHALL show a message that says to open the URL that `loom view` printed, with its token.
+Once the run page has kept the token of its URL, it SHALL take `?token=` off the address bar, so that later entries of the browser's history do not hold the token. The first visit to the printed URL stays in the browser's history: a risk accepted while that `loom view` runs. When the viewer answers a request of the run page with 401, the page SHALL show a message that says to open the URL that `loom view` printed, with its token.
 
 #### Scenario: The address bar loses the token
 - **WHEN** a person opens the URL that `loom view --addr 100.64.0.1:7420` printed
