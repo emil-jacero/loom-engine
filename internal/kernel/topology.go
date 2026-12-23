@@ -45,6 +45,10 @@ type Topology struct {
 	// Snapshot declares that the workflow reads a snapshot. It is optional,
 	// and nil means that the workflow reads none. ParseManifest checks it.
 	Snapshot *Snapshot `json:"snapshot,omitempty"`
+
+	// Kinds declares the fields of the kinds that the steps give, by kind.
+	// It is optional. ParseManifest checks it.
+	Kinds map[string]KindDecl `json:"kinds,omitempty"`
 }
 
 func (t Topology) isManifest() bool {

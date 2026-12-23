@@ -11,6 +11,7 @@ import "struct"
 	memory?:   {[string & !=""]: #Memory}
 	snapshot?: #Snapshot
 	feedback?: #Feedback
+	kinds?:    {[string & !=""]: #Kind}
 }
 
 // #Terminal is the closed set of terminal transition targets.
@@ -71,6 +72,19 @@ import "struct"
 	escalate?: #Target
 	limit?:    #Target
 	invalid?:  #Target
+}
+
+// #Kind declares the fields of a kind of artifact that a step gives.
+#Kind: {
+	fields: {[string & !=""]: #KindField}
+}
+
+// #KindField is a value inside the JSON of an artifact: its type, its place as
+// a JSON Pointer, and for a one_of its values in the order in which they sort.
+#KindField: {
+	type:    "text" | "number" | "time" | "one_of"
+	at:      string
+	values?: [...string]
 }
 
 // #GateStep pauses the run until a person or caller supplies a declared answer.

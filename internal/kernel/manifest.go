@@ -27,6 +27,7 @@ type rawManifest struct {
 	Feedback Feedback              `json:"feedback"`
 	Memory   map[string]MemoryDecl `json:"memory"`
 	Snapshot *Snapshot             `json:"snapshot"`
+	Kinds    map[string]KindDecl   `json:"kinds"`
 }
 
 // ParseManifest validates a loom.workflow/v1 JSON manifest against the
@@ -79,6 +80,7 @@ func ParseManifest(data []byte) (Topology, error) {
 		Feedback: raw.Feedback,
 		Memory:   raw.Memory,
 		Snapshot: raw.Snapshot,
+		Kinds:    raw.Kinds,
 	}
 
 	if err := checkManifestTopology(t); err != nil {
@@ -88,6 +90,9 @@ func ParseManifest(data []byte) (Topology, error) {
 		return Topology{}, err
 	}
 	if err := checkTakes(t); err != nil {
+		return Topology{}, err
+	}
+	if err := checkKinds(t); err != nil {
 		return Topology{}, err
 	}
 	return t, nil

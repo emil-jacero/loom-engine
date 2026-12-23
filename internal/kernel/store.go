@@ -155,6 +155,8 @@ type Revision struct {
 	StorageKind string
 	Place       string
 	Source      string
+	// Kind is the kind that the step declared in its gives, or empty.
+	Kind string
 }
 
 // IsPointer reports whether Loom keeps no content of the revision.
@@ -180,6 +182,9 @@ func (v Revision) AllFacts() map[string]string {
 	}
 	if v.Source != "" {
 		all[factSource] = v.Source
+	}
+	if v.Kind != "" {
+		all[factKind] = v.Kind
 	}
 	if v.Maker == MakerRun {
 		all[FactPrefix+"run"] = v.Run

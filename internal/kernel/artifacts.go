@@ -34,6 +34,10 @@ type ArtifactRef struct {
 	// Data says that the artifact is a member of the output of the step, and
 	// no file that the step returned.
 	Data bool `json:"data,omitempty"`
+	// Kind is the kind that the gives of the step declare, and Fields the
+	// values of its fields, which the store keeps beside the revision.
+	Kind   string       `json:"kind,omitempty"`
+	Fields []FieldValue `json:"-"`
 }
 
 // Put stores content under its digest and returns the digest. Storing the
@@ -85,7 +89,7 @@ func (a Artifacts) PutAll(arts []Artifact) ([]ArtifactRef, error) {
 		if err != nil {
 			return nil, err
 		}
-		refs = append(refs, ArtifactRef{Name: art.Name, MediaType: art.MediaType, Digest: digest, Why: art.Why, Memory: art.Memory, Facts: art.Facts, Data: art.Data})
+		refs = append(refs, ArtifactRef{Name: art.Name, MediaType: art.MediaType, Digest: digest, Why: art.Why, Memory: art.Memory, Facts: art.Facts, Data: art.Data, Kind: art.Kind, Fields: art.Fields})
 	}
 	return refs, nil
 }

@@ -135,7 +135,7 @@ func OpenSQLite(path string) (*SQLite, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
+	if _, err := db.Exec(schema + fieldsSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("store %s: %w", path, err)
 	}
@@ -595,8 +595,19 @@ func addRevisions(tx *sql.Tx, now string, r Run, arts []ArtifactRef) ([]Artifact
 			name = m.Artifact
 		}
 		v := Revision{Artifact: name, Digest: a.Digest, MediaType: a.MediaType, Maker: MakerRun, Run: r.ID, Step: r.State, Why: a.Why}
+		facts := a.Facts
+		if a.Kind != "" {
+			facts = maps.Clone(facts)
+			if facts == nil {
+				facts = map[string]string{}
+			}
+			facts[factKind] = a.Kind
+		}
 		var err error
-		if a.Revision, err = insertRevision(tx, now, v, a.Facts); err != nil {
+		if a.Revision, err = insertRevision(tx, now, v, facts); err != nil {
+			return nil, err
+		}
+		if err := insertFields(tx, name, a.Revision, a.Fields); err != nil {
 			return nil, err
 		}
 		refs = append(refs, a)
@@ -692,6 +703,8 @@ func readRevisionFacts(q interface {
 			v.Place = value
 		case factSource:
 			v.Source = value
+		case factKind:
+			v.Kind = value
 		default:
 			if v.Facts == nil {
 				v.Facts = map[string]string{}

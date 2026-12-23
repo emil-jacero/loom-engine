@@ -109,3 +109,39 @@ Each member of the output of a step that declares `gives` SHALL add a revision o
 #### Scenario: The content is what the later step got
 - **WHEN** a person runs `loom artifact show <run>/findings`
 - **THEN** it prints the JSON that stood under `outputs.research.findings` in the bundle of `write`
+
+### Requirement: A revision keeps the kind that its step declares
+
+A revision that a step wrote SHALL have the fact `loom.kind` with the `kind` of the entry in `gives` that stands for it. A revision whose entry has no kind SHALL have no such fact. A kind SHALL keep to the name rule of a memory.
+
+#### Scenario: The kind is a fact of the revision
+- **WHEN** the step `write` gives `report.md` with the kind `report`, and a person runs `loom artifact facts <run>/report.md`
+- **THEN** the facts hold `loom.kind` with the value `report`
+
+### Requirement: A workflow declares the fields of a kind
+
+A manifest MAY declare `kinds`, and for each kind its `fields`. A field SHALL have a `type`, which is `text`, `number`, `time` or `one_of`, and a place `at`, a JSON Pointer. Only a `one_of` SHALL have `values`. The kernel SHALL refuse a field that breaks a rule, a kind in `kinds` that no step gives, and a kind with fields on a thing whose media type is no JSON. The error SHALL name the kind or the step.
+
+#### Scenario: A kind that no step gives is refused
+- **WHEN** `kinds` declares `advisory-score`, and the only step gives a thing of the kind `advisory-scoer`
+- **THEN** `loom check` exits non-zero and names `advisory-score`
+
+#### Scenario: Fields on a thing that is no JSON are refused
+- **WHEN** a step gives `score.md` as `text/markdown` with a kind that has fields
+- **THEN** `loom check` exits non-zero and names the step and the thing
+
+### Requirement: The values of the fields are kept beside the revision
+
+When the kernel stores a revision of a kind with fields, it SHALL keep the value of each field beside the facts of the revision, with what it sorts by: a number by its size, a time by its moment, and a `one_of` by the place among its `values`. A place that is not in the JSON, or that holds null, SHALL give no value. A value that does not fit its type SHALL end the launch as invalid, with a reason that names the thing and the field.
+
+#### Scenario: The values are read from the store
+- **WHEN** a step gives a score with `severity` at `/ratings/0/severity`, and hands over `{"ratings": [{"severity": "important"}]}`
+- **THEN** the store gives `important` for the field `severity` of that revision, and `loom artifact facts` prints `field severity` with it
+
+#### Scenario: A one_of sorts in its declared order
+- **WHEN** the values of `severity` are declared as `low`, `moderate`, `important` and `critical`
+- **THEN** a revision with `critical` sorts after one with `important`, and that one after one with `low`
+
+#### Scenario: A value that is not declared fails the launch
+- **WHEN** the step hands over the severity `urgent`
+- **THEN** the launch fails, and the reason names the thing, the field `severity` and the declared values

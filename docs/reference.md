@@ -84,6 +84,27 @@ The bundle of the step holds what `takes` names, and nothing else:
 
 A step that hands over a thing that its `gives` do not declare, or with another media type, has failed its launch. `loom.retry` in the journal says why and names the thing. Leaving out a thing that is declared is no failure. Each thing that a step gives is an artifact of the run, its data too: `loom artifact show <run>/findings` prints the findings.
 
+### Kinds and their fields
+
+A `kind` in `gives` says what a thing is, such as `report`. Loom writes it on the revision as the fact `loom.kind`. A workflow may declare fields of a kind, values inside its JSON by which a list can be sorted and filtered:
+
+```json
+"kinds": {
+  "advisory-score": {
+    "fields": {
+      "severity": {"type": "one_of", "at": "/ratings/0/severity", "values": ["low", "moderate", "important", "critical"]},
+      "cvss": {"type": "number", "at": "/cvss"},
+      "published": {"type": "time", "at": "/published"}
+    }
+  }
+}
+```
+
+- `type` is `text`, `number`, `time` or `one_of`. A time is a text such as `2026-12-23T10:00:00Z` or `2026-12-23`. A `one_of` sorts in the order of its `values`.
+- `at` is the place of the value in the JSON, as a JSON Pointer (RFC 6901).
+- Loom reads the values when it stores the revision, and keeps them beside its facts. `loom artifact facts` prints them on lines that start with `field`. A place that the JSON does not have gives no value. A value that does not fit its type fails the launch, and the reason names the thing and the field.
+- `loom check` refuses a kind in `kinds` that no step gives, and one with fields on a thing that is no JSON. A kind with no field needs no entry in `kinds`.
+
 A run that was started before steps declared anything goes on as it was: its steps get every earlier output, and may hand over anything.
 
 ## Gates, methods and pages

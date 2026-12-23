@@ -114,7 +114,7 @@ func (k *Kernel) recordLaunch(run Run, out []byte, err error) (bool, error) {
 	var things []Artifact
 	if err == nil {
 		step, _ := run.Topology.Step(run.State)
-		things, err = Handed(env, step)
+		things, err = Handed(env, step, run.Topology.Kinds)
 	}
 	if err == nil {
 		err = CheckMemoryWrites(env.Artifacts, run.Topology, run.Memory)
