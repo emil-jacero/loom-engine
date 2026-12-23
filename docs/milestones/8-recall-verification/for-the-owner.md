@@ -1,5 +1,7 @@
 # May the test of lessons run?
 
+**Answered on 2026-12-23: yes, with the marks as they stand here.**
+
 One yes starts it. It costs about $60 at the list price and takes about three hours, with nobody needed. It stops by itself at $100. It also stops when the model endpoint fails for more than eight minutes, and the same command then goes on.
 
 ## What is tested
