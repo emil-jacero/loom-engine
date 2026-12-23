@@ -632,6 +632,7 @@ type Step struct {
 	// which memory of this workflow each memory of the inner one gets.
 	// LoadWorkflow sets Inner. inner.go holds the checks.
 	Workflow string             `json:"workflow,omitempty"` // workflow
+	Each     *Each              `json:"each,omitempty"`     // workflow step: one inner run for every item of a list
 	Inputs   map[string]Binding `json:"inputs,omitempty"`   // workflow
 	Memory   map[string]string  `json:"memory,omitempty"`   // workflow
 	Inner    *InnerWorkflow     `json:"inner,omitempty"`    // workflow

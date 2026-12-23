@@ -99,10 +99,12 @@ const usage = `usage:
                                        loom:<name>, where they take a name
   loom artifact list --run <run>       list what a run took in when it
                                        started and each revision it wrote
-  loom serve [--drain] [--poll 1s] [--timeout 30m]
-                                       launch the steps of ready runs. Every
+  loom serve [--drain] [--poll 1s] [--timeout 30m] [--parallel 4]
+                                       launch the steps of ready runs, up to
+                                       --parallel at the same time, each of
+                                       another run. Every
                                        --poll it looks for a ready run, and
-                                       reads the status of the run whose step
+                                       reads the status of each run whose step
                                        is launched: it cuts the launch of a
                                        stopping run and ends the run as
                                        abandoned. At its start it ends each
@@ -685,8 +687,12 @@ func serve(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, arti
 	drain := fs.Bool("drain", false, "stop when no run is ready")
 	poll := fs.Duration("poll", time.Second, "how often to look for a ready run, and to read the status of a launched run")
 	timeout := fs.Duration("timeout", 30*time.Minute, "the time limit of one launch")
+	parallel := fs.Int("parallel", 4, "how many steps of different runs to launch at the same time")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if *parallel < 1 {
+		return errors.New("serve: --parallel is how many steps to launch at the same time, 1 or more")
 	}
 	// Every model call of a step goes through the proxy, which sets the
 	// step's tool list (ADR 0007) and records the call in the store's
@@ -700,7 +706,7 @@ func serve(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, arti
 	// the same listener.
 	proxy.Serve(kernel.NewGateway(store))
 	runner.Proxy = proxy
-	k := kernel.Kernel{Store: store, Runner: runner, Artifacts: artifacts, Timeout: *timeout, Poll: *poll}
+	k := kernel.Kernel{Store: store, Runner: runner, Artifacts: artifacts, Timeout: *timeout, Poll: *poll, Parallel: *parallel}
 	return k.Serve(ctx, *poll, *drain)
 }
 

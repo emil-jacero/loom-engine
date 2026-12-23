@@ -11,9 +11,6 @@ import (
 	"strings"
 )
 
-// atOnce is how many inner runs of a visit may be at work at the same time.
-func (s Step) atOnce() int { return 1 }
-
 // openInside opens a visit of a workflow step: it works out what each inner
 // run gets, and records it. The inner runs are started by moveInside. A step
 // whose inputs cannot be made ends as invalid.
@@ -62,14 +59,72 @@ func (k *Kernel) moveInside(run Run) (bool, error) {
 }
 
 // innerInputs returns the input of each inner run that a visit wants, from
-// the bundle of the step.
+// the bundle of the step: of one run, or with each of one run for every item.
 func innerInputs(step Step, raw []byte) ([]json.RawMessage, error) {
 	var b bundle
 	if err := json.Unmarshal(raw, &b); err != nil {
 		return nil, fmt.Errorf("bundle: %w", err)
 	}
+	items := []json.RawMessage{nil}
+	if step.Each != nil {
+		list, ok, err := b.valueOf(step.Each.Of)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, fmt.Errorf("the list of the items is %s, and there is none", step.Each.Of)
+		}
+		if items, err = itemsOf(list); err != nil {
+			return nil, fmt.Errorf("the list of the items is %s, which %w", step.Each.Of, err)
+		}
+	}
+	inputs := make([]json.RawMessage, 0, len(items))
+	for _, item := range items {
+		input, err := b.innerInput(step, item)
+		if err != nil {
+			return nil, err
+		}
+		inputs = append(inputs, input)
+	}
+	return inputs, nil
+}
+
+// itemsOf returns the items of a list: the members of a JSON list, or the
+// lines of a text that is no JSON list, without the empty ones.
+func itemsOf(value json.RawMessage) ([]json.RawMessage, error) {
+	var items []json.RawMessage
+	if json.Unmarshal(value, &items) == nil && items != nil {
+		return items, nil
+	}
+	var text string
+	if json.Unmarshal(value, &text) != nil {
+		return nil, errors.New("is no JSON list and no text")
+	}
+	if json.Unmarshal([]byte(text), &items) == nil && items != nil {
+		return items, nil
+	}
+	items = nil
+	for line := range strings.Lines(text) {
+		if line = strings.TrimSpace(line); line != "" {
+			item, err := json.Marshal(line)
+			if err != nil {
+				return nil, err
+			}
+			items = append(items, item)
+		}
+	}
+	return items, nil
+}
+
+// innerInput returns the input of the inner run for one item. item is nil for
+// a step without each.
+func (b bundle) innerInput(step Step, item json.RawMessage) (json.RawMessage, error) {
 	fields := map[string]string{}
 	for _, name := range slices.Sorted(maps.Keys(step.Inputs)) {
+		if step.Inputs[name].Item {
+			fields[name] = textOf(item)
+			continue
+		}
 		value, ok, err := b.valueOf(step.Inputs[name].Take)
 		if err != nil {
 			return nil, err
@@ -82,8 +137,7 @@ func innerInputs(step Step, raw []byte) ([]json.RawMessage, error) {
 		}
 		fields[name] = textOf(value)
 	}
-	input, err := json.Marshal(fields)
-	return []json.RawMessage{input}, err
+	return json.Marshal(fields)
 }
 
 // valueOf returns the thing that a take names from a bundle, as JSON: a file
@@ -139,8 +193,12 @@ func (k *Kernel) innerResult(step Step, runs []InnerRun) (Envelope, error) {
 			return Envelope{}, err
 		}
 		if r.Status != Delivered {
-			failed = append(failed, fmt.Sprintf("the run %s of the workflow %s ended as %s at %s: %s",
-				r.Run, step.Inner.Topology.Name, r.Status, r.State, whyEnded(entries)))
+			which := ""
+			if step.Each != nil {
+				which = fmt.Sprintf("item %d (%s): ", r.Item, r.about(step))
+			}
+			failed = append(failed, fmt.Sprintf("%sthe run %s of the workflow %s ended as %s at %s: %s",
+				which, r.Run, step.Inner.Topology.Name, r.Status, r.State, whyEnded(entries)))
 			continue
 		}
 		if delivered[i], err = deliveredThings(entries); err != nil {
@@ -148,7 +206,13 @@ func (k *Kernel) innerResult(step Step, runs []InnerRun) (Envelope, error) {
 		}
 	}
 	if len(failed) > 0 {
+		if step.Each != nil {
+			failed = slices.Insert(failed, 0, fmt.Sprintf("%d of %d inner runs were not delivered:", len(failed), len(runs)))
+		}
 		return Envelope{Outcome: Invalid, Error: strings.Join(failed, "\n")}, nil
+	}
+	if step.Each != nil {
+		return k.innerLists(step, runs, delivered)
 	}
 	env := Envelope{Outcome: Done}
 	output := map[string]json.RawMessage{}
@@ -173,6 +237,61 @@ func (k *Kernel) innerResult(step Step, runs []InnerRun) (Envelope, error) {
 	var err error
 	env.Output, err = json.Marshal(output)
 	return env, err
+}
+
+// innerLists is what a workflow step with each hands over: for a plain give a
+// list with one member for each item, in the order of the items and null
+// where the run has none, and for a give below a folder one file for each
+// item, with the number of the item as its name.
+func (k *Kernel) innerLists(step Step, runs []InnerRun, delivered []map[string]ArtifactRef) (Envelope, error) {
+	env := Envelope{Outcome: Done}
+	output := map[string][]json.RawMessage{}
+	for _, g := range step.Gives {
+		name := step.innerName(g)
+		if name == g.Name {
+			output[name] = make([]json.RawMessage, len(runs))
+		}
+		for i, r := range runs {
+			ref, ok := delivered[i][name]
+			if !ok {
+				continue
+			}
+			content, err := os.ReadFile(k.Artifacts.Path(ref.Digest))
+			if err != nil {
+				return Envelope{}, fmt.Errorf("run %s: %s: %w", r.Run, name, err)
+			}
+			if name != g.Name {
+				env.Artifacts = append(env.Artifacts, Artifact{Name: fmt.Sprintf("%s/%d", name, r.Item), MediaType: ref.MediaType, Content: string(content),
+					Facts: ref.Facts, Why: fmt.Sprintf("The run %s for the item %d delivered it: %s", r.Run, r.Item, ref.Why)})
+				continue
+			}
+			if !json.Valid(content) {
+				return Envelope{Outcome: Invalid, Error: fmt.Sprintf("the run %s delivered %q, which is no JSON", r.Run, name)}, nil
+			}
+			output[name][i] = content
+		}
+	}
+	var err error
+	env.Output, err = json.Marshal(output)
+	return env, err
+}
+
+// about returns the start of the text of the item that an inner run is for,
+// so that a person knows which one it is.
+func (r InnerRun) about(step Step) string {
+	var fields map[string]string
+	json.Unmarshal(r.Input, &fields) //nolint:errcheck // the kernel wrote it, and an empty text is no harm
+	for _, name := range runInputs {
+		if !step.Inputs[name].Item {
+			continue
+		}
+		text := []rune(strings.Join(strings.Fields(fields[name]), " "))
+		if len(text) > 60 {
+			text = append(text[:60], []rune("...")...)
+		}
+		return string(text)
+	}
+	return ""
 }
 
 // deliveredThings returns what a run delivered, by name: the last thing with

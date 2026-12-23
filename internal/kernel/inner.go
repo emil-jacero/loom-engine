@@ -17,9 +17,35 @@ import (
 // does with them in inner_run.go.
 
 // Binding is what an input of an inner run gets: one source, as an entry of
-// takes names it.
+// takes names it, or the item of each that the run is for.
 type Binding struct {
 	Take
+	Item bool `json:"item,omitempty"`
+}
+
+// Each is the list of a workflow step that starts one inner run for every
+// item. Limit is how many of those runs may be open at the same time. A run
+// that waits at a gate is open.
+type Each struct {
+	Of    Take `json:"of"`
+	Limit int  `json:"limit"`
+}
+
+// atOnce is how many inner runs of a visit may be open at the same time.
+func (s Step) atOnce() int {
+	if s.Each != nil {
+		return s.Each.Limit
+	}
+	return 1
+}
+
+// innerName returns the name that a give of the step has in the inner
+// workflow. With each, a give below a folder stands for one file of each run.
+func (s Step) innerName(g Give) string {
+	if s.Each == nil {
+		return g.Name
+	}
+	return strings.TrimSuffix(g.Name, "/*")
 }
 
 // InnerWorkflow is the workflow of a workflow step, as it was when the outer
@@ -33,15 +59,18 @@ type InnerWorkflow struct {
 }
 
 // sources returns what the step gets from the run: its takes, and for a
-// workflow step what it binds to the inputs of the inner run.
+// workflow step its list and what it binds to the inputs of the inner run.
 func (s Step) sources() []Take {
 	if s.Kind != KindWorkflow {
 		return s.Takes
 	}
 	takes := []Take{}
+	if s.Each != nil {
+		takes = append(takes, s.Each.Of)
+	}
 	for _, name := range slices.Sorted(maps.Keys(s.Inputs)) {
-		if take := s.Inputs[name].Take; !slices.Contains(takes, take) {
-			takes = append(takes, take)
+		if b := s.Inputs[name]; !b.Item && !slices.Contains(takes, b.Take) {
+			takes = append(takes, b.Take)
 		}
 	}
 	return takes
@@ -69,6 +98,7 @@ func (s Step) checkInner() error {
 	if _, ok := s.Inputs[InputQuestion]; !ok {
 		return refuse("binds no question: a run needs one, so inputs has a question")
 	}
+	usesItem := false
 	for _, name := range slices.Sorted(maps.Keys(s.Inputs)) {
 		if !slices.Contains(runInputs, name) {
 			return refuse("binds the input %q, and a run has no such input (inputs: %s)", name, strings.Join(runInputs, ", "))
@@ -76,12 +106,57 @@ func (s Step) checkInner() error {
 		if err := s.Inputs[name].check(); err != nil {
 			return refuse("binds the input %q, which %w", name, err)
 		}
+		usesItem = usesItem || s.Inputs[name].Item
 	}
-	return checkGiveList(s)
+	if err := checkGiveList(s); err != nil {
+		return err
+	}
+	if s.Each == nil {
+		if usesItem {
+			return refuse("binds an item and has no each, which names the list of the items")
+		}
+		return nil
+	}
+	if err := s.Each.check(); err != nil {
+		return refuse("has an each, which %w", err)
+	}
+	if !usesItem {
+		return refuse("has an each and binds no item, so every one of its runs would be the same: an input is {\"item\": true}")
+	}
+	for _, g := range s.Gives {
+		if !strings.HasSuffix(g.Name, "/*") && g.MediaType != JSONMediaType {
+			return refuse("has an each and gives %q with the media type %q: a thing of all its runs is a list, with the media type %s, "+
+				"or a file for each run, with the name %s/*", g.Name, g.MediaType, JSONMediaType, g.Name)
+		}
+	}
+	return nil
+}
+
+// check refuses an each with no list and one with no limit.
+func (e Each) check() error {
+	if err := e.Of.check(); err != nil {
+		return err
+	}
+	if e.Of.Memory != "" || e.Of.Answer != "" {
+		return errors.New("takes its list from a memory or an answer: a list is an input of the run or a thing that a step gives")
+	}
+	if err := e.Of.checkOneThing(); err != nil {
+		return err
+	}
+	if e.Limit < 1 {
+		return errors.New("has no limit: limit is how many of the runs may be open at the same time, 1 or more")
+	}
+	return nil
 }
 
 // check refuses a binding that does not name one source of one thing.
 func (b Binding) check() error {
+	if b.Item {
+		if b.Take != (Take{}) {
+			return errors.New("names an item and a source, and it takes one of the two")
+		}
+		return nil
+	}
 	if err := b.Take.check(); err != nil {
 		return err
 	}
@@ -112,6 +187,7 @@ func (t Topology) checkInside(s Step) error {
 		return refuse("which reads a snapshot, and such a workflow cannot run inside another one yet")
 	}
 	for _, g := range s.Gives {
+		g.Name = s.innerName(g)
 		if err := givesInside(inner, g); err != nil {
 			return refuse("and %w", err)
 		}

@@ -66,19 +66,33 @@ import "struct"
 // ends when that run ends, and gives what that run delivered. The workflow is
 // one whose folder lies beside this one. The checks after the schema refuse a
 // workflow that contains itself, and what the inner workflow does not give.
+// With each, it starts one run for every item of a list, and it ends when all
+// of them have ended.
 #WorkflowStep: {
 	kind:        "workflow"
 	workflow:    string & !=""
 	max_visits?: int & >0
+	each?:       #Each
 	inputs: {
-		question!: #Take
-		prompt?:   #Take
+		question!: #Binding
+		prompt?:   #Binding
 	}
 	memory?: {[string & !=""]: string & !=""}
 	gives!:  [...#Give]
 	grants?: [...#Grant]
 	on?:     #AgentTransitions
 }
+
+// #Each is the list of a workflow step that starts one run for every item, and
+// how many of those runs may be open at the same time.
+#Each: {
+	of!:    #Take
+	limit!: int & >0
+}
+
+// #Binding is what an input of an inner run gets: a source, as an entry of
+// takes names it, or the item that the run is for.
+#Binding: #Take | {item!: true}
 
 // #Grant is one leave of a step to reach the outside through the gateway: a
 // connection of the person with the acts and what they act on, or the hosts
