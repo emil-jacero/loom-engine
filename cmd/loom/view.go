@@ -102,12 +102,15 @@ func serveView(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, 
 // loom serve runs it.
 func viewStart(store *kernel.SQLite, runner kernel.Runner) func(context.Context, view.StartRequest) (string, error) {
 	return func(ctx context.Context, req view.StartRequest) (string, error) {
-		args := make([]string, 0, len(req.Memory)+4)
+		args := make([]string, 0, len(req.Memory)+len(req.Without)+4)
 		for _, m := range req.Memory {
 			args = append(args, "--memory="+m)
 		}
 		if req.Prompt != "" {
 			args = append(args, "--prompt="+req.Prompt)
+		}
+		for _, gate := range req.Without {
+			args = append(args, "--without="+gate)
 		}
 		args = append(args, "--", req.Workflow, req.Question)
 		var out bytes.Buffer

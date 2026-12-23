@@ -281,6 +281,9 @@ func createRun(tx *sql.Tx, now string, r Run) error {
 	if r.Parent != nil {
 		attrs["parent"] = r.Parent
 	}
+	if off := r.Topology.GatesOff(); off != nil {
+		attrs["gates_off"] = off
+	}
 	return record(tx, now, r.ID, EventRunStart, r.State, attrs, body)
 }
 

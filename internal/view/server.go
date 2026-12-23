@@ -87,9 +87,11 @@ type StartRequest struct {
 	Question string   `json:"question"`
 	Prompt   string   `json:"prompt"`
 	Memory   []string `json:"memory"`
+	Without  []string `json:"without"` // the values of --without: the optional gates that are off
 }
 
-// RunRow is one run of the run list.
+// RunRow is one run of the run list. Depth is 0 for a run that is inside no
+// other run, and one more than the depth of its outer run for an inner run.
 type RunRow struct {
 	ID       string `json:"id"`
 	Workflow string `json:"workflow"`
@@ -97,6 +99,7 @@ type RunRow struct {
 	State    string `json:"state"`
 	Started  string `json:"started"` // RFC 3339: when the run was created
 	Updated  string `json:"updated"` // RFC 3339: when its runs row last changed
+	Depth    int    `json:"depth"`
 }
 
 // Handler returns the handler of the page and its API.
@@ -178,7 +181,8 @@ func IsLoopback(addr string) bool {
 }
 
 // runs answers the run list, the newest first: in the reverse of the order
-// the store created the runs. It reads the store on each request, so a run
+// the store created the runs. The inner runs of a run come right below it, in
+// the order in which they were started. It reads the store on each request, so a run
 // started since the last read is in the next.
 func (s Server) runs(w http.ResponseWriter, r *http.Request) {
 	runs, err := s.Store.List()
@@ -186,12 +190,32 @@ func (s Server) runs(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	parents, err := s.Store.Parents()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	inside := map[string][]kernel.Run{}
+	for _, run := range runs {
+		if p, ok := parents[run.ID]; ok {
+			inside[p.Run] = append(inside[p.Run], run)
+		}
+	}
 	rows := make([]RunRow, 0, len(runs))
-	for _, run := range slices.Backward(runs) {
+	var add func(run kernel.Run, depth int)
+	add = func(run kernel.Run, depth int) {
 		rows = append(rows, RunRow{
 			ID: run.ID, Workflow: run.Workflow, Status: string(run.Status), State: run.State,
-			Started: run.Created, Updated: run.Updated,
+			Started: run.Created, Updated: run.Updated, Depth: depth,
 		})
+		for _, in := range inside[run.ID] {
+			add(in, depth+1)
+		}
+	}
+	for _, run := range slices.Backward(runs) {
+		if _, ok := parents[run.ID]; !ok {
+			add(run, 0)
+		}
 	}
 	writeJSON(w, rows)
 }
@@ -493,7 +517,9 @@ func (s Server) runDoc(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, fmt.Sprintf("run %s has no entry %d", id, at), http.StatusNotFound)
 			return
 		}
-		writeJSON(w, s.withWorkflowDir(Fold(run, entries[:n+1]), run))
+		d := s.withWorkflowDir(Fold(run, entries[:n+1]), run)
+		s.withInnerItems(&d, run)
+		writeJSON(w, d)
 		return
 	}
 	writeJSON(w, s.wholeDoc(run, entries))
@@ -503,6 +529,7 @@ func (s Server) runDoc(w http.ResponseWriter, r *http.Request) {
 // workflow name of the run, and the page error of the run.
 func (s Server) wholeDoc(run kernel.Run, entries []kernel.Entry) Doc {
 	d := s.withWorkflowDir(FoldWhole(run, entries), run)
+	s.withInner(&d, run)
 	if text := s.pageErrorOf(run); text != "" {
 		for i := range d.Steps {
 			if d.Steps[i].Status == "waiting" {

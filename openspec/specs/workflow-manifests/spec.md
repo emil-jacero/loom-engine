@@ -64,7 +64,7 @@ After CUE schema validation passes, the kernel SHALL check the manifest graph. `
 
 ### Requirement: An agent step carries optional opaque configuration
 
-An `agent` step in a workflow manifest SHALL accept an optional `"config"` field whose value is a JSON object. A non-object `"config"` or a `"config"` on a `gate` step MUST be refused. When building the bundle for a step, the kernel SHALL include `"config"` verbatim when the step declares one, and MUST omit `"config"` when the step declares none. The kernel MUST NOT inspect or interpret keys inside `"config"`.
+An `agent` or `process` step in a workflow manifest SHALL accept an optional `"config"` field whose value is a JSON object. A non-object `"config"` or a `"config"` on a `gate` step MUST be refused. When building the bundle for a step, the kernel SHALL include `"config"` verbatim when the step declares one, and MUST omit `"config"` when the step declares none. The kernel MUST NOT inspect or interpret keys inside `"config"`.
 
 #### Scenario: Step config reaches the step bundle unchanged
 - **WHEN** an `agent` step declares `"config": {"model": "claude-sonnet-5-5", "max_steps": 4}`
@@ -184,11 +184,11 @@ The kernel SHALL refuse a topology whose `steps` is a list. `loom serve` SHALL r
 
 ### Requirement: Every workflow of the repo is a workflow folder
 
-Each workflow of the repo SHALL be a folder under `workflows/`: `stub`, `cve`, `tender`, `recall` and `deep-research`. `sh scripts/check.sh` SHALL run `loom check` on each of them. The root `modules/` folder SHALL hold only the shared modules `tools`, `snapshot` and `plannotator`, and the Python package `role`. The test helper modules SHALL stand under `test/modules/`.
+Each workflow of the repo SHALL be a folder under `workflows/`: `stub`, `stub-item`, `stub-list`, `cve`, `tender`, `recall` and `deep-research`. `sh scripts/check.sh` SHALL run `loom check` on each of them. The root `modules/` folder SHALL hold only the shared modules `tools`, `snapshot` and `plannotator`, and the Python package `role`. The test helper modules SHALL stand under `test/modules/`.
 
 #### Scenario: Every workflow folder passes loom check
 - **WHEN** `sh scripts/check.sh` runs
-- **THEN** `loom check` passes on `stub`, `cve`, `tender`, `recall` and `deep-research`
+- **THEN** `loom check` passes on `stub`, `stub-item`, `stub-list`, `cve`, `tender`, `recall` and `deep-research`
 
 #### Scenario: The root modules folder holds only shared modules
 - **WHEN** a person lists `modules/`

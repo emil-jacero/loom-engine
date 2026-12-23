@@ -9,7 +9,7 @@ import (
 )
 
 // innerLine reads a line of loom status that names an inner run.
-var innerLine = regexp.MustCompile(`(?m)^inner +score (\d+): (r-[0-9a-f]+), (\w+) at (\w+)$`)
+var innerLine = regexp.MustCompile(`(?m)^inner +score (\d+) \([^)]*\): (r-[0-9a-f]+), (\w+) at (\w+)$`)
 
 // The two kinds of step without a model, on a real engine: stub-list starts
 // stub-item for each line of its question, and the programs of both run.
@@ -18,7 +18,7 @@ func TestStubListRunsAWorkflowForEachItem(t *testing.T) {
 	id := strings.TrimSpace(loom(t, "start", "stub-list", "CVE 5\nCVE 9\nCVE 7"))
 	loom(t, "serve", "--drain")
 	status := loom(t, "status", id)
-	if n := len(innerLine.FindAllString(status, -1)); n != 2 || !strings.Contains(status, "score 3: not started yet") {
+	if n := len(innerLine.FindAllString(status, -1)); n != 2 || !strings.Contains(status, "score 3 (CVE 7): not started yet") {
 		t.Fatalf("want two inner runs at their gates and a third that waits for its start:\n%s", status)
 	}
 	for range 2 {

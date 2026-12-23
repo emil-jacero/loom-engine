@@ -156,12 +156,15 @@ import "struct"
 // pick with no values, values on a field that is not a pick, a review that
 // shows nothing, a page that shows other than
 // one artifact, and a page result that maps to an undeclared answer. A gate
-// lists no methods.
+// lists no methods. A person can switch an optional gate off when a run
+// starts, and the run then goes on with the answer when_off.
 #GateStep: {
 	kind:        "gate"
 	answers:     [string & !="", ...(string & !="")]
 	max_visits?: int & >0
 	gate_kind?:  #GateKind
+	optional?:   bool
+	when_off?:   string & !=""
 	shows?:      [string & !="", ...(string & !="")]
 	page?:       #GatePage
 	fields?:     {[string & !=""]: #GateField}

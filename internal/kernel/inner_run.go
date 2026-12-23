@@ -195,7 +195,7 @@ func (k *Kernel) innerResult(step Step, runs []InnerRun) (Envelope, error) {
 		if r.Status != Delivered {
 			which := ""
 			if step.Each != nil {
-				which = fmt.Sprintf("item %d (%s): ", r.Item, r.about(step))
+				which = fmt.Sprintf("item %d (%s): ", r.Item, r.About(step))
 			}
 			failed = append(failed, fmt.Sprintf("%sthe run %s of the workflow %s ended as %s at %s: %s",
 				which, r.Run, step.Inner.Topology.Name, r.Status, r.State, whyEnded(entries)))
@@ -276,9 +276,9 @@ func (k *Kernel) innerLists(step Step, runs []InnerRun, delivered []map[string]A
 	return env, err
 }
 
-// about returns the start of the text of the item that an inner run is for,
+// About returns the start of the text of the item that an inner run is for,
 // so that a person knows which one it is.
-func (r InnerRun) about(step Step) string {
+func (r InnerRun) About(step Step) string {
 	var fields map[string]string
 	json.Unmarshal(r.Input, &fields) //nolint:errcheck // the kernel wrote it, and an empty text is no harm
 	for _, name := range runInputs {

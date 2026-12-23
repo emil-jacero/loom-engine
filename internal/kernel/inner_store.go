@@ -80,6 +80,18 @@ func (s *SQLite) InnerRuns(run string) ([]InnerRun, error) {
 	return readInnerRuns(s.db, `WHERE i.parent = ? ORDER BY i.rowid`, run)
 }
 
+// ReadParent returns the visit of a workflow step that started the run of the
+// entries, or nil for a run that is no inner run.
+func ReadParent(entries []Entry) *Parent {
+	var attrs struct {
+		Parent *Parent `json:"parent"`
+	}
+	if e, ok := lastEntry(entries, func(e Entry) bool { return e.Event == EventRunStart }); ok {
+		json.Unmarshal(e.Attrs, &attrs) //nolint:errcheck // a start entry that does not read names no parent
+	}
+	return attrs.Parent
+}
+
 // Parents returns the parent of each inner run of the store, by the id of the
 // inner run.
 func (s *SQLite) Parents() (map[string]Parent, error) {

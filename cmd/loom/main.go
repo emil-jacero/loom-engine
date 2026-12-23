@@ -31,7 +31,7 @@ const usage = `usage:
   loom check <workflow>                validate a workflow folder without
                                        starting a run or touching LOOM_HOME
   loom start <workflow> "<question>" [--memory <memory>=<name>[@<revision>]]...
-                                     [--prompt "<text>"]
+                                     [--prompt "<text>"] [--without <gate>]...
                                        start a run and print its id. A
                                        workflow is a folder holding
                                        workflow.json (by path or under
@@ -49,6 +49,11 @@ const usage = `usage:
                                        question is the name of the workflow
                                        to learn from, as loom status lists it,
                                        and a run of that workflow has to exist
+                                       Each --without switches an optional
+                                       gate of the workflow off for this run,
+                                       which then goes on with the answer
+                                       that the workflow names for it. A gate
+                                       of an inner run is <step>/<gate>
   loom status [run]                    list the runs, or show one
   loom answer <run> <answer> [--comment "..."] [--feedback <file>]
                [--field <name>=<value>]...
@@ -208,13 +213,19 @@ func checkWorkflow(args []string, out io.Writer) error {
 	return nil
 }
 
-const startUsage = `usage: loom start <workflow> "<question>" [--memory <memory>=<name>[@<revision>]]... [--prompt "<text>"]`
+const startUsage = `usage: loom start <workflow> "<question>" [--memory <memory>=<name>[@<revision>]]... [--prompt "<text>"] [--without <gate>]...`
 
 // memoryFlags collects the values of --memory, once for each flag.
 type memoryFlags []string
 
 func (f *memoryFlags) String() string     { return strings.Join(*f, " ") }
 func (f *memoryFlags) Set(v string) error { *f = append(*f, v); return nil }
+
+// gateFlags collects the values of --without, once for each flag.
+type gateFlags []string
+
+func (f *gateFlags) String() string     { return strings.Join(*f, " ") }
+func (f *gateFlags) Set(v string) error { *f = append(*f, v); return nil }
 
 // oldSlotFlag notes --slot, the old name of --memory, so that start refuses
 // it with the new name. It reads as a boolean flag, so that --slot with a
@@ -286,6 +297,8 @@ func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 	fs.Var(&memory, "memory", "")
 	var prompt promptFlag
 	fs.Var(&prompt, "prompt", "")
+	var without gateFlags
+	fs.Var(&without, "without", "")
 	var slot oldSlotFlag
 	fs.Var(&slot, "slot", "")
 	pos, err := parseInterspersed(fs, args)
@@ -319,6 +332,11 @@ func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 			if err := d.SettleBuiltinTools(&wf.Topology); err != nil {
 				return err
 			}
+		}
+	}
+	for _, gate := range without {
+		if err := wf.Topology.SwitchOff(gate); err != nil {
+			return fmt.Errorf("start: --without: %w", err)
 		}
 	}
 	if err := wf.Topology.CheckGrants(); err != nil {
@@ -478,7 +496,8 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 		return err
 	}
 	fmt.Fprintf(out, "run       %s\nworkflow  %s\nstatus    %s\nstate     %s\n", r.ID, r.Workflow, r.Status, r.State)
-	if err := innerLines(store, r.ID, out); err != nil {
+	gateLines(r.Topology, out)
+	if err := innerLines(store, r, entries, out); err != nil {
 		return err
 	}
 	// One line for each bound memory: the revision that every step reads. A

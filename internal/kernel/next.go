@@ -90,7 +90,7 @@ func enter(t Topology, id string, v map[string]int) (string, Status, map[string]
 }
 
 func entryStatus(s Step) Status {
-	if s.Kind == KindGate {
+	if s.Kind == KindGate && !s.Off {
 		return Waiting
 	}
 	return Ready

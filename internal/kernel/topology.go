@@ -452,10 +452,16 @@ func (s Step) check() error {
 		return fmt.Errorf("topology: step %q is a process and names builtin_tools, which are tools of a model, and a process has none", s.ID)
 	}
 	if s.Kind != KindGate {
+		if s.Optional || s.WhenOff != "" {
+			return fmt.Errorf("topology: step %q is of the kind %q and is optional, and only a gate can be", s.ID, s.Kind)
+		}
 		return nil
 	}
 	if s.GateKind != "" && !slices.Contains(gateKinds, s.GateKind) {
 		return fmt.Errorf("topology: gate %q has the unknown gate_kind %q (gate kinds: %s)", s.ID, s.GateKind, strings.Join(gateKinds, ", "))
+	}
+	if err := s.checkOptional(); err != nil {
+		return err
 	}
 	kind := s.GateKindOf()
 	if kind != GateForm && s.Fields != nil {
@@ -626,6 +632,13 @@ type Step struct {
 	// step reaches nothing itself: its grants are the most that the steps of
 	// its inner run may have.
 	Grants []Grant `json:"grants,omitempty"` // agent
+
+	// Optional says that a person can switch the gate off when a run starts,
+	// and WhenOff is the answer that the run then goes on with. Off is that
+	// choice: it is part of the topology of the run, and no manifest has it.
+	Optional bool   `json:"optional,omitempty"` // gate
+	WhenOff  string `json:"when_off,omitempty"` // gate
+	Off      bool   `json:"off,omitempty"`      // gate
 
 	// Workflow names the workflow whose run a workflow step starts. Inputs
 	// says what the question and the prompt of that inner run are, and Memory

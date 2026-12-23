@@ -22,6 +22,8 @@
       "kind": "gate",
       "answers": ["approve", "reject"],
       "gate_kind": "review",
+      "optional": true,
+      "when_off": "approve",
       "shows": ["note.md"],
       "on": {
         "approve": "deliver"

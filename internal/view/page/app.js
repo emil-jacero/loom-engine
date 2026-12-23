@@ -16,7 +16,7 @@
 // screen sends a start to POST api/runs, which queues the run as loom start
 // does; the new run opens, and a refusal shows the message of loom start.
 // The Abandon button in the header of a run that the run document gives as
-// abandonable (a ready, running or waiting run) opens
+// abandonable (a ready, running, waiting or inside run) opens
 // a confirm dialog that names the run and takes an optional reason; only
 // its confirm sends POST api/runs/{id}/abandon, which ends the run or gives
 // a running run its stop request as loom abandon does, and a refusal shows
@@ -40,7 +40,11 @@
 // Start screen filled with the run's workflow, question, prompt and memory,
 // from the run document; it queues nothing until the person presses Start
 // there. A run whose workflow folder is not in the workflow list cannot be
-// started again from the viewer, and its button says so.
+// started again from the viewer, and its button says so. The inner runs of a
+// run stand below it in the run list, and below the step that started them on
+// its run screen, each with a link; the header of an inner run links back. The
+// Start screen has a box for each optional gate of the workflow: a gate that
+// is not ticked is switched off for the run.
 
 const $ = (id) => document.getElementById(id);
 
@@ -192,6 +196,9 @@ function nowCell(r) {
     case "running":
       td.append(el("b", "", r.state), el("small", "", "running"));
       break;
+    case "inside":
+      td.append(el("b", "", r.state), el("small", "", "waits for its inner runs"));
+      break;
     case "stopping":
       td.append(el("b", "", r.state), el("small", "", "stopping, loom serve ends it"));
       break;
@@ -223,6 +230,11 @@ function runRow(r, fresh) {
   const tr = el("tr", fresh ? "fresh" : "");
   const id = el("a", "id", r.id);
   id.href = href;
+  if (r.depth) {
+    tr.classList.add("inner");
+    tr.style.setProperty("--depth", r.depth);
+    id.title = "a run inside the run above it";
+  }
   const cell = (cls, child) => {
     const td = el("td", cls);
     td.append(child);
@@ -346,6 +358,12 @@ function drawHead(doc) {
   $("run-abandon").hidden = !now.abandonable;
   drawRunEnd(r.end);
   drawAgain(now);
+  const parent = $("run-parent");
+  parent.hidden = !r.parent;
+  if (r.parent) {
+    parent.textContent = `inside ${r.parent.run}, step ${r.parent.step}`;
+    parent.href = "#run=" + encodeURIComponent(r.parent.run);
+  }
   $("run-question").textContent = (r.input && r.input.question) || "";
   $("run-duration").textContent = duration(ms(r.updated) - ms(r.started)) || "0 ms";
   let tokens = 0;
@@ -504,8 +522,38 @@ function drawTokenLanes(doc) {
   if (doc.steps.length === 0) rows.append(el("p", "note", "No step has started yet."));
 }
 
+// innerDot gives the dot of an inner run: as for a step visit.
+function innerDot(r) {
+  if (r.status === "delivered") return "done";
+  if (r.status === "abandoned") return "failed";
+  if (r.status === "waiting") return "waiting";
+  return r.status && r.status !== "ready" ? "running" : "";
+}
+
+// innerText says where an inner run is. A replay does not know.
+function innerText(r) {
+  if (!r.run) return "not started yet";
+  if (!r.status) return "started";
+  if (r.status === "waiting") return `waits for you at ${r.state}`;
+  return ended(r.status) ? r.status : `${r.status} at ${r.state}`;
+}
+
+// innerRows gives a row for each inner run of a visit, with a link to it. A
+// short row, for the narrow tree, has its status alone and no id.
+function innerRows(s, cls, short) {
+  return (s.inner || []).map((r) => {
+    const n = el(r.run ? "a" : "div", cls);
+    if (r.run) n.href = "#run=" + encodeURIComponent(r.run);
+    n.append(el("span", "dot " + innerDot(r)), el("span", "itm", r.about || `item ${r.item}`));
+    n.append(el("span", r.status === "abandoned" ? "bad" : r.status === "waiting" ? "ans waiting" : "kd", short ? r.status || (r.run ? "" : "not started") : innerText(r)));
+    if (!short) n.append(el("span", "rt", r.run || ""));
+    n.title = [r.about, innerText(r), r.run].filter(Boolean).join(", ");
+    return n;
+  });
+}
+
 // drawTree draws the steps tree: a row per step visit, and under an agent
-// step a row per launch.
+// step a row per launch. Under a workflow step it draws its inner runs.
 function drawTree(doc) {
   const rows = $("treerows");
   rows.replaceChildren();
@@ -531,6 +579,10 @@ function drawTree(doc) {
     row.addEventListener("click", () => pickVisit(i, true));
     rows.append(row);
     if (s.kind === "gate") return;
+    if (s.kind === "workflow") {
+      rows.append(...innerRows(s, "nrow l1 inrun", true));
+      return;
+    }
     s.launches.forEach((l, li) => {
       const lr = el("button", "nrow l1");
       lr.type = "button";
@@ -619,7 +671,7 @@ function drawFeed(doc) {
       hd.append(el("b", "", names[i].name), el("span", "pth", s.gate_kind ? `${s.gate_kind} gate` : "gate"));
       if (s.answer) {
         hd.append(el("span", "ans", s.answer));
-        hd.append(el("span", "pth", s.method ? `answered by ${s.method}` : "answered"));
+        hd.append(el("span", "pth", s.method === "off" ? "switched off for this run" : s.method ? `answered by ${s.method}` : "answered"));
       } else if (s.status === "waiting") {
         hd.append(el("span", "ans waiting", "waiting"));
         hd.append(el("span", "pth", `answers: ${(s.answers || []).join(", ")}`));
@@ -638,9 +690,10 @@ function drawFeed(doc) {
       head.id = `launch-${i}-${li}`;
       head.dataset.visit = String(i);
       const hd = el("div", "hd");
-      hd.append(el("b", "", names[i].name), el("span", "pth", `${s.kind} · launch ${l.launch} started`));
+      hd.append(el("b", "", names[i].name), el("span", "pth", s.kind === "workflow" ? "workflow · its inner runs" : `${s.kind} · launch ${l.launch} started`));
       head.append(hd);
       head.addEventListener("click", () => pickVisit(i, false));
+      if (s.kind === "workflow") head.append(...innerRows(s, "blk inrun"));
       sec.append(head);
       l.calls.forEach((c, ci) => sec.append(drawCall(doc, s, l, c, { ...at, launch: li, call: ci })));
       if (l.status === "failed") {
@@ -718,6 +771,10 @@ function drawStepDetail(body, doc) {
     ["Tokens", visitTokens(s) ? count(visitTokens(s)) : ""],
   ]));
   if (s.kind === "gate") return;
+  if (s.kind === "workflow") {
+    body.append(el("h3", "", "Inner runs"), ...innerRows(s, "inrun"));
+    return;
+  }
   body.append(el("h3", "", "Launches"));
   const ul = el("ul", "launches");
   for (const l of s.launches) {
@@ -1166,9 +1223,16 @@ function pickable(n, id, label) {
 // stepKinds names the kinds of step that are drawn as a card.
 const stepKinds = { agent: "agent step", process: "process step", workflow: "workflow step" };
 
+// stepSub is the second line of a card: the kind of the step, and for a
+// workflow step the workflow that it starts.
+function stepSub(n) {
+  if (n.kind !== "workflow") return stepKinds[n.kind];
+  return `workflow step, ${n.workflow}` + (n.limit ? ` for each item, ${n.limit} at a time` : "");
+}
+
 function drawCard(g, n) {
   const s = S("g", { class: "n n-agent", "data-id": n.id }, S("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: 16, class: "body" }));
-  s.append(S("text", { x: n.x + 18, y: n.y + 30, class: "nm", text: n.id }), S("text", { x: n.x + 18, y: n.y + 50, class: "sub", text: stepKinds[n.kind] }));
+  s.append(S("text", { x: n.x + 18, y: n.y + 30, class: "nm", text: n.id }), S("text", { x: n.x + 18, y: n.y + 50, class: "sub", text: stepSub(n) }));
   // The memory: a cylinder for each, and a pen on one with write.
   (n.memory || []).forEach((m, i) => {
     const x = n.x + n.w - 42 - i * 34;
@@ -1192,6 +1256,7 @@ function drawGate(g, n, answers) {
   const d = `M${cx} ${n.y}L${n.x + n.w} ${cy}L${cx} ${n.y + n.h}L${n.x} ${cy}z`;
   const s = S("g", { class: "n n-gate", "data-id": n.id }, S("path", { d, class: "body" }));
   s.append(S("text", { x: cx, y: cy + 1, class: "nm", "text-anchor": "middle", text: n.id }), S("text", { x: cx, y: cy + 19, class: "sub", "text-anchor": "middle", text: answers.join(" · ") }));
+  if (n.when_off) s.append(S("text", { x: cx, y: cy + 35, class: "sub", "text-anchor": "middle", text: "optional" }));
   pickable(s, n.id, "gate " + n.id);
   g.append(s);
 }
@@ -1360,6 +1425,14 @@ function drawNodeDetail() {
   const parts = [el("h2", "", n.id), el("span", "kind " + n.kind, stepKinds[n.kind] || n.kind)];
   if (n.kind === "deliver") parts.push(el("p", "meta", "The run ends as delivered."));
   if (n.kind === "abandon") parts.push(el("p", "meta", "The run ends as abandoned: an outcome or answer that leads here, or that the step does not map."));
+  if (n.when_off) parts.push(el("p", "meta", `A person can switch this gate off when a run starts. The run then goes on with ${n.when_off}.`));
+  if (n.workflow) {
+    const link = el("a", "", n.workflow);
+    link.href = "#workflow=" + encodeURIComponent(n.workflow);
+    const p = el("p", "meta");
+    p.append("Starts a run of ", link, n.limit ? ` for each item of a list, at most ${n.limit} open at the same time.` : ".");
+    parts.push(p);
+  }
   const outs = d.edges.filter((e) => e.from === n.id);
   if (outs.length) {
     parts.push(el("h3", "", n.kind === "gate" ? "Answers" : "Outcomes"));
@@ -1629,7 +1702,7 @@ applyLayout();
 // startForm is what the Start screen holds: the picked workflow, the memory it
 // declares, and whether a start is on its way. fill is the start that Start
 // again asked the Start screen to show, until the screen opens.
-const startForm = { pick: "", declared: [], sending: false, ask: 0, fill: null };
+const startForm = { pick: "", declared: [], sending: false, ask: 0, fill: null, off: [] };
 
 // shellWord quotes a word for the command line, when it needs it.
 function shellWord(w) {
@@ -1645,7 +1718,31 @@ function memoryValues() {
 // startRequest gives the JSON object of the form, as POST api/runs takes
 // it. The texts go as they are typed: loom start checks them.
 function startRequest() {
-  return { workflow: startForm.pick, question: $("start-q").value, prompt: $("start-p").value, memory: memoryValues() };
+  return { workflow: startForm.pick, question: $("start-q").value, prompt: $("start-p").value, memory: memoryValues(), without: gatesOff() };
+}
+
+// gatesOff gives the optional gates of the form that are not ticked.
+function gatesOff() {
+  return [...document.querySelectorAll("#start-gatelist input:not(:checked)")].map((i) => i.value);
+}
+
+// drawGates lists the optional gates of the picked workflow, each ticked
+// unless Start again brought it as switched off.
+function drawGates(gates) {
+  $("start-gates").hidden = gates.length === 0;
+  $("start-gatelist").replaceChildren(
+    ...gates.map((name) => {
+      const label = el("label");
+      const input = el("input");
+      input.type = "checkbox";
+      input.value = name;
+      input.checked = !startForm.off.includes(name);
+      input.addEventListener("change", drawCommand);
+      label.append(input, el("code", "", name));
+      return label;
+    }),
+  );
+  drawCommand();
 }
 
 // drawCommand shows the loom start line that the form stands for.
@@ -1654,6 +1751,7 @@ function drawCommand() {
   const lines = [`loom start ${shellWord(r.workflow || "<workflow>")} ${r.question === "" ? '""' : shellWord(r.question)}`];
   for (const m of r.memory) lines.push(`  --memory ${shellWord(m)}`);
   if (r.prompt !== "") lines.push(`  --prompt ${shellWord(r.prompt)}`);
+  for (const g of r.without) lines.push(`  --without ${shellWord(g)}`);
   $("start-cmd").textContent = lines.join(" \\\n");
   $("start-memnone").hidden = document.querySelectorAll("#start-mem .memrow").length > 0;
 }
@@ -1688,6 +1786,7 @@ async function drawDeclared() {
   $("start-drawlink").href = name ? "#workflow=" + encodeURIComponent(name) : "#workflows";
   $("start-memdecl").textContent = "";
   startForm.declared = [];
+  drawGates([]);
   if (!name) return;
   let d;
   try {
@@ -1696,6 +1795,7 @@ async function drawDeclared() {
     return; // a workflow that does not load is not offered
   }
   if (ask !== startForm.ask) return;
+  drawGates(d.optional_gates || []);
   const seen = new Map();
   for (const n of d.nodes) for (const m of n.memory || []) seen.set(m.name, seen.get(m.name) || !!m.write);
   startForm.declared = [...seen].map(([n, write]) => ({ name: n, write }));
@@ -1730,6 +1830,7 @@ async function drawPick() {
       input.disabled = !!r.error;
       input.addEventListener("change", () => {
         startForm.pick = r.name;
+        startForm.off = [];
         drawDeclared().catch(showError);
         drawCommand();
       });
@@ -1751,6 +1852,7 @@ async function openStart() {
   $("start-refused").hidden = true;
   const fill = startForm.fill;
   startForm.fill = null;
+  startForm.off = fill ? fill.without : [];
   if (fill) startForm.pick = fill.workflow;
   await drawPick();
   if (!fill || screen().name !== "start") return;
@@ -1833,6 +1935,7 @@ function startAgain() {
     question: input.question || "",
     prompt: input.prompt || "",
     memory: (input.memory || []).map((m) => m.value),
+    without: input.gates_off || [],
   };
   location.hash = "#start";
 }

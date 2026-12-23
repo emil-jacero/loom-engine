@@ -70,6 +70,10 @@ func (k *Kernel) next(ctx context.Context) (launch func() (bool, error), worked 
 		return nil, true, nil
 	}
 	step, ok := run.Topology.Step(run.State)
+	if ok && step.Kind == KindGate && step.Off {
+		worked, err := k.leaveEnded(run, k.Store.PassGate(run))
+		return nil, worked, err
+	}
 	if ok && step.Kind == KindWorkflow {
 		worked, err := k.openInside(run, step)
 		return nil, worked, err

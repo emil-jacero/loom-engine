@@ -7,27 +7,35 @@ import (
 	"github.com/emil-jacero/loom-engine/internal/kernel"
 )
 
+// gateLines prints the gates that the start of the run switched off.
+func gateLines(t kernel.Topology, out io.Writer) {
+	for _, name := range t.GatesOff() {
+		fmt.Fprintf(out, "gate off  %s\n", name)
+	}
+}
+
 // innerLines prints where a run stands among the runs inside other runs: one
 // line for the run that it is inside of, and one for each inner run of its
 // own, with the gate that waits there.
-func innerLines(store *kernel.SQLite, run string, out io.Writer) error {
-	parents, err := store.Parents()
-	if err != nil {
-		return err
-	}
-	if p, ok := parents[run]; ok {
+func innerLines(store *kernel.SQLite, run kernel.Run, entries []kernel.Entry, out io.Writer) error {
+	if p := kernel.ReadParent(entries); p != nil {
 		fmt.Fprintf(out, "inside    %s, step %s\n", p.Run, p.Step)
 	}
-	runs, err := store.InnerRuns(run)
+	runs, err := store.InnerRuns(run.ID)
 	if err != nil {
 		return err
 	}
 	for _, r := range runs {
+		step, _ := run.Topology.Step(r.Step)
+		which := fmt.Sprintf("%s %d", r.Step, r.Item)
+		if about := r.About(step); about != "" {
+			which += " (" + about + ")"
+		}
 		if r.Run == "" {
-			fmt.Fprintf(out, "inner     %s %d: not started yet\n", r.Step, r.Item)
+			fmt.Fprintf(out, "inner     %s: not started yet\n", which)
 			continue
 		}
-		fmt.Fprintf(out, "inner     %s %d: %s, %s at %s\n", r.Step, r.Item, r.Run, r.Status, r.State)
+		fmt.Fprintf(out, "inner     %s: %s, %s at %s\n", which, r.Run, r.Status, r.State)
 	}
 	return nil
 }

@@ -8,7 +8,7 @@ How a person ends an open run for good before it reaches its end: the command `l
 
 ### Requirement: loom abandon ends an open run
 
-`loom abandon <run> [--reason "<text>"]` SHALL end an open run for good. A ready or waiting run SHALL end as `abandoned` at once, and the command SHALL print `<run>: abandoned at <state>`. A running run SHALL get a stop request, and the command SHALL print `<run>: stopping, loom serve ends it`. Both SHALL exit with 0. The command MUST refuse an unknown, an ended or a stopping run with exit 1 and a message on standard error, and change nothing.
+`loom abandon <run> [--reason "<text>"]` SHALL end an open run for good. A ready, waiting or inside run SHALL end as `abandoned` at once, and the command SHALL print `<run>: abandoned at <state>`. A running run SHALL get a stop request, and the command SHALL print `<run>: stopping, loom serve ends it`. Both SHALL exit with 0. The command MUST refuse an unknown, an ended or a stopping run with exit 1 and a message on standard error, and change nothing.
 
 #### Scenario: A waiting run is abandoned
 - **WHEN** a run waits at the gate `plan`, and a person runs `loom abandon <run>`

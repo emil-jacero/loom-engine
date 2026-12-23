@@ -89,6 +89,8 @@ td.time { color: var(--muted); white-space: nowrap; }
 .st.ready::before { background: transparent; border: 1.5px dashed currentColor; width: 6px; height: 6px; }
 .st.running { background: var(--ip-tint); color: var(--ip-ink); }
 .st.running::before { animation: pulse 1.4s ease-in-out infinite; }
+.st.inside { background: var(--ip-tint); color: var(--ip-ink); }
+.st.inside::before { background: transparent; border: 1.5px solid currentColor; width: 6px; height: 6px; }
 .st.waiting { background: var(--loop-tint); color: var(--loop); }
 .st.delivered { background: var(--en-tint); color: var(--en); }
 .st.abandoned { background: var(--crit-tint); color: var(--crit); }
@@ -418,3 +420,20 @@ dialog.confirm textarea { width: 100%; min-height: 56px; padding: 8px 10px; bord
 /* The button that opens the review page of a waiting review. */
 .gatectl .pagectl { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .gatectl .pagemsg { margin: 0; font-size: 13px; color: var(--crit); overflow-wrap: anywhere; }
+
+/* The inner runs of a run: below it in the run list, and below the step that
+   started them on its run screen. */
+tr.inner td:first-child { padding-left: calc(12px + var(--depth) * 22px); }
+tr.inner td:first-child::before { content: "\21B3"; margin-right: 6px; color: var(--muted); }
+.runhead .parent { font-size: 13px; color: var(--ink-2); }
+.inrun { display: flex; align-items: baseline; gap: 8px; color: inherit; text-decoration: none; }
+a.inrun:hover .itm { text-decoration: underline; }
+.inrun .itm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inrun .kd, .inrun .ans, .inrun .bad { flex: none; }
+.inrun .rt { margin-left: auto; font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+.nrow.inrun > :nth-child(3) { margin-left: auto; }
+#detail .inrun { flex-wrap: wrap; gap: 0 8px; margin-bottom: 8px; }
+#detail .inrun .itm { flex: 1 0 calc(100% - 20px); white-space: normal; }
+#detail .inrun :nth-child(3) { margin-left: 16px; }
+.gatelist { display: grid; gap: 6px; }
+.gatelist label { display: flex; align-items: center; gap: 8px; cursor: pointer; }

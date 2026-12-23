@@ -149,16 +149,17 @@ func TestAPostOfAStartAnswers201WithTheIDOfTheQueuedRun(t *testing.T) {
 
 func TestAPostOfAStartHandsStartEveryFieldOfTheRequest(t *testing.T) {
 	// Scenario: A run is queued
-	// Fails when: the route drops or swaps a field of the JSON object (workflow, question, prompt or each memory value) on its way to Start
+	// Fails when: the route drops or swaps a field of the JSON object (workflow, question, prompt, each memory value or each gate that is off) on its way to Start
 	h, s := startOnLoopback(t)
 	body := `{"workflow": "stub", "question": "why is the sky blue?", "prompt": "Keep it short.",
-		"memory": ["recall=team-lessons@2", "lessons=fresh-lessons"]}`
+		"memory": ["recall=team-lessons@2", "lessons=fresh-lessons"], "without": ["check"]}`
 	queuedID(t, serve(h, postRuns(body)))
 	want := []view.StartRequest{{
 		Workflow: "stub",
 		Question: "why is the sky blue?",
 		Prompt:   "Keep it short.",
 		Memory:   []string{"recall=team-lessons@2", "lessons=fresh-lessons"},
+		Without:  []string{"check"},
 	}}
 	if got := s.calls(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("Start got %+v, want %+v", got, want)

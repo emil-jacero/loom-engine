@@ -269,6 +269,9 @@ type Store interface {
 	// AnswerGate records the answer of a gate through the method that gave
 	// it, and applies Next to it. It returns the ids of the rows given.
 	AnswerGate(run string, a GateAnswer) ([]string, error)
+	// PassGate writes the answer of the gate that is switched off and at
+	// which the run stands, and applies Next to it.
+	PassGate(run Run) error
 	// Abandon ends a ready, waiting or inside run as abandoned at a person's
 	// request, with an end record that names who asked and the reason, ends
 	// its inner runs in the same way, and

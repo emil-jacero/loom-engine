@@ -31,8 +31,11 @@ type RunInfo struct {
 	// Start again can name it, and "" otherwise. The fold leaves it "": the
 	// server, which knows LOOM_WORKFLOWS, sets it.
 	WorkflowDir string `json:"workflow_dir"`
+	// Parent is the visit of a workflow step that started the run, for an
+	// inner run.
+	Parent *kernel.Parent `json:"parent,omitempty"`
 	// Abandonable is whether a person can abandon the run: true for a
-	// ready, running or waiting run, and false for a stopping run, which
+	// ready, running, waiting or inside run, and false for a stopping run, which
 	// has its stop request already, and for a delivered or abandoned run,
 	// which has ended. The page shows the Abandon button only when it is
 	// true.
@@ -53,6 +56,9 @@ type RunInput struct {
 	Question string        `json:"question"`
 	Prompt   string        `json:"prompt"`
 	Memory   []InputMemory `json:"memory"`
+	// GatesOff are the optional gates that the start of the run switched off,
+	// as values of --without.
+	GatesOff []string `json:"gates_off,omitempty"`
 }
 
 // InputMemory is one bound memory of a run: its name, and the project
@@ -128,6 +134,8 @@ type Step struct {
 	// The step graph draws a visit as running from it.
 	Running  bool     `json:"running"`
 	Launches []Launch `json:"launches"`
+	// Inner are the inner runs of the visit of a workflow step, by item.
+	Inner []InnerRun `json:"inner,omitempty"`
 }
 
 // Launch is one launch of a step, with the model calls it made.
@@ -212,7 +220,7 @@ func fold(run kernel.Run, entries []kernel.Entry, replay bool) Doc {
 	f := folder{doc: Doc{
 		Run: RunInfo{
 			ID: run.ID, Workflow: run.Workflow, Status: string(run.Status), State: run.State,
-			Input: inputOf(run, entries),
+			Input: inputOf(run, entries), Parent: kernel.ReadParent(entries),
 		},
 		Steps:  []Step{},
 		Events: []Event{},
@@ -235,6 +243,7 @@ func inputOf(run kernel.Run, entries []kernel.Entry) RunInput {
 	var in RunInput
 	json.Unmarshal(run.Input, &in) //nolint:errcheck // the page then shows what could be read
 	in.Memory = []InputMemory{}
+	in.GatesOff = run.Topology.GatesOff()
 	bound, _ := kernel.ReadBoundMemory(entries) // a start entry that does not read shows no memory
 	for _, name := range slices.Sorted(maps.Keys(bound)) {
 		m := bound[name]
@@ -260,10 +269,10 @@ func (f *folder) unended() {
 }
 
 // abandonable reports whether a person can abandon a run of the status: a
-// run that is ready, running or waiting. A stopping run has its stop
+// run that is ready, running, waiting or inside. A stopping run has its stop
 // request already, and a delivered or abandoned run has ended.
 func abandonable(s kernel.Status) bool {
-	return s == kernel.Ready || s == kernel.Running || s == kernel.Waiting
+	return s == kernel.Ready || s == kernel.Running || s == kernel.Waiting || s == kernel.Inside
 }
 
 // running marks the visit whose launch is still at work after the last
@@ -271,9 +280,10 @@ func abandonable(s kernel.Status) bool {
 // visit of an agent step (the last visit of its step, with no end entry)
 // whose last launch has not ended: a loom.retry, a loom.step.end or a
 // later loom.step.start of the same step ends a launch. A gate has no
-// launch, so it never runs.
+// launch, so it never runs. The visit of a workflow step is running while the
+// run is inside it.
 func (f *folder) running() {
-	if s := kernel.Status(f.doc.Run.Status); s != kernel.Running && s != kernel.Stopping {
+	if s := kernel.Status(f.doc.Run.Status); s != kernel.Running && s != kernel.Stopping && s != kernel.Inside {
 		return
 	}
 	for i := range f.doc.Steps {
@@ -365,6 +375,9 @@ func (f *folder) transit(e kernel.Entry) {
 		state, status, f.visits = kernel.Next(f.run.Topology, "", nil, "")
 	case kernel.EventStepStart:
 		status = kernel.Running
+		if step, _ := f.run.Topology.Step(e.Step); step.Kind == kernel.KindWorkflow {
+			status = kernel.Inside
+		}
 	case kernel.EventRetry:
 		status = kernel.Ready
 	case kernel.EventStopRequestStart:
@@ -416,6 +429,8 @@ func (f *folder) add(e kernel.Entry) {
 		if c, err := kernel.ReadOutsideCall(e); err == nil {
 			label = "call to the outside " + c.String()
 		}
+	case kernel.EventInnerRunStart:
+		label = f.innerStart(e)
 	case kernel.EventGateAnswer:
 		label = f.gateAnswer(e, before)
 	case kernel.EventRunEnd:
@@ -459,6 +474,19 @@ func (f *folder) stepStart(e kernel.Entry) string {
 	}
 	s.Launches = append(s.Launches, Launch{Launch: a.Launch, Started: e.Time, Calls: []Call{}})
 	return fmt.Sprintf("%s started, launch %d", e.Step, a.Launch)
+}
+
+// innerStart adds an inner run to the open visit of the step that started it.
+func (f *folder) innerStart(e kernel.Entry) string {
+	var a struct {
+		Run  string `json:"run"`
+		Item int    `json:"item"`
+	}
+	json.Unmarshal(e.Attrs, &a) //nolint:errcheck // the visit then shows a run with no id
+	if s := f.openVisit(e.Step); s != nil {
+		s.Inner = append(s.Inner, InnerRun{Item: a.Item, Run: a.Run})
+	}
+	return fmt.Sprintf("%s started the run %s for the item %d", e.Step, a.Run, a.Item)
 }
 
 // openVisit returns the last visit of the step when it has not ended.

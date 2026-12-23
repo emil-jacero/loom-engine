@@ -40,7 +40,7 @@ On a loopback address, the viewer SHALL refuse a request whose Host is not the a
 
 ### Requirement: The viewer lists the runs of the store
 
-The viewer SHALL list every run of the store, the newest first, with its id, its workflow, its status, its current step and the time it started and last changed. The list SHALL show a run that is running and a run that has ended alike, and SHALL show a run that a person started after the page was opened within a few seconds.
+The viewer SHALL list every run of the store, the newest first, with its id, its workflow, its status, its current step and the time it started and last changed. The list SHALL show a run that is running and a run that has ended alike, and SHALL show a run that a person started after the page was opened within a few seconds. The inner runs of a run SHALL stand right below it, indented, in the order in which they started.
 
 #### Scenario: Running and ended runs are listed
 - **WHEN** the store holds one delivered run, one run that waits at a gate and one running run
@@ -49,6 +49,10 @@ The viewer SHALL list every run of the store, the newest first, with its id, its
 #### Scenario: A new run appears
 - **WHEN** a run is started while the list is open
 - **THEN** the list shows it within five seconds, with no reload of the page
+
+#### Scenario: Inner runs stand below their outer run
+- **WHEN** the store holds a run with two inner runs, and a run that is newer than all three
+- **THEN** the list shows the newer run, then the outer run, then its two inner runs
 
 ### Requirement: The viewer shows a run from its journal
 
@@ -61,6 +65,14 @@ For one run, the viewer SHALL show the run's steps in the order of the journal, 
 #### Scenario: A gate that waits is shown as waiting
 - **WHEN** a run has started a gate step that has no answer
 - **THEN** the viewer shows that gate as waiting, with its gate kind and its answers
+
+### Requirement: The viewer shows the runs inside a run
+
+Under a workflow step the viewer SHALL show each inner run with the start of the text of its item, its id, its status and a link to it, and each item whose run is not started yet. An inner run SHALL link back to its outer run.
+
+#### Scenario: A person goes from the outer run to the gate that waits
+- **WHEN** a person opens a run whose second inner run waits at a gate
+- **THEN** the step shows that inner run as waiting for the person, and its link opens the run page where the gate can be answered
 
 ### Requirement: The viewer shows the raw calls and changes nothing
 
@@ -88,7 +100,7 @@ The viewer SHALL show a model call whose end entry is missing as open while the 
 
 ### Requirement: The viewer follows a live run
 
-While a run is running or waiting, the viewer SHALL show each new journal entry of that run within one second, with no reload of the page, and SHALL stop following when the run is delivered or abandoned.
+While a run is running, waiting or inside, the viewer SHALL show each new journal entry of that run, and each change of the status or the step of its inner runs, within one second, with no reload of the page. It SHALL stop following when the run is delivered or abandoned and no inner run of it is open.
 
 #### Scenario: A new call appears while the run runs
 - **WHEN** a person has a running run open and the kernel records a new model call
@@ -136,7 +148,7 @@ The viewer SHALL list each workflow folder under `LOOM_WORKFLOWS` with its name.
 
 ### Requirement: The viewer draws a workflow
 
-The viewer SHALL draw each kind of element of a workflow with its own shape: an agent step, a gate with one exit for each answer, a deliver end and an abandon end. It SHALL draw each loop as a line back to its target, marked with the step's limit of visits. It SHALL show on each step the memory it takes, its secrets and its tools.
+The viewer SHALL draw each kind of element of a workflow with its own shape: an agent step, a process step, a workflow step with the name of its workflow and its limit, a gate with one exit for each answer and a mark when it is optional, a deliver end and an abandon end. It SHALL draw each loop as a line back to its target, marked with the step's limit of visits. It SHALL show on each step the memory it takes, its secrets and its tools.
 
 #### Scenario: Every workflow of the repo is drawn
 - **WHEN** the viewer runs with `LOOM_WORKFLOWS` set to the repo's `workflows` folder
@@ -148,7 +160,7 @@ The viewer SHALL draw each kind of element of a workflow with its own shape: an 
 
 ### Requirement: The viewer queues a new run
 
-A person SHALL be able to start a run of a workflow from the viewer, with its question, its prompt and the memory it binds. The viewer SHALL check and create the run as `loom start` does with the same arguments, and SHALL only queue it: `loom serve` runs it. A start that `loom start` would refuse SHALL be refused with the same message, and SHALL create no run. The viewer SHALL take a workflow only by a name of its workflow list.
+A person SHALL be able to start a run of a workflow from the viewer, with its question, its prompt and the memory it binds, and to switch each optional gate of the workflow off. The viewer SHALL check and create the run as `loom start` does with the same arguments, and SHALL only queue it: `loom serve` runs it. A start that `loom start` would refuse SHALL be refused with the same message, and SHALL create no run. The viewer SHALL take a workflow only by a name of its workflow list.
 
 #### Scenario: A run is queued
 - **WHEN** a person starts the workflow `stub` from the viewer with a question
@@ -272,7 +284,7 @@ The run document of an ended run SHALL hold who asked for its end and the reason
 
 ### Requirement: The viewer starts a run again from its inputs
 
-The run document SHALL hold the run's question, prompt and memory (each memory's name, artifact and revision), and its workflow name when its folder is a workflow of the list. The run page SHALL offer Start again, which fills the Start screen with those inputs and queues nothing until the person starts the run. A run whose folder is not in the list SHALL show that it cannot be started again from the viewer.
+The run document SHALL hold the run's question, prompt, memory (each memory's name, artifact and revision) and the gates that are switched off, and its workflow name when its folder is a workflow of the list. The run page SHALL offer Start again, which fills the Start screen with those inputs and queues nothing until the person starts the run. A run whose folder is not in the list SHALL show that it cannot be started again from the viewer.
 
 #### Scenario: The run document gives the inputs
 - **WHEN** a run of the workflow `stub` was started with a question, a prompt and a memory bound to revision 2 of a project artifact
