@@ -641,6 +641,105 @@ passes:
     (header, stream query answered by ADR 0031, textContent only in app.js, nosniff
     on artifacts, /api/ prefix after mux cleaning); go vet clean; earlier leads F245-F343
     not recorded again
+- number: 7
+  kind: scoped
+  base: origin/main
+  rules: openspec/verify.md
+  from: 93a094d8fea72bdfba0e56f01605771bcfa68617
+  to: 23cd82f69d949a6015fa0e116d07f689b58f3f19
+  at: '2026-12-23T10:41:28Z'
+  ran:
+  - unasked
+  - decisions
+  - verify_rules
+  - smell
+  - openspec
+  - docs
+  - past_commits
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - code_review
+  notes:
+  - 'Read git log 93a094d..23cd82f and the ship.py unseen patch (fcaec48 docs/reference.md:43,
+    23cd82f build-report.md fix round 5 and findings.yaml pass 6 records); searched
+    the delta specs: the new review sentence (shows only artifacts a step delivers,
+    not question/prompt/snapshot) is asked by review-pages scenario ''An input that
+    no step delivered is refused'' and the run-viewer artifact route requirement (newest
+    artifact a step delivered, 404 otherwise); the report hunks are fix-round records,
+    no behaviour; no finding'
+  - 'Read decisions.md in full (no Changed in the build section), git log 93a094d..23cd82f
+    and the unseen patch (fcaec48: docs/reference.md:43 review shows only step-delivered
+    artifacts; 23cd82f: build-report.md fix round 5 and findings.yaml pass 6 records);
+    read docs/reference.md Gates, methods and pages at HEAD; the new sentence keeps
+    every owner answer and agent choice (review shows and reads the artifact, routes,
+    gate kinds, no gate_kind is a choice) and the report commit touches no decision;
+    no finding'
+  - 'Read openspec/verify.md in full, git log 93a094d..23cd82f, the scoped patch of
+    ship.py unseen (docs/reference.md:43, build-report.md fix round 5, findings.yaml
+    pass 6), proposal.md User stories, the requirement headings of all seven delta
+    specs and repo.commands.test_files of i2c.yaml; check 3: the five stories still
+    each have a requirement and the patch touches no proposal or spec; rule 1: the
+    patch leaves i2c.yaml untouched and every test_files pattern has a slash and no
+    leading **; rule 2: the proposal keeps its User stories list; rule 3 concerns
+    the test run of the mechanical sub-agent, no test run here; no finding'
+  - 'Read git log 93a094d..23cd82f and the ship.py unseen patch (fcaec48: one sentence
+    of docs/reference.md:43; 23cd82f: build-report.md fix round 5 and findings.yaml
+    pass 6 records); read docs/reference.md sections Runs and gates, Workflow manifests,
+    Gates methods and pages, and the artifact input lines 183-219; the two commits
+    change no Go, Python, JS or test file, so no smell, test smell or CWE weakness
+    can be judged; leads F364-F366 of pass 6 not recorded again. Aside for the docs
+    check: the new parenthesis names question, prompt and snapshot as the inputs of
+    a run, while line 219 also counts each bound memory as taken in'
+  - 'Ran openspec-verify-change on gate-link (status: spec-driven, tasks 20/20) and
+    judged the scoped patch 93a094d..23cd82f only: the docs/reference.md:43 sentence
+    of fcaec48 matches gate-kinds ''A review declares what it shows and its page'',
+    review-pages scenario ''An input that no step delivered is refused'', run-viewer
+    ''The viewer shows the artifacts of a run'' and docs/reference.md:161,189-198;
+    23cd82f only adds fix round 5 to build-report.md and pass 6 records to findings.yaml,
+    which no requirement covers; no CRITICAL or WARNING issue'
+  - 'Read the scoped patch (fcaec48 docs/reference.md:43, 23cd82f build-report.md
+    and findings.yaml), cmd/loom/open.go and cmd/loom/feedback.go in full, the artifact
+    route of internal/view/server.go, the Artifacts and revisions section of docs/reference.md
+    (lines 183-222), and the review and artifact-route requirements of the gate-kinds
+    and run-viewer delta specs; the new review sentence is true: reviewTargetOf/find
+    and GET /api/runs/<run>/artifacts/<name> read only loom.step.end artifacts, a
+    step cannot return question, prompt or snapshot, and the three inputs match the
+    table of what a start gives a run; the report of fix round 5 matches the records;
+    no finding'
+  - read the six committed past records of build-report.md HEAD (Answers, grep of
+    the form past); each recorded as answered
+  - 'ran repo.commands.test through the runner on HEAD: Go unit and integration tests
+    and Python unit tests all pass; no finding'
+  - 'ran repo.commands.check through the runner on HEAD: all parts passed; no finding'
+  - 'test lock at verify against origin/main with the repo test_files patterns: no
+    OFFENCE, no UNCOMMITTED, no ANSWERED, no IGNORED RECORD'
+  - findings.py docs --change gate-link --base origin/main printed no retired name
+    line (exit 0)
+  - findings.py docs --change gate-link --base origin/main printed no link to removed
+    line (exit 0)
+  - 'audited the 158 tests added since 05346111 (Go and Python): each has a Scenario
+    line before its first statement; no finding'
+  - 'audited the same 158 added tests: each has a Fails when line; no two added tests
+    share one; no finding'
+  - no dependency file (go.mod, go.sum, pyproject, requirements, dagger.json, toml)
+    differs in 05346111..HEAD; design.md Libraries says none; no finding
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit. Read the scoped patch of 93a094d..23cd82f (fcaec48: docs/reference.md:43;
+    23cd82f: build-report.md and findings.yaml), git log of both commits, AGENTS.md,
+    docs/commits.md, i2c.yaml repo.rules.commit and repo.rules.release, GLOSSARY.md,
+    the gate and artifact sections of docs/reference.md, and the artifact route in
+    internal/view/server.go; both titles keep the type, scope and subject rules (docs(kernel)
+    is the scope of the code the doc documents, chore(openspec) fits a commit of build-report.md
+    and findings.yaml, which the build-report-only title rule does not cover), neither
+    needs a body, no added line has an em or en dash or a bare mention; no standards
+    finding; the answered commits lie outside the range and were not met; one docs
+    lead F373 on the wording of the inputs of a run.'
 findings:
 - id: F1
   pass: 1
@@ -5548,3 +5647,95 @@ findings:
   route: null
   outcome: null
   debt: D269
+- id: F367
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'past commit dfbe28a: title type docs where the typing rule asks chore; the
+    owner kept it'
+  where: null
+  introduced_by: dfbe28a399f661931b2cfa152e04bc547801b828
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F368
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'past commit 53e20ba: scope gate-link not in the table of docs/commits.md;
+    the owner kept it'
+  where: null
+  introduced_by: 53e20ba6b8954eede5b2e38c784330e568465e3c
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F369
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'past commit 859530c: fix commit with no body on why; the owner kept it'
+  where: null
+  introduced_by: 859530c00c789395f43849aa8b8ee23cf1decf42
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F370
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'past commit 7de2fa0: fix commit with no body on why; the owner kept it'
+  where: null
+  introduced_by: 7de2fa02d2971683b68b349580df7e04c3e430fa
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F371
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'past commit d397605: body line of 244 characters not wrapped at 72; the owner
+    kept it'
+  where: null
+  introduced_by: d397605fba6bab1180ccf5d344c93c965389d73f
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F372
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'past commit a2b35cd: merge title has no scope; the owner kept it'
+  where: null
+  introduced_by: a2b35cd3106806e4db6262bed4f630032150861f
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F373
+  pass: 7
+  check: code_review
+  kind: lead
+  cites: null
+  why: The new sentence "The inputs of a run (the question, the prompt and the snapshot)
+    are not shown" reads as the whole list of what a run took in, while docs/reference.md:219
+    adds the revision of each bound memory to it, and docs/reference.md:336 already
+    uses "the input of the run" for the JSON of question and prompt; the words of
+    line 190, "what the run took in", would name the set without a second meaning
+    of input and without leaving out bound memory.
+  where: docs/reference.md:43
+  introduced_by: fcaec48
+  type: docs
+  route: null
+  outcome: null
+  debt: D270
