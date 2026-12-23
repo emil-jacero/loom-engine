@@ -36,7 +36,6 @@ const stubFlow = `{
     "plan": {
       "kind": "gate",
       "answers": ["approve", "revise"],
-      "methods": [{"kind": "command"}],
       "on": {"approve": "write", "revise": "abandon"}
     },
     "write": {"kind": "agent", "module": "./modules/write", "on": {"done": "deliver"}}

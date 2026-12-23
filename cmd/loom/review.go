@@ -43,7 +43,7 @@ func review(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, arg
 	}
 
 	const left = "no feedback was given, and nothing is saved"
-	page, err := startPage(ctx, store, runner, fr, method, module, shown, out)
+	page, err := startPage(ctx, store, runner, fr, method.Function, module, shown, out)
 	if err != nil {
 		return interrupted(ctx, err, left)
 	}

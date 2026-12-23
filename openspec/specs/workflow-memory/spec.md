@@ -112,23 +112,27 @@ A flag with no revision SHALL bind the newest revision that counts. A revision c
 
 ### Requirement: A run keeps the revision of its start
 
-The kernel SHALL resolve each bound memory to one revision when the run is created. Every step of the run SHALL read that revision, also when a newer revision is added while the run goes on, and also when the run itself writes a revision.
+The kernel SHALL resolve each bound memory to one revision when the run is created. Every step of the run that takes the memory SHALL read that revision, also when a newer revision is added while the run goes on, and also when the run itself writes a revision.
 
 #### Scenario: A newer revision does not reach a run that waits
 - **WHEN** a run bound revision 2 and waits at a gate, and a person adds revision 3
 - **THEN** the next step of that run still receives the content of revision 2
 
 #### Scenario: Every step reads the same revision
-- **WHEN** a run with a bound memory runs three steps
+- **WHEN** a run with a bound memory runs three steps that take it
 - **THEN** the bundle of each step names the same revision and the same digest
 
-### Requirement: Every step receives the content of a bound memory
+### Requirement: A step that takes a bound memory receives its content
 
-The bundle of every step SHALL hold a field `memory` when the run has a bound memory. For each bound memory the field SHALL hold the project artifact, the revision, the digest and the content. A run with no bound memory SHALL get a bundle with no such field. The kernel SHALL NOT read or check the content.
+The bundle of a step SHALL hold a field `memory` when the run has a bound memory that the step takes. For each such memory the field SHALL hold the project artifact, the revision, the digest and the content. A run with no bound memory SHALL get a bundle with no such field. The kernel SHALL NOT read or check the content.
 
 #### Scenario: The bundle holds the content of the memory
-- **WHEN** a run that bound the memory `recall` launches a step
+- **WHEN** a run that bound the memory `recall` launches a step that takes it
 - **THEN** the bundle that the step receives holds, under `memory` and `recall`, the project artifact, the revision, the digest and the content of that revision
+
+#### Scenario: A step that does not take the memory gets none
+- **WHEN** a run that bound the memory `recall` launches a step whose `takes` do not name it
+- **THEN** the bundle has no field `memory`
 
 #### Scenario: A run with no memory gets the bundle of today
 - **WHEN** a run with no bound memory launches a step

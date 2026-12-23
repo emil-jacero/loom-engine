@@ -52,6 +52,14 @@ _Avoid_: cancel, kill, delete
 The record that asks loom serve to cut the launch of a running run and end the run as abandoned.
 _Avoid_: force stop, kill signal
 
+**Gate kind**:
+What a gate decides and what its answer carries: choice, review or form. The workflow declares it.
+_Avoid_: Gate type, gate mode
+
+**Method**:
+A way through which a person answers a gate: the command line, the viewer or a page of a module. The journal names it with each answer.
+_Avoid_: Surface, channel, UI
+
 **Model call**:
 One request from a step to the model and its reply, kept in the journal as two entries: one before the request goes out, and one when the reply has ended or the call has failed. The second entry holds the model's thinking apart from its answer.
 _Avoid_: LLM call, completion, turn, span
@@ -71,6 +79,10 @@ _Avoid_: Flow, graph, diagram
 **Fact**:
 A named value that Loom records about a revision of an artifact, such as who added it, when, and in which run. It is fixed when the revision is written, and the set of facts is open.
 _Avoid_: Metadata, label, attribute, property
+
+**Kind**:
+What a thing that a step gives is, such as a report or a severity rating. The step declares it, and Loom records it on the revision as a fact. A gate kind and a storage kind are other things.
+_Avoid_: Type, category, class
 
 **Capture**:
 A revision whose content Loom read once from a web address and stored in its own store. It records the address and the time of the read.

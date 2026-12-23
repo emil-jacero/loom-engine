@@ -34,6 +34,9 @@ type Artifact struct {
 	Why       string            `json:"why"`
 	Memory    string            `json:"memory,omitempty"`
 	Facts     map[string]string `json:"-"` // read from the key facts by ParseEnvelope
+	Data      bool              `json:"-"` // a member of the output, set by Handed
+	Kind      string            `json:"-"` // the kind that the gives of the step declare, set by Handed
+	Fields    []FieldValue      `json:"-"` // the values of the fields of the kind, set by Handed
 }
 
 // ParseEnvelope checks what a launch printed. An error means the launch

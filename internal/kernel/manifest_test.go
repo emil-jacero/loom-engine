@@ -11,7 +11,7 @@ import (
 
 func parseManifestOrFatal(t *testing.T, src string) Topology {
 	t.Helper()
-	top, err := ParseManifest([]byte(src))
+	top, err := parseManifest([]byte(src))
 	if err != nil {
 		t.Fatalf("ParseManifest refused valid manifest: %v", err)
 	}
@@ -20,7 +20,7 @@ func parseManifestOrFatal(t *testing.T, src string) Topology {
 
 func refusesManifest(t *testing.T, src string, wantParts ...string) {
 	t.Helper()
-	top, err := ParseManifest([]byte(src))
+	top, err := parseManifest([]byte(src))
 	if err == nil {
 		t.Fatalf("ParseManifest accepted invalid manifest:\n%s", src)
 	}
@@ -503,95 +503,6 @@ func TestParseManifestAcceptsCycleWithMaxVisits(t *testing.T) {
 	})
 }
 
-// Scenario: A workflow manifest annotate method defaults function to annotate.
-func TestParseManifestDefaultsGateAnnotateFunction(t *testing.T) {
-	t.Run("omitted function defaults to annotate", func(t *testing.T) {
-		src := `{
-			"schema": "loom.workflow/v1",
-			"name": "toy",
-			"entry": "scope",
-			"steps": {
-				"scope": {
-					"kind": "agent",
-					"module": "./modules/scope",
-					"max_visits": 3,
-					"on": {"done": "plan"}
-				},
-				"plan": {
-					"kind": "gate",
-					"answers": ["approve", "revise"],
-					"methods": [
-						{"kind": "command"},
-						{
-							"kind": "annotate",
-							"module": "../../modules/plannotator",
-							"inputs": ["plan.md"],
-							"results": {"approve": "approve", "feedback": "revise"}
-						}
-					],
-					"on": {"approve": "deliver", "revise": "scope"}
-				}
-			}
-		}`
-		top := parseManifestOrFatal(t, src)
-		plan, ok := top.Step("plan")
-		if !ok {
-			t.Fatal("plan step missing")
-		}
-		if len(plan.Methods) != 2 {
-			t.Fatalf("plan has %d methods, want 2", len(plan.Methods))
-		}
-		ann := plan.Methods[1]
-		if ann.Kind != MethodAnnotate {
-			t.Fatalf("method kind is %q, want %q", ann.Kind, MethodAnnotate)
-		}
-		if ann.Function != "annotate" {
-			t.Errorf("annotate method function is %q, want %q", ann.Function, "annotate")
-		}
-		if ann.Module != "../../modules/plannotator" {
-			t.Errorf("annotate method module is %q, want %q", ann.Module, "../../modules/plannotator")
-		}
-		if !slices.Equal(ann.Inputs, []string{"plan.md"}) {
-			t.Errorf("annotate method inputs are %v, want [plan.md]", ann.Inputs)
-		}
-	})
-
-	t.Run("explicit function is preserved", func(t *testing.T) {
-		src := `{
-			"schema": "loom.workflow/v1",
-			"name": "toy",
-			"entry": "scope",
-			"steps": {
-				"scope": {
-					"kind": "agent",
-					"module": "./modules/scope",
-					"max_visits": 3,
-					"on": {"done": "plan"}
-				},
-				"plan": {
-					"kind": "gate",
-					"answers": ["approve", "revise"],
-					"methods": [
-						{
-							"kind": "annotate",
-							"module": "../../modules/plannotator",
-							"function": "review_plan",
-							"inputs": ["plan.md"],
-							"results": {"approve": "approve", "feedback": "revise"}
-						}
-					],
-					"on": {"approve": "deliver", "revise": "scope"}
-				}
-			}
-		}`
-		top := parseManifestOrFatal(t, src)
-		plan, _ := top.Step("plan")
-		if len(plan.Methods) != 1 || plan.Methods[0].Function != "review_plan" {
-			t.Errorf("methods read as %+v, want explicit function review_plan", plan.Methods)
-		}
-	})
-}
-
 // Scenario: A workflow manifest artifact annotate method defaults function to annotate.
 func TestParseManifestDefaultsArtifactAnnotateFunction(t *testing.T) {
 	t.Run("omitted function defaults to annotate", func(t *testing.T) {
@@ -898,7 +809,7 @@ func mustNameTheLegacyForm(t *testing.T, err error) {
 
 // Scenario: A legacy array topology is refused.
 func TestParseManifestRefusesALegacyArrayTopology(t *testing.T) {
-	top, err := ParseManifest([]byte(legacyTopology))
+	top, err := parseManifest([]byte(legacyTopology))
 	mustNameTheLegacyForm(t, err)
 	if top.Name != "" || len(top.Steps) != 0 {
 		t.Errorf("returned a topology with the error: %+v", top)
@@ -985,7 +896,7 @@ func TestParseManifestValidatesBuiltinTools(t *testing.T) {
 					}
 				}
 			}`
-			got, err := ParseManifest([]byte(src))
+			got, err := parseManifest([]byte(src))
 			if err == nil {
 				t.Fatalf("ParseManifest accepted invalid builtin_tools %s, want error", tc.tools)
 			}

@@ -10,6 +10,8 @@ import (
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
 	"github.com/emil-jacero/loom-engine/internal/view"
+
+	"github.com/emil-jacero/loom-engine/internal/manifesttest"
 )
 
 // The tests of the drawing layout (design.md, Seam map): a loaded workflow
@@ -162,7 +164,7 @@ func workflowFolder(t *testing.T, root, name, manifest string, modules ...string
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "workflow.json"), []byte(manifest), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "workflow.json"), []byte(manifesttest.Declare(manifest, nil)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return dir
@@ -321,6 +323,21 @@ func TestAStepShowsItsMemoryItsSecretsAndItsTools(t *testing.T) {
 				t.Errorf("the step %s is shown as\n%s\nwant\n%s", want.ID, got, w)
 			}
 		})
+	}
+}
+
+func TestAStepShowsOnlyTheMemoryThatItTakes(t *testing.T) {
+	const manifest = `{"schema": "loom.workflow/v1", "name": "two", "entry": "a",
+		"memory": {"lessons": {"description": "The lessons."}},
+		"steps": {
+			"a": {"kind": "agent", "module": "./modules/a", "takes": [{"memory": "lessons"}], "gives": [], "on": {"done": "b"}},
+			"b": {"kind": "agent", "module": "./modules/b", "takes": [], "gives": [], "on": {"done": "deliver"}}}}`
+	d := layout(t, workflowFolder(t, t.TempDir(), "two", manifest, "a", "b"))
+	if got := node(t, d, "a").Memory; !slices.Equal(got, []drawnMemory{{Name: "lessons"}}) {
+		t.Errorf("the step a takes the memory lessons, and shows %v", got)
+	}
+	if got := node(t, d, "b").Memory; len(got) != 0 {
+		t.Errorf("the step b takes no memory, and shows %v", got)
 	}
 }
 

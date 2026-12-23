@@ -66,16 +66,20 @@ const sourcePage = "<html><body>Rayleigh scattering, in one page.</body></html>\
 // setFile writes one file of a stand-in workflow folder: its manifest, as
 // workflow.json, or what a step module returns from then on, as MODULE.json
 // for every call of the step module MODULE, or MODULE.N.json for its Nth
-// call.
+// call. The declarations that the test does not write follow what the modules
+// return at that moment (writeManifest).
 func (w snapshotWorld) setFile(t *testing.T, workflow, name, content string) {
 	t.Helper()
 	dir := filepath.Join(w.workflows, workflow)
 	if name == "workflow.json" {
-		writeTestFile(t, filepath.Join(dir, name), content)
-		return
+		w.manifests[workflow] = content
+	} else {
+		module, rest, _ := strings.Cut(name, ".")
+		writeFakeModule(t, filepath.Join(dir, "modules", module), map[string]string{"run." + rest: content})
 	}
-	module, rest, _ := strings.Cut(name, ".")
-	writeFakeModule(t, filepath.Join(dir, "modules", module), map[string]string{"run." + rest: content})
+	if manifest, ok := w.manifests[workflow]; ok {
+		writeManifest(t, dir, manifest)
+	}
 }
 
 // addRelearn adds the workflow folder of relearnTopology, where every step

@@ -6,30 +6,6 @@ How a run that waits at a gate takes a person's answer, alone or together with a
 
 ## Requirements
 
-### Requirement: A waiting gate takes one of its declared answers
-
-`loom answer <run> <answer>` SHALL record the answer of the gate at which the run waits, move the run on as the topology says, and print the run's new status and state. It takes an optional comment. The kernel MUST refuse an answer that the gate does not declare, and an answer to a run that is not waiting at a gate. The kernel MUST also refuse `loom answer` at a gate whose list of methods does not hold the command line.
-
-#### Scenario: A declared answer moves the run on
-- **WHEN** a run waits at a gate that declares `approve` and `revise`, and a person runs `loom answer <run> approve`
-- **THEN** the command prints the run's new status and state, and the run is no longer waiting at that gate
-
-#### Scenario: An answer that the gate does not declare is refused
-- **WHEN** a person runs `loom answer <run> maybe` at a gate that declares `approve` and `revise`
-- **THEN** the command fails, names the gate's answers, and the run still waits
-
-#### Scenario: A run that is not waiting is refused
-- **WHEN** a person answers a run that is delivered
-- **THEN** the command fails and says that the run is not waiting for an answer
-
-#### Scenario: An unknown run is refused
-- **WHEN** a person answers a run id that does not exist
-- **THEN** the command fails and names the run
-
-#### Scenario: A gate that does not list the command line refuses the answer
-- **WHEN** a run waits at a gate whose list of methods holds only a page, and a person runs `loom answer <run> approve`
-- **THEN** the command fails, says that the gate does not allow the command line, names the allowed method, and the run still waits
-
 ### Requirement: A gate answer is a feedback record
 
 Every accepted gate answer SHALL also be stored as a feedback record of kind `answer`. Its target is the gate in the run, its value is the answer, and its text is the comment.
@@ -57,3 +33,39 @@ Every accepted gate answer SHALL also be stored as a feedback record of kind `an
 #### Scenario: A stop halfway leaves both or neither
 - **WHEN** the kernel stops while it saves an answer with its records, and is started again
 - **THEN** the run has the answer and every record of the file, or it still waits at the gate with none of them
+
+### Requirement: A waiting gate takes a declared answer from the command line
+
+`loom answer <run> <answer>` SHALL record the answer of the gate at which the run waits, at a gate of every kind, move the run on as the topology says, and print the run's new status and state. It takes an optional comment, and at a form a `--field <name>=<value>`, or `--field=<name>=<value>`, for each field it gives, read by the field's type. The kernel MUST refuse an answer that the gate does not declare, a run that is not waiting at a gate, and fields that gate-kinds refuses.
+
+#### Scenario: A declared answer moves the run on
+- **WHEN** a run waits at a gate that declares `approve` and `revise`, and a person runs `loom answer <run> approve`
+- **THEN** the command prints the run's new status and state, and the run is no longer waiting at that gate
+
+#### Scenario: An answer that the gate does not declare is refused
+- **WHEN** a person runs `loom answer <run> maybe` at a gate that declares `approve` and `revise`
+- **THEN** the command fails, names the gate's answers, and the run still waits
+
+#### Scenario: A run that is not waiting is refused
+- **WHEN** a person answers a run that is delivered
+- **THEN** the command fails and says that the run is not waiting for an answer
+
+#### Scenario: An unknown run is refused
+- **WHEN** a person answers a run id that does not exist
+- **THEN** the command fails and names the run
+
+#### Scenario: A form takes its fields from the command line
+- **WHEN** a run waits at a form with a `number` field `budget` and a `one_of` field `model`, and a person runs `loom answer <run> go --field budget=5 --field model=large`
+- **THEN** the run moves on, and the bundle of the next step, which takes the answer of the gate, holds the field `budget` with the number 5 and `model` with `large`
+
+#### Scenario: A field flag with an equals sign is read alike
+- **WHEN** a run waits at a form with a `number` field `budget`, and a person runs `loom answer <run> go --field=budget=5`
+- **THEN** the run moves on, and the bundle of the next step, which takes the answer of the gate, holds the field `budget` with the number 5
+
+#### Scenario: A field value that does not read as its type is refused
+- **WHEN** a person runs `loom answer <run> go --field budget=five` at a form whose `budget` is a `number`
+- **THEN** the command fails, names the field and its type, and the run still waits
+
+#### Scenario: A field flag with no value is refused
+- **WHEN** a person runs `loom answer <run> go --field budget` at a form
+- **THEN** the command fails, says that a field takes `<name>=<value>`, and the run still waits

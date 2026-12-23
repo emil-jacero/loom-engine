@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/cookiejar"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -61,50 +63,86 @@ func TestViewOnAnotherAddressPrintsANewTokenEachTime(t *testing.T) {
 	}
 }
 
-func TestViewOnAnotherAddressRefusesARequestWithoutTheToken(t *testing.T) {
+// getWith sends GET url with the header Authorization: Bearer <token> when
+// token is not empty, through client, and returns the answer with its body
+// read and closed.
+func getWith(t *testing.T, client *http.Client, url, token string) *http.Response {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("GET %s: %v", url, err)
+	}
+	io.Copy(io.Discard, resp.Body) //nolint:errcheck
+	resp.Body.Close()
+	return resp
+}
+
+func TestViewOnAnotherAddressRefusesTheAPIWithoutTheToken(t *testing.T) {
 	// Scenario: Another address needs the token
-	// Fails when: loom view --addr with an address that is not loopback serves the page to a request with neither the token nor its cookie
+	// Guard: the guard refuses it already; it is the refusing side of the rule.
+	// Fails when: loom view --addr with an address that is not loopback serves GET /api/runs to a request that carries the token neither in the header Authorization nor in the query
 	fakeWorkflowsEnv(t)
 	addr := freeAddr(t, otherAddress(t))
 	startView(t, "--addr", addr)
-	resp, err := http.Get("http://" + addr + "/")
-	if err != nil {
-		t.Fatalf("GET http://%s/: %v", addr, err)
-	}
-	resp.Body.Close()
+	resp := getWith(t, http.DefaultClient, "http://"+addr+"/api/runs", "")
 	if resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("GET http://%s/ with no token: status %d, want 401", addr, resp.StatusCode)
+		t.Fatalf("GET http://%s/api/runs with no token: status %d, want 401", addr, resp.StatusCode)
 	}
 }
 
-func TestViewOnAnotherAddressServesThePrintedURLAndItsCookie(t *testing.T) {
+func TestViewOnAnotherAddressServesThePageFilesWithNoToken(t *testing.T) {
+	// Scenario: The page files need no token
+	// Fails when: loom view --addr with an address that is not loopback refuses GET / with no token, as the guard of the old cookie did, or sets a cookie in its answer
+	fakeWorkflowsEnv(t)
+	addr := freeAddr(t, otherAddress(t))
+	startView(t, "--addr", addr)
+	resp := getWith(t, http.DefaultClient, "http://"+addr+"/", "")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET http://%s/ with no token: status %d, want 200 and the page", addr, resp.StatusCode)
+	}
+	if cs := resp.Header.Values("Set-Cookie"); len(cs) != 0 {
+		t.Errorf("GET http://%s/ sets the cookies %q, want none", addr, cs)
+	}
+}
+
+func TestViewOnAnotherAddressTakesThePrintedTokenInTheHeaderOrTheQueryAndSetsNoCookie(t *testing.T) {
 	// Scenario: Another address needs the token
-	// Fails when: the URL that loom view --addr prints does not get the page, or the cookie it sets does not let a later request without the token in
+	// Fails when: the URL that loom view --addr prints does not get the page, GET /api/runs with its token in the header Authorization: Bearer or in ?token= is not answered with 200, or any of these answers leaves a cookie in the client, so a later request with no token gets in
 	fakeWorkflowsEnv(t)
 	addr := freeAddr(t, otherAddress(t))
 	printed := strings.TrimSpace(startView(t, "--addr", addr))
-	tokenOf(t, printed+"\n", addr)
+	token := tokenOf(t, printed+"\n", addr)
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	client := &http.Client{Jar: jar, Timeout: 10 * time.Second}
-	resp, err := client.Get(printed)
+	api := "http://" + addr + "/api/runs"
+	for _, c := range []struct{ what, url, token string }{
+		{"the printed URL", printed, ""},
+		{"/api/runs with the token in the header", api, token},
+		{"/api/runs with the token in the query", api + "?token=" + token, ""},
+	} {
+		if resp := getWith(t, client, c.url, c.token); resp.StatusCode != http.StatusOK {
+			t.Errorf("GET %s: status %d, want 200", c.what, resp.StatusCode)
+		}
+	}
+	u, err := url.Parse(api)
 	if err != nil {
-		t.Fatalf("GET %s: %v", printed, err)
+		t.Fatal(err)
 	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("GET %s: status %d, want 200 and the page", printed, resp.StatusCode)
+	if cs := jar.Cookies(u); len(cs) != 0 {
+		t.Errorf("the client holds the cookies %v of loom view, want none", cs)
 	}
-	later := "http://" + addr + "/api/runs"
-	resp, err = client.Get(later)
-	if err != nil {
-		t.Fatalf("GET %s: %v", later, err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("GET %s with the cookie of the printed URL and no token: status %d, want 200", later, resp.StatusCode)
+	if resp := getWith(t, client, api, ""); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("GET /api/runs with no token after the printed URL: status %d, want 401", resp.StatusCode)
 	}
 }
 

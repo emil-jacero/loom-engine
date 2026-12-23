@@ -398,7 +398,7 @@ func TestFeedbackIsCheckedByTheTopologyTheRunStartedWith(t *testing.T) {
 	bare := `{"schema": "loom.workflow/v1", "name": "deep-research", "entry": "plan", "steps": {
 		"plan": {"kind": "gate", "answers": ["approve", "revise"], "max_visits": 10, "on": {"approve": "write", "revise": "plan"}},
 		"write": {"kind": "agent", "module": "./modules/write", "on": {"done": "deliver"}}}}`
-	writeTestFile(t, filepath.Join(w.workflow, "workflow.json"), bare)
+	writeManifest(t, w.workflow, bare)
 	id := recordID(t, loom(t, "feedback", "rate", w.run, "report.md", "overall", "4"))
 	mustContain(t, "the list", loom(t, "feedback", "list", w.run), id, "overall")
 }

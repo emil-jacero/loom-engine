@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
+	"github.com/emil-jacero/loom-engine/internal/manifesttest"
 	"github.com/emil-jacero/loom-engine/internal/view"
 )
 
@@ -73,7 +74,7 @@ func launched(t *testing.T, upstream string) (*kernel.SQLite, kernel.Run, *kerne
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { store.Close() })
-	top, err := kernel.ParseManifest([]byte(oneStep))
+	top, err := kernel.ParseManifest([]byte(manifesttest.Declare(oneStep, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +362,7 @@ func TestTheViewerShowsAGateThatWaits(t *testing.T) {
 	// Scenario: A gate that waits is shown as waiting
 	// Fails when: GET /api/runs/{id} of a run that the kernel moved to a gate does not show that gate as the last step, waiting, with the answers of its manifest
 	store := emptyStore(t)
-	top, err := kernel.ParseManifest([]byte(gated))
+	top, err := kernel.ParseManifest([]byte(manifesttest.Declare(gated, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

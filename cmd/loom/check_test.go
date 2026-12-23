@@ -120,7 +120,7 @@ func createValidStubWorkflow(t *testing.T, wfDir string) {
 			}
 		}
 	}`
-	writeTestFile(t, filepath.Join(wfDir, "workflow.json"), manifest)
+	writeManifest(t, wfDir, manifest)
 }
 
 // Scenario: loom check succeeds on a valid workflow folder without creating state.
@@ -188,7 +188,7 @@ func TestCheckValidWorkflowFolderLeavesHomeEmptyAndSkipsDagger(t *testing.T) {
 func TestCheckFailsOnDanglingTransitionTargetWithoutCreatingState(t *testing.T) {
 	wfDir := filepath.Join(t.TempDir(), "broken-target")
 	writeStepModule(t, filepath.Join(wfDir, "modules", "scope"), "scope", "")
-	writeTestFile(t, filepath.Join(wfDir, "workflow.json"), `{
+	writeManifest(t, wfDir, `{
 		"schema": "loom.workflow/v1",
 		"name": "broken-target",
 		"entry": "scope",
@@ -259,7 +259,7 @@ func TestCheckFailsOnMissingLocalModuleAndBadRefsWithoutCreatingState(t *testing
 		t.Run(tc.name, func(t *testing.T) {
 			wfDir := filepath.Join(t.TempDir(), tc.name)
 			tc.setup(t, wfDir)
-			writeTestFile(t, filepath.Join(wfDir, "workflow.json"), `{
+			writeManifest(t, wfDir, `{
 				"schema": "loom.workflow/v1",
 				"name": "`+tc.name+`",
 				"entry": "scope",
@@ -426,7 +426,7 @@ func TestStartAndServeManifestWorkflowRunsPerStepModulesWithConfig(t *testing.T)
 	// Broken manifest in loom start fails, names step and path, and creates no run.
 	t.Run("broken_manifest_creates_no_run", func(t *testing.T) {
 		brokenDir := filepath.Join(t.TempDir(), "broken")
-		writeTestFile(t, filepath.Join(brokenDir, "workflow.json"), `{
+		writeManifest(t, brokenDir, `{
 			"schema": "loom.workflow/v1",
 			"name": "broken",
 			"entry": "scope",
@@ -458,9 +458,11 @@ func TestStartAndServeManifestWorkflowRunsPerStepModulesWithConfig(t *testing.T)
 }
 
 // Scenario: An annotate page module never receives --allow-llm, and manifest
-// loading in loom open uses the resolved annotate module (local absolute path
-// or remote Git ref) with function defaulted to "annotate".
+// loading in loom open uses the resolved page module of a review gate (local
+// absolute path or remote Git ref) with function defaulted to "annotate".
 func TestOpenManifestWorkflowUsesResolvedAnnotateModuleWithoutAllowLLM(t *testing.T) {
+	// Scenario: A review with a page starts a run
+	// Fails when: loom start refuses a review that shows report.md with a page of a module and no function, or loom open does not call the function annotate of the resolved module, local or remote, or hands it --allow-llm
 	bin, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -481,7 +483,7 @@ func TestOpenManifestWorkflowUsesResolvedAnnotateModuleWithoutAllowLLM(t *testin
 		writeStepModule(t, filepath.Join(wfDir, "modules", "publish"), "publish", `{"outcome": "done", "output": {}}`)
 		writePageModule(t, pageDir, "plannotator", posts(result("approve", "looks good")))
 
-		writeTestFile(t, filepath.Join(wfDir, "workflow.json"), `{
+		writeManifest(t, wfDir, `{
 			"schema": "loom.workflow/v1",
 			"name": "review-wf",
 			"entry": "write",
@@ -498,15 +500,9 @@ func TestOpenManifestWorkflowUsesResolvedAnnotateModuleWithoutAllowLLM(t *testin
 				"review": {
 					"kind": "gate",
 					"answers": ["approve", "revise"],
-					"methods": [
-						{"kind": "command"},
-						{
-							"kind": "annotate",
-							"module": "../../modules/plannotator",
-							"inputs": ["report.md"],
-							"results": {"approve": "approve", "feedback": "revise"}
-						}
-					],
+					"gate_kind": "review",
+					"shows": ["report.md"],
+					"page": {"module": "../../modules/plannotator", "results": {"approve": "approve", "feedback": "revise"}},
 					"on": {"approve": "publish", "revise": "write"}
 				},
 				"publish": {
@@ -553,7 +549,7 @@ func TestOpenManifestWorkflowUsesResolvedAnnotateModuleWithoutAllowLLM(t *testin
 		writeStepModule(t, filepath.Join(wfDir, "modules", "publish"), "publish", `{"outcome": "done", "output": {}}`)
 		writePageModule(t, remoteFakeDir, "plannotator", posts(result("approve", "remote ok")))
 
-		writeTestFile(t, filepath.Join(wfDir, "workflow.json"), `{
+		writeManifest(t, wfDir, `{
 			"schema": "loom.workflow/v1",
 			"name": "remote-open-wf",
 			"entry": "write",
@@ -570,14 +566,9 @@ func TestOpenManifestWorkflowUsesResolvedAnnotateModuleWithoutAllowLLM(t *testin
 				"review": {
 					"kind": "gate",
 					"answers": ["approve", "revise"],
-					"methods": [
-						{
-							"kind": "annotate",
-							"module": "`+remoteRef+`",
-							"inputs": ["report.md"],
-							"results": {"approve": "approve", "feedback": "revise"}
-						}
-					],
+					"gate_kind": "review",
+					"shows": ["report.md"],
+					"page": {"module": "`+remoteRef+`", "results": {"approve": "approve", "feedback": "revise"}},
 					"on": {"approve": "publish", "revise": "write"}
 				},
 				"publish": {
@@ -639,7 +630,7 @@ func TestReviewManifestWorkflowUsesResolvedAnnotateModuleWithoutAllowLLM(t *test
 		writeStepModule(t, filepath.Join(wfDir, "modules", "write"), "write", writeEnv)
 		writePageModule(t, pageDir, "plannotator", posts(result("approve", "")))
 
-		writeTestFile(t, filepath.Join(wfDir, "workflow.json"), `{
+		writeManifest(t, wfDir, `{
 			"schema": "loom.workflow/v1",
 			"name": "artifact-review-wf",
 			"entry": "write",
@@ -703,7 +694,7 @@ func TestReviewManifestWorkflowUsesResolvedAnnotateModuleWithoutAllowLLM(t *test
 		writeStepModule(t, filepath.Join(wfDir, "modules", "write"), "write", writeEnv)
 		writePageModule(t, remoteFakeDir, "plannotator", posts(result("approve", "")))
 
-		writeTestFile(t, filepath.Join(wfDir, "workflow.json"), `{
+		writeManifest(t, wfDir, `{
 			"schema": "loom.workflow/v1",
 			"name": "remote-review-wf",
 			"entry": "write",
@@ -765,7 +756,7 @@ func TestReviewManifestWorkflowUsesResolvedAnnotateModuleWithoutAllowLLM(t *test
 func TestStartManifestSettlesBuiltinTools(t *testing.T) {
 	wfDir := filepath.Join(t.TempDir(), "tools-wf")
 	writeStepModule(t, filepath.Join(wfDir, "modules", "step"), "step", "")
-	writeTestFile(t, filepath.Join(wfDir, "workflow.json"), `{
+	writeManifest(t, wfDir, `{
 		"schema": "loom.workflow/v1",
 		"name": "tools-wf",
 		"entry": "default",

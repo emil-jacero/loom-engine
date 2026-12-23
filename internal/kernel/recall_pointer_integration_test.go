@@ -33,7 +33,7 @@ func TestDistillSkipsAPointerInTheFolderThatTheKernelWrote(t *testing.T) {
 	defer store.Close()
 
 	// The run to learn from, and its one comment.
-	topo, err := ParseManifest([]byte(learnFromTopology))
+	topo, err := parseManifest([]byte(learnFromTopology))
 	if err != nil {
 		t.Fatal(err)
 	}

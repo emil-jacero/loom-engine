@@ -60,7 +60,7 @@ func TestAnswerStoppedHalfwayLeavesBothOrNeither(t *testing.T) {
 			}
 			return nil
 		}
-		err := h.store.Answer(r.ID, "revise", "narrower", fileRows(r.ID)...)
+		_, err := h.store.AnswerGate(r.ID, GateAnswer{Method: MethodCommand, Answer: "revise", Comment: "narrower", Rows: fileRows(r.ID)})
 		h.open()
 
 		if !fired {
@@ -102,9 +102,9 @@ func TestAnswerWithARefusedRowSavesNothing(t *testing.T) {
 	h.drain()
 	rows := fileRows(r.ID)
 	rows[1].Repeats = "f-999"
-	err := h.store.Answer(r.ID, "revise", "", rows...)
+	_, err := h.store.AnswerGate(r.ID, GateAnswer{Method: MethodCommand, Answer: "revise", Rows: rows})
 	if err == nil || !strings.Contains(err.Error(), "f-999") {
-		t.Fatalf("Answer returned %v, want a refusal that names f-999", err)
+		t.Fatalf("AnswerGate returned %v, want a refusal that names f-999", err)
 	}
 	h.open()
 	expectNeither(t, h, r.ID)

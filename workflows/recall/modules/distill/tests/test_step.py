@@ -790,12 +790,12 @@ class TheStepReturnsTheLessonsAndAReviewText(StepCase):
     # Scenario: The page of the gate finds the review text.
     async def test_the_envelope_holds_the_input_of_the_page_of_the_gate(self):
         # Scenario: The page of the gate finds the review text
-        # Fails when: the envelope lacks an artifact that the method annotate of the gate review names.
-        # Guard of slice S2 of slot-to-memory: the rename leaves it as it is.
+        # Fails when: the envelope lacks an artifact that the gate review shows (gate-link: the gate is a review with shows).
         # The gate review of the manifest of the workflow folder.
         self.assertTrue(MANIFEST.is_file(), f"the workflow folder workflows/recall has no manifest {MANIFEST.relative_to(ROOT)}")
         gate =json.loads(MANIFEST.read_text())["steps"]["review"]
-        inputs = next(m for m in gate["methods"] if m["kind"] == "annotate")["inputs"]
+        # The gate is a review: the page shows the artifacts of its shows (gate-link).
+        inputs = gate["shows"]
         envelope, _ = await run(first_bundle(), GOOD)
         self.assertEqual(envelope["outcome"], "done")
         names = [a["name"] for a in envelope["artifacts"]]

@@ -50,6 +50,11 @@ The topology gets a `snapshot` block with a description. Each step that reads th
     "read": {
       "kind": "agent",
       "module": "./modules/read",
+      "takes": [],
+      "gives": [
+        {"name": "workflow", "media_type": "application/json"},
+        {"name": "feedback", "media_type": "application/json"}
+      ],
       "snapshot": "records",
       "on": {"done": "deliver"}
     }

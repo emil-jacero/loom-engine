@@ -11,6 +11,7 @@ import "struct"
 	memory?:   {[string & !=""]: #Memory}
 	snapshot?: #Snapshot
 	feedback?: #Feedback
+	kinds?:    {[string & !=""]: #Kind}
 }
 
 // #Terminal is the closed set of terminal transition targets.
@@ -38,7 +39,30 @@ import "struct"
 	secrets?:       {[string & !=""]: string & !=""}
 	builtin_tools?: [...(string & =~"^\\p{Lu}")]
 	snapshot?:      string & !=""
+	takes!:         [...#Take]
+	gives!:         [...#Give]
 	on?:            #AgentTransitions
+}
+
+// #Take names one thing that a step gets: an input of the run, a memory, the
+// answer of a gate, or a thing that a step gives, by the id of the step and
+// its name there. The Go checks after the schema refuse an entry that names no
+// source or more than one, and a name that nothing gives.
+#Take: {
+	input?:  string & !=""
+	memory?: string & !=""
+	answer?: string & !=""
+	step?:   string & !=""
+	name?:   string & !=""
+}
+
+// #Give is one thing that a step hands over: a member of its output, whose
+// media type is application/json, or a file. A name may end in /*, and a media
+// type may be type/* or */*.
+#Give: {
+	name:       string & !=""
+	kind?:      string & !=""
+	media_type: string & !=""
 }
 
 // #AgentTransitions maps Loom's closed step outcomes to targets.
@@ -50,12 +74,36 @@ import "struct"
 	invalid?:  #Target
 }
 
+// #Kind declares the fields of a kind of artifact that a step gives.
+#Kind: {
+	fields: {[string & !=""]: #KindField}
+}
+
+// #KindField is a value inside the JSON of an artifact: its type, its place as
+// a JSON Pointer, and for a one_of its values in the order in which they sort.
+#KindField: {
+	type:    "text" | "number" | "time" | "one_of"
+	at:      string
+	values?: [...string]
+}
+
 // #GateStep pauses the run until a person or caller supplies a declared answer.
+// A gate declares its gate kind; a gate with no gate_kind is a choice. A
+// review declares the artifacts it shows, and may name the page that serves
+// it. The Go checks after the schema refuse shows and page on a gate that is
+// not a review, fields on a gate that is not a form, a form with no field, a
+// pick with no values, values on a field that is not a pick, a review that
+// shows nothing, a page that shows other than
+// one artifact, and a page result that maps to an undeclared answer. A gate
+// lists no methods.
 #GateStep: {
 	kind:        "gate"
 	answers:     [string & !="", ...(string & !="")]
 	max_visits?: int & >0
-	methods?:    [#GateMethod, ...#GateMethod]
+	gate_kind?:  #GateKind
+	shows?:      [string & !="", ...(string & !="")]
+	page?:       #GatePage
+	fields?:     {[string & !=""]: #GateField}
 	on?: {
 		for a in answers {
 			(a)?: #Target
@@ -66,28 +114,34 @@ import "struct"
 	}
 }
 
-// #GateMethod is one way a person can answer a gate.
-#GateMethod: #CommandMethod | #GateAnnotateMethod
+// #GateKind is what a gate asks of a person.
+#GateKind: "choice" | "review" | "form"
 
-// #ArtifactMethod is one way a person can give feedback on an artifact.
-#ArtifactMethod: #CommandMethod | #ArtifactAnnotateMethod
-
-// #CommandMethod answers a gate or gives feedback through the command line.
-#CommandMethod: {
-	kind: "command"
+// #GateField is one field of a form gate.
+#GateField: {
+	type:      "text" | "number" | "boolean" | "one_of"
+	required?: bool
+	values?:   [...string]
 }
 
-// #GateAnnotateMethod serves a review page for a gate.
+// #GatePage is the page of a review gate: a module function that shows the
+// one artifact of the review and maps its results to answers of the gate.
 // Its function defaults to "annotate" when omitted.
-#GateAnnotateMethod: {
-	kind:     "annotate"
+#GatePage: {
 	module:   string & !=""
 	function: *"annotate" | (string & !="")
-	inputs:   [string & !=""]
 	results: {
 		approve:  string & !=""
 		feedback: string & !=""
 	}
+}
+
+// #ArtifactMethod is one way a person can give feedback on an artifact.
+#ArtifactMethod: #CommandMethod | #ArtifactAnnotateMethod
+
+// #CommandMethod gives feedback through the command line.
+#CommandMethod: {
+	kind: "command"
 }
 
 // #ArtifactAnnotateMethod serves a review page for an artifact.

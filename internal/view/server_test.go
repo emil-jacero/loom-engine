@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
+	"github.com/emil-jacero/loom-engine/internal/manifesttest"
 	"github.com/emil-jacero/loom-engine/internal/view"
 )
 
@@ -52,7 +53,7 @@ func deliveredWithACall(t *testing.T) (*kernel.SQLite, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { store.Close() })
-	top, err := kernel.ParseManifest([]byte(oneStep))
+	top, err := kernel.ParseManifest([]byte(manifesttest.Declare(oneStep, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

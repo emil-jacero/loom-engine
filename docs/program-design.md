@@ -8,11 +8,16 @@ Status: approved by the owner, 2026-11-22. MVP step 2 in `docs/mvp.md`. Signatur
 loom-engine/
 ├── go.mod                  # modernc.org/sqlite (ADR 0006), cuelang.org/go (ADR 0018), oras-go (ADR 0027)
 ├── cmd/loom/main.go        # start, status, answer, serve and the other commands
-├── cmd/loom/view.go        # view: serves the viewer (ADR 0020, ADR 0023)
+├── cmd/loom/view.go        # view: serves the viewer (ADR 0020, ADR 0023, ADR 0031)
 ├── internal/kernel/
 │   ├── topology.go         # Topology, Step
 │   ├── next.go             # Next(): no I/O
 │   ├── envelope.go         # Envelope, ParseEnvelope
+│   ├── contract.go         # Take, Give, and the checks of loom check
+│   ├── contract_bundle.go  # fills the bundle with what a step takes
+│   ├── contract_gives.go   # Handed: an envelope against what its step gives
+│   ├── kinds.go            # the kinds of a workflow, ReadFields
+│   ├── kinds_store.go      # the table field_values
 │   ├── loop.go             # Tick(): one launch for one run
 │   ├── store.go            # Store, Run, Record
 │   ├── sqlite.go           # Store on SQLite
@@ -51,10 +56,12 @@ loom-engine/
 ## Go: types and interfaces
 
 ```go
-type Topology struct { Schema, Name, Entry string; Steps []Step /* , Feedback, Memory, Snapshot */ }
+type Topology struct { Schema, Name, Entry string; Steps []Step /* , Feedback, Memory, Snapshot, Kinds */ }
 type Step struct {
     ID, Kind   string            // Kind: "agent" or "gate"
     Module     string            // agent: the Dagger module (a local path or a pinned Git reference); it runs the function run
+    Takes      []Take            // agent: what the step gets; nil only in a stored run from before the declarations
+    Gives      []Give            // agent: what the step hands over; nil as above
     MaxVisits  int               // 0 means no limit
     Config     json.RawMessage   // agent: a JSON object passed unchanged in bundle.config
     Secrets    map[string]string // agent: argument name -> environment variable
@@ -62,7 +69,11 @@ type Step struct {
     Snapshot   string            // agent: the argument that takes the snapshot folder
     Answers    []string          // gate
     On         map[string]string // outcome or answer -> step id, "deliver" or "abandon"
-    Methods    []Method          // gate: how a person answers (optional)
+    GateKind   string            // gate: "choice", "review" or "form"; absent means a choice
+    Shows      []string          // gate: the artifacts that a review shows
+    Page       *ReviewPage       // gate: the page of a review (optional): module, function, results
+    Fields     map[string]Field  // gate: the fields of a form: type, required, values
+    Methods    []Method          // gate: the old list of methods, read only from a stored run
 }
 
 type Outcome string // done, ask, escalate, limit, invalid
@@ -93,7 +104,7 @@ type Store interface {
     Begin(Run, bundle []byte) error      // start record, status running, Launches+1
     Retry(Run, reason string) error      // loom.retry record, status ready
     Finish(Run, Record, state string, Status, visits map[string]int) error
-    Answer(runID, answer, comment string) error // answer record and Next(), together
+    AnswerGate(run string, a GateAnswer) ([]string, error) // answer record and Next(), together
     Abandon(run, by, reason string) (Status, error) // a person's end of an open run
     EndStopped(run string) error         // the end of a stopping run
     Get(id string) (Run, bool, error)    // one run
@@ -124,22 +135,25 @@ func (WebReader) Read(ctx context.Context, address string) (content []byte, medi
 
 `revisions` holds one row for each revision of an artifact. `facts(artifact, number, name, value)` holds the open facts of a revision, one row for each fact, keyed by the artifact, the number and the name. The columns of a revision stay as they are. The storage kind, the place and the source of a revision are rows of `facts` too, written by the kernel as `loom.storage_kind`, `loom.place` and `loom.source`. A revision with no row for a storage kind is a file. The column of the digest of a pointer holds its content id, and the artifact directory holds no file for it.
 
+`field_values(artifact, number, name, type, value, rank)` holds the values of the declared fields of a kind, one row for each field of a revision. `rank` is a number to sort and compare by: the number itself, the time, or the place in the list of a `one_of`.
+
 `runs` holds the fields of `Run`, one row per run. The artifacts of what a run takes in are rows of `revisions`. `journal(seq INTEGER PRIMARY KEY, run_id, time, event, step, attrs, body)` holds one row per record. `bodies(digest TEXT PRIMARY KEY, size, data)` holds the raw request and reply body of each model call once, gzip compressed, keyed by the SHA-256 digest of its raw bytes (ADR 0022).
 
 Events: `loom.run.start`, `loom.step.start` (the bundle), `loom.step.end` (outcome, output, conversations, tool calls, artifact digests), `loom.retry` (why a launch failed), `loom.gate.answer`, `loom.stop_request.start` (`by` and `reason`) and `loom.run.end` (the status, and `by` and `reason` for a run that a person ended). The model proxy writes two more for each model call (ADR 0021): `loom.model_call.start` (the call id, the model, whether the reply streams, and the request by digest and size) and `loom.model_call.end` (the model, the status, the HTTP status, the request id, the stop reason, the duration, the usage, a refused tool or an error, the reply by digest and size, and the thinking, text and tool calls of the reply).
 
 ## The bundle and the envelope
 
-Every step gets the same bundle. The kernel fills it from the store without knowing the workflow, and the function takes what it needs.
+A step gets what its `takes` name, and nothing else of the run. The kernel fills the bundle from the store without knowing the workflow. The bundle of a step `scope` that takes the question, its own `angles` and the answer of `plan`, at its second visit:
 
 ```json
 {"run": "r-01", "step": "scope",
  "input":   {"question": "…"},
- "outputs": {"scope": {"angles": []}, "research": {"findings": []}},
- "answer":  {"step": "plan", "answer": "revise", "comment": "…"}}
+ "outputs": {"scope": {"angles": []}},
+ "answer":  {"step": "plan", "answer": "revise", "comment": "…"},
+ "answers": {"plan": {"step": "plan", "answer": "revise", "comment": "…"}}}
 ```
 
-`outputs` holds the last output of each step that ended as `done`. Every step returns the envelope, with no Dagger-specific field:
+`outputs` holds data by step and name, from the last visit of the step that ended as `done`. `files` holds the taken files in the same way. A stored run whose steps declare nothing gets the bundle of before: the whole input, every output, the last answer and every memory. Every step returns the envelope, with no Dagger-specific field:
 
 ```json
 {"outcome": "done",
@@ -151,7 +165,7 @@ Every step gets the same bundle. The kernel fills it from the store without know
  "error": ""}
 ```
 
-An artifact may hold `facts`, an optional object of text values.
+An artifact may hold `facts`, an optional object of text values. The kernel holds the envelope against the `gives` of the step (`Handed`). A thing that is not declared fails the launch. Each member of `output` becomes an artifact of the run, as each entry of `artifacts` does.
 
 ## Python: signatures
 
@@ -227,13 +241,14 @@ loom serve
    ├─ store.Begin(run, bundle)
    ├─ out, err := runner.Launch(ctx, module, step, bundle)            # with a time limit
    ├─ env, err2 := ParseEnvelope(out)
-   ├─ if err or err2: store.Retry(run, reason); return
-   ├─ digests := artifacts.Put(env.Artifacts)
+   ├─ things, err3 := Handed(env, step, kinds)                        # what the step gives, with kinds and fields
+   ├─ if err, err2 or err3: store.Retry(run, reason); return
+   ├─ digests := artifacts.Put(things)
    ├─ state, status, visits := Next(run.Topology, run.State, run.Visits, env.Outcome)
    └─ store.Finish(run, endRecord(env, digests), state, status, visits)
 ```
 
-`loom answer` calls `store.Answer`, which applies `Next()` to the gate's answer. `loom abandon` and the viewer call `store.Abandon`.
+`loom answer` and the viewer call `store.AnswerGate`, which applies `Next()` to the gate's answer. `loom abandon` and the viewer call `store.Abandon`.
 
 ## Test expectations
 

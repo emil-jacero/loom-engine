@@ -8,8 +8,8 @@ The exact behaviour of each feature, with its scenarios, is in `openspec/specs/`
 
 - `loom start <workflow> "<question>"` creates a run and prints its id. `<workflow>` names a workflow folder, as "Workflow manifests" says.
 - `loom serve` runs the kernel loop. It launches the step of each run that is ready, records the result and picks the next step. `--drain` stops it when no run is ready. `--poll` sets how often it looks for a ready run (default `1s`). `--timeout` sets the time limit of one launch (default `30m`). During a launch it reads the status of the run every `--poll`. So it cuts the launch of a stopping run within about one poll interval. It then ends the run as `abandoned` at its step, with no retry and no result of the step. The end entry `loom.run.end` holds who asked and the reason of the stop request. A step that ends, or a launch that fails, after the stop request ends the run the same way. At its start it ends each stopping run the same way, with no launch. When a read of the status fails during a launch, `loom serve` reads no more for that launch. After that it sees a stop request only when it writes the result of the launch, which can be up to `--timeout` later. It writes that result, and then stops with the error of the read. When that write fails too, it stops with both errors.
-- `loom status` lists the runs. `loom status <run>` shows one run: its status, its step, and the answers and methods of the gate where it waits. It also shows the file of each artifact that a step returned, the journal, and the output of the last step.
-- `loom answer <run> <answer>` answers the gate at which a run waits. `--comment "<text>"` adds a comment to the answer, and the step that runs next receives it.
+- `loom status` lists the runs. `loom status <run>` shows one run: its status, the step it is at, the answers, the gate kind and the methods of the gate at which it waits, the file of each artifact that a step returned, the journal, and the output of the last step.
+- `loom answer <run> <answer>` answers the gate at which a run waits, at a gate of every kind. `--comment "<text>"` adds a comment to the answer. `--field <name>=<value>` gives one field of a form gate, and can repeat. A step that takes the answer of the gate receives the comment and the fields with it. When no step takes it, they stay in the journal and reach no step (see "Gates, methods and pages").
 - `loom abandon <run> [--reason "<text>"]` ends a ready or waiting run for good as `abandoned`, at the step it is at. It prints `<run>: abandoned at <state>`. The flag may come before or after the run, and `--reason=<text>` works too. The end entry `loom.run.end` of the run holds the status, who asked (`cli`) and the reason. It holds no reason when none is given. A running run gets a stop request instead. Its status becomes `stopping`, and the entry `loom.stop_request.start` holds who asked and the reason. The command then prints `<run>: stopping, loom serve ends it`. The command exits with 0. It refuses an unknown run with `run <run>: not found`. It refuses a run that has ended with `run <run>: has ended as <status>`, and a stopping run with `run <run>: is already stopping`. It refuses no run, more than one run and an unknown flag with its usage line. `-reason` with one dash is an unknown flag. A refusal exits with 1, writes its one line on standard error and changes nothing. A run that is abandoned is never launched, and takes no answer. `loom serve` leaves a run that was abandoned under it alone, and goes on with the next run.
 - `loom view` serves the viewer of the runs in the store, until it is stopped. "The viewer" says more.
 - `loom help` prints every command and every environment variable.
@@ -32,21 +32,173 @@ A workflow is a folder containing `workflow.json` and optional local step module
 - `workflow.json` declares `"schema": "loom.workflow/v1"`, `"name"`, `"entry"`, and a `"steps"` map. Each step maps outcomes or gate answers in `"on"` to another step id, `"deliver"`, or `"abandon"`.
 - The kernel validates every manifest in-process against the embedded CUE schema (`internal/kernel/schema/workflow.cue`), then checks the graph (`entry` exists, all targets exist, all steps are reachable from `entry`, and every cycle has a step with `max_visits > 0`).
 - Each `agent` step names `"module"` (a local path relative to the workflow folder containing `dagger-module.toml`, or a pinned remote Git reference with `@ref`) and runs the fixed entry function `run`. An optional `"config"` JSON object on a step passes unchanged into `bundle.config`.
-- `loom check <workflow>` runs schema, graph, and module reference checks with no store write and no Dagger call. `sh scripts/check.sh` runs it over every folder under `workflows/`.
-- `loom start` pins every referenced module upfront, stores the combined digest in `module_digest`, and records per-step resolved refs and digests in `loom.run.start`. The digest leaves out a module that a step reaches through a Dagger client, such as `modules/tools` (`docs/program-design.md`). `loom serve` passes `--allow-llm` only for remote Git `agent` modules, never for local modules or `annotate` pages.
+- Each `agent` step declares `"takes"` and `"gives"` ("What a step takes in and gives out"). A manifest with an agent step that lacks one of them is refused.
+- `loom check <workflow>` runs schema, graph, declaration, and module reference checks with no store write and no Dagger call. `sh scripts/check.sh` runs it over every folder under `workflows/`.
+- `loom start` pins every referenced module upfront, stores the combined digest in `module_digest`, and records per-step resolved refs and digests in `loom.run.start`. The digest leaves out a module that a step reaches through a Dagger client, such as `modules/tools` (`docs/program-design.md`). `loom serve` passes `--allow-llm` only for remote Git `agent` modules, never for local modules or the modules of pages.
 
-## Methods and pages
+## What a step takes in and gives out
 
-A workflow lists the methods through which a person answers a gate or gives feedback on an artifact (ADR 0009). The method `command` is the command line. A method of the kind `annotate` is a page in the browser, served by a module function. `loom status <run>` prints the methods of the gate at which the run waits. `loom feedback fields <run>` prints the methods of each artifact. A gate or an artifact with no list takes the command line only. Loom refuses a method that the list does not name.
+An agent step says in `workflow.json` what it gets and what it hands over. Both lists are required, and an empty list means nothing. `write` of a research workflow, for example:
 
-The stub and the research workflow list both methods for the gate `plan` and for `report.md`. Their plan step delivers the plan as the artifact `plan.md`. The page is Plannotator, in `modules/plannotator` (ADR 0010).
+```json
+"write": {
+  "kind": "agent",
+  "module": "./modules/write",
+  "takes": [
+    {"input": "question"},
+    {"answer": "plan"},
+    {"step": "research", "name": "findings"}
+  ],
+  "gives": [
+    {"name": "report.md", "kind": "report", "media_type": "text/markdown"}
+  ],
+  "on": {"done": "deliver"}
+}
+```
 
-- `loom open <run>` opens the page of the gate at which the run waits. It prints the page's address. It saves the answer and the comments that the page hands in.
+Each entry of `takes` names one source:
+
+| Entry | What the step gets |
+|---|---|
+| `{"input": "question"}`, `{"input": "prompt"}` | An input of the run |
+| `{"memory": "<name>"}` | The bound revision of a declared memory |
+| `{"answer": "<gate>"}` | The last answer of that gate |
+| `{"step": "<step>", "name": "<name>"}` | A thing that the step gave, from its last visit that ended as `done` |
+
+Each entry of `gives` has a `name` and a `media_type`, and may have a `kind`. A thing is either data, a member of the `output` of the envelope with the media type `application/json`, or a file, an entry of its `artifacts`. A name may end in `/*`, such as `sources/*`, and then stands for every name below that folder. A media type may be `text/*` or `*/*`.
+
+`loom check` refuses a name in `takes` that nothing gives, and a step or a gate that never runs before the step that takes from it. The error names the step and the name. It also refuses a step that gives `question`, `prompt` or `snapshot`, which belong to Loom, unless the workflow has a memory with `write`. To take files of a folder, take the entry as it is declared, such as `sources/*`. A gate has no `takes` and no `gives`: it says what it shows, and which answers and fields it gives. The secrets, the config and the snapshot argument of a step have their own keys.
+
+The bundle of the step holds what `takes` names, and nothing else:
+
+```json
+{"run": "r-01", "step": "write",
+ "input":   {"question": "…"},
+ "outputs": {"research": {"findings": []}},
+ "answer":  {"step": "plan", "answer": "approve", "comment": "…"},
+ "answers": {"plan": {"step": "plan", "answer": "approve", "comment": "…"}}}
+```
+
+- `outputs` holds data by step and name. A file that is taken stands under `files`, by step and name, as `{"media_type": "…", "content": "…"}`.
+- `answers` holds the last answer of each gate that the step takes, and `answer` the newest of them.
+- A thing that is not there yet is left out. `scope` can take its own earlier plan and the answer of the gate after it: at its first visit it gets neither.
+
+A step that hands over a thing that its `gives` do not declare, or with another media type, has failed its launch. The record `loom.retry` in the store says why and names the thing. No command prints it yet. An `output` that is no JSON object fails the launch too. Leaving out a thing that is declared is no failure. Each thing that a step gives is an artifact of the run, its data too: `loom artifact show <run>/findings` prints the findings.
+
+### Kinds and their fields
+
+A `kind` in `gives` says what a thing is, such as `report`. Loom writes it on the revision as the fact `loom.kind`. A workflow may declare fields of a kind, values inside its JSON by which a list can be sorted and filtered:
+
+```json
+"kinds": {
+  "advisory-score": {
+    "fields": {
+      "severity": {"type": "one_of", "at": "/ratings/0/severity", "values": ["low", "moderate", "important", "critical"]},
+      "cvss": {"type": "number", "at": "/cvss"},
+      "published": {"type": "time", "at": "/published"}
+    }
+  }
+}
+```
+
+- `type` is `text`, `number`, `time` or `one_of`. A time is a text such as `2026-12-23T10:00:00Z` or `2026-12-23`. A `one_of` sorts in the order of its `values`.
+- `at` is the place of the value in the JSON, as a JSON Pointer (RFC 6901).
+- Loom reads the values when it stores the revision, and keeps them beside its facts. `loom artifact facts` prints them on lines that start with `field`. A place that the JSON does not have gives no value. A value that does not fit its type fails the launch, and the reason names the thing and the field.
+- `loom check` refuses a kind in `kinds` that no step gives, and one with fields on a thing that is no JSON. A kind with no field needs no entry in `kinds`.
+
+A run that was started before steps declared anything goes on as it was: its steps get every earlier output, and may hand over anything.
+
+## Gates, methods and pages
+
+A gate declares its gate kind in `workflow.json` (ADR 0029). The gate kind says what the gate asks of a person. A gate lists no methods: each method answers the kinds it can.
+
+- `choice`: the gate takes one of its answers and a comment. A gate with no `gate_kind` is a choice.
+- `review`: the gate also shows artifacts. `shows` lists the names of one or more artifacts that a step of the run delivers. The inputs of a run (the question, the prompt and the snapshot) are not shown. A review may name a `page`, a module function that shows the artifact in the browser and takes comments on its passages.
+
+- `form`: the gate also takes fields, values that a later step reads when it takes the answer of the gate. `fields` is a map from a field name to its declaration. A form needs at least one field.
+
+A field has a `type`: `text`, `number`, `boolean` or `one_of`. It is optional unless it says `"required": true`. A `one_of` field lists its `values`, one or more texts, and takes one of them. Only a `one_of` declares `values`: a field of any other type with `values` is refused.
+
+A method is one way a person answers a gate. The method `command` is the command line, `viewer` is the viewer, and `annotate` is the page of a module. The command line and the viewer answer a gate of every kind. The page answers a review that names one. The journal entry `loom.gate.answer` names the method of each answer.
+
+This is the gate `plan` of `workflows/stub`. It is a review that shows `plan.md`, with the page of Plannotator:
+
+```json
+"plan": {
+  "kind": "gate",
+  "answers": ["approve", "revise"],
+  "gate_kind": "review",
+  "shows": ["plan.md"],
+  "page": {
+    "module": "../../modules/plannotator",
+    "results": {"approve": "approve", "feedback": "revise"}
+  },
+  "on": {"approve": "research", "revise": "scope"}
+}
+```
+
+- `page.module` is a module reference, as the module of an agent step is. `loom start` resolves and pins it, and its digest is part of `module_digest`.
+- `page.function` names the function of the module that serves the page. It is `annotate` when the gate names none.
+- `page.results` maps each result of the page, `approve` and `feedback`, to an answer of the gate. Both are required.
+- A page shows exactly one artifact, so a review with a page has one name in `shows`. A review with no page may show more.
+
+This is a form. The gate `budget` asks for a number, a pick and a note before the run goes on:
+
+```json
+"budget": {
+  "kind": "gate",
+  "answers": ["go", "stop"],
+  "gate_kind": "form",
+  "fields": {
+    "budget": {"type": "number", "required": true},
+    "model": {"type": "one_of", "values": ["small", "large"]},
+    "note": {"type": "text"}
+  },
+  "on": {"go": "write", "stop": "abandon"}
+}
+```
+
+An answer to a form gives each field a JSON value of its type. A text is no number, and `null` is no value. The answer is refused, and nothing is saved, when a required field has no value, a value has the wrong type, a `one_of` value is not one of its values, or a field is not declared. A gate that is not a form takes no fields, and the answer says that only a form takes fields. The journal entry `loom.gate.answer` holds the fields in its attributes, when the answer has any.
+
+On the command line, `--field <name>=<value>` gives one field, and the flag can repeat. Loom splits at the first `=` and reads the value by the type of the field: a number for `number`, `true` or `false` for `boolean`, and the text as it is for `text` and `one_of`. A flag with no `=` is refused with `a field takes <name>=<value>`. In the viewer, a waiting form shows an input for each field, and marks the required ones. The run page sends a `boolean` field whose box is unticked as `false`, so the next step gets `false` for it. `loom answer` with no `--field` for a boolean gives no field.
+
+```
+./loom answer <run> go --field budget=5 --field model=large --field "note=keep it cheap"
+```
+
+A step with `{"answer": "budget"}` in its `takes` finds the fields in the answer in its bundle: `{"step": "budget", "answer": "go", "comment": "", "fields": {"budget": 5, "model": "large", "note": "keep it cheap"}}`. The key `fields` is left out when the answer has none.
+
+`loom check` and `loom start` refuse a gate that breaks a rule of its form. The error names the gate, and no run is created. They refuse:
+
+- an unknown `gate_kind`. The gate kind `grant` is not built yet, so it is unknown too.
+- a list of `methods` on a gate. The error says that a gate declares its `gate_kind`.
+- `shows` or a `page` on a gate that is not a review.
+- `fields` on a gate that is not a form, and a form with no field.
+- a field of an unknown type, a `one_of` field with no `values`, and `values` on a field that is not a `one_of`.
+- a review that shows nothing.
+- a page that shows two or more artifacts, and a page with no module.
+- a page result other than `approve` and `feedback`, and a page result that maps to an answer that the gate does not declare.
+
+A run that started before gate kinds keeps the list of `methods` of its gate in its stored topology. Loom reads that list as a gate kind. A list with a method `annotate` is a review that shows the input of that method, with the page of that method. Any other list is a choice. Such a run still answers through every method that serves its kind.
+
+`loom status <run>` of a run that waits at a gate prints the gate's answers, its gate kind and the methods that serve it, in the order `command`, `viewer`, `annotate`. It names `annotate` only for a review with a page. For a run of the stub workflow that waits at `plan`:
+
+```text
+answers   approve, revise
+gate      review
+methods   command, viewer, annotate
+```
+
+An artifact in the `feedback` block may list the methods through which a person gives feedback on it (ADR 0009). There, the method `command` is the command line, and a method of the kind `annotate` is a page in the browser, served by a module function. `loom feedback fields <run>` prints the methods of each artifact. An artifact with no list takes the command line only. Loom refuses a record through a method that the artifact does not list.
+
+The stub and the research workflow declare the gate `plan` as a review that shows `plan.md`, and list both methods for `report.md`. Their plan step delivers the plan as the artifact `plan.md`. The recall workflow declares the gate `review` as a review that shows `review.md`. Each page is Plannotator, in `modules/plannotator` (ADR 0010).
+
+- `loom open <run>` starts the page of the review gate at which the run waits, on the artifact that the gate shows. It prints the page's address. It maps the page's result to an answer of the gate, as `page.results` says, and saves that answer and the comments that the page hands in, with the method `annotate`. At a gate with no page, a choice or a review that names none, it fails with `run <run>: gate <gate> has no page` and starts no page.
 - `loom review <run> <artifact>` opens the page of an artifact of a run. It stores the comments that the page hands in. An approve also stores an accept. It changes nothing in the run.
 - Both commands run until the page hands in its result, and then they stop the page. Ctrl-C stops the page and saves nothing.
 - A comment whose quote Loom does not find in the artifact is stored and marked as failed. The command prints it, with the `loom review` command that shows it again on the page.
 
-The page listens on a random port on every network interface, not only on the loopback address. Dagger cannot limit a forwarded port. While a page is open, a person on the same network who finds the port can read the artifact and answer in your place. Open a page only on a trusted network.
+A page that `loom view` opens works the same way. The page listens on a random port on every network interface, not only on the loopback address. Dagger cannot limit a forwarded port. While a page is open, a person on the same network who finds the port can read the artifact and answer in your place. Open a page only on a trusted network.
 
 ## The viewer
 
@@ -55,17 +207,20 @@ The page listens on a random port on every network interface, not only on the lo
 - It lists the runs, the newest first. For one run it shows the steps, the lanes, the feed of entries and a detail panel. A model call shows its thinking, its text and its tool calls, and its raw request and reply on demand.
 - A run that is still going is followed live. The page replays a run entry by entry: it asks `api/runs/<run>?at=<seq>` for the run as it stood after each entry. Showing a run and replaying it change nothing in the store.
 - It lists each workflow folder under `LOOM_WORKFLOWS` and draws each one. A folder whose `workflow.json` does not load is listed with its error, and has no drawing.
-- It writes the store in two ways only: a start and an abandon. Its Start screen queues a run as `loom start` does, and refuses a start with the same message. It takes a workflow only by its name in the list, never by a path. A start never runs the run: `loom serve` does.
+- It writes the store in three ways only: a start, an abandon and an answer. Its Start screen queues a run as `loom start` does, and refuses a start with the same message. It takes a workflow only by its name in the list, never by a path. A start never runs the run: `loom serve` does. It also starts the page of a review gate, as `loom open` does. That page saves its own result, with the method `annotate`.
 - The header of a run that is ready, running or waiting has an Abandon button. It opens a confirm dialog that names the run and takes an optional reason. Only a confirm ends the run, or gives a running run its stop request, as `loom abandon` does, with who asked `viewer`. A cancel sends nothing. A refused abandon shows its message in the dialog.
+- A run that waits at a gate shows the gate's kind. While the run still waits there, the gate has an input for each field of a form (a number input, a checkbox, a pick or a text input, with the required fields marked), a comment box and one button for each answer. A button opens a confirm dialog that names the answer. Only a confirm sends it, as `loom answer` does but with the method `viewer`, together with the comment. A cancel sends nothing. A refused answer shows its message in the dialog. A replay of a run that no longer waits there shows no controls.
+- A waiting review shows the text of each artifact that it shows, as plain text in a scrollable block. When the viewer cannot read an artifact, the block shows the status and the message of the refusal in place of the text.
+- A waiting review that names a page has the button "Open the review page". It starts the page, as `loom open` does, and opens it in a new tab on the host of the viewer. A second press gives the page that is open and starts no second one. A refused request shows its status and message by the button, a `page_error` of the gate (a failed page, a result that could not be saved, or a store error of the viewer reading the run) shows by it too (the error of a page lasts while that gate waits, and a new page of the run clears it; the error of reading the run ends once the run can be read again), and when the browser blocks the new tab the button shows the page's address. The page saves its result in the background with the method `annotate`, then stops. The result `none` saves nothing and stops the page. A page also stops, within a few seconds, once its run no longer waits at its gate (it was answered another way, abandoned or is gone), and when `loom view` stops. Then nothing is saved, and a run that still waits still waits.
 - A stopping run shows the status `stopping` in the run list and on the run page, with the note that `loom serve` ends it. It has no Abandon button. The page goes on following it until it ends. While its launch is still at work, its open step is drawn as running, and a model call of it that has no end entry is open.
 - The header of a run that a person ended shows who asked, `cli` or `viewer`, and the reason they gave. A run that its workflow ended shows no one.
 - The header of every run has a Start again button. It opens the Start screen filled with the run's workflow, its question, its prompt and each memory. A memory reads `<name>=<artifact>@<revision>`, or `<name>=<artifact>` when it was bound to no revision yet. A person can change any of them. Start again queues nothing: only Start on the Start screen queues the run. A run whose workflow folder is not right under `LOOM_WORKFLOWS`, or no longer holds a `workflow.json`, cannot be started again from the viewer. Its button says so. `loom start` still takes its folder.
 - `loom view` runs until it is stopped. Ctrl-C ends it with the exit code 0. It ends with 1 and an error when it cannot listen on the address or open the store.
 
-`--addr <host:port>` sets another address (ADR 0023).
+`--addr <host:port>` sets another address (ADR 0023, and ADR 0031 for how the token is carried).
 
 - On a loopback address, the default, the viewer refuses a request whose Host or Origin is not its own, with the HTTP status 403.
-- On any other address, `loom view` makes a new token, and the URL it prints holds it as `?token=`. A request with the token gets the cookie `loom_view`, which is HttpOnly and SameSite=Strict. A request with neither the token nor the cookie is refused with the HTTP status 401. Whoever has the URL can read every prompt, and start and abandon runs.
+- On any other address, `loom view` makes a new token, and the URL it prints holds it as `?token=`. A request to a route under `/api/` carries the token in the header `Authorization: Bearer <token>` or in the query `?token=`. A request with neither is refused with the HTTP status 401. The viewer sets no cookie and reads none, and the files of the page need no token, so a page on another port of the same host, such as a review page, gets no token. The run page keeps the token of its URL in the session storage of its tab, sends it in the header, takes `?token=` off the address bar (so the token is in no later history entry; the first visit to the printed URL stays in the browser's history, and in its synced history, an accepted risk while that `loom view` runs), and puts the token in the query only for the stream of a run, which a browser opens with no header. When a request answers 401, the page shows a message that says to open the URL that `loom view` printed. Whoever has the URL can read every prompt, and start, abandon and answer runs, and start review pages.
 
 The page reads the HTTP API of the viewer:
 
@@ -74,8 +229,11 @@ The page reads the HTTP API of the viewer:
 | `GET /api/runs` | The run list: the id, the workflow, the status, the step and the times of each run. |
 | `POST /api/runs` | Queues a run. The body is a JSON object with `workflow`, `question`, `prompt` and a list `memory`, as the arguments of `loom start`. `workflow` is the name of a workflow of the list, a folder right under `LOOM_WORKFLOWS`. It answers 201 with the id of the run, or 400 with the message of `loom start`. A path as `workflow` gets 400, also a path to a folder that holds a `workflow.json`. |
 | `POST /api/runs/<run>/abandon` | Abandons a run, as `loom abandon` does with who asked `viewer`. The body is a JSON object with an optional `reason`, sent as `application/json`, at most 1 MiB. `{}` is an abandon with no reason, and `null` is no object. It answers 200 with the new `status`, `abandoned` or `stopping`. It answers 404 for an unknown run, and 409 for a run that has ended or is already stopping. It answers 400 for any other body, and 500 with the message of any other error. A refused abandon changes nothing. |
-| `GET /api/runs/<run>` | The run as a document of its steps, launches, model calls and entries. Its status and its current step are those of the run's row. `run.input` holds the `question`, the `prompt` and a list `memory`, empty for a run with no bound memory. Each item of `memory` holds the `name`, `artifact` and `revision` of one bound memory. Its `value` is the memory as Start again fills it in: `<name>=<artifact>@<revision>`, or `<name>=<artifact>` for revision 0. `run.workflow_dir` is the name of the run's workflow folder when that folder lies right under `LOOM_WORKFLOWS` and holds a `workflow.json`. It is `""` otherwise. `run.end` holds `by` and `reason` when a person ended the run, and is left out otherwise. `run.abandonable` is `true` for a ready, running or waiting run, and `false` otherwise. The page shows the Abandon button only when it is `true`. `running` of an item of `steps` is `true` for the open visit of an agent step whose launch has not ended, while the run is running or stopping. It is `false` otherwise, and always `false` for a gate. `?at=<seq>` gives the document as it stood after that entry. Then the status and the step are those that the entries up to it give, and `run.abandonable` and `running` follow that status. `run.end` is there only once the end entry is among them. |
-| `GET /api/runs/<run>/stream` | The same document as server-sent events, each time the run changes, until the run is delivered or abandoned. A stopping run is followed on. |
+| `GET /api/runs/<run>` | The run as a document of its steps, launches, model calls and entries. Its status and its current step are those of the run's row. `run.input` holds the `question`, the `prompt` and a list `memory`, empty for a run with no bound memory. Each item of `memory` holds the `name`, `artifact` and `revision` of one bound memory. Its `value` is the memory as Start again fills it in: `<name>=<artifact>@<revision>`, or `<name>=<artifact>` for revision 0. `run.workflow_dir` is the name of the run's workflow folder when that folder lies right under `LOOM_WORKFLOWS` and holds a `workflow.json`. It is `""` otherwise. `run.end` holds `by` and `reason` when a person ended the run, and is left out otherwise. `run.abandonable` is `true` for a ready, running or waiting run, and `false` otherwise. The page shows the Abandon button only when it is `true`. `running` of an item of `steps` is `true` for the open visit of an agent step whose launch has not ended, while the run is running or stopping. It is `false` otherwise, and always `false` for a gate. An item of `steps` for the gate at which the run waits also holds `gate_kind`, and for a review `shows` (the artifact names) and `page` (`true` when the page can be opened), and for a form `fields`, each with its `type`, `required` and `values`. When the last page that the viewer opened for the run failed, the result that it handed in could not be saved, or the viewer could not read the run while it watched the page, the waiting gate also holds `page_error`, the message of that error. The error of a page is there until a new page of the run opens or the run leaves that gate. The error of reading the run is there until the run can be read again. `?at=<seq>` gives the document as it stood after that entry. Then the status and the step are those that the entries up to it give, and `run.abandonable` and `running` follow that status. `run.end` is there only once the end entry is among them. |
+| `POST /api/runs/<run>/answer` | Answers the gate at which a run waits, as `loom answer` does, always with the method `viewer`. The body is a JSON object with `answer`, an optional `comment` and, for a form, `fields`, an object from field names to values, sent as `application/json`, at most 1 MiB. `null` is no object. It answers 200 with the new `status` and `state`. It answers 404 for an unknown run, 409 for a run that does not wait at a gate, and 400 for an answer that the gate does not declare or for any other body. It answers 500 with the message of any other error, and 501 when the viewer has no way to answer. A refused answer changes nothing. |
+| `GET /api/runs/<run>/artifacts/<name>` | The newest artifact of that name that a step of the run delivered, byte for byte, as `text/plain; charset=utf-8`. It answers 404 for an unknown run, for a name that no step of the run delivered, for content that the store no longer holds, and for a digest that is no bare file name. It answers 500 when the journal of the run holds a step end that it cannot read. It changes nothing. |
+| `POST /api/runs/<run>/page` | Starts the page of the review gate at which a run waits, or gives the page that is open. It reads no body. It answers 200 with `{"address": "<host>:<port>"}`, where the host is the host of the request. It answers 404 for an unknown run, 409 for a run that waits at no review gate with a page, 500 with the message when the page does not start, and 501 when the viewer has no way to start a page. |
+| `GET /api/runs/<run>/stream` | The same document as server-sent events, each time the run changes, until the run is delivered or abandoned. A stopping run is followed on. The document is also sent again when the `page_error` of the waiting gate changes. |
 | `GET /api/bodies/<digest>` | The raw request or reply body of a model call, as it was stored. |
 | `GET /api/workflows` | The workflow folders, each with its error when it does not load. |
 | `GET /api/workflows/<name>/drawing` | The workflow drawing, with each shape placed. |
@@ -231,7 +389,7 @@ A workflow declares its memory in the `memory` block of its manifest. Each memor
 ```
 
 - `--memory <memory>=<name>` binds the newest revision that counts. A revision counts when a person made it, or when the run that wrote it is delivered. `--memory <memory>=<name>@<revision>` binds that revision, whoever made it.
-- The run keeps that revision to its end. Every step receives its content in the field `memory` of the bundle, also when a newer revision is added meanwhile.
+- The run keeps that revision to its end. Every step that takes the memory receives its content in the field `memory` of the bundle, also when a newer revision is added meanwhile.
 - Loom refuses a memory that the workflow does not declare, a memory named twice, a run's own artifact, and a name or a revision that does not exist. It also refuses a revision that is a pointer or is not text ("Artifacts and revisions"). A memory with `write` also takes a name with no revision yet.
 - A step writes the next revision of the bound project artifact when an artifact in its envelope names the memory in its field `memory`. The end record of the step names the memory in the field `memory` of that artifact.
 - The run start record lists the bound memory under the key `memory`, with the `artifact`, the `revision` and the `digest` of each.
@@ -248,10 +406,10 @@ Every workflow in the repo declares the memory `recall`. Only the recall workflo
 ./loom start workflows/deep-research "<question>" --prompt "Use primary sources where they exist."
 ```
 
-- The input of the run is then `{"question": "<question>", "prompt": "<text>"}`. Every step receives the input in its bundle. With no flag, the input has no field `prompt`. The text is also the artifact `<run>/prompt` ("Artifacts and revisions").
+- The input of the run is then `{"question": "<question>", "prompt": "<text>"}`. A step that takes the input `prompt` receives it in its bundle. With no flag, the input has no field `prompt`. The text is also the artifact `<run>/prompt` ("Artifacts and revisions").
 - Loom stores and passes the text unchanged. It does not read it.
 - Loom refuses an empty text, a text that holds only spaces, a text that is not valid UTF-8, and a second `--prompt`. It then creates no run.
-- The flag works for every workflow. The roles of the stub and of the research workflow do not read the text yet.
+- Every workflow accepts the flag, but only `recall` has a step that takes the prompt. In the other workflows of the repo the text is kept with the run and reaches no step.
 
 ## Snapshots
 

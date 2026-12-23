@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
+	"github.com/emil-jacero/loom-engine/internal/manifesttest"
 	"github.com/emil-jacero/loom-engine/internal/view"
 )
 
@@ -67,7 +68,7 @@ func at(t *testing.T, store *kernel.SQLite, ts string) {
 // created creates a run of the manifest in the store.
 func created(t *testing.T, store *kernel.SQLite, manifest string) kernel.Run {
 	t.Helper()
-	top, err := kernel.ParseManifest([]byte(manifest))
+	top, err := kernel.ParseManifest([]byte(manifesttest.Declare(manifest, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

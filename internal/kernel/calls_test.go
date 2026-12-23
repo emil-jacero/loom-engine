@@ -494,7 +494,8 @@ func stepWithACallThrough(t *testing.T, store *SQLite, calls CallJournal, upstre
 	dir := t.TempDir()
 	module := filepath.Join(dir, "modules", "scope")
 	files := map[string]string{
-		"workflow.json":                    string(manifestOf(`{"id": "scope", "kind": "agent", "module": "./modules/scope"}`)),
+		"workflow.json": string(manifestOf(`{"id": "scope", "kind": "agent", "module": "./modules/scope",
+			"takes": [{"input": "question"}], "gives": [{"name": "answer", "media_type": "application/json"}]}`)),
 		"modules/scope/dagger-module.toml": "name = \"scope\"\n",
 		"modules/scope/run.json":           `{"outcome": "done", "output": {"answer": "Rayleigh scattering."}, "conversations": [` + conversation + `]}`,
 		"modules/scope/run.model.json":     plainRequest,

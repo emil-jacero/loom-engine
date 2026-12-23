@@ -111,17 +111,22 @@ func (k *Kernel) recordLaunch(run Run, out []byte, err error) (bool, error) {
 		return k.leaveEnded(run, k.Store.Retry(run, "launch: "+err.Error()))
 	}
 	env, err := ParseEnvelope(out)
+	var things []Artifact
+	if err == nil {
+		step, _ := run.Topology.Step(run.State)
+		things, err = Handed(env, step, run.Topology.Kinds)
+	}
 	if err == nil {
 		err = CheckMemoryWrites(env.Artifacts, run.Topology, run.Memory)
 	}
 	if err == nil {
-		err = CheckLoomNames(env.Artifacts)
+		err = CheckLoomNames(things)
 	}
 	if err != nil {
 		return k.leaveEnded(run, k.Store.Retry(run, err.Error()))
 	}
 
-	refs, err := k.Artifacts.PutAll(env.Artifacts)
+	refs, err := k.Artifacts.PutAll(things)
 	if err != nil {
 		return false, err
 	}

@@ -27,6 +27,7 @@ type rawManifest struct {
 	Feedback Feedback              `json:"feedback"`
 	Memory   map[string]MemoryDecl `json:"memory"`
 	Snapshot *Snapshot             `json:"snapshot"`
+	Kinds    map[string]KindDecl   `json:"kinds"`
 }
 
 // ParseManifest validates a loom.workflow/v1 JSON manifest against the
@@ -34,8 +35,11 @@ type rawManifest struct {
 //
 // A workflow whose steps are a list is the legacy form of a topology. The
 // kernel refuses it and names the form. When the schema refuses a manifest, a
-// list of methods that breaks a rule of the gate methods gets the message of
-// that rule, which says more than the schema's own text.
+// gate whose form breaks a rule of the gate kinds, and a list of methods of
+// an artifact that breaks a rule of the methods, get the message of that
+// rule, which says more than the schema's own text. A list of methods on a
+// gate is refused with a message that says that a gate declares its
+// gate_kind.
 //
 // A manifest that holds the key slots, the old name of the key memory, is
 // refused with an error that names both keys, also when it holds the key
@@ -50,7 +54,7 @@ func ParseManifest(data []byte) (Topology, error) {
 	}
 	resolved, err := validateManifestCUE(data)
 	if err != nil {
-		if hint := methodsError(data); hint != nil {
+		if hint := formError(data); hint != nil {
 			return Topology{}, hint
 		}
 		return Topology{}, err
@@ -76,12 +80,22 @@ func ParseManifest(data []byte) (Topology, error) {
 		Feedback: raw.Feedback,
 		Memory:   raw.Memory,
 		Snapshot: raw.Snapshot,
+		Kinds:    raw.Kinds,
 	}
 
 	if err := checkManifestTopology(t); err != nil {
 		return Topology{}, err
 	}
 	if err := checkManifestGraph(t); err != nil {
+		return Topology{}, err
+	}
+	if err := checkGives(t); err != nil {
+		return Topology{}, err
+	}
+	if err := checkTakes(t); err != nil {
+		return Topology{}, err
+	}
+	if err := checkKinds(t); err != nil {
 		return Topology{}, err
 	}
 	return t, nil
@@ -110,12 +124,12 @@ func hasOldSlotsKey(data []byte) bool {
 	return ok
 }
 
-// methodsError runs the Go checks of the gate methods and of the methods of
-// feedback artifacts on a manifest that the schema refused. It returns nil
-// when the manifest cannot be read loosely or when no method breaks a rule.
-// An annotate method with no function is read as the schema reads it, with
-// the function annotate.
-func methodsError(data []byte) error {
+// formError runs the Go checks of the gate forms, of the takes and gives of
+// each step and of the methods of feedback artifacts on a manifest that the
+// schema refused. It returns nil when the manifest cannot be read loosely or
+// when none of them breaks a rule. A page or an annotate method with no function is read as
+// the schema reads it, with the function annotate.
+func formError(data []byte) error {
 	var raw struct {
 		Steps    map[string]Step `json:"steps"`
 		Feedback Feedback        `json:"feedback"`
@@ -135,8 +149,15 @@ func methodsError(data []byte) error {
 	for _, id := range slices.Sorted(maps.Keys(raw.Steps)) {
 		s := raw.Steps[id]
 		s.ID = id
-		s.Methods = defaulted(s.Methods)
+		if s.Page != nil && s.Page.Function == "" {
+			page := *s.Page
+			page.Function = MethodAnnotate
+			s.Page = &page
+		}
 		if err := s.check(); err != nil {
+			return fmt.Errorf("manifest: %w", err)
+		}
+		if err := s.checkContract(); err != nil {
 			return fmt.Errorf("manifest: %w", err)
 		}
 	}
@@ -145,7 +166,7 @@ func methodsError(data []byte) error {
 		if a.Methods == nil {
 			continue
 		}
-		if err := checkMethods(defaulted(a.Methods), nil); err != nil {
+		if err := checkMethods(defaulted(a.Methods)); err != nil {
 			return fmt.Errorf("manifest: feedback methods of %q: %w", art, err)
 		}
 	}
@@ -202,6 +223,9 @@ func checkManifestTopology(t Topology) error {
 			return err
 		}
 		if err := s.checkBuiltinTools(); err != nil {
+			return err
+		}
+		if err := s.checkContract(); err != nil {
 			return err
 		}
 	}

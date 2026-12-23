@@ -147,10 +147,10 @@
       </section>
       <section class="panel">
         <label class="lbl" for="start-q">Question</label>
-        <p class="hint">Every step receives it in the input of the run. For a workflow that reads a snapshot, the question is the name of the workflow to learn from, as the run list shows it.</p>
+        <p class="hint">Each step that takes the question receives it. For a workflow that reads a snapshot, the question is the name of the workflow to learn from, as the run list shows it.</p>
         <textarea id="start-q" class="q"></textarea>
         <label class="lbl gap" for="start-p">Prompt <span class="opt">(optional)</span></label>
-        <p class="hint">A text of yours, beside the question. Every step receives it. This is <code>--prompt</code>; leave it empty for none.</p>
+        <p class="hint">A text of yours, beside the question. Each step that takes the prompt receives it. This is <code>--prompt</code>; leave it empty for none.</p>
         <textarea id="start-p" class="p"></textarea>
       </section>
       <section class="panel">
@@ -197,6 +197,23 @@
     <div class="go">
       <button id="abandon-go" class="btn danger" type="submit">Abandon the run</button>
       <button id="abandon-cancel" class="btn" type="button">Cancel</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="answer" class="confirm" aria-labelledby="answer-title">
+  <form id="answerform" novalidate>
+    <h2 id="answer-title">Answer <code id="answer-name"></code> at the gate <code id="answer-gate"></code>?</h2>
+    <p class="hint">The run moves on as its workflow says for this answer. This is <code>loom answer</code>, and the journal names the method <code>viewer</code>.</p>
+    <label class="lbl" for="answer-comment">Comment <span class="opt">(optional)</span></label>
+    <p class="hint">It is stored with the answer. This is <code>--comment</code>; leave it empty for none.</p>
+    <textarea id="answer-comment"></textarea>
+    <div id="answer-refused" class="refused" role="alert" hidden>
+      <b>The answer was refused</b>
+      <pre id="answer-msg"></pre>
+    </div>
+    <div class="go">
+      <button id="answer-go" class="btn" type="submit">Answer <span id="answer-go-name"></span></button>
+      <button id="answer-cancel" class="btn" type="button">Cancel</button>
     </div>
   </form>
 </dialog>

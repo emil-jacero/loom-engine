@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"maps"
 	"net/url"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -136,7 +135,7 @@ func OpenSQLite(path string) (*SQLite, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
+	if _, err := db.Exec(schema + fieldsSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("store %s: %w", path, err)
 	}
@@ -410,8 +409,13 @@ type bundle struct {
 	Input   json.RawMessage            `json:"input"`
 	Outputs map[string]json.RawMessage `json:"outputs"`
 	Answer  *bundleAnswer              `json:"answer,omitempty"`
-	Memory  map[string]bundleMemory    `json:"memory,omitempty"`
-	Config  json.RawMessage            `json:"config,omitempty"`
+	// Answers holds the last answer of each gate that the step takes, by gate,
+	// and Files the files that it takes, by step and name. A step of a run
+	// from before the takes gets neither.
+	Answers map[string]*bundleAnswer         `json:"answers,omitempty"`
+	Files   map[string]map[string]bundleFile `json:"files,omitempty"`
+	Memory  map[string]bundleMemory          `json:"memory,omitempty"`
+	Config  json.RawMessage                  `json:"config,omitempty"`
 }
 
 // bundleMemory is a bound memory in the bundle, with the content of its
@@ -427,26 +431,35 @@ type bundleAnswer struct {
 	Step    string `json:"step"`
 	Answer  string `json:"answer"`
 	Comment string `json:"comment"`
+	// Fields holds the fields of a form answer, and is left out when the
+	// answer has none.
+	Fields map[string]json.RawMessage `json:"fields,omitempty"`
 }
 
-// Bundle holds the run's input, the last output of each step that ended as
-// done, the last answer at a gate, the content of each bound memory, and the
-// current step's opaque config object when the manifest declares one. The
-// kernel builds it without knowing the workflow or inspecting config keys
-// (principle 7). The bound memory comes from the run start record, so every
-// step reads the revision of the run's start (principle 6). A run with no
-// bound memory gets no field memory, and a step with no config gets no field
-// config.
+// Bundle holds what the takes of the current step name, and the step's opaque
+// config object when the manifest declares one (takeInto). The kernel builds
+// it without knowing the workflow or inspecting config keys (principle 7). The
+// bound memory comes from the run start record, so every step reads the
+// revision of the run's start (principle 6).
+//
+// A step with no takes is one of a run that was stored before steps declared
+// them. It gets the run's input, the last output of each step that ended as
+// done, the last answer at a gate, and the content of each bound memory.
 func (s *SQLite) Bundle(r Run) ([]byte, error) {
 	entries, err := s.Journal(r.ID)
 	if err != nil {
 		return nil, err
 	}
 	b := bundle{Run: r.ID, Step: r.State, Input: r.Input, Outputs: map[string]json.RawMessage{}}
-	if step, ok := r.Topology.Step(r.State); ok {
-		if cfg := bytes.TrimSpace(step.Config); len(cfg) > 0 && !bytes.Equal(cfg, []byte("null")) {
-			b.Config = step.Config
+	step, _ := r.Topology.Step(r.State)
+	if cfg := bytes.TrimSpace(step.Config); len(cfg) > 0 && !bytes.Equal(cfg, []byte("null")) {
+		b.Config = step.Config
+	}
+	if step.Takes != nil {
+		if err := s.takeInto(&b, r, step, entries); err != nil {
+			return nil, err
 		}
+		return json.Marshal(b)
 	}
 	bound, err := ReadBoundMemory(entries)
 	if err != nil {
@@ -456,49 +469,31 @@ func (s *SQLite) Bundle(r Run) ([]byte, error) {
 		if b.Memory == nil {
 			b.Memory = map[string]bundleMemory{}
 		}
-		if m.Empty() {
-			b.Memory[name] = bundleMemory{BoundMemory: m}
-			continue
+		if b.Memory[name], err = s.readMemory(r.ID, name, m); err != nil {
+			return nil, err
 		}
-		content, err := os.ReadFile(s.Artifacts.Path(m.Digest))
-		if err != nil {
-			return nil, fmt.Errorf("run %s: memory %s: %s@%d: %w", r.ID, name, m.Artifact, m.Revision, err)
-		}
-		b.Memory[name] = bundleMemory{BoundMemory: m, Content: string(content)}
 	}
 	for _, e := range entries {
 		switch e.Event {
 		case EventStepEnd:
-			var attrs struct {
-				Outcome Outcome `json:"outcome"`
+			outcome, err := outcomeOf(e)
+			if err != nil {
+				return nil, err
+			}
+			if outcome != Done {
+				continue
 			}
 			var body struct {
 				Output json.RawMessage `json:"output"`
-			}
-			if err := json.Unmarshal(e.Attrs, &attrs); err != nil {
-				return nil, fmt.Errorf("journal %d: %w", e.Seq, err)
-			}
-			if attrs.Outcome != Done {
-				continue
 			}
 			if err := json.Unmarshal(e.Body, &body); err != nil {
 				return nil, fmt.Errorf("journal %d: %w", e.Seq, err)
 			}
 			b.Outputs[e.Step] = body.Output
 		case EventGateAnswer:
-			var attrs struct {
-				Answer string `json:"answer"`
+			if b.Answer, err = readAnswer(e); err != nil {
+				return nil, err
 			}
-			var body struct {
-				Comment string `json:"comment"`
-			}
-			if err := json.Unmarshal(e.Attrs, &attrs); err != nil {
-				return nil, fmt.Errorf("journal %d: %w", e.Seq, err)
-			}
-			if err := json.Unmarshal(e.Body, &body); err != nil {
-				return nil, fmt.Errorf("journal %d: %w", e.Seq, err)
-			}
-			b.Answer = &bundleAnswer{Step: e.Step, Answer: attrs.Answer, Comment: body.Comment}
 		}
 	}
 	return json.Marshal(b)
@@ -600,8 +595,19 @@ func addRevisions(tx *sql.Tx, now string, r Run, arts []ArtifactRef) ([]Artifact
 			name = m.Artifact
 		}
 		v := Revision{Artifact: name, Digest: a.Digest, MediaType: a.MediaType, Maker: MakerRun, Run: r.ID, Step: r.State, Why: a.Why}
+		facts := a.Facts
+		if a.Kind != "" {
+			facts = maps.Clone(facts)
+			if facts == nil {
+				facts = map[string]string{}
+			}
+			facts[factKind] = a.Kind
+		}
 		var err error
-		if a.Revision, err = insertRevision(tx, now, v, a.Facts); err != nil {
+		if a.Revision, err = insertRevision(tx, now, v, facts); err != nil {
+			return nil, err
+		}
+		if err := insertFields(tx, name, a.Revision, a.Fields); err != nil {
 			return nil, err
 		}
 		refs = append(refs, a)
@@ -697,6 +703,8 @@ func readRevisionFacts(q interface {
 			v.Place = value
 		case factSource:
 			v.Source = value
+		case factKind:
+			v.Kind = value
 		default:
 			if v.Facts == nil {
 				v.Facts = map[string]string{}
@@ -833,87 +841,6 @@ func (s *SQLite) ProjectArtifacts() ([]Revision, error) {
 		}
 	}
 	return revs, nil
-}
-
-// Answer records a gate's answer from the command line, stores it as a
-// feedback record of kind answer with the rows that come with it, and
-// applies Next, all in one transaction. A gate whose list of methods does
-// not hold the command line refuses it. A refused row, or an error from
-// Stop, saves nothing.
-func (s *SQLite) Answer(runID, answer, comment string, rows ...FeedbackRow) error {
-	_, err := s.answer(runID, MethodCommand, answer, comment, rows)
-	return err
-}
-
-// AnswerFromPage records a gate's answer that a page of the kind annotate
-// handed in, with the page's records, as Answer does in one transaction. A
-// gate whose list of methods does not hold that kind refuses it. It returns
-// the ids of the rows given, in their order.
-func (s *SQLite) AnswerFromPage(runID, answer, comment string, rows ...FeedbackRow) ([]string, error) {
-	return s.answer(runID, MethodAnnotate, answer, comment, rows)
-}
-
-// answer records an answer that came through the method of the kind given,
-// and returns the ids of the rows given. The journal record names the
-// method (ADR 0009).
-func (s *SQLite) answer(runID, method, answer, comment string, rows []FeedbackRow) ([]string, error) {
-	var ids []string
-	stop := func() error {
-		if s.Stop != nil {
-			return s.Stop()
-		}
-		return nil
-	}
-	err := s.tx(func(tx *sql.Tx, now string) error {
-		r, err := scanRun(tx.QueryRow(`SELECT `+runRead+` FROM runs WHERE id = ?`, runID))
-		if errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("run %s: not found", runID)
-		}
-		if err != nil {
-			return err
-		}
-		step, _ := r.Topology.Step(r.State)
-		if r.Status != Waiting || step.Kind != KindGate {
-			return fmt.Errorf("run %s: not waiting for an answer (status %s at %s)", runID, r.Status, r.State)
-		}
-		if !AllowsMethod(step.Methods, method) {
-			return fmt.Errorf("run %s: gate %s does not allow %s (methods: %s)",
-				runID, step.ID, MethodName(method), strings.Join(MethodKinds(step.Methods), ", "))
-		}
-		if !slices.Contains(step.Answers, answer) {
-			return fmt.Errorf("run %s: %q is not an answer of %s (answers: %v)", runID, answer, step.ID, step.Answers)
-		}
-		err = record(tx, now, r.ID, EventGateAnswer, r.State,
-			map[string]any{"answer": answer, "method": method}, map[string]any{"comment": comment})
-		if err != nil {
-			return err
-		}
-		if err := stop(); err != nil {
-			return err
-		}
-		value, err := json.Marshal(answer)
-		if err != nil {
-			return err
-		}
-		own := FeedbackRow{Run: r.ID, Step: r.State, Kind: FeedbackAnswer, Value: value, Reason: comment,
-			Author: Author{Kind: AuthorPerson}}
-		if _, err := insertFeedback(tx, now, []FeedbackRow{own}, stop); err != nil {
-			return err
-		}
-		if ids, err = insertFeedback(tx, now, rows, stop); err != nil {
-			return err
-		}
-		state, status, visits := Next(r.Topology, r.State, r.Visits, answer)
-		v, err := json.Marshal(visits)
-		if err != nil {
-			return err
-		}
-		return move(tx, now, r.ID, state, status, string(v), Waiting)
-	})
-	if err != nil {
-		return nil, err
-	}
-	return ids, nil
 }
 
 // Abandon ends an open run for good at a person's request. A ready or

@@ -135,7 +135,8 @@ type postRecord struct {
 // records its arguments, serves on the host port that `up --ports` names,
 // and posts the results of page.json to the kernel's listener, each with the
 // page's token unless the post names another. Then it stays up, as a page
-// does, until the kernel ends it. It ends itself after a minute, so a page
+// does, until the kernel ends it, or it ends with the status exit of
+// page.json when that is not 0. It ends itself after a minute, so a page
 // that the kernel never stops does not outlive the test run.
 func fakePage(module, function string, allArgs, args []string) int {
 	call := pageCall{Function: function, Args: args, DaggerArgs: allArgs}
@@ -182,6 +183,9 @@ func fakePage(module, function string, allArgs, args []string) int {
 
 	var config struct {
 		Posts []pagePost `json:"posts"`
+		// Exit, when it is not 0, makes the page end on its own with that
+		// status once it has sent its posts, as a page that fails does.
+		Exit int `json:"exit,omitempty"`
 	}
 	raw, err := os.ReadFile(filepath.Join(module, "page.json"))
 	if err == nil {
@@ -215,6 +219,10 @@ func fakePage(module, function string, allArgs, args []string) int {
 	}
 	for _, p := range config.Posts {
 		appendLine(filepath.Join(module, "page-posts.jsonl"), post(call, p))
+	}
+	if config.Exit != 0 {
+		fmt.Fprintln(os.Stderr, "fake page: it fails on its own")
+		return config.Exit
 	}
 	time.Sleep(time.Minute)
 	return 0

@@ -7,6 +7,10 @@
 // asks api/runs/{id}?at=<seq> for the document after each entry, in the
 // order of the journal; the page only times the steps. The sizes of the
 // panels, the hidden panels and the view of the lanes live in memory only.
+// A viewer on an address that is not loopback prints a URL with ?token=: the
+// page keeps the token in the sessionStorage of its tab, takes it off the
+// address bar, and sends it as Authorization: Bearer with each request to
+// api/..., and as ?token= on the stream, which a browser opens with no header.
 // The workflow list reads api/workflows, and the workflow drawing draws the
 // shapes and lines that api/workflows/{name}/drawing has placed. The Start
 // screen sends a start to POST api/runs, which queues the run as loom start
@@ -18,13 +22,60 @@
 // a running run its stop request as loom abandon does, and a refusal shows
 // its message in the dialog. A stopping run shows the note that loom serve
 // ends it, and no Abandon button. The header of a run that a person ended
-// shows who asked, cli or viewer, and the reason. Start again opens the
+// shows who asked, cli or viewer, and the reason. A gate that the run
+// waits at shows its gate kind, and, while the run as it is now still
+// waits there, an input for each field of a form, a comment box and a button
+// for each answer: a button opens a
+// confirm dialog that names the answer, and only its confirm sends POST
+// api/runs/{id}/answer, with the fields of a form, which answers the gate as
+// loom answer does with the
+// method viewer; a refusal shows its message in the dialog. A waiting
+// review also shows the text of each artifact that it shows, as plain text
+// in a scrollable block, and, when it has a page, a button that opens the
+// review page in a new tab: it sends POST api/runs/{id}/page, which starts
+// the page as loom open does (or gives the page that is open), and the tab
+// goes to the address that the answer names, on the host of the viewer; a
+// refusal shows its message by the button. A replay of a
+// run that no longer waits shows no controls. Start again opens the
 // Start screen filled with the run's workflow, question, prompt and memory,
 // from the run document; it queues nothing until the person presses Start
 // there. A run whose workflow folder is not in the workflow list cannot be
 // started again from the viewer, and its button says so.
 
 const $ = (id) => document.getElementById(id);
+
+// The token of a viewer that is not on a loopback address. The URL that
+// loom view printed holds it as ?token=: the page keeps it in the
+// sessionStorage of its tab, which no other tab and no other port reads,
+// and takes it off the address bar. On a loopback address there is no token.
+const tokenKey = "loom_view_token";
+(() => {
+  const url = new URL(location.href);
+  const t = url.searchParams.get("token");
+  if (t === null) return;
+  if (t) sessionStorage.setItem(tokenKey, t);
+  url.searchParams.delete("token");
+  history.replaceState(null, "", url.pathname + url.search + url.hash);
+})();
+
+// apiFetch is the one fetch of the page to api/...: it sends the token, when
+// one is kept, in the header Authorization: Bearer. A 401 answer shows that
+// the URL that loom view printed is to be opened.
+async function apiFetch(path, init = {}) {
+  const t = sessionStorage.getItem(tokenKey);
+  const headers = new Headers(init.headers || {});
+  if (t) headers.set("Authorization", "Bearer " + t);
+  const resp = await fetch(path, { ...init, headers });
+  if (resp.status === 401) showError("The viewer refused the request: open the URL that loom view printed, with its token.");
+  return resp;
+}
+
+// streamURL gives the address of an event stream: a browser stream sends no
+// header, so the token goes in the query.
+function streamURL(path) {
+  const t = sessionStorage.getItem(tokenKey);
+  return t ? path + "?token=" + encodeURIComponent(t) : path;
+}
 
 // el makes an element with a class and a text.
 function el(tag, cls, text) {
@@ -35,7 +86,7 @@ function el(tag, cls, text) {
 }
 
 async function getJSON(path) {
-  const resp = await fetch(path, { headers: { Accept: "application/json" } });
+  const resp = await apiFetch(path, { headers: { Accept: "application/json" } });
   if (!resp.ok) throw new Error(`${path}: ${resp.status} ${(await resp.text()).trim()}`);
   return resp.json();
 }
@@ -565,7 +616,7 @@ function drawFeed(doc) {
     if (s.kind === "gate") {
       const r = row("gate", s.ended || s.started, doc);
       const hd = el("div", "hd");
-      hd.append(el("b", "", names[i].name), el("span", "pth", "gate"));
+      hd.append(el("b", "", names[i].name), el("span", "pth", s.gate_kind ? `${s.gate_kind} gate` : "gate"));
       if (s.answer) {
         hd.append(el("span", "ans", s.answer));
         hd.append(el("span", "pth", s.method ? `answered by ${s.method}` : "answered"));
@@ -576,6 +627,8 @@ function drawFeed(doc) {
       r.append(hd);
       r.addEventListener("click", () => pickVisit(i, false));
       sec.append(r);
+      const controls = i === doc.steps.length - 1 ? gateControls(doc, s) : null;
+      if (controls) sec.append(controls);
       feed.append(sec);
       return;
     }
@@ -655,6 +708,7 @@ function drawStepDetail(body, doc) {
     ["Status", s.status],
     ["Outcome", s.outcome],
     ["Error", s.error],
+    ["Gate kind", s.gate_kind],
     ["Answers", s.answers && s.answers.join(", ")],
     ["Answer", s.answer],
     ["Method", s.method],
@@ -679,7 +733,7 @@ function drawStepDetail(body, doc) {
 // body loads a raw body once, by its digest.
 function loadBody(digest) {
   if (!view.bodies.has(digest)) {
-    const p = fetch("api/bodies/" + encodeURIComponent(digest)).then(async (resp) => {
+    const p = apiFetch("api/bodies/" + encodeURIComponent(digest)).then(async (resp) => {
       if (!resp.ok) throw new Error(`${resp.status} ${(await resp.text()).trim()}`);
       return resp.text();
     });
@@ -852,7 +906,7 @@ function show(doc) {
 // stream, and the page follows the run no more.
 function follow(id) {
   unfollow();
-  const es = new EventSource("api/runs/" + encodeURIComponent(id) + "/stream");
+  const es = new EventSource(streamURL("api/runs/" + encodeURIComponent(id) + "/stream"));
   view.stream = es;
   $("run-live").hidden = false;
   $("run-live").classList.remove("off");
@@ -894,6 +948,7 @@ async function route() {
   const id = sc.name === "run" ? sc.id : "";
   $("error").hidden = true;
   if ($("abandon").open && abandonForm.run !== id) $("abandon").close();
+  if ($("answer").open && answerForm.run !== id) $("answer").close();
   $("list").hidden = sc.name !== "runs";
   $("run").hidden = sc.name !== "run";
   $("wflist").hidden = sc.name !== "workflows";
@@ -1231,7 +1286,7 @@ function drawDrawing(d, name) {
   g.append(start);
   for (const m of d.memory || []) {
     line(g, m.points, "e-ip");
-    const n = S("g", { class: "mem" }, S("title", { text: m.write ? `memory ${m.name}: each step reads it, and a step writes its next revision` : `memory ${m.name}: bound at start, each step reads it` }), icon("memory", m.x + 6, m.y, 36));
+    const n = S("g", { class: "mem" }, S("title", { text: m.write ? `memory ${m.name}: each step that takes it reads it, and a step writes its next revision` : `memory ${m.name}: bound at start, each step that takes it reads it` }), icon("memory", m.x + 6, m.y, 36));
     if (m.write) n.append(icon("write", m.x + 30, m.y + 20, 16));
     n.append(S("text", { x: m.x + 50, y: m.y + 16, class: "mono", text: "memory " + m.name }), S("text", { x: m.x + 50, y: m.y + 33, class: "sub", text: m.write ? "read and write" : "read" }));
     g.append(n);
@@ -1712,7 +1767,7 @@ async function sendStart(ev) {
   $("start-go").disabled = true;
   $("start-refused").hidden = true;
   try {
-    const resp = await fetch("api/runs", {
+    const resp = await apiFetch("api/runs", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(startRequest()),
@@ -1808,7 +1863,7 @@ async function sendAbandon(ev) {
   $("abandon-go").disabled = true;
   $("abandon-refused").hidden = true;
   try {
-    const resp = await fetch("api/runs/" + encodeURIComponent(id) + "/abandon", {
+    const resp = await apiFetch("api/runs/" + encodeURIComponent(id) + "/abandon", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ reason: $("abandon-reason").value }),
@@ -1832,6 +1887,233 @@ async function sendAbandon(ev) {
 $("run-abandon").addEventListener("click", openAbandon);
 $("abandonform").addEventListener("submit", (ev) => sendAbandon(ev).catch(showError));
 $("abandon-cancel").addEventListener("click", () => $("abandon").close());
+
+// --- Answering a gate ---
+
+// gateForm keeps the comment that a person types at the waiting gate key,
+// <run>/<gate>, so that a new drawing of the run keeps it.
+const gateForm = { key: "", comment: "", values: {} };
+
+// answerForm is the answer of the open confirm dialog.
+const answerForm = { run: "", gate: "", answer: "", fields: {}, sending: false };
+
+// gateControls gives the controls of the gate that the run waits at: a
+// comment box and a button for each answer. They follow the run as it is
+// now, also while a replay shows an earlier entry: a gate at which the run
+// no longer waits gets none.
+function gateControls(doc, s) {
+  const now = (view.whole || doc).run;
+  if (s.status !== "waiting" || now.id !== doc.run.id || now.status !== "waiting" || now.state !== s.id) return null;
+  const key = `${now.id}/${s.id}`;
+  if (gateForm.key !== key) Object.assign(gateForm, { key, comment: "", values: {} });
+  const box = el("div", "gatectl");
+  box.append(el("p", "hint", `The run waits at the ${s.gate_kind || "choice"} gate ${s.id}. Pick an answer; a confirm names it before it is sent.`));
+  const lbl = el("label", "lbl", "Comment ");
+  lbl.append(el("span", "opt", "(optional)"));
+  const ta = el("textarea");
+  ta.id = "gate-comment";
+  lbl.htmlFor = ta.id;
+  ta.value = gateForm.comment;
+  ta.addEventListener("input", () => { gateForm.comment = ta.value; });
+  const go = el("div", "go");
+  for (const a of s.answers || []) {
+    const b = el("button", "btn", a);
+    b.type = "button";
+    b.title = `Answer ${a} at the gate ${s.id}`;
+    b.addEventListener("click", () => openAnswer(now.id, s.id, a, s.fields || {}));
+    go.append(b);
+  }
+  for (const name of s.shows || []) box.append(artifactText(now.id, name));
+  box.append(fieldInputs(s.fields || {}), lbl, ta, go);
+  if (s.page) box.append(pageButton(now.id, s.id, s.page_error));
+  return box;
+}
+
+// fieldInputs gives an input for each field of a waiting form, by its type: a
+// number input, a checkbox, a select of the values of a pick, or a text
+// input. A required field is marked. What a person types is kept in
+// gateForm.values, and read again by fieldsOf when the answer is sent.
+function fieldInputs(fields) {
+  const names = Object.keys(fields).sort();
+  if (names.length === 0) return document.createDocumentFragment();
+  const wrap = el("div", "fields");
+  for (const name of names) {
+    const f = fields[name];
+    const lbl = el("label", "lbl", `${name} `);
+    lbl.append(el("span", "opt", `(${f.type}${f.required ? ", required" : ", optional"})`));
+    let input;
+    if (f.type === "one_of") {
+      input = el("select");
+      input.append(new Option("", ""));
+      for (const v of f.values || []) input.append(new Option(v, v));
+    } else {
+      input = el("input");
+      input.type = f.type === "number" ? "number" : f.type === "boolean" ? "checkbox" : "text";
+      if (f.type === "number") input.step = "any";
+    }
+    input.id = "field-" + name;
+    input.name = name;
+    if (f.required) input.setAttribute("aria-required", "true");
+    lbl.htmlFor = input.id;
+    const saved = gateForm.values[name];
+    if (f.type === "boolean") {
+      input.checked = saved === true;
+      input.addEventListener("change", () => { gateForm.values[name] = input.checked; });
+      lbl.classList.add("check");
+      wrap.append(input, lbl);
+      continue;
+    }
+    if (saved !== undefined) input.value = saved;
+    const keep = () => { gateForm.values[name] = input.value; };
+    input.addEventListener("input", keep);
+    input.addEventListener("change", keep);
+    wrap.append(lbl, input);
+  }
+  return wrap;
+}
+
+// fieldsOf reads the fields of the answer from what was typed. An empty
+// input is left out, and the server refuses a required field that is missing;
+// a text that is no number is sent as it is, and the server refuses it with
+// the name of the field. A boolean is always sent.
+function fieldsOf(defs) {
+  const out = {};
+  for (const [name, f] of Object.entries(defs)) {
+    const v = gateForm.values[name];
+    if (f.type === "boolean") out[name] = v === true;
+    else if (v === undefined || v === "") continue;
+    else if (f.type === "number" && v.trim() !== "" && !Number.isNaN(Number(v))) out[name] = Number(v);
+    else out[name] = v;
+  }
+  return out;
+}
+
+// pageButton gives the button that opens the review page of the gate in a
+// new tab, and the place by it for the message of a refusal. The tab is
+// opened on the click, before the answer is awaited, so that the browser
+// does not take it for a popup; it goes to the page's address when the answer
+// comes, and is closed when the request is refused. The message by the button
+// also shows the page_error of the waiting gate.
+function pageButton(run, gate, pageError) {
+  const wrap = el("div", "pagectl");
+  const b = el("button", "btn", "Open the review page");
+  b.type = "button";
+  b.title = `Start the review page of the gate ${gate} and open it in a new tab`;
+  const msg = el("p", "pagemsg");
+  // The error of the last page of the run, which the run document gives:
+  // a page that failed, or a result that could not be saved. The next click
+  // clears it, as a new page of the run clears it in the viewer.
+  msg.textContent = pageError || "";
+  msg.hidden = !pageError;
+  msg.setAttribute("role", "alert");
+  b.addEventListener("click", async () => {
+    if (b.disabled) return;
+    b.disabled = true;
+    msg.hidden = true;
+    const tab = window.open("", "_blank");
+    if (tab) tab.opener = null;
+    try {
+      const resp = await apiFetch("api/runs/" + encodeURIComponent(run) + "/page", { method: "POST", headers: { Accept: "application/json" } });
+      const text = await resp.text();
+      if (!resp.ok) throw new Error(`${resp.status}: ${text.trim()}`);
+      const address = JSON.parse(text).address;
+      if (!address) throw new Error("the viewer answered no address");
+      if (tab) tab.location.href = "http://" + address + "/";
+      else {
+        msg.textContent = `The page is open at http://${address}/ (the browser blocked the new tab).`;
+        msg.hidden = false;
+      }
+    } catch (err) {
+      if (tab) tab.close();
+      msg.textContent = String(err.message || err);
+      msg.hidden = false;
+    } finally {
+      b.disabled = false;
+    }
+  });
+  wrap.append(b, msg);
+  return wrap;
+}
+
+// artifactText shows an artifact that a waiting review shows, as plain text
+// in a scrollable block: its text comes from GET
+// api/runs/{id}/artifacts/{name} and is set as textContent, never as markup.
+function artifactText(run, name) {
+  const wrap = el("div", "artifact");
+  wrap.append(el("div", "artname", name));
+  const pre = el("pre", "arttext", "Loading...");
+  wrap.append(pre);
+  apiFetch("api/runs/" + encodeURIComponent(run) + "/artifacts/" + encodeURIComponent(name))
+    .then(async (resp) => {
+      const text = await resp.text();
+      pre.textContent = resp.ok ? text : `${resp.status}: ${text.trim()}`;
+      if (!resp.ok) pre.classList.add("err");
+    })
+    .catch((err) => {
+      pre.textContent = String(err.message || err);
+      pre.classList.add("err");
+    });
+  return wrap;
+}
+
+// openAnswer opens the confirm dialog of an answer, with the comment of the
+// gate's box and the fields of the form, if there are any. Nothing is sent
+// until the person confirms.
+function openAnswer(run, gate, answer, fields) {
+  Object.assign(answerForm, { run, gate, answer, fields });
+  $("answer-name").textContent = answer;
+  $("answer-gate").textContent = gate;
+  $("answer-go-name").textContent = answer;
+  $("answer-comment").value = gateForm.key === `${run}/${gate}` ? gateForm.comment : "";
+  $("answer-refused").hidden = true;
+  $("answer").showModal();
+  $("answer-go").focus();
+}
+
+// sendAnswer sends the answer of the confirmed dialog once. A run that was
+// answered is read again, so that the screen shows it moved on and the
+// gate's controls are gone; a refusal shows its message in the dialog,
+// which stays open.
+async function sendAnswer(ev) {
+  ev.preventDefault();
+  if (answerForm.sending) return;
+  const id = answerForm.run;
+  answerForm.sending = true;
+  $("answer-go").disabled = true;
+  $("answer-refused").hidden = true;
+  try {
+    const resp = await apiFetch("api/runs/" + encodeURIComponent(id) + "/answer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ answer: answerForm.answer, comment: $("answer-comment").value, fields: fieldsOf(answerForm.fields) }),
+    });
+    if (resp.ok) {
+      gateForm.key = ""; // the comment went with the answer
+      $("answer").close();
+      if (selected() === id) await route();
+      return;
+    }
+    $("answer-msg").textContent = `${resp.status}: ${(await resp.text()).trim()}`;
+    $("answer-refused").hidden = false;
+  } catch (err) {
+    $("answer-msg").textContent = String(err.message || err);
+    $("answer-refused").hidden = false;
+  } finally {
+    answerForm.sending = false;
+    $("answer-go").disabled = false;
+  }
+}
+
+// A dialog that closes with no answer sent gives its comment back to the
+// gate's box, so that nothing typed is lost.
+$("answer").addEventListener("close", () => {
+  if (gateForm.key !== `${answerForm.run}/${answerForm.gate}`) return;
+  gateForm.comment = $("answer-comment").value;
+  const ta = $("gate-comment");
+  if (ta) ta.value = gateForm.comment;
+});
+$("answerform").addEventListener("submit", (ev) => sendAnswer(ev).catch(showError));
+$("answer-cancel").addEventListener("click", () => $("answer").close());
 
 window.addEventListener("hashchange", () => route().catch(showError));
 route().catch(showError);

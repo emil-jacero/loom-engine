@@ -67,8 +67,9 @@ func artifact(ctx context.Context, store *kernel.SQLite, artifacts kernel.Artifa
 
 // showFacts runs loom artifact facts. It prints the address, the revision
 // and then each fact of the revision, sorted by name, so the facts of the
-// kernel, which start with loom., come first. The revision is the one after
-// the last @, or the newest one.
+// kernel, which start with loom., come first. After them come the values of
+// the declared fields of its kind, each on a line that starts with field. The
+// revision is the one after the last @, or the newest one.
 func showFacts(store *kernel.SQLite, arg string, out io.Writer) error {
 	name, rev, err := pickRevision(store, arg)
 	if err != nil {
@@ -80,6 +81,14 @@ func showFacts(store *kernel.SQLite, arg string, out io.Writer) error {
 	all := rev.AllFacts()
 	for _, fact := range slices.Sorted(maps.Keys(all)) {
 		fmt.Fprintf(w, "%s\t%s\n", fact, all[fact])
+	}
+	// The name of a fact holds no space, so a field is never taken for one.
+	values, err := store.FieldValues(name, rev.Number)
+	if err != nil {
+		return err
+	}
+	for _, v := range values {
+		fmt.Fprintf(w, "field %s\t%s\n", v.Name, v.Value)
 	}
 	return w.Flush()
 }

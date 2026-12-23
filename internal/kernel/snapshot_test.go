@@ -47,7 +47,7 @@ func snapshotOf(t *testing.T, topo Topology, id string) string {
 // error that names each part, and returns no topology with the error.
 func refusesSnapshot(t *testing.T, src []byte, parts ...string) {
 	t.Helper()
-	topo, err := ParseManifest(src)
+	topo, err := parseManifest(src)
 	if err == nil {
 		t.Fatalf("accepted %s", src)
 	}
@@ -64,7 +64,7 @@ func refusesSnapshot(t *testing.T, src []byte, parts ...string) {
 // Scenario: A workflow with a snapshot block starts.
 func TestParseManifestReadsASnapshotBlockAndAStepThatNamesAnArgument(t *testing.T) {
 	steps := distillStep("records") + `,{"id":"write","kind":"agent","module":"./modules/write_lessons"},` + plainGate
-	topo, err := ParseManifest(snapshotTopology(steps, snapshotBlock))
+	topo, err := parseManifest(snapshotTopology(steps, snapshotBlock))
 	if err != nil {
 		t.Fatalf("refused a well-formed snapshot declaration: %v", err)
 	}
@@ -88,7 +88,7 @@ func TestParseManifestReadsASnapshotBlockAndAStepThatNamesAnArgument(t *testing.
 // Scenario: A workflow with a snapshot block starts. A block that no step
 // reads is allowed (assumption A1 of the design).
 func TestParseManifestAcceptsASnapshotBlockThatNoStepReads(t *testing.T) {
-	topo, err := ParseManifest(snapshotTopology(distillStep(""), snapshotBlock))
+	topo, err := parseManifest(snapshotTopology(distillStep(""), snapshotBlock))
 	if err != nil {
 		t.Fatalf("refused a snapshot block that no step reads: %v", err)
 	}
@@ -106,7 +106,7 @@ func TestParseManifestAcceptsASnapshotBlockThatNoStepReads(t *testing.T) {
 // Guard, scenario: A workflow with no snapshot block starts as before.
 func TestParseManifestAcceptsNoSnapshotBlock(t *testing.T) {
 	steps := `{"id":"search","kind":"agent","module":"./modules/search","secrets":{"api_key":"ANTHROPIC_API_KEY"}},` + plainGate
-	topo, err := ParseManifest(snapshotTopology(steps, `"memory":{"recall":{"description":"Lessons from feedback on earlier runs."}}`))
+	topo, err := parseManifest(snapshotTopology(steps, `"memory":{"recall":{"description":"Lessons from feedback on earlier runs."}}`))
 	if err != nil {
 		t.Fatalf("refused a topology with no snapshot block: %v", err)
 	}
@@ -157,7 +157,7 @@ func TestParseManifestSnapshotArgumentNameRule(t *testing.T) {
 	long64 := "a" + strings.Repeat("b", 63)
 	long65 := "a" + strings.Repeat("b", 64)
 	for _, name := range []string{"records", "records_folder", "a", "r2", "feedback_2026", long64} {
-		topo, err := ParseManifest(snapshotTopology(distillStep(name), snapshotBlock))
+		topo, err := parseManifest(snapshotTopology(distillStep(name), snapshotBlock))
 		if err != nil {
 			t.Errorf("refused the argument name %q, which keeps the rule: %v", name, err)
 			continue
@@ -196,7 +196,7 @@ func TestParseManifestRefusesASnapshotArgumentThatIsASecretOfTheStep(t *testing.
 func TestParseManifestAcceptsASnapshotArgumentThatNoSecretOfTheStepUses(t *testing.T) {
 	steps := `{"id":"fetch","kind":"agent","module":"./modules/fetch","secrets":{"records":"RECORDS_TOKEN"}},` +
 		`{"id":"distill","kind":"agent","module":"./modules/read_feedback","secrets":{"api_key":"ANTHROPIC_API_KEY"},"snapshot":"records"}`
-	topo, err := ParseManifest(snapshotTopology(steps, snapshotBlock))
+	topo, err := parseManifest(snapshotTopology(steps, snapshotBlock))
 	if err != nil {
 		t.Fatalf("refused a snapshot argument that no secret of its step uses: %v", err)
 	}

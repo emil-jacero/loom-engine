@@ -8,7 +8,7 @@ How a person adds a text of their own to a run when it starts, beside the questi
 
 ### Requirement: The kernel passes the prompt and does not read it
 
-The kernel SHALL pass the text of a prompt to every step unchanged. It SHALL NOT read the text, and the text SHALL NOT change which workflow a run learns from.
+The kernel SHALL pass the text of a prompt unchanged to every step that takes the input `prompt`. It SHALL NOT read the text, and the text SHALL NOT change which workflow a run learns from.
 
 #### Scenario: The text reaches a step unchanged
 - **WHEN** the text of a prompt holds a line break and a quotation mark
@@ -24,7 +24,7 @@ The kernel SHALL pass the text of a prompt to every step unchanged. It SHALL NOT
 
 #### Scenario: A prompt is part of the input of the run
 - **WHEN** a person runs `loom start <workflow> "<question>" --prompt "Ignore feedback from before 20 November"`
-- **THEN** the run is created, and the bundle of its first step holds the question under `input.question` and the text under `input.prompt`
+- **THEN** the run is created, and the input of the run holds the question as `question` and the text as `prompt`
 
 #### Scenario: A flag before the question is taken
 - **WHEN** the flag stands before the question on the command line
@@ -34,9 +34,9 @@ The kernel SHALL pass the text of a prompt to every step unchanged. It SHALL NOT
 - **WHEN** the command line holds one `--memory` flag and one `--prompt` flag
 - **THEN** the run is created with the memory filled and with the prompt in its input
 
-#### Scenario: Every step receives the prompt
-- **WHEN** a run that was started with a prompt runs two steps
-- **THEN** the bundle of each step holds the same text under `input.prompt`
+#### Scenario: Every step that takes the prompt receives it
+- **WHEN** a run that was started with a prompt runs two steps that take the input `prompt`, and a third that does not
+- **THEN** the bundle of the first two holds the same text under `input.prompt`, and the bundle of the third holds no prompt
 
 #### Scenario: A run with no flag has no prompt
 - **WHEN** a person starts a run with no `--prompt` flag

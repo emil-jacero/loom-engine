@@ -79,13 +79,14 @@ const (
 // folders whose step modules answer from files through the stand-in for
 // dagger, a real SQLite file and a real artifact folder under LOOM_HOME.
 type snapshotWorld struct {
-	workflows string // the folder of the workflow folders, LOOM_WORKFLOWS
-	artifacts string // the artifact folder
+	workflows string            // the folder of the workflow folders, LOOM_WORKFLOWS
+	artifacts string            // the artifact folder
+	manifests map[string]string // the manifest of each workflow folder, as its test wrote it
 }
 
 func snapshotEnv(t *testing.T) snapshotWorld {
 	t.Helper()
-	w := snapshotWorld{workflows: fakeWorkflowsEnv(t)}
+	w := snapshotWorld{workflows: fakeWorkflowsEnv(t), manifests: map[string]string{}}
 	w.artifacts = filepath.Join(os.Getenv("LOOM_HOME"), "artifacts")
 	report := envelope(art{name: "report.md", content: snapshotReport, why: "The report was written from the plan."})
 	for workflow, files := range map[string]map[string]string{

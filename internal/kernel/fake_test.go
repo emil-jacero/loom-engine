@@ -6,6 +6,8 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+
+	"github.com/emil-jacero/loom-engine/internal/manifesttest"
 )
 
 // research is the MVP's topology, as a workflow manifest. The kernel's own
@@ -37,14 +39,37 @@ const toy = `{
 }`
 
 // topology reads a workflow manifest. Every topology of these tests is a
-// manifest: the kernel refuses the legacy list of steps.
+// manifest: the kernel refuses the legacy list of steps. A step that says
+// nothing about what it takes in and gives out is one of a run from before
+// steps declared that: it gets every output and may hand over anything. The
+// tests of the declarations are in the files contract*_test.go.
 func topology(t *testing.T, src string) Topology {
 	t.Helper()
-	top, err := ParseManifest([]byte(src))
+	top, err := parseManifest([]byte(src))
 	if err != nil {
 		t.Fatal(err)
 	}
+	var said struct {
+		Steps map[string]struct{ Takes, Gives []any }
+	}
+	if err := json.Unmarshal([]byte(src), &said); err != nil {
+		t.Fatal(err)
+	}
+	for i, s := range top.Steps {
+		if said.Steps[s.ID].Takes == nil {
+			top.Steps[i].Takes = nil
+		}
+		if said.Steps[s.ID].Gives == nil {
+			top.Steps[i].Gives = nil
+		}
+	}
 	return top
+}
+
+// parseManifest is ParseManifest for a test that is not about what the steps
+// take in and give out: a step that does not say it gets a declaration first.
+func parseManifest(src []byte) (Topology, error) {
+	return ParseManifest([]byte(manifesttest.Declare(string(src), nil)))
 }
 
 // manifestOf builds a workflow manifest named toy from its steps and from
@@ -187,7 +212,7 @@ func (h *harness) drain() {
 
 func (h *harness) answer(id, answer, comment string) {
 	h.t.Helper()
-	if err := h.store.Answer(id, answer, comment); err != nil {
+	if _, err := h.store.AnswerGate(id, GateAnswer{Method: MethodCommand, Answer: answer, Comment: comment}); err != nil {
 		h.t.Fatal(err)
 	}
 }

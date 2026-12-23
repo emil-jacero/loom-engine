@@ -6,6 +6,16 @@
     "scope": {
       "kind": "agent",
       "module": "./modules/scope",
+      "takes": [
+        {"input": "question"},
+        {"memory": "recall"},
+        {"answer": "plan"}
+      ],
+      "gives": [
+        {"name": "angles", "media_type": "application/json"},
+        {"name": "config", "media_type": "application/json"},
+        {"name": "plan.md", "kind": "plan", "media_type": "text/markdown"}
+      ],
       "max_visits": 3,
       "on": {
         "done": "plan"
@@ -14,18 +24,15 @@
     "plan": {
       "kind": "gate",
       "answers": ["approve", "revise"],
-      "methods": [
-        {"kind": "command"},
-        {
-          "kind": "annotate",
-          "module": "../../modules/plannotator",
-          "inputs": ["plan.md"],
-          "results": {
-            "approve": "approve",
-            "feedback": "revise"
-          }
+      "gate_kind": "review",
+      "shows": ["plan.md"],
+      "page": {
+        "module": "../../modules/plannotator",
+        "results": {
+          "approve": "approve",
+          "feedback": "revise"
         }
-      ],
+      },
       "on": {
         "approve": "research",
         "revise": "scope"
@@ -34,6 +41,13 @@
     "research": {
       "kind": "agent",
       "module": "./modules/research",
+      "takes": [
+        {"memory": "recall"},
+        {"step": "scope", "name": "angles"}
+      ],
+      "gives": [
+        {"name": "findings", "media_type": "application/json"}
+      ],
       "on": {
         "done": "write"
       }
@@ -41,6 +55,15 @@
     "write": {
       "kind": "agent",
       "module": "./modules/write",
+      "takes": [
+        {"input": "question"},
+        {"memory": "recall"},
+        {"step": "research", "name": "findings"}
+      ],
+      "gives": [
+        {"name": "title", "media_type": "application/json"},
+        {"name": "report.md", "kind": "report", "media_type": "text/markdown"}
+      ],
       "on": {
         "done": "deliver"
       }

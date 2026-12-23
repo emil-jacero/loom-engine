@@ -125,7 +125,7 @@ func (fr feedbackRun) artifactName(r kernel.FeedbackRow) string {
 // returns the row to store. The name in the record's target is a name or a
 // digest of the run's artifacts. Of the records on a gate, only a comment
 // is stored here: an answer is given with loom answer. The record comes
-// from the command line, so a target whose list of methods does not hold
+// from the command line, so an artifact whose list of methods does not hold
 // the command line refuses it. A record that holds the mark failed is
 // refused, because only the kernel sets it.
 func (fr feedbackRun) row(rec kernel.FeedbackRecord) (kernel.FeedbackRow, error) {
@@ -133,7 +133,7 @@ func (fr feedbackRun) row(rec kernel.FeedbackRecord) (kernel.FeedbackRow, error)
 }
 
 // checkedRow is row. A record that came from the command line is refused
-// by a target whose list of methods does not hold the command line. A
+// by an artifact whose list of methods does not hold the command line. A
 // record that a page hands in at a gate came through the gate's page, so
 // the methods of its artifact do not apply, and it gets the record check
 // for a page: a quote that is not found exactly once gives the mark.
@@ -167,13 +167,9 @@ func (fr feedbackRun) checkedRow(rec kernel.FeedbackRecord, fromPage bool) (kern
 		}
 	} else {
 		// A record on a gate names the gate's step and no digest, so
-		// that loom feedback list prints it as gate <step>.
+		// that loom feedback list prints it as gate <step>. The command
+		// line serves a gate of every kind.
 		row.Step = rec.Target.Step
-		if step, ok := fr.run.Topology.Step(rec.Target.Step); commandLine && ok && step.Kind == kernel.KindGate &&
-			!kernel.AllowsMethod(step.Methods, kernel.MethodCommand) {
-			return row, fmt.Errorf("gate %s does not allow the command line (methods: %s)",
-				step.ID, strings.Join(kernel.MethodKinds(step.Methods), ", "))
-		}
 	}
 	if fromPage {
 		checked, err := kernel.CheckPageRecord(fr.run.Topology, content, rec)

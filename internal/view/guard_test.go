@@ -4,6 +4,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -165,82 +166,169 @@ func TestARefusedRequestFromAnotherSiteChangesNothing(t *testing.T) {
 	}
 }
 
-func TestTheViewerWithATokenRefusesTheAPIWithoutIt(t *testing.T) {
-	// Scenario: Another address needs the token
-	// Fails when: the viewer with a token serves the run list to a request with neither the token nor its cookie
-	resp := serve(withToken(t), get(otherAddr, "/api/runs"))
-	if resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("GET /api/runs with no token and no cookie: status %d, want 401", resp.StatusCode)
+// bearer sets the header Authorization: Bearer <token> on r, as the run
+// page sends the token, and returns r.
+func bearer(r *http.Request, token string) *http.Request {
+	r.Header.Set("Authorization", "Bearer "+token)
+	return r
+}
+
+// setsNoCookie fails the test when resp sets a cookie.
+func setsNoCookie(t *testing.T, what string, resp *http.Response) {
+	t.Helper()
+	if cs := resp.Header.Values("Set-Cookie"); len(cs) != 0 {
+		t.Errorf("%s sets the cookies %q, want none", what, cs)
 	}
 }
 
-func TestTheViewerWithATokenRefusesThePageWithoutIt(t *testing.T) {
+func TestTheViewerWithATokenRefusesTheAPIWithoutIt(t *testing.T) {
 	// Scenario: Another address needs the token
-	// Fails when: the token check covers the API but not the page, so GET / is served with no token
-	resp := serve(withToken(t), get(otherAddr, "/"))
+	// Guard: the guard refuses it already; it is the refusing side of the rule.
+	// Fails when: the viewer with a token serves the run list to a request that carries the token neither in the header Authorization nor in the query
+	resp := serve(withToken(t), get(otherAddr, "/api/runs"))
 	if resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("GET / with no token and no cookie: status %d, want 401", resp.StatusCode)
+		t.Fatalf("GET /api/runs with no token: status %d, want 401", resp.StatusCode)
 	}
+}
+
+func TestTheTokenInTheHeaderGetsTheAPIAndSetsNoCookie(t *testing.T) {
+	// Scenario: Another address needs the token
+	// Fails when: the viewer with a token refuses GET /api/runs that carries the header Authorization: Bearer <token>, or its answer sets a cookie
+	resp := serve(withToken(t), bearer(get(otherAddr, "/api/runs"), theToken))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/runs with the token in the header: status %d, want 200", resp.StatusCode)
+	}
+	setsNoCookie(t, "GET /api/runs with the token in the header", resp)
+}
+
+func TestTheTokenInTheQueryGetsTheAPIAndSetsNoCookie(t *testing.T) {
+	// Scenario: Another address needs the token
+	// Fails when: the viewer with a token refuses GET /api/runs?token=<token>, or its answer sets a cookie, as the cookie loom_view that the token set before
+	resp := serve(withToken(t), get(otherAddr, "/api/runs?token="+theToken))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/runs?token= with the token: status %d, want 200", resp.StatusCode)
+	}
+	setsNoCookie(t, "GET /api/runs?token= with the token", resp)
 }
 
 func TestTheViewerRefusesAWrongToken(t *testing.T) {
 	// Scenario: Another address needs the token
-	// Fails when: the viewer serves a request whose ?token= is not its token, as when it checks only that a token is there
-	resp := serve(withToken(t), get(otherAddr, "/?token=wrong-"+theToken))
-	if resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("GET / with a wrong token: status %d, want 401", resp.StatusCode)
+	// Guard: the guard refuses it already; it is the refusing side of the rule.
+	// Fails when: the viewer serves GET /api/runs whose ?token= or Bearer header is not its token, as when it checks only that a token is there
+	rows := []struct {
+		name string
+		req  *http.Request
+	}{
+		{"a wrong token in the query", get(otherAddr, "/api/runs?token=wrong-"+theToken)},
+		{"a wrong token in the header", bearer(get(otherAddr, "/api/runs"), "wrong-"+theToken)},
+		{"an empty token in the header", bearer(get(otherAddr, "/api/runs"), "")},
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			if resp := serve(withToken(t), row.req); resp.StatusCode != http.StatusUnauthorized {
+				t.Fatalf("GET /api/runs with %s: status %d, want 401", row.name, resp.StatusCode)
+			}
+		})
 	}
 }
 
-func TestTheViewerRefusesAWrongCookie(t *testing.T) {
+func TestTheTokenInTheHeaderNeedsTheBearerScheme(t *testing.T) {
 	// Scenario: Another address needs the token
-	// Fails when: the viewer serves a request whose loom_view cookie does not hold what its token set, as when it checks only that the cookie is there
+	// Guard: the guard refuses it already; it is the refusing side of the rule.
+	// Fails when: the viewer serves GET /api/runs whose header Authorization holds the token with no scheme or with the scheme Basic, and not as Bearer <token>
+	rows := []struct{ name, value string }{
+		{"the token with no scheme", theToken},
+		{"the token with the scheme Basic", "Basic " + theToken},
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			r := get(otherAddr, "/api/runs")
+			r.Header.Set("Authorization", row.value)
+			if resp := serve(withToken(t), r); resp.StatusCode != http.StatusUnauthorized {
+				t.Fatalf("GET /api/runs with the header Authorization: %s: status %d, want 401", row.value, resp.StatusCode)
+			}
+		})
+	}
+}
+
+func TestACookieIsNoToken(t *testing.T) {
+	// Scenario: A cookie is no token
+	// Fails when: the viewer with a token serves GET /api/runs that carries the right token only in a cookie loom_view, as the cookie that the old guard set
 	r := get(otherAddr, "/api/runs")
-	r.AddCookie(&http.Cookie{Name: "loom_view", Value: "wrong"})
-	resp := serve(withToken(t), r)
-	if resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("GET /api/runs with the cookie loom_view=wrong: status %d, want 401", resp.StatusCode)
+	r.AddCookie(&http.Cookie{Name: "loom_view", Value: theToken})
+	if resp := serve(withToken(t), r); resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("GET /api/runs with the token only in the cookie loom_view: status %d, want 401", resp.StatusCode)
 	}
 }
 
-// viewCookie returns the cookie loom_view that resp sets, or nil.
-func viewCookie(resp *http.Response) *http.Cookie {
-	for _, c := range resp.Cookies() {
-		if c.Name == "loom_view" {
-			return c
+func TestThePageFilesNeedNoToken(t *testing.T) {
+	// Scenario: The page files need no token
+	// Fails when: the viewer with a token refuses GET /, /app.js or /style.css with no token, or the page it gives holds the id of a run of the store, or the answer sets a cookie; or GET /index.html with no token is not the file server's redirect to /, which needs no token and sets no cookie
+	store := emptyStore(t)
+	r := created(t, store, oneStep)
+	h := view.Server{Store: store, Workflows: t.TempDir(), Addr: otherAddr, Token: theToken}.Handler()
+	t.Run("/index.html", func(t *testing.T) {
+		// The file server answers /index.html with a redirect to /; the viewer
+		// adds no route of its own for it (owner at verify, F265).
+		resp := serve(h, get(otherAddr, "/index.html"))
+		if resp.StatusCode != http.StatusMovedPermanently {
+			t.Fatalf("GET /index.html with no token: status %d, want 301, the file server's redirect to /", resp.StatusCode)
 		}
+		loc, err := url.Parse(resp.Header.Get("Location"))
+		if err != nil {
+			t.Fatalf("GET /index.html with no token: the Location %q: %v", resp.Header.Get("Location"), err)
+		}
+		if got := (&url.URL{Path: "/index.html"}).ResolveReference(loc).String(); got != "/" {
+			t.Errorf("GET /index.html with no token redirects to %q, want /", got)
+		}
+		setsNoCookie(t, "GET /index.html with no token", resp)
+	})
+	for _, path := range []string{"/", "/app.js", "/style.css"} {
+		t.Run(path, func(t *testing.T) {
+			resp := serve(h, get(otherAddr, path))
+			raw, _ := io.ReadAll(resp.Body)
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("GET %s with no token: status %d, want 200 and the page", path, resp.StatusCode)
+			}
+			if strings.Contains(string(raw), r.ID) {
+				t.Errorf("GET %s with no token gives the id of the run %s, want a page that holds no run data", path, r.ID)
+			}
+			setsNoCookie(t, "GET "+path+" with no token", resp)
+		})
 	}
-	return nil
 }
 
-func TestTheTokenGetsThePageAndAStrictCookie(t *testing.T) {
+func TestThePrintedURLGetsThePageAndSetsNoCookie(t *testing.T) {
 	// Scenario: Another address needs the token
-	// Fails when: the request with the right token does not get the page, or the cookie loom_view it sets is missing, readable by scripts or not SameSite=Strict
+	// Fails when: GET / with the token in the query, as the URL that loom view printed, does not answer 200 with the page, or sets a cookie
 	resp := serve(withToken(t), get(otherAddr, "/?token="+theToken))
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET / with the token: status %d, want 200 and the page", resp.StatusCode)
 	}
-	c := viewCookie(resp)
-	if c == nil {
-		t.Fatalf("GET / with the token sets the cookies %v, want loom_view", resp.Cookies())
-	}
-	if !c.HttpOnly || c.SameSite != http.SameSiteStrictMode {
-		t.Fatalf("the cookie loom_view is HttpOnly=%v SameSite=%v, want HttpOnly and SameSite=Strict", c.HttpOnly, c.SameSite)
-	}
+	setsNoCookie(t, "GET / with the token", resp)
 }
 
-func TestTheCookieAloneIsEnough(t *testing.T) {
+func TestTheStreamOfARunTakesTheTokenInTheQuery(t *testing.T) {
 	// Scenario: Another address needs the token
-	// Fails when: a later request that carries only the cookie loom_view set by the token is refused
-	h := withToken(t)
-	c := viewCookie(serve(h, get(otherAddr, "/?token="+theToken)))
-	if c == nil {
-		t.Fatal("GET / with the token set no cookie loom_view")
+	// Fails when: on a viewer with a token, GET /api/runs/{id}/stream?token=<token> of a delivered run does not answer 200 with the event stream and its doc, as the run page opens it with no header; or the same stream with no token is not refused with 401
+	store := emptyStore(t)
+	r := created(t, store, oneStep)
+	begun(t, store, r)
+	finished(t, store, r, kernel.Done)
+	h := view.Server{Store: store, Workflows: t.TempDir(), Addr: otherAddr, Token: theToken}.Handler()
+	path := "/api/runs/" + r.ID + "/stream"
+
+	if resp := serve(h, get(otherAddr, path)); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("GET the stream with no token: status %d, want 401", resp.StatusCode)
 	}
-	r := get(otherAddr, "/api/runs")
-	r.AddCookie(&http.Cookie{Name: c.Name, Value: c.Value})
-	resp := serve(h, r)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("GET /api/runs with only the cookie loom_view: status %d, want 200", resp.StatusCode)
+	resp := serve(h, get(otherAddr, path+"?token="+theToken))
+	raw, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK || !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
+		t.Fatalf("GET the stream with the token in the query: status %d, type %q, want 200 and text/event-stream: %s",
+			resp.StatusCode, resp.Header.Get("Content-Type"), raw)
 	}
+	if !strings.Contains(string(raw), "event: doc") {
+		t.Errorf("the stream with the token in the query sends no doc:\n%s", raw)
+	}
+	setsNoCookie(t, "GET the stream with the token in the query", resp)
 }
