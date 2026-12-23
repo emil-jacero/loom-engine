@@ -1163,9 +1163,12 @@ function pickable(n, id, label) {
   });
 }
 
-function drawAgent(g, n) {
+// stepKinds names the kinds of step that are drawn as a card.
+const stepKinds = { agent: "agent step", process: "process step", workflow: "workflow step" };
+
+function drawCard(g, n) {
   const s = S("g", { class: "n n-agent", "data-id": n.id }, S("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: 16, class: "body" }));
-  s.append(S("text", { x: n.x + 18, y: n.y + 30, class: "nm", text: n.id }), S("text", { x: n.x + 18, y: n.y + 50, class: "sub", text: "agent step" }));
+  s.append(S("text", { x: n.x + 18, y: n.y + 30, class: "nm", text: n.id }), S("text", { x: n.x + 18, y: n.y + 50, class: "sub", text: stepKinds[n.kind] }));
   // The memory: a cylinder for each, and a pen on one with write.
   (n.memory || []).forEach((m, i) => {
     const x = n.x + n.w - 42 - i * 34;
@@ -1180,7 +1183,7 @@ function drawAgent(g, n) {
   for (const [arg, env] of Object.entries(n.secrets || {}).sort()) {
     x += chip(s, x, y, arg, "c-secret", "secret", `secret: the argument ${arg} takes the environment variable ${env}`) + 6;
   }
-  pickable(s, n.id, "agent step " + n.id);
+  pickable(s, n.id, stepKinds[n.kind] + " " + n.id);
   g.append(s);
 }
 
@@ -1312,7 +1315,7 @@ function drawDrawing(d, name) {
     else drawForward(g, from, e);
   }
   for (const n of d.nodes) {
-    if (n.kind === "agent") drawAgent(g, n);
+    if (stepKinds[n.kind]) drawCard(g, n);
     else if (n.kind === "gate") drawGate(g, n, answers.get(n.id) || []);
     else drawEnd(g, n);
   }
@@ -1354,7 +1357,7 @@ function drawNodeDetail() {
     );
     return;
   }
-  const parts = [el("h2", "", n.id), el("span", "kind " + n.kind, n.kind === "agent" ? "agent step" : n.kind)];
+  const parts = [el("h2", "", n.id), el("span", "kind " + n.kind, stepKinds[n.kind] || n.kind)];
   if (n.kind === "deliver") parts.push(el("p", "meta", "The run ends as delivered."));
   if (n.kind === "abandon") parts.push(el("p", "meta", "The run ends as abandoned: an outcome or answer that leads here, or that the step does not map."));
   const outs = d.edges.filter((e) => e.from === n.id);
@@ -1362,7 +1365,7 @@ function drawNodeDetail() {
     parts.push(el("h3", "", n.kind === "gate" ? "Answers" : "Outcomes"));
     parts.push(itemList(outs.map((e) => [`${e.label} → ${e.to}`, e.back ? `back, at most ${e.max_visits} visits` : "", e.to === "abandon" ? "to-abandon" : ""]), ""));
   }
-  if (n.kind === "agent") {
+  if (stepKinds[n.kind]) {
     parts.push(el("h3", "", "Memory"), itemList((n.memory || []).map((m) => [m.name, m.write ? "read and write" : "read"]), "The workflow declares no memory."));
     parts.push(el("h3", "", "Secrets"), itemList(Object.entries(n.secrets || {}).sort().map(([arg, env]) => [arg, "from " + env]), "No secret."));
     parts.push(el("h3", "", "Tools"), itemList((n.tools || []).map((t) => [t]), "No tool of the runner's own named in the manifest."));

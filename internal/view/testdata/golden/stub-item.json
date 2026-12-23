@@ -1,0 +1,17 @@
+{
+  "nodes": [
+    {"id": "abandon", "kind": "abandon"},
+    {"id": "check", "kind": "gate"},
+    {"id": "deliver", "kind": "deliver"},
+    {"id": "rate", "kind": "process"}
+  ],
+  "edges": [
+    {"from": "check", "to": "deliver", "label": "approve"},
+    {"from": "check", "to": "abandon", "label": "reject"},
+    {"from": "rate", "to": "abandon", "label": "ask"},
+    {"from": "rate", "to": "check", "label": "done"},
+    {"from": "rate", "to": "abandon", "label": "escalate"},
+    {"from": "rate", "to": "abandon", "label": "invalid"},
+    {"from": "rate", "to": "abandon", "label": "limit"}
+  ]
+}

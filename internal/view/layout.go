@@ -437,7 +437,7 @@ func stepNode(s kernel.Step, memory []MemoryUse) *Node {
 			taken = append(taken, m)
 		}
 	}
-	n := &Node{ID: s.ID, Kind: kernel.KindAgent, H: agentH, Memory: taken, Tools: slices.Clone(s.BuiltinTools)}
+	n := &Node{ID: s.ID, Kind: s.Kind, H: agentH, Memory: taken, Tools: slices.Clone(s.BuiltinTools)}
 	if len(s.Secrets) > 0 {
 		n.Secrets = maps.Clone(s.Secrets)
 	}

@@ -48,8 +48,8 @@ func (k *Kernel) Tick(ctx context.Context) (bool, error) {
 		return true, nil
 	}
 	step, ok := run.Topology.Step(run.State)
-	if !ok || step.Kind != KindAgent {
-		return false, fmt.Errorf("run %s: ready at %q, which is not an agent step", run.ID, run.State)
+	if !ok || !step.launched() {
+		return false, fmt.Errorf("run %s: ready at %q, which is no step that the kernel launches", run.ID, run.State)
 	}
 
 	if run.Launches >= MaxLaunches {

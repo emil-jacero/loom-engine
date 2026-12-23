@@ -25,7 +25,7 @@ func (o Outcome) valid() bool {
 type Status string
 
 const (
-	Ready     Status = "ready"     // an agent step waits for the kernel
+	Ready     Status = "ready"     // a step waits for the kernel to launch it
 	Running   Status = "running"   // a launch is open
 	Waiting   Status = "waiting"   // a gate waits for an answer
 	Delivered Status = "delivered" // the run reached deliver or its last step ended as done
@@ -36,7 +36,7 @@ const (
 // Final reports whether a run with this status never runs again.
 func (s Status) Final() bool { return s == Delivered || s == Abandoned }
 
-// Next returns where a run goes after result: the outcome of an agent step,
+// Next returns where a run goes after result: the outcome of a step,
 // or the answer at a gate. An empty state starts the run at the entry of the
 // manifest. Entering a
 // step past its MaxVisits counts as that step ending in limit. Next has no

@@ -14,9 +14,14 @@ import (
 
 // Step kinds.
 const (
-	KindAgent = "agent"
-	KindGate  = "gate"
+	KindAgent   = "agent"
+	KindProcess = "process"
+	KindGate    = "gate"
 )
+
+// launched reports whether the kernel launches a module for the step: an
+// agent step, or a process step, which is an agent step with no model.
+func (s Step) launched() bool { return s.Kind == KindAgent || s.Kind == KindProcess }
 
 // SchemaV1 is the schema identifier of a loom.workflow/v1 manifest.
 const SchemaV1 = "loom.workflow/v1"
@@ -102,7 +107,7 @@ func checkArgumentName(name string) error {
 }
 
 // checkSnapshot refuses a snapshot argument that breaks a rule of the
-// snapshot declaration. Only an agent step names one, and only in a topology
+// snapshot declaration. Only a step with a module names one, and only in a topology
 // with a snapshot block, which declared reports. The name keeps the name
 // rule, and the function of the step uses it for nothing else: it is not the
 // bundle argument and not a secret of the step. The error names the step.
@@ -110,7 +115,7 @@ func (s Step) checkSnapshot(declared bool) error {
 	if s.Snapshot == "" {
 		return nil
 	}
-	if s.Kind != KindAgent {
+	if !s.launched() {
 		return fmt.Errorf("topology: step %q is of the kind %q and takes no snapshot argument", s.ID, s.Kind)
 	}
 	if !declared {
@@ -428,7 +433,8 @@ func checkAnnotate(m Method) error {
 // gateKinds are the gate kinds that a workflow may declare.
 var gateKinds = []string{GateChoice, GateReview, GateForm}
 
-// check refuses a list of methods on any step, and a gate whose form is not
+// check refuses a list of methods on any step, tools of a model on a process,
+// and a gate whose form is not
 // well formed: an unknown gate kind, shows or a page on a gate that is not
 // a review, a review that shows nothing, and a page that shows other than
 // one artifact, has no module, or maps a result that is unknown or an
@@ -440,6 +446,9 @@ func (s Step) check() error {
 		}
 		return fmt.Errorf("topology: gate %q lists methods, and a gate lists no methods: it declares its gate_kind (%s), "+
 			"and each method that serves that kind answers it", s.ID, strings.Join(gateKinds, " or "))
+	}
+	if s.Kind == KindProcess && s.BuiltinTools != nil {
+		return fmt.Errorf("topology: step %q is a process and names builtin_tools, which are tools of a model, and a process has none", s.ID)
 	}
 	if s.Kind != KindGate {
 		return nil
@@ -561,8 +570,9 @@ type Field struct {
 	Values   []string `json:"values,omitempty"`
 }
 
-// Step is one state of a run. An agent step is launched. A gate waits for an
-// answer.
+// Step is one state of a run. An agent step is launched, and so is a process
+// step, which has every field of an agent step but BuiltinTools. A gate waits
+// for an answer.
 type Step struct {
 	ID        string            `json:"id"`
 	Kind      string            `json:"kind"`

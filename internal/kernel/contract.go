@@ -166,11 +166,11 @@ func (s Step) giveNames() string {
 	return strings.Join(names, ", ")
 }
 
-// checkContract refuses an agent step with no takes or no gives, a gate with
+// checkContract refuses a step with a module and no takes or no gives, a gate with
 // either, and an entry that is not well formed by itself. It names the step.
 // A stored run is not checked: its steps may be from before the declarations.
 func (s Step) checkContract() error {
-	if s.Kind != KindAgent {
+	if !s.launched() {
 		if s.Takes != nil || s.Gives != nil {
 			return fmt.Errorf("topology: step %q is of the kind %q and has no takes and no gives: a gate says what it shows and which answers and fields it gives", s.ID, s.Kind)
 		}
@@ -239,8 +239,8 @@ func checkTakes(t Topology) error {
 				}
 			default:
 				giver, ok := t.Step(take.Step)
-				if !ok || giver.Kind != KindAgent {
-					return refuse("the workflow has no agent step %q", take.Step)
+				if !ok || giver.Kind == KindGate {
+					return refuse("the workflow has no step %q that gives anything", take.Step)
 				}
 				if !slices.ContainsFunc(giver.Gives, func(g Give) bool { return g.Name == take.Name }) {
 					return refuse("that step gives no %q (it gives: %s)", take.Name, giver.giveNames())

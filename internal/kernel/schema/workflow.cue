@@ -26,8 +26,8 @@ import "struct"
 	[!="" & !="deliver" & !="abandon"]: #Step
 }
 
-// #Step is one state of a workflow: an agent step or a gate.
-#Step: #AgentStep | #GateStep
+// #Step is one state of a workflow: an agent step, a process step or a gate.
+#Step: #AgentStep | #ProcessStep | #GateStep
 
 // #AgentStep is an LLM-backed workflow step backed by a Dagger module
 // exposing the fixed entry function "run".
@@ -43,6 +43,22 @@ import "struct"
 	gives!:         [...#Give]
 	grants?:        [...#Grant]
 	on?:            #AgentTransitions
+}
+
+// #ProcessStep is a workflow step that runs a program with no model. Its
+// module exposes the same entry function "run" as that of an agent step, and
+// it takes, gives and ends in the same way.
+#ProcessStep: {
+	kind:        "process"
+	module:      string & !=""
+	max_visits?: int & >0
+	config?:     {...}
+	secrets?:    {[string & !=""]: string & !=""}
+	snapshot?:   string & !=""
+	takes!:      [...#Take]
+	gives!:      [...#Give]
+	grants?:     [...#Grant]
+	on?:         #AgentTransitions
 }
 
 // #Grant is one leave of a step to reach the outside through the gateway: a
