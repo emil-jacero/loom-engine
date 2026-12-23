@@ -32,7 +32,7 @@ The kernel SHALL read the connections from the file that `LOOM_CONNECTIONS` name
 
 ### Requirement: A connection that is not safe is refused
 
-The kernel SHALL refuse a connection whose `credential` names no place, and one whose address is not `https`, except on this computer. No error SHALL hold what stands in `credential` when it names no place, or anything that was read from the place.
+The kernel SHALL refuse a connection whose `credential` names no place, and one whose address is not `https`, except on this computer. No error SHALL hold what stands in `credential`, or anything that was read from the place that it names.
 
 #### Scenario: A key in the place of its address is not repeated
 - **WHEN** a person writes the key itself into `credential`
@@ -66,6 +66,14 @@ The sizes of the pieces in which a step gets a reply, and their delay, SHALL NOT
 - **WHEN** a step reads back texts that it chose, and some of them end with the first characters of the credential
 - **THEN** each reply arrives in the same pieces as one of the same length with any other text
 
+### Requirement: A key that GitHub hands out stays inside
+
+GitHub puts keys of its own into some replies of its API: one to clone a private repo, and links with a key in them. The gateway SHALL replace them before the step and the store get the reply.
+
+#### Scenario: A step reads about a private repo
+- **WHEN** a step with the grant `read` asks the API about a private repo, and the reply holds `temp_clone_token`
+- **THEN** the step and the kept reply hold asterisks in its place
+
 ### Requirement: The address ends with the launch
 
 When a launch ends, its addresses SHALL stop working, and a call that is still passing through SHALL be cut off. A call at an ended address SHALL be refused.
@@ -85,6 +93,10 @@ The gateway SHALL ask the connector of the connection which acts a call is, and 
 #### Scenario: One push with two branches
 - **WHEN** a step may push to one branch, and pushes to it and to `main` in one push
 - **THEN** the whole push is refused
+
+#### Scenario: A redirect inside the service
+- **WHEN** a service answers with a redirect to `/items`, with its own address in front or without
+- **THEN** the step gets the address of `/items` at the gateway, and a call there is checked like any other
 
 ### Requirement: The connector for GitHub knows its acts
 
@@ -137,6 +149,14 @@ A call whose start entry cannot be written SHALL NOT go out. A launch in which t
 #### Scenario: A store that refuses the start entry
 - **WHEN** the store refuses the start entry of a call
 - **THEN** the service gets no call, and the step gets an error
+
+### Requirement: A credential that does not come holds nothing up
+
+When the command for a credential does not end within 30 seconds, the kernel SHALL stop it with all that it started, and the call SHALL fail. The end of a launch SHALL stop it too.
+
+#### Scenario: A command that waits for an answer
+- **WHEN** the command for a credential waits for a person
+- **THEN** the call fails, the journal says that the command did not end, and other runs go on
 
 ### Requirement: A secret in the old way still works
 

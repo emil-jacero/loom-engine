@@ -39,12 +39,18 @@ type Gateway struct {
 	launches map[string]*GatewayLaunch
 }
 
-// NewGateway returns a gateway with the connections of the file at path. It
-// serves nothing before ModelProxy.Serve gives it the listener.
-func NewGateway(path string, journal OutsideJournal) *Gateway {
+// NewGateway returns a gateway with the connections of the person. It serves nothing before ModelProxy.Serve gives it the listener.
+func NewGateway(journal OutsideJournal) *Gateway {
 	return &Gateway{
-		Connections: func() (map[string]Connection, error) { return ReadConnections(path) },
-		Journal:     journal,
+		// The place of the file matters only to a step with a grant.
+		Connections: func() (map[string]Connection, error) {
+			path, err := ConnectionsFile()
+			if err != nil {
+				return nil, err
+			}
+			return ReadConnections(path)
+		},
+		Journal: journal,
 		client: &http.Client{
 			// A redirect goes back to the caller. A credential never follows
 			// one to another host.
@@ -147,12 +153,12 @@ func (l *GatewayLaunch) notRecorded(call string, err error) {
 // handles reports whether a request on the shared listener is for the
 // gateway and not for the model proxy.
 func (g *Gateway) handles(r *http.Request) bool {
-	return isProxyRequest(r) || strings.HasPrefix(r.URL.Path, connectionPath)
+	return g.isProxyRequest(r) || strings.HasPrefix(r.URL.Path, connectionPath)
 }
 
 // ServeHTTP handles one call of a launch.
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if isProxyRequest(r) {
+	if g.isProxyRequest(r) {
 		g.serveRead(w, r)
 		return
 	}
@@ -277,6 +283,7 @@ func (p *passing) pass(w http.ResponseWriter, r *http.Request) (OutsideCall, err
 		return refuse(err.Error())
 	}
 	scrub := newScrubber(secrets...)
+	scrub.marks = k.marks(p.path)
 
 	// The call is on record before it goes out. A call that cannot be
 	// recorded does not go out.
@@ -444,10 +451,16 @@ func (p *passing) replyHeader(to http.Header, resp *http.Response, conn Connecti
 	if resp.ContentLength >= 0 {
 		to.Set("Content-Length", fmt.Sprint(resp.ContentLength))
 	}
-	location := to.Get("Location")
+	// A relative address would lead to another place at the gateway than at
+	// the service.
+	location := ""
+	if at, err := resp.Location(); err == nil && p.address != "" {
+		location = scrub.text(at.String())
+		to.Set("Location", location)
+	}
 	base, _ := k.route(conn, p.path)
 	base = strings.TrimSuffix(base, "/")
-	if p.address == "" || !strings.HasPrefix(location, base+"/") {
+	if !strings.HasPrefix(location, base+"/") {
 		return
 	}
 	// The part of the path that the connector took off, such as api/v3, goes

@@ -85,7 +85,9 @@ func openGateway(t *testing.T, store *SQLite, connections string, grants ...Gran
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { proxy.Close() })
-	g := NewGateway(writeConnections(t, connections), store)
+	g := NewGateway(store)
+	path := writeConnections(t, connections)
+	g.Connections = func() (map[string]Connection, error) { return ReadConnections(path) }
 	proxy.Serve(g)
 	l, err := g.Open(LaunchCaller{Run: callRun, Step: callStep, Workflow: "toy",
 		Actor: Actor{Kind: ActorLaunch, Name: "run/" + callRun + "/step/" + callStep + "/visit/1/launch/1", For: &LocalPerson}}, grants)
@@ -390,6 +392,10 @@ func TestARedirectGoesBackToTheStepWithoutTheKey(t *testing.T) {
 	service = newOutsideService(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/away" {
 			w.Header().Set("Location", elsewhere.URL+"/x")
+		} else if r.URL.Path == "/a/relative" {
+			w.Header().Set("Location", "../items?a=1")
+		} else if r.URL.Path == "/rooted" {
+			w.Header().Set("Location", "/items")
 		} else {
 			w.Header().Set("Location", service.URL+"/items")
 		}
@@ -399,6 +405,12 @@ func TestARedirectGoesBackToTheStepWithoutTheKey(t *testing.T) {
 	base := l.ConnectionURL("service")
 	if _, _, h := callOut(t, "GET", base+"/here", "", nil); h.Get("Location") != base+"/items" {
 		t.Fatalf("a redirect inside the service leads to %q", h.Get("Location"))
+	}
+	if _, _, h := callOut(t, "GET", base+"/a/relative", "", nil); h.Get("Location") != base+"/items?a=1" {
+		t.Errorf("a relative redirect leads to %q", h.Get("Location"))
+	}
+	if _, _, h := callOut(t, "GET", base+"/rooted", "", nil); h.Get("Location") != base+"/items" {
+		t.Errorf("a redirect with no host leads to %q", h.Get("Location"))
 	}
 	if _, _, h := callOut(t, "GET", base+"/away", "", nil); h.Get("Location") != elsewhere.URL+"/x" || elsewhere.calls() != 0 {
 		t.Fatalf("a redirect away leads to %q, and %d calls went there", h.Get("Location"), elsewhere.calls())
@@ -533,5 +545,53 @@ func TestAFileOfConnectionsIsChecked(t *testing.T) {
 	}
 	if got, err := ReadConnections(filepath.Join(t.TempDir(), "none.json")); err != nil || len(got) != 0 {
 		t.Fatalf("a missing file gave %v, %v", got, err)
+	}
+}
+
+func TestAPlaceWithNoCredentialIsNotRepeated(t *testing.T) {
+	// Fails when: a person writes the key where its place belongs, and an error or the journal holds it
+	for _, scheme := range []string{"env://", "file://"} {
+		store := callStore(t)
+		_, l := openGateway(t, store, `{"connections": {"service": {"connector": "http", "url": "http://127.0.0.1:1", "acts": ["GET"], "credential": "`+scheme+standInKey+`"}}}`,
+			Grant{Connection: "service", Acts: []string{"GET"}, On: []string{"*"}})
+		status, body, _ := callOut(t, "GET", l.ConnectionURL("service")+"/items", "", nil)
+		if status != 502 {
+			t.Errorf("%s: got %d", scheme, status)
+		}
+		noKeyIn(t, "the reply", body)
+		noKeyInStore(t, store)
+	}
+}
+
+func TestACommandForACredentialThatWaitsIsStopped(t *testing.T) {
+	// Fails when: a command that started another one holds up the call, and with it the end of its launch
+	old := credentialTime
+	credentialTime = 300 * time.Millisecond
+	defer func() { credentialTime = old }()
+	store := callStore(t)
+	_, l := openGateway(t, store, `{"connections": {"service": {"connector": "http", "url": "http://127.0.0.1:1", "acts": ["GET"], "credential": "cmd://sleep 20 | head -1"}}}`,
+		Grant{Connection: "service", Acts: []string{"GET"}, On: []string{"*"}})
+	started := time.Now()
+	if status, _, _ := callOut(t, "GET", l.ConnectionURL("service")+"/items", "", nil); status != 502 {
+		t.Errorf("got %d", status)
+	}
+	if err := l.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if took := time.Since(started); took > 10*time.Second {
+		t.Errorf("the call took %s", took)
+	}
+	if c := outsideCalls(t, store, callRun)[0]; !strings.Contains(c.Reason, "did not end within") {
+		t.Errorf("got %+v", c)
+	}
+}
+
+func TestAGatewayWithNoPlaceForConnectionsServesOtherSteps(t *testing.T) {
+	// Fails when: loom serve needs HOME for steps that reach nothing outside
+	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "LOOM_CONNECTIONS"} {
+		t.Setenv(name, "")
+	}
+	if _, err := NewGateway(callStore(t)).Connections(); err == nil {
+		t.Error("the connections have a place, so this test shows nothing")
 	}
 }

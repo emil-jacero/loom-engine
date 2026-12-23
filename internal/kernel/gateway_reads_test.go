@@ -210,3 +210,18 @@ func TestACallerThatIsNoStepReadsFromAHost(t *testing.T) {
 		t.Errorf("the entry of the read: %+v", c)
 	}
 }
+
+func TestAConnectionWorksThroughTheWebProxy(t *testing.T) {
+	// Fails when: a step that sets the gateway as the proxy of every call no longer reaches its connection
+	t.Setenv("STANDIN_KEY", standInKey)
+	service := newOutsideService(t, nil)
+	_, l := openGateway(t, callStore(t), serviceConnection(service.URL, ""),
+		Grant{Connection: "service", Acts: []string{"GET"}, On: []string{"/items"}}, Grant{Hosts: []string{"pypi.org"}})
+	status, body, err := readThrough(t, service.Server, l.ProxyURL(), "GET", l.ConnectionURL("service")+"/items")
+	if err != nil || status != 200 || service.calls() != 1 || service.got[0].Header.Get("Proxy-Authorization") != "" {
+		t.Fatalf("got %d %q %v", status, body, err)
+	}
+	if status, _, _ := readThrough(t, service.Server, l.ProxyURL(), "GET", l.ConnectionURL("service")+"/other"); status != 403 {
+		t.Errorf("a call with no grant: got %d", status)
+	}
+}

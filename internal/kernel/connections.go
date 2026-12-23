@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -212,33 +213,52 @@ func envOfCredentials(connections map[string]Connection) []string {
 // reply by chance.
 const minCredential = 8
 
+// credentialTime is how long the command for a credential may take. A
+// variable, so that a test can lower it.
+var credentialTime = 30 * time.Second
+
 // readCredential reads the credential of a connection from its place. The
-// error says what went wrong and holds nothing of what was read.
+// error says what went wrong and holds nothing of what was read, nor of the
+// place, because a person may have written the key itself there.
 func (c Connection) readCredential(ctx context.Context) (string, error) {
 	scheme, rest, _ := strings.Cut(c.Credential, "://")
 	var raw string
 	switch scheme {
 	case "env":
-		raw = os.Getenv(rest)
-		if raw == "" {
-			return "", fmt.Errorf("the variable %s is not set", rest)
+		if raw = os.Getenv(rest); raw == "" {
+			return "", errors.New("the variable that it names is not set")
 		}
 	case "file":
 		data, err := os.ReadFile(rest)
 		if err != nil {
-			return "", err
+			var at *fs.PathError
+			if errors.As(err, &at) {
+				err = at.Err
+			}
+			return "", fmt.Errorf("the file that it names: %w", err)
 		}
 		raw = string(data)
 	case "cmd":
-		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		ctx, cancel := context.WithTimeout(ctx, credentialTime)
 		defer cancel()
+		cmd := exec.CommandContext(ctx, "sh", "-c", rest)
+		// A session of its own has no terminal, so the command cannot wait
+		// for an answer there. It is also a process group, so what the
+		// command started ends with it.
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+		cmd.WaitDelay = time.Second
 		// The output of the command, its errors too, can hold the key.
-		out, err := exec.CommandContext(ctx, "sh", "-c", rest).Output()
-		if err != nil {
-			var exit *exec.ExitError
-			if errors.As(err, &exit) {
-				return "", fmt.Errorf("the command for it ended with %s", exit.ProcessState)
-			}
+		out, err := cmd.Output()
+		var exit *exec.ExitError
+		switch {
+		case errors.Is(ctx.Err(), context.DeadlineExceeded):
+			return "", fmt.Errorf("the command for it did not end within %s", credentialTime)
+		case ctx.Err() != nil:
+			return "", errors.New("the call ended before the command for it")
+		case errors.As(err, &exit):
+			return "", fmt.Errorf("the command for it ended with %s", exit.ProcessState)
+		case err != nil:
 			return "", errors.New("the command for it could not be run")
 		}
 		raw = string(out)

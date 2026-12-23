@@ -16,6 +16,70 @@ import (
 type scrubber struct {
 	secrets [][]byte // longest first
 	held    []byte   // the last bytes of the stream so far
+
+	marks []string // what a service writes in front of a key of its own
+	at    markReader
+}
+
+// A service can hand out keys of its own, which nobody knows before. A mark
+// that ends in a quote is the name of a field of a JSON text, and the key is
+// the string after it. A mark that ends in = is a part of a web address, and
+// the key is what follows.
+type markReader struct {
+	last  []byte // the last bytes, as many as the longest mark
+	state markState
+}
+
+type markState int
+
+const (
+	noMark     markState = iota
+	afterField           // between the name of a field and its value
+	inField              // in the string of the field
+	inAddress            // in the part of a web address
+)
+
+// hide replaces the keys that follow a mark in b, in place. r goes along a
+// stream, so a mark may be cut in two.
+func (s *scrubber) hide(r *markReader, b []byte) {
+	for i, c := range b {
+		switch r.state {
+		case afterField:
+			if c == '"' {
+				r.state = inField
+			} else if c != ':' && c != ' ' && c != '\t' && c != '\r' && c != '\n' {
+				r.state = noMark
+			}
+		case inField:
+			if c == '"' {
+				r.state = noMark
+			} else {
+				b[i] = '*'
+			}
+			continue
+		case inAddress:
+			if c > ' ' && c != '"' && c != '\'' && c != '&' && c != '#' && c != '\\' && c != '<' && c != '>' && c != ')' {
+				b[i] = '*'
+				continue
+			}
+			r.state = noMark
+		}
+		r.last = append(r.last, c)
+		if len(r.last) > 64 {
+			r.last = slices.Clone(r.last[32:])
+		}
+		if c != '"' && c != '=' || r.state != noMark {
+			continue
+		}
+		for _, mark := range s.marks {
+			if bytes.HasSuffix(r.last, []byte(mark)) {
+				r.state = inAddress
+				if c == '"' {
+					r.state = afterField
+				}
+			}
+		}
+	}
 }
 
 // newScrubber looks for the given texts, and for each of them also in base64,
@@ -57,6 +121,7 @@ func (s *scrubber) mask(b []byte) {
 
 func (s *scrubber) text(v string) string {
 	b := []byte(v)
+	s.hide(&markReader{}, b)
 	s.mask(b)
 	return string(b)
 }
@@ -68,6 +133,7 @@ func (s *scrubber) text(v string) string {
 // does, and a caller that chooses the text could work out the secret from it.
 func (s *scrubber) next(p []byte) []byte {
 	b := append(s.held, p...)
+	s.hide(&s.at, b[len(s.held):])
 	s.mask(b)
 	keep := 0
 	if len(s.secrets) > 0 {

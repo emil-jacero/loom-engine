@@ -136,3 +136,42 @@ func TestAConnectionToGitHubServesGitAndTheAPI(t *testing.T) {
 		t.Errorf("got the entry %+v", c)
 	}
 }
+
+func TestAKeyThatGitHubHandsOutStaysInside(t *testing.T) {
+	// Fails when: a step that may read a private repo gets the key that GitHub puts into the reply, whole or cut in two, or another text of the reply is changed
+	reply := `{"name": "shop", "temp_clone_token" : "ABCSECRETDEF", "note": "a token=kept", "download_url":"https://raw.example/me/shop/main/a?token=ABCSECRETDEF","next":"https://raw.example/a?b=1\u0026token=ABCSECRETDEF","temp_clone_token":null,"last":"temp_clone_token"}`
+	want := strings.ReplaceAll(reply, "ABCSECRETDEF", "************")
+	marks := githubConnector{}.marks("api/v3/repos/me/shop")
+	for size := 1; size < len(reply); size++ {
+		s := newScrubber(standInKey)
+		s.marks = marks
+		var got strings.Builder
+		for part := range slices.Chunk([]byte(reply), size) {
+			got.Write(s.next(part))
+		}
+		got.Write(s.rest())
+		if got.String() != want {
+			t.Fatalf("in parts of %d: got %s", size, got.String())
+		}
+	}
+
+	t.Setenv("STANDIN_KEY", standInKey)
+	service := newOutsideService(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Location", "https://codeload.example/me/shop?token=ABCSECRETDEF")
+		io.WriteString(w, reply) //nolint:errcheck
+	})
+	store := callStore(t)
+	_, l := openGateway(t, store, `{"connections": {"forge": {"connector": "github", "url": "`+service.URL+`", "credential": "env://STANDIN_KEY", "acts": ["read"]}}}`,
+		Grant{Connection: "forge", Acts: []string{"read"}, On: []string{"me/shop"}})
+	_, body, header := callOut(t, "GET", l.ConnectionURL("forge")+"/api/v3/repos/me/shop", "", nil)
+	if body != want || strings.Contains(header.Get("Location"), "SECRET") {
+		t.Errorf("the step got %s and the header %q", body, header.Get("Location"))
+	}
+	if err := l.Close(); err != nil {
+		t.Fatal(err)
+	}
+	kept, _, err := store.Body(outsideCalls(t, store, callRun)[0].Reply.Digest)
+	if err != nil || string(kept) != want {
+		t.Errorf("the store keeps %s, %v", kept, err)
+	}
+}

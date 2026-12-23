@@ -46,7 +46,8 @@ func runOutsideLooking(t *testing.T, store *SQLite, connections, script, lookFor
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { proxy.Close() })
-	proxy.Serve(NewGateway(writeConnections(t, connections), store))
+	t.Setenv("LOOM_CONNECTIONS", writeConnections(t, connections))
+	proxy.Serve(NewGateway(store))
 	config, err := json.Marshal(map[string]any{
 		"script": script, "look_for": []string{lookFor[:9], lookFor[9:]},
 		"ask_for": []string{"env://STANDIN_KEY", "file:///proc/self/environ", "cmd://printenv STANDIN_KEY"}})

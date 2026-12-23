@@ -695,11 +695,7 @@ func serve(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, arti
 	defer proxy.Close()
 	// Every other call of a step to the outside goes through the gateway, on
 	// the same listener.
-	connections, err := kernel.ConnectionsFile()
-	if err != nil {
-		return err
-	}
-	proxy.Serve(kernel.NewGateway(connections, store))
+	proxy.Serve(kernel.NewGateway(store))
 	runner.Proxy = proxy
 	k := kernel.Kernel{Store: store, Runner: runner, Artifacts: artifacts, Timeout: *timeout, Poll: *poll}
 	return k.Serve(ctx, *poll, *drain)

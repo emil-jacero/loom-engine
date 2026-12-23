@@ -28,6 +28,7 @@ Status: that a step holds no key and that the gateway records every call was dec
 - Bad: each service whose addresses do not say what happens needs a connector in Go.
 - Bad: the network of a step is still open. A step can go round the gateway, with no key. The thread `closed-engine` closes that.
 - Bad: the last bytes of a stream of events, as many as the key is long, reach the step only with the next event.
+- Bad: a service can hand out keys of its own. The connector `github` knows those of GitHub, and the connector `http` knows none.
 - Bad: a key that a service puts into a longer text and then encodes is not found in the reply.
 - Confirmation: `internal/kernel/gateway_test.go` and `connector_github_test.go` at the HTTP interface, and `gateway_integration_test.go`, where a real step searches for the key.
 

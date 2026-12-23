@@ -39,7 +39,12 @@ func (l *GatewayLaunch) ProxyURL() string {
 }
 
 // isProxyRequest reports whether a caller uses the listener as its web proxy.
-func isProxyRequest(r *http.Request) bool {
+// A program that uses it for every call also sends it those to a connection,
+// and they are taken as what they are.
+func (g *Gateway) isProxyRequest(r *http.Request) bool {
+	if r.Method != http.MethodConnect && r.URL.Host == g.address && strings.HasPrefix(r.URL.Path, connectionPath) {
+		return false
+	}
 	return r.Method == http.MethodConnect || r.URL.IsAbs()
 }
 

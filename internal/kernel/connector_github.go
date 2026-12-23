@@ -69,6 +69,16 @@ func (githubConnector) route(c Connection, path string) (string, string) {
 	return c.URL, path
 }
 
+// marks of the API: a reply about a private repo holds a key to clone it, and
+// links to its files with a key in them. Each works for some minutes, for
+// anybody, and past the gateway.
+func (githubConnector) marks(path string) []string {
+	if strings.HasPrefix(path, githubAPI) {
+		return []string{`"temp_clone_token"`, "?token=", "&token=", `\u0026token=`}
+	}
+	return nil
+}
+
 func (githubConnector) authorize(h http.Header, _ Connection, path, key string) []string {
 	if strings.HasPrefix(path, githubAPI) {
 		return setHeader(h, "Authorization", "Bearer "+key, key)

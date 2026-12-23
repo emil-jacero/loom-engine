@@ -46,6 +46,9 @@ type connector interface {
 	// authorize adds the credential to the headers of a call and returns
 	// the secret texts that it added.
 	authorize(h http.Header, c Connection, path, key string) []string
+	// marks are what the service writes in front of a key of its own that it
+	// hands out in a reply (scrubber).
+	marks(path string) []string
 }
 
 var connectors = map[string]connector{
@@ -80,6 +83,8 @@ func (httpConnector) checkAct(name string) error {
 	}
 	return fmt.Errorf("names the act %q, and the acts of the connector http are the methods %s", name, strings.Join(httpActs, ", "))
 }
+
+func (httpConnector) marks(string) []string { return nil }
 
 func (httpConnector) route(c Connection, path string) (string, string) { return c.URL, path }
 
