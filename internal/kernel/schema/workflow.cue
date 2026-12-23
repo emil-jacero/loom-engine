@@ -38,7 +38,30 @@ import "struct"
 	secrets?:       {[string & !=""]: string & !=""}
 	builtin_tools?: [...(string & =~"^\\p{Lu}")]
 	snapshot?:      string & !=""
+	takes?:         [...#Take]
+	gives?:         [...#Give]
 	on?:            #AgentTransitions
+}
+
+// #Take names one thing that a step gets: an input of the run, a memory, the
+// answer of a gate, or a thing that a step gives, by the id of the step and
+// its name there. The Go checks after the schema refuse an entry that names no
+// source or more than one, and a name that nothing gives.
+#Take: {
+	input?:  string & !=""
+	memory?: string & !=""
+	answer?: string & !=""
+	step?:   string & !=""
+	name?:   string & !=""
+}
+
+// #Give is one thing that a step hands over: a member of its output, whose
+// media type is application/json, or a file. A name may end in /*, and a media
+// type may be type/* or */*.
+#Give: {
+	name:       string & !=""
+	kind?:      string & !=""
+	media_type: string & !=""
 }
 
 // #AgentTransitions maps Loom's closed step outcomes to targets.

@@ -35,6 +35,39 @@ A workflow is a folder containing `workflow.json` and optional local step module
 - `loom check <workflow>` runs schema, graph, and module reference checks with no store write and no Dagger call. `sh scripts/check.sh` runs it over every folder under `workflows/`.
 - `loom start` pins every referenced module upfront, stores the combined digest in `module_digest`, and records per-step resolved refs and digests in `loom.run.start`. The digest leaves out a module that a step reaches through a Dagger client, such as `modules/tools` (`docs/program-design.md`). `loom serve` passes `--allow-llm` only for remote Git `agent` modules, never for local modules or the modules of pages.
 
+## What a step takes in and gives out
+
+An agent step says in `workflow.json` what it gets and what it hands over. `write` of a research workflow, for example:
+
+```json
+"write": {
+  "kind": "agent",
+  "module": "./modules/write",
+  "takes": [
+    {"input": "question"},
+    {"answer": "plan"},
+    {"step": "research", "name": "findings"}
+  ],
+  "gives": [
+    {"name": "report.md", "kind": "report", "media_type": "text/markdown"}
+  ],
+  "on": {"done": "deliver"}
+}
+```
+
+Each entry of `takes` names one source:
+
+| Entry | What the step gets |
+|---|---|
+| `{"input": "question"}`, `{"input": "prompt"}` | An input of the run |
+| `{"memory": "<name>"}` | The bound revision of a declared memory |
+| `{"answer": "<gate>"}` | The last answer of that gate |
+| `{"step": "<step>", "name": "<name>"}` | A thing that the step gave, from its last visit that ended as `done` |
+
+Each entry of `gives` has a `name` and a `media_type`, and may have a `kind`. A thing is either data, a member of the `output` of the envelope with the media type `application/json`, or a file, an entry of its `artifacts`. A name may end in `/*`, such as `sources/*`, and then stands for every name below that folder. A media type may be `text/*` or `*/*`.
+
+`loom check` refuses a name in `takes` that nothing gives, and a step or a gate that never runs before the step that takes from it. The error names the step and the name. A gate has no `takes` and no `gives`: it says what it shows, and which answers and fields it gives. The secrets, the config and the snapshot argument of a step have their own keys.
+
 ## Gates, methods and pages
 
 A gate declares its gate kind in `workflow.json` (ADR 0029). The gate kind says what the gate asks of a person. A gate lists no methods: each method answers the kinds it can.

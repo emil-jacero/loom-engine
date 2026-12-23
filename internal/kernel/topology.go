@@ -597,6 +597,14 @@ type Step struct {
 	// snapshot folder. It is optional, and a step with no name reads no
 	// snapshot. ParseManifest checks it.
 	Snapshot string `json:"snapshot,omitempty"` // agent
+
+	// Takes names what the step gets, and Gives what it hands over. The
+	// kernel puts nothing else into the bundle, and refuses anything else in
+	// the envelope. Both are nil on a run stored before steps declared them:
+	// such a step gets every earlier output, and may hand over anything. An
+	// empty list is kept apart from nil in JSON, and means nothing.
+	Takes []Take `json:"takes,omitzero"` // agent
+	Gives []Give `json:"gives,omitzero"` // agent
 }
 
 // Step returns the step with the given id.

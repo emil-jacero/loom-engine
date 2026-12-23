@@ -87,6 +87,9 @@ func ParseManifest(data []byte) (Topology, error) {
 	if err := checkManifestGraph(t); err != nil {
 		return Topology{}, err
 	}
+	if err := checkTakes(t); err != nil {
+		return Topology{}, err
+	}
 	return t, nil
 }
 
@@ -113,10 +116,10 @@ func hasOldSlotsKey(data []byte) bool {
 	return ok
 }
 
-// formError runs the Go checks of the gate forms and of the methods of
-// feedback artifacts on a manifest that the schema refused. It returns nil
-// when the manifest cannot be read loosely or when no gate and no method
-// breaks a rule. A page or an annotate method with no function is read as
+// formError runs the Go checks of the gate forms, of the takes and gives of
+// each step and of the methods of feedback artifacts on a manifest that the
+// schema refused. It returns nil when the manifest cannot be read loosely or
+// when none of them breaks a rule. A page or an annotate method with no function is read as
 // the schema reads it, with the function annotate.
 func formError(data []byte) error {
 	var raw struct {
@@ -144,6 +147,9 @@ func formError(data []byte) error {
 			s.Page = &page
 		}
 		if err := s.check(); err != nil {
+			return fmt.Errorf("manifest: %w", err)
+		}
+		if err := s.checkContract(); err != nil {
 			return fmt.Errorf("manifest: %w", err)
 		}
 	}
@@ -209,6 +215,9 @@ func checkManifestTopology(t Topology) error {
 			return err
 		}
 		if err := s.checkBuiltinTools(); err != nil {
+			return err
+		}
+		if err := s.checkContract(); err != nil {
 			return err
 		}
 	}
