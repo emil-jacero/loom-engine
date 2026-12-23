@@ -2,7 +2,7 @@
 
 Status: decided by the owner, 2026-12-23, in verify of the change `gate-link` (the answers to F233 and F234, and to F270). The change `gate-link` builds it. It supersedes point 2 of ADR 0023 for how the token is carried and which requests need it.
 
-**Context.** ADR 0023 has the viewer on a non-loopback address print a URL with a random token and refuse every request without it. The first build kept the token in a cookie. A cookie is not scoped by port, so the review page that the viewer opens on another port of the same host got the token (CWE-200, found in verify pass 1), and a plain form post from another site could start pages (CWE-352). This decision binds the server of `loom view` and the run page. The drivers, in order, are: no page on another port gets the token, a request from another site gets nothing done, and the token stays in the URL that the person opens.
+**Context.** ADR 0023 has the viewer on a non-loopback address print a URL with a random token and refuse every request without it. The first build kept the token in a cookie. A cookie is not scoped by port, so the review page that the viewer opens on another port of the same host got the token (CWE-200, found in verify pass 1), and a plain form post from another site could start pages (CWE-352). This decision binds the server of `loom view` and the run page. The drivers, in order, are: no page on another port gets the token, a request from another site gets nothing done, and the token stays out of the address bar, the history and the logs, while the person opens one printed URL.
 
 ## Decided
 
@@ -14,7 +14,7 @@ Status: decided by the owner, 2026-12-23, in verify of the change `gate-link` (t
 ## Considered
 
 - **A cookie with the token, as the first build did.** Rejected: a cookie is not scoped by port, so a review page on another port gets the token, and a form post from another site carries it. This fails the first two drivers.
-- **The token in the query of every request.** Rejected: it stays in the address bar, the history and the logs of each request; the header keeps it out of the URL of a route.
+- **The token in the query of every request.** Rejected: it stays in the address bar, the history and the logs of each request, while the header keeps it out of the URL of a route. This fails the third driver.
 
 ## Consequences
 

@@ -7,7 +7,7 @@ Status: decided by the owner, 2026-12-22, in the Idea phase of the change `gate-
 ## Decided
 
 1. **The viewer starts the review page** of a waiting gate on a person's request, through the same kernel function as `loom open`, and gives the page's address to the new tab.
-2. **The viewer saves the page's result and stops the page,** as `loom open` does. A page ends when its result is saved, and when the viewer stops.
+2. **The viewer saves the page's result and stops the page,** as `loom open` does. A page ends when its result is saved, when the viewer stops, and when its run no longer waits at the page's gate (answered another way, abandoned or gone), which the viewer sees within about a second.
 
 ## Considered
 

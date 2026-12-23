@@ -2,7 +2,7 @@
 
 Status: decided by the owner, 2026-12-22, in the Idea phase of the change `gate-link`. The change `gate-link` builds it. It supersedes points 2, 3 and 4 of ADR 0009 for gates.
 
-**Context.** ADR 0009 lets a workflow list the methods of a gate by name, `command` and `annotate`, and refuses an answer through a method that the gate does not list. The viewer is to answer gates, and the Pane is to answer them later, and the owner wants the gate system to be modular. With methods listed by name, every new method means an edit of every workflow, and a form gate needs a method of its own too. The reason ADR 0009 gave for its list was that an author must be able to require that a person sees the artifact before a review is approved. This decision binds the gate form of `workflow.json`, its schema, the answer path of the kernel and every method. The drivers, in order, are: a new method edits no workflow, the command line stays a way out of every gate, and one check of every answer in the kernel.
+**Context.** ADR 0009 lets a workflow list the methods of a gate by name, `command` and `annotate`, and refuses an answer through a method that the gate does not list. The viewer is to answer gates, and the Pane is to answer them later, and the owner wants the gate system to be modular. With methods listed by name, every new method means an edit of every workflow, and a form gate needs a method of its own too. The reason ADR 0009 gave for its list was that an author must be able to require that a person sees the artifact before a review is approved. This decision binds the gate form of `workflow.json`, its schema, the answer path of the kernel and every method. The drivers, in order, are: a new method edits no workflow; the command line stays a way out of every gate; one check of every answer in the kernel; and the gate itself says what it is about, so that the viewer and `loom status` can show it, and a later kind such as a grant declares what it needs.
 
 ## Decided
 
@@ -14,8 +14,8 @@ Status: decided by the owner, 2026-12-22, in the Idea phase of the change `gate-
 ## Considered
 
 - **List methods by name, as ADR 0009 does, with a method `viewer`.** Rejected: each new method edits every workflow, and the list grows with each method and each kind. This fails the first driver.
-- **The kernel infers the kind from what a gate carries:** artifacts mean a review, fields mean a form, nothing means a choice. Rejected: the later `grant` kind has no mark to infer from and cannot be told from a choice, so the viewer and `loom status` could not say what a gate is about, and the kernel would check an answer against a guess.
-- **Each method checks the answers that it takes.** Rejected: the rules of a gate are then written once for each method, a new method can skip them, and the kernel no longer holds the one check of every answer.
+- **The kernel infers the kind from what a gate carries:** artifacts mean a review, fields mean a form, nothing means a choice. Rejected: the gate then does not say what it is about, and a later kind such as a grant has no mark to infer from and cannot be told from a choice. This fails the fourth driver.
+- **Each method checks the answers that it takes.** Rejected: the rules of a gate are then written once for each method, and a new method can skip them. This fails the third driver.
 
 ## Consequences
 
