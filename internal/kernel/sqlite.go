@@ -266,7 +266,7 @@ func (s *SQLite) CreateRun(r Run) error {
 		if len(r.Modules) > 0 {
 			body["modules"] = r.Modules
 		}
-		attrs := map[string]any{"workflow": r.Workflow, "module": r.Module, "module_digest": r.ModuleDigest}
+		attrs := map[string]any{"workflow": r.Workflow, "module": r.Module, "module_digest": r.ModuleDigest, "started_by": r.Starter()}
 		if r.Snapshot != nil {
 			attrs["snapshot"] = r.Snapshot
 		}
@@ -343,6 +343,9 @@ func (s *SQLite) NextReady(skip ...string) (Run, bool, error) {
 		return Run{}, false, err
 	}
 	if r.Memory, err = ReadBoundMemory(entries); err != nil {
+		return Run{}, false, fmt.Errorf("run %s: %w", r.ID, err)
+	}
+	if r.StartedBy, err = readStarter(entries); err != nil {
 		return Run{}, false, fmt.Errorf("run %s: %w", r.ID, err)
 	}
 	return r, true, nil

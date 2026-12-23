@@ -80,6 +80,7 @@ func (k *Kernel) Tick(ctx context.Context) (bool, error) {
 	} else {
 		launchCtx, cancel = context.WithCancel(ctx)
 	}
+	launchCtx = withLaunchCaller(launchCtx, nextLaunch(run))
 	stop := k.watch(run.ID, cancel)
 	out, err := k.Runner.Launch(launchCtx, run.Module, step, bundle, folder)
 	cancel()

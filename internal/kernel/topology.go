@@ -609,6 +609,10 @@ type Step struct {
 	// empty list is kept apart from nil in JSON, and means nothing.
 	Takes []Take `json:"takes,omitzero"` // agent
 	Gives []Give `json:"gives,omitzero"` // agent
+
+	// Grants names what the step may reach outside, through the gateway. It
+	// is optional, and a step without it reaches nothing there.
+	Grants []Grant `json:"grants,omitempty"` // agent
 }
 
 // Step returns the step with the given id.

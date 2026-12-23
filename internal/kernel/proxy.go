@@ -35,6 +35,7 @@ type ModelProxy struct {
 
 	mu       sync.Mutex
 	launches map[string]*ProxyLaunch
+	gateway  *Gateway // nil when no gateway shares the listener
 }
 
 // ProxyLaunch is the address of one launch. Dagger sends the launch's model
@@ -96,6 +97,23 @@ func StartModelProxy(listen, upstream string, calls CallJournal) (*ModelProxy, e
 	return p, nil
 }
 
+// Serve has the proxy hand the calls to the outside that reach its listener
+// to the gateway. So a step has one place to reach, with an address of its
+// own for each door. Call it before the first launch.
+func (p *ModelProxy) Serve(g *Gateway) {
+	g.address = p.listener.Addr().String()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.gateway = g
+}
+
+// Gateway returns the gateway that shares the listener, or nil.
+func (p *ModelProxy) Gateway() *Gateway {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.gateway
+}
+
 // Close stops the proxy and ends the calls that are passing through it.
 func (p *ModelProxy) Close() error { return p.server.Close() }
 
@@ -151,8 +169,13 @@ func refusal(tool string) string {
 	return fmt.Sprintf("the model called %s, which this step does not allow", tool)
 }
 
-// ServeHTTP handles one model call of a launch.
+// ServeHTTP handles one model call of a launch, or hands a call to the
+// outside to the gateway.
 func (p *ModelProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if g := p.Gateway(); g != nil && g.handles(r) {
+		g.ServeHTTP(w, r)
+		return
+	}
 	token, path, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/launch/"), "/")
 	p.mu.Lock()
 	l := p.launches[token]
