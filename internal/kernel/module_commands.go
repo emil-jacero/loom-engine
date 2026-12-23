@@ -1,6 +1,7 @@
 package kernel
 
 import (
+	"bytes"
 	"fmt"
 	"io/fs"
 	"os"
@@ -12,21 +13,54 @@ import (
 
 // Dagger gives every command in a container a token for its own API, unless
 // the call that runs the command turns that off. With the token a command can
-// start containers and have the engine read a page for it. The code of a
-// module needs the API. A command does not, and a model may have chosen it.
-// Dagger has no setting for all commands, so Loom reads the source of each
-// step module and refuses a call that leaves the API on.
+// start containers and have the engine read for it. The code of a module
+// needs the API. A command does not, and a model may have chosen it. Dagger
+// has no setting for all commands, so Loom reads the source of each step
+// module, and of the modules that it calls, and refuses a call that leaves
+// the API on. It does not have the source of a module that is not on this
+// computer, so that one is not checked.
 
 // commandCalls are the calls of Dagger's API that run a command, and the
 // argument that turns the API off, by the ending of the source file.
-var commandCalls = map[string]struct{ call, off *regexp.Regexp }{
-	".py": {regexp.MustCompile(`\.(with_exec|as_service|up|terminal|with_default_terminal_cmd)\(`), regexp.MustCompile(`\bdisable_dagger_in_dagger\s*=\s*True\b`)},
-	".go": {regexp.MustCompile(`\.(WithExec|AsService|Up|Terminal|WithDefaultTerminalCmd)\(`), regexp.MustCompile(`\bDisableDaggerInDagger:\s*true\b`)},
-	".ts": {regexp.MustCompile(`\.(withExec|asService|up|terminal|withDefaultTerminalCmd)\(`), regexp.MustCompile(`\bdisableDaggerInDagger:\s*true\b`)},
+var commandCalls = map[string]language{
+	".py": {call: regexp.MustCompile(`\.\s*(with_exec|as_service|up|terminal|with_default_terminal_cmd)\s*\(`), off: regexp.MustCompile(`\bdisable_dagger_in_dagger\s*=\s*True\b`),
+		comments: map[string]string{"#": "\n"}, quotes: []string{`"""`, `'''`, `"`, `'`}, filled: regexp.MustCompile(`(?i)\b(f|fr|rf|t|tr|rt)["']+$`)},
+	".go": {call: regexp.MustCompile(`\.\s*(WithExec|AsService|Up|Terminal|WithDefaultTerminalCmd)\s*\(`), off: regexp.MustCompile(`\bDisableDaggerInDagger\s*:\s*true\b`),
+		comments: map[string]string{"//": "\n", "/*": "*/"}, quotes: []string{`"`, `'`, "`"}},
+	".ts": {call: regexp.MustCompile(`\.\s*(withExec|asService|up|terminal|withDefaultTerminalCmd)\s*\(`), off: regexp.MustCompile(`\bdisableDaggerInDagger\s*:\s*true\b`),
+		comments: map[string]string{"//": "\n", "/*": "*/"}, quotes: []string{`"`, `'`, "`"}, filled: regexp.MustCompile("`$")},
+}
+
+// language is what the check knows of the language of a source file.
+type language struct {
+	call, off *regexp.Regexp
+	comments  map[string]string // how a comment begins, and how it ends
+	quotes    []string          // around a text, the longer ones first
+	// filled matches the beginning of a text that has code in it, such as
+	// f"{a}". With none, no text has.
+	filled *regexp.Regexp
 }
 
 // notSource are the folders of a module that Dagger generates, and its tests.
 var notSource = []string{"sdk", "clients", "tests", filepath.Join("internal", "dagger"), "node_modules", "__pycache__"}
+
+// checkStepCommands checks the module of a step, and every module that it
+// calls whose source is here.
+func checkStepCommands(step, module string) error {
+	modules, err := modulesOf(module)
+	if err != nil {
+		return fmt.Errorf("workflow: step %q: %w", step, err)
+	}
+	for _, m := range modules {
+		if IsRemoteModuleRef(m) {
+			continue
+		}
+		if err := checkCommands(step, m); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 // checkCommands refuses a step module with a command that can call Dagger's
 // own API. It reads the source as text, so it is a guard against a slip of
@@ -47,12 +81,13 @@ func checkCommands(step, module string) error {
 		if !ok || !e.Type().IsRegular() {
 			return nil
 		}
-		source, err := os.ReadFile(path)
+		raw, err := os.ReadFile(path)
 		if err != nil {
 			return err
 		}
+		source := rule.code(raw)
 		for _, at := range rule.call.FindAllIndex(source, -1) {
-			if rule.off.Match(argumentsAt(source, at[1])) {
+			if rule.off.Match(ownArguments(source, at[1])) {
 				continue
 			}
 			line := 1 + strings.Count(string(source[:at[0]]), "\n")
@@ -62,29 +97,79 @@ func checkCommands(step, module string) error {
 	})
 }
 
-// argumentsAt returns the source from the first argument of a call to the
-// bracket that closes it.
-func argumentsAt(source []byte, start int) []byte {
-	open := 1
-	var quote byte
-	for i := start; i < len(source); i++ {
-		c := source[i]
-		switch {
-		case quote != 0:
-			if c == '\\' {
-				i++
-			} else if c == quote {
-				quote = 0
-			}
-		case c == '"' || c == '\'' || c == '`':
-			quote = c
-		case c == '(' || c == '[' || c == '{':
-			open++
-		case c == ')' || c == ']' || c == '}':
-			if open--; open == 0 {
-				return source[start:i]
+// code returns the source with a space for each letter of a comment and of a
+// text, so that only code is left, at the same places. In a text that has
+// code in it, the calls that run a command stay, and nothing else: there the
+// check does not find the arguments, so it refuses the call.
+func (l language) code(source []byte) []byte {
+	code := slices.Clone(source)
+	blank := func(from, to int, keep *regexp.Regexp) {
+		var kept [][]int
+		if keep != nil {
+			kept = keep.FindAllIndex(source[from:to], -1)
+		}
+		for i := from; i < to; i++ {
+			in := func(at []int) bool { return from+at[0] <= i && i < from+at[1] }
+			if code[i] != '\n' && !slices.ContainsFunc(kept, in) {
+				code[i] = ' '
 			}
 		}
 	}
-	return source[start:]
+next:
+	for i := 0; i < len(source); {
+		for begin, end := range l.comments {
+			if bytes.HasPrefix(source[i:], []byte(begin)) {
+				to := len(source)
+				if n := bytes.Index(source[i+len(begin):], []byte(end)); n >= 0 {
+					to = i + len(begin) + n + len(end)
+				}
+				blank(i, to, nil)
+				i = to
+				continue next
+			}
+		}
+		for _, quote := range l.quotes {
+			if !bytes.HasPrefix(source[i:], []byte(quote)) {
+				continue
+			}
+			to := i + len(quote)
+			for to < len(source) && !bytes.HasPrefix(source[to:], []byte(quote)) {
+				if source[to] == '\\' && !(quote == "`" && l.filled == nil) { // a raw text of Go has no escapes
+					to++
+				}
+				to++
+			}
+			to = min(to+len(quote), len(source))
+			var keep *regexp.Regexp
+			if l.filled != nil && l.filled.Match(source[max(0, i-3):i+len(quote)]) {
+				keep = l.call
+			}
+			blank(i, to, keep)
+			i = to
+			continue next
+		}
+		i++
+	}
+	return code
+}
+
+// ownArguments returns what stands between the brackets of a call, without
+// what stands in the brackets of another call inside it.
+func ownArguments(code []byte, start int) []byte {
+	var own []byte
+	open := 1
+	for _, c := range code[start:] {
+		switch c {
+		case '(':
+			open++
+		case ')':
+			if open--; open == 0 {
+				return own
+			}
+		}
+		if open == 1 {
+			own = append(own, c)
+		}
+	}
+	return nil // no bracket closes it, so nothing is known of it
 }

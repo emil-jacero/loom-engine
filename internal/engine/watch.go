@@ -13,10 +13,11 @@ import (
 )
 
 // watch looks at what the containers of the engine send to an address
-// outside, and at the names that they ask for, and tells each such try. It
+// outside, and at the names that they ask for, and tells each such try with
+// the address of the container. It
 // changes nothing on the way of a packet: there is no network that could
 // carry it.
-func watch(ctx context.Context, tell func(Try)) {
+func watch(ctx context.Context, tell func(from netip.Addr, t Try)) {
 	// The engine makes its bridge with the first container.
 	var bridge *net.Interface
 	for bridge == nil {
@@ -56,7 +57,7 @@ func watch(ctx context.Context, tell func(Try)) {
 			continue
 		}
 		if t, ok := readTry(buf[:n]); ok {
-			tell(t)
+			tell(netip.AddrFrom4([4]byte(buf[12:16])), t)
 		}
 	}
 }

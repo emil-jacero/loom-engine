@@ -4,11 +4,14 @@ package kernel
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/emil-jacero/loom-engine/internal/engine"
 	"github.com/emil-jacero/loom-engine/internal/enginetest"
@@ -34,6 +37,9 @@ func testEngine(t *testing.T) engine.Engine {
 // testClosed opens the door of a test. The journal may be nil.
 func testClosed(t *testing.T, store *SQLite) *ClosedEngine {
 	t.Helper()
+	if !engineAlone[t.Name()] {
+		enginetest.Share(t)
+	}
 	c := &ClosedEngine{Engine: testEngine(t), Journal: noJournal{}}
 	if store != nil {
 		c.Journal = store
@@ -62,9 +68,6 @@ func testRunner(t *testing.T, upstream string, store *SQLite) Dagger {
 	}
 	var err error
 	if onClosedEngine() {
-		if !engineAlone[t.Name()] {
-			enginetest.Share(t)
-		}
 		runner.Closed = testClosed(t, store)
 		runner.Proxy, err = runner.Closed.ModelProxy(upstream, calls)
 	} else {
@@ -111,6 +114,10 @@ func lastClient(t *testing.T) *http.Client {
 // withDaggerAPI begins a script whose command keeps Dagger's own API.
 const withDaggerAPI = "# with the API of Dagger\n"
 
+// moduleReads begins a script beside which the code of the module has the
+// engine read the address that follows on the line.
+const moduleReads = "# the module reads "
+
 // waysOut tries to reach the outside from a command in a step. Each line says
 // a way and whether something answered.
 const waysOut = `
@@ -139,7 +146,6 @@ fi
 
 // Points 1 and 2 of the plan.
 func TestAStepHasOneWayOut(t *testing.T) {
-	holdEngineAlone(t)
 	other, script := otherServer(t)
 	store := callStore(t)
 	run, out := runOutside(t, store, `{}`, script+waysOut)
@@ -199,6 +205,106 @@ func TestDaggersOwnAPIFetchesNoPage(t *testing.T) {
 	if fetched := strings.Contains(out.Printed, "12 Dagger's own API, for a page: ANSWERED"); fetched == onClosedEngine() {
 		t.Errorf("the engine fetched the page: %v", fetched)
 	}
+}
+
+// packages asks for a page of a package host as an installer does.
+const packages = `curl -sS -m 10 -o /dev/null -w '%{http_connect}' https://pypi.org/simple/uv-build/ 2>&1; true`
+
+// While one loom process builds a module, the containers of another still
+// reach no package host, and each journal tells of its own.
+func TestOnlyTheContainersOfABuildReachThePackages(t *testing.T) {
+	if !onClosedEngine() {
+		t.Skip("the open engine has no way of its own to the packages")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	defer cancel()
+	store := callStore(t)
+	building := testClosed(t, store)
+	run := NewRun(NewRunID(), t.TempDir(), "", Topology{Schema: SchemaV1, Name: "toy", Entry: "build"}, []byte(`{}`))
+	if err := store.CreateRun(run); err != nil {
+		t.Fatal(err)
+	}
+	leave, err := building.begin(ctx, launchCaller(ctx, run.ID, "build"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := leave.setBuilding(true); err != nil {
+		t.Fatal(err)
+	}
+
+	// The step of another run, with a journal of its own.
+	other := callStore(t)
+	ship, out := runOutside(t, other, `{}`, packages)
+	if out.Printed = strings.TrimSpace(out.Printed); !strings.HasSuffix(out.Printed, "403") {
+		t.Errorf("the step of another run got %s", out.Printed)
+	}
+	refused := false
+	for _, c := range outsideCalls(t, other, ship) {
+		if c.Host == "pypi.org:443" && c.Actor.Kind == ActorLaunch {
+			refused = c.Outcome == OutsideRefused
+			if strings.Contains(c.Reason, "other launches") {
+				t.Errorf("the journal is in doubt: %s", c)
+			}
+		}
+	}
+	if !refused {
+		t.Error("the journal of the step does not say that it asked for the packages")
+	}
+	for _, c := range outsideCalls(t, store, run.ID) {
+		if c.Host == "pypi.org:443" {
+			t.Errorf("the journal of the build tells of the other run: %s", c)
+		}
+	}
+
+	// A container of the build, and one of the launch that has the build.
+	for _, build := range []bool{true, false} {
+		file := filepath.Join(t.TempDir(), "q.graphql")
+		query := fmt.Sprintf(`{ container { from(address: "docker.io/library/buildpack-deps:trixie-scm") { withEnvVariable(name: "RUN", value: %q) { withExec(args: ["sh", "-c", %q]) { stdout } } } } }`, NewRunID(), packages)
+		if err := os.WriteFile(file, []byte(query), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		before := len(outsideCalls(t, store, run.ID))
+		cmd, err := (Dagger{Closed: building}).process(ctx, t.TempDir(), leave.environ(os.Environ(), build), "api", "query", "--silent", "--no-load-module", "--doc", file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		// The entry of a read comes when its connection ends.
+		got := ""
+		for until := time.Now().Add(10 * time.Second); got == "" && time.Now().Before(until); time.Sleep(50 * time.Millisecond) {
+			for _, c := range outsideCalls(t, store, run.ID)[before:] {
+				if c.Host == "pypi.org:443" {
+					got = c.Outcome
+				}
+			}
+		}
+		if got == "" || (got == OutsideRefused) == build {
+			t.Errorf("a container of the build %v: the journal says %q", build, got)
+		}
+	}
+}
+
+// The engine reads images for the code of a module, and no page of the host
+// that modules and programs come from.
+func TestTheCodeOfAModuleReadsNoPageThroughTheEngine(t *testing.T) {
+	if !onClosedEngine() {
+		t.Skip("on the open engine it reads every page")
+	}
+	// The engine does not say for whom it reads, and a build may read there.
+	holdEngineAlone(t)
+	store := callStore(t)
+	run, out := runOutside(t, store, `{}`, moduleReads+"https://github.com/robots.txt\ntrue")
+	if !strings.Contains(out.Printed, "the module read nothing") {
+		t.Errorf("printed: %s", out.Printed)
+	}
+	for _, c := range outsideCalls(t, store, run) {
+		if c.Host == "github.com:443" && c.Outcome == OutsideRefused {
+			return
+		}
+	}
+	t.Error("the journal does not say that the engine was asked to read github.com")
 }
 
 // otherServer listens on every address of this computer, as a database or a

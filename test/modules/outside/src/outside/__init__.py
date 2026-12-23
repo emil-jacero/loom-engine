@@ -2,8 +2,9 @@
 
 It runs the script of its config in a container with git and curl, with the
 addresses that the kernel gave it. The script stands for a command that a model
-chose, so it cannot call Dagger's own API, unless the config says dagger_api. Then it looks for a text in everything that
-the step can read: the environment and the files of the module and of the
+chose, so it cannot call Dagger's own API, unless the config says dagger_api. With
+module_reads in the config, the code of the module has the engine read an
+address too. Then it looks for a text in everything that the step can read: the environment and the files of the module and of the
 container, and the secrets that a module can ask Dagger for. The integration
 tests give it the credential of a stand-in service, in two halves, to look for.
 After a change here, run `dagger generate -y`.
@@ -98,6 +99,12 @@ class Outside:
             found += [f"secret {uri}" for uri in config.get("ask_for", []) if text in await asked_for(uri)]
             if text in printed:
                 found.append("printed")
+        if url := config.get("module_reads"):
+            # What the code of the module asks the engine for, and no command.
+            try:
+                printed += f"the module read {len(await core().http(url).contents())} characters\n"
+            except DaggerError:
+                printed += "the module read nothing\n"
         output = {"printed": printed, "exit": await box.exit_code(), "found": found}
         return json.dumps(
             {"outcome": "done", "output": output, "artifacts": [], "conversations": [], "tool_calls": {}, "error": ""}

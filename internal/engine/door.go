@@ -16,8 +16,9 @@ import (
 	"time"
 )
 
-// The files of one door. Each is a socket but the last two, which are there
-// while the process launches something, or builds a module.
+// The files of one door. Each is a socket but the last three. Two are there
+// while the process launches something, or builds a module. The last begins
+// the name of a file for each trace id that the process gave out.
 const (
 	stepsSocket    = "steps.sock"
 	engineSocket   = "engine.sock"
@@ -25,6 +26,7 @@ const (
 	noticeSocket   = "notice.sock"
 	busyFile       = "busy"
 	buildingFile   = "building"
+	tracePrefix    = "trace-"
 )
 
 // Door is the way out of the engine to this process, as long as it is open.
@@ -34,7 +36,7 @@ type Door struct {
 
 	Steps    net.Listener // the calls of the steps and their models
 	Engine   net.Listener // what the engine itself reads, such as images
-	Packages net.Listener // what a container reads that was given no address
+	Packages net.Listener // what a container reads that was given no address; each connection is a *PackageConn
 
 	// Tries tells of each try to get out past the door.
 	Tries <-chan Try
@@ -49,6 +51,7 @@ type Try struct {
 	Name    string `json:"name,omitempty"`    // a name that it asked for
 	Address string `json:"address,omitempty"` // or an address and a port
 	Network string `json:"network,omitempty"` // tcp, udp or icmp
+	Trace   string `json:"trace,omitempty"`   // the trace id of the container, when it is one of this door
 }
 
 // OpenDoor starts the engine when it has to, and opens a door of this process.
@@ -120,7 +123,7 @@ func (e Engine) newDoor() (*Door, <-chan struct{}, error) {
 	}
 	tries := make(chan Try, 256)
 	hello := make(chan struct{}, 1)
-	d := &Door{Address: net.JoinHostPort(bridgeAddr, name), Steps: opened[0], Engine: opened[1], Packages: opened[2], Tries: tries, dir: dir}
+	d := &Door{Address: net.JoinHostPort(bridgeAddr, name), Steps: opened[0], Engine: opened[1], Packages: packageListener{opened[2]}, Tries: tries, dir: dir}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /hello", func(http.ResponseWriter, *http.Request) {
 		select {
@@ -154,6 +157,13 @@ func (d *Door) Busy(on bool) error { return d.mark(busyFile, on) }
 
 // Building says whether this process builds a module on the engine.
 func (d *Door) Building(on bool) error { return d.mark(buildingFile, on) }
+
+// Claim says that the containers with a trace id run for this process. The
+// tries and the package reads of them come to this door and to no other.
+func (d *Door) Claim(trace string) error { return d.mark(tracePrefix+trace, true) }
+
+// Disclaim takes a Claim back.
+func (d *Door) Disclaim(trace string) error { return d.mark(tracePrefix+trace, false) }
 
 func (d *Door) mark(name string, on bool) error {
 	path := filepath.Join(d.dir, name)

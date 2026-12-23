@@ -2,8 +2,11 @@ package kernel
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"slices"
 	"strings"
@@ -20,10 +23,13 @@ import (
 //   - the calls of a step and of its model, at the addresses that the kernel
 //     gave the launch;
 //   - what the engine itself reads, such as an image, from the hosts of
-//     EngineHosts;
-//   - what a container reads that was given no address. While the kernel builds
-//     a module, that is the build, and it may read from the hosts of
-//     PackageHosts. At any other time it is refused.
+//     EngineHosts, and at times from those of SourceHosts;
+//   - what a container reads that was given no address. A container that
+//     builds a module may read from the hosts of PackageHosts. Any other is
+//     refused.
+//
+// Each launch and each build has a trace id of its own, by which the relay
+// knows its containers.
 //
 // A nil *ClosedEngine stands for the open engine. Its methods do nothing.
 type ClosedEngine struct {
@@ -40,15 +46,22 @@ type ClosedEngine struct {
 	last    *engineLeave     // the one that ended last
 	past    []*GatewayLaunch // the reads of the engine for launches that ended
 	builds  []*GatewayLaunch // the reads of builds, while one goes on
-	built   map[string]bool  // the modules that build has built, by folder and digest
+	traces  map[string]*engineLeave
+	built   map[string]bool // the modules that build has built, by folder and digest
 }
 
-// EngineHosts are the hosts that the engine itself reads images, modules and
-// files from.
+// EngineHosts are the hosts that the engine itself reads images from. The code
+// of a module can have it read there at any time.
 var EngineHosts = []string{
 	"registry-1.docker.io", "auth.docker.io", "production.cloudflare.docker.com", "production.cloudfront.docker.com",
 	"docker-images-prod.6aa30f8b08e16409b46e0173d6de2f56.r2.cloudflarestorage.com", "mirror.gcr.io",
 	"ghcr.io", "pkg-containers.githubusercontent.com", "registry.dagger.io",
+}
+
+// SourceHosts are the hosts that the engine reads modules and programs from:
+// while it builds a module, for a page, and for a step whose module is not on
+// this computer.
+var SourceHosts = []string{
 	"github.com", "codeload.github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com",
 }
 
@@ -85,10 +98,13 @@ func (c *ClosedEngine) Open(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	c.door, c.gateway = door, NewGateway(c.Journal)
+	c.door, c.gateway, c.traces = door, NewGateway(c.Journal), map[string]*engineLeave{}
 	c.gateway.address = door.Address
-	engineReads := &http.Server{Handler: c.reads(func(l *engineLeave) *GatewayLaunch { return l.engine }), ReadHeaderTimeout: 30 * time.Second}
-	packageReads := &http.Server{Handler: c.reads((*engineLeave).packages), ReadHeaderTimeout: 30 * time.Second}
+	engineReads := &http.Server{Handler: c.reads(c.engineRead), ReadHeaderTimeout: 30 * time.Second}
+	packageReads := &http.Server{Handler: c.reads(c.packageRead), ReadHeaderTimeout: 30 * time.Second,
+		ConnContext: func(ctx context.Context, conn net.Conn) context.Context {
+			return context.WithValue(ctx, packageConn{}, conn)
+		}}
 	c.servers = []*http.Server{engineReads, packageReads}
 	go engineReads.Serve(door.Engine)    //nolint:errcheck // it returns when Close is called
 	go packageReads.Serve(door.Packages) //nolint:errcheck
@@ -163,12 +179,16 @@ type engineLeave struct {
 	of     *ClosedEngine
 	caller LaunchCaller // the launch
 
-	engine *GatewayLaunch // the engine's own reads
-	build  *GatewayLaunch // the packages of a build
-	step   *GatewayLaunch // the reads of a container with no address, which have no grant
+	images  *GatewayLaunch // the engine's own reads
+	sources *GatewayLaunch // the same, while it may read modules and programs too
+	build   *GatewayLaunch // the packages of a build
+	step    *GatewayLaunch // the reads of a container with no address, which have no grant
+
+	trace, buildTrace string // the trace ids of the launch and of its build
 
 	// Under the lock of the closed engine:
 	building bool
+	fetches  bool // it needs the hosts of SourceHosts after the build too
 	ended    time.Time
 	tried    map[engine.Try]bool
 }
@@ -192,13 +212,15 @@ func (c *ClosedEngine) begin(ctx context.Context, caller LaunchCaller) (*engineL
 	start := caller.Actor.startOf()
 	byEngine := caller
 	byEngine.Actor = Actor{Kind: ActorProgram, Name: "engine", For: &start}
-	l := &engineLeave{of: c, caller: caller, tried: map[engine.Try]bool{}}
+	l := &engineLeave{of: c, caller: caller, tried: map[engine.Try]bool{}, trace: newTrace(), buildTrace: newTrace()}
+	images := slices.Concat(EngineHosts, c.MoreHosts)
 	for _, leave := range []struct {
 		to     **GatewayLaunch
 		caller LaunchCaller
 		grants []Grant
 	}{
-		{&l.engine, byEngine, []Grant{{Hosts: slices.Concat(EngineHosts, c.MoreHosts)}}},
+		{&l.images, byEngine, []Grant{{Hosts: images}}},
+		{&l.sources, byEngine, []Grant{{Hosts: slices.Concat(images, SourceHosts)}}},
 		{&l.build, byEngine, []Grant{{Hosts: PackageHosts}}},
 		{&l.step, caller, nil},
 	} {
@@ -207,11 +229,63 @@ func (c *ClosedEngine) begin(ctx context.Context, caller LaunchCaller) (*engineL
 			return nil, err
 		}
 	}
+	for _, trace := range []string{l.trace, l.buildTrace} {
+		if err := c.door.Claim(trace); err != nil {
+			return nil, err
+		}
+		c.traces[trace] = l
+	}
 	if err := c.door.Busy(true); err != nil {
 		return nil, err
 	}
 	c.leaves = append(c.leaves, l)
 	return l, nil
+}
+
+// newTrace returns a trace id that nobody can guess.
+func newTrace() string {
+	raw := make([]byte, 16)
+	rand.Read(raw) //nolint:errcheck // it never fails
+	return hex.EncodeToString(raw)
+}
+
+// environ marks the containers of a dagger command as those of the launch, or
+// of its build.
+func (l *engineLeave) environ(environ []string, build bool) []string {
+	if l == nil {
+		return environ
+	}
+	trace := l.trace
+	if build {
+		trace = l.buildTrace
+	}
+	return append(slices.DeleteFunc(slices.Clone(environ), func(kv string) bool {
+		name, _, _ := strings.Cut(kv, "=")
+		return name == "TRACEPARENT" || name == "TRACESTATE"
+	}), engine.Traceparent(trace))
+}
+
+// fetch lets the engine read modules and programs after the build too.
+func (l *engineLeave) fetch() {
+	if l == nil {
+		return
+	}
+	l.of.mu.Lock()
+	defer l.of.mu.Unlock()
+	l.fetches = true
+}
+
+// forget drops the trace ids of a leave that ended a while ago.
+func (l *engineLeave) forget() {
+	c := l.of
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, trace := range []string{l.trace, l.buildTrace} {
+		delete(c.traces, trace)
+		if c.door != nil {
+			c.door.Disclaim(trace) //nolint:errcheck // the file goes with the door
+		}
+	}
 }
 
 // end closes the leave, and returns an error when a call of it is not on
@@ -226,9 +300,11 @@ func (l *engineLeave) end() error {
 	l.ended, c.last = time.Now(), l
 	// The engine shares its reads between launches, so those that this launch
 	// began go on. They end with the door.
-	l.engine.let()
+	l.images.let()
+	l.sources.let()
 	l.build.let()
-	c.past = append(c.past, l.engine)
+	c.past = append(c.past, l.images, l.sources)
+	time.AfterFunc(afterLaunch, l.forget)
 	if len(c.leaves) == 0 && c.door != nil {
 		c.door.Busy(false) //nolint:errcheck // it only orders the doors
 	}
@@ -259,16 +335,46 @@ func (l *engineLeave) setBuilding(on bool) error {
 	return c.door.Building(building)
 }
 
-// packages is the leave for a read of a container that was given no address.
-func (l *engineLeave) packages() *GatewayLaunch {
-	if l.building {
-		return l.build
+// packageConn is the key of the connection in the context of a request.
+type packageConn struct{}
+
+// packageRead is the leave for a read of a container that was given no
+// address, and what the journal adds to a refusal. The caller holds the lock.
+func (c *ClosedEngine) packageRead(r *http.Request) (*GatewayLaunch, string) {
+	trace := ""
+	if conn, ok := r.Context().Value(packageConn{}).(*engine.PackageConn); ok {
+		trace = conn.Trace()
 	}
-	return l.step
+	l := c.traces[trace]
+	switch {
+	case l == nil:
+		// The container is of no launch that this process knows.
+		if l = c.current(); l == nil {
+			return nil, ""
+		}
+		return l.step, c.doubt()
+	case trace == l.buildTrace && l.build.ctx.Err() == nil:
+		return l.build, ""
+	}
+	return l.step, ""
 }
 
-// current is the leave that a call or a try at this moment belongs to: one
-// that builds, and otherwise the newest. The caller holds the lock.
+// engineRead is the leave for a read of the engine itself. The engine does not
+// say for which launch it reads. The caller holds the lock.
+func (c *ClosedEngine) engineRead(*http.Request) (*GatewayLaunch, string) {
+	l := c.current()
+	switch {
+	case l == nil:
+		return nil, ""
+	case l.building || l.fetches:
+		return l.sources, c.doubt()
+	}
+	return l.images, c.doubt()
+}
+
+// current is the leave that a call at this moment is counted to when it does
+// not say whose it is: one that builds, and otherwise the newest. The caller
+// holds the lock.
 func (c *ClosedEngine) current() *engineLeave {
 	for _, l := range c.leaves {
 		if l.building {
@@ -281,9 +387,8 @@ func (c *ClosedEngine) current() *engineLeave {
 	return nil
 }
 
-// doubt is what the journal adds to a refusal when the container may belong to
-// another launch. The engine does not say whose container it is. The caller
-// holds the lock.
+// doubt is what the journal adds to a refusal when it is not known whose call
+// it was, and more than one launch may have made it. The caller holds the lock.
 func (c *ClosedEngine) doubt() string {
 	if len(c.leaves) > 1 || c.door != nil && !c.door.Alone() {
 		return "; other launches used the engine at that moment, and it may have been one of those"
@@ -292,20 +397,14 @@ func (c *ClosedEngine) doubt() string {
 }
 
 // reads serves the calls that carry no address of a launch.
-func (c *ClosedEngine) reads(of func(*engineLeave) *GatewayLaunch) http.Handler {
+func (c *ClosedEngine) reads(of func(*http.Request) (*GatewayLaunch, string)) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodConnect && !r.URL.IsAbs() {
 			http.Error(w, "loom: this address is a web proxy", http.StatusBadRequest)
 			return
 		}
 		c.mu.Lock()
-		var launch *GatewayLaunch
-		var note string
-		if l := c.current(); l != nil {
-			if launch = of(l); launch == l.step {
-				note = c.doubt()
-			}
-		}
+		launch, note := of(r)
 		c.mu.Unlock()
 		if launch == nil {
 			http.Error(w, "loom: nothing is launched, so nothing leaves this engine", http.StatusServiceUnavailable)
@@ -329,7 +428,12 @@ const (
 // same try is recorded once for a launch.
 func (c *ClosedEngine) tried(t engine.Try) {
 	c.mu.Lock()
-	l := c.current()
+	trace, note := t.Trace, ""
+	t.Trace = "" // the same try is the same one in every container
+	l := c.traces[trace]
+	if l == nil {
+		l, note = c.current(), c.doubt()
+	}
 	if l == nil && c.last != nil && time.Since(c.last.ended) < afterLaunch {
 		l = c.last
 	}
@@ -339,9 +443,8 @@ func (c *ClosedEngine) tried(t engine.Try) {
 	}
 	l.tried[t] = true
 	full := len(l.tried) > maxTries
-	note := c.doubt()
 	by := l.caller
-	if l.building {
+	if trace == l.buildTrace || trace == "" && l.building {
 		by = l.build.caller
 	}
 	c.mu.Unlock()

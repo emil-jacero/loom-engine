@@ -32,7 +32,7 @@ Loom SHALL start, stop, change or remove only a container and a volume that carr
 
 ### Requirement: A step has one way out
 
-The engine SHALL have no network. A step SHALL reach the outside only through the gateway, at the addresses that its launch got. No name SHALL be resolved, and no other address SHALL answer, also none of this computer and none of another container.
+The engine SHALL have no network. A step SHALL reach the outside only through the gateway, at the addresses that its launch got. No name outside SHALL be resolved, and no address outside the engine SHALL answer, also none of this computer. The containers that run on the engine at the same moment share a network inside it, and can reach each other there.
 
 #### Scenario: A step tries to get out
 - **WHEN** a step opens a page by its name, a plain address, a name server, another server of this computer, a package server and the address of the engine's own reads
@@ -40,31 +40,47 @@ The engine SHALL have no network. A step SHALL reach the outside only through th
 
 ### Requirement: The journal says what a step tried
 
-A try to reach an address or a name past the gateway SHALL be in the journal as an entry `loom.outside_call` with the outcome `refused`, once for each address or name of a launch, and at most 100 for a launch. When several launches use the engine at that moment, the entry SHALL say that it may have been another one.
+A try to reach an address or a name past the gateway SHALL be in the journal as an entry `loom.outside_call` with the outcome `refused`, once for each address or name of a launch, and at most 100 for a launch. The entry SHALL be in the journal of the launch that the container ran for. When that is not known, and several launches use the engine at that moment, the entry SHALL say that it may have been another one.
 
 #### Scenario: A name that no grant holds
 - **WHEN** a step asks for the address of `example.com`
 - **THEN** it gets no answer, and the journal of its run names `example.com`
 
+#### Scenario: Two runs at once
+- **WHEN** a step of one run asks a package server for a page while another `loom` builds a module
+- **THEN** the refusal is in the journal of the first run, and the journal of the other one does not name it
+
 ### Requirement: A command cannot reach the API of Dagger
 
-`loom check` and `loom start` SHALL refuse a local step module that runs a command without turning Dagger's own API off for it. The builtin tool `DangEval` SHALL be refused, because a model reaches that API through it.
+`loom check` and `loom start` SHALL refuse a step module that runs a command without turning Dagger's own API off for it, and one that calls such a module through a generated client. A module that is not on this computer is not checked. The builtin tool `DangEval` SHALL be refused, because a model reaches that API through it.
 
 #### Scenario: A module that forgets it
 - **WHEN** a Python step module calls `with_exec` without `disable_dagger_in_dagger=True`
 - **THEN** `loom check` fails and names the file, the line and the argument
 
-### Requirement: Images and packages come through the gateway
+### Requirement: The engine reads images through the gateway
 
-The engine SHALL read images, modules and files only through the gateway, from the hosts that Loom lists and those that `LOOM_ENGINE_HOSTS` adds. A container with no address of its own SHALL read packages only from `pypi.org` and `files.pythonhosted.org`, and only while the kernel builds a module. The kernel SHALL build the module of a step, and each module that its clients name, before the function of the step runs. Each read SHALL be in the journal, with the engine as its actor.
+The engine SHALL read only through the gateway. It SHALL read images from the hosts that Loom lists and those that `LOOM_ENGINE_HOSTS` adds. From GitHub it SHALL read only while the kernel builds a module, for a page, and for a step whose module is not on this computer. Each read SHALL be in the journal, with the engine as its actor.
+
+#### Scenario: The code of a module asks the engine
+- **WHEN** the code of a step module has the engine read a page of `github.com`, and no module is being built
+- **THEN** the read fails, and the journal holds it as refused
+
+### Requirement: Packages come in only for the build of a module
+
+The kernel SHALL build the module of a step, and each module that its clients name, before the function of the step runs. The containers of that build SHALL read packages only from `pypi.org` and `files.pythonhosted.org`. No other container SHALL read there without a grant. Each read SHALL be in the journal, with the engine as its actor.
 
 #### Scenario: The first run on an empty engine
 - **WHEN** a run starts on an engine that has no image and no package yet
 - **THEN** the module is built and the step runs, and the journal holds each read with its host
 
+#### Scenario: A step while another module is built
+- **WHEN** a step with no grant asks `pypi.org` for a page while the kernel builds the module of another step
+- **THEN** the step gets no page, and the build reads its packages
+
 ### Requirement: A person can choose the open engine
 
-With `LOOM_ENGINE=open` the kernel SHALL use the engine that Dagger uses, and SHALL say on standard error that the network is not closed. `DAGGER_ENGINE` alone SHALL NOT change the engine, and the kernel SHALL say that it does not use it.
+With `LOOM_ENGINE=open` the kernel SHALL use the engine that Dagger uses, and SHALL say on standard error that the network is not closed, for a page as for a step. `DAGGER_ENGINE` alone SHALL NOT change the engine, and the kernel SHALL say that it does not use it.
 
 #### Scenario: A run on the open engine
 - **WHEN** a person starts `loom serve` with `LOOM_ENGINE=open`

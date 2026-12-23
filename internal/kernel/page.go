@@ -86,6 +86,7 @@ func (d Dagger) OpenPage(ctx context.Context, req PageRequest) (*Page, error) {
 		p.Close()
 		return nil, err
 	}
+	p.leave.fetch() // the module of a page may fetch the program of its page
 	if err := p.start(ctx, d, req, artifact); err != nil {
 		p.Close()
 		return nil, err
@@ -129,7 +130,7 @@ func (p *Page) start(ctx context.Context, d Dagger, req PageRequest, artifact st
 	args = append(args, "up", "--ports", fmt.Sprintf("%d:%d", host, pagePort))
 	cmdCtx, cancel := context.WithCancel(ctx)
 	p.cancel = cancel
-	cmd, err := d.command(cmdCtx, p.dir, modelEnv(withoutCredentials(os.Environ()), ""), req.Module, req.Function, args...)
+	cmd, err := d.command(cmdCtx, p.dir, p.leave.environ(modelEnv(withoutCredentials(os.Environ()), ""), false), req.Module, req.Function, args...)
 	if err != nil {
 		return err
 	}

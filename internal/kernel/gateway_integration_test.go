@@ -43,8 +43,14 @@ func runOutsideLooking(t *testing.T, store *SQLite, connections, script, lookFor
 	defer cancel()
 	t.Setenv("LOOM_CONNECTIONS", writeConnections(t, connections))
 	runner := testRunner(t, "", store)
+	first, _, _ := strings.Cut(script, "\n")
+	address, asked := strings.CutPrefix(first, moduleReads)
+	if !asked {
+		address = ""
+	}
 	config, err := json.Marshal(map[string]any{
-		"script": script, "dagger_api": strings.HasPrefix(script, withDaggerAPI), "look_for": []string{lookFor[:9], lookFor[9:]},
+		"module_reads": address,
+		"script":       script, "dagger_api": strings.HasPrefix(script, withDaggerAPI), "look_for": []string{lookFor[:9], lookFor[9:]},
 		"ask_for": []string{"env://STANDIN_KEY", "file:///proc/self/environ", "cmd://printenv STANDIN_KEY"}})
 	if err != nil {
 		t.Fatal(err)

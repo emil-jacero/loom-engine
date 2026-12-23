@@ -1,9 +1,10 @@
 #!/bin/sh
 # The test command of loom-engine: unit and integration tests.
 #
-# The integration tests need a running Dagger engine. They give the model a
-# stand-in key, so they call no model and cost nothing. The end-to-end scripts
-# in test/ are not part of this command.
+# The integration tests need Docker. They start an engine of Loom of their own
+# and leave it for the next time. They give the model a stand-in key, so they
+# call no model and cost nothing. The end-to-end scripts in test/ are not part
+# of this command.
 #
 # Usage: sh scripts/test.sh
 set -eu

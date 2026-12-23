@@ -32,6 +32,9 @@ func (d Dagger) build(ctx context.Context, dir string, leave *engineLeave, modul
 	if err != nil {
 		return fmt.Errorf("the build of the module: %w", err)
 	}
+	if slices.ContainsFunc(modules, IsRemoteModuleRef) {
+		leave.fetch()
+	}
 	key := ""
 	if !IsRemoteModuleRef(module) {
 		for _, m := range modules {
@@ -50,7 +53,7 @@ func (d Dagger) build(ctx context.Context, dir string, leave *engineLeave, modul
 	if err := leave.setBuilding(true); err != nil {
 		return err
 	}
-	err = d.construct(ctx, dir, modules)
+	err = d.construct(ctx, dir, leave, modules)
 	if closing := leave.setBuilding(false); err == nil {
 		err = closing
 	}
@@ -138,7 +141,7 @@ func above(dir, path string) (string, error) {
 }
 
 // construct calls the constructor of each module, in one session.
-func (d Dagger) construct(ctx context.Context, dir string, modules []string) error {
+func (d Dagger) construct(ctx context.Context, dir string, leave *engineLeave, modules []string) error {
 	// The session ends with this function, and Pdeathsig follows the thread
 	// that started it (see callModule).
 	runtime.LockOSThread()
@@ -146,7 +149,7 @@ func (d Dagger) construct(ctx context.Context, dir string, modules []string) err
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	cmd, err := d.process(ctx, dir, modelEnv(withoutCredentials(os.Environ()), ""), "session", "--silent", "--skip-workspace-modules")
+	cmd, err := d.process(ctx, dir, leave.environ(modelEnv(withoutCredentials(os.Environ()), ""), true), "session", "--silent", "--skip-workspace-modules")
 	if err != nil {
 		return err
 	}

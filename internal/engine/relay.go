@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -35,13 +36,16 @@ func Relay(ctx context.Context, dir string) error {
 	if err != nil {
 		return err
 	}
-	for address, socket := range map[string]string{engineReads: engineSocket, ":" + packagesPort: packagesSocket} {
-		l, err := net.Listen("tcp", address)
-		if err != nil {
-			return err
-		}
-		go r.serve(l, func() string { return r.choose(socket) })
+	reads, err := net.Listen("tcp", engineReads)
+	if err != nil {
+		return err
 	}
+	go r.serve(reads, func(net.Conn) (string, string) { return r.choose(engineSocket), "" })
+	packages, err := net.Listen("tcp", ":"+packagesPort)
+	if err != nil {
+		return err
+	}
+	go r.serve(packages, r.packages)
 	go watch(ctx, r.tell)
 	for {
 		r.look()
@@ -81,7 +85,7 @@ func (r *relay) look() {
 			continue
 		}
 		r.open[port] = l
-		go r.serve(l, func() string { return r.socket(port, stepsSocket) })
+		go r.serve(l, func(net.Conn) (string, string) { return r.socket(port, stepsSocket), "" })
 		go r.post(port, "/hello", nil)
 	}
 }
@@ -90,8 +94,35 @@ func (r *relay) socket(port int, name string) string {
 	return filepath.Join(r.dir, strconv.Itoa(port), name)
 }
 
-// choose picks the door for a connection that names none: for a package one
-// that builds a module, then one that launches something, then the newest.
+// packages leads a container that was given no address to the door of the
+// process that it runs for, and tells the door whose container it is. When
+// that is not known, some door refuses it and says so in its journal.
+func (r *relay) packages(from net.Conn) (socket, preface string) {
+	trace := ""
+	if at, err := netip.ParseAddrPort(from.RemoteAddr().String()); err == nil {
+		trace = traceAt(containersDir, "/proc", at.Addr().Unmap())
+	}
+	if port, ok := r.owner(trace); ok {
+		return r.socket(port, packagesSocket), trace + "\n"
+	}
+	return r.choose(packagesSocket), "\n"
+}
+
+// owner finds the door of the process that gave out a trace id.
+func (r *relay) owner(trace string) (int, bool) {
+	if trace == "" {
+		return 0, false
+	}
+	for _, port := range doorPorts(r.dir) {
+		if _, err := os.Stat(r.socket(port, tracePrefix+trace)); err == nil {
+			return port, true
+		}
+	}
+	return 0, false
+}
+
+// choose picks the door for a connection that says nothing of its process:
+// one that builds a module, then one that launches something, then the newest.
 func (r *relay) choose(socket string) string {
 	type door struct {
 		port, rank int
@@ -123,7 +154,9 @@ func (r *relay) choose(socket string) string {
 	return r.socket(best.port, socket)
 }
 
-func (r *relay) serve(l net.Listener, to func() string) {
+// serve leads each connection to the socket that to names. The preface goes
+// there before what the connection says.
+func (r *relay) serve(l net.Listener, to func(net.Conn) (socket, preface string)) {
 	for {
 		c, err := l.Accept()
 		if err != nil {
@@ -134,16 +167,26 @@ func (r *relay) serve(l net.Listener, to func() string) {
 }
 
 // lead copies both ways between a connection and a socket of a door.
-func lead(from net.Conn, choose func() string) {
+func lead(from net.Conn, choose func(net.Conn) (socket, preface string)) {
 	defer from.Close()
-	to, err := net.Dial("unix", choose())
+	dial := func() (net.Conn, error) {
+		socket, preface := choose(from)
+		to, err := net.Dial("unix", socket)
+		if err == nil && preface != "" {
+			if _, err = io.WriteString(to, preface); err != nil {
+				to.Close()
+			}
+		}
+		return to, err
+	}
+	to, err := dial()
 	for range 5 {
 		if err == nil {
 			break
 		}
 		// The process of that door may just have ended, and another is there.
 		time.Sleep(20 * time.Millisecond)
-		to, err = net.Dial("unix", choose())
+		to, err = dial()
 	}
 	if err != nil {
 		io.WriteString(from, "HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Type: text/plain\r\n\r\nloom: no loom process has its door open, so nothing leaves this engine\n") //nolint:errcheck
@@ -162,14 +205,19 @@ func lead(from net.Conn, choose func() string) {
 	both.Wait()
 }
 
-// tell tells every door of a try. The process that launches something knows
-// what to do with it.
-func (r *relay) tell(t Try) {
+// tell tells of a try of the container with an address. The door of its
+// process hears of it, and every door when that process is not known.
+func (r *relay) tell(from netip.Addr, t Try) {
+	ports := doorPorts(r.dir)
+	trace := traceAt(containersDir, "/proc", from)
+	if port, ok := r.owner(trace); ok {
+		t.Trace, ports = trace, []int{port}
+	}
 	body, err := json.Marshal(t)
 	if err != nil {
 		return
 	}
-	for _, port := range doorPorts(r.dir) {
+	for _, port := range ports {
 		r.post(port, "/try", body)
 	}
 }

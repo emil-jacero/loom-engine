@@ -111,6 +111,13 @@ func TestAnEngineOfSomebodyElseIsLeftAlone(t *testing.T) {
 		if _, err := e.Remove(ctx); !errors.Is(err, ErrNotOurs) {
 			t.Errorf("Remove with a foreign %s gives %v", thing, err)
 		}
+		e.Dir = filepath.Join(t.TempDir(), "never-used")
+		if _, err := e.Remove(ctx); !errors.Is(err, ErrNotOurs) {
+			t.Errorf("Remove with a foreign %s gives %v", thing, err)
+		}
+		if _, err := os.Stat(e.Dir); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("a refused Remove leaves its folder: %v", err)
+		}
 		if got := did(); got != "" {
 			t.Errorf("Loom ran %q beside a foreign %s", got, thing)
 		}

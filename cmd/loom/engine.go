@@ -8,6 +8,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/emil-jacero/loom-engine/internal/engine"
@@ -65,20 +66,31 @@ func newRunner(store *kernel.SQLite) (kernel.Dagger, error) {
 	return runner, nil
 }
 
+// sayEngine tells the person once which network the steps and the pages get,
+// when it may not be the one that they expect.
+func sayEngine(runner kernel.Dagger) {
+	engineSaid.Do(func() {
+		if runner.Closed == nil {
+			fmt.Fprintln(os.Stderr, "loom: LOOM_ENGINE is open: the network of the steps and the pages is not closed, so a step can reach any address")
+		} else if host := os.Getenv("DAGGER_ENGINE"); host != "" {
+			fmt.Fprintf(os.Stderr, "loom: DAGGER_ENGINE is %s, and Loom does not use it: the steps and the pages run on %s, whose network is closed. LOOM_ENGINE=open takes the other one\n", host, runner.Closed.Engine.Host())
+		}
+	})
+}
+
+var engineSaid sync.Once
+
 // startProxy starts the proxy for the model calls of the steps, with the
 // gateway for every other call to the outside on the same listener.
 func startProxy(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger) (*kernel.ModelProxy, error) {
+	sayEngine(runner)
 	upstream := os.Getenv("ANTHROPIC_BASE_URL")
 	if runner.Closed != nil {
-		if host := os.Getenv("DAGGER_ENGINE"); host != "" {
-			fmt.Fprintf(os.Stderr, "loom: DAGGER_ENGINE is %s, and Loom does not use it: the steps run on %s, whose network is closed. LOOM_ENGINE=open takes the other one\n", host, runner.Closed.Engine.Host())
-		}
 		if err := runner.Closed.Open(ctx); err != nil {
 			return nil, fmt.Errorf("the engine of Loom: %w (LOOM_ENGINE=open runs the steps on the engine that Dagger uses, with an open network)", err)
 		}
 		return runner.Closed.ModelProxy(upstream, store)
 	}
-	fmt.Fprintln(os.Stderr, "loom: LOOM_ENGINE is open: the network of the steps is not closed, so a step can reach any address")
 	proxy, err := kernel.StartModelProxy(os.Getenv("LOOM_PROXY_ADDR"), upstream, store)
 	if err != nil {
 		return nil, err

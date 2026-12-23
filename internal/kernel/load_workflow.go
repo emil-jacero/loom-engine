@@ -89,7 +89,7 @@ func LoadWorkflow(dir string) (LoadedWorkflow, error) {
 			step.Module = pinned.Ref
 			modules[step.ID] = pinned
 			if pinned.Digest != "" {
-				if err := checkCommands(step.ID, pinned.Ref); err != nil {
+				if err := checkStepCommands(step.ID, pinned.Ref); err != nil {
 					return LoadedWorkflow{}, err
 				}
 			}

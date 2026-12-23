@@ -1,8 +1,11 @@
 package main
 
 import (
+	"io"
+	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
@@ -57,5 +60,38 @@ func TestTheChoiceOfTheEngineIsChecked(t *testing.T) {
 	}
 	if got := strings.Join(runner.Closed.MoreHosts, " "); got != "quay.io registry.example.org" {
 		t.Errorf("the hosts are %q", got)
+	}
+}
+
+// It holds for a page as for a step: openPage and startProxy both call this.
+func TestThePersonHearsOfAnUnexpectedNetwork(t *testing.T) {
+	for _, c := range []struct{ engine, dagger, want string }{
+		{"open", "", "is not closed"},
+		{"closed", "container://mine", "DAGGER_ENGINE is container://mine, and Loom does not use it"},
+		{"closed", "", ""},
+	} {
+		t.Setenv("LOOM_ENGINE", c.engine)
+		t.Setenv("DAGGER_ENGINE", c.dagger)
+		runner, err := newRunner(nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, w, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := os.Stderr
+		os.Stderr, engineSaid = w, sync.Once{}
+		sayEngine(runner)
+		sayEngine(runner)
+		os.Stderr, engineSaid = before, sync.Once{}
+		w.Close()
+		said, err := io.ReadAll(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Count(string(said), "\n") != min(1, len(c.want)) || !strings.Contains(string(said), c.want) {
+			t.Errorf("LOOM_ENGINE=%s DAGGER_ENGINE=%s: said %q", c.engine, c.dagger, said)
+		}
 	}
 }

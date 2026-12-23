@@ -610,10 +610,12 @@ curl "$LOOM_CONNECTION_FORGE/api/v3/repos/acme/shop/pulls" -d '{"title": "...", 
 Loom runs each step and each page on a Dagger engine of its own, a container named `loom-engine` with no network (ADR 0035). The first launch starts it, which takes some seconds, and it stays for the next run. The gateway of a running `loom` is its one way out. The spec `closed-engine` holds the exact behaviour.
 
 - `loom engine remove` removes the container, its volume and its files under `~/.local/state/loom/engine/`. Loom touches no container and no volume without its own label.
-- What a step tries past the gateway gets no answer. The journal names it as a refused `loom.outside_call`, up to 100 for a launch. When several launches run at that moment, the entry says that it may have been another one.
-- The engine reads images and modules through the gateway, from Docker Hub, `ghcr.io`, `registry.dagger.io`, `mirror.gcr.io` and GitHub. `LOOM_ENGINE_HOSTS` adds hosts, with commas, such as `quay.io`.
-- Loom builds the module of a step before the step runs, and only then can a container read from `pypi.org` and `files.pythonhosted.org`. A step that installs a package itself needs a grant for its hosts. The reads are in the journal, with the engine as the actor.
-- A command in a step module has to turn Dagger's own API off: `with_exec([...], disable_dagger_in_dagger=True)` in Python. `loom check` refuses a local module that does not. The builtin tool `DangEval` is refused.
+- What a step tries past the gateway gets no answer. The journal names it as a refused `loom.outside_call`, up to 100 for a launch. It is in the journal of the run whose step tried it.
+- The engine reads images through the gateway, from Docker Hub, `ghcr.io`, `registry.dagger.io` and `mirror.gcr.io`. `LOOM_ENGINE_HOSTS` adds hosts, with commas, such as `quay.io`. It reads from GitHub too while it builds a module, for a page, and for a step whose module is not on this computer.
+- The code of a step module can have the engine read from those hosts with no grant, such as an image. A command in a container cannot. So take a module only from somebody you trust.
+- Steps that run at the same moment, also of different runs, share a network inside the engine and can reach each other there.
+- Loom builds the module of a step before the step runs, and only the containers of that build can read from `pypi.org` and `files.pythonhosted.org`. A step that installs a package itself needs a grant for its hosts. The reads are in the journal, with the engine as the actor.
+- A command in a step module has to turn Dagger's own API off: `with_exec([...], disable_dagger_in_dagger=True)` in Python. `loom check` refuses a local module that does not, and one that calls such a module. It does not read a module that is not on this computer. The builtin tool `DangEval` is refused.
 - The constructor of a module that a step uses runs while it is built, with empty values for the arguments that have no default. It takes only texts, secrets, files and folders there, and should do no work.
 - The cache takes 20 GB at most, and shrinks when the disk has less than 10 GB free.
 - `LOOM_ENGINE=open` runs the steps on the engine that Dagger uses, which `DAGGER_ENGINE` may name. Its network is open. `loom status` then shows `network   open`, and the journal holds the entry `loom.engine`. `DAGGER_ENGINE` alone changes nothing.
@@ -650,7 +652,7 @@ Loom runs each step and each page on a Dagger engine of its own, a container nam
 |---|---|---|
 | Unit | `go test ./...` | Go |
 | Unit, Python | `python3 -m unittest discover -s modules/tools/tests`, the same for `workflows/deep-research/modules/scope/tests`, `workflows/deep-research/modules/research/tests`, `workflows/deep-research/modules/write/tests`, `modules/plannotator/tests`, `workflows/cve/modules/rate/tests`, `workflows/tender/modules/sort/tests`, `modules/role/tests`, `modules/snapshot/tests` and `workflows/recall/modules/distill/tests` | Python 3 |
-| Integration | `go test -tags integration ./...` | A local Dagger engine and git |
+| Integration | `go test -tags integration ./...` | Docker, Dagger and git |
 | End to end | `sh test/restart.sh` and `sh test/stop.sh` | Dagger and Docker |
 
 `workflows/stub/` holds the research workflow with canned steps, in three step modules (`scope`, `research` and `write`). It calls no model, and the tests run on it. The helper modules of the tests are in `test/modules/`: `stub-page`, `read-snapshot`, `probe` and `outside`.

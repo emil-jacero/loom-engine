@@ -138,7 +138,7 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 	if err := d.build(ctx, dir, leave, targetModule); err != nil {
 		return nil, errors.Join(err, leave.end())
 	}
-	out, err := d.launch(ctx, dir, s, ids.Run, ids.Step, targetModule, fn, allowLLM, args)
+	out, err := d.launch(ctx, dir, s, leave, ids.Run, ids.Step, targetModule, fn, allowLLM, args)
 	if unrecorded := leave.end(); err == nil && unrecorded != nil {
 		return nil, fmt.Errorf("dagger api call %s: %w", fn, unrecorded)
 	}
@@ -147,12 +147,12 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 
 // launch calls the function of the step, with its model calls and its calls
 // to the outside behind the proxy.
-func (d Dagger) launch(ctx context.Context, dir string, s Step, run, step, targetModule, fn string, allowLLM bool, args []string) ([]byte, error) {
+func (d Dagger) launch(ctx context.Context, dir string, s Step, leave *engineLeave, run, step, targetModule, fn string, allowLLM bool, args []string) ([]byte, error) {
 	if d.Proxy == nil {
 		if len(s.Grants) > 0 {
 			return nil, fmt.Errorf("step %s has grants, and this runner has no gateway", s.ID)
 		}
-		return d.callModule(ctx, dir, modelEnv(os.Environ(), ""), targetModule, fn, allowLLM, args...)
+		return d.callModule(ctx, dir, leave.environ(modelEnv(os.Environ(), ""), false), targetModule, fn, allowLLM, args...)
 	}
 	outside, err := d.openOutside(ctx, s, run, step)
 	if err != nil {
@@ -164,7 +164,7 @@ func (d Dagger) launch(ctx context.Context, dir string, s Step, run, step, targe
 		return nil, err
 	}
 	environ := outside.environ(os.Environ(), s)
-	out, err := d.callModule(ctx, dir, modelEnv(environ, launch.URL), targetModule, fn, allowLLM, append(args, outside.args...)...)
+	out, err := d.callModule(ctx, dir, leave.environ(modelEnv(environ, launch.URL), false), targetModule, fn, allowLLM, append(args, outside.args...)...)
 	tool := launch.Close()
 	outsideUnrecorded := outside.close()
 	// Launch returns only after the launch's calls that still pass through

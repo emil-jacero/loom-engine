@@ -57,8 +57,8 @@ func Program(t *testing.T) string {
 func Share(t *testing.T) { hold(t, syscall.LOCK_SH) }
 
 // Alone holds the engine for a test that no other test may disturb, in this
-// process or in another. The engine does not say which container belongs to
-// which launch, so only then does the journal name the right one for sure.
+// process or in another. The engine does not say for which launch it reads
+// something itself, so only then does the journal name the right one for sure.
 func Alone(t *testing.T) { hold(t, syscall.LOCK_EX) }
 
 func hold(t *testing.T, how int) {

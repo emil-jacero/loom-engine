@@ -163,6 +163,7 @@ func openPage(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, f
 	if err != nil {
 		return nil, err
 	}
+	sayEngine(runner)
 	return runner.OpenPage(ctx, kernel.PageRequest{
 		Module: module, Function: function,
 		Artifact: fr.artifacts.Path(shown.ref.Digest), Name: shown.ref.Name,
