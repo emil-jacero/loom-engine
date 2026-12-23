@@ -37,6 +37,10 @@ type GateAnswer struct {
 	Comment string
 	Fields  map[string]json.RawMessage
 	Rows    []FeedbackRow
+	// Opened, when it is not empty, is when the gate that this answers began to
+	// wait, as WaitingGates gives it. An answer to a gate that has closed since
+	// is refused with ErrNotWaiting, also when the run waits again.
+	Opened string
 }
 
 // Serves reports whether the method serves a gate of the gate kind: the
@@ -160,6 +164,9 @@ func (s *SQLite) AnswerGate(run string, a GateAnswer) ([]string, error) {
 		if r.Status != Waiting || step.Kind != KindGate {
 			return fmt.Errorf("run %s: %w (status %s at %s)", run, ErrNotWaiting, r.Status, r.State)
 		}
+		if a.Opened != "" && a.Opened != r.Updated {
+			return fmt.Errorf("run %s: %w: the gate that opened at %s has closed, and %s waits since %s", run, ErrNotWaiting, a.Opened, step.ID, r.Updated)
+		}
 		if err := step.takes(a); err != nil {
 			return fmt.Errorf("run %s: %w: %w", run, ErrAnswerRefused, err)
 		}
@@ -184,6 +191,9 @@ func (s *SQLite) AnswerGate(run string, a GateAnswer) ([]string, error) {
 			return err
 		}
 		if ids, err = insertFeedback(tx, now, a.Rows, stop); err != nil {
+			return err
+		}
+		if err := tellGate(tx, now, r, GateClosed); err != nil {
 			return err
 		}
 		state, status, visits := Next(r.Topology, r.State, r.Visits, a.Answer)

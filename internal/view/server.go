@@ -25,8 +25,9 @@ import (
 var pageFiles embed.FS
 
 // Server serves the page and its HTTP API from the store and the workflow
-// folders. It only reads them, but for three writes, each through a
-// function that cmd/loom gives, and it starts a page: POST /api/runs goes
+// folders. A program writes a new revision and a record of feedback straight
+// into the store. Three more writes each go through a function that cmd/loom
+// gives, and it starts a page: POST /api/runs goes
 // through Start, which queues a run as loom start does, POST /api/runs/{id}/abandon goes through
 // Abandon, which ends a run as loom abandon does, and POST
 // /api/runs/{id}/answer goes through Answer, which answers the gate at
@@ -77,6 +78,9 @@ type Server struct {
 	// failed. cmd/loom gives it. The run document gives it to the
 	// waiting gate as page_error. Nil means no page error.
 	PageError func(run string) string
+	// Pointer reads the record that a pointer points at: a revision whose
+	// content Loom does not keep. cmd/loom gives it.
+	Pointer func(ctx context.Context, v kernel.Revision) ([]byte, error)
 }
 
 // StartRequest is the JSON object of POST /api/runs: the arguments of loom
@@ -87,9 +91,48 @@ type StartRequest struct {
 	Question string   `json:"question"`
 	Prompt   string   `json:"prompt"`
 	Memory   []string `json:"memory"`
+	Without  []string `json:"without"` // the values of --without: the optional gates that are off
+	// Inputs gives the question and the prompt by the names of the inputs of
+	// a run, as a program does. The server moves them into Question and
+	// Prompt.
+	Inputs map[string]string `json:"inputs"`
+	// StartedBy is who starts the run, and nil for the person of the
+	// computer.
+	StartedBy *kernel.Actor `json:"started_by"`
+	// Key makes a start safe to send again: a second start with the same key
+	// starts nothing, and answers the first run.
+	Key string `json:"key"`
 }
 
-// RunRow is one run of the run list.
+// settle moves the inputs into the question and the prompt, and refuses what
+// is not well formed.
+func (r *StartRequest) settle() error {
+	for name, text := range r.Inputs {
+		var into *string
+		switch name {
+		case kernel.QuestionName:
+			into = &r.Question
+		case kernel.PromptName:
+			into = &r.Prompt
+		default:
+			return fmt.Errorf("a run has no input %q: its inputs are %s and %s", name, kernel.QuestionName, kernel.PromptName)
+		}
+		if *into != "" && *into != text {
+			return fmt.Errorf("the %s is given twice, beside inputs and in it", name)
+		}
+		*into = text
+	}
+	r.Inputs = nil
+	if r.StartedBy != nil {
+		if err := r.StartedBy.CheckOutside(); err != nil {
+			return fmt.Errorf("started_by: %w", err)
+		}
+	}
+	return nil
+}
+
+// RunRow is one run of the run list. Depth is 0 for a run that is inside no
+// other run, and one more than the depth of its outer run for an inner run.
 type RunRow struct {
 	ID       string `json:"id"`
 	Workflow string `json:"workflow"`
@@ -97,6 +140,18 @@ type RunRow struct {
 	State    string `json:"state"`
 	Started  string `json:"started"` // RFC 3339: when the run was created
 	Updated  string `json:"updated"` // RFC 3339: when its runs row last changed
+	// StartedBy is who started the run.
+	StartedBy kernel.Actor `json:"started_by"`
+	Depth     int          `json:"depth"`
+	About     string       `json:"about,omitempty"` // the start of the item that an inner run is for
+}
+
+// rowOf gives a run as a row of the run list.
+func rowOf(run kernel.Run, by kernel.Actor) RunRow {
+	return RunRow{
+		ID: run.ID, Workflow: run.Workflow, Status: string(run.Status), State: run.State,
+		Started: run.Created, Updated: run.Updated, StartedBy: by,
+	}
 }
 
 // Handler returns the handler of the page and its API.
@@ -105,8 +160,9 @@ func (s Server) Handler() http.Handler {
 	if err != nil {
 		panic(err) // the page folder is built into the binary
 	}
+	files := http.NewServeMux()
+	files.Handle("GET /", http.FileServerFS(page))
 	mux := http.NewServeMux()
-	mux.Handle("GET /", http.FileServerFS(page))
 	mux.HandleFunc("GET /api/runs", s.runs)
 	mux.HandleFunc("POST /api/runs", s.start)
 	mux.HandleFunc("GET /api/runs/{id}", s.runDoc)
@@ -115,10 +171,25 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/runs/{id}/answer", s.answer)
 	mux.HandleFunc("POST /api/runs/{id}/page", s.page)
 	mux.HandleFunc("GET /api/runs/{id}/artifacts/{name}", s.artifact)
+	mux.HandleFunc("GET /api/gates", s.gates)
+	mux.HandleFunc("GET /api/artifacts", s.list)
+	mux.HandleFunc("GET /api/artifacts/{address}", s.artifactFacts)
+	mux.HandleFunc("GET /api/artifacts/{address}/content", s.content)
+	mux.HandleFunc("POST /api/artifacts/{address}", s.write)
+	mux.HandleFunc("GET /api/feedback", s.feedback)
+	mux.HandleFunc("POST /api/feedback", s.give)
+	mux.HandleFunc("GET /api/news", s.news)
 	mux.HandleFunc("GET /api/bodies/{digest}", s.body)
 	mux.HandleFunc("GET /api/workflows", s.workflows)
 	mux.HandleFunc("GET /api/workflows/{name}/drawing", s.drawing)
-	return s.guard(mux)
+	mux.HandleFunc("/", noCall)
+	return s.guard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			mux.ServeHTTP(w, r)
+			return
+		}
+		files.ServeHTTP(w, r)
+	}))
 }
 
 // guard wraps next with the checks of every request, before any route: on
@@ -133,16 +204,16 @@ func (s Server) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if loopback {
 			if r.Host != s.Addr {
-				http.Error(w, "forbidden: the Host is not "+s.Addr, http.StatusForbidden)
+				refuse(w, "forbidden: the Host is not "+s.Addr, http.StatusForbidden)
 				return
 			}
 			if o := r.Header.Get("Origin"); o != "" && o != origin {
-				http.Error(w, "forbidden: the Origin is not "+origin, http.StatusForbidden)
+				refuse(w, "forbidden: the Origin is not "+origin, http.StatusForbidden)
 				return
 			}
 		}
 		if s.Token != "" && strings.HasPrefix(r.URL.Path, "/api/") && !s.hasToken(r) {
-			http.Error(w, "unauthorized: open the URL with the token that loom view printed", http.StatusUnauthorized)
+			refuse(w, "unauthorized: open the URL with the token that loom view printed", http.StatusUnauthorized)
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -178,20 +249,46 @@ func IsLoopback(addr string) bool {
 }
 
 // runs answers the run list, the newest first: in the reverse of the order
-// the store created the runs. It reads the store on each request, so a run
+// the store created the runs. The inner runs of a run come right below it, in
+// the order in which they were started. It reads the store on each request, so a run
 // started since the last read is in the next.
 func (s Server) runs(w http.ResponseWriter, r *http.Request) {
 	runs, err := s.Store.List()
 	if err != nil {
+		refuse(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	starters, err := s.Store.Starters()
+	if err != nil {
+		refuse(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	inner, err := s.Store.AllInner()
+	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	inside := map[string][]kernel.Run{}
+	for _, run := range runs {
+		if in, ok := inner[run.ID]; ok {
+			inside[in.Parent.Run] = append(inside[in.Parent.Run], run)
+		}
+	}
 	rows := make([]RunRow, 0, len(runs))
+	var add func(run kernel.Run, depth int, about string)
+	add = func(run kernel.Run, depth int, about string) {
+		row := rowOf(run, starters[run.ID])
+		row.Depth, row.About = depth, about
+		rows = append(rows, row)
+		for _, in := range inside[run.ID] {
+			step, _ := run.Topology.Step(inner[in.ID].Step)
+			add(in, depth+1, inner[in.ID].About(step))
+		}
+	}
 	for _, run := range slices.Backward(runs) {
-		rows = append(rows, RunRow{
-			ID: run.ID, Workflow: run.Workflow, Status: string(run.Status), State: run.State,
-			Started: run.Created, Updated: run.Updated,
-		})
+		if _, ok := inner[run.ID]; !ok {
+			add(run, 0, "")
+		}
 	}
 	writeJSON(w, rows)
 }
@@ -203,42 +300,86 @@ const startBodyLimit = 1 << 20
 // StartRequest, sent as application/json; any other body is answered with
 // 400 and reaches no Start. Start is called once, and its error is answered
 // with 400 and its message alone. A queued run is answered with 201 and
-// {id}. The route only queues: it never begins or launches the run.
+// the run, as the run list shows it. A start with the key of an earlier one
+// calls no Start, and is answered with 200 and the run of that one, also when
+// it asks for something else. The route only queues: it never begins or
+// launches the run.
 func (s Server) start(w http.ResponseWriter, r *http.Request) {
 	if s.Start == nil {
-		http.Error(w, "this viewer queues no run", http.StatusNotImplemented)
+		refuse(w, "this viewer queues no run", http.StatusNotImplemented)
 		return
 	}
 	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
-		http.Error(w, "the body of a start is a JSON object, sent as application/json", http.StatusBadRequest)
+		refuse(w, "the body of a start is a JSON object, sent as application/json", http.StatusBadRequest)
 		return
 	}
 	var req StartRequest
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, startBodyLimit))
+	// A key that is written wrong would start a second run without a word.
+	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
-		http.Error(w, "the body of a start is not a JSON object of workflow, question, prompt and a list memory: "+err.Error(), http.StatusBadRequest)
+		refuse(w, "the body of a start is not a JSON object of workflow, question, prompt and a list memory: "+err.Error(), http.StatusBadRequest)
 		return
 	}
 	if _, err := dec.Token(); err != io.EOF {
-		http.Error(w, "the body of a start holds more than one JSON object", http.StatusBadRequest)
+		refuse(w, "the body of a start holds more than one JSON object", http.StatusBadRequest)
 		return
+	}
+	if err := kernel.CheckStartKey(req.Key); err != nil {
+		refuse(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if req.Key != "" {
+		first, ok, err := s.Store.RunOfKey(req.Key)
+		if err != nil {
+			refuse(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if ok {
+			s.started(w, http.StatusOK, first.ID)
+			return
+		}
 	}
 	if req.Workflow != "" && !IsWorkflowName(req.Workflow) {
 		// Only a name of the workflow list, never a path to a folder
 		// elsewhere. An unknown name goes on to Start, which refuses it
 		// with the message of loom start.
-		http.Error(w, fmt.Sprintf("the workflow %q is a path: give the name of a workflow of the list, a folder under %s", req.Workflow, s.Workflows), http.StatusBadRequest)
+		refuse(w, fmt.Sprintf("the workflow %q is a path: give the name of a workflow of the list, a folder under %s", req.Workflow, s.Workflows), http.StatusBadRequest)
+		return
+	}
+	if err := req.settle(); err != nil {
+		refuse(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	id, err := s.Start(r.Context(), req)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	var taken *kernel.KeyTakenError
+	if errors.As(err, &taken) {
+		// Another start with the key came between the look and the write.
+		s.started(w, http.StatusOK, taken.Run)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]string{"id": id}) //nolint:errcheck // the page has gone away
+	if err != nil {
+		refuse(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	s.started(w, http.StatusCreated, id)
+}
+
+// started answers a start with the run, as the run list shows it.
+func (s Server) started(w http.ResponseWriter, status int, id string) {
+	run, ok, err := s.Store.Get(id)
+	if err == nil && !ok {
+		err = fmt.Errorf("the run %s was started, and the store does not hold it", id)
+	}
+	var entries []kernel.Entry
+	if err == nil {
+		entries, err = s.Store.Journal(id)
+	}
+	if err != nil {
+		refuse(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeStatus(w, status, rowOf(run, kernel.StarterOf(entries)))
 }
 
 // abandonRequest is the JSON object of POST /api/runs/{id}/abandon: the
@@ -257,11 +398,11 @@ type abandonRequest struct {
 // and 500 for any other.
 func (s Server) abandon(w http.ResponseWriter, r *http.Request) {
 	if s.Abandon == nil {
-		http.Error(w, "this viewer abandons no run", http.StatusNotImplemented)
+		refuse(w, "this viewer abandons no run", http.StatusNotImplemented)
 		return
 	}
 	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
-		http.Error(w, "the body of an abandon is a JSON object, sent as application/json", http.StatusBadRequest)
+		refuse(w, "the body of an abandon is a JSON object, sent as application/json", http.StatusBadRequest)
 		return
 	}
 	// req is a pointer so that the body null, which decodes into a struct
@@ -269,27 +410,27 @@ func (s Server) abandon(w http.ResponseWriter, r *http.Request) {
 	var req *abandonRequest
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, startBodyLimit))
 	if err := dec.Decode(&req); err != nil {
-		http.Error(w, "the body of an abandon is not a JSON object with an optional reason: "+err.Error(), http.StatusBadRequest)
+		refuse(w, "the body of an abandon is not a JSON object with an optional reason: "+err.Error(), http.StatusBadRequest)
 		return
 	}
 	if req == nil {
-		http.Error(w, "the body of an abandon is not a JSON object with an optional reason: null", http.StatusBadRequest)
+		refuse(w, "the body of an abandon is not a JSON object with an optional reason: null", http.StatusBadRequest)
 		return
 	}
 	if _, err := dec.Token(); err != io.EOF {
-		http.Error(w, "the body of an abandon holds more than one JSON object", http.StatusBadRequest)
+		refuse(w, "the body of an abandon holds more than one JSON object", http.StatusBadRequest)
 		return
 	}
 	status, err := s.Abandon(r.Context(), r.PathValue("id"), req.Reason)
 	switch {
 	case errors.Is(err, kernel.ErrRunNotFound):
-		http.Error(w, err.Error(), http.StatusNotFound)
+		refuse(w, err.Error(), http.StatusNotFound)
 		return
 	case errors.Is(err, kernel.ErrRunEnded), errors.Is(err, kernel.ErrRunStopping):
-		http.Error(w, err.Error(), http.StatusConflict)
+		refuse(w, err.Error(), http.StatusConflict)
 		return
 	case err != nil:
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		refuse(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	writeJSON(w, map[string]string{"status": status})
@@ -301,6 +442,10 @@ type answerRequest struct {
 	Answer  string                     `json:"answer"`
 	Comment string                     `json:"comment"`
 	Fields  map[string]json.RawMessage `json:"fields"`
+	// Opened is the time that the list of gates gives for the gate that this
+	// answers. With it, the answer never lands on another gate, or on the same
+	// one after a loop.
+	Opened string `json:"opened"`
 }
 
 // answer answers the gate at which a run waits, at the request of the page:
@@ -315,11 +460,11 @@ type answerRequest struct {
 // other.
 func (s Server) answer(w http.ResponseWriter, r *http.Request) {
 	if s.Answer == nil {
-		http.Error(w, "this viewer answers no gate", http.StatusNotImplemented)
+		refuse(w, "this viewer answers no gate", http.StatusNotImplemented)
 		return
 	}
 	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
-		http.Error(w, "the body of an answer is a JSON object, sent as application/json", http.StatusBadRequest)
+		refuse(w, "the body of an answer is a JSON object, sent as application/json", http.StatusBadRequest)
 		return
 	}
 	// req is a pointer so that the body null is seen and refused as no
@@ -327,32 +472,32 @@ func (s Server) answer(w http.ResponseWriter, r *http.Request) {
 	var req *answerRequest
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, startBodyLimit))
 	if err := dec.Decode(&req); err != nil {
-		http.Error(w, "the body of an answer is not a JSON object of an answer, an optional comment and fields: "+err.Error(), http.StatusBadRequest)
+		refuse(w, "the body of an answer is not a JSON object of an answer, an optional comment and fields: "+err.Error(), http.StatusBadRequest)
 		return
 	}
 	if req == nil {
-		http.Error(w, "the body of an answer is not a JSON object of an answer, an optional comment and fields: null", http.StatusBadRequest)
+		refuse(w, "the body of an answer is not a JSON object of an answer, an optional comment and fields: null", http.StatusBadRequest)
 		return
 	}
 	if _, err := dec.Token(); err != io.EOF {
-		http.Error(w, "the body of an answer holds more than one JSON object", http.StatusBadRequest)
+		refuse(w, "the body of an answer holds more than one JSON object", http.StatusBadRequest)
 		return
 	}
 	status, state, err := s.Answer(r.Context(), r.PathValue("id"), kernel.GateAnswer{
-		Method: kernel.MethodViewer, Answer: req.Answer, Comment: req.Comment, Fields: req.Fields,
+		Method: kernel.MethodViewer, Answer: req.Answer, Comment: req.Comment, Fields: req.Fields, Opened: req.Opened,
 	})
 	switch {
 	case errors.Is(err, kernel.ErrRunNotFound):
-		http.Error(w, err.Error(), http.StatusNotFound)
+		refuse(w, err.Error(), http.StatusNotFound)
 		return
 	case errors.Is(err, kernel.ErrNotWaiting):
-		http.Error(w, err.Error(), http.StatusConflict)
+		refuse(w, err.Error(), http.StatusConflict)
 		return
 	case errors.Is(err, kernel.ErrAnswerRefused):
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		refuse(w, err.Error(), http.StatusBadRequest)
 		return
 	case err != nil:
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		refuse(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	writeJSON(w, map[string]string{"status": status, "state": state})
@@ -367,26 +512,26 @@ func (s Server) answer(w http.ResponseWriter, r *http.Request) {
 // answered with 500 and its message alone.
 func (s Server) page(w http.ResponseWriter, r *http.Request) {
 	if s.Page == nil {
-		http.Error(w, "this viewer opens no page", http.StatusNotImplemented)
+		refuse(w, "this viewer opens no page", http.StatusNotImplemented)
 		return
 	}
 	id := r.PathValue("id")
 	run, ok, err := s.Store.Get(id)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		refuse(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	if !ok {
-		http.Error(w, "no run "+id, http.StatusNotFound)
+		refuse(w, "no run "+id, http.StatusNotFound)
 		return
 	}
 	step, _ := run.Topology.Step(run.State)
 	if run.Status != kernel.Waiting || step.Kind != kernel.KindGate {
-		http.Error(w, fmt.Sprintf("run %s: not waiting for an answer (status %s at %s)", run.ID, run.Status, run.State), http.StatusConflict)
+		refuse(w, fmt.Sprintf("run %s: not waiting for an answer (status %s at %s)", run.ID, run.Status, run.State), http.StatusConflict)
 		return
 	}
 	if _, ok := step.GatePage(); !ok || len(step.GateShows()) == 0 {
-		http.Error(w, fmt.Sprintf("run %s: gate %s has no page", run.ID, step.ID), http.StatusConflict)
+		refuse(w, fmt.Sprintf("run %s: gate %s has no page", run.ID, step.ID), http.StatusConflict)
 		return
 	}
 	host := r.Host
@@ -395,7 +540,7 @@ func (s Server) page(w http.ResponseWriter, r *http.Request) {
 	}
 	address, err := s.Page(r.Context(), id, host)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		refuse(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	writeJSON(w, map[string]string{"address": address})
@@ -412,16 +557,16 @@ func (s Server) artifact(w http.ResponseWriter, r *http.Request) {
 	id, name := r.PathValue("id"), r.PathValue("name")
 	_, ok, err := s.Store.Get(id)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		refuse(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	if !ok {
-		http.Error(w, "no run "+id, http.StatusNotFound)
+		refuse(w, "no run "+id, http.StatusNotFound)
 		return
 	}
 	entries, err := s.Store.Journal(id)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		refuse(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	digest := ""
@@ -433,7 +578,7 @@ func (s Server) artifact(w http.ResponseWriter, r *http.Request) {
 			Artifacts []kernel.ArtifactRef `json:"artifacts"`
 		}
 		if err := json.Unmarshal(e.Body, &body); err != nil {
-			http.Error(w, fmt.Sprintf("run %s: entry %d, a step end, cannot be read: %v", id, e.Seq, err), http.StatusInternalServerError)
+			refuse(w, fmt.Sprintf("run %s: entry %d, a step end, cannot be read: %v", id, e.Seq, err), http.StatusInternalServerError)
 			return
 		}
 		for _, a := range body.Artifacts {
@@ -443,16 +588,16 @@ func (s Server) artifact(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if digest == "" || digest != filepath.Base(digest) {
-		http.Error(w, fmt.Sprintf("run %s delivered no artifact %q", id, name), http.StatusNotFound)
+		refuse(w, fmt.Sprintf("run %s delivered no artifact %q", id, name), http.StatusNotFound)
 		return
 	}
 	content, err := os.ReadFile(s.Store.Artifacts.Path(digest))
 	if errors.Is(err, fs.ErrNotExist) {
-		http.Error(w, fmt.Sprintf("the content of artifact %q of run %s is not in the store", name, id), http.StatusNotFound)
+		refuse(w, fmt.Sprintf("the content of artifact %q of run %s is not in the store", name, id), http.StatusNotFound)
 		return
 	}
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		refuse(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -470,30 +615,32 @@ func (s Server) runDoc(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	run, ok, err := s.Store.Get(id)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		refuse(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	if !ok {
-		http.Error(w, "no run "+id, http.StatusNotFound)
+		refuse(w, "no run "+id, http.StatusNotFound)
 		return
 	}
 	entries, err := s.Store.Journal(id)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		refuse(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	if q := r.URL.Query(); q.Has("at") {
 		at, err := strconv.ParseInt(q.Get("at"), 10, 64)
 		if err != nil {
-			http.Error(w, "at is not a whole number: "+q.Get("at"), http.StatusBadRequest)
+			refuse(w, "at is not a whole number: "+q.Get("at"), http.StatusBadRequest)
 			return
 		}
 		n := slices.IndexFunc(entries, func(e kernel.Entry) bool { return e.Seq == at })
 		if n < 0 {
-			http.Error(w, fmt.Sprintf("run %s has no entry %d", id, at), http.StatusNotFound)
+			refuse(w, fmt.Sprintf("run %s has no entry %d", id, at), http.StatusNotFound)
 			return
 		}
-		writeJSON(w, s.withWorkflowDir(Fold(run, entries[:n+1]), run))
+		d := s.withWorkflowDir(Fold(run, entries[:n+1]), run)
+		s.withInnerItems(&d, run)
+		writeJSON(w, d)
 		return
 	}
 	writeJSON(w, s.wholeDoc(run, entries))
@@ -503,6 +650,7 @@ func (s Server) runDoc(w http.ResponseWriter, r *http.Request) {
 // workflow name of the run, and the page error of the run.
 func (s Server) wholeDoc(run kernel.Run, entries []kernel.Entry) Doc {
 	d := s.withWorkflowDir(FoldWhole(run, entries), run)
+	s.withInner(&d, run)
 	if text := s.pageErrorOf(run); text != "" {
 		for i := range d.Steps {
 			if d.Steps[i].Status == "waiting" {
@@ -557,11 +705,11 @@ func (s Server) body(w http.ResponseWriter, r *http.Request) {
 	digest := r.PathValue("digest")
 	raw, ok, err := s.Store.Body(digest)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		refuse(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	if !ok {
-		http.Error(w, "no body "+digest, http.StatusNotFound)
+		refuse(w, "no body "+digest, http.StatusNotFound)
 		return
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -584,7 +732,7 @@ type WorkflowRow struct {
 func (s Server) workflows(w http.ResponseWriter, r *http.Request) {
 	entries, err := os.ReadDir(s.Workflows)
 	if err != nil {
-		http.Error(w, "the workflows folder (LOOM_WORKFLOWS): "+err.Error(), http.StatusInternalServerError)
+		refuse(w, "the workflows folder (LOOM_WORKFLOWS): "+err.Error(), http.StatusInternalServerError)
 		return
 	}
 	rows := []WorkflowRow{}
@@ -609,12 +757,12 @@ func (s Server) drawing(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	dir, ok := s.workflowFolder(name)
 	if !ok {
-		http.Error(w, "no workflow "+name, http.StatusNotFound)
+		refuse(w, "no workflow "+name, http.StatusNotFound)
 		return
 	}
 	wf, err := kernel.LoadWorkflow(dir)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+		refuse(w, err.Error(), http.StatusUnprocessableEntity)
 		return
 	}
 	writeJSON(w, Layout(wf))
@@ -645,8 +793,11 @@ func (s Server) workflowFolder(name string) (string, bool) {
 	return dir, true
 }
 
-func writeJSON(w http.ResponseWriter, v any) {
+func writeJSON(w http.ResponseWriter, v any) { writeStatus(w, http.StatusOK, v) }
+
+func writeStatus(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(v) //nolint:errcheck // the page has gone away
 }

@@ -44,10 +44,16 @@ var _ Runner = Dagger{}
 
 // SettleBuiltinTools applies d.BuiltinTools to each agent step of t whose
 // builtin_tools list is omitted (nil), preserves explicit empty and non-empty
-// lists, leaves gate steps untouched, and refuses any entry that is not a tool
+// lists, does the same for the workflow of each workflow step, leaves gate
+// steps untouched, and refuses any entry that is not a tool
 // of Dagger's own (ADR 0007).
 func (d Dagger) SettleBuiltinTools(t *Topology) error {
 	for i, s := range t.Steps {
+		if s.Inner != nil {
+			if err := d.SettleBuiltinTools(&s.Inner.Topology); err != nil {
+				return err
+			}
+		}
 		if s.Kind != KindAgent {
 			continue
 		}
@@ -98,14 +104,11 @@ func (d Dagger) Prepare(ctx context.Context, run Run, s Step) error {
 		return err
 	}
 	now, err := LoadWorkflow(run.Module)
-	if err != nil {
-		return nil //nolint:nilerr // the launch says what is wrong with the folder
+	if step, ok := now.Topology.Step(s.ID); err == nil && (!ok || len(step.Grants) == 0) {
+		return nil
 	}
-	if step, ok := now.Topology.Step(s.ID); ok && len(step.Grants) > 0 {
-		return fmt.Errorf("%w: it began before Loom closed the network of its steps, and its step %s has no grant for what it reads. "+
-			"It waits. Finish it with LOOM_ENGINE=open loom serve, or give it up with loom abandon %s", ErrSkipRun, s.ID, run.ID)
-	}
-	return nil
+	return fmt.Errorf("%w: it began before Loom closed the network of its steps, and its step %s may have no grant for what it reads. "+
+		"It waits. Finish it with LOOM_ENGINE=open loom serve, or give it up with loom abandon %s", ErrSkipRun, s.ID, run.ID)
 }
 
 var _ Preparer = Dagger{}
@@ -118,6 +121,9 @@ var _ Preparer = Dagger{}
 // the kernel wrote, as --<argument> <folder>, with each underscore of the
 // argument written as a hyphen (docs/snapshots.md, stage 5). The kernel owns that
 // folder: Launch reads its path and changes nothing in it.
+//
+// A process step gets no way to a model: no address of the proxy, no key of a
+// provider and no --allow-llm. A module that asks for a model fails there.
 func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte, snapshotFolder string) ([]byte, error) {
 	dir, err := os.MkdirTemp("", "loom-launch-*")
 	if err != nil {
@@ -131,7 +137,8 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 
 	targetModule := s.Module
 	fn := "run"
-	allowLLM := IsRemoteModuleRef(s.Module)
+	withModel := s.Kind != KindProcess
+	allowLLM := withModel && IsRemoteModuleRef(s.Module)
 
 	args := []string{"--bundle", path}
 	if s.Snapshot != "" && snapshotFolder != "" {
@@ -202,23 +209,40 @@ func (d Dagger) settle(ctx context.Context, dir string, leave *engineLeave) {
 // launch calls the function of the step, with its model calls and its calls
 // to the outside behind the proxy.
 func (d Dagger) launch(ctx context.Context, dir string, s Step, leave *engineLeave, run, step, targetModule, fn string, allowLLM bool, args []string) ([]byte, error) {
+	withModel := s.Kind != KindProcess
 	if d.Proxy == nil {
 		if len(s.Grants) > 0 {
 			return nil, fmt.Errorf("step %s has grants, and this runner has no gateway", s.ID)
 		}
-		return d.callModule(ctx, dir, leave.environ(modelEnv(os.Environ(), ""), false), targetModule, fn, allowLLM, args...)
+		environ := modelEnv(os.Environ(), "")
+		if !withModel {
+			environ = processEnv(os.Environ())
+		}
+		return d.callModule(ctx, dir, leave.environ(environ, false), targetModule, fn, allowLLM, args...)
 	}
 	outside, err := d.openOutside(ctx, s, run, step)
 	if err != nil {
 		return nil, err
+	}
+	environ := outside.environ(os.Environ(), s)
+	args = append(args, outside.args...)
+	if !withModel {
+		out, err := d.callModule(ctx, dir, leave.environ(processEnv(environ), false), targetModule, fn, allowLLM, args...)
+		unrecorded := outside.close()
+		if err == nil && unrecorded != nil {
+			err = fmt.Errorf("dagger api call %s: %w", fn, unrecorded)
+		}
+		if err != nil {
+			return nil, err
+		}
+		return out, nil
 	}
 	launch, err := d.Proxy.Open(s.BuiltinTools, run, step)
 	if err != nil {
 		outside.close() //nolint:errcheck // no call has come
 		return nil, err
 	}
-	environ := outside.environ(os.Environ(), s)
-	out, err := d.callModule(ctx, dir, leave.environ(modelEnv(environ, launch.URL), false), targetModule, fn, allowLLM, append(args, outside.args...)...)
+	out, err := d.callModule(ctx, dir, leave.environ(modelEnv(environ, launch.URL), false), targetModule, fn, allowLLM, args...)
 	tool := launch.Close()
 	outsideUnrecorded := outside.close()
 	// Launch returns only after the launch's calls that still pass through
@@ -282,6 +306,18 @@ func modelEnv(environ []string, proxyURL string) []string {
 		env = append(env, "ANTHROPIC_BASE_URL="+proxyURL)
 	}
 	return env
+}
+
+// noModelURL stands in the place of the model API for a process step. The name
+// never resolves (RFC 2606), and an error that holds it says what is wrong.
+const noModelURL = "http://a-process-step-has-no-model.invalid"
+
+// processEnv returns the environment of the dagger command of a process step.
+// It holds no key and no setting of any provider. Dagger also looks for a
+// login in the files of the person, so the address of the API leads nowhere.
+func processEnv(environ []string) []string {
+	env := slices.DeleteFunc(modelEnv(environ, ""), func(kv string) bool { return strings.HasPrefix(kv, "ANTHROPIC_") })
+	return append(env, "ANTHROPIC_BASE_URL="+noModelURL)
 }
 
 // call runs `dagger api call` on one function without --allow-llm and returns

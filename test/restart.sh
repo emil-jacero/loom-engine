@@ -38,17 +38,18 @@ docker stop "$LOOM_ENGINE_NAME" > /dev/null
 "$loom" serve --drain
 "$loom" status "$id" | grep -q '^status    delivered$' || fail "the run was not delivered after the restart"
 
-want="1 loom.run.start scope
-2 loom.step.start scope
-3 loom.step.end scope
-4 loom.gate.answer plan
-5 loom.step.start research
-6 loom.step.end research
-7 loom.step.start write
-8 loom.step.end write
-9 loom.run.end write"
+want="loom.run.start scope
+loom.step.start scope
+loom.step.end scope
+loom.gate.answer plan
+loom.step.start research
+loom.step.end research
+loom.step.start write
+loom.step.end write
+loom.run.end write"
+# The number of an entry counts over the whole store, so only the order counts.
 # What the engine did is on record too, and it differs with what it has built.
-got=$("$loom" status "$id" | sed -n 's/^journal   [0-9]* //p' | grep -v '^loom\.\(engine\|outside_call\)' | cat -n | awk '{ print $1, $2, $3 }')
+got=$("$loom" status "$id" | sed -n 's/^journal   [0-9]* //p' | awk '{ print $1, $2 }' | grep -v '^loom\.\(engine\|outside_call\)')
 [ "$got" = "$want" ] || fail "the journal is not one unbroken history:
 $got"
 

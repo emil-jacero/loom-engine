@@ -54,6 +54,14 @@ A review SHALL declare `shows`, a list of one or more artifact names. It MAY dec
 - **WHEN** a page of a review maps the results `approve`, `feedback` and `later`
 - **THEN** `loom start` fails, names the result `later`, and creates no run
 
+### Requirement: A gate may say what it asks
+
+A gate of any kind MAY declare a `title` and a `text`, both not empty, which say in the words of the workflow what the gate asks. A list of the gates that wait SHALL show them. A gate with neither SHALL work as before.
+
+#### Scenario: A gate speaks for itself
+- **WHEN** a gate declares `"title": "Is this score right?"`, and a run waits at it
+- **THEN** `GET /api/gates` gives that title
+
 ### Requirement: A form declares its fields
 
 A form SHALL declare `fields`, a map from a field name to a field with a `type` of `text`, `number`, `boolean` or `one_of`, an optional `required`, and for `one_of` a non-empty list of `values`. The kernel MUST refuse `fields` on a gate that is not a form, a form with no field, a field of an unknown type, and a `one_of` with no values, and each refusal SHALL name the gate and the field.
@@ -157,3 +165,27 @@ A run whose stored topology holds a gate with a list of `methods` and no `gate_k
 #### Scenario: An old gate with the command line only is a choice
 - **WHEN** a run stored before this change waits at a gate that lists only `command`
 - **THEN** `loom status <run>` names the gate kind `choice`, and the viewer can answer it
+
+### Requirement: A person can switch an optional gate off
+
+A gate of every kind MAY declare `"optional": true` with `when_off`, one of its answers. `loom start --without <gate>` SHALL switch such a gate off for that run, and MAY repeat. A gate of an inner run SHALL be named `<step>/<gate>`. When the run comes to a gate that is off, the kernel SHALL write the answer `when_off` itself, with the method `off`, and go on. That answer SHALL be no feedback of a person. The start entry of the run SHALL name the gates that are off.
+
+#### Scenario: A gate is switched off for one run
+- **WHEN** the gate `check` is optional with `"when_off": "approve"`, and a person runs `loom start stub-item "CVE 5" --without check`
+- **THEN** the run does not wait, its journal holds the answer `approve` with the method `off`, and the next run without the flag waits at the gate
+
+#### Scenario: A gate inside a list is switched off
+- **WHEN** a person runs `loom start stub-list "<three items>" --without score/check`
+- **THEN** no inner run waits at its gate `check`
+
+### Requirement: Only an optional gate can be switched off
+
+The kernel MUST refuse an optional gate with no `when_off`, a `when_off` that the gate does not declare or that stands on a gate that is not optional, and an optional form with a required field. `loom start` MUST refuse `--without` for a name that is no optional gate, and SHALL list the optional gates.
+
+#### Scenario: An optional gate with no answer is refused
+- **WHEN** a gate declares `"optional": true` and no `when_off`
+- **THEN** `loom check` fails and names the gate
+
+#### Scenario: A gate that is not optional stays on
+- **WHEN** a person runs `loom start` with `--without` and the name of a gate that is not optional
+- **THEN** the command fails, lists the optional gates of the workflow, and creates no run

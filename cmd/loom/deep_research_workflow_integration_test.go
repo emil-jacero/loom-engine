@@ -296,10 +296,10 @@ func TestDeepResearchWorkflowManifestDeclaresTheFeedbackOfTheReportAndTheMemoryR
 	for _, method := range report.Methods {
 		kinds = append(kinds, method.Kind)
 	}
-	if want := []string{"command", "annotate"}; !slices.Equal(kinds, want) {
+	if want := []string{"command", "viewer", "annotate"}; !slices.Equal(kinds, want) {
 		t.Fatalf("report.md lists the methods %v, want %v", kinds, want)
 	}
-	if got := report.Methods[1].Module; got != "../../modules/plannotator" {
+	if got := report.Methods[2].Module; got != "../../modules/plannotator" {
 		t.Errorf("the method annotate of report.md points to %q, want ../../modules/plannotator", got)
 	}
 	recall, ok := m.Memory["recall"]

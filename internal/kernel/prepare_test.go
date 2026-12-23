@@ -96,6 +96,11 @@ func TestARunFromBeforeTheClosedEngineIsNotLost(t *testing.T) {
 	if err := d.Prepare(ctx, run, scope); err != nil {
 		t.Errorf("a step that needs no grant: %v", err)
 	}
+	moved := run
+	moved.Module = t.TempDir() // nobody can tell what the step needs
+	if err := d.Prepare(ctx, moved, scope); !errors.Is(err, ErrSkipRun) {
+		t.Errorf("a run whose folder is gone: %v", err)
+	}
 	granted, _ := wf.Topology.Step("research")
 	if err := d.Prepare(ctx, run, granted); err != nil {
 		t.Errorf("a step with its grant: %v", err)

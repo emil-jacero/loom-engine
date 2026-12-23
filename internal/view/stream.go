@@ -21,16 +21,16 @@ func (s Server) stream(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	run, ok, err := s.Store.Get(id)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		refuse(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	if !ok {
-		http.Error(w, "no run "+id, http.StatusNotFound)
+		refuse(w, "no run "+id, http.StatusNotFound)
 		return
 	}
 	entries, err := s.Store.Journal(id)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		refuse(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
@@ -56,13 +56,16 @@ func (s Server) stream(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sentError := s.pageErrorOf(run)
+	inner, open := s.innerState(run)
 	if !send("doc", s.wholeDoc(run, entries)) {
 		return
 	}
 	ticker := time.NewTicker(tail)
 	defer ticker.Stop()
 	for {
-		if run.Status.Final() {
+		// The inner run that a person abandoned with its outer run can still
+		// be stopping.
+		if run.Status.Final() && !open {
 			send("end", struct{}{})
 			return
 		}
@@ -86,9 +89,12 @@ func (s Server) stream(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return
 		}
-		// The document is sent when the journal or the row changed, and
+		was := inner
+		inner, open = s.innerState(next)
+		// The document is sent when the journal or the row changed, when an
+		// inner run moved, and
 		// when the page error that it gives changed, which is no entry.
-		changed := len(more) > 0 || next.Updated != run.Updated || next.Status != run.Status
+		changed := len(more) > 0 || next.Updated != run.Updated || next.Status != run.Status || inner != was
 		run, entries = next, append(entries, more...)
 		if pe := s.pageErrorOf(run); !changed && pe == sentError {
 			continue

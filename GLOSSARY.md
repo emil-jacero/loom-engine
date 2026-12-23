@@ -128,6 +128,38 @@ _Avoid_: Action, operation, verb
 Who did something: a person, a launch of a step, an automation, live data or a program. It also names who stands at the start of the chain.
 _Avoid_: User, caller, principal
 
+**News**:
+What the engine tells programs as it happens, over all runs: a run moved, a gate opened or closed, a revision or a record of feedback was written.
+_Avoid_: Notification, webhook, event bus
+
+**Rule**:
+A query that chooses artifacts by their kind and by the declared fields of that kind, and orders them.
+_Avoid_: Filter, search, view
+
+**Key of a start**:
+A text that a program gives with a start, so that sending the start again gives the same run and not a second one.
+_Avoid_: Idempotency key, token, run id
+
 **Outside call**:
 One call to a service outside Loom through the gateway. The journal keeps it, also when it was refused.
 _Avoid_: Request, egress
+
+**Process step**:
+A step that runs a program with no model. Its launch has no way to a model.
+_Avoid_: Script step, code step, tool step
+
+**Workflow step**:
+A step that starts a run of another workflow, or one run for every item of a list, and gives what those runs delivered.
+_Avoid_: Nested workflow, sub-workflow, fan-out
+
+**Inner run**:
+A run that a workflow step started. It is a run like any other, and names the outer run as its parent.
+_Avoid_: Child run, sub-run
+
+**Outer run**:
+The run whose workflow step started an inner run. Its status is inside while an inner run is open.
+_Avoid_: Parent run, main run
+
+**Optional gate**:
+A gate that a person can switch off when a run starts. The workflow names the answer that the run then goes on with, and the journal names it with the method `off`.
+_Avoid_: Skippable gate, soft gate

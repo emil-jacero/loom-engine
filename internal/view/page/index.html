@@ -39,6 +39,7 @@
     <a class="back" href="#">&larr; Runs</a>
     <h1 id="run-id"></h1>
     <span id="run-workflow" class="wf"></span>
+    <a id="run-parent" class="parent" hidden></a>
     <span id="run-status" class="st"></span>
     <span id="run-wait" class="waitmark" hidden title="A ready run is queued. loom serve runs it; until then nothing runs and nothing is spent.">waits for <code>loom serve</code></span>
     <span id="run-stop" class="stopmark" hidden title="A person asked to stop this run. loom serve cuts its launch and ends it as abandoned; with no loom serve running, it ends when loom serve starts.">stopping, <code>loom serve</code> ends it</span>
@@ -161,6 +162,11 @@
         <p id="start-memnone" class="hint">No memory value: every memory of the run is empty.</p>
         <button id="start-memadd" class="btn small" type="button">Add a memory value</button>
       </section>
+      <section id="start-gates" class="panel" hidden>
+        <header><h2 id="start-gates-title">Optional gates</h2><span class="sname">--without</span></header>
+        <p class="hint">The run stops at each gate that is ticked and waits for your answer. At a gate that is not ticked, it goes on by itself with the answer that the workflow names.</p>
+        <div id="start-gatelist" class="gatelist" role="group" aria-labelledby="start-gates-title"></div>
+      </section>
     </form>
     <div class="startcol">
       <section class="cost" role="note">
@@ -186,7 +192,7 @@
 <dialog id="abandon" class="confirm" aria-labelledby="abandon-title">
   <form id="abandonform" novalidate>
     <h2 id="abandon-title">Abandon the run <code id="abandon-run"></code>?</h2>
-    <p class="hint">The run ends for good as <code>abandoned</code>, at the step it is at. A running run is <code>stopping</code> first, until <code>loom serve</code> cuts its launch and ends it. It cannot be resumed. This is <code>loom abandon</code>.</p>
+    <p class="hint">The run ends for good as <code>abandoned</code>, at the step it is at. A running run is <code>stopping</code> first, until <code>loom serve</code> cuts its launch and ends it. Runs inside it end with it, also those that wait for your answer. It cannot be resumed. This is <code>loom abandon</code>.</p>
     <label class="lbl" for="abandon-reason">Reason <span class="opt">(optional)</span></label>
     <p class="hint">The journal keeps it with the end of the run. This is <code>--reason</code>; leave it empty for none.</p>
     <textarea id="abandon-reason"></textarea>

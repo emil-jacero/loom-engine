@@ -8,7 +8,7 @@ How a step reaches a service outside Loom through the gateway of the kernel: wha
 
 ### Requirement: A step declares what it may reach
 
-An `agent` step MAY declare a list `grants`. Each grant SHALL be one of two: a `connection` with `acts` and `on`, or a list `hosts`. The kernel SHALL refuse a manifest with a grant that is neither or both, a grant for a connection with no `acts` or no `on`, a host with a scheme or a path, and grants on a gate.
+An `agent` or `process` step MAY declare a list `grants`. A `workflow` step MAY declare one too, as the most that a step of its inner run may have. Each grant SHALL be one of two: a `connection` with `acts` and `on`, or a list `hosts`. The kernel SHALL refuse a manifest with a grant that is neither or both, a grant for a connection with no `acts` or no `on`, a host with a scheme or a path, and grants on a gate.
 
 #### Scenario: A grant that leaves the acts open is refused
 - **WHEN** a step declares a grant with a `connection` and no `acts`

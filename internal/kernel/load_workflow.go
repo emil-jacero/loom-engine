@@ -31,15 +31,32 @@ type LoadedWorkflow struct {
 }
 
 // LoadWorkflow reads, validates, resolves, and pins the workflow folder at dir:
-// the module of each agent step, of the page of each review gate, and of each
+// the module of each agent step and process step, of the page of each review gate, and of each
 // annotate method of a feedback artifact.
 // Local module paths resolve relative to dir and must contain dagger-module.toml.
 // Remote Git references must carry an explicit @ref; OCI and unpinned remote
 // references are refused.
+//
+// The workflow of each workflow step is loaded and checked in the same way,
+// and becomes part of the topology. A workflow that contains itself is
+// refused.
 func LoadWorkflow(dir string) (LoadedWorkflow, error) {
+	return loadWorkflow(dir, nil)
+}
+
+// outerWorkflow is a workflow that is being loaded: its folder and its name.
+type outerWorkflow struct{ dir, name string }
+
+// loadWorkflow is LoadWorkflow for a workflow inside the workflows of outer.
+func loadWorkflow(dir string, outer []outerWorkflow) (LoadedWorkflow, error) {
 	absDir, err := filepath.Abs(dir)
 	if err != nil {
 		return LoadedWorkflow{}, fmt.Errorf("workflow %s: %w", dir, err)
+	}
+	// Two names of one folder are one workflow.
+	realDir, err := filepath.EvalSymlinks(absDir)
+	if err != nil {
+		realDir = absDir // the read below says what is wrong
 	}
 
 	manifestPath := filepath.Join(absDir, "workflow.json")
@@ -52,6 +69,16 @@ func LoadWorkflow(dir string) (LoadedWorkflow, error) {
 	if err != nil {
 		return LoadedWorkflow{}, err
 	}
+
+	if i := slices.IndexFunc(outer, func(o outerWorkflow) bool { return o.dir == realDir }); i >= 0 {
+		var path []string
+		for _, o := range outer[i:] {
+			path = append(path, o.name)
+		}
+		return LoadedWorkflow{}, fmt.Errorf("workflow: %q contains itself: %s", top.Name, strings.Join(append(path, top.Name), " -> "))
+	}
+	outer = append(slices.Clone(outer), outerWorkflow{realDir, top.Name})
+	inner := map[string]string{} // the digest of the workflow of each workflow step
 
 	modules := make(map[string]PinnedModule)
 	localDigests := make(map[string]string)
@@ -81,7 +108,7 @@ func LoadWorkflow(dir string) (LoadedWorkflow, error) {
 	for i := range top.Steps {
 		step := &top.Steps[i]
 		switch step.Kind {
-		case KindAgent:
+		case KindAgent, KindProcess:
 			pinned, err := pin(fmt.Sprintf("step %q", step.ID), step.Module)
 			if err != nil {
 				return LoadedWorkflow{}, err
@@ -92,6 +119,20 @@ func LoadWorkflow(dir string) (LoadedWorkflow, error) {
 				if err := checkStepCommands(step.ID, pinned.Ref); err != nil {
 					return LoadedWorkflow{}, err
 				}
+			}
+		case KindWorkflow:
+			innerDir, err := findWorkflow(absDir, step.Workflow)
+			if err != nil {
+				return LoadedWorkflow{}, fmt.Errorf("workflow: step %q: %w", step.ID, err)
+			}
+			wf, err := loadWorkflow(innerDir, outer)
+			if err != nil {
+				return LoadedWorkflow{}, fmt.Errorf("step %q: %w", step.ID, err)
+			}
+			step.Inner = &InnerWorkflow{Dir: wf.Dir, Digest: wf.Digest, Topology: wf.Topology, Modules: wf.Modules}
+			inner[step.ID] = wf.Digest
+			if err := top.checkInside(*step); err != nil {
+				return LoadedWorkflow{}, err
 			}
 		case KindGate:
 			if step.Page == nil {
@@ -129,6 +170,17 @@ func LoadWorkflow(dir string) (LoadedWorkflow, error) {
 		}
 	}
 
+	if len(outer) > 1 {
+		for i := range top.Steps {
+			if _, local := localDigests[top.Steps[i].Module]; !local {
+				continue
+			}
+			if top.Steps[i].ModuleDigest, err = codeDigest(top.Steps[i].Module); err != nil {
+				return LoadedWorkflow{}, fmt.Errorf("workflow: step %q: %w", top.Steps[i].ID, err)
+			}
+		}
+	}
+
 	depDigests := make(map[string]string)
 	for _, modDir := range slices.Sorted(maps.Keys(localDigests)) {
 		deps, err := pyprojectLocalPathDeps(modDir)
@@ -150,7 +202,7 @@ func LoadWorkflow(dir string) (LoadedWorkflow, error) {
 		}
 	}
 
-	digest := workflowDigest(absDir, manifestBytes, modules, depDigests)
+	digest := workflowDigest(absDir, manifestBytes, modules, depDigests, inner)
 	return LoadedWorkflow{
 		Dir:      absDir,
 		Topology: top,
@@ -246,7 +298,7 @@ func resolveLocalModuleRef(wfDir, owner, rawRef string) (string, error) {
 	return resolved, nil
 }
 
-func workflowDigest(wfDir string, manifestBytes []byte, modules map[string]PinnedModule, depDigests map[string]string) string {
+func workflowDigest(wfDir string, manifestBytes []byte, modules map[string]PinnedModule, depDigests, inner map[string]string) string {
 	h := sha256.New()
 	manifestSum := sha256.Sum256(manifestBytes)
 	fmt.Fprintf(h, "workflow.json\x00%x\n", manifestSum)
@@ -266,6 +318,10 @@ func workflowDigest(wfDir string, manifestBytes []byte, modules map[string]Pinne
 			label = filepath.ToSlash(rel)
 		}
 		fmt.Fprintf(h, "dep\x00%s\x00%s\n", label, depDigests[depDir])
+	}
+
+	for _, step := range slices.Sorted(maps.Keys(inner)) {
+		fmt.Fprintf(h, "workflow\x00%s\x00%s\n", step, inner[step])
 	}
 
 	return hex.EncodeToString(h.Sum(nil))

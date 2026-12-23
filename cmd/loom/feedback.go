@@ -160,6 +160,9 @@ func (fr feedbackRun) checkedRow(rec kernel.FeedbackRecord, fromPage bool) (kern
 		}
 		rec.Target.Artifact = d.ref.Name
 		row.Digest, row.Step = d.ref.Digest, d.step
+		if d.ref.Memory == "" && d.ref.Revision > 0 {
+			row.Artifact, row.Revision = fr.run.ID+"/"+d.ref.Name, d.ref.Revision
+		}
 		methods := fr.run.Topology.Feedback.Artifacts[d.ref.Name].Methods
 		if commandLine && !kernel.AllowsMethod(methods, kernel.MethodCommand) {
 			return row, fmt.Errorf("artifact %s does not allow the command line (methods: %s)",

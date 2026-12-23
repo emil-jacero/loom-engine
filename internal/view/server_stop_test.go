@@ -83,7 +83,7 @@ func TestAnAbandonOfADeliveredRunAnswers409AndChangesNothing(t *testing.T) {
 	finished(t, a.store, r, kernel.Done)
 	before := storedOf(t, a.store, r.ID)
 	status, raw := answer(serve(h, postAbandonOf(r.ID, wrongMemory)))
-	if want := "run " + r.ID + ": has ended as delivered"; status != http.StatusConflict || strings.TrimSpace(raw) != want {
+	if want := "run " + r.ID + ": has ended as delivered"; status != http.StatusConflict || sentence(raw) != want {
 		t.Fatalf("an abandon of a delivered run: status %d with %q, want 409 with %q", status, strings.TrimSpace(raw), want)
 	}
 	sameStore(t, before, storedOf(t, a.store, r.ID))
@@ -97,7 +97,7 @@ func TestAnAbandonOfAStoppingRunAnswers409AndChangesNothing(t *testing.T) {
 	stopped(t, a.store, r.ID)
 	before := storedOf(t, a.store, r.ID)
 	status, raw := answer(serve(h, postAbandonOf(r.ID, wrongMemory)))
-	if want := "run " + r.ID + ": is already stopping"; status != http.StatusConflict || strings.TrimSpace(raw) != want {
+	if want := "run " + r.ID + ": is already stopping"; status != http.StatusConflict || sentence(raw) != want {
 		t.Fatalf("an abandon of a stopping run: status %d with %q, want 409 with %q", status, strings.TrimSpace(raw), want)
 	}
 	sameStore(t, before, storedOf(t, a.store, r.ID))
@@ -109,7 +109,7 @@ func TestAnAbandonThatFailsAsStoppingAnswers409WithItsMessage(t *testing.T) {
 	h, a, id := abandonOnLoopback(t)
 	a.fail = fmt.Errorf("run %s: %w", id, kernel.ErrRunStopping)
 	status, raw := answer(serve(h, postAbandonOf(id, wrongMemory)))
-	if want := a.fail.Error(); status != http.StatusConflict || strings.TrimSpace(raw) != want {
+	if want := a.fail.Error(); status != http.StatusConflict || sentence(raw) != want {
 		t.Fatalf("an abandon that fails with %q: status %d with %q, want 409 with that message", want, status, strings.TrimSpace(raw))
 	}
 }

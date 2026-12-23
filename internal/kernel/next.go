@@ -25,9 +25,10 @@ func (o Outcome) valid() bool {
 type Status string
 
 const (
-	Ready     Status = "ready"     // an agent step waits for the kernel
+	Ready     Status = "ready"     // a step waits for the kernel to launch it
 	Running   Status = "running"   // a launch is open
 	Waiting   Status = "waiting"   // a gate waits for an answer
+	Inside    Status = "inside"    // a workflow step waits for its inner runs, which the kernel starts and follows
 	Delivered Status = "delivered" // the run reached deliver or its last step ended as done
 	Abandoned Status = "abandoned" // a step ended with no way on, or a person ended the run
 	Stopping  Status = "stopping"  // a running run with a stop request that loom serve has not ended
@@ -36,7 +37,7 @@ const (
 // Final reports whether a run with this status never runs again.
 func (s Status) Final() bool { return s == Delivered || s == Abandoned }
 
-// Next returns where a run goes after result: the outcome of an agent step,
+// Next returns where a run goes after result: the outcome of a step,
 // or the answer at a gate. An empty state starts the run at the entry of the
 // manifest. Entering a
 // step past its MaxVisits counts as that step ending in limit. Next has no
@@ -89,7 +90,7 @@ func enter(t Topology, id string, v map[string]int) (string, Status, map[string]
 }
 
 func entryStatus(s Step) Status {
-	if s.Kind == KindGate {
+	if s.Kind == KindGate && !s.Off {
 		return Waiting
 	}
 	return Ready
