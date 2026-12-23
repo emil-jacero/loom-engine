@@ -36,6 +36,10 @@ func (s Server) revisionOf(v kernel.Revision) (Revision, error) {
 	if err != nil {
 		return Revision{}, err
 	}
+	return s.revisionBy(v, by), nil
+}
+
+func (s Server) revisionBy(v kernel.Revision, by kernel.Actor) Revision {
 	r := Revision{Number: v.Number, Digest: v.Digest, MediaType: v.MediaType, Created: v.Time, Author: by, Facts: v.AllFacts()}
 	if !v.IsPointer() {
 		r.Digest = "sha256:" + v.Digest
@@ -44,7 +48,7 @@ func (s Server) revisionOf(v kernel.Revision) (Revision, error) {
 			r.Size = &size
 		}
 	}
-	return r, nil
+	return r
 }
 
 // find gives the revisions of the artifact that text names, by its address

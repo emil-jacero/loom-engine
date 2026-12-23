@@ -134,7 +134,7 @@ func OpenSQLite(path string) (*SQLite, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema + fieldsSchema + authorsSchema + targetsSchema + keysSchema); err != nil {
+	if _, err := db.Exec(schema + fieldsSchema + authorsSchema + targetsSchema + keysSchema + kindIndex); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("store %s: %w", path, err)
 	}
@@ -700,6 +700,25 @@ func revisions(q interface {
 	return revs, nil
 }
 
+// setFact puts one row of the table facts into the revision.
+func (v *Revision) setFact(name, value string) {
+	switch name {
+	case factStorageKind:
+		v.StorageKind = value
+	case factPlace:
+		v.Place = value
+	case factSource:
+		v.Source = value
+	case factKind:
+		v.Kind = value
+	default:
+		if v.Facts == nil {
+			v.Facts = map[string]string{}
+		}
+		v.Facts[name] = value
+	}
+}
+
 // readRevisionFacts reads the rows of the table facts of one revision into it: the
 // storage kind, the place and the source into their fields, and the facts
 // that a step or a person set into Facts, which stays nil when there is none.
@@ -718,21 +737,7 @@ func readRevisionFacts(q interface {
 		if err := rows.Scan(&name, &value); err != nil {
 			return err
 		}
-		switch name {
-		case factStorageKind:
-			v.StorageKind = value
-		case factPlace:
-			v.Place = value
-		case factSource:
-			v.Source = value
-		case factKind:
-			v.Kind = value
-		default:
-			if v.Facts == nil {
-				v.Facts = map[string]string{}
-			}
-			v.Facts[name] = value
-		}
+		v.setFact(name, value)
 	}
 	return rows.Err()
 }

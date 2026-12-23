@@ -168,6 +168,7 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/runs/{id}/page", s.page)
 	mux.HandleFunc("GET /api/runs/{id}/artifacts/{name}", s.artifact)
 	mux.HandleFunc("GET /api/gates", s.gates)
+	mux.HandleFunc("GET /api/artifacts", s.list)
 	mux.HandleFunc("GET /api/artifacts/{address}", s.artifactFacts)
 	mux.HandleFunc("GET /api/artifacts/{address}/content", s.content)
 	mux.HandleFunc("POST /api/artifacts/{address}", s.write)

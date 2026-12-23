@@ -295,8 +295,12 @@ func plainJSON(v any) json.RawMessage {
 
 // readText reads a value that a person gave as text, as a correction does.
 func (f KindField) readText(text string) (FieldValue, error) {
-	if f.Type == FieldNumber {
-		return f.read(json.Number(strings.TrimSpace(text)))
+	if f.Type != FieldNumber {
+		return f.read(text)
 	}
-	return f.read(text)
+	var n json.Number
+	if err := json.Unmarshal([]byte(text), &n); err != nil {
+		return FieldValue{}, fmt.Errorf("is no number: %s", text)
+	}
+	return f.read(n)
 }

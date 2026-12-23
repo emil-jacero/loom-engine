@@ -29,23 +29,29 @@ func insertAuthor(tx *sql.Tx, artifact string, number int, by Actor) error {
 	return err
 }
 
-// AuthorOf returns who wrote the revision. A revision from before the store
-// kept that is resolved from its maker: a step of a run, whose visit and
-// launch are then not known, or the one person of the computer.
+// AuthorOf returns who wrote the revision.
 func (s *SQLite) AuthorOf(v Revision) (Actor, error) {
 	var author string
 	err := s.db.QueryRow(`SELECT author FROM revision_authors WHERE artifact = ? AND number = ?`, v.Artifact, v.Number).Scan(&author)
-	if errors.Is(err, sql.ErrNoRows) {
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return Actor{}, err
+	}
+	return v.author(author)
+}
+
+// author reads who wrote the revision from the row of the store, which is
+// empty when there is none. A revision from before the store kept that is
+// resolved from its maker: a step of a run, whose visit and launch are then
+// not known, or the one person of the computer.
+func (v Revision) author(row string) (Actor, error) {
+	if row == "" {
 		if v.Maker != MakerRun {
 			return LocalPerson, nil
 		}
 		start := LocalPerson
 		return Actor{Kind: ActorLaunch, Name: "run/" + v.Run + "/step/" + v.Step, For: &start}, nil
 	}
-	if err != nil {
-		return Actor{}, err
-	}
-	by, err := readActor(author)
+	by, err := readActor(row)
 	if err != nil {
 		return Actor{}, fmt.Errorf("artifact %s@%d: author: %w", v.Artifact, v.Number, err)
 	}

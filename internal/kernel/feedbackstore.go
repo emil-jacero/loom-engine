@@ -138,18 +138,27 @@ func scanFeedback(rows *sql.Rows) ([]FeedbackRow, error) {
 	defer rows.Close()
 	var out []FeedbackRow
 	for rows.Next() {
-		var r FeedbackRow
-		var selector, value, author string
-		err := rows.Scan(&r.ID, &r.Time, &r.Run, &r.Step, &r.Digest, &selector, &r.Kind, &r.Scope,
-			&value, &r.Reason, &r.Repeats, &author, &r.Failed)
+		r, err := scanFeedbackRow(rows.Scan)
 		if err != nil {
 			return nil, err
-		}
-		r.Selector, r.Value = json.RawMessage(selector), json.RawMessage(value)
-		if err := json.Unmarshal([]byte(author), &r.Author); err != nil {
-			return nil, fmt.Errorf("feedback %s: author: %w", r.ID, err)
 		}
 		out = append(out, r)
 	}
 	return out, rows.Err()
+}
+
+// scanFeedbackRow reads one row of feedbackColumns.
+func scanFeedbackRow(scan func(...any) error) (FeedbackRow, error) {
+	var r FeedbackRow
+	var selector, value, author string
+	err := scan(&r.ID, &r.Time, &r.Run, &r.Step, &r.Digest, &selector, &r.Kind, &r.Scope,
+		&value, &r.Reason, &r.Repeats, &author, &r.Failed)
+	if err != nil {
+		return FeedbackRow{}, err
+	}
+	r.Selector, r.Value = json.RawMessage(selector), json.RawMessage(value)
+	if err := json.Unmarshal([]byte(author), &r.Author); err != nil {
+		return FeedbackRow{}, fmt.Errorf("feedback %s: author: %w", r.ID, err)
+	}
+	return r, nil
 }
