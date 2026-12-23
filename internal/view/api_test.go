@@ -32,6 +32,7 @@ const scoring = `{
       "title": "Is this score right?", "text": "It goes to the list once you approve it.",
       "on": {"approve": "deliver", "again": "abandon"}}
   },
+  "feedback": {"artifacts": {"score.json": {"methods": [{"kind": "command"}, {"kind": "viewer"}]}}},
   "kinds": {"advisory-score": {"fields": {
     "severity": {"type": "one_of", "at": "/severity", "values": ["low", "moderate", "important", "critical"]},
     "package": {"type": "text", "at": "/package"},

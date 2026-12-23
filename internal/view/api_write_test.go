@@ -351,11 +351,13 @@ func TestTheKindStaysAlsoAfterARevisionWithNone(t *testing.T) {
 func TestFeedbackKeepsToTheMethodsThatTheWorkflowLists(t *testing.T) {
 	// ADR 0009, point 6: the workflow declares how a person gives feedback.
 	a := newAPI(t)
+	const both = `{"methods": [{"kind": "command"}, {"kind": "viewer"}]}`
 	for methods, status := range map[string]int{
-		`[{"kind":"command"}]`:                   400,
-		`[{"kind":"command"},{"kind":"viewer"}]`: 201,
+		both:                                 201,
+		`{"methods": [{"kind": "command"}]}`: 400,
+		`{}`:                                 400, // No list allows the command line only.
 	} {
-		listed := strings.Replace(scoring, `"kinds":`, `"feedback": {"artifacts": {"score.json": {"methods": `+methods+`}}}, "kinds":`, 1)
+		listed := strings.Replace(scoring, both, methods, 1)
 		r := a.scoredBy(listed, `{"severity":"low"}`)
 		a.want(a.do("POST", "/api/feedback", record("loom:"+r.ID+"/score.json", 1, `},"kind":"comment","value":"x"`), "Content-Type", asJSON), status, nil)
 		if rows, _ := a.store.Feedback(r.ID); (len(rows) == 1) != (status == 201) {

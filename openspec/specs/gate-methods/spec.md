@@ -80,7 +80,7 @@ The step before the gate `plan` SHALL deliver the plan as the artifact `plan.md`
 
 ### Requirement: An artifact allows only the methods it lists
 
-An artifact with no list of methods in the `feedback` block SHALL allow the command line and the web API. An artifact with a list SHALL allow exactly the methods on it. The kernel MUST refuse a record that comes through a method that its artifact does not list, and MUST say which methods the artifact allows.
+An artifact with no list of methods in the `feedback` block SHALL allow the command line only. An artifact with a list SHALL allow exactly the methods on it. The kernel MUST refuse a record that comes through a method that its artifact does not list, and MUST say which methods the artifact allows.
 
 #### Scenario: An artifact that lists only a page refuses a comment from the command line
 - **WHEN** the `feedback` block lists only a method `annotate` for `report.md`, and a person runs `loom feedback comment <run> report.md "<remark>"`

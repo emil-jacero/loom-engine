@@ -193,7 +193,7 @@ gate      review
 methods   command, viewer, annotate
 ```
 
-An artifact in the `feedback` block may list the methods through which a person gives feedback on it (ADR 0009). There, the method `command` is the command line, `viewer` is the web API of the viewer, and a method of the kind `annotate` is a page in the browser, served by a module function. `loom feedback fields <run>` prints the methods of each artifact. An artifact with no list takes the command line and the web API. Loom refuses a record through a method that the artifact does not list.
+An artifact in the `feedback` block may list the methods through which a person gives feedback on it (ADR 0009). There, the method `command` is the command line, `viewer` is the web API of the viewer, and a method of the kind `annotate` is a page in the browser, served by a module function. `loom feedback fields <run>` prints the methods of each artifact. An artifact with no list takes the command line only. Loom refuses a record through a method that the artifact does not list.
 
 The stub and the research workflow declare the gate `plan` as a review that shows `plan.md`, and list all three methods for `report.md`. Their plan step delivers the plan as the artifact `plan.md`. The recall workflow declares the gate `review` as a review that shows `review.md`. Each page is Plannotator, in `modules/plannotator` (ADR 0010).
 
@@ -266,7 +266,7 @@ A program outside the `loom` command drives Loom over the web API of the viewer.
 - **An actor** has a `kind`: `person`, `automation`, `live-data` or `program`. Without one, a run, a revision and a record come from the person of the computer, `{"kind": "person", "name": "local"}`. A new revision names its author in the header `Loom-Author`, as JSON. Loom does not check who a program says it is. A record of feedback is always that of the person.
 - **A rule** filters with `where=severity:important`, and a second `where` narrows the list further. `sort=-severity,-time` sorts by a list of fields, with a `-` for high to low. `time` is the time of the revision. A row goes by its last correction where it has one, and `fields` still holds what the artifact says.
 - **The kind** of an artifact is set by the first revision that names one, and stays. Its fields are declared in a manifest, and Loom takes the declaration of the newest run that has one. A list of a kind that nobody has declared or written is empty.
-- **Feedback** over the web API is the method `viewer`. A workflow that lists the methods of an artifact and leaves it out refuses it.
+- **Feedback** over the web API is the method `viewer`. An artifact of a run takes it only when its workflow lists that method for it. A project artifact always takes it.
 - **The news** has the events `run`, `gate`, `revision` and `feedback`. An event says that something changed, and the program then reads the thing itself. The id of an event is its number. A program that was away asks with `after=<the last number>`, or with the header `Last-Event-ID`, and misses nothing. With neither, the news begins now. The first thing on the stream is the number at which it begins. A store from before the news holds none of its past.
 
 `examples/drive.py` uses most of these calls, in some 150 lines of Python with no library:

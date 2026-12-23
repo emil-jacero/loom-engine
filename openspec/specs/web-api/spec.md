@@ -168,10 +168,10 @@ The first revision of an artifact that names a kind SHALL set the kind of the ar
 
 ### Requirement: Feedback over the web API is a method that a workflow allows
 
-Feedback over the web API SHALL count as the method `viewer`. A record on an artifact of a run whose workflow lists methods for it, and not `viewer`, SHALL be refused with 400 and an error that names the listed methods.
+Feedback over the web API SHALL count as the method `viewer`. A record on an artifact of a run SHALL be refused with 400 when the workflow does not list `viewer` for that artifact, and the error SHALL name the methods that it allows. A project artifact SHALL take feedback over the web API.
 
 #### Scenario: A workflow asks for the command line
-- **WHEN** a workflow lists only the method `command` for `score.json`, and a program sends a comment on it
+- **WHEN** a workflow lists only the method `command` for `score.json`, or no method, and a program sends a comment on it
 - **THEN** it is answered with 400, and the run has no new record
 
 ### Requirement: The feedback on an artifact is read over the web API

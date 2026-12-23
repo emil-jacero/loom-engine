@@ -352,11 +352,10 @@ type Method struct {
 }
 
 // MethodKinds returns the kinds of a list of methods, in the order of the
-// list. A target with no list allows the command line and the web API, whose
-// method is that of the viewer.
+// list. A target with no list allows the command line only.
 func MethodKinds(methods []Method) []string {
 	if methods == nil {
-		return []string{MethodCommand, MethodViewer}
+		return []string{MethodCommand}
 	}
 	kinds := make([]string, len(methods))
 	for i, m := range methods {
@@ -373,8 +372,8 @@ func MethodName(kind string) string {
 	return fmt.Sprintf("the method %q", kind)
 }
 
-// AllowsMethod reports whether a list of methods allows the kind. MethodKinds
-// says what a target with no list allows.
+// AllowsMethod reports whether a list of methods allows the kind. A target
+// with no list allows the command line only.
 func AllowsMethod(methods []Method, kind string) bool {
 	return slices.Contains(MethodKinds(methods), kind)
 }

@@ -10,6 +10,6 @@ Decided by the agent on 2026-12-23, in the Towpath thread `way-in`. These are no
 6. **A gate may say a title and a text.** Without them Loom makes them from the workflow, the step and the question.
 7. **A rule goes by the value that a person sees,** which is the last correction. The value of the artifact stays beside it.
 8. **One store has one loop.** With `loom up` it is easy to start a second one by mistake, and it would launch the running steps of the first again.
-9. **Feedback over the web API is the method `viewer`** in the list of methods of an artifact (ADR 0009, point 6). A workflow that lists methods and not this one refuses it. An artifact with no list takes it, as it takes the command line. The stub and the research workflow list it for their report.
+9. **Feedback over the web API is the method `viewer`** in the list of methods of an artifact (ADR 0009, point 6). An artifact of a run takes it only when its workflow lists it. With no list, the artifact takes the command line only, as before. Each workflow that declares feedback lists it now. A project artifact has no workflow, and takes it.
 10. **An answer can name the gate that it is for,** by the time at which the gate opened. A program answers late when a person was faster, and a run in a loop may then wait at the same step again.
 11. **A misspelled field of a start is refused.** With `keys` in place of `key`, each repeat would start one more run, and each run costs money.
