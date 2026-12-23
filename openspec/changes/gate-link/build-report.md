@@ -328,3 +328,16 @@ Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text
 ### Answers
 
 - Answer: past | d397605fba6bab1180ccf5d344c93c965389d73f | keep | body line not wrapped at 72 | 2026-12-23T08:47Z
+
+## Fix round (merge)
+
+The merge round of Ship. origin/main (0534611) brought outside-kinds and run-inputs, and the merge conflicted in one file.
+
+| Finding | Route | Outcome |
+| --- | --- | --- |
+| F344: merging origin/main conflicts in docs/reference.md | merge | fixed |
+
+- Resolution: the `loom status` line keeps the gate kind and the methods of gate-link and takes "the file of each artifact that a step returned" of run-inputs. The `loom answer` line keeps the text of gate-link.
+- Commit: a2b35cd, chore: merge origin/main into gate-link.
+- The whole suite passed on the merged tree (`sh scripts/test.sh`), and so did the check command.
+- No question went to the owner in this round. No lead.

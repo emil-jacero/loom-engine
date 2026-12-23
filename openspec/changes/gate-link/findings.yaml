@@ -5090,3 +5090,15 @@ findings:
   route: null
   outcome: null
   debt: D258
+- id: F344
+  pass: 5
+  check: merge
+  kind: finding
+  cites: main 05346111a4c4d89202f3cf202a9e4e09cf2779e6
+  why: Merging origin/main into main conflicts in docs/reference.md.
+  where: null
+  introduced_by: null
+  type: null
+  route: merge
+  outcome: fixed
+  debt: null
