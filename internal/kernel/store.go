@@ -81,6 +81,10 @@ type Run struct {
 	// each one as a revision of <run>/<name> made by a person. Any read of a
 	// run leaves it empty: the store method TookIn reads those revisions.
 	TookIn []ArtifactRef
+	// StartedBy is who started the run. CreateRun writes it into the run
+	// start record, the one person of the computer when it is not set.
+	// NextReady reads it back; any other read of a run leaves it empty.
+	StartedBy Actor
 	// Modules holds the resolved reference and digest of each module pinned
 	// when a manifest workflow run starts. It is set when the run is created,
 	// and CreateRun writes it into the run start record when non-empty.

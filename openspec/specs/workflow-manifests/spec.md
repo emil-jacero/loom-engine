@@ -104,7 +104,7 @@ A workflow folder SHALL hold `workflow.json` and resolve by path or short name u
 
 ### Requirement: Each agent step runs the fixed entry function on its own Dagger module
 
-When launching a manifest `agent` step, the runner SHALL invoke `dagger api call --silent -m <resolved-module> run --bundle <file>` (with any declared `--<snapshot>` and `--<secret>` arguments). For a remote Git `agent` module, the runner SHALL pass `--allow-llm <resolved-module>`. For a local `agent` module or any `annotate` page module, the runner MUST NOT pass `--allow-llm`.
+When launching a manifest `agent` step, the runner SHALL invoke `dagger api call --silent -m <resolved-module> run --bundle <file>` (with any declared `--<snapshot>` and `--<secret>` arguments, and those of its grants, which the spec `outside-calls` describes). For a remote Git `agent` module, the runner SHALL pass `--allow-llm <resolved-module>`. For a local `agent` module or any `annotate` page module, the runner MUST NOT pass `--allow-llm`.
 
 #### Scenario: A local manifest step launches run on its own module without --allow-llm
 - **WHEN** the kernel launches a manifest `agent` step resolved to a local directory `/abs/path/to/scope`

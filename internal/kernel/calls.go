@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 )
 
 // Journal events of a model call (ADR 0021).
@@ -70,6 +71,13 @@ type ModelCallEnd struct {
 	Thinking    []Thinking
 	Text        []string
 	ToolCalls   []ToolCall
+
+	FirstWordMS *int64     // from the sending of the call to the first word of its reply; nil when none arrived
+	Since       CallSince  // the call it goes on from, and what changed since
+	Prices      CallPrices // of the day of the call
+
+	firstWord time.Time // when the first word arrived
+	answered  string    // the model that the reply names
 }
 
 // Thinking is one thinking block of a reply. A redacted block is marked
@@ -138,6 +146,13 @@ func (s *SQLite) CallEnd(c ModelCallEnd, reply []byte) error {
 			"request_id":  c.RequestID,
 			"stop_reason": c.StopReason,
 			"duration_ms": c.DurationMS,
+			// Empty for a call that starts a conversation.
+			"goes_on_from": c.Since.Call,
+			"changed":      c.Since.Changed,
+			"prices":       c.Prices,
+		}
+		if c.FirstWordMS != nil {
+			attrs["first_word_ms"] = *c.FirstWordMS
 		}
 		if len(c.Usage) > 0 {
 			attrs["usage"] = c.Usage

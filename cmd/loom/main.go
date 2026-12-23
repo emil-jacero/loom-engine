@@ -123,6 +123,9 @@ environment:
   EDITOR          the editor that loom artifact edit starts, with arguments
   LOOM_PROXY_ADDR  where serve listens for the engine's model calls
                    (default: the Docker bridge address, any port)
+  LOOM_CONNECTIONS  the file of your connections to outside services, which a
+                   step reaches without holding a key (default
+                   loom/connections.json in your folder for settings)
   ANTHROPIC_API_KEY, and the keys a step names, are read from here too
 `
 
@@ -315,6 +318,9 @@ func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 				return err
 			}
 		}
+	}
+	if err := wf.Topology.CheckGrants(); err != nil {
+		return fmt.Errorf("start: %w", err)
 	}
 	module, digest, topology, pinned := wf.Dir, wf.Digest, wf.Topology, wf.Modules
 	artifacts := kernel.Artifacts{Dir: filepath.Join(env("LOOM_HOME", ".loom"), "artifacts")}
@@ -525,7 +531,15 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 		}
 	}
 	for _, e := range entries {
-		fmt.Fprintf(out, "journal   %d %s %s\n", e.Seq, e.Event, e.Step)
+		line := fmt.Sprintf("journal   %d %s %s", e.Seq, e.Event, e.Step)
+		if e.Event == kernel.EventOutsideCall {
+			c, err := kernel.ReadOutsideCall(e)
+			if err != nil {
+				return err
+			}
+			line += " " + c.String()
+		}
+		fmt.Fprintln(out, line)
 	}
 	if last != nil {
 		var attrs struct {
@@ -679,6 +693,9 @@ func serve(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, arti
 		return err
 	}
 	defer proxy.Close()
+	// Every other call of a step to the outside goes through the gateway, on
+	// the same listener.
+	proxy.Serve(kernel.NewGateway(store))
 	runner.Proxy = proxy
 	k := kernel.Kernel{Store: store, Runner: runner, Artifacts: artifacts, Timeout: *timeout, Poll: *poll}
 	return k.Serve(ctx, *poll, *drain)

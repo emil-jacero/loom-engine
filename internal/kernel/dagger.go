@@ -105,6 +105,9 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 		args = append(args, "--"+strings.ReplaceAll(arg, "_", "-"), "env://"+s.Secrets[arg])
 	}
 	if d.Proxy == nil {
+		if len(s.Grants) > 0 {
+			return nil, fmt.Errorf("step %s has grants, and this runner has no gateway", s.ID)
+		}
 		return d.callModule(ctx, dir, modelEnv(os.Environ(), ""), targetModule, fn, allowLLM, args...)
 	}
 
@@ -117,12 +120,19 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 	if err := json.Unmarshal(bundle, &ids); err != nil {
 		return nil, fmt.Errorf("bundle: %w", err)
 	}
-	launch, err := d.Proxy.Open(s.BuiltinTools, ids.Run, ids.Step)
+	outside, err := d.openOutside(ctx, s, ids.Run, ids.Step)
 	if err != nil {
 		return nil, err
 	}
-	out, err := d.callModule(ctx, dir, modelEnv(os.Environ(), launch.URL), targetModule, fn, allowLLM, args...)
+	launch, err := d.Proxy.Open(s.BuiltinTools, ids.Run, ids.Step)
+	if err != nil {
+		outside.close() //nolint:errcheck // no call has come
+		return nil, err
+	}
+	environ := outside.environ(os.Environ(), s)
+	out, err := d.callModule(ctx, dir, modelEnv(environ, launch.URL), targetModule, fn, allowLLM, append(args, outside.args...)...)
 	tool := launch.Close()
+	outsideUnrecorded := outside.close()
 	// Launch returns only after the launch's calls that still pass through
 	// the proxy have ended, however the launch ended, so each end entry
 	// lands before the kernel records the launch's end or its retry. A
@@ -141,6 +151,10 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 		// A model call of the launch is not on record, so the launch has
 		// failed whatever it printed, and the kernel launches it again.
 		return nil, fmt.Errorf("dagger api call %s: %w", fn, unrecorded)
+	}
+	if outsideUnrecorded != nil {
+		// The same holds for a call to the outside.
+		return nil, fmt.Errorf("dagger api call %s: %w", fn, outsideUnrecorded)
 	}
 	return out, nil
 }

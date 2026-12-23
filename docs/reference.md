@@ -536,12 +536,83 @@ A run ends as `invalid` before any model call when it bound no memory, when the 
 
 `modules/role` holds the code that every role shares (ADR 0015). It is a plain Python package, `loom_role`, and no Dagger module, so `dagger.toml` does not list it. `chat.py` runs one conversation with a model on the Dagger engine. `role.py` checks a reply, sends a failed check back to the model once and builds the envelope of a step. `lessons.py` reads the lesson texts of the memory `recall` and builds the part of a prompt that holds them. `role.py` and `lessons.py` import nothing of the Dagger SDK, so their tests in `modules/role/tests` run with no engine. A module names the package in its own `pyproject.toml`: `loom-role` in its dependencies, and `loom-role = { path = "../../../../modules/role" }` under `[tool.uv.sources]`. No module holds a copy of this code.
 
+## Calls to the outside
+
+A step reaches a service outside Loom through the gateway of `loom serve`, and never holds the key (ADR 0033). It takes two things: the workflow says what the step may do, and a person connects the account.
+
+**In the workflow,** a step lists `grants`:
+
+```json
+"grants": [
+  {"connection": "forge", "acts": ["read", "open-pull-request"], "on": ["acme/shop"]},
+  {"connection": "forge", "acts": ["push"], "on": ["acme/shop#loom/{run}"]},
+  {"hosts": ["pypi.org", "files.pythonhosted.org"]}
+]
+```
+
+- An entry of `on` covers the thing that it names and every part of it after a `#`: `acme/shop` covers `acme/shop#main`. An entry that ends in `*` covers all that begins with the text before it. `{run}` stands for the id of the run.
+- `hosts` is for reads with no key, such as packages. An entry is a plain name with no scheme and no `*`, and may have a port.
+
+**On the computer,** a person writes `~/.config/loom/connections.json`, or the file that `LOOM_CONNECTIONS` names:
+
+```json
+{"connections": {
+  "forge": {
+    "connector": "github",
+    "credential": "cmd://gh auth token",
+    "acts": ["read", "push", "open-pull-request"],
+    "on": ["acme/*"],
+    "workflows": ["ship-it"]
+  }
+}}
+```
+
+- `credential` says where the key is found, and is never the key: `env://NAME` in the environment of `loom serve`, `file://PATH`, or `cmd://COMMAND`. It is read at each call and has at least 8 characters. A command has 30 seconds and no terminal, so it cannot ask for a passphrase there.
+- `acts` is the most that any workflow may do through the connection. `on` and `workflows` limit it further, and may be left out.
+- `url` is the address of the service. It is `https`, except on this computer.
+- `loom start` refuses a workflow with a grant that the file does not cover. An entry `*` in `on` of a grant means everything that the connection allows. `loom check` does not read the file.
+
+| Connector | Acts | On |
+|---|---|---|
+| `http` | The methods, such as `GET` and `POST`. A `HEAD` is a `GET`. | The path, such as `/items*`. `url` is required. The key goes out as a bearer token, as the password of `user`, or as the value of `header`. |
+| `github` | `read`, `push`, `push-tag`, `delete-branch`, `open-pull-request`, `edit-pull-request`, `comment`, `merge` | `owner/repo`, or a part of it: `#main` for a branch, `#tag/v1`, `#pull/7`, `#issue/7`. With no `url` it is github.com, and a server of your own has `url` and, if it differs, `api_url`. |
+
+`push` makes or moves a branch, by force too. git reads the list of branches before a push, so a step needs `read` as well. A grant to push on a whole repo covers `main`. The connector refuses what it does not know: GraphQL, git LFS, and writing files or branches over the REST API. So `gh` does not work in a step, and git and curl do.
+
+**In the module,** the function `run` takes the argument `connection_<name>`, with `_` for a `-`, and the argument `gateway_proxy` when the step has `hosts`. Both are Dagger secrets that hold an address for this launch. The module sets them on its container:
+
+```python
+box = box.with_secret_variable("LOOM_CONNECTION_FORGE", connection_forge)
+box = box.with_secret_variable("HTTPS_PROXY", gateway_proxy)
+```
+
+In the container, git and curl then use the address in place of that of the service:
+
+```sh
+git config --global url."$LOOM_CONNECTION_FORGE/".insteadOf https://github.com/
+git clone https://github.com/acme/shop.git
+curl "$LOOM_CONNECTION_FORGE/api/v3/repos/acme/shop/pulls" -d '{"title": "...", "head": "...", "base": "main"}'
+```
+
+- The address ends with the launch. A step that writes it into a file that it hands over gives away nothing that still works.
+- A refused call gets the status 403 and the reason as its text. `git push` prints only the status, and the reason is in the journal.
+- A step that wants its plain `http` reads on record sets `http_proxy` as well, such as for `apt`. Calls to its connections still work then.
+- The gateway follows no redirect, and drops the cookies of a reply. It replaces the key in a reply with asterisks. To do so it holds back the last bytes of a reply, as many as the key in its longest form, until more arrives or the reply ends. It does not send a `Range` header on, so a step always gets a whole reply. It also replaces the keys that GitHub puts into a reply of its API, so a link to a file of a private repo does not work: read the file through the API or with git.
+- A read from a named host stays encrypted, so the journal holds its host and its sizes. A name that leads to this computer or into a private network is refused, unless `hosts` names that address itself (ADR 0034). A read for another site than the host that the connection names is refused.
+- The network of a step is still open: a step can reach a page without the gateway, with no key.
+- Each call is in the journal, as `loom.outside_call.start` before it goes out and `loom.outside_call` after. `loom status <run>` shows each on a line. The reply is kept in `loom.db` by its digest, up to 64 MiB.
+- `secrets` in a manifest works as before, and gives the step the key itself.
+
 ## Model calls
 
 `loom serve` runs a proxy between the Dagger engine and the Anthropic API (ADR 0007). It takes Dagger's own tools out of every model call, except the ones that a step names in `builtin_tools` in the manifest. It records each model call in the journal: one entry before the call goes out, and one when its reply has ended or the call has failed (ADR 0021). The raw request and reply are kept in `loom.db`, compressed, and no header is kept (ADR 0022).
 
 - The start entry, `loom.model_call.start`, names the call, the model, whether the reply streams, and the request by its digest and size. The stored request is the one that reached the model, without the tools that the step does not allow.
-- The end entry, `loom.model_call.end`, holds the model, the status of the call, the HTTP status, the request id, the stop reason, the duration, the usage, and the reply by its digest and size. It holds the thinking of the reply apart from its text and its tool calls. A streamed reply and a JSON reply give the same entry.
+- The end entry, `loom.model_call.end`, holds the model, the status of the call, the HTTP status, the request id, the stop reason, the duration, the usage, and the reply by its digest and size. It holds the thinking of the reply apart from its text and its tool calls. A streamed reply and a JSON reply give the same entry, except for the times.
+- The end entry also holds three things that nobody can work out later:
+  - `first_word_ms`, the time from the sending of the call to the first word of the reply. It is missing when no word arrived.
+  - `goes_on_from`, the earlier call of the launch that this one goes on from, and `changed`, the first thing that changed since: `model`, `tools`, `system`, `messages`, `settings` or `nothing`. A provider reads the start of a request from its cache only as far as nothing changed, so this says why a call missed the cache. Both are empty for a call that starts a conversation.
+  - `prices`, the list prices of the model in US dollars for a million tokens, with the date of the list. `known` is `false` for a model that the list does not name. `long_prompt`, `fast` and `us_multiplier` are the other prices of the model. The `usage` of the call says which of them held. No sum is stored. The list is `internal/kernel/prices.json`, and it is only as new as its date.
 - The status is `ok` for a reply that ended normally, `error` for an error reply or a model API that could not be reached, `refused` for a reply that called a tool the step does not allow, and `cut` for a stream that ended early.
 - The proxy reads at most 256 MiB of a request body or a reply body. A longer request is not sent. A reply that is longer, JSON or streamed, reaches the step only up to 256 MiB and is then broken off. The call ends with the status `error`, and the journal keeps exactly the bytes that the step got, so nothing is shortened behind its back.
 - A call whose start entry cannot be written is not sent, and the step gets an API error. A launch in which an end entry cannot be written fails, and the kernel retries it as any failed launch.
@@ -565,7 +636,7 @@ A run ends as `invalid` before any model call when it bound no memory, when the 
 | Integration | `go test -tags integration ./...` | A local Dagger engine and git |
 | End to end | `sh test/restart.sh` and `sh test/stop.sh` | Dagger and Docker |
 
-`workflows/stub/` holds the research workflow with canned steps, in three step modules (`scope`, `research` and `write`). It calls no model, and the tests run on it. The helper modules of the tests are in `test/modules/`: `stub-page`, `read-snapshot` and `probe`.
+`workflows/stub/` holds the research workflow with canned steps, in three step modules (`scope`, `research` and `write`). It calls no model, and the tests run on it. The helper modules of the tests are in `test/modules/`: `stub-page`, `read-snapshot`, `probe` and `outside`.
 
 ## Dagger
 

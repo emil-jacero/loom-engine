@@ -68,3 +68,7 @@ name = "read-snapshot"
 [sdks.python.scopes."test/modules/probe"]
 is-module = true
 name = "probe"
+
+[sdks.python.scopes."test/modules/outside"]
+is-module = true
+name = "outside"

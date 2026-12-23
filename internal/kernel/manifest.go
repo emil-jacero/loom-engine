@@ -160,6 +160,9 @@ func formError(data []byte) error {
 		if err := s.checkContract(); err != nil {
 			return fmt.Errorf("manifest: %w", err)
 		}
+		if err := s.checkGrants(); err != nil {
+			return fmt.Errorf("manifest: %w", err)
+		}
 	}
 	for _, art := range slices.Sorted(maps.Keys(raw.Feedback.Artifacts)) {
 		a := raw.Feedback.Artifacts[art]
@@ -226,6 +229,9 @@ func checkManifestTopology(t Topology) error {
 			return err
 		}
 		if err := s.checkContract(); err != nil {
+			return err
+		}
+		if err := s.checkGrants(); err != nil {
 			return err
 		}
 	}

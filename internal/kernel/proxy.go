@@ -3,6 +3,7 @@ package kernel
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -35,6 +36,7 @@ type ModelProxy struct {
 
 	mu       sync.Mutex
 	launches map[string]*ProxyLaunch
+	gateway  *Gateway // nil when no gateway shares the listener
 }
 
 // ProxyLaunch is the address of one launch. Dagger sends the launch's model
@@ -50,6 +52,7 @@ type ProxyLaunch struct {
 
 	calls      sync.WaitGroup // the launch's calls that are passing through
 	unrecorded error          // the first end entry that could not be written
+	earlier    []callParts    // the launch's calls so far, for CallSince
 }
 
 const (
@@ -94,6 +97,23 @@ func StartModelProxy(listen, upstream string, calls CallJournal) (*ModelProxy, e
 	p.server = &http.Server{Handler: p, ReadHeaderTimeout: 30 * time.Second}
 	go p.server.Serve(ln) //nolint:errcheck // it returns when Close is called
 	return p, nil
+}
+
+// Serve has the proxy hand the calls to the outside that reach its listener
+// to the gateway. So a step has one place to reach, with an address of its
+// own for each door. Call it before the first launch.
+func (p *ModelProxy) Serve(g *Gateway) {
+	g.address = p.listener.Addr().String()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.gateway = g
+}
+
+// Gateway returns the gateway that shares the listener, or nil.
+func (p *ModelProxy) Gateway() *Gateway {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.gateway
 }
 
 // Close stops the proxy and ends the calls that are passing through it.
@@ -151,8 +171,13 @@ func refusal(tool string) string {
 	return fmt.Sprintf("the model called %s, which this step does not allow", tool)
 }
 
-// ServeHTTP handles one model call of a launch.
+// ServeHTTP handles one model call of a launch, or hands a call to the
+// outside to the gateway.
 func (p *ModelProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if g := p.Gateway(); g != nil && g.handles(r) {
+		g.ServeHTTP(w, r)
+		return
+	}
 	token, path, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/launch/"), "/")
 	p.mu.Lock()
 	l := p.launches[token]
@@ -185,7 +210,7 @@ func (p *ModelProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// The call is on record before it goes out, with the body as it goes
 	// out. A call that cannot be recorded does not go out.
-	call, err := p.recordStart(l, body)
+	call, err := p.recordStart(l, body, r.Header)
 	if err != nil {
 		apiError(w, http.StatusInternalServerError, "api_error", "loom: the model call could not be recorded: "+err.Error())
 		return
@@ -231,6 +256,9 @@ func (p *ModelProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reply = reply[:maxModelBody]
 	}
 	end := readReply(reply)
+	if err == nil && len(end.Thinking)+len(end.Text)+len(end.ToolCalls) > 0 {
+		end.firstWord = time.Now() // a reply in one piece comes with all its words
+	}
 	fromResponse(&end, resp)
 	if err != nil {
 		apiError(w, http.StatusBadGateway, "api_error", "loom: the reply could not be read: "+err.Error())
@@ -265,11 +293,12 @@ func (p *ModelProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // recordStart writes the start entry of a model call with its request body,
-// and returns what that entry holds, with the id of the call. With no
-// journal it records nothing and returns a start with no id.
-func (p *ModelProxy) recordStart(l *ProxyLaunch, body []byte) (ModelCallStart, error) {
+// and returns what that entry holds, with the id of the call and the call
+// that it goes on from. With no journal it records nothing and returns a
+// start with no id.
+func (p *ModelProxy) recordStart(l *ProxyLaunch, body []byte, header http.Header) (startedCall, error) {
 	if p.calls == nil {
-		return ModelCallStart{}, nil
+		return startedCall{}, nil
 	}
 	var head struct {
 		Model  string `json:"model"`
@@ -282,13 +311,24 @@ func (p *ModelProxy) recordStart(l *ProxyLaunch, body []byte) (ModelCallStart, e
 	for range draws {
 		start := ModelCallStart{Run: l.run, Step: l.step, Call: newCallID(), Model: head.Model, Stream: head.Stream}
 		if err = p.calls.CallStart(start, body); err == nil {
-			return start, nil
+			parts := partsOf(start.Call, body, header)
+			p.mu.Lock()
+			defer p.mu.Unlock()
+			since := parts.since(l.earlier)
+			l.earlier = append(l.earlier, parts)
+			return startedCall{ModelCallStart: start, since: since}, nil
 		}
 		if !errors.Is(err, ErrCallTaken) {
-			return ModelCallStart{}, err
+			return startedCall{}, err
 		}
 	}
-	return ModelCallStart{}, err
+	return startedCall{}, err
+}
+
+// startedCall is a model call whose start entry is written.
+type startedCall struct {
+	ModelCallStart
+	since CallSince
 }
 
 // recordEnd writes the end entry of a model call, however the call ended,
@@ -297,12 +337,19 @@ func (p *ModelProxy) recordStart(l *ProxyLaunch, body []byte) (ModelCallStart, e
 // An end entry that cannot be written marks the launch failed, so the
 // kernel launches the step again. With no journal, call has no id and it
 // records nothing.
-func (p *ModelProxy) recordEnd(l *ProxyLaunch, call ModelCallStart, started time.Time, end ModelCallEnd, reply []byte) {
+func (p *ModelProxy) recordEnd(l *ProxyLaunch, call startedCall, started time.Time, end ModelCallEnd, reply []byte) {
 	if call.Call == "" {
 		return
 	}
 	end.Run, end.Step, end.Call, end.Model = l.run, l.step, call.Call, call.Model
 	end.DurationMS = time.Since(started).Milliseconds()
+	if !end.firstWord.IsZero() {
+		ms := end.firstWord.Sub(started).Milliseconds()
+		end.FirstWordMS = &ms
+	}
+	end.Since = call.since
+	// The model that answered is the one that is paid for.
+	end.Prices = knownPrices.of(cmp.Or(end.answered, call.Model))
 	if err := p.calls.CallEnd(end, reply); err != nil {
 		p.mu.Lock()
 		defer p.mu.Unlock()
@@ -340,6 +387,7 @@ type replyBlock struct {
 // calls, with its stop reason and usage.
 func readReply(reply []byte) ModelCallEnd {
 	var m struct {
+		Model      string          `json:"model"`
 		Content    []replyBlock    `json:"content"`
 		StopReason string          `json:"stop_reason"`
 		Usage      json.RawMessage `json:"usage"`
@@ -348,7 +396,7 @@ func readReply(reply []byte) ModelCallEnd {
 	if json.Unmarshal(reply, &m) != nil {
 		return end
 	}
-	end.StopReason, end.Usage = m.StopReason, m.Usage
+	end.StopReason, end.Usage, end.answered = m.StopReason, m.Usage, m.Model
 	end.addContent(m.Content)
 	return end
 }
@@ -493,8 +541,10 @@ type streamReply struct {
 	at       map[int]*streamBlock // by the index of the event
 	usage    map[string]json.RawMessage
 	stop     string
-	stopped  bool   // message_stop has arrived
-	apiError string // the text of an error event
+	stopped  bool      // message_stop has arrived
+	apiError string    // the text of an error event
+	model    string    // the model that answers
+	first    time.Time // when the first word arrived
 }
 
 // streamBlock is one content block of a stream, with the deltas of its tool
@@ -523,6 +573,7 @@ func (s *streamReply) add(event []byte) {
 		Type    string `json:"type"`
 		Index   int    `json:"index"`
 		Message struct {
+			Model string                     `json:"model"`
 			Usage map[string]json.RawMessage `json:"usage"`
 		} `json:"message"`
 		Block replyBlock `json:"content_block"`
@@ -542,9 +593,15 @@ func (s *streamReply) add(event []byte) {
 	if json.Unmarshal(data, &e) != nil {
 		return
 	}
+	// The first word is the first piece that says something: a thought, a
+	// text, or the name of a tool. A block starts before it has any.
+	if d := e.Delta; s.first.IsZero() && (d.Thinking != "" || d.Text != "" || d.PartialJSON != "" ||
+		e.Block.Thinking != "" || e.Block.Text != "" || e.Block.Name != "") {
+		s.first = time.Now()
+	}
 	switch e.Type {
 	case "message_start":
-		s.usage = e.Message.Usage
+		s.usage, s.model = e.Message.Usage, e.Message.Model
 	case "content_block_start":
 		b := &streamBlock{replyBlock: e.Block}
 		if s.at == nil {
@@ -584,7 +641,7 @@ func (s *streamReply) add(event []byte) {
 // end gives the end entry of what has arrived so far, with no status.
 func (s *streamReply) end() ModelCallEnd {
 	var end ModelCallEnd
-	end.StopReason = s.stop
+	end.StopReason, end.answered, end.firstWord = s.stop, s.model, s.first
 	if s.usage != nil {
 		end.Usage, _ = json.Marshal(s.usage)
 	}
