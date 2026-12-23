@@ -68,6 +68,7 @@ func lastStepOutput(t *testing.T, status string) (step, outcome string, output a
 // has one step.
 func TestSnapshotFunctionOfTheStubModuleReadsTheFrozenFile(t *testing.T) {
 	root := pageWorkflowsEnv(t)
+	onTestEngine(t)
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
 	readSnapshot, err := filepath.Abs("../../test/modules/read-snapshot")
 	if err != nil {

@@ -431,6 +431,10 @@ func (f *folder) add(e kernel.Entry) {
 		if c, err := kernel.ReadOutsideCall(e); err == nil {
 			label = "call to the outside " + c.String()
 		}
+	case kernel.EventEngine:
+		if u, err := kernel.ReadEngineUse(e); err == nil {
+			label = u.String()
+		}
 	case kernel.EventInnerRunStart:
 		label = f.innerStart(e)
 	case kernel.EventGateAnswer:

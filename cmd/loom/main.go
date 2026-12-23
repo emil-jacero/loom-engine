@@ -24,6 +24,7 @@ import (
 	"text/tabwriter"
 	"unicode/utf8"
 
+	"github.com/emil-jacero/loom-engine/internal/engine"
 	"github.com/emil-jacero/loom-engine/internal/kernel"
 )
 
@@ -128,13 +129,26 @@ const usage = `usage:
                                        viewer and the web API that a program
                                        drives Loom with
 
+  loom engine [start|remove]           show the Dagger engine that Loom starts
+                                       for itself, start it, or take it away
+                                       with its volume. It has no network, and
+                                       its one way out is the gateway of a
+                                       running loom
+
 environment:
   LOOM_HOME       where loom.db and artifacts/ are (default .loom)
   LOOM_WORKFLOWS  where workflow folders are (default workflows)
   LOOM_DAGGER     the dagger binary (default dagger)
   EDITOR          the editor that loom artifact edit starts, with arguments
-  LOOM_PROXY_ADDR  where serve and up listen for the engine's model calls
-                   (default: the Docker bridge address, any port)
+  LOOM_ENGINE     closed (default): run the steps on Loom's own engine, which
+                  has no network. open: run them on the engine that Dagger
+                  uses, with an open network; each run then says so
+  LOOM_ENGINE_NAME  the name of Loom's own engine (default loom-engine)
+  LOOM_ENGINE_HOSTS  more hosts that the engine may read images and modules
+                  from, with commas, such as quay.io,*.quay.io
+  LOOM_PROXY_ADDR  with the open engine, where serve and up listen for the
+                  engine's model calls
+                  (default: the Docker bridge address, any port)
   LOOM_CONNECTIONS  the file of your connections to outside services, which a
                    step reaches without holding a key (default
                    loom/connections.json in your folder for settings)
@@ -156,8 +170,16 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return errors.New("no command\n" + usage)
 	}
 	cmd, rest := args[0], args[1:]
-	if cmd == "check" {
+	switch cmd {
+	case "check":
 		return checkWorkflow(rest, out)
+	case "engine":
+		return engineCommand(ctx, rest, out)
+	case engine.RelayCommand: // Loom runs it in the container of its engine
+		if len(rest) != 1 {
+			return errors.New("the relay takes the folder of the doors")
+		}
+		return engine.Relay(ctx, rest[0])
 	}
 	home := env("LOOM_HOME", ".loom")
 	if err := os.MkdirAll(home, 0o755); err != nil {
@@ -169,7 +191,11 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	}
 	defer store.Close()
 	artifacts := kernel.Artifacts{Dir: filepath.Join(home, "artifacts")}
-	runner := kernel.Dagger{Bin: env("LOOM_DAGGER", "dagger")}
+	runner, err := newRunner(store)
+	if err != nil {
+		return err
+	}
+	defer runner.Closed.Close()
 
 	switch cmd {
 	case "start":
@@ -553,6 +579,23 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 		fmt.Fprintf(out, "methods   %s\n", strings.Join(step.GateMethods(), ", "))
 	}
 
+	// Whether the network of the steps was closed. One launch on an open
+	// engine is enough to say that it was not.
+	var used *kernel.EngineUse
+	for _, e := range entries {
+		if e.Event != kernel.EventEngine || used != nil && used.Network == kernel.NetworkOpen {
+			continue
+		}
+		u, err := kernel.ReadEngineUse(e)
+		if err != nil {
+			return err
+		}
+		used = &u
+	}
+	if used != nil {
+		fmt.Fprintf(out, "network   %s\n", used)
+	}
+
 	// The last step that ended shows what a gate asks about, or why a run
 	// was abandoned. Every artifact is listed with the file that holds it.
 	var last *kernel.Entry
@@ -584,7 +627,17 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 			if err != nil {
 				return err
 			}
+			if c.Actor.Kind == kernel.ActorProgram { // not the step, but the engine for it
+				line += " (" + c.Actor.Name + ")"
+			}
 			line += " " + c.String()
+		}
+		if e.Event == kernel.EventEngine {
+			used, err := kernel.ReadEngineUse(e)
+			if err != nil {
+				return err
+			}
+			line += " " + used.String()
 		}
 		fmt.Fprintln(out, line)
 	}
@@ -733,7 +786,7 @@ func serve(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, arti
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	l, err := openLoop(store, runner, artifacts, *poll, *timeout, *parallel)
+	l, err := openLoop(ctx, store, runner, artifacts, *poll, *timeout, *parallel)
 	if err != nil {
 		return err
 	}

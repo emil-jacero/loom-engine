@@ -88,6 +88,18 @@ func (k *Kernel) next(ctx context.Context) (launch func() (bool, error), worked 
 		return nil, worked, err
 	}
 
+	if p, ok := k.Runner.(Preparer); ok {
+		err := p.Prepare(ctx, run, step)
+		if errors.Is(err, ErrSkipRun) {
+			k.skipped = append(k.skipped, run.ID)
+			fmt.Fprintf(os.Stderr, "loom: run %s: %v\n", run.ID, err)
+			return nil, true, nil
+		}
+		if err != nil {
+			return nil, false, err
+		}
+	}
+
 	bundle, err := k.Store.Bundle(run)
 	if err != nil {
 		return nil, false, err

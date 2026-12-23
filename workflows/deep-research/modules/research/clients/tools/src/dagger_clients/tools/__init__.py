@@ -184,7 +184,7 @@ class Tools(_Type):
         return await _ctx.execute(str)
 
 
-def tools(search_key: Secret, *, search_url: str = 'https://api.search.brave.com/res/v1/web/search', private_hosts: bool = False, session: _Session | None = None,) -> Tools:
+def tools(search_key: Secret, *, search_url: str = 'https://api.search.brave.com/res/v1/web/search', private_hosts: bool = False, gateway_proxy: Secret | None = None, session: _Session | None = None,) -> Tools:
     """Parameters
     ----------
     search_key:
@@ -192,6 +192,7 @@ def tools(search_key: Secret, *, search_url: str = 'https://api.search.brave.com
         than the value itself.
     search_url:
     private_hosts:
+    gateway_proxy:
     """
     if not (isinstance(search_key, Secret)):
         raise _type_error("tools", "search_key", search_key, "Secret")
@@ -199,10 +200,13 @@ def tools(search_key: Secret, *, search_url: str = 'https://api.search.brave.com
         raise _type_error("tools", "search_url", search_url, "str")
     if not (isinstance(private_hosts, bool)):
         raise _type_error("tools", "private_hosts", private_hosts, "bool")
+    if not (gateway_proxy is None or isinstance(gateway_proxy, Secret)):
+        raise _type_error("tools", "gateway_proxy", gateway_proxy, "Secret | None")
     _args = [
         _Arg("searchKey", search_key),
         _Arg("searchUrl", search_url, 'https://api.search.brave.com/res/v1/web/search'),
         _Arg("privateHosts", private_hosts, False),
+        _Arg("gatewayProxy", gateway_proxy, None),
     ]
     return _client_root(Tools, _TARGET, "tools", _args, session=session)
 

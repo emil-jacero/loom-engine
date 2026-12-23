@@ -31,6 +31,7 @@ type ModelProxy struct {
 	upstream *url.URL
 	client   *http.Client
 	listener net.Listener
+	address  string // where the engine reaches the listener
 	server   *http.Server
 	calls    CallJournal // nil records nothing
 
@@ -69,13 +70,6 @@ var maxModelBody int64 = 256 << 20
 // bridge, where a local engine runs. An empty upstream means the Anthropic
 // API. calls is where the proxy records each model call; nil records none.
 func StartModelProxy(listen, upstream string, calls CallJournal) (*ModelProxy, error) {
-	if upstream == "" {
-		upstream = defaultUpstream
-	}
-	up, err := url.Parse(upstream)
-	if err != nil || up.Host == "" {
-		return nil, fmt.Errorf("model proxy: %q is not the address of a model API", upstream)
-	}
 	if listen == "" {
 		ip, err := interfaceAddr(bridgeInterface)
 		if err != nil {
@@ -87,10 +81,27 @@ func StartModelProxy(listen, upstream string, calls CallJournal) (*ModelProxy, e
 	if err != nil {
 		return nil, fmt.Errorf("model proxy: %w", err)
 	}
+	p, err := newModelProxy(ln, ln.Addr().String(), upstream, calls)
+	if err != nil {
+		ln.Close()
+	}
+	return p, err
+}
+
+// newModelProxy serves the listener, which the engine reaches at address.
+func newModelProxy(ln net.Listener, address, upstream string, calls CallJournal) (*ModelProxy, error) {
+	if upstream == "" {
+		upstream = defaultUpstream
+	}
+	up, err := url.Parse(upstream)
+	if err != nil || up.Host == "" {
+		return nil, fmt.Errorf("model proxy: %q is not the address of a model API", upstream)
+	}
 	p := &ModelProxy{
 		upstream: up,
 		client:   &http.Client{}, // no time limit: a reply can stream for minutes
 		listener: ln,
+		address:  address,
 		calls:    calls,
 		launches: map[string]*ProxyLaunch{},
 	}
@@ -103,7 +114,7 @@ func StartModelProxy(listen, upstream string, calls CallJournal) (*ModelProxy, e
 // to the gateway. So a step has one place to reach, with an address of its
 // own for each door. Call it before the first launch.
 func (p *ModelProxy) Serve(g *Gateway) {
-	g.address = p.listener.Addr().String()
+	g.address = p.address
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.gateway = g
@@ -131,7 +142,7 @@ func (p *ModelProxy) Open(builtin []string, run, step string) (*ProxyLaunch, err
 	for _, name := range builtin {
 		l.keep[name] = true
 	}
-	l.URL = "http://" + p.listener.Addr().String() + "/launch/" + l.token
+	l.URL = "http://" + p.address + "/launch/" + l.token
 	p.mu.Lock()
 	p.launches[l.token] = l
 	p.mu.Unlock()

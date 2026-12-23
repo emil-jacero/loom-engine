@@ -29,16 +29,24 @@ def digest(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def blocked(url: str) -> str:
+def blocked(url: str, *, look_up: bool = True) -> str:
     """Return why url must not be fetched, or "" if it may be.
 
     A model chooses the address after reading pages that anyone can write, so
     only http and https to a public address pass. An address on this machine
-    or its network does not.
+    or its network does not. Behind a proxy a name cannot be looked up here.
+    Then the proxy refuses a name that leads to such an address, as the
+    gateway of Loom does, and look_up is False.
     """
     parts = urllib.parse.urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
         return "it is not an http or https address"
+    if not look_up:
+        try:
+            address = ipaddress.ip_address(parts.hostname.split("%")[0])
+        except ValueError:
+            return ""  # a name
+        return "" if address.is_global else "its host is not a public address"
     try:
         found = socket.getaddrinfo(parts.hostname, None)
     except OSError:
@@ -52,25 +60,29 @@ def blocked(url: str) -> str:
 class _Redirects(urllib.request.HTTPRedirectHandler):
     """Checks each address a page redirects to."""
 
-    def __init__(self, private: bool):
-        self.private = private
+    def __init__(self, private: bool, look_up: bool):
+        self.private, self.look_up = private, look_up
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if not self.private and (reason := blocked(newurl)):
+        if not self.private and (reason := blocked(newurl, look_up=self.look_up)):
             raise urllib.error.URLError(f"it redirects to {newurl}, and {reason}")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def get(url: str, headers: dict[str, str] | None = None, *, private: bool = False) -> tuple[int, str, str, bytes]:
+def get(
+    url: str, headers: dict[str, str] | None = None, *, private: bool = False, proxy: str = ""
+) -> tuple[int, str, str, bytes]:
     """GET url and return the status, the final address, the content type and the body.
 
     An HTTP error status is returned, not raised. OSError means there was no
-    HTTP answer at all. private lets a test reach a local server.
+    HTTP answer at all. private lets a test reach a local server. proxy is the
+    web proxy that every request goes through, such as the gateway of Loom.
     """
-    if not private and (reason := blocked(url)):
+    if not private and (reason := blocked(url, look_up=not proxy)):
         raise OSError(reason)
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "gzip", **(headers or {})})
-    opener = urllib.request.build_opener(_Redirects(private))
+    proxies = [urllib.request.ProxyHandler({"http": proxy, "https": proxy})] if proxy else []
+    opener = urllib.request.build_opener(_Redirects(private, not proxy), *proxies)
     try:
         answer = opener.open(request, timeout=TIMEOUT)
     except urllib.error.HTTPError as err:

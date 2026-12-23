@@ -42,7 +42,7 @@ func up(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, artifac
 		return err
 	}
 	defer viewer.Close()
-	loop, err := openLoop(store, runner, artifacts, *poll, *timeout, *parallel)
+	loop, err := openLoop(ctx, store, runner, artifacts, *poll, *timeout, *parallel)
 	if err != nil {
 		return err
 	}
@@ -76,7 +76,7 @@ type loop struct {
 
 // openLoop makes the loop ready. It fails when another process runs the loop
 // of the same store.
-func openLoop(store *kernel.SQLite, runner kernel.Dagger, artifacts kernel.Artifacts, poll, timeout time.Duration, parallel int) (*loop, error) {
+func openLoop(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, artifacts kernel.Artifacts, poll, timeout time.Duration, parallel int) (*loop, error) {
 	if parallel < 1 {
 		return nil, errors.New("--parallel is how many steps to launch at the same time, 1 or more")
 	}
@@ -87,14 +87,11 @@ func openLoop(store *kernel.SQLite, runner kernel.Dagger, artifacts kernel.Artif
 	// Every model call of a step goes through the proxy, which sets the
 	// step's tool list (ADR 0007) and records the call in the store's
 	// journal (ADR 0021).
-	proxy, err := kernel.StartModelProxy(os.Getenv("LOOM_PROXY_ADDR"), os.Getenv("ANTHROPIC_BASE_URL"), store)
+	proxy, err := startProxy(ctx, store, runner)
 	if err != nil {
 		unlock()
 		return nil, err
 	}
-	// Every other call of a step to the outside goes through the gateway, on
-	// the same listener.
-	proxy.Serve(kernel.NewGateway(store))
 	runner.Proxy = proxy
 	return &loop{
 		Kernel: kernel.Kernel{Store: store, Runner: runner, Artifacts: artifacts, Timeout: timeout, Poll: poll, Parallel: parallel},

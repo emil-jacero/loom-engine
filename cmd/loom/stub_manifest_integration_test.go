@@ -26,6 +26,7 @@ func stubManifestEnv(t *testing.T) (home, workflowsDir string) {
 	t.Setenv("LOOM_HOME", home)
 	t.Setenv("LOOM_WORKFLOWS", workflowsDir)
 	t.Setenv("LOOM_DAGGER", "dagger")
+	onTestEngine(t)
 	t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
 	return home, workflowsDir
@@ -288,6 +289,7 @@ func TestStubManifestPassesStepConfigThroughBundleConfig(t *testing.T) {
 	t.Setenv("LOOM_HOME", home)
 	t.Setenv("LOOM_WORKFLOWS", workflowsDir)
 	t.Setenv("LOOM_DAGGER", "dagger")
+	onTestEngine(t)
 	t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
 

@@ -1,9 +1,13 @@
 """Run with: python3 -m unittest discover -s modules/tools/tests"""
 
+import base64
+import http.server
 import json
 import sys
+import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src" / "tools"))
 
@@ -60,6 +64,41 @@ class Blocked(unittest.TestCase):
         self.assertEqual(web.blocked("file:///etc/passwd"), "it is not an http or https address")
         for url in ("http://127.0.0.1:3000/", "http://172.17.0.1/", "http://169.254.169.254/latest", "http://[::1]/"):
             self.assertEqual(web.blocked(url), "its host is not a public address", url)
+
+    def test_behind_a_proxy_a_name_is_not_looked_up_and_an_address_is_still_checked(self):
+        with mock.patch("socket.getaddrinfo", side_effect=AssertionError("it was looked up")):
+            self.assertEqual(web.blocked("https://no-such-name.example/", look_up=False), "")
+            for url in ("http://127.0.0.1:3000/", "http://169.254.169.254/latest", "http://[::1]/"):
+                self.assertEqual(web.blocked(url, look_up=False), "its host is not a public address", url)
+
+
+class Get(unittest.TestCase):
+    def test_every_request_goes_through_the_proxy_also_after_a_redirect(self):
+        asked = []
+
+        class Proxy(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                asked.append((self.path, self.headers.get("Proxy-Authorization")))
+                if self.path == "http://a.example/":
+                    self.send_response(302)
+                    self.send_header("Location", "http://b.example/page")
+                    self.end_headers()
+                    return
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"the page")
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Proxy)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        status, address, _, body = web.get("http://a.example/", proxy=f"http://loom:token@127.0.0.1:{server.server_port}")
+        self.assertEqual((status, address, body), (200, "http://b.example/page", b"the page"))
+        login = "Basic " + base64.b64encode(b"loom:token").decode()
+        self.assertEqual(asked, [("http://a.example/", login), ("http://b.example/page", login)])
 
 
 class BraveResults(unittest.TestCase):

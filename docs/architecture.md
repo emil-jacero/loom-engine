@@ -17,6 +17,7 @@ person ──▶ loom CLI ──▶ store (SQLite) ◀──▶ kernel loop ─�
 | Kernel loop | Picks a run that is `ready`, launches its step, records the result and picks the next state. It launches several runs at the same time, and starts and follows the runs inside a run (ADR 0037). It writes the journal, and it is the only writer of the artifact directory. |
 | Model proxy | Part of the kernel. It runs in `loom serve`, between the Dagger engine and the model provider (ADR 0007). It writes the journal entries of each model call, and their bodies to the store (ADR 0021, ADR 0022). |
 | Gateway | Part of the kernel, on the listener of the model proxy. A step calls an outside service through it and holds no key. It checks each call against the grants of the step, adds the credential and writes the call to the journal (ADR 0033, ADR 0034). |
+| Engine | A Dagger engine that Loom starts, in a container with no network. Its one way out is the gateway of a running `loom` (ADR 0036). |
 | Store | One SQLite file. `runs` holds where each run is, and `journal` holds what happened (ADR 0006). `bodies` holds the raw request and reply of each model call (ADR 0022). |
 | Artifact directory | One file per artifact, named by its SHA-256 digest. |
 | `dagger api call` | One subprocess per launch. It prints the step's envelope as JSON (ADR 0001). |

@@ -115,6 +115,11 @@ func loadWorkflow(dir string, outer []outerWorkflow) (LoadedWorkflow, error) {
 			}
 			step.Module = pinned.Ref
 			modules[step.ID] = pinned
+			if pinned.Digest != "" {
+				if err := checkStepCommands(step.ID, pinned.Ref); err != nil {
+					return LoadedWorkflow{}, err
+				}
+			}
 		case KindWorkflow:
 			innerDir, err := findWorkflow(absDir, step.Workflow)
 			if err != nil {
