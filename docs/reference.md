@@ -68,6 +68,24 @@ Each entry of `gives` has a `name` and a `media_type`, and may have a `kind`. A 
 
 `loom check` refuses a name in `takes` that nothing gives, and a step or a gate that never runs before the step that takes from it. The error names the step and the name. A gate has no `takes` and no `gives`: it says what it shows, and which answers and fields it gives. The secrets, the config and the snapshot argument of a step have their own keys.
 
+The bundle of the step holds what `takes` names, and nothing else:
+
+```json
+{"run": "r-01", "step": "write",
+ "input":   {"question": "…"},
+ "outputs": {"research": {"findings": []}},
+ "answer":  {"step": "plan", "answer": "approve", "comment": "…"},
+ "answers": {"plan": {"step": "plan", "answer": "approve", "comment": "…"}}}
+```
+
+- `outputs` holds data by step and name. A file that is taken stands under `files`, by step and name, as `{"media_type": "…", "content": "…"}`.
+- `answers` holds the last answer of each gate that the step takes, and `answer` the newest of them.
+- A thing that is not there yet is left out. `scope` can take its own earlier plan and the answer of the gate after it: at its first visit it gets neither.
+
+A step that hands over a thing that its `gives` do not declare, or with another media type, has failed its launch. `loom.retry` in the journal says why and names the thing. Leaving out a thing that is declared is no failure. Each thing that a step gives is an artifact of the run, its data too: `loom artifact show <run>/findings` prints the findings.
+
+A run that was started before steps declared anything goes on as it was: its steps get every earlier output, and may hand over anything.
+
 ## Gates, methods and pages
 
 A gate declares its gate kind in `workflow.json` (ADR 0029). The gate kind says what the gate asks of a person. A gate lists no methods: each method answers the kinds it can.

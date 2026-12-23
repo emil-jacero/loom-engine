@@ -77,3 +77,35 @@ A stored run whose steps have no `takes` SHALL be answered, launched and ended a
 #### Scenario: A run that waited at a gate is answered
 - **WHEN** a store holds a run that waits at a gate and that was started before steps declared anything, and a person answers it
 - **THEN** the next steps get the bundle of before, and the run is delivered
+
+### Requirement: A step hands over only what it gives
+
+The kernel SHALL check each thing that a step hands over against the `gives` of the step, whatever its outcome: each member of the `output`, which is data with the media type `application/json`, and each entry of `artifacts`, which is a file. A thing that `gives` does not declare, or with another media type, SHALL end the launch as invalid, with a reason that names the thing. Nothing of that launch SHALL be stored as an artifact. A thing that is declared and not handed over is no error.
+
+#### Scenario: A step hands over data that it did not declare
+- **WHEN** the step `research` gives `findings`, and its output has the members `findings` and `secret_note`
+- **THEN** the launch fails, `loom.retry` names `research` and `secret_note`, and the run gets no artifact `secret_note`
+
+#### Scenario: A step hands over a file that it did not declare
+- **WHEN** the step `write` gives `report.md`, and its envelope holds an artifact `draft.md`
+- **THEN** the launch fails, and the reason names `write` and `draft.md`
+
+#### Scenario: Another media type is refused
+- **WHEN** the step `scope` gives `plan.md` as `text/markdown` and hands it over as `text/html`
+- **THEN** the launch fails, and the reason names `plan.md` and both media types
+
+#### Scenario: One name for data and a file is refused
+- **WHEN** an envelope has a member of the output and an artifact with the same name
+- **THEN** the launch fails, and the reason names it
+
+### Requirement: The data of a step is an artifact of the run
+
+Each member of the output of a step that declares `gives` SHALL add a revision of the artifact `<run>/<name>`, made by the step, with the media type `application/json`, the JSON of the member as its content, and a why that names the step. `loom status` SHALL show it on a line that starts with `data`. The three names of what a run took in stay refused.
+
+#### Scenario: The data that a step hands to a later step is listed
+- **WHEN** the step `research` gives `findings`, the step `write` takes them, and a person runs `loom artifact list --run <run>`
+- **THEN** the list holds `loom:<run>/findings` with the way `out`, the step `research` and the media type `application/json`
+
+#### Scenario: The content is what the later step got
+- **WHEN** a person runs `loom artifact show <run>/findings`
+- **THEN** it prints the JSON that stood under `outputs.research.findings` in the bundle of `write`

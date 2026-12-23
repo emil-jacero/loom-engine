@@ -115,7 +115,7 @@ func (s *SQLite) takeThings(b *bundle, outputs map[string]map[string]json.RawMes
 		outputs[take.Step][name] = value
 	}
 	for _, a := range body.Artifacts {
-		if !named.matches(a.Name) {
+		if a.Data || !named.matches(a.Name) {
 			continue
 		}
 		content, err := os.ReadFile(s.Artifacts.Path(a.Digest))

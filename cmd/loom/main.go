@@ -515,7 +515,13 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 			return fmt.Errorf("journal %d: %w", e.Seq, err)
 		}
 		for _, a := range body.Artifacts {
-			fmt.Fprintf(out, "artifact  %s (%s): %s\n", a.Name, e.Step, artifacts.Path(a.Digest))
+			// A member of the output of a step is an artifact too. It gets a
+			// word of its own, so that the files stay easy to find.
+			word := "artifact"
+			if a.Data {
+				word = "data"
+			}
+			fmt.Fprintf(out, "%-8s  %s (%s): %s\n", word, a.Name, e.Step, artifacts.Path(a.Digest))
 		}
 	}
 	for _, e := range entries {
