@@ -87,7 +87,18 @@ func (r *relay) look() {
 		}
 		r.open[port] = l
 		go r.serve(l, func(net.Conn) (string, string) { return r.socket(port, stepsSocket), "" })
+		go r.stay(port)
 		r.greet(port)
+	}
+}
+
+// stay holds a connection to a door until one of the two is gone. So the door
+// knows at once when the engine stops, because the relay ends with it.
+func (r *relay) stay(port int) {
+	client := r.client(port)
+	if resp, err := client.Post("http://door/stay", "", nil); err == nil {
+		io.Copy(io.Discard, resp.Body) //nolint:errcheck // it ends with the door
+		resp.Body.Close()
 	}
 }
 
@@ -230,11 +241,17 @@ func (r *relay) tell(from netip.Addr, t Try) {
 	}
 }
 
-func (r *relay) post(port int, path string, body []byte) {
-	client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{DisableKeepAlives: true,
+// client reaches a door for what the relay has to say.
+func (r *relay) client(port int) *http.Client {
+	return &http.Client{Transport: &http.Transport{DisableKeepAlives: true,
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "unix", r.socket(port, noticeSocket))
 		}}}
+}
+
+func (r *relay) post(port int, path string, body []byte) {
+	client := r.client(port)
+	client.Timeout = 5 * time.Second
 	resp, err := client.Post("http://door"+path, "application/json", bytes.NewReader(body))
 	if err == nil {
 		resp.Body.Close()

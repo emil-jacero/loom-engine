@@ -307,10 +307,16 @@ func TestARunGoesOnWhenItsEngineStops(t *testing.T) {
 	began := make(chan struct{})
 	afterOpen = func(c *ClosedEngine) {
 		stop() // while nothing runs on it
-		for known := false; !known; time.Sleep(10 * time.Millisecond) {
+		for until := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 			c.mu.Lock()
-			known = c.down
+			down := c.down
 			c.mu.Unlock()
+			if down {
+				break
+			}
+			if time.Now().After(until) {
+				t.Fatal("nobody noticed that the engine stopped")
+			}
 		}
 		go func() {
 			defer close(began)

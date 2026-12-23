@@ -49,6 +49,7 @@ type Door struct {
 	dir     string
 	notices *http.Server
 	hello   chan struct{} // the relay says that the port of the door is open
+	gone    chan struct{} // the relay ended
 }
 
 // Try is a try of a container to reach the outside past the door. It got no
@@ -69,7 +70,7 @@ func (e Engine) OpenDoor(ctx context.Context) (*Door, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := e.reach(ctx, d); err != nil {
+	if err := e.reach(ctx, d, 15*time.Second); err != nil {
 		d.Close()
 		return nil, err
 	}
@@ -78,17 +79,24 @@ func (e Engine) OpenDoor(ctx context.Context) (*Door, error) {
 
 // Reopen starts the engine again after it stopped, with the same door.
 func (e Engine) Reopen(ctx context.Context, d *Door) error {
-	if err := e.Start(ctx); err != nil {
-		return err
+	// Docker says for a moment longer that a container runs.
+	for tries := 5; ; tries-- {
+		if err := e.Start(ctx); err != nil {
+			return err
+		}
+		if err := e.reach(ctx, d, 5*time.Second); err == nil || tries == 1 || ctx.Err() != nil {
+			return err
+		}
 	}
-	return e.reach(ctx, d)
 }
 
 // reach waits until the relay has opened the port of the door.
-func (e Engine) reach(ctx context.Context, d *Door) error {
-	select {
-	case <-d.hello: // of an earlier time
-	default:
+func (e Engine) reach(ctx context.Context, d *Door, limit time.Duration) error {
+	for _, earlier := range []chan struct{}{d.hello, d.gone} {
+		select {
+		case <-earlier:
+		default:
+		}
 	}
 	if err := d.mark(askFile, true); err != nil {
 		return err
@@ -99,7 +107,7 @@ func (e Engine) reach(ctx context.Context, d *Door) error {
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()
-	case <-time.After(15 * time.Second):
+	case <-time.After(limit):
 	}
 	err := fmt.Errorf("the relay in the engine %s does not answer; `docker logs %s` says more", e.name(), e.name())
 	if needsLibraries(filepath.Join(e.Dir, "bin", "loom")) {
@@ -155,14 +163,20 @@ func (e Engine) newDoor() (*Door, error) {
 		return fail(err)
 	}
 	tries := make(chan Try, 256)
-	hello := make(chan struct{}, 1)
-	d := &Door{Address: net.JoinHostPort(bridgeAddr, name), Steps: opened[0], Engine: opened[1], Packages: packageListener{opened[2]}, Tries: tries, dir: dir, hello: hello}
+	hello, gone := make(chan struct{}, 1), make(chan struct{}, 1)
+	d := &Door{Address: net.JoinHostPort(bridgeAddr, name), Steps: opened[0], Engine: opened[1], Packages: packageListener{opened[2]}, Tries: tries, dir: dir, hello: hello, gone: gone}
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /hello", func(http.ResponseWriter, *http.Request) {
+	tell := func(c chan struct{}) {
 		select {
-		case hello <- struct{}{}:
+		case c <- struct{}{}:
 		default:
 		}
+	}
+	mux.HandleFunc("POST /hello", func(http.ResponseWriter, *http.Request) { tell(hello) })
+	mux.HandleFunc("POST /stay", func(w http.ResponseWriter, r *http.Request) {
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+		tell(gone)
 	})
 	mux.HandleFunc("POST /try", func(w http.ResponseWriter, r *http.Request) {
 		var t Try
@@ -182,6 +196,9 @@ func (e Engine) newDoor() (*Door, error) {
 
 // Socket is the file at which this computer reaches Steps.
 func (d *Door) Socket() string { return filepath.Join(d.dir, stepsSocket) }
+
+// Gone tells when the engine has stopped, once for each time.
+func (d *Door) Gone() <-chan struct{} { return d.gone }
 
 // Busy says whether this process launches something on the engine. When
 // several processes use the engine, the relay leads the engine's own reads to

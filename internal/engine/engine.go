@@ -43,7 +43,7 @@ const (
 	// RelayCommand is the hidden command of loom that runs the relay.
 	RelayCommand = "engine-relay"
 	doorsInside  = "/loom/door"
-	relayVersion = "3" // a new one makes the container anew
+	relayVersion = "4" // a new one makes the container anew
 
 	// engineConfig is the engine.json of the engine.
 	//
@@ -411,25 +411,6 @@ func (e Engine) wait(ctx context.Context) error {
 		case <-ctx.Done():
 			return fmt.Errorf("the engine %s did not start within %s; `docker logs %s` says more", e.name(), startTime, e.name())
 		case <-time.After(200 * time.Millisecond):
-		}
-	}
-}
-
-// Ended waits until the engine stops, or until ctx ends.
-func (e Engine) Ended(ctx context.Context) error {
-	for {
-		_, waited := e.docker(ctx, "container", "wait", e.name())
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		// When docker itself stopped answering, the engine may still run.
-		if s, err := e.Status(ctx); waited == nil || err == nil && !s.Running {
-			return nil
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(2 * time.Second):
 		}
 	}
 }

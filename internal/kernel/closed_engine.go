@@ -91,8 +91,10 @@ func (c *ClosedEngine) environ(environ []string) []string {
 var errEngineStopped = errors.New("the engine of Loom stopped during the launch")
 
 // guard waits until the engine stops, and then ends what ran on it.
-func (c *ClosedEngine) guard(ctx context.Context) {
-	if c.Engine.Ended(ctx) != nil {
+func (c *ClosedEngine) guard(ctx context.Context, door *engine.Door) {
+	select {
+	case <-door.Gone():
+	case <-ctx.Done():
 		return
 	}
 	c.mu.Lock()
@@ -119,7 +121,7 @@ func (c *ClosedEngine) Open(ctx context.Context) error {
 			return err
 		}
 		c.down, c.built = false, nil
-		go c.guard(c.guarded)
+		go c.guard(c.guarded, c.door)
 		return nil
 	}
 	door, err := c.Engine.OpenDoor(ctx)
@@ -127,7 +129,7 @@ func (c *ClosedEngine) Open(ctx context.Context) error {
 		return err
 	}
 	c.guarded, c.unguard = context.WithCancel(context.Background())
-	go c.guard(c.guarded)
+	go c.guard(c.guarded, door)
 	c.door, c.gateway, c.traces = door, NewGateway(c.Journal), map[string]*engineLeave{}
 	c.gateway.address = door.Address
 	engineReads := &http.Server{Handler: c.reads(c.engineRead), ReadHeaderTimeout: 30 * time.Second}
