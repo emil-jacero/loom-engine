@@ -24,6 +24,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/emil-jacero/loom-engine/internal/engine"
 	"github.com/emil-jacero/loom-engine/internal/kernel"
 )
 
@@ -116,12 +117,22 @@ const usage = `usage:
                                        in the header Authorization: Bearer
                                        or in ?token=
 
+  loom engine [start|remove]           show the Dagger engine that Loom starts
+                                       for itself, start it, or take it away
+                                       with its volume. It has no network, and
+                                       its one way out is the gateway of a
+                                       running loom
+
 environment:
   LOOM_HOME       where loom.db and artifacts/ are (default .loom)
   LOOM_WORKFLOWS  where workflow folders are (default workflows)
   LOOM_DAGGER     the dagger binary (default dagger)
   EDITOR          the editor that loom artifact edit starts, with arguments
-  LOOM_PROXY_ADDR  where serve listens for the engine's model calls
+  LOOM_ENGINE     closed (default): run the steps on Loom's own engine, which
+                  has no network. open: run them on the engine that Dagger
+                  uses, with an open network; each run then says so
+  LOOM_ENGINE_NAME  the name of Loom's own engine (default loom-engine)
+  LOOM_PROXY_ADDR  with the open engine, where serve listens for the engine's model calls
                    (default: the Docker bridge address, any port)
   LOOM_CONNECTIONS  the file of your connections to outside services, which a
                    step reaches without holding a key (default
@@ -144,8 +155,16 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return errors.New("no command\n" + usage)
 	}
 	cmd, rest := args[0], args[1:]
-	if cmd == "check" {
+	switch cmd {
+	case "check":
 		return checkWorkflow(rest, out)
+	case "engine":
+		return engineCommand(ctx, rest, out)
+	case engine.RelayCommand: // Loom runs it in the container of its engine
+		if len(rest) != 1 {
+			return errors.New("the relay takes the folder of the doors")
+		}
+		return engine.Relay(ctx, rest[0])
 	}
 	home := env("LOOM_HOME", ".loom")
 	if err := os.MkdirAll(home, 0o755); err != nil {
