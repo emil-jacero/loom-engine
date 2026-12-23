@@ -1,4 +1,4 @@
-# Milestone 6: The software workflow
+# Milestone 6: Second workflow
 
 The roadmap describes this milestone in its section 6 (`docs/roadmap.md`).
 
