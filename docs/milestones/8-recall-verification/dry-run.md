@@ -2,7 +2,7 @@
 
 This is the record of a try of the programs on the real model, on 2026-12-23. It is no result of the test. Its ten notices and its company, Pell, are used in no scored run, and the report marks them as never counting.
 
-**It ended without a fault.** Six notices taught in two rounds, and four tested. All five ways and all five kinds of feedback ran.
+**It ended without a fault.** Six notices taught in two rounds, and four tested. All five ways ran, and all five kinds of feedback went through the programs. Two kinds were hardly tried: with so few notices no review under Noisy was a wrong one, and One-sided gave no correction, so its distiller had nothing to read. Wrong reviews and "just this once" were seen on the stand-in only.
 
 | What | Measured |
 | --- | --- |

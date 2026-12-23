@@ -1,6 +1,6 @@
 # May the test of lessons run?
 
-One yes starts it. It costs about $60 at the list price and takes about three hours, with nobody needed. It stops by itself at $100.
+One yes starts it. It costs about $60 at the list price and takes about three hours, with nobody needed. It stops by itself at $100. It also stops when the model endpoint fails for more than eight minutes, and the same command then goes on.
 
 ## What is tested
 
@@ -15,7 +15,7 @@ An agent at the bid desk of a company reads real tender notices and answers bid,
 | Search | The 8 most similar past reviews | $4 |
 | Nothing, and the true rules | The lower and the upper end | $1 |
 
-The numbers rest on a [dry run](dry-run.md) with ten cases that never count. It ended without a fault, on 2026-12-23, for $0.83. The least sure is the distiller: between $15 and $35.
+The numbers rest on a [dry run](dry-run.md) with ten cases that never count. It ended without a fault, on 2026-12-23, for $0.83. The least sure is the distiller: between $15 and $35. The ways do not cost the same, on purpose: a cut to the price of another way would handicap it. The report prints what each one cost.
 
 ## What would count as a pass
 
@@ -31,7 +31,7 @@ The gap is the distance between an agent that knows nothing and one that has the
 
 The test passes when all five are met. Milestone 8 needs that. Each question also gets its own answer. When only question 2 fails, lessons work, but a simple way does as well, and Loom should offer the simple way.
 
-I expect question 2 to be the hardest. All reviews is a strong way when there are only 200 of them, and a lead of less than 5 points would often go unseen.
+I expect question 2 to be the hardest. All reviews is a strong way when there are only 200 of them, and this test would miss a true lead of 5 points about two times in three.
 
 ## What to answer
 
