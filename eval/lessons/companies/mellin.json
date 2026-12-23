@@ -1,0 +1,80 @@
+{
+  "name": "mellin",
+  "line": "Mellin is an advisory and engineering firm with 400 people. It works for public buyers all over Europe.",
+  "rules": [
+    {
+      "text": "The buyer is a school, a university or works in education: bid. Mellin wants references there, whatever the work is.",
+      "answer": "bid",
+      "when": [
+        {
+          "field": "activity",
+          "is": [
+            "education"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "A framework agreement of any kind: skip. Mellin won four, and none brought an order.",
+      "answer": "skip",
+      "when": [
+        {
+          "field": "framework",
+          "is": [
+            "fa-wo-rc",
+            "fa-w-rc",
+            "fa-mix"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Advice, research, training, finance or office services: partner. Mellin's own advisers are booked for a year.",
+      "answer": "partner",
+      "when": [
+        {
+          "field": "category",
+          "is": [
+            "79",
+            "66",
+            "73",
+            "75",
+            "80"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Goods are bought, and not work or a service: watch. A sister company starts to sell goods next year.",
+      "answer": "watch",
+      "when": [
+        {
+          "field": "contract",
+          "is": [
+            "supplies"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "The estimated value is under 400,000 euros: bid. Small jobs fill the gaps between large ones.",
+      "answer": "bid",
+      "when": [
+        {
+          "field": "value-eur",
+          "under": 400000
+        }
+      ]
+    },
+    {
+      "text": "Everything else: watch.",
+      "answer": "watch",
+      "when": []
+    }
+  ],
+  "change": {
+    "rule": 3,
+    "answer": "bid",
+    "text": "Advice, research, training, finance or office services: bid. Mellin has hired forty advisers."
+  }
+}
