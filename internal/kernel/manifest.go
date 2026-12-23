@@ -89,6 +89,9 @@ func ParseManifest(data []byte) (Topology, error) {
 	if err := checkManifestGraph(t); err != nil {
 		return Topology{}, err
 	}
+	if err := checkGives(t); err != nil {
+		return Topology{}, err
+	}
 	if err := checkTakes(t); err != nil {
 		return Topology{}, err
 	}

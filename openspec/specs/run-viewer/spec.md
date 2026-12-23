@@ -136,7 +136,7 @@ The viewer SHALL list each workflow folder under `LOOM_WORKFLOWS` with its name.
 
 ### Requirement: The viewer draws a workflow
 
-The viewer SHALL draw each kind of element of a workflow with its own shape: an agent step, a gate with one exit for each answer, a deliver end and an abandon end. It SHALL draw each loop as a line back to its target, marked with the step's limit of visits. It SHALL show on each step the memory it reads or writes, its secrets and its tools.
+The viewer SHALL draw each kind of element of a workflow with its own shape: an agent step, a gate with one exit for each answer, a deliver end and an abandon end. It SHALL draw each loop as a line back to its target, marked with the step's limit of visits. It SHALL show on each step the memory it takes, its secrets and its tools.
 
 #### Scenario: Every workflow of the repo is drawn
 - **WHEN** the viewer runs with `LOOM_WORKFLOWS` set to the repo's `workflows` folder
@@ -496,11 +496,11 @@ For a waiting gate, the run page SHALL show its kind, the text of each artifact 
 
 ### Requirement: The run page reads an unticked box as no
 
-The run page SHALL send each `boolean` field of a form, as `false` when the person left its box unticked. So the bundle of the next step holds `false` for such a field, where `loom answer` with no `--field` for it gives no field.
+The run page SHALL send each `boolean` field of a form, as `false` when the person left its box unticked. So the bundle of a step that takes the answer holds `false` for such a field, where `loom answer` with no `--field` for it gives no field.
 
 #### Scenario: An unticked box is sent as false
 - **WHEN** a person answers a form with an optional `boolean` field `urgent` from the run page and leaves its box unticked
-- **THEN** the bundle of the next step holds the field `urgent` with `false`
+- **THEN** the bundle of a step that takes the answer holds the field `urgent` with `false`
 
 ### Requirement: The run page says why an artifact is missing
 

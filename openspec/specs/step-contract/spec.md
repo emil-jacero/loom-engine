@@ -42,6 +42,10 @@ An agent step SHALL name what it hands over in the list `gives`, which is empty 
 - **WHEN** an entry of `gives` has a name and no `media_type`
 - **THEN** `loom check` exits non-zero and names the step and the entry
 
+#### Scenario: A name that belongs to Loom is refused
+- **WHEN** a step gives `question`, `prompt` or `snapshot`, and the workflow has no memory with `write`
+- **THEN** `loom check` exits non-zero and names the step and the name
+
 #### Scenario: A folder of names is taken
 - **WHEN** the step `research` gives `sources/*` with the media type `*/*`
 - **THEN** `loom check` exits with 0
@@ -97,6 +101,10 @@ The kernel SHALL check each thing that a step hands over against the `gives` of 
 #### Scenario: Another media type is refused
 - **WHEN** the step `scope` gives `plan.md` as `text/markdown` and hands it over as `text/html`
 - **THEN** the launch fails, and the reason names `plan.md` and both media types
+
+#### Scenario: An output that is no object is refused
+- **WHEN** a step ends as `done` with a list or a text as its `output`
+- **THEN** the launch fails, and the reason says that the output is no JSON object
 
 #### Scenario: One name for data and a file is refused
 - **WHEN** an envelope has a member of the output and an artifact with the same name

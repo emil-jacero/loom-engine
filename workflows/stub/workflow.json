@@ -9,8 +9,7 @@
       "takes": [
         {"input": "question"},
         {"memory": "recall"},
-        {"answer": "plan"},
-        {"step": "scope", "name": "angles"}
+        {"answer": "plan"}
       ],
       "gives": [
         {"name": "angles", "media_type": "application/json"},
@@ -43,7 +42,6 @@
       "kind": "agent",
       "module": "./modules/research",
       "takes": [
-        {"input": "question"},
         {"memory": "recall"},
         {"step": "scope", "name": "angles"}
       ],
@@ -60,7 +58,6 @@
       "takes": [
         {"input": "question"},
         {"memory": "recall"},
-        {"step": "scope", "name": "angles"},
         {"step": "research", "name": "findings"}
       ],
       "gives": [

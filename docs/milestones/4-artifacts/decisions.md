@@ -2,7 +2,7 @@
 
 This file holds the decisions of the owner for milestone 4 that are no architectural decisions. The form of the address of an artifact has its own record, ADR 0024. The spec `artifact-revisions` holds the behaviour of the first change. This file holds the reasons and the forms that were not chosen.
 
-Decisions 1 to 15 were made on 2026-12-21, in the Idea phase of the change `artifact-model`. Decisions 16 and 17 were made on 2026-12-22, in the Idea phase of the change `run-inputs`. That change holds its other decisions in its own `decisions.md`. Each decision ends with who decided it: the owner, the agent as a default that the owner may change, or a rule of the repo.
+Decisions 1 to 15 were made on 2026-12-21, in the Idea phase of the change `artifact-model`. Decisions 16 and 17 were made on 2026-12-22, in the Idea phase of the change `run-inputs`. That change holds its other decisions in its own `decisions.md`. Decisions 18 to 21 were made on 2026-12-23, in the thread `step-contract`. Each decision ends with who decided it: the owner, the agent as a default that the owner may change, or a rule of the repo.
 
 ## The milestone as a whole
 
@@ -38,3 +38,12 @@ Decisions 1 to 15 were made on 2026-12-21, in the Idea phase of the change `arti
 
 16. **A thing is an artifact when two questions both get a yes.** Can it be kept so that it is the same tomorrow? Does somebody need to name it later? The first is needed because a revision never changes. The second keeps out what is stored and nobody opens. So these are no artifact: an address, a secret, something live, a setting, a signal and the journal. (By: the agent proposed the test, and the choice of the owner followed it.)
 17. **A version of a website, such as test or staging, can become an artifact later,** as the storage kind "Web server" of the roadmap. (By: owner.)
+
+## The declarations of a step
+
+ADR 0032 holds the main decision: a step declares what it takes and gives, and the kernel holds it to that.
+
+18. **The answer of a gate and the conversations with the model become no artifacts.** Decision 9 left this open. By decision 16 the journal is no artifact, and both live in it. An answer is a signal that moves the run on, and a step names it in `takes` by its gate, so nothing needs an address for it. A conversation is stored in full and read through its model call, and no step takes it. (By: agent.)
+19. **A kind and its fields are declared in the manifest of the workflow.** The other form was one place that all workflows share. A shared place would need its own versions, and today no two workflows give the same kind with fields. (By: the plan of the thread, which the owner approved.)
+20. **The place of a field is a JSON Pointer.** It is a standard (RFC 6901), it is short, and it names one place. A query language could name many, and a field has one value. (By: agent.)
+21. **The values of the fields have a table of their own, `field_values`, and are no facts.** A fact is a text that a step or a person sets. A field is read by the kernel and sorts by a number, a time or a declared order, which the column `rank` holds, so a list can sort without the manifest. (By: agent.)

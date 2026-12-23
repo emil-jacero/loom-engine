@@ -80,6 +80,10 @@ _Avoid_: Flow, graph, diagram
 A named value that Loom records about a revision of an artifact, such as who added it, when, and in which run. It is fixed when the revision is written, and the set of facts is open.
 _Avoid_: Metadata, label, attribute, property
 
+**Kind**:
+What a thing that a step gives is, such as a report or a severity rating. The step declares it, and Loom records it on the revision as a fact. A gate kind and a storage kind are other things.
+_Avoid_: Type, category, class
+
 **Capture**:
 A revision whose content Loom read once from a web address and stored in its own store. It records the address and the time of the read.
 _Avoid_: Download, fetch, snapshot

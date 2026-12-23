@@ -15,7 +15,7 @@ The owner decided on 2026-12-21 that the milestone is built as four changes, one
    - the files of a git commit or an OCI artifact for a step
    - a source from outside that is given at a start
    - an artifact of another run as an input
-4. **The declarations of a step.** Every step declares what it takes in and what it gives out, and gets only what it declares. The data that a step hands to later steps becomes an artifact here, and so does a file that is no text from a step. This change also decides whether the answer of a gate and the conversations with the model become artifacts.
+4. **The declarations of a step.** Every step declares what it takes in and what it gives out, and gets only what it declares. The data that a step hands to later steps becomes an artifact here. A file that is no text from a step waits for the thread `step-files`. This change also decided that the answer of a gate and the conversations with the model become no artifacts (decision 18).
 
 ## What this folder holds
 
@@ -25,10 +25,11 @@ The owner decided on 2026-12-21 that the milestone is built as four changes, one
   - 0025, "The storage kinds are built into Loom behind one interface".
   - 0026, "Loom reads a git commit with the git program".
   - 0027, "Loom reads an OCI registry with the library oras-go".
+  - 0032, "A step declares what it takes and gives, and the kernel holds it to that".
 - **Roadmap:** "4. Artifacts" in `docs/roadmap.md`.
 - **Changes:**
   - `artifact-model`, under `openspec/changes/archive/`. Its spec is `artifact-revisions`.
   - `outside-kinds`, under `openspec/changes/archive/`. Its new spec is `storage-kinds`. It also changes `artifact-revisions`, `snapshots` and `lesson-distilling`.
   - `run-inputs`, under `openspec/changes/archive/`. It changes `artifact-revisions`, `snapshots` and `feedback-records`.
-  - Change 4 went through Towpath, as the thread `step-contract`, and has no change folder. Its new spec is `step-contract`. It also changes `workflow-manifests`, `start-prompt`, `workflow-memory` and `artifact-revisions`. A file that is no text from a step is not part of it: the thread `step-files` takes that up.
-- **Glossary:** the terms Fact, Capture, Storage kind and Pointer are in `GLOSSARY.md`.
+  - Change 4 went through Towpath, as the thread `step-contract`, and has no change folder. Its new spec is `step-contract`. It also changes `workflow-manifests`, `start-prompt`, `workflow-memory`, `artifact-revisions`, `gate-answers`, `gate-kinds` and `run-viewer`.
+- **Glossary:** the terms Fact, Kind, Capture, Storage kind and Pointer are in `GLOSSARY.md`.

@@ -112,10 +112,10 @@ func TestPromptAndAMemoryAreBothTaken(t *testing.T) {
 	mustHoldInput(t, module, "scope", map[string]any{"question": skyQuestion, "prompt": novemberPrompt})
 }
 
-// Scenario: Every step receives the prompt. The run has the two agent steps
+// Scenario: Every step that takes the prompt receives it. The run has the two agent steps
 // scope and research, and the stand-in keeps the bundle of each.
 func TestPromptReachesEveryStep(t *testing.T) {
-	// Scenario: Every step receives the prompt
+	// Scenario: Every step that takes the prompt receives it
 	// Fails when: a step of the run gets a bundle with no prompt in its input.
 	// Guard: the rename does not touch --prompt.
 	module := promptEnv(t)

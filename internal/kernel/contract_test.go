@@ -93,6 +93,20 @@ func TestAWrongTakeOrGiveIsRefused(t *testing.T) {
 	}
 }
 
+// The names question, prompt and snapshot belong to Loom, so a launch that
+// hands one over always fails. Only a file through a memory may have one.
+func TestAGiveWithANameOfLoomIsRefused(t *testing.T) {
+	for _, name := range []string{"question", "prompt", "snapshot"} {
+		src := strings.Replace(contractManifest, `"name": "report.md"`, `"name": "`+name+`"`, 1)
+		if _, err := ParseManifest([]byte(src)); err == nil || !strings.Contains(err.Error(), `"write"`) || !strings.Contains(err.Error(), `"`+name+`"`) {
+			t.Errorf("a step gives %s, and the error is %v", name, err)
+		}
+		if _, err := ParseManifest([]byte(strings.Replace(src, `"description": "The lessons."`, `"description": "The lessons.", "write": true`, 1))); err != nil {
+			t.Errorf("a workflow with a memory with write gives %s, and the error is %v", name, err)
+		}
+	}
+}
+
 // A run keeps its topology as JSON. An empty list must not come back as no
 // list, because a step with no list is one of an old run, which gets every
 // output.

@@ -93,6 +93,7 @@ func TestAWrongKindIsRefused(t *testing.T) {
 		"an unknown type":       {cvss, `"cvss": {"type": "decimal", "at": "/cvss"}`, "decimal"},
 		"no place":              {cvss, `"cvss": {"type": "number"}`, "cvss"},
 		"a place with no slash": {cvss, `"cvss": {"type": "number", "at": "cvss"}`, `"cvss"`},
+		"a place with a bad ~":  {cvss, `"cvss": {"type": "number", "at": "/cv~2ss"}`, `"/cv~2ss"`},
 		"values on a number":    {cvss, `"cvss": {"type": "number", "at": "/cvss", "values": ["1"]}`, `"cvss"`},
 		"a pick with no value":  {cvss, `"cvss": {"type": "one_of", "at": "/cvss"}`, `"cvss"`},
 		"a value twice":         {`"low", "moderate"`, `"low", "low"`, `"low"`},

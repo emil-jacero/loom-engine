@@ -124,7 +124,7 @@ An answer at a form SHALL carry a value for each required field, and MAY carry o
 
 #### Scenario: A form answer with its fields moves the run on
 - **WHEN** a run waits at a form with a required `budget` of the type `number`, and an answer `go` carries `budget` 5
-- **THEN** the run moves on, and the bundle of the next step holds the answer `go` with the field `budget` and the value 5
+- **THEN** the run moves on, and the bundle of the next step, which takes the answer of the gate, holds the answer `go` with the field `budget` and the value 5
 
 #### Scenario: A missing required field is refused
 - **WHEN** a run waits at a form with a required `budget`, and an answer carries no `budget`

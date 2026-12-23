@@ -111,7 +111,9 @@ func given(envelopes []string) []object {
 			}
 		}
 		for _, a := range e.Artifacts {
-			if a.Name != "" {
+			// The names of Loom cannot be declared, so a step that hands one
+			// over does it undeclared.
+			if a.Name != "" && a.Name != "question" && a.Name != "prompt" && a.Name != "snapshot" {
 				add(a.Name, a.MediaType)
 			}
 		}

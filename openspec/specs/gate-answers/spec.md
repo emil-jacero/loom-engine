@@ -56,11 +56,11 @@ Every accepted gate answer SHALL also be stored as a feedback record of kind `an
 
 #### Scenario: A form takes its fields from the command line
 - **WHEN** a run waits at a form with a `number` field `budget` and a `one_of` field `model`, and a person runs `loom answer <run> go --field budget=5 --field model=large`
-- **THEN** the run moves on, and the bundle of the next step holds the field `budget` with the number 5 and `model` with `large`
+- **THEN** the run moves on, and the bundle of the next step, which takes the answer of the gate, holds the field `budget` with the number 5 and `model` with `large`
 
 #### Scenario: A field flag with an equals sign is read alike
 - **WHEN** a run waits at a form with a `number` field `budget`, and a person runs `loom answer <run> go --field=budget=5`
-- **THEN** the run moves on, and the bundle of the next step holds the field `budget` with the number 5
+- **THEN** the run moves on, and the bundle of the next step, which takes the answer of the gate, holds the field `budget` with the number 5
 
 #### Scenario: A field value that does not read as its type is refused
 - **WHEN** a person runs `loom answer <run> go --field budget=five` at a form whose `budget` is a `number`

@@ -104,9 +104,11 @@ func TestTheDataOfAStepIsAnArtifact(t *testing.T) {
 	}
 }
 
-// The names that say what a run took in stay with Loom, for data too.
+// The names that say what a run took in stay with Loom, for data too. A
+// workflow with a memory with write passes the check with such a name.
 func TestDataCannotTakeANameOfLoom(t *testing.T) {
 	src := strings.Replace(contractManifest, `"gives": [{"name": "angles"`, `"gives": [{"name": "question", "media_type": "application/json"}, {"name": "angles"`, 1)
+	src = strings.Replace(src, `"description": "The lessons."`, `"description": "The lessons.", "write": true`, 1)
 	h := newHarness(t, topology(t, src), map[string][]reply{"scope": {ok(`{"question": "mine"}`)}})
 	r := h.start()
 	h.drain()

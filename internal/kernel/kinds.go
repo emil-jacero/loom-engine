@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,6 +29,10 @@ const FieldTime = "time"
 
 // kindFieldTypes are the types that a field of a kind may have.
 var kindFieldTypes = []string{FieldText, FieldNumber, FieldTime, FieldOneOf}
+
+// jsonPointer is the form of a JSON Pointer (RFC 6901): empty, or parts that
+// each start with a slash, where a ~ stands only in ~0 and ~1.
+var jsonPointer = regexp.MustCompile(`^(/([^/~]|~[01])*)*$`)
 
 // KindDecl declares the fields of one kind, by name.
 type KindDecl struct {
@@ -96,7 +101,7 @@ func (f KindField) check(name string) error {
 	if !slices.Contains(kindFieldTypes, f.Type) {
 		return fmt.Errorf("has the unknown type %q (types: %s)", f.Type, strings.Join(kindFieldTypes, ", "))
 	}
-	if f.At != "" && !strings.HasPrefix(f.At, "/") {
+	if !jsonPointer.MatchString(f.At) {
 		return fmt.Errorf("is at %q, and a place is a JSON Pointer such as /ratings/0/severity", f.At)
 	}
 	if f.Type != FieldOneOf {

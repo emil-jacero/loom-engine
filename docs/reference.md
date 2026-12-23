@@ -9,7 +9,7 @@ The exact behaviour of each feature, with its scenarios, is in `openspec/specs/`
 - `loom start <workflow> "<question>"` creates a run and prints its id. `<workflow>` names a workflow folder, as "Workflow manifests" says.
 - `loom serve` runs the kernel loop. It launches the step of each run that is ready, records the result and picks the next step. `--drain` stops it when no run is ready. `--poll` sets how often it looks for a ready run (default `1s`). `--timeout` sets the time limit of one launch (default `30m`). During a launch it reads the status of the run every `--poll`. So it cuts the launch of a stopping run within about one poll interval. It then ends the run as `abandoned` at its step, with no retry and no result of the step. The end entry `loom.run.end` holds who asked and the reason of the stop request. A step that ends, or a launch that fails, after the stop request ends the run the same way. At its start it ends each stopping run the same way, with no launch. When a read of the status fails during a launch, `loom serve` reads no more for that launch. After that it sees a stop request only when it writes the result of the launch, which can be up to `--timeout` later. It writes that result, and then stops with the error of the read. When that write fails too, it stops with both errors.
 - `loom status` lists the runs. `loom status <run>` shows one run: its status, the step it is at, the answers, the gate kind and the methods of the gate at which it waits, the file of each artifact that a step returned, the journal, and the output of the last step.
-- `loom answer <run> <answer>` answers the gate at which a run waits, at a gate of every kind. `--comment "<text>"` adds a comment to the answer, and the step that runs next receives it. `--field <name>=<value>` gives one field of a form gate, and can repeat; the step that runs next receives the fields in the last answer of its bundle (see "Gates, methods and pages").
+- `loom answer <run> <answer>` answers the gate at which a run waits, at a gate of every kind. `--comment "<text>"` adds a comment to the answer. `--field <name>=<value>` gives one field of a form gate, and can repeat. A step that takes the answer of the gate receives the comment and the fields with it. When no step takes it, they stay in the journal and reach no step (see "Gates, methods and pages").
 - `loom abandon <run> [--reason "<text>"]` ends a ready or waiting run for good as `abandoned`, at the step it is at. It prints `<run>: abandoned at <state>`. The flag may come before or after the run, and `--reason=<text>` works too. The end entry `loom.run.end` of the run holds the status, who asked (`cli`) and the reason. It holds no reason when none is given. A running run gets a stop request instead. Its status becomes `stopping`, and the entry `loom.stop_request.start` holds who asked and the reason. The command then prints `<run>: stopping, loom serve ends it`. The command exits with 0. It refuses an unknown run with `run <run>: not found`. It refuses a run that has ended with `run <run>: has ended as <status>`, and a stopping run with `run <run>: is already stopping`. It refuses no run, more than one run and an unknown flag with its usage line. `-reason` with one dash is an unknown flag. A refusal exits with 1, writes its one line on standard error and changes nothing. A run that is abandoned is never launched, and takes no answer. `loom serve` leaves a run that was abandoned under it alone, and goes on with the next run.
 - `loom view` serves the viewer of the runs in the store, until it is stopped. "The viewer" says more.
 - `loom help` prints every command and every environment variable.
@@ -67,7 +67,7 @@ Each entry of `takes` names one source:
 
 Each entry of `gives` has a `name` and a `media_type`, and may have a `kind`. A thing is either data, a member of the `output` of the envelope with the media type `application/json`, or a file, an entry of its `artifacts`. A name may end in `/*`, such as `sources/*`, and then stands for every name below that folder. A media type may be `text/*` or `*/*`.
 
-`loom check` refuses a name in `takes` that nothing gives, and a step or a gate that never runs before the step that takes from it. The error names the step and the name. A gate has no `takes` and no `gives`: it says what it shows, and which answers and fields it gives. The secrets, the config and the snapshot argument of a step have their own keys.
+`loom check` refuses a name in `takes` that nothing gives, and a step or a gate that never runs before the step that takes from it. The error names the step and the name. It also refuses a step that gives `question`, `prompt` or `snapshot`, which belong to Loom, unless the workflow has a memory with `write`. To take files of a folder, take the entry as it is declared, such as `sources/*`. A gate has no `takes` and no `gives`: it says what it shows, and which answers and fields it gives. The secrets, the config and the snapshot argument of a step have their own keys.
 
 The bundle of the step holds what `takes` names, and nothing else:
 
@@ -83,7 +83,7 @@ The bundle of the step holds what `takes` names, and nothing else:
 - `answers` holds the last answer of each gate that the step takes, and `answer` the newest of them.
 - A thing that is not there yet is left out. `scope` can take its own earlier plan and the answer of the gate after it: at its first visit it gets neither.
 
-A step that hands over a thing that its `gives` do not declare, or with another media type, has failed its launch. `loom.retry` in the journal says why and names the thing. Leaving out a thing that is declared is no failure. Each thing that a step gives is an artifact of the run, its data too: `loom artifact show <run>/findings` prints the findings.
+A step that hands over a thing that its `gives` do not declare, or with another media type, has failed its launch. The record `loom.retry` in the store says why and names the thing. No command prints it yet. An `output` that is no JSON object fails the launch too. Leaving out a thing that is declared is no failure. Each thing that a step gives is an artifact of the run, its data too: `loom artifact show <run>/findings` prints the findings.
 
 ### Kinds and their fields
 
@@ -115,7 +115,7 @@ A gate declares its gate kind in `workflow.json` (ADR 0029). The gate kind says 
 - `choice`: the gate takes one of its answers and a comment. A gate with no `gate_kind` is a choice.
 - `review`: the gate also shows artifacts. `shows` lists the names of one or more artifacts that a step of the run delivers. The inputs of a run (the question, the prompt and the snapshot) are not shown. A review may name a `page`, a module function that shows the artifact in the browser and takes comments on its passages.
 
-- `form`: the gate also takes fields, values that the next step reads. `fields` is a map from a field name to its declaration. A form needs at least one field.
+- `form`: the gate also takes fields, values that a later step reads when it takes the answer of the gate. `fields` is a map from a field name to its declaration. A form needs at least one field.
 
 A field has a `type`: `text`, `number`, `boolean` or `one_of`. It is optional unless it says `"required": true`. A `one_of` field lists its `values`, one or more texts, and takes one of them. Only a `one_of` declares `values`: a field of any other type with `values` is refused.
 
@@ -166,7 +166,7 @@ On the command line, `--field <name>=<value>` gives one field, and the flag can 
 ./loom answer <run> go --field budget=5 --field model=large --field "note=keep it cheap"
 ```
 
-The step that runs next finds the fields in the last answer of its bundle: `{"step": "budget", "answer": "go", "comment": "", "fields": {"budget": 5, "model": "large", "note": "keep it cheap"}}`. The key `fields` is left out when the answer has none.
+A step with `{"answer": "budget"}` in its `takes` finds the fields in the answer in its bundle: `{"step": "budget", "answer": "go", "comment": "", "fields": {"budget": 5, "model": "large", "note": "keep it cheap"}}`. The key `fields` is left out when the answer has none.
 
 `loom check` and `loom start` refuse a gate that breaks a rule of its form. The error names the gate, and no run is created. They refuse:
 

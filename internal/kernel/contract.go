@@ -117,6 +117,26 @@ func (g Give) allows(mediaType string) bool {
 	return g.MediaType == "*/*" || g.MediaType == base
 }
 
+// checkGives refuses a give with one of the three names that belong to Loom:
+// a launch that hands it over always fails (CheckLoomNames). A file that is
+// written through a memory may have such a name, so a workflow with a memory
+// with write may give it.
+func checkGives(t Topology) error {
+	for _, m := range t.Memory {
+		if m.Write {
+			return nil
+		}
+	}
+	for _, s := range t.Steps {
+		for _, g := range s.Gives {
+			if slices.Contains(namesOfARunStart, g.Name) {
+				return fmt.Errorf("manifest: step %q gives %q, and the name %s of an artifact of a run belongs to Loom; choose another name", s.ID, g.Name, g.Name)
+			}
+		}
+	}
+	return nil
+}
+
 // give returns the entry of the gives of the step that stands for a thing of
 // this name. An entry with the very name comes before one with a *, and of
 // those the one with the longest folder.

@@ -326,6 +326,21 @@ func TestAStepShowsItsMemoryItsSecretsAndItsTools(t *testing.T) {
 	}
 }
 
+func TestAStepShowsOnlyTheMemoryThatItTakes(t *testing.T) {
+	const manifest = `{"schema": "loom.workflow/v1", "name": "two", "entry": "a",
+		"memory": {"lessons": {"description": "The lessons."}},
+		"steps": {
+			"a": {"kind": "agent", "module": "./modules/a", "takes": [{"memory": "lessons"}], "gives": [], "on": {"done": "b"}},
+			"b": {"kind": "agent", "module": "./modules/b", "takes": [], "gives": [], "on": {"done": "deliver"}}}}`
+	d := layout(t, workflowFolder(t, t.TempDir(), "two", manifest, "a", "b"))
+	if got := node(t, d, "a").Memory; !slices.Equal(got, []drawnMemory{{Name: "lessons"}}) {
+		t.Errorf("the step a takes the memory lessons, and shows %v", got)
+	}
+	if got := node(t, d, "b").Memory; len(got) != 0 {
+		t.Errorf("the step b takes no memory, and shows %v", got)
+	}
+}
+
 // The memory marks beside the start mark (fix round 2, F30). Go places
 // every shape and line of a drawing, the page places none: so the drawing
 // gives a placed mark for each memory that the workflow declares, with the

@@ -43,12 +43,12 @@ const usage = `usage:
                                        write also takes a name with no
                                        revision yet. --prompt adds a text of
                                        the person to the input of the run,
-                                       beside the question, and every step
-                                       receives it. For a workflow that reads
-                                       a snapshot, the question is the name of
-                                       the workflow to learn from, as loom
-                                       status lists it, and a run of that
-                                       workflow has to exist
+                                       beside the question, and each step
+                                       that takes the prompt receives it. For
+                                       a workflow that reads a snapshot, the
+                                       question is the name of the workflow
+                                       to learn from, as loom status lists it,
+                                       and a run of that workflow has to exist
   loom status [run]                    list the runs, or show one
   loom answer <run> <answer> [--comment "..."] [--feedback <file>]
                [--field <name>=<value>]...

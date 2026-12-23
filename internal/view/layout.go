@@ -51,9 +51,9 @@ type Node struct {
 	Y    int    `json:"y"`
 	W    int    `json:"w"`
 	H    int    `json:"h"`
-	// Memory, Secrets and Tools are those of an agent step: every memory
-	// that the workflow declares, the step's secrets by argument name, and
-	// the step's builtin_tools.
+	// Memory, Secrets and Tools are those of an agent step: each memory that
+	// the step takes, the step's secrets by argument name, and the step's
+	// builtin_tools.
 	Memory  []MemoryUse       `json:"memory,omitempty"`
 	Secrets map[string]string `json:"secrets,omitempty"`
 	Tools   []string          `json:"tools,omitempty"`
@@ -430,7 +430,14 @@ func stepNode(s kernel.Step, memory []MemoryUse) *Node {
 	if s.Kind == kernel.KindGate {
 		return &Node{ID: s.ID, Kind: kernel.KindGate, W: max(gateW, textWidth(s.ID, 16)+120), H: gateH}
 	}
-	n := &Node{ID: s.ID, Kind: kernel.KindAgent, H: agentH, Memory: slices.Clone(memory), Tools: slices.Clone(s.BuiltinTools)}
+	// The steps of a stored run from before the declarations take every memory.
+	var taken []MemoryUse
+	for _, m := range memory {
+		if s.Takes == nil || slices.Contains(s.Takes, kernel.Take{Memory: m.Name}) {
+			taken = append(taken, m)
+		}
+	}
+	n := &Node{ID: s.ID, Kind: kernel.KindAgent, H: agentH, Memory: taken, Tools: slices.Clone(s.BuiltinTools)}
 	if len(s.Secrets) > 0 {
 		n.Secrets = maps.Clone(s.Secrets)
 	}

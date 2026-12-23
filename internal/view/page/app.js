@@ -1286,7 +1286,7 @@ function drawDrawing(d, name) {
   g.append(start);
   for (const m of d.memory || []) {
     line(g, m.points, "e-ip");
-    const n = S("g", { class: "mem" }, S("title", { text: m.write ? `memory ${m.name}: each step reads it, and a step writes its next revision` : `memory ${m.name}: bound at start, each step reads it` }), icon("memory", m.x + 6, m.y, 36));
+    const n = S("g", { class: "mem" }, S("title", { text: m.write ? `memory ${m.name}: each step that takes it reads it, and a step writes its next revision` : `memory ${m.name}: bound at start, each step that takes it reads it` }), icon("memory", m.x + 6, m.y, 36));
     if (m.write) n.append(icon("write", m.x + 30, m.y + 20, 16));
     n.append(S("text", { x: m.x + 50, y: m.y + 16, class: "mono", text: "memory " + m.name }), S("text", { x: m.x + 50, y: m.y + 33, class: "sub", text: m.write ? "read and write" : "read" }));
     g.append(n);
