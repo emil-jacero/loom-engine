@@ -71,6 +71,7 @@ type GatewayLaunch struct {
 	ctx         context.Context
 	cancel      context.CancelFunc
 	calls       sync.WaitGroup
+	moved       atomic.Int64 // when bytes of a read came last, in Unix nanoseconds
 
 	ended      bool  // guarded by the lock of the gateway, as unrecorded is
 	unrecorded error // the first entry that could not be written
@@ -86,6 +87,11 @@ func (g *Gateway) Open(caller LaunchCaller, grants []Grant) (*GatewayLaunch, err
 	if err := CheckConnections(caller.Workflow, caller.Step, grants, connections); err != nil {
 		return nil, err
 	}
+	return g.open(caller, grants, connections)
+}
+
+// open gives a caller its leave, with grants that somebody has checked.
+func (g *Gateway) open(caller LaunchCaller, grants []Grant, connections map[string]Connection) (*GatewayLaunch, error) {
 	raw := make([]byte, 16)
 	if _, err := rand.Read(raw); err != nil {
 		return nil, err
@@ -123,6 +129,13 @@ func (l *GatewayLaunch) Close() error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return l.unrecorded
+}
+
+// let ends the leave for new calls, and leaves those that are under way alone.
+func (l *GatewayLaunch) let() {
+	l.gateway.mu.Lock()
+	defer l.gateway.mu.Unlock()
+	l.ended = true
 }
 
 // enter finds the launch of a token and counts a call of it. The second

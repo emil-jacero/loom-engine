@@ -64,6 +64,7 @@ type Page struct {
 	exited   chan struct{}
 	err      error // why the Dagger command ended; set before exited is closed
 	stderr   *tail
+	leave    *engineLeave
 	once     sync.Once
 }
 
@@ -81,6 +82,10 @@ func (d Dagger) OpenPage(ctx context.Context, req PageRequest) (*Page, error) {
 		return nil, err
 	}
 	p := &Page{function: req.Function, listener: l, exited: make(chan struct{}), stderr: &tail{max: 4096}}
+	if p.leave, err = d.Closed.begin(ctx, pageCaller); err != nil {
+		p.Close()
+		return nil, err
+	}
 	if err := p.start(ctx, d, req, artifact); err != nil {
 		p.Close()
 		return nil, err
@@ -101,6 +106,9 @@ func (p *Page) start(ctx context.Context, d Dagger, req PageRequest, artifact st
 	// The command runs in a folder of its own with no .env file, as a step
 	// does (see call).
 	if p.dir, err = os.MkdirTemp("", "loom-page-*"); err != nil {
+		return err
+	}
+	if err := d.build(ctx, p.dir, p.leave, req.Module); err != nil {
 		return err
 	}
 	callback := strconv.Itoa(p.listener.port)
@@ -201,6 +209,7 @@ func (p *Page) Close() {
 			p.cancel()
 			<-p.exited
 		}
+		p.leave.end() //nolint:errcheck // a page is not worth less for it
 		p.listener.close()
 		if p.dir != "" {
 			os.RemoveAll(p.dir)

@@ -235,11 +235,6 @@ func TestDistillReadsTheSnapshotFolderThatTheKernelWrote(t *testing.T) {
 		standInReply{Tool: "setAside", Input: fmt.Sprintf(`{"record": %q, "reason": %q}`, aside, asideReason)},
 		standInReply{Text: "I gave my decisions with the reply tools."},
 	)
-	proxy, err := StartModelProxy("", model.URL, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer proxy.Close()
 	wfDir, err := filepath.Abs("../../workflows/recall")
 	if err != nil {
 		t.Fatal(err)
@@ -248,7 +243,7 @@ func TestDistillReadsTheSnapshotFolderThatTheKernelWrote(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the workflow folder workflows/recall does not load: %v", err)
 	}
-	runner := Dagger{Proxy: proxy}
+	runner := testRunner(t, model.URL, nil)
 	if err := runner.SettleBuiltinTools(&wf.Topology); err != nil {
 		t.Fatal(err)
 	}

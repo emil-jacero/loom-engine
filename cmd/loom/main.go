@@ -132,6 +132,8 @@ environment:
                   has no network. open: run them on the engine that Dagger
                   uses, with an open network; each run then says so
   LOOM_ENGINE_NAME  the name of Loom's own engine (default loom-engine)
+  LOOM_ENGINE_HOSTS  more hosts that the engine may read images and modules
+                  from, with commas, such as quay.io
   LOOM_PROXY_ADDR  with the open engine, where serve listens for the engine's model calls
                    (default: the Docker bridge address, any port)
   LOOM_CONNECTIONS  the file of your connections to outside services, which a
@@ -176,7 +178,11 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	}
 	defer store.Close()
 	artifacts := kernel.Artifacts{Dir: filepath.Join(home, "artifacts")}
-	runner := kernel.Dagger{Bin: env("LOOM_DAGGER", "dagger")}
+	runner, err := newRunner(store)
+	if err != nil {
+		return err
+	}
+	defer runner.Closed.Close()
 
 	switch cmd {
 	case "start":
@@ -525,6 +531,19 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 		fmt.Fprintf(out, "methods   %s\n", strings.Join(step.GateMethods(), ", "))
 	}
 
+	// The engine of the last launch, and whether its network was closed.
+	for _, e := range slices.Backward(entries) {
+		if e.Event != kernel.EventEngine {
+			continue
+		}
+		used, err := kernel.ReadEngineUse(e)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "network   %s\n", used)
+		break
+	}
+
 	// The last step that ended shows what a gate asks about, or why a run
 	// was abandoned. Every artifact is listed with the file that holds it.
 	var last *kernel.Entry
@@ -557,6 +576,13 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 				return err
 			}
 			line += " " + c.String()
+		}
+		if e.Event == kernel.EventEngine {
+			used, err := kernel.ReadEngineUse(e)
+			if err != nil {
+				return err
+			}
+			line += " " + used.String()
 		}
 		fmt.Fprintln(out, line)
 	}
@@ -707,14 +733,11 @@ func serve(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, arti
 	// Every model call of a step goes through the proxy, which sets the
 	// step's tool list (ADR 0007) and records the call in the store's
 	// journal (ADR 0021).
-	proxy, err := kernel.StartModelProxy(os.Getenv("LOOM_PROXY_ADDR"), os.Getenv("ANTHROPIC_BASE_URL"), store)
+	proxy, err := startProxy(ctx, store, runner)
 	if err != nil {
 		return err
 	}
 	defer proxy.Close()
-	// Every other call of a step to the outside goes through the gateway, on
-	// the same listener.
-	proxy.Serve(kernel.NewGateway(store))
 	runner.Proxy = proxy
 	k := kernel.Kernel{Store: store, Runner: runner, Artifacts: artifacts, Timeout: *timeout, Poll: *poll}
 	return k.Serve(ctx, *poll, *drain)

@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -31,6 +32,12 @@ type Dagger struct {
 	// BuiltinTools is the default for a step whose topology has no
 	// builtin_tools list. The MVP's default is empty.
 	BuiltinTools []string
+
+	// Closed is the engine of Loom, whose network is closed. Nil means the
+	// engine that the dagger command finds by itself, with an open network.
+	Closed *ClosedEngine
+	// Engines records on which engine a run was launched. Nil records nothing.
+	Engines EngineJournal
 }
 
 var _ Runner = Dagger{}
@@ -54,6 +61,9 @@ func (d Dagger) SettleBuiltinTools(t *Topology) error {
 	return nil
 }
 
+// dangEval is the tool of Dagger that runs code which the model writes.
+const dangEval = "DangEval"
+
 func (s Step) checkBuiltinTools() error {
 	if s.Kind != KindAgent {
 		return nil
@@ -61,6 +71,9 @@ func (s Step) checkBuiltinTools() error {
 	for _, name := range s.BuiltinTools {
 		if !isBuiltinTool(name) {
 			return fmt.Errorf("topology: step %s: builtin_tools names %q, which is not a tool of Dagger's own", s.ID, name)
+		}
+		if name == dangEval {
+			return fmt.Errorf("topology: step %s: builtin_tools names %s, with which a model runs code of its own on Dagger's API, past the gateway", s.ID, name)
 		}
 	}
 	return nil
@@ -104,27 +117,48 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 		// and hands it to the function as a secret.
 		args = append(args, "--"+strings.ReplaceAll(arg, "_", "-"), "env://"+s.Secrets[arg])
 	}
+	// The proxy and the gateway record the calls of the launch under the run
+	// and the step of its bundle.
+	var ids struct {
+		Run  string `json:"run"`
+		Step string `json:"step"`
+	}
+	if err := json.Unmarshal(bundle, &ids); err != nil && (d.Proxy != nil || d.Closed != nil) {
+		return nil, fmt.Errorf("bundle: %w", err)
+	}
+	if d.Engines != nil {
+		if err := d.Engines.EngineUsed(ids.Run, ids.Step, d.engineUse()); err != nil {
+			return nil, err
+		}
+	}
+	leave, err := d.Closed.begin(ctx, launchCaller(ctx, ids.Run, ids.Step))
+	if err != nil {
+		return nil, err
+	}
+	if err := d.build(ctx, dir, leave, targetModule); err != nil {
+		return nil, errors.Join(err, leave.end())
+	}
+	out, err := d.launch(ctx, dir, s, ids.Run, ids.Step, targetModule, fn, allowLLM, args)
+	if unrecorded := leave.end(); err == nil && unrecorded != nil {
+		return nil, fmt.Errorf("dagger api call %s: %w", fn, unrecorded)
+	}
+	return out, err
+}
+
+// launch calls the function of the step, with its model calls and its calls
+// to the outside behind the proxy.
+func (d Dagger) launch(ctx context.Context, dir string, s Step, run, step, targetModule, fn string, allowLLM bool, args []string) ([]byte, error) {
 	if d.Proxy == nil {
 		if len(s.Grants) > 0 {
 			return nil, fmt.Errorf("step %s has grants, and this runner has no gateway", s.ID)
 		}
 		return d.callModule(ctx, dir, modelEnv(os.Environ(), ""), targetModule, fn, allowLLM, args...)
 	}
-
-	// The proxy records the launch's model calls under the run and the step
-	// of its bundle.
-	var ids struct {
-		Run  string `json:"run"`
-		Step string `json:"step"`
-	}
-	if err := json.Unmarshal(bundle, &ids); err != nil {
-		return nil, fmt.Errorf("bundle: %w", err)
-	}
-	outside, err := d.openOutside(ctx, s, ids.Run, ids.Step)
+	outside, err := d.openOutside(ctx, s, run, step)
 	if err != nil {
 		return nil, err
 	}
-	launch, err := d.Proxy.Open(s.BuiltinTools, ids.Run, ids.Step)
+	launch, err := d.Proxy.Open(s.BuiltinTools, run, step)
 	if err != nil {
 		outside.close() //nolint:errcheck // no call has come
 		return nil, err
@@ -240,16 +274,7 @@ func (d Dagger) command(ctx context.Context, dir string, env []string, module, f
 // are resolved to absolute paths; remote module references are passed
 // verbatim.
 func (d Dagger) commandModule(ctx context.Context, dir string, env []string, module, function string, allowLLM bool, args ...string) (*exec.Cmd, error) {
-	bin := d.Bin
-	if bin == "" {
-		bin = "dagger"
-	}
 	var err error
-	if strings.ContainsRune(bin, filepath.Separator) {
-		if bin, err = filepath.Abs(bin); err != nil {
-			return nil, err
-		}
-	}
 	if !IsRemoteModuleRef(module) {
 		if module, err = filepath.Abs(module); err != nil {
 			return nil, err
@@ -261,8 +286,24 @@ func (d Dagger) commandModule(ctx context.Context, dir string, env []string, mod
 	}
 	argv = append(argv, "-m", module, strings.ReplaceAll(function, "_", "-"))
 	argv = append(argv, args...)
+	return d.process(ctx, dir, env, argv...)
+}
+
+// process builds a dagger command in its own process group, against the
+// engine that this runner uses.
+func (d Dagger) process(ctx context.Context, dir string, env []string, argv ...string) (*exec.Cmd, error) {
+	bin := d.Bin
+	if bin == "" {
+		bin = "dagger"
+	}
+	if strings.ContainsRune(bin, filepath.Separator) {
+		var err error
+		if bin, err = filepath.Abs(bin); err != nil {
+			return nil, err
+		}
+	}
 	cmd := exec.CommandContext(ctx, bin, argv...)
-	cmd.Dir, cmd.Env = dir, env
+	cmd.Dir, cmd.Env = dir, d.Closed.environ(env)
 
 	// The subprocess gets its own process group, so the kernel can end the
 	// CLI and everything it started. It is also killed if the kernel dies

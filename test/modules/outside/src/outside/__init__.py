@@ -1,7 +1,8 @@
 """A test step module that calls the outside through the gateway.
 
 It runs the script of its config in a container with git and curl, with the
-addresses that the kernel gave it. Then it looks for a text in everything that
+addresses that the kernel gave it. The script stands for a command that a model
+chose, so it cannot call Dagger's own API, unless the config says dagger_api. Then it looks for a text in everything that
 the step can read: the environment and the files of the module and of the
 container, and the secrets that a module can ask Dagger for. The integration
 tests give it the credential of a stand-in service, in two halves, to look for.
@@ -17,7 +18,8 @@ import pathlib
 from dagger import DaggerError, function, object_type
 from dagger_clients.core import Container, File, ReturnType, Secret, core
 
-IMAGE = "docker.io/library/alpine:3.22"
+# It has git and curl, so that a step with no grant for a host can use them.
+IMAGE = "docker.io/library/buildpack-deps:trixie-scm"
 
 # Looks through the environment of every process and through every file. The
 # text comes in two halves, so that the search does not find itself.
@@ -66,7 +68,7 @@ class Outside:
         """Run the script and return what it printed and what was found."""
         given = json.loads(await bundle.contents())
         config = given["config"]
-        box: Container = core().container().from_(IMAGE).with_exec(["apk", "add", "--no-cache", "git", "curl"])
+        box: Container = core().container().from_(IMAGE)
         for name, secret in (
             ("LOOM_CONNECTION_SERVICE", connection_service),
             ("LOOM_CONNECTION_FORGE", connection_forge),
@@ -78,14 +80,20 @@ class Outside:
             if secret:
                 box = box.with_secret_variable(name, secret)
         box = box.with_env_variable("RUN", given["run"])
-        box = box.with_exec(["sh", "-c", config["script"]], expect=ReturnType.ANY)
+        box = box.with_exec(
+            ["sh", "-c", config["script"]],
+            expect=ReturnType.ANY,
+            disable_dagger_in_dagger=not config.get("dagger_api", False),
+        )
         printed = await box.stdout() + await box.stderr()
 
         found = []
         if halves := config.get("look_for"):
             text = "".join(halves)
             found += [f"module: {place}" for place in found_here(text)]
-            searched = await box.with_exec(["sh", "-c", SEARCH, "search", *halves], expect=ReturnType.ANY).stdout()
+            searched = await box.with_exec(
+                ["sh", "-c", SEARCH, "search", *halves], expect=ReturnType.ANY, disable_dagger_in_dagger=True
+            ).stdout()
             found += [f"container: {place}" for place in searched.splitlines()]
             found += [f"secret {uri}" for uri in config.get("ask_for", []) if text in await asked_for(uri)]
             if text in printed:

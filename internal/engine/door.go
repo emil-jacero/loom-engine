@@ -144,6 +144,9 @@ func (e Engine) newDoor() (*Door, <-chan struct{}, error) {
 	return d, hello, nil
 }
 
+// Socket is the file at which this computer reaches Steps.
+func (d *Door) Socket() string { return filepath.Join(d.dir, stepsSocket) }
+
 // Busy says whether this process launches something on the engine. When
 // several processes use the engine, the relay leads the engine's own reads to
 // one that does.
@@ -161,6 +164,24 @@ func (d *Door) mark(name string, on bool) error {
 		return err
 	}
 	return nil
+}
+
+// Retire keeps the door for what goes through it already. The relay leads the
+// next read of the engine to the door of another process.
+func (d *Door) Retire() error {
+	var all error
+	for _, name := range []string{busyFile, buildingFile, engineSocket, packagesSocket} {
+		if err := os.Remove(filepath.Join(d.dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			all = errors.Join(all, err)
+		}
+	}
+	return all
+}
+
+// Alone says whether no other process has a door at this engine.
+func (d *Door) Alone() bool {
+	here := filepath.Base(d.dir)
+	return !slices.ContainsFunc(liveDoors(filepath.Dir(d.dir)), func(port int) bool { return strconv.Itoa(port) != here })
 }
 
 // Close shuts the door. With no door open the engine has no way out.

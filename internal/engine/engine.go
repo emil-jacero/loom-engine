@@ -42,7 +42,20 @@ const (
 
 	// RelayCommand is the hidden command of loom that runs the relay.
 	RelayCommand = "engine-relay"
-	relayVersion = "1" // a new one makes the container anew
+	relayVersion = "2" // a new one makes the container anew
+
+	// engineConfig is the engine.json of the engine.
+	//
+	// No call may ask for the widest rights, with which a container could
+	// leave the network that it was given.
+	//
+	// The cache may take 20 GB, and it shrinks when the disk has less than
+	// 10 GB left. Dagger's own rule is to keep a fifth of the disk free. On a
+	// fuller disk it empties the cache after each step, and the next step
+	// reads its images and packages again.
+	engineConfig = `{"security": {"insecureRootCapabilities": false},
+ "gc": {"maxUsedSpace": 20000000000, "reservedSpace": 2000000000, "minFreeSpace": 10000000000}}
+`
 )
 
 // Engine is the Dagger engine of Loom, by its name.
@@ -206,7 +219,7 @@ func (e Engine) Start(ctx context.Context) error {
 		return err
 	}
 	args := e.runArgs(version)
-	sum := sha256.Sum256([]byte(strings.Join(args, "\x00")))
+	sum := sha256.Sum256([]byte(strings.Join(args, "\x00") + "\x00" + engineConfig))
 	setup := hex.EncodeToString(sum[:])
 	switch {
 	case s.Container && s.setup == setup && s.Running:
@@ -301,9 +314,7 @@ func (e Engine) version(ctx context.Context) (string, error) {
 // writeFiles writes what the container takes from this computer.
 func (e Engine) writeFiles() error {
 	for name, text := range map[string]string{
-		// No call may ask for the widest rights, with which a container could
-		// leave the network that it was given.
-		"engine.json": `{"security": {"insecureRootCapabilities": false}}` + "\n",
+		"engine.json": engineConfig,
 		// With no server named, a question for a name outside is refused at
 		// once, and no name leaves.
 		"resolv.conf": "# The engine of Loom resolves no name outside.\n",

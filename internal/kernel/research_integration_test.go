@@ -74,12 +74,7 @@ func launchResearch(t *testing.T, step, bundle string, replies ...standInReply) 
 	wf := deepResearchFolder(t)
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
 	model := newModelStandIn(t, replies...)
-	proxy, err := StartModelProxy("", model.URL, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer proxy.Close()
-	runner := Dagger{Proxy: proxy}
+	runner := testRunner(t, model.URL, nil)
 	if err := runner.SettleBuiltinTools(&wf.Topology); err != nil {
 		t.Fatal(err)
 	}

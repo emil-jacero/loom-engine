@@ -129,14 +129,22 @@ func (r *relay) serve(l net.Listener, to func() string) {
 		if err != nil {
 			return
 		}
-		go lead(c, to())
+		go lead(c, to)
 	}
 }
 
 // lead copies both ways between a connection and a socket of a door.
-func lead(from net.Conn, socket string) {
+func lead(from net.Conn, choose func() string) {
 	defer from.Close()
-	to, err := net.Dial("unix", socket)
+	to, err := net.Dial("unix", choose())
+	for range 5 {
+		if err == nil {
+			break
+		}
+		// The process of that door may just have ended, and another is there.
+		time.Sleep(20 * time.Millisecond)
+		to, err = net.Dial("unix", choose())
+	}
 	if err != nil {
 		io.WriteString(from, "HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Type: text/plain\r\n\r\nloom: no loom process has its door open, so nothing leaves this engine\n") //nolint:errcheck
 		return

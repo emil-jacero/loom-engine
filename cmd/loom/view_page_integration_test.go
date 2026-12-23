@@ -30,6 +30,7 @@ func TestViewOpensTheStubPageAndItsResultMovesTheRunOn(t *testing.T) {
 	// Scenario: The page of a waiting review is opened from the viewer
 	// Fails when: a page request through loom view to a run that waits at a review gate whose page is test/modules/stub-page is not answered with 200 and an address localhost:<port>, the canned result of the stand-in page does not move the run on, its loom.gate.answer entry does not name exactly the answer approve and the method annotate, or the page's address still answers after the result is saved
 	root := pageWorkflowsEnv(t)
+	onTestEngine(t)
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
 	stubPage, err := filepath.Abs("../../test/modules/stub-page")
 	if err != nil {
