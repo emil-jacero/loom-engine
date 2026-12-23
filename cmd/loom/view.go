@@ -29,13 +29,15 @@ const viewUsage = "usage: loom view [--addr <host:port>]"
 
 // serveView serves the viewer until ctx ends: loom view. It prints the URL
 // of the page once it listens. On an --addr that is not a loopback address
-// it makes a new random token, and the URL holds it as ?token=. The Start of
+// it makes a new random token, and the URL holds it as ?token=; the page
+// keeps it in its tab and sends it with each request to the API. The Start of
 // the viewer queues a run through start, with runner, as loom start does,
 // its Abandon ends a run through the store, as loom abandon does, and its
 // Answer answers a gate through the store with the method viewer. Its Page
 // starts the review page of a gate (viewPage) and keeps it open until its
 // result is saved or loom view stops; loom view stops each open page when
-// it ends.
+// it ends. Its PageError gives the error of a page that failed, or of a
+// result that could not be saved, to the run document.
 func serveView(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("view", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -61,7 +63,7 @@ func serveView(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, 
 	srv := &http.Server{
 		Handler: view.Server{
 			Store: store, Workflows: env("LOOM_WORKFLOWS", "workflows"), Addr: *addr, Token: token,
-			Start: viewStart(store, runner), Abandon: viewAbandon(store), Answer: viewAnswer(store), Page: pages.Open,
+			Start: viewStart(store, runner), Abandon: viewAbandon(store), Answer: viewAnswer(store), Page: pages.Open, PageError: pages.PageError,
 		}.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		// Each request lives in ctx, so that the stream of a live run ends
@@ -162,6 +164,7 @@ type viewPages struct {
 
 	mu     sync.Mutex
 	open   map[string]*viewPageEntry // by run id
+	errs   map[string]string         // the error of the last page of each run, by run id
 	closed bool
 	wg     sync.WaitGroup
 }
@@ -190,7 +193,7 @@ func viewPage(store *kernel.SQLite, runner kernel.Dagger) *viewPages {
 	return &viewPages{
 		store: store, runner: runner, ctx: ctx, cancel: cancel, poll: time.Second,
 		logf: func(format string, args ...any) { fmt.Fprintf(os.Stderr, format+"\n", args...) },
-		open: map[string]*viewPageEntry{},
+		open: map[string]*viewPageEntry{}, errs: map[string]string{},
 	}
 }
 
@@ -221,6 +224,7 @@ func (v *viewPages) Open(_ context.Context, run, host string) (string, error) {
 	if op == nil {
 		op = &viewPageEntry{gate: key, digest: digest, ready: make(chan struct{})}
 		v.open[run] = op
+		delete(v.errs, run) // a new page of the run clears the error of the last
 		starting = true
 		v.wg.Add(1)
 	}
@@ -292,7 +296,7 @@ func (v *viewPages) finish(ctx context.Context, run string, target reviewTarget,
 	res, rows, err := target.fr.waitPage(ctx, op.page, target.shown)
 	if err != nil {
 		if ctx.Err() == nil {
-			v.logf("the page of run %s: %v; nothing is saved", run, err)
+			v.fail(run, op, fmt.Sprintf("the page of run %s: %v; nothing is saved", run, err))
 		}
 		return
 	}
@@ -302,8 +306,30 @@ func (v *viewPages) finish(ctx context.Context, run string, target reviewTarget,
 	if _, err := v.store.AnswerGate(run, kernel.GateAnswer{
 		Method: kernel.MethodAnnotate, Answer: target.page.Results[res.Result], Comment: res.Comment, Rows: rows,
 	}); err != nil {
-		v.logf("the page of run %s: the result is not saved: %v", run, err)
+		v.fail(run, op, fmt.Sprintf("the page of run %s: the result is not saved: %v", run, err))
 	}
+}
+
+// fail logs the error of the page of op and keeps it for the run document,
+// unless a newer page of the run has opened since: its error is its own.
+func (v *viewPages) fail(run string, op *viewPageEntry, text string) {
+	v.logf("%s", text)
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if cur, ok := v.open[run]; ok && cur != op {
+		return
+	}
+	v.errs[run] = text
+}
+
+// PageError gives the error of the last page that the viewer opened for the
+// run, when that page failed or its result could not be saved, and "" when
+// there is none or a new page of the run has opened since. It is the
+// PageError of the viewer.
+func (v *viewPages) PageError(run string) string {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.errs[run]
 }
 
 // watch ends the wait for the page's result when the run no longer waits

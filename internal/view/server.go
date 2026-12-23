@@ -41,10 +41,10 @@ type Server struct {
 	// loopback address the guard refuses a request whose Host is not Addr,
 	// or whose Origin is not the page's own, http://<Addr>, with 403.
 	Addr string
-	// Token, when it is not empty, is the token that every request carries
-	// in ?token= or in the cookie loom_view; a request with neither gets
-	// 401. A request with the right ?token= gets the cookie, HttpOnly and
-	// SameSite=Strict, so later requests need no token.
+	// Token, when it is not empty, is the token that every request under
+	// /api/ carries in the header Authorization: Bearer <token> or in
+	// ?token=; such a request with neither gets 401. The viewer sets no
+	// cookie and reads none, and the page files need no token.
 	Token string
 	// Start checks and creates a run as loom start does, and only queues
 	// it: loom serve runs it. cmd/loom gives it. It answers the id of the
@@ -88,9 +88,6 @@ type StartRequest struct {
 	Memory   []string `json:"memory"`
 }
 
-// viewCookie is the name of the cookie that holds the token.
-const viewCookie = "loom_view"
-
 // RunRow is one run of the run list.
 type RunRow struct {
 	ID       string `json:"id"`
@@ -109,6 +106,16 @@ func (s Server) Handler() http.Handler {
 	}
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.FileServerFS(page))
+	mux.HandleFunc("GET /index.html", func(w http.ResponseWriter, r *http.Request) {
+		// The file server redirects /index.html to /; the page answers on both.
+		index, err := fs.ReadFile(page, "index.html")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write(index) //nolint:errcheck // the page has gone away
+	})
 	mux.HandleFunc("GET /api/runs", s.runs)
 	mux.HandleFunc("POST /api/runs", s.start)
 	mux.HandleFunc("GET /api/runs/{id}", s.runDoc)
@@ -124,8 +131,11 @@ func (s Server) Handler() http.Handler {
 }
 
 // guard wraps next with the checks of every request, before any route: on
-// a loopback Addr the Host and the Origin, and with a Token the token or
-// its cookie.
+// a loopback Addr the Host and the Origin, and with a Token the token of
+// each request under /api/, in the header Authorization: Bearer <token> or
+// in ?token=. The page files need no token, and the guard sets no cookie
+// and reads none: a cookie is not scoped by port, so the browser would
+// send it to the page program of a module as well.
 func (s Server) guard(next http.Handler) http.Handler {
 	loopback := IsLoopback(s.Addr)
 	origin := "http://" + s.Addr
@@ -140,35 +150,26 @@ func (s Server) guard(next http.Handler) http.Handler {
 				return
 			}
 		}
-		if s.Token != "" {
-			switch {
-			case s.isToken(r.URL.Query().Get("token")):
-				http.SetCookie(w, &http.Cookie{
-					Name:     viewCookie,
-					Value:    s.Token,
-					Path:     "/",
-					HttpOnly: true,
-					SameSite: http.SameSiteStrictMode,
-				})
-			case s.hasCookie(r):
-			default:
-				http.Error(w, "unauthorized: open the URL with the token that loom view printed", http.StatusUnauthorized)
-				return
-			}
+		if s.Token != "" && strings.HasPrefix(r.URL.Path, "/api/") && !s.hasToken(r) {
+			http.Error(w, "unauthorized: open the URL with the token that loom view printed", http.StatusUnauthorized)
+			return
 		}
 		next.ServeHTTP(w, r)
 	})
 }
 
+// hasToken reports whether r carries the token, in the header
+// Authorization: Bearer <token> or in ?token=.
+func (s Server) hasToken(r *http.Request) bool {
+	if v, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok && s.isToken(v) {
+		return true
+	}
+	return s.isToken(r.URL.Query().Get("token"))
+}
+
 // isToken reports whether v is the token, in constant time.
 func (s Server) isToken(v string) bool {
 	return v != "" && subtle.ConstantTimeCompare([]byte(v), []byte(s.Token)) == 1
-}
-
-// hasCookie reports whether r carries the cookie that the token set.
-func (s Server) hasCookie(r *http.Request) bool {
-	c, err := r.Cookie(viewCookie)
-	return err == nil && s.isToken(c.Value)
 }
 
 // IsLoopback reports whether addr, as host:port, names a loopback address:
@@ -441,7 +442,8 @@ func (s Server) artifact(w http.ResponseWriter, r *http.Request) {
 			Artifacts []kernel.ArtifactRef `json:"artifacts"`
 		}
 		if err := json.Unmarshal(e.Body, &body); err != nil {
-			continue
+			http.Error(w, fmt.Sprintf("run %s: entry %d, a step end, cannot be read: %v", id, e.Seq, err), http.StatusInternalServerError)
+			return
 		}
 		for _, a := range body.Artifacts {
 			if a.Name == name {
@@ -503,7 +505,30 @@ func (s Server) runDoc(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, s.withWorkflowDir(Fold(run, entries[:n+1]), run))
 		return
 	}
-	writeJSON(w, s.withWorkflowDir(FoldWhole(run, entries), run))
+	writeJSON(w, s.wholeDoc(run, entries))
+}
+
+// wholeDoc is the view document of the run as it stands: FoldWhole, the
+// workflow name of the run, and the page error of the run.
+func (s Server) wholeDoc(run kernel.Run, entries []kernel.Entry) Doc {
+	d := s.withWorkflowDir(FoldWhole(run, entries), run)
+	if text := s.pageErrorOf(run); text != "" {
+		for i := range d.Steps {
+			if d.Steps[i].Status == "waiting" {
+				d.Steps[i].PageError = text
+			}
+		}
+	}
+	return d
+}
+
+// pageErrorOf is the page error that the document of run gives its waiting
+// gate: PageError's answer while the run waits, and "" otherwise.
+func (s Server) pageErrorOf(run kernel.Run) string {
+	if s.PageError == nil || run.Status != kernel.Waiting {
+		return ""
+	}
+	return s.PageError(run.ID)
 }
 
 // withWorkflowDir sets the workflow name of the run in its view document.

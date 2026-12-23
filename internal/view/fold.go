@@ -111,6 +111,10 @@ type Step struct {
 	// with its type, whether it is required and its values. They are left
 	// out for any other gate.
 	Fields map[string]Field `json:"fields,omitempty"`
+	// PageError is the error of the last review page that the viewer opened
+	// for the run, on the gate that the run waits at: the server sets it,
+	// the fold leaves it empty.
+	PageError string `json:"page_error,omitempty"`
 	// Answer and Method are the answer of a gate and how it came, from its
 	// loom.gate.answer entry.
 	Answer  string `json:"answer,omitempty"`

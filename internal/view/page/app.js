@@ -7,6 +7,10 @@
 // asks api/runs/{id}?at=<seq> for the document after each entry, in the
 // order of the journal; the page only times the steps. The sizes of the
 // panels, the hidden panels and the view of the lanes live in memory only.
+// A viewer on an address that is not loopback prints a URL with ?token=: the
+// page keeps the token in the sessionStorage of its tab, takes it off the
+// address bar, and sends it as Authorization: Bearer with each request to
+// api/..., and as ?token= on the stream, which a browser opens with no header.
 // The workflow list reads api/workflows, and the workflow drawing draws the
 // shapes and lines that api/workflows/{name}/drawing has placed. The Start
 // screen sends a start to POST api/runs, which queues the run as loom start
@@ -40,6 +44,39 @@
 
 const $ = (id) => document.getElementById(id);
 
+// The token of a viewer that is not on a loopback address. The URL that
+// loom view printed holds it as ?token=: the page keeps it in the
+// sessionStorage of its tab, which no other tab and no other port reads,
+// and takes it off the address bar. On a loopback address there is no token.
+const tokenKey = "loom_view_token";
+(() => {
+  const url = new URL(location.href);
+  const t = url.searchParams.get("token");
+  if (t === null) return;
+  if (t) sessionStorage.setItem(tokenKey, t);
+  url.searchParams.delete("token");
+  history.replaceState(null, "", url.pathname + url.search + url.hash);
+})();
+
+// apiFetch is the one fetch of the page to api/...: it sends the token, when
+// one is kept, in the header Authorization: Bearer. A 401 answer shows that
+// the URL that loom view printed is to be opened.
+async function apiFetch(path, init = {}) {
+  const t = sessionStorage.getItem(tokenKey);
+  const headers = new Headers(init.headers || {});
+  if (t) headers.set("Authorization", "Bearer " + t);
+  const resp = await fetch(path, { ...init, headers });
+  if (resp.status === 401) showError("The viewer refused the request: open the URL that loom view printed, with its token.");
+  return resp;
+}
+
+// streamURL gives the address of an event stream: a browser stream sends no
+// header, so the token goes in the query.
+function streamURL(path) {
+  const t = sessionStorage.getItem(tokenKey);
+  return t ? path + "?token=" + encodeURIComponent(t) : path;
+}
+
 // el makes an element with a class and a text.
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -49,7 +86,7 @@ function el(tag, cls, text) {
 }
 
 async function getJSON(path) {
-  const resp = await fetch(path, { headers: { Accept: "application/json" } });
+  const resp = await apiFetch(path, { headers: { Accept: "application/json" } });
   if (!resp.ok) throw new Error(`${path}: ${resp.status} ${(await resp.text()).trim()}`);
   return resp.json();
 }
@@ -696,7 +733,7 @@ function drawStepDetail(body, doc) {
 // body loads a raw body once, by its digest.
 function loadBody(digest) {
   if (!view.bodies.has(digest)) {
-    const p = fetch("api/bodies/" + encodeURIComponent(digest)).then(async (resp) => {
+    const p = apiFetch("api/bodies/" + encodeURIComponent(digest)).then(async (resp) => {
       if (!resp.ok) throw new Error(`${resp.status} ${(await resp.text()).trim()}`);
       return resp.text();
     });
@@ -869,7 +906,7 @@ function show(doc) {
 // stream, and the page follows the run no more.
 function follow(id) {
   unfollow();
-  const es = new EventSource("api/runs/" + encodeURIComponent(id) + "/stream");
+  const es = new EventSource(streamURL("api/runs/" + encodeURIComponent(id) + "/stream"));
   view.stream = es;
   $("run-live").hidden = false;
   $("run-live").classList.remove("off");
@@ -1730,7 +1767,7 @@ async function sendStart(ev) {
   $("start-go").disabled = true;
   $("start-refused").hidden = true;
   try {
-    const resp = await fetch("api/runs", {
+    const resp = await apiFetch("api/runs", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(startRequest()),
@@ -1826,7 +1863,7 @@ async function sendAbandon(ev) {
   $("abandon-go").disabled = true;
   $("abandon-refused").hidden = true;
   try {
-    const resp = await fetch("api/runs/" + encodeURIComponent(id) + "/abandon", {
+    const resp = await apiFetch("api/runs/" + encodeURIComponent(id) + "/abandon", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ reason: $("abandon-reason").value }),
@@ -1888,7 +1925,7 @@ function gateControls(doc, s) {
   }
   for (const name of s.shows || []) box.append(artifactText(now.id, name));
   box.append(fieldInputs(s.fields || {}), lbl, ta, go);
-  if (s.page) box.append(pageButton(now.id, s.id));
+  if (s.page) box.append(pageButton(now.id, s.id, s.page_error));
   return box;
 }
 
@@ -1955,14 +1992,19 @@ function fieldsOf(defs) {
 // new tab, and the place by it for the message of a refusal. The tab is
 // opened on the click, before the answer is awaited, so that the browser
 // does not take it for a popup; it goes to the page's address when the answer
-// comes, and is closed when the request is refused.
-function pageButton(run, gate) {
+// comes, and is closed when the request is refused. The message by the button
+// also shows the page_error of the waiting gate.
+function pageButton(run, gate, pageError) {
   const wrap = el("div", "pagectl");
   const b = el("button", "btn", "Open the review page");
   b.type = "button";
   b.title = `Start the review page of the gate ${gate} and open it in a new tab`;
   const msg = el("p", "pagemsg");
-  msg.hidden = true;
+  // The error of the last page of the run, which the run document gives:
+  // a page that failed, or a result that could not be saved. The next click
+  // clears it, as a new page of the run clears it in the viewer.
+  msg.textContent = pageError || "";
+  msg.hidden = !pageError;
   msg.setAttribute("role", "alert");
   b.addEventListener("click", async () => {
     if (b.disabled) return;
@@ -1971,7 +2013,7 @@ function pageButton(run, gate) {
     const tab = window.open("", "_blank");
     if (tab) tab.opener = null;
     try {
-      const resp = await fetch("api/runs/" + encodeURIComponent(run) + "/page", { method: "POST", headers: { Accept: "application/json" } });
+      const resp = await apiFetch("api/runs/" + encodeURIComponent(run) + "/page", { method: "POST", headers: { Accept: "application/json" } });
       const text = await resp.text();
       if (!resp.ok) throw new Error(`${resp.status}: ${text.trim()}`);
       const address = JSON.parse(text).address;
@@ -2001,7 +2043,7 @@ function artifactText(run, name) {
   wrap.append(el("div", "artname", name));
   const pre = el("pre", "arttext", "Loading...");
   wrap.append(pre);
-  fetch("api/runs/" + encodeURIComponent(run) + "/artifacts/" + encodeURIComponent(name))
+  apiFetch("api/runs/" + encodeURIComponent(run) + "/artifacts/" + encodeURIComponent(name))
     .then(async (resp) => {
       const text = await resp.text();
       pre.textContent = resp.ok ? text : `${resp.status}: ${text.trim()}`;
@@ -2040,7 +2082,7 @@ async function sendAnswer(ev) {
   $("answer-go").disabled = true;
   $("answer-refused").hidden = true;
   try {
-    const resp = await fetch("api/runs/" + encodeURIComponent(id) + "/answer", {
+    const resp = await apiFetch("api/runs/" + encodeURIComponent(id) + "/answer", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ answer: answerForm.answer, comment: $("answer-comment").value, fields: fieldsOf(answerForm.fields) }),

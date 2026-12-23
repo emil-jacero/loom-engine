@@ -55,7 +55,8 @@ func (s Server) stream(w http.ResponseWriter, r *http.Request) {
 		return rc.Flush() == nil
 	}
 
-	if !send("doc", s.withWorkflowDir(FoldWhole(run, entries), run)) {
+	sentError := s.pageErrorOf(run)
+	if !send("doc", s.wholeDoc(run, entries)) {
 		return
 	}
 	ticker := time.NewTicker(tail)
@@ -85,11 +86,15 @@ func (s Server) stream(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return
 		}
-		if len(more) == 0 && next.Updated == run.Updated && next.Status == run.Status {
+		// The document is sent when the journal or the row changed, and
+		// when the page error that it gives changed, which is no entry.
+		changed := len(more) > 0 || next.Updated != run.Updated || next.Status != run.Status
+		run, entries = next, append(entries, more...)
+		if pe := s.pageErrorOf(run); !changed && pe == sentError {
 			continue
 		}
-		run, entries = next, append(entries, more...)
-		if !send("doc", s.withWorkflowDir(FoldWhole(run, entries), run)) {
+		sentError = s.pageErrorOf(run)
+		if !send("doc", s.wholeDoc(run, entries)) {
 			return
 		}
 	}

@@ -109,8 +109,9 @@ const usage = `usage:
                                        or on --addr, until it is stopped.
                                        On an address that is not loopback,
                                        the URL it prints holds a new token,
-                                       and a request needs that token or
-                                       the cookie it sets
+                                       and each request to the API needs it,
+                                       in the header Authorization: Bearer
+                                       or in ?token=
 
 environment:
   LOOM_HOME       where loom.db and artifacts/ are (default .loom)
