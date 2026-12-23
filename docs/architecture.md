@@ -1,6 +1,6 @@
 # Architecture
 
-Status: approved by the owner, 2026-11-21. MVP step 2 in `docs/mvp.md`. This page covers milestone 1, the MVP, and nothing later. `docs/design.md` describes v1, and "Cut from the MVP" in `docs/mvp.md` lists what comes back in which milestone. The reasons for the choices here are in `docs/adr/`.
+Status: approved by the owner, 2026-11-21. MVP step 2 in `docs/mvp.md`. This page covers milestone 1, the MVP, and the gateway of milestone 5. `docs/design.md` describes v1, and "Cut from the MVP" in `docs/mvp.md` lists what comes back in which milestone. The reasons for the choices here are in `docs/adr/`.
 
 ## Components
 
@@ -16,6 +16,7 @@ person ──▶ loom CLI ──▶ store (SQLite) ◀──▶ kernel loop ─�
 | `loom` CLI | One Go binary. `start`, `status` and `answer` read and write the store. `serve` runs the kernel loop. `view` serves a page on the store (ADR 0020), where a person also answers a gate and opens its review page (ADR 0030). |
 | Kernel loop | Picks a run that is `ready`, launches its step, records the result and picks the next state. It writes the journal, and it is the only writer of the artifact directory. |
 | Model proxy | Part of the kernel. It runs in `loom serve`, between the Dagger engine and the model provider (ADR 0007). It writes the journal entries of each model call, and their bodies to the store (ADR 0021, ADR 0022). |
+| Gateway | Part of the kernel, on the listener of the model proxy. A step calls an outside service through it and holds no key. It checks each call against the grants of the step, adds the credential and writes the call to the journal (ADR 0033, ADR 0034). |
 | Store | One SQLite file. `runs` holds where each run is, and `journal` holds what happened (ADR 0006). `bodies` holds the raw request and reply of each model call (ADR 0022). |
 | Artifact directory | One file per artifact, named by its SHA-256 digest. |
 | `dagger api call` | One subprocess per launch. It prints the step's envelope as JSON (ADR 0001). |
@@ -40,4 +41,5 @@ A launch that returns no valid envelope is launched once more (principle 2). A s
 
 - **The model key** is in the environment of `loom serve`, which hands it to `dagger api call`. The Dagger engine uses it for every model call, including the small model inside `search`. No module code reads it.
 - **The search key** is a Brave Search API key. The topology names it for the step that needs it, it reaches the tools module as a Dagger secret, and only `search` reads it.
+- **The key of a connection** stays with the kernel. The gateway reads it from its place at the moment of a call, and adds it after the call has left the step (ADR 0033).
 - **No key is in** the store, the journal, an artifact, a module's source or a model's context. A model can only call `search` and `fetch`, and neither returns a key.

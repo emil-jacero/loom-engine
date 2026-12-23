@@ -24,7 +24,7 @@ Before the kernel passes a model call of a step on to the model API, it SHALL wr
 
 ### Requirement: The kernel records the reply of a model call
 
-When the reply of a model call has ended, or the call has failed, the kernel SHALL write a journal entry with the event `loom.model_call.end` and the call id of its start entry. It SHALL hold the model, the HTTP status, the request id, the stop reason, the usage, the duration, and the digest and size of the reply body. Its content SHALL be three lists: thinking, text and tool calls. A streamed reply and a JSON reply SHALL give the same entry.
+When the reply of a model call has ended, or the call has failed, the kernel SHALL write a journal entry with the event `loom.model_call.end` and the call id of its start entry. It SHALL hold the model, the HTTP status, the request id, the stop reason, the usage, the duration, and the digest and size of the reply body. Its content SHALL be three lists: thinking, text and tool calls. A streamed reply and a JSON reply SHALL give the same entry, except for the times.
 
 #### Scenario: Thinking is kept apart from the answer
 - **WHEN** the reply holds a thinking block, a text block and a tool call
@@ -41,6 +41,34 @@ When the reply of a model call has ended, or the call has failed, the kernel SHA
 #### Scenario: The request id is recorded
 - **WHEN** the reply carries the header `request-id` with the value `req_1`
 - **THEN** the end entry holds the request id `req_1`
+
+### Requirement: The end entry holds the time to the first word
+
+The end entry of a model call SHALL hold the time from the sending of the call to the first word of its reply, which is the first piece of a thought, a text or a tool call. It SHALL hold no such time when no word arrived.
+
+#### Scenario: The first word comes before the end
+- **WHEN** a streamed reply gives its first text after a pause, and ends after another pause
+- **THEN** the time to the first word lies after the first pause and before the second
+
+### Requirement: The end entry says what changed since the call before
+
+The end entry of a model call SHALL name the earlier call of the same launch that the call goes on from, and the first thing that changed since: `model`, `tools`, `system`, `messages`, `settings`, or `nothing` when the call only adds to the earlier one. A cache mark that moved SHALL count as no change. For a call that starts a conversation both SHALL be empty.
+
+#### Scenario: The system prompt changes between two calls
+- **WHEN** a call goes on from an earlier one and has another system prompt
+- **THEN** the end entry names the earlier call and the change `system`
+
+#### Scenario: Two conversations at the same time
+- **WHEN** one launch holds two conversations, and their calls take turns
+- **THEN** each call names the earlier call of its own conversation
+
+### Requirement: The end entry holds the prices of the day
+
+The end entry of a model call SHALL hold the list prices of the model that answered, with the date of the list. For a model that the list does not name, it SHALL say that the price is not known, and SHALL hold no price. It SHALL hold no sum of money.
+
+#### Scenario: A model with no known price
+- **WHEN** the model that answers is not in the list
+- **THEN** the end entry says that the price is not known, and holds no price of 0
 
 ### Requirement: The end entry gives the status of the call
 

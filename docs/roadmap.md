@@ -158,7 +158,7 @@ Milestone 2 gave every artifact a name and a list of revisions (ADR 0011). Its c
 
 ## 5. Gateway and secrets
 
-Status: open
+Status: started on 2026-12-23 (`docs/milestones/5-gateway-and-secrets/`)
 
 **Shows:** A step reaches the outside without holding a key, and every outside call is on record.
 
@@ -174,13 +174,13 @@ Status: open
 
 Shows that a step reaches the outside without holding a key, and that every outside call is on record. It comes before the second workflow, because a pull request is the first thing that a workflow writes to the outside.
 
-The design of this milestone is not made. The research note [Secrets and the gateway](https://github.com/emil-jacero/loom-design/blob/main/research/secrets-and-gateway.md) in `loom-design` lists what to find out and try first.
+The first half is built: the gateway, the grants and the record of each call (ADR 0033, ADR 0034). The second half closes the network of a step. The research note [Secrets and the gateway](https://github.com/emil-jacero/loom-design/blob/main/research/secrets-and-gateway.md) in `loom-design` lists what was to find out and try first.
 
 - Secrets are a part of the engine, and they start from what Dagger gives (owner, 2026-12-20). Dagger reads a secret from a provider at the moment of a call, and keeps the value out of its logs and its cache. Today a step names a secret in its manifest as an argument and an environment variable, and the kernel passes it to the module as a Dagger secret.
 - Dagger delivers a secret and does not manage it. It has no rule for who may use which secret and no record of use. A module that gets a secret can read its plain text. The engine adds what is missing.
 - The gateway stands between a step and the outside. A step sends its call with no credential, and the gateway adds it. A call to a host that the workflow did not name is refused.
 - The gateway records every outside call. Playback in milestone 7 needs this record, so that a replay never acts on the outside world.
-- The kernel already runs a proxy in front of the model API, which knows which step is calling (ADR 0007). **To settle in the first change:** whether the gateway grows from that proxy or takes its place.
+- The kernel already runs a proxy in front of the model API, which knows which step is calling (ADR 0007). The gateway grows from that proxy (ADR 0033).
 - **To find out first:** whether a Dagger container can be stopped from reaching a host directly. Without this, the gateway cannot be enforced on one machine.
 
 **Done when** a step of a workflow in the repo calls an outside service through the gateway with a credential that the step never held, the call is in the journal of the run, and a call to a host that the workflow did not name is refused.

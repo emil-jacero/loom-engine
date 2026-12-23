@@ -1,0 +1,12 @@
+# Decisions of milestone 5
+
+This file holds the decisions of milestone 5 that are no architectural decisions. The decisions were made on 2026-12-23 in the thread `gateway`. Each ends with who decided it.
+
+1. **The connections of a person stand in `~/.config/loom/connections.json`.** It is outside every repo, so that no workflow brings its own account. `LOOM_CONNECTIONS` names another file. (By: agent.)
+2. **A run with a grant that no connection covers does not start.** The kernel checks each call as well. A person learns of a missing connection at once and not in the third step. (By: agent.)
+3. **An act has the name of what happens, such as `open-pull-request`.** The method and the address of a web API say it only to someone who knows that API. (By: agent.)
+4. **A grant to push on a repo covers every branch, `main` too.** A workflow that means one branch names it, and `{run}` in the name gives each run its own. A rule that leaves `main` out would hide what the grant says. (By: agent.)
+5. **What a connector does not know is refused,** and not passed on as an unknown act. (By: agent.)
+6. **A reply of more than 64 MiB is not kept,** only its digest and size. A clone of a large repo would fill the store. (By: agent.)
+7. **The list of prices is a file of the repo with its date,** and the entry of a call holds the prices as the list has them, with those for a long prompt, for fast mode and for the US. Which of them held is in the usage beside them. A sum is worked out by the reader, because a stored sum stays wrong when its formula was wrong. (By: agent, from the research note.)
+8. **Only the first thing that changed since the call before is named.** The cache of a provider is read from the start of a request, so what comes after the first change does not matter to it. (By: agent, from the research note.)

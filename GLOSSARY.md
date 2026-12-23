@@ -99,3 +99,31 @@ _Avoid_: Link, reference
 **Content id**:
 The id that is made from the content itself, such as the id of a git commit or the digest of an OCI artifact. One id always names the same content.
 _Avoid_: Hash, version, ref
+
+**Gateway**:
+The one door of Loom to the outside. A step calls a service through it, and the gateway checks the call, adds the credential, passes it on and records it.
+_Avoid_: Proxy (the model proxy is another part), broker, firewall
+
+**Connection**:
+One account at an outside service that a person has connected on this computer. It says where the credential is found and what it allows at most.
+_Avoid_: Integration, account, secret
+
+**Connector**:
+The code that knows one kind of service, such as GitHub. It says which act a call is.
+_Avoid_: Plugin, driver, adapter
+
+**Grant**:
+What a workflow lets one step reach outside: a connection with acts and what they act on, or hosts to read from.
+_Avoid_: Permission, scope, policy
+
+**Act**:
+One thing that a call does at a service, such as push or merge, on one thing, such as a branch.
+_Avoid_: Action, operation, verb
+
+**Actor**:
+Who did something: a person, a launch of a step, an automation, live data or a program. It also names who stands at the start of the chain.
+_Avoid_: User, caller, principal
+
+**Outside call**:
+One call to a service outside Loom through the gateway. The journal keeps it, also when it was refused.
+_Avoid_: Request, egress

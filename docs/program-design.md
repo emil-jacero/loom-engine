@@ -32,6 +32,18 @@ loom-engine/
 │   ├── dagger.go           # Runner: dagger api call
 │   ├── proxy.go            # ModelProxy: sets the tool list of every model call (ADR 0007) and records it (ADR 0021)
 │   ├── calls.go            # CallJournal: the entries and the bodies of a model call (ADR 0021, ADR 0022)
+│   ├── call_since.go       # what changed since the call that a model call goes on from
+│   ├── prices.go           # the list of prices, prices.json, and the prices of one call
+│   ├── actor.go            # Actor: who did something, and on whose behalf
+│   ├── connections.go      # Connection: the accounts of the person, and where a key is found
+│   ├── grants.go           # Grant: what a step may reach outside
+│   ├── connector.go        # connector: which act a call is; the connector http
+│   ├── connector_github.go # the connector github: git and the REST API
+│   ├── gateway.go          # Gateway: calls through a connection (ADR 0033)
+│   ├── gateway_reads.go    # Gateway: reads by host (ADR 0034)
+│   ├── scrub.go            # takes the key out of a reply
+│   ├── outside_calls.go    # the entries of a call to the outside
+│   ├── outside_launch.go   # the addresses that a launch gets as arguments
 │   ├── fake_test.go        # fake Runner, with kill points
 │   └── testdata/           # a stand-in for the dagger CLI, for tests without an engine
 ├── internal/view/          # the viewer that loom view serves (ADR 0020)
@@ -48,7 +60,7 @@ loom-engine/
 │   └── tools/              # search, fetch
 ├── workflows/              # one folder for each workflow: workflow.json and modules/<step>/
 │   └── deep-research/      # steps scope, research, write
-├── test/modules/           # helper modules of tests: stub-page, read-snapshot, probe
+├── test/modules/           # helper modules of tests: stub-page, read-snapshot, probe, outside
 ├── test/restart.sh         # end-to-end restart test
 └── docs/
 ```
