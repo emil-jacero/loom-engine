@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"maps"
 	"net/url"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -410,8 +409,13 @@ type bundle struct {
 	Input   json.RawMessage            `json:"input"`
 	Outputs map[string]json.RawMessage `json:"outputs"`
 	Answer  *bundleAnswer              `json:"answer,omitempty"`
-	Memory  map[string]bundleMemory    `json:"memory,omitempty"`
-	Config  json.RawMessage            `json:"config,omitempty"`
+	// Answers holds the last answer of each gate that the step takes, by gate,
+	// and Files the files that it takes, by step and name. A step of a run
+	// from before the takes gets neither.
+	Answers map[string]*bundleAnswer         `json:"answers,omitempty"`
+	Files   map[string]map[string]bundleFile `json:"files,omitempty"`
+	Memory  map[string]bundleMemory          `json:"memory,omitempty"`
+	Config  json.RawMessage                  `json:"config,omitempty"`
 }
 
 // bundleMemory is a bound memory in the bundle, with the content of its
@@ -432,24 +436,30 @@ type bundleAnswer struct {
 	Fields map[string]json.RawMessage `json:"fields,omitempty"`
 }
 
-// Bundle holds the run's input, the last output of each step that ended as
-// done, the last answer at a gate, the content of each bound memory, and the
-// current step's opaque config object when the manifest declares one. The
-// kernel builds it without knowing the workflow or inspecting config keys
-// (principle 7). The bound memory comes from the run start record, so every
-// step reads the revision of the run's start (principle 6). A run with no
-// bound memory gets no field memory, and a step with no config gets no field
-// config.
+// Bundle holds what the takes of the current step name, and the step's opaque
+// config object when the manifest declares one (takeInto). The kernel builds
+// it without knowing the workflow or inspecting config keys (principle 7). The
+// bound memory comes from the run start record, so every step reads the
+// revision of the run's start (principle 6).
+//
+// A step with no takes is one of a run that was stored before steps declared
+// them. It gets the run's input, the last output of each step that ended as
+// done, the last answer at a gate, and the content of each bound memory.
 func (s *SQLite) Bundle(r Run) ([]byte, error) {
 	entries, err := s.Journal(r.ID)
 	if err != nil {
 		return nil, err
 	}
 	b := bundle{Run: r.ID, Step: r.State, Input: r.Input, Outputs: map[string]json.RawMessage{}}
-	if step, ok := r.Topology.Step(r.State); ok {
-		if cfg := bytes.TrimSpace(step.Config); len(cfg) > 0 && !bytes.Equal(cfg, []byte("null")) {
-			b.Config = step.Config
+	step, _ := r.Topology.Step(r.State)
+	if cfg := bytes.TrimSpace(step.Config); len(cfg) > 0 && !bytes.Equal(cfg, []byte("null")) {
+		b.Config = step.Config
+	}
+	if step.Takes != nil {
+		if err := s.takeInto(&b, r, step, entries); err != nil {
+			return nil, err
 		}
+		return json.Marshal(b)
 	}
 	bound, err := ReadBoundMemory(entries)
 	if err != nil {
@@ -459,50 +469,31 @@ func (s *SQLite) Bundle(r Run) ([]byte, error) {
 		if b.Memory == nil {
 			b.Memory = map[string]bundleMemory{}
 		}
-		if m.Empty() {
-			b.Memory[name] = bundleMemory{BoundMemory: m}
-			continue
+		if b.Memory[name], err = s.readMemory(r.ID, name, m); err != nil {
+			return nil, err
 		}
-		content, err := os.ReadFile(s.Artifacts.Path(m.Digest))
-		if err != nil {
-			return nil, fmt.Errorf("run %s: memory %s: %s@%d: %w", r.ID, name, m.Artifact, m.Revision, err)
-		}
-		b.Memory[name] = bundleMemory{BoundMemory: m, Content: string(content)}
 	}
 	for _, e := range entries {
 		switch e.Event {
 		case EventStepEnd:
-			var attrs struct {
-				Outcome Outcome `json:"outcome"`
+			outcome, err := outcomeOf(e)
+			if err != nil {
+				return nil, err
+			}
+			if outcome != Done {
+				continue
 			}
 			var body struct {
 				Output json.RawMessage `json:"output"`
-			}
-			if err := json.Unmarshal(e.Attrs, &attrs); err != nil {
-				return nil, fmt.Errorf("journal %d: %w", e.Seq, err)
-			}
-			if attrs.Outcome != Done {
-				continue
 			}
 			if err := json.Unmarshal(e.Body, &body); err != nil {
 				return nil, fmt.Errorf("journal %d: %w", e.Seq, err)
 			}
 			b.Outputs[e.Step] = body.Output
 		case EventGateAnswer:
-			var attrs struct {
-				Answer string                     `json:"answer"`
-				Fields map[string]json.RawMessage `json:"fields"`
+			if b.Answer, err = readAnswer(e); err != nil {
+				return nil, err
 			}
-			var body struct {
-				Comment string `json:"comment"`
-			}
-			if err := json.Unmarshal(e.Attrs, &attrs); err != nil {
-				return nil, fmt.Errorf("journal %d: %w", e.Seq, err)
-			}
-			if err := json.Unmarshal(e.Body, &body); err != nil {
-				return nil, fmt.Errorf("journal %d: %w", e.Seq, err)
-			}
-			b.Answer = &bundleAnswer{Step: e.Step, Answer: attrs.Answer, Comment: body.Comment, Fields: attrs.Fields}
 		}
 	}
 	return json.Marshal(b)
