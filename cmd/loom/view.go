@@ -37,7 +37,8 @@ const viewUsage = "usage: loom view [--addr <host:port>]"
 // starts the review page of a gate (viewPage) and keeps it open until its
 // result is saved or loom view stops; loom view stops each open page when
 // it ends. Its PageError gives the error of a page that failed, or of a
-// result that could not be saved, to the run document.
+// result that could not be saved, to the run document, while the run waits
+// at the same wait of the gate whose page failed.
 func serveView(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("view", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -164,15 +165,25 @@ type viewPages struct {
 
 	mu     sync.Mutex
 	open   map[string]*viewPageEntry // by run id
-	errs   map[string]string         // the error of the last page of each run, by run id
+	errs   map[string]viewPageError  // the error of the last page of each run, by run id
 	closed bool
 	wg     sync.WaitGroup
+}
+
+// viewPageError is the error of a page with the wait it belongs to: the gate
+// and its visit count, which grows each time the run enters the gate, so the
+// same gate waiting again after a revise is another wait.
+type viewPageError struct {
+	gate  string
+	visit int
+	text  string
 }
 
 // viewPageEntry is one page of the viewer. ready is closed once the page has
 // started or failed; addr and err are set before.
 type viewPageEntry struct {
 	gate, digest string // the gate that the page serves and the artifact it shows
+	visit        int    // the visit of the gate that the page serves: its wait
 	ready        chan struct{}
 	page         *kernel.Page
 	err          error
@@ -193,7 +204,7 @@ func viewPage(store *kernel.SQLite, runner kernel.Dagger) *viewPages {
 	return &viewPages{
 		store: store, runner: runner, ctx: ctx, cancel: cancel, poll: time.Second,
 		logf: func(format string, args ...any) { fmt.Fprintf(os.Stderr, format+"\n", args...) },
-		open: map[string]*viewPageEntry{}, errs: map[string]string{},
+		open: map[string]*viewPageEntry{}, errs: map[string]viewPageError{},
 	}
 }
 
@@ -222,7 +233,7 @@ func (v *viewPages) Open(_ context.Context, run, host string) (string, error) {
 	}
 	starting := false
 	if op == nil {
-		op = &viewPageEntry{gate: key, digest: digest, ready: make(chan struct{})}
+		op = &viewPageEntry{gate: key, digest: digest, visit: target.fr.run.Visits[key], ready: make(chan struct{})}
 		v.open[run] = op
 		delete(v.errs, run) // a new page of the run clears the error of the last
 		starting = true
@@ -311,25 +322,57 @@ func (v *viewPages) finish(ctx context.Context, run string, target reviewTarget,
 }
 
 // fail logs the error of the page of op and keeps it for the run document,
-// unless a newer page of the run has opened since: its error is its own.
+// unless a newer page of the run has opened since, or the run no longer
+// waits at the wait of op: the error is its own, and it lasts only while that
+// wait goes on.
 func (v *viewPages) fail(run string, op *viewPageEntry, text string) {
 	v.logf("%s", text)
+	waits := v.waitsAt(run, op.gate, op.visit)
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	if cur, ok := v.open[run]; ok && cur != op {
+	if cur, ok := v.open[run]; (ok && cur != op) || !waits {
 		return
 	}
-	v.errs[run] = text
+	v.errs[run] = viewPageError{gate: op.gate, visit: op.visit, text: text}
+}
+
+// waitsAt reports whether the run waits at the visit of the gate. A run that
+// cannot be read counts as waiting: the error is kept until it can be read.
+func (v *viewPages) waitsAt(run, gate string, visit int) bool {
+	r, ok, err := v.store.Get(run)
+	if err != nil {
+		return true
+	}
+	step, _ := r.Topology.Step(r.State)
+	return ok && r.Status == kernel.Waiting && step.ID == gate && r.Visits[gate] == visit
+}
+
+// forget drops the error of the run when it belongs to the visit of the gate.
+func (v *viewPages) forget(run, gate string, visit int) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if e, ok := v.errs[run]; ok && e.gate == gate && e.visit == visit {
+		delete(v.errs, run)
+	}
 }
 
 // PageError gives the error of the last page that the viewer opened for the
 // run, when that page failed or its result could not be saved, and "" when
-// there is none or a new page of the run has opened since. It is the
-// PageError of the viewer.
+// there is none, when a new page of the run has opened since, or when the
+// run no longer waits at the wait of the gate whose page failed. It drops
+// an error that no longer applies. It is the PageError of the viewer.
 func (v *viewPages) PageError(run string) string {
 	v.mu.Lock()
-	defer v.mu.Unlock()
-	return v.errs[run]
+	e, ok := v.errs[run]
+	v.mu.Unlock()
+	if !ok {
+		return ""
+	}
+	if !v.waitsAt(run, e.gate, e.visit) {
+		v.forget(run, e.gate, e.visit)
+		return ""
+	}
+	return e.text
 }
 
 // watch ends the wait for the page's result when the run no longer waits
@@ -349,6 +392,7 @@ func (v *viewPages) watch(ctx context.Context, run string, op *viewPageEntry) {
 		}
 		step, _ := r.Topology.Step(r.State)
 		if !ok || r.Status != kernel.Waiting || step.ID != op.gate {
+			v.forget(run, op.gate, op.visit) // the wait of the gate is over
 			op.stop()
 			return
 		}

@@ -73,7 +73,8 @@ type Server struct {
 	Page func(ctx context.Context, run, host string) (address string, err error)
 	// PageError answers the error of the last page that the viewer opened
 	// for the run, when that page failed or its result could not be saved,
-	// and "" otherwise. cmd/loom gives it. The run document gives it to the
+	// and "" otherwise, also when the run has left the gate whose page
+	// failed. cmd/loom gives it. The run document gives it to the
 	// waiting gate as page_error. Nil means no page error.
 	PageError func(run string) string
 }
@@ -106,16 +107,6 @@ func (s Server) Handler() http.Handler {
 	}
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.FileServerFS(page))
-	mux.HandleFunc("GET /index.html", func(w http.ResponseWriter, r *http.Request) {
-		// The file server redirects /index.html to /; the page answers on both.
-		index, err := fs.ReadFile(page, "index.html")
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Write(index) //nolint:errcheck // the page has gone away
-	})
 	mux.HandleFunc("GET /api/runs", s.runs)
 	mux.HandleFunc("POST /api/runs", s.start)
 	mux.HandleFunc("GET /api/runs/{id}", s.runDoc)
