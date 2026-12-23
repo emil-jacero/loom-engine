@@ -280,6 +280,138 @@ passes:
     after loom abandon. Steps 1 to 7, 9 and 12 not rerun: the round 2 diff does not
     touch the answer path, the replay or the popup code. Lead F278 (nothing is saved
     twice) still seen, not recorded again.'
+- number: 4
+  kind: full
+  base: 71f5a7e
+  rules: openspec/verify.md
+  from: 71f5a7e7caabe015ee05c2da60765b591b86fefb
+  to: f7074d7d63ca132bd695fe2f1f52d14b55e04033
+  at: '2026-12-23T08:29:03Z'
+  ran:
+  - test
+  - check
+  - test_lock
+  - verify_rules
+  - retired_name
+  - removed_link
+  - decisions
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - adr
+  - unasked
+  - code_review
+  - smell
+  - docs
+  - openspec
+  notes:
+  - 'Ran sh scripts/test.sh through the runner: all Go unit and integration tests
+    and all Python unit suites passed'
+  - 'Ran sh scripts/check.sh through the runner: OpenSpec pin, config, generated skills,
+    go vet and workflow manifests all passed'
+  - 'Ran the test lock block at verify with B=71f5a7e over the 7 test-file patterns:
+    no SETUP FAILED, no OFFENCE, no UNCOMMITTED line, no IGNORED RECORD line; 26 non-merge
+    commits read'
+  - 'Read openspec/verify.md in full; check 3: each of the five user stories of proposal.md
+    is covered (viewer answer: run-viewer ''The viewer answers a gate only for the
+    person who started it'' and ''The run page answers a waiting gate''; artifacts:
+    ''The viewer shows the artifacts of a run''; page in a new tab: ''The viewer opens
+    the review page of a gate'' and ''The run page answers a waiting gate''; typed
+    fields read by the step: gate-kinds ''A form declares its fields'' and ''The answer
+    of a form carries its fields''; author declares kind: gate-kinds ''A workflow
+    declares the kind of a gate'' and ''Each method serves the gate kinds it can'');
+    rule 1: test_files in i2c.yaml unchanged by git diff 71f5a7e HEAD, no pattern
+    without a slash or starting with **; rule 2: proposal.md has ## User stories;
+    rule 3 (test command needs Dagger) is the mechanical sub-agent''s, not run here.'
+  - 'findings.py docs --change gate-link --base 71f5a7e exited 0 with no line: no
+    retired name'
+  - 'findings.py docs --change gate-link --base 71f5a7e exited 0 with no line: no
+    link to a removed doc'
+  - Read decisions.md (no Changed in the build section), build-report.md Answers and
+    fix rounds 2 and 3, findings.yaml answered outcomes and the decisions notes of
+    passes 1 to 3, the fix round 3 diff 495834a..f7074d7 of cmd/loom/view.go and gate_form_test.go,
+    and at HEAD AnswerGate and Serves in internal/kernel/gate.go, the viewer routes
+    in internal/view/server.go, hostOf/JoinHostPort in cmd/loom/view.go, the artifact
+    pre in app.js, the --field flag in main.go and go.mod (unchanged); every owner
+    answer and agent choice holds, round 3 touches no decision
+  - 'Script over the 158 test functions the diff from 71f5a7e adds (Go and Python):
+    each has a Scenario line before its first statement; no duplicate Fails when line'
+  - 'Same script: each of the 158 added tests has a Fails when line, all 158 lines
+    differ'
+  - 'Diff from 71f5a7e adds or changes no dependency file (go.mod, go.sum, Python
+    requirements or pyproject): only test files and Go sources. design.md Libraries
+    section reads none; no library added'
+  - Read the four committed past records in build-report.md at HEAD (dfbe28a, 53e20ba,
+    859530c, 7de2fa0); no base record; recorded each as answered
+  - 'Read in full ADRs 0029, 0030, 0031 and the changed 0009, 0020, 0023 (plus 0010
+    and 0028 for form), the diff 71f5a7e..HEAD of docs/adr/, decisions.md (ADR card:
+    0029 and 0030 ticked; 0031 ticked by the answers to F233, F234 and F270), the
+    earlier adr records of findings.yaml, verify-checklist.md steps 10 and 14, and
+    checked that each test named in a Confirmation exists; edits to 0009, 0020 and
+    0023 are status-line amendments only.'
+  - 'Read git log 71f5a7e..f7074d7 and the whole code diff git diff 71f5a7e HEAD --
+    cmd internal (non-test files in full: gate.go, topology.go, manifest.go, load_workflow.go,
+    sqlite.go, store.go, workflow.cue, main.go, open.go, feedback.go, review.go, view.go,
+    fold.go, server.go, stream.go, app.js, index.html; the round 3 fix d397605 line
+    by line, and 29bc80a, which changes only a test and the specs) against the seven
+    delta specs, tasks.md, the Slices, the design Interface sheet and verify-checklist.md;
+    F207, F209, F211, F213, F215, F266, F267, F269, F287, F288, F289 are now in the
+    specs and are not recorded again; left out as before: nosniff, the stderr log
+    of a page error, the ''loom view is stopping'' refusal and the kept comment and
+    field values of the gate box; one new finding, F305, from d397605.'
+  - 'Read git diff 71f5a7e HEAD (whole change, with fix round 3: 29bc80a, d397605,
+    6d80f87, f7074d7), git log 71f5a7e..f7074d7, AGENTS.md, openspec/config.yaml,
+    GLOSSARY.md, docs/principles.md, docs/test-strategy.md, docs/commits.md, i2c.yaml
+    repo.rules.commit and repo.rules.release, ADRs 0009, 0010, 0020, 0023, 0029, 0030,
+    0031 (and 0028 for the form), build-report.md Answers and findings.yaml code_review
+    records. Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit'
+  - 'Read in full at HEAD cmd/loom/view.go, internal/view/server.go, internal/view/stream.go,
+    internal/view/guard_test.go, ADR 0031; the token, page button, form and answer
+    parts of internal/view/page/app.js (lines 1-100, 1940-2140); the diffs of d397605,
+    29bc80a, fold.go and index.html, the start of server_page_error_test.go, the run-viewer
+    token lines; the leads F223 to F293 of findings.yaml. Token scheme judged again:
+    no cookie, header plus query on the stream (ADR 0031 point 1 endorses ?token=
+    on /api/), sessionStorage per tab and origin, Referer to the page port carries
+    only the origin, guard path prefix on the decoded path with mux redirects, page
+    files hold no run data; new: the printed URL stays in the global browser history
+    (F314). Lead F313 on the unread error of d397605; F249, F272, F290 to F292 still
+    hold and are not new.'
+  - Read git diff 71f5a7e HEAD of AGENTS.md, GLOSSARY.md, README.md, docs/ (ADR 0009,
+    0020, 0023, 0029, 0030, 0031, architecture.md, program-design.md, reference.md,
+    loom-v1/feedback-architecture.md, feedback-system.html); searched docs for methods,
+    annotate, kind command, allowed methods, AnswerFromPage, store.Answer, loom status,
+    loom open, runs nothing, only queues (mvp.md, snapshots.md included); checked
+    them against internal/view/server.go, stream.go, fold.go, page/app.js, cmd/loom/view.go,
+    main.go, open.go, internal/kernel/gate.go, topology.go, workflow.cue, the three
+    workflow.json files and the tests that ADRs 0029 and 0031 cite.
+  - 'OpenSpec comparison at f7074d7: 20/20 tasks; read the round 3 diff 495834a..HEAD
+    of cmd/loom/view.go, gate_form_test.go, docs/reference.md, the gate-kinds and
+    run-viewer delta specs, design.md page_error lines and verify-checklist.md; new
+    requirements Only a pick declares values (test cited), unticked box as no and
+    artifact that cannot be read (page only, checklist 16 and 17) match the code;
+    one WARNING F318 (store error as page_error is in no requirement, scenario or
+    test). app.js unchanged since 4e71cfd (git diff 4e71cfd HEAD empty). Browser:
+    headless Chromium (Playwright 1.64, headless shell 1260) on loom view --addr 127.0.0.1:7433
+    of a temp LOOM_HOME, runs made with loom start from scratch workflow folders and
+    drained by a separate binary built with go build -overlay (the kernel''s serve
+    drain, LOOM_DAGGER fake-dagger.sh, stand-in key, ANTHROPIC_BASE_URL a dead port,
+    no model, no loom serve); stub page test/modules/stub-page on the local Dagger
+    engine; screenshots in the scratch dir, evidence/ unwritten. 17 pass: notes.md
+    block shows 404: run delivered no artifact notes.md, report.md as plain text,
+    only the two expected 404 resource lines in the console, no page error. 16 pass:
+    urgent unticked, request body fields budget 5, model large, urgent false; entry
+    attrs hold urgent false with method viewer; after drain the bundle of publish
+    holds urgent false. 11 pass: result later gave page_error by the button live and
+    after reload, run still waits with no answer, a new press opened a page and cleared
+    it (document gives no page_error). 8 pass (second page of 11): approve moved the
+    run on, entry method annotate, page address stopped. 15 pass: loom answer stopped
+    the open page in about 1 s, journal holds only the command answer, controls gone.
+    The store-error path of d397605 not set up in a browser (WAL store, no way to
+    make reads fail on a live viewer). Steps 1 to 7, 9, 10, 12 to 14 not rerun: round
+    3 touches only the page watcher and the check of values. Lead F278 (nothing is
+    saved twice) still seen, not recorded again.'
 findings:
 - id: F1
   pass: 1
@@ -4197,4 +4329,283 @@ findings:
   type: null
   route: null
   outcome: null
+  debt: null
+- id: F301
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit dfbe28a: title type docs where the typing rule asks chore (owner answer
+    keep, 2026-12-23T07:03Z)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F302
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 53e20ba: scope gate-link not in the table of docs/commits.md (owner
+    answer keep, 2026-12-23T07:03Z)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F303
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 859530c: fix commit with no body on why (owner answer keep, 2026-12-23T08:23Z)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F304
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 7de2fa0: fix commit with no body on why (owner answer keep, 2026-12-23T08:23Z)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F305
+  pass: 4
+  check: unasked
+  kind: finding
+  cites: 'Searched run-viewer ''The viewer keeps the error of a page'' (page_error
+    only when a page fails or its result cannot be saved) and its three scenarios,
+    ''The viewer stops a page whose gate no longer waits'', ''The page button shows
+    a message'', review-pages ''A page ends with its command'', tasks 4.1 to 4.3,
+    the S4 Done when line, the design Interface sheet PageError bullet (a page that
+    failed or a result not saved) and verify-checklist.md step 11: none asks that
+    a store read error become a page_error'
+  why: 'The round 3 fix makes a store read error a page_error of the run: the page
+    watcher sets ''the viewer cannot read run <id>: <err>'' as the run''s page_error
+    while its page is open and no page failed, logs it once and clears it once the
+    run reads again (unread, readable, line 429), and fail and PageError (line 391)
+    append that text to a page error, behaviour that no requirement, scenario, task
+    or Done when line asks for and that no test covers.'
+  where: cmd/loom/view.go:429
+  introduced_by: d397605
+  type: null
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F306
+  pass: 4
+  check: adr
+  kind: lead
+  cites: null
+  why: The Confirmation of ADR 0031 names only step 10 of the checklist, which checks
+    the header, the clean address bar and the absent cookie, but the 401 message of
+    point 4 is checked by step 14, which it does not name, and nothing names a check
+    that the token is kept in the session storage of the tab.
+  where: docs/adr/0031-the-viewers-token-stays-in-the-tab-of-the-run-page.md:25
+  introduced_by: 70dfa74
+  type: docs
+  route: null
+  outcome: null
+  debt: D251
+- id: F307
+  pass: 4
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.commit.body: Wrap lines at 72 characters.'
+  why: 'Past commit d397605 ''fix(cli): show a store error of the page watcher on
+    the run page'' has its body as one line of 244 characters, where the commit rules
+    ask that body lines wrap at 72 characters.'
+  where: cmd/loom/view.go:1
+  introduced_by: d397605
+  type: null
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F308
+  pass: 4
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit dfbe28a ''docs(openspec): add the build report of gate-link''
+    holds only the build report, where the typing rule asks ''chore(openspec): record
+    the build report of gate-link''; the owner kept it (build-report.md, ### Answers,
+    2026-12-23T07:03Z).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F309
+  pass: 4
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit 53e20ba ''docs(gate-link): describe the gate answer path and the
+    waiting gate document'' uses the scope gate-link, which the scope table of docs/commits.md
+    does not hold; the owner kept it (build-report.md, ### Answers, 2026-12-23T07:03Z).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F310
+  pass: 4
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit 859530c ''fix(view): keep the viewer token in a header and show
+    the error of a review page'' has no body though its diff does not say why; the
+    owner kept it (build-report.md, ### Answers, 2026-12-23T08:23Z).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F311
+  pass: 4
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit 7de2fa0 ''fix(cli): end a page error with the wait of its gate
+    and drop the index.html route'' has no body though its diff does not say why;
+    the owner kept it (build-report.md, ### Answers, 2026-12-23T08:23Z).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F312
+  pass: 4
+  check: code_review
+  kind: answered
+  cites: null
+  why: ADR 0031 was written in verify (70dfa74), not in explore as openspec/config.yaml
+    asks, which the owner asked for in the answer to F270 ('A new ADR that supersedes
+    point 2').
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F313
+  pass: 4
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Temporary Field / Duplicated Code: the unread flag holds only while
+    watch runs, since only watch calls readable ("if e, ok := v.errs[run]; ok && e.unread
+    ... delete(v.errs, run)"), so after one failed store read followed by a page that
+    ends with the result none (finish returns, watch stops) the run page keeps "the
+    viewer cannot read run X" for as long as the run waits, though the store reads
+    again; and PageError appends unreadText to every kept text ("return e.text + \";
+    \" + unreadText(run, err)"), so an unread entry, whose text is already unreadText,
+    reads the same sentence twice, as F278 did with "nothing is saved"; none of these
+    store-error paths has a test, as viewPages holds a concrete *kernel.SQLite with
+    no seam for a failing read.'
+  where: cmd/loom/view.go:391
+  introduced_by: d397605
+  type: code
+  route: null
+  outcome: null
+  debt: D252
+- id: F314
+  pass: 4
+  check: smell
+  kind: finding
+  cites: CWE-200
+  why: 'history.replaceState only rewrites the session history entry of the tab; the
+    first navigation to the printed http://<addr>/?token=<token> is still recorded
+    in the browser global history and address-bar suggestions (and in synced history
+    where the browser syncs it), so the token stays readable to whoever reads that
+    profile, while run-viewer (line 209: "so that the token stays out of the browser
+    history") and the third driver of ADR 0031 claim it does not; the impact is low
+    for one person, as the token lives only as long as loom view.'
+  where: internal/view/page/app.js:58
+  introduced_by: 859530c
+  type: security
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F315
+  pass: 4
+  check: docs
+  kind: finding
+  cites: cmd/loom/view.go readable() deletes an unread page error once store.Get succeeds
+    (d397605), while reference.md line 141 says it lasts while that gate waits and
+    line 159 says it is there until a new page opens or the run leaves the gate
+  why: The viewer section says a page_error, including a store error of the viewer
+    reading the run, lasts while that gate waits and is cleared only by a new page
+    of the run, but the round 3 code clears the watcher's store error as soon as the
+    run reads again, so the doc states a lifetime that the store-error kind does not
+    have.
+  where: docs/reference.md:141
+  introduced_by: 6d80f87
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F316
+  pass: 4
+  check: docs
+  kind: finding
+  cites: 'cmd/loom/view.go unread() and readable() (d397605): the unread page error
+    ends at the next good read of the run'
+  why: The API row of GET /api/runs/<run> says the page_error is there until a new
+    page of the run opens or the run leaves that gate, but a page_error from the viewer
+    failing to read the run (which the same sentence names) goes away once the run
+    reads again, so the row names too few ends.
+  where: docs/reference.md:159
+  introduced_by: 6d80f87
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F317
+  pass: 4
+  check: docs
+  kind: lead
+  cites: null
+  why: The recall section says a person answers the gate review on the command line
+    or on the Plannotator page, and feedback-system.html line 1200 says the same,
+    though the viewer now answers a gate of every kind; the sentences are not false
+    but list the ways as if complete.
+  where: docs/reference.md:345
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: D253
+- id: F318
+  pass: 4
+  check: openspec
+  kind: finding
+  cites: 'run-viewer delta spec, Requirement: The viewer keeps the error of a page;
+    AGENTS.md: behaviour lives in OpenSpec specs'
+  why: 'Fix d397605 makes a store read error of the page watcher a third source of
+    page_error, with its own end (it clears once the run can be read again), which
+    docs/reference.md now states but the requirement names only a failed page and
+    a result that cannot be saved, design.md line 119 gives only the end by a new
+    page or a left gate, and no scenario or test covers it (WARNING: implementation
+    may diverge from spec).'
+  where: cmd/loom/view.go:426
+  introduced_by: d397605
+  type: null
+  route: docs
+  outcome: fixed
   debt: null

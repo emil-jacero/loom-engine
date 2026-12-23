@@ -297,3 +297,34 @@ Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text
 
 - Answer: past | 859530c00c789395f43849aa8b8ee23cf1decf42 | keep | fix commit with no body on why | 2026-12-23T08:23Z
 - Answer: past | 7de2fa02d2971683b68b349580df7e04c3e430fa | keep | fix commit with no body on why | 2026-12-23T08:23Z
+
+## Fix round
+
+Round 4 of verify, after pass 4 (full, `71f5a7e..f7074d7`, Base `71f5a7e`). It was asked by the owner after the third round, and it changes only text.
+
+After round 3 the owner chose that, for the rest of this verify, rare findings go to the debt log and the final review lists them; only a finding that loses data, shows a token or a login, breaks a normal read or breaks an answer of the owner comes as a question.
+
+### Findings
+
+| Findings | Route | Outcome |
+| --- | --- | --- |
+| F314 (CWE-200): the spec and ADR 0031 said that taking `?token=` off the address bar keeps the token out of the browser's history | owner, then docs | the owner answered "Fix the text"; the spec, ADR 0031 and `docs/reference.md` now say that later history entries do not hold the token and that the first visit stays, an accepted risk while that `loom view` runs (`a2e7b20`) |
+| F305, F315, F316, F318: the store-error `page_error` of round 3 was missing from the spec and the design, and two doc lines gave its end wrong | owner, then docs | the owner answered "Fix the text"; the new run-viewer requirement "The viewer shows an error of reading the run", `design.md` and `docs/reference.md` name it and its end (`a2e7b20`); its test stays in debt (D252) |
+| F307: past commit `d397605` with a body line of 244 characters | past-commit | the owner kept it (Answers below) |
+
+Leads of pass 4 to debt: F306 (D251), F313 (D252), F317 (D253).
+
+### Commits
+
+- `a2e7b20` docs(view): say what holds for the token history and the error of reading a run (with the spec edits of the owner's answers)
+
+### Checks
+
+- Whole suite: passed after the docs commit.
+- Check command: sh scripts/check.sh (repo.commands.check), passed at the docs commit.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+### Answers
+
+- Answer: past | d397605fba6bab1180ccf5d344c93c965389d73f | keep | body line not wrapped at 72 | 2026-12-23T08:47Z
