@@ -60,13 +60,13 @@ func TestDaggerRunsTheStubToDelivered(t *testing.T) {
 	if err := k.Serve(ctx, 0, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Answer(r.ID, "revise", "narrower"); err != nil {
+	if _, err := store.AnswerGate(r.ID, GateAnswer{Method: MethodCommand, Answer: "revise", Comment: "narrower"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := k.Serve(ctx, 0, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Answer(r.ID, "approve", ""); err != nil {
+	if _, err := store.AnswerGate(r.ID, GateAnswer{Method: MethodCommand, Answer: "approve"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := k.Serve(ctx, 0, true); err != nil {

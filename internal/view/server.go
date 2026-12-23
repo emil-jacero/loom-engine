@@ -25,10 +25,15 @@ import (
 var pageFiles embed.FS
 
 // Server serves the page and its HTTP API from the store and the workflow
-// folders. It only reads them, but for two writes, each through a function
-// that cmd/loom gives: POST /api/runs goes through Start, which queues a run
-// as loom start does, and POST /api/runs/{id}/abandon goes through Abandon,
-// which ends a run as loom abandon does.
+// folders. It only reads them, but for three writes, each through a
+// function that cmd/loom gives, and it starts a page: POST /api/runs goes
+// through Start, which queues a run as loom start does, POST /api/runs/{id}/abandon goes through
+// Abandon, which ends a run as loom abandon does, and POST
+// /api/runs/{id}/answer goes through Answer, which answers the gate at
+// which a run waits, as loom answer does but with the method viewer. POST
+// /api/runs/{id}/page goes through Page, which starts the review page of
+// the gate at which a run waits, as loom open does; the page saves its own
+// result, with the method annotate.
 type Server struct {
 	Store     *kernel.SQLite
 	Workflows string // the folder of LOOM_WORKFLOWS
@@ -36,10 +41,10 @@ type Server struct {
 	// loopback address the guard refuses a request whose Host is not Addr,
 	// or whose Origin is not the page's own, http://<Addr>, with 403.
 	Addr string
-	// Token, when it is not empty, is the token that every request carries
-	// in ?token= or in the cookie loom_view; a request with neither gets
-	// 401. A request with the right ?token= gets the cookie, HttpOnly and
-	// SameSite=Strict, so later requests need no token.
+	// Token, when it is not empty, is the token that every request under
+	// /api/ carries in the header Authorization: Bearer <token> or in
+	// ?token=; such a request with neither gets 401. The viewer sets no
+	// cookie and reads none, and the page files need no token.
 	Token string
 	// Start checks and creates a run as loom start does, and only queues
 	// it: loom serve runs it. cmd/loom gives it. It answers the id of the
@@ -52,6 +57,26 @@ type Server struct {
 	// kernel.ErrRunEnded for a run that has ended, or kernel.ErrRunStopping
 	// for a run that is already stopping.
 	Abandon func(ctx context.Context, run, reason string) (status string, err error)
+	// Answer answers the gate at which a run waits, with the method viewer.
+	// cmd/loom gives it. It answers the run's new status and state, or the
+	// error of the store when it refuses: one that wraps
+	// kernel.ErrRunNotFound for an unknown run, kernel.ErrNotWaiting for a
+	// run that does not wait at a gate, or kernel.ErrAnswerRefused for an
+	// answer that the gate does not take.
+	Answer func(ctx context.Context, run string, a kernel.GateAnswer) (status, state string, err error)
+	// Page starts the page of the review gate at which a run waits, and
+	// answers its address on host, the host of the request without its port.
+	// A second call for the run whose page is open answers the same address.
+	// cmd/loom gives it. The server calls it only for a run that waits at a
+	// review gate with a page. It answers the error of the start when the
+	// page does not start.
+	Page func(ctx context.Context, run, host string) (address string, err error)
+	// PageError answers the error of the last page that the viewer opened
+	// for the run, when that page failed or its result could not be saved,
+	// and "" otherwise, also when the run has left the gate whose page
+	// failed. cmd/loom gives it. The run document gives it to the
+	// waiting gate as page_error. Nil means no page error.
+	PageError func(run string) string
 }
 
 // StartRequest is the JSON object of POST /api/runs: the arguments of loom
@@ -63,9 +88,6 @@ type StartRequest struct {
 	Prompt   string   `json:"prompt"`
 	Memory   []string `json:"memory"`
 }
-
-// viewCookie is the name of the cookie that holds the token.
-const viewCookie = "loom_view"
 
 // RunRow is one run of the run list.
 type RunRow struct {
@@ -90,6 +112,9 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/runs/{id}", s.runDoc)
 	mux.HandleFunc("GET /api/runs/{id}/stream", s.stream)
 	mux.HandleFunc("POST /api/runs/{id}/abandon", s.abandon)
+	mux.HandleFunc("POST /api/runs/{id}/answer", s.answer)
+	mux.HandleFunc("POST /api/runs/{id}/page", s.page)
+	mux.HandleFunc("GET /api/runs/{id}/artifacts/{name}", s.artifact)
 	mux.HandleFunc("GET /api/bodies/{digest}", s.body)
 	mux.HandleFunc("GET /api/workflows", s.workflows)
 	mux.HandleFunc("GET /api/workflows/{name}/drawing", s.drawing)
@@ -97,8 +122,11 @@ func (s Server) Handler() http.Handler {
 }
 
 // guard wraps next with the checks of every request, before any route: on
-// a loopback Addr the Host and the Origin, and with a Token the token or
-// its cookie.
+// a loopback Addr the Host and the Origin, and with a Token the token of
+// each request under /api/, in the header Authorization: Bearer <token> or
+// in ?token=. The page files need no token, and the guard sets no cookie
+// and reads none: a cookie is not scoped by port, so the browser would
+// send it to the page program of a module as well.
 func (s Server) guard(next http.Handler) http.Handler {
 	loopback := IsLoopback(s.Addr)
 	origin := "http://" + s.Addr
@@ -113,35 +141,26 @@ func (s Server) guard(next http.Handler) http.Handler {
 				return
 			}
 		}
-		if s.Token != "" {
-			switch {
-			case s.isToken(r.URL.Query().Get("token")):
-				http.SetCookie(w, &http.Cookie{
-					Name:     viewCookie,
-					Value:    s.Token,
-					Path:     "/",
-					HttpOnly: true,
-					SameSite: http.SameSiteStrictMode,
-				})
-			case s.hasCookie(r):
-			default:
-				http.Error(w, "unauthorized: open the URL with the token that loom view printed", http.StatusUnauthorized)
-				return
-			}
+		if s.Token != "" && strings.HasPrefix(r.URL.Path, "/api/") && !s.hasToken(r) {
+			http.Error(w, "unauthorized: open the URL with the token that loom view printed", http.StatusUnauthorized)
+			return
 		}
 		next.ServeHTTP(w, r)
 	})
 }
 
+// hasToken reports whether r carries the token, in the header
+// Authorization: Bearer <token> or in ?token=.
+func (s Server) hasToken(r *http.Request) bool {
+	if v, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok && s.isToken(v) {
+		return true
+	}
+	return s.isToken(r.URL.Query().Get("token"))
+}
+
 // isToken reports whether v is the token, in constant time.
 func (s Server) isToken(v string) bool {
 	return v != "" && subtle.ConstantTimeCompare([]byte(v), []byte(s.Token)) == 1
-}
-
-// hasCookie reports whether r carries the cookie that the token set.
-func (s Server) hasCookie(r *http.Request) bool {
-	c, err := r.Cookie(viewCookie)
-	return err == nil && s.isToken(c.Value)
 }
 
 // IsLoopback reports whether addr, as host:port, names a loopback address:
@@ -276,6 +295,171 @@ func (s Server) abandon(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]string{"status": status})
 }
 
+// answerRequest is the JSON object of POST /api/runs/{id}/answer: the
+// answer of the gate, an optional comment, and the fields of the answer.
+type answerRequest struct {
+	Answer  string                     `json:"answer"`
+	Comment string                     `json:"comment"`
+	Fields  map[string]json.RawMessage `json:"fields"`
+}
+
+// answer answers the gate at which a run waits, at the request of the page:
+// POST /api/runs/{id}/answer. The body is one JSON object of an
+// answerRequest, sent as application/json and at most startBodyLimit long,
+// as the body of an abandon; any other body is answered with 400 and
+// reaches no Answer. Answer is called once, with the method viewer, never a
+// method that the body names. The run's new status and state are answered
+// with 200 and {status, state}. An error of Answer is answered with its
+// message alone: 404 for an unknown run, 409 for a run that does not wait
+// at a gate, 400 for an answer that the gate does not take, and 500 for any
+// other.
+func (s Server) answer(w http.ResponseWriter, r *http.Request) {
+	if s.Answer == nil {
+		http.Error(w, "this viewer answers no gate", http.StatusNotImplemented)
+		return
+	}
+	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
+		http.Error(w, "the body of an answer is a JSON object, sent as application/json", http.StatusBadRequest)
+		return
+	}
+	// req is a pointer so that the body null is seen and refused as no
+	// object, as in abandon.
+	var req *answerRequest
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, startBodyLimit))
+	if err := dec.Decode(&req); err != nil {
+		http.Error(w, "the body of an answer is not a JSON object of an answer, an optional comment and fields: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	if req == nil {
+		http.Error(w, "the body of an answer is not a JSON object of an answer, an optional comment and fields: null", http.StatusBadRequest)
+		return
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		http.Error(w, "the body of an answer holds more than one JSON object", http.StatusBadRequest)
+		return
+	}
+	status, state, err := s.Answer(r.Context(), r.PathValue("id"), kernel.GateAnswer{
+		Method: kernel.MethodViewer, Answer: req.Answer, Comment: req.Comment, Fields: req.Fields,
+	})
+	switch {
+	case errors.Is(err, kernel.ErrRunNotFound):
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	case errors.Is(err, kernel.ErrNotWaiting):
+		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	case errors.Is(err, kernel.ErrAnswerRefused):
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	case err != nil:
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, map[string]string{"status": status, "state": state})
+}
+
+// page starts the review page of the gate at which a run waits, at the
+// request of the page: POST /api/runs/{id}/page. No body is read. The
+// store decides before Page is called: 404 for an unknown run, and 409 for a
+// run that does not wait at a review gate with a page, with a message that
+// says so. Page is called once, with the host of the request without its
+// port. Its address is answered with 200 and {address}; its error is
+// answered with 500 and its message alone.
+func (s Server) page(w http.ResponseWriter, r *http.Request) {
+	if s.Page == nil {
+		http.Error(w, "this viewer opens no page", http.StatusNotImplemented)
+		return
+	}
+	id := r.PathValue("id")
+	run, ok, err := s.Store.Get(id)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if !ok {
+		http.Error(w, "no run "+id, http.StatusNotFound)
+		return
+	}
+	step, _ := run.Topology.Step(run.State)
+	if run.Status != kernel.Waiting || step.Kind != kernel.KindGate {
+		http.Error(w, fmt.Sprintf("run %s: not waiting for an answer (status %s at %s)", run.ID, run.Status, run.State), http.StatusConflict)
+		return
+	}
+	if _, ok := step.GatePage(); !ok || len(step.GateShows()) == 0 {
+		http.Error(w, fmt.Sprintf("run %s: gate %s has no page", run.ID, step.ID), http.StatusConflict)
+		return
+	}
+	host := r.Host
+	if h, _, err := net.SplitHostPort(r.Host); err == nil {
+		host = h
+	}
+	address, err := s.Page(r.Context(), id, host)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, map[string]string{"address": address})
+}
+
+// artifact answers the newest artifact of the given name that a step of the
+// run delivered: GET /api/runs/{id}/artifacts/{name}. The name is looked up
+// in the loom.step.end entries of the run alone, never in the store's
+// artifacts, and the content is answered as it was stored, byte for byte,
+// as text/plain; charset=utf-8, so the page shows it as text. It answers
+// 404 for an unknown run and for a name that no step of the run delivered.
+// It reads the store and changes nothing.
+func (s Server) artifact(w http.ResponseWriter, r *http.Request) {
+	id, name := r.PathValue("id"), r.PathValue("name")
+	_, ok, err := s.Store.Get(id)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if !ok {
+		http.Error(w, "no run "+id, http.StatusNotFound)
+		return
+	}
+	entries, err := s.Store.Journal(id)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	digest := ""
+	for _, e := range entries {
+		if e.Event != kernel.EventStepEnd {
+			continue
+		}
+		var body struct {
+			Artifacts []kernel.ArtifactRef `json:"artifacts"`
+		}
+		if err := json.Unmarshal(e.Body, &body); err != nil {
+			http.Error(w, fmt.Sprintf("run %s: entry %d, a step end, cannot be read: %v", id, e.Seq, err), http.StatusInternalServerError)
+			return
+		}
+		for _, a := range body.Artifacts {
+			if a.Name == name {
+				digest = a.Digest // the later delivery wins
+			}
+		}
+	}
+	if digest == "" || digest != filepath.Base(digest) {
+		http.Error(w, fmt.Sprintf("run %s delivered no artifact %q", id, name), http.StatusNotFound)
+		return
+	}
+	content, err := os.ReadFile(s.Store.Artifacts.Path(digest))
+	if errors.Is(err, fs.ErrNotExist) {
+		http.Error(w, fmt.Sprintf("the content of artifact %q of run %s is not in the store", name, id), http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Write(content) //nolint:errcheck // the page has gone away
+}
+
 // runDoc answers the view document of one run, with the status and the
 // current step of its row (FoldWhole), and the workflow name of the run
 // (workflowDir). With ?at=<seq> it answers the
@@ -312,7 +496,30 @@ func (s Server) runDoc(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, s.withWorkflowDir(Fold(run, entries[:n+1]), run))
 		return
 	}
-	writeJSON(w, s.withWorkflowDir(FoldWhole(run, entries), run))
+	writeJSON(w, s.wholeDoc(run, entries))
+}
+
+// wholeDoc is the view document of the run as it stands: FoldWhole, the
+// workflow name of the run, and the page error of the run.
+func (s Server) wholeDoc(run kernel.Run, entries []kernel.Entry) Doc {
+	d := s.withWorkflowDir(FoldWhole(run, entries), run)
+	if text := s.pageErrorOf(run); text != "" {
+		for i := range d.Steps {
+			if d.Steps[i].Status == "waiting" {
+				d.Steps[i].PageError = text
+			}
+		}
+	}
+	return d
+}
+
+// pageErrorOf is the page error that the document of run gives its waiting
+// gate: PageError's answer while the run waits, and "" otherwise.
+func (s Server) pageErrorOf(run kernel.Run) string {
+	if s.PageError == nil || run.Status != kernel.Waiting {
+		return ""
+	}
+	return s.PageError(run.ID)
 }
 
 // withWorkflowDir sets the workflow name of the run in its view document.

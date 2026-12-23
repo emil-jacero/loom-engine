@@ -351,7 +351,6 @@ const gated = `{
     "plan": {
       "kind": "gate",
       "answers": ["approve", "revise"],
-      "methods": [{"kind": "command"}],
       "on": {"approve": "write", "revise": "scope"}
     },
     "write": {"kind": "agent", "module": "./modules/write", "on": {"done": "deliver"}}
@@ -367,7 +366,6 @@ const gateFirst = `{
     "plan": {
       "kind": "gate",
       "answers": ["approve", "revise"],
-      "methods": [{"kind": "command"}],
       "on": {"approve": "write", "revise": "abandon"}
     },
     "write": {"kind": "agent", "module": "./modules/write", "on": {"done": "deliver"}}

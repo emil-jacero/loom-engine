@@ -17,22 +17,17 @@
         "approve",
         "revise"
       ],
-      "methods": [
-        {
-          "kind": "command"
-        },
-        {
-          "kind": "annotate",
-          "module": "../../modules/plannotator",
-          "inputs": [
-            "plan.md"
-          ],
-          "results": {
-            "approve": "approve",
-            "feedback": "revise"
-          }
-        }
+      "gate_kind": "review",
+      "shows": [
+        "plan.md"
       ],
+      "page": {
+        "module": "../../modules/plannotator",
+        "results": {
+          "approve": "approve",
+          "feedback": "revise"
+        }
+      },
       "on": {
         "approve": "research",
         "revise": "scope"

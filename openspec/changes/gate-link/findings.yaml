@@ -1,0 +1,5104 @@
+passes:
+- number: 1
+  kind: full
+  base: 71f5a7e
+  rules: openspec/verify.md
+  from: 71f5a7e7caabe015ee05c2da60765b591b86fefb
+  to: dfbe28a399f661931b2cfa152e04bc547801b828
+  at: '2026-12-22T20:31:09Z'
+  ran:
+  - verify_rules
+  - test
+  - check
+  - decisions
+  - retired_name
+  - removed_link
+  - unasked
+  - scenario_line
+  - fails_when_line
+  - adr
+  - libraries
+  - past_commits
+  - openspec
+  - docs
+  - code_review
+  - smell
+  notes:
+  - 'Check 3: all five user stories covered (viewer answer: run-viewer answer route
+    and run page; artifact read: artifacts route; review page in new tab: page route
+    and run page; typed fields: gate-kinds form; author declares kind: gate-kinds).
+    Rule 1: i2c.yaml untouched by the diff, test_files patterns all hold a slash and
+    none starts with **. Rule 2: proposal has ## User stories. Rule 3: test command
+    left to the mechanical sub-agent.'
+  - Each owner answer and agent choice of decisions.md is kept by the code; no Changed
+    in the build section exists.
+  - 213 hits of the retired names; most are the word methods in generated Dagger SDK
+    clients, historical research notes and prose, recorded as the tool prints them
+  - no link to a removed doc; the design lists no removed doc
+  - 'Read the code diff of 71f5a7e..HEAD against the seven delta specs, tasks.md,
+    Slices and Interface sheet. Left out as asked or as following existing conventions:
+    nosniff on the artifact route (same as the bodies route), the stderr log of a
+    page result that the viewer cannot save, the ''loom view is stopping'' refusal,
+    the kept comment of the gate box, and the docs, ADR and glossary edits (docs,
+    not behaviour).'
+  - 119 new Go tests scanned; 3 lack the Scenario line
+  - 119 new Go tests scanned; every one has a Fails when line, and no two share one
+  - 'Reviewed 0029, 0030 (added) and the status lines of 0009, 0020. Q1 passes for
+    both new ADRs: decisions.md shows both ticked by the owner. Naming, numbering
+    (0029, 0030 after 0028) and the form of 0028 hold; 0030 passes every question.'
+  - no dependency file changed; design.md Libraries says none
+  - build-report.md holds no committed past record
+  - 20/20 tasks done; 7 delta specs (3 REMOVED confirmed gone, all ADDED/MODIFIED
+    requirements implemented with tests; page scenarios on verify-checklist.md); one
+    design naming drift
+  - Read README.md, GLOSSARY.md, docs/reference.md, architecture.md, program-design.md,
+    mvp.md, snapshots.md, ADRs 0009/0010/0020/0029/0030, docs/loom-v1/feedback-architecture.md;
+    searched every listed name. reference.md and README.md match the code (status
+    lines, --field, loom open refusal, viewer routes and status codes).
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit'
+  - 'Read the touched Go, JS and test files and the code they call (page.go, artifacts.go,
+    fakepage/open/view test helpers); XSS: the page sets artifact text and field values
+    only through textContent; path traversal: digest from the journal is checked with
+    filepath.Base; no shell built from input.'
+  - 'Read the touched Go, JS and test files and the code they call; XSS: artifact
+    text and field values go in only through textContent; path traversal: the journal
+    digest is checked with filepath.Base; no shell built from input.'
+- number: 2
+  kind: full
+  base: 71f5a7e
+  rules: openspec/verify.md
+  from: 71f5a7e7caabe015ee05c2da60765b591b86fefb
+  to: 4e71cfd3496ef18ebcab1462bc1e0a8fade6e0d6
+  at: '2026-12-23T07:40:55Z'
+  ran:
+  - test
+  - check
+  - test_lock
+  - verify_rules
+  - retired_name
+  - removed_link
+  - libraries
+  - scenario_line
+  - fails_when_line
+  - past_commits
+  - decisions
+  - docs
+  - adr
+  - unasked
+  - smell
+  - code_review
+  - openspec
+  notes:
+  - 'Check 3: all five user stories covered (gate-kinds, run-viewer, gate-methods).
+    Rule 1: i2c.yaml not in the diff. Rule 2: proposal has User stories. Rule 3: test
+    command left to the mechanical sub-agent.'
+  - findings.py docs --change gate-link --base 71f5a7e exited 0 with no line
+  - findings.py docs --change gate-link --base 71f5a7e exited 0 with no line
+  - every test the diff adds has its Scenario line in its doc comment; checked 153
+    added tests
+  - every test the diff adds has its Fails when line; no two share one line
+  - 'Each owner answer and agent choice of decisions.md is kept at HEAD (no Changed
+    in the build section); the fix round answers hold: token only in Authorization
+    Bearer or ?token= with no cookie, page_error on the waiting gate and by the page
+    button, and the five kept behaviours (F207, F209, F211, F213, F215) still in the
+    code'
+  - Searched docs, README.md, GLOSSARY.md and ADRs for cookie, token, Bearer, page_error,
+    the artifact 500 and the stream; reference.md, ADR 0023 and the usage text are
+    true except the stream row
+  - Reviewed 0009, 0020, 0023, 0029, 0030 at HEAD; question 1 passes for 0029 and
+    0030 (owner ticked on the ADR card); F225, F227 wording, F228 and F229 hold as
+    fixed; F230 and F231 stay in debt (D231, D232)
+  - 'Read in full: the fix round commits fd57ba5 and 859530c, internal/kernel/gate.go
+    and the viewPages part of cmd/loom/view.go; read only the added lines of internal/view/server.go
+    and cmd/loom/main.go; did not reread topology.go, open.go, fold.go or the rest
+    of app.js. F207 to F215 are now in the specs and are not recorded again.'
+  - 'Token scheme judged in full: no CWE Top 25 weakness found; token stays off cookies,
+    Referer and the address bar, a page on another port gets no token and is refused
+    (401 off loopback, 403 Origin on loopback), page files hold no run data; the token
+    in the printed URL and the stream query is the accepted risk of ADR 0023.'
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit'
+  - 'OpenSpec comparison: 20/20 tasks; 7 delta specs, the 3 REMOVED requirements stay
+    gone; every ADDED/MODIFIED scenario is cited by a test except the 7 page-only
+    ones, which verify-checklist.md covers; fix-round requirements (token in a header,
+    page_error and its stream resend, artifact 500, replaced page, blank names, --field=)
+    match the code and the design interface sheet; no CRITICAL or WARNING. Browser
+    checklist run with headless Chromium on loom view of a temp LOOM_HOME filled through
+    the store (no loom serve, no model, stand-in key), page module test/modules/stub-page
+    on the local Dagger engine; screenshots in the scratch dir, evidence/ unwritten.
+    1 pass: choice kind, buttons, comment box, no page button. 2 pass: confirm named
+    go, cancel sent no request, run waits, journal unchanged. 3 pass: run moved on,
+    controls gone, entry method viewer, feedback list shows looks right. 4 pass: review
+    kind, plan.md as plain text (markup not rendered), answers and page button. 5
+    pass: second tab shows 409 not waiting, one answer in the journal; the live stream
+    removes the second tab controls once the first tab answers, so its confirm dialog
+    was opened before the answer. 6 pass: number input budget, pick small/large. 7
+    pass: number input lets no text through, empty budget gave 400 naming budget and
+    the run waited; 5 and large moved the run on with fields budget 5, model large.
+    8 pass: new tab on 127.0.0.1 with the page port, canned approve moved the run
+    on with method annotate, page address stopped answering. 9 pass: replay at seq
+    12 shows no answer buttons, comment box or page button. 10 pass (on 172.17.0.1):
+    /api/runs carries Authorization Bearer, address bar lost ?token=, no Set-Cookie
+    and document.cookie empty, stream uses ?token=, run list shown and a run followed
+    live. 11 pass: page_error made by a stub page result "later", shown by the button
+    live and after reload, run still waits, a new press opened a page and cleared
+    it. 12 pass with a set-up caveat: --block-new-web-contents did not block in headless
+    Chromium, so window.open was made to return null as a blocking browser does; the
+    page showed the address by the button (same address as the open page). 13 pass:
+    second tab (its stream closed so the button stayed) shows 409 and the refusal
+    by the button, the blank tab closed, no page started, one answer.'
+- number: 3
+  kind: full
+  base: 71f5a7e
+  rules: openspec/verify.md
+  from: 71f5a7e7caabe015ee05c2da60765b591b86fefb
+  to: 495834aee1f9fd11251d74e97d0ac4a978195bf8
+  at: '2026-12-23T08:11:10Z'
+  ran:
+  - verify_rules
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - decisions
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - docs
+  - adr
+  - smell
+  - unasked
+  - code_review
+  - openspec
+  notes:
+  - 'Read openspec/verify.md, proposal.md and the requirements of all seven delta
+    specs at HEAD, and the stat of fix rounds 1 and 2. Check 3: all five user stories
+    covered (viewer answer: run-viewer answer route and run page; artifact read: artifact
+    route and run page; review page in new tab: page route and run page button; typed
+    fields: gate-kinds form fields and form answer read by the next step; author declares
+    kind: gate-kinds kind and methods per kind). Rule 1: i2c.yaml not in the diff,
+    every test_files pattern holds a slash and none starts with **. Rule 2: proposal
+    has ## User stories. Rule 3: test command left to the mechanical sub-agent.'
+  - 'sh scripts/test.sh through the runner on HEAD: Go unit and integration tests
+    and all Python unit tests passed, exit 0'
+  - 'sh scripts/check.sh through the runner on HEAD: OpenSpec pin, config, generated
+    skills, go vet and workflow manifests passed, exit 0'
+  - 'test lock at verify with base origin/main (main is the working branch, so origin/main
+    is the newest default ref): 22 commits, no OFFENCE, no UNCOMMITTED, no IGNORED
+    RECORD'
+  - findings.py docs --base 71f5a7e printed no retired name line
+  - findings.py docs --base 71f5a7e printed no link to removed line
+  - Read decisions.md (no Changed in the build section), build-report.md Answers and
+    fix rounds, findings.yaml outcomes, the fix round 2 diff of cmd/loom/view.go and
+    internal/view/server.go, and at HEAD internal/kernel/gate.go, schema/workflow.cue
+    gate rules, the viewer routes, fold.go waiting gate fields, app.js artifact pre,
+    the --field parsing, hostOf/JoinHostPort, GLOSSARY.md diff and go.mod (unchanged);
+    every owner answer and agent choice holds, ADR 0031 and the page error by gate
+    visit follow the owner's answers to F270 and F279
+  - every test function the diff from 71f5a7e adds (158 Go tests, no Python test)
+    has a Scenario line in its leading comments
+  - every test the diff adds has a Fails when line, and no two added tests share one
+  - no dependency file (go.mod, go.sum, dagger, package, pyproject, requirements,
+    lock) differs from 71f5a7e; Libraries section of design.md says none
+  - read the two committed past records of build-report.md at HEAD; each recorded
+    as answered
+  - Read the whole docs diff 71f5a7e..HEAD (README.md, GLOSSARY.md, AGENTS.md, reference.md,
+    architecture.md, program-design.md, feedback-architecture.md, feedback-system.html,
+    ADRs 0009/0020/0023/0029/0030/0031) against server.go guard, cmd/loom/view.go
+    viewPages, stream.go, app.js apiFetch/streamURL and main.go help; searched all
+    tracked docs outside eval/ and .loom/ for cookie, loom_view, HttpOnly, SameSite,
+    index.html, token, every request, runs nothing, only queues, two ways only, start
+    and abandon, AnswerFromPage, store.Answer and the listed method names; ADR 0031
+    confirmation tests exist; only ADR 0030 point 2 is stale (page stop when the gate
+    no longer waits)
+  - Read git diff 71f5a7e HEAD -- docs/adr (0009, 0020, 0023 status lines; new 0029,
+    0030, 0031) and 0009, 0020, 0023, 0028 in full; ADR-FORMAT.md Review; decisions.md
+    ADR card (0029 and 0030 ticked; 0031 Q1 passed on the owner's answers to F233,
+    F234, F270); findings.yaml adr records of passes 1 and 2; checked 0023 differs
+    from 71f5a7e only in its status line and that the Confirmation tests of 0029,
+    0030, 0031 exist.
+  - 'Read in full at HEAD internal/view/server.go, internal/view/stream.go, cmd/loom/view.go,
+    internal/view/server_page_error_test.go, internal/view/guard_test.go, the token,
+    page button and answer parts of internal/view/page/app.js (lines 1-100, 895-940,
+    1900-2130), ADR 0031 and the token lines of the run-viewer delta spec; the diffs
+    of fd57ba5, 859530c, 2e5b670 and 7de2fa0 (view_page_test.go, fakepage_test.go,
+    server.go, fold.go, main.go); the earlier leads of findings.yaml. Token scheme
+    judged: header plus query on the stream, sessionStorage per tab and origin, history.replaceState,
+    tab.opener = null, no cookie, Origin and Host checks on loopback, no CORS headers;
+    no CWE Top 25 weakness found. Leads F290 to F293 recorded; F249, F259, F272, F278
+    still hold and are not new.'
+  - 'Read in full the code diff git diff 71f5a7e HEAD -- cmd internal (non-test files:
+    gate.go, topology.go, manifest.go, load_workflow.go, sqlite.go, store.go, workflow.cue,
+    main.go, open.go, feedback.go, review.go, view.go, fold.go, server.go, stream.go,
+    index.html, style.css and every added line of app.js), against the seven delta
+    specs, tasks.md, the Slices and verify-checklist.md; F207, F209, F211, F213, F215,
+    F266, F267, F269 are now in the specs and F265 is gone, so none is recorded again;
+    left out as before: nosniff, the stderr log of a page error, the ''loom view is
+    stopping'' refusal and the kept comment and field values of the gate box.'
+  - 'Read git log 71f5a7e..495834a with each commit''s files and body, git diff 71f5a7e
+    HEAD of AGENTS.md, GLOSSARY.md, README.md, docs/, internal/kernel (gate.go, topology.go,
+    sqlite.go, store.go, manifest.go, load_workflow.go, schema/workflow.cue), cmd/loom
+    (view.go, open.go, main.go, feedback.go, review.go), internal/view (server.go,
+    stream.go, fold.go, page/app.js), the change folder (design.md Slices, tasks.md,
+    proposal.md, delta specs against the main specs), and grepped all added lines
+    for dashes, mentions and glossary avoid words; checked against AGENTS.md, openspec/config.yaml,
+    GLOSSARY.md, docs/principles.md, docs/test-strategy.md, docs/commits.md, ADRs
+    0009, 0010, 0020, 0023, 0029, 0030, 0031, build-report.md ### Answers and findings.yaml.
+    Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit'
+  - 'OpenSpec comparison at 495834a: 20/20 tasks; read the round 2 diff 4e71cfd..HEAD
+    of cmd/loom/view.go, internal/view/server.go, guard_test.go, view_page_test.go,
+    the run-viewer delta spec, design.md and verify-checklist.md; the changed requirement
+    (page_error ends with the wait of its gate) and the new ones (the viewer stops
+    a page whose gate no longer waits; the run page tells a person without the token)
+    match viewPages.fail/waitsAt/forget/PageError/watch, the dropped /index.html route
+    and app.js; their scenarios are cited by tests except the two page-only token
+    scenarios, which checklist steps 10 and 14 cover; design Viewer server sheet matches;
+    no CRITICAL or WARNING. app.js unchanged since 4e71cfd. Browser: headless Chromium
+    (Playwright 1.63, headless shell 1260) on loom view --addr 172.17.0.1:7431 of
+    a temp LOOM_HOME, runs made with loom start and drained by a fixture program built
+    with go build -overlay (kernel.Serve drain, LOOM_DAGGER fake-dagger.sh, stand-in
+    key, proxy upstream a dead port, no model, no loom serve); page module test/modules/stub-page
+    on the local Dagger engine; screenshots in the scratch dir, evidence/ unwritten.
+    10 pass: both /api/runs requests carry Authorization Bearer, address bar lost
+    ?token=, no cookie, no Set-Cookie, document.cookie empty, 6 runs listed, stream
+    uses ?token=, a run answered from the terminal went waiting to ready live and
+    its controls went away. 14 pass: no token gives 401 on /api/runs and the message
+    ''open the URL with the token that loom view printed''; GET /index.html now redirects
+    to / (200). 11 pass: page result later gave page_error by the button live and
+    after reload, run still waits, a new press opened a page and cleared it. 8 pass
+    (rerun on the second page of 11): approve moved the run on, entry method annotate,
+    page address stopped. 13 pass: second tab with its stream blocked shows 409 not
+    waiting by the button, the blank tab closed, no page started, one answer (viewer).
+    15 pass: loom answer stopped the open page within about 1 s, journal holds only
+    the command answer, run page lost its controls. Extra for round 2 on two-reviews:
+    page_error at review, loom answer approve, the page at the later gate check shows
+    no page_error and the document gives none; the page of check stopped about 1 s
+    after loom abandon. Steps 1 to 7, 9 and 12 not rerun: the round 2 diff does not
+    touch the answer path, the replay or the popup code. Lead F278 (nothing is saved
+    twice) still seen, not recorded again.'
+- number: 4
+  kind: full
+  base: 71f5a7e
+  rules: openspec/verify.md
+  from: 71f5a7e7caabe015ee05c2da60765b591b86fefb
+  to: f7074d7d63ca132bd695fe2f1f52d14b55e04033
+  at: '2026-12-23T08:29:03Z'
+  ran:
+  - test
+  - check
+  - test_lock
+  - verify_rules
+  - retired_name
+  - removed_link
+  - decisions
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - adr
+  - unasked
+  - code_review
+  - smell
+  - docs
+  - openspec
+  notes:
+  - 'Ran sh scripts/test.sh through the runner: all Go unit and integration tests
+    and all Python unit suites passed'
+  - 'Ran sh scripts/check.sh through the runner: OpenSpec pin, config, generated skills,
+    go vet and workflow manifests all passed'
+  - 'Ran the test lock block at verify with B=71f5a7e over the 7 test-file patterns:
+    no SETUP FAILED, no OFFENCE, no UNCOMMITTED line, no IGNORED RECORD line; 26 non-merge
+    commits read'
+  - 'Read openspec/verify.md in full; check 3: each of the five user stories of proposal.md
+    is covered (viewer answer: run-viewer ''The viewer answers a gate only for the
+    person who started it'' and ''The run page answers a waiting gate''; artifacts:
+    ''The viewer shows the artifacts of a run''; page in a new tab: ''The viewer opens
+    the review page of a gate'' and ''The run page answers a waiting gate''; typed
+    fields read by the step: gate-kinds ''A form declares its fields'' and ''The answer
+    of a form carries its fields''; author declares kind: gate-kinds ''A workflow
+    declares the kind of a gate'' and ''Each method serves the gate kinds it can'');
+    rule 1: test_files in i2c.yaml unchanged by git diff 71f5a7e HEAD, no pattern
+    without a slash or starting with **; rule 2: proposal.md has ## User stories;
+    rule 3 (test command needs Dagger) is the mechanical sub-agent''s, not run here.'
+  - 'findings.py docs --change gate-link --base 71f5a7e exited 0 with no line: no
+    retired name'
+  - 'findings.py docs --change gate-link --base 71f5a7e exited 0 with no line: no
+    link to a removed doc'
+  - Read decisions.md (no Changed in the build section), build-report.md Answers and
+    fix rounds 2 and 3, findings.yaml answered outcomes and the decisions notes of
+    passes 1 to 3, the fix round 3 diff 495834a..f7074d7 of cmd/loom/view.go and gate_form_test.go,
+    and at HEAD AnswerGate and Serves in internal/kernel/gate.go, the viewer routes
+    in internal/view/server.go, hostOf/JoinHostPort in cmd/loom/view.go, the artifact
+    pre in app.js, the --field flag in main.go and go.mod (unchanged); every owner
+    answer and agent choice holds, round 3 touches no decision
+  - 'Script over the 158 test functions the diff from 71f5a7e adds (Go and Python):
+    each has a Scenario line before its first statement; no duplicate Fails when line'
+  - 'Same script: each of the 158 added tests has a Fails when line, all 158 lines
+    differ'
+  - 'Diff from 71f5a7e adds or changes no dependency file (go.mod, go.sum, Python
+    requirements or pyproject): only test files and Go sources. design.md Libraries
+    section reads none; no library added'
+  - Read the four committed past records in build-report.md at HEAD (dfbe28a, 53e20ba,
+    859530c, 7de2fa0); no base record; recorded each as answered
+  - 'Read in full ADRs 0029, 0030, 0031 and the changed 0009, 0020, 0023 (plus 0010
+    and 0028 for form), the diff 71f5a7e..HEAD of docs/adr/, decisions.md (ADR card:
+    0029 and 0030 ticked; 0031 ticked by the answers to F233, F234 and F270), the
+    earlier adr records of findings.yaml, verify-checklist.md steps 10 and 14, and
+    checked that each test named in a Confirmation exists; edits to 0009, 0020 and
+    0023 are status-line amendments only.'
+  - 'Read git log 71f5a7e..f7074d7 and the whole code diff git diff 71f5a7e HEAD --
+    cmd internal (non-test files in full: gate.go, topology.go, manifest.go, load_workflow.go,
+    sqlite.go, store.go, workflow.cue, main.go, open.go, feedback.go, review.go, view.go,
+    fold.go, server.go, stream.go, app.js, index.html; the round 3 fix d397605 line
+    by line, and 29bc80a, which changes only a test and the specs) against the seven
+    delta specs, tasks.md, the Slices, the design Interface sheet and verify-checklist.md;
+    F207, F209, F211, F213, F215, F266, F267, F269, F287, F288, F289 are now in the
+    specs and are not recorded again; left out as before: nosniff, the stderr log
+    of a page error, the ''loom view is stopping'' refusal and the kept comment and
+    field values of the gate box; one new finding, F305, from d397605.'
+  - 'Read git diff 71f5a7e HEAD (whole change, with fix round 3: 29bc80a, d397605,
+    6d80f87, f7074d7), git log 71f5a7e..f7074d7, AGENTS.md, openspec/config.yaml,
+    GLOSSARY.md, docs/principles.md, docs/test-strategy.md, docs/commits.md, i2c.yaml
+    repo.rules.commit and repo.rules.release, ADRs 0009, 0010, 0020, 0023, 0029, 0030,
+    0031 (and 0028 for the form), build-report.md Answers and findings.yaml code_review
+    records. Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit'
+  - 'Read in full at HEAD cmd/loom/view.go, internal/view/server.go, internal/view/stream.go,
+    internal/view/guard_test.go, ADR 0031; the token, page button, form and answer
+    parts of internal/view/page/app.js (lines 1-100, 1940-2140); the diffs of d397605,
+    29bc80a, fold.go and index.html, the start of server_page_error_test.go, the run-viewer
+    token lines; the leads F223 to F293 of findings.yaml. Token scheme judged again:
+    no cookie, header plus query on the stream (ADR 0031 point 1 endorses ?token=
+    on /api/), sessionStorage per tab and origin, Referer to the page port carries
+    only the origin, guard path prefix on the decoded path with mux redirects, page
+    files hold no run data; new: the printed URL stays in the global browser history
+    (F314). Lead F313 on the unread error of d397605; F249, F272, F290 to F292 still
+    hold and are not new.'
+  - Read git diff 71f5a7e HEAD of AGENTS.md, GLOSSARY.md, README.md, docs/ (ADR 0009,
+    0020, 0023, 0029, 0030, 0031, architecture.md, program-design.md, reference.md,
+    loom-v1/feedback-architecture.md, feedback-system.html); searched docs for methods,
+    annotate, kind command, allowed methods, AnswerFromPage, store.Answer, loom status,
+    loom open, runs nothing, only queues (mvp.md, snapshots.md included); checked
+    them against internal/view/server.go, stream.go, fold.go, page/app.js, cmd/loom/view.go,
+    main.go, open.go, internal/kernel/gate.go, topology.go, workflow.cue, the three
+    workflow.json files and the tests that ADRs 0029 and 0031 cite.
+  - 'OpenSpec comparison at f7074d7: 20/20 tasks; read the round 3 diff 495834a..HEAD
+    of cmd/loom/view.go, gate_form_test.go, docs/reference.md, the gate-kinds and
+    run-viewer delta specs, design.md page_error lines and verify-checklist.md; new
+    requirements Only a pick declares values (test cited), unticked box as no and
+    artifact that cannot be read (page only, checklist 16 and 17) match the code;
+    one WARNING F318 (store error as page_error is in no requirement, scenario or
+    test). app.js unchanged since 4e71cfd (git diff 4e71cfd HEAD empty). Browser:
+    headless Chromium (Playwright 1.64, headless shell 1260) on loom view --addr 127.0.0.1:7433
+    of a temp LOOM_HOME, runs made with loom start from scratch workflow folders and
+    drained by a separate binary built with go build -overlay (the kernel''s serve
+    drain, LOOM_DAGGER fake-dagger.sh, stand-in key, ANTHROPIC_BASE_URL a dead port,
+    no model, no loom serve); stub page test/modules/stub-page on the local Dagger
+    engine; screenshots in the scratch dir, evidence/ unwritten. 17 pass: notes.md
+    block shows 404: run delivered no artifact notes.md, report.md as plain text,
+    only the two expected 404 resource lines in the console, no page error. 16 pass:
+    urgent unticked, request body fields budget 5, model large, urgent false; entry
+    attrs hold urgent false with method viewer; after drain the bundle of publish
+    holds urgent false. 11 pass: result later gave page_error by the button live and
+    after reload, run still waits with no answer, a new press opened a page and cleared
+    it (document gives no page_error). 8 pass (second page of 11): approve moved the
+    run on, entry method annotate, page address stopped. 15 pass: loom answer stopped
+    the open page in about 1 s, journal holds only the command answer, controls gone.
+    The store-error path of d397605 not set up in a browser (WAL store, no way to
+    make reads fail on a live viewer). Steps 1 to 7, 9, 10, 12 to 14 not rerun: round
+    3 touches only the page watcher and the check of values. Lead F278 (nothing is
+    saved twice) still seen, not recorded again.'
+- number: 5
+  kind: full
+  base: 71f5a7e
+  rules: openspec/verify.md
+  from: 71f5a7e7caabe015ee05c2da60765b591b86fefb
+  to: c0aba43d2ae09f13e3827b71b5eab86e150402e5
+  at: '2026-12-23T08:49:47Z'
+  ran:
+  - verify_rules
+  - decisions
+  - adr
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - openspec
+  - unasked
+  - code_review
+  - docs
+  - smell
+  notes:
+  - 'Read openspec/verify.md in full and the proposal and all seven delta specs of
+    gate-link: each of the five user stories has a covering requirement (run-viewer
+    answer route and run page, artifact route, page route with new tab, gate-kinds
+    form fields and form answer, gate-kinds declare kind and methods by kind); the
+    proposal has a User stories list; the diff 71f5a7e..HEAD does not touch i2c.yaml,
+    so the test_files patterns are unchanged; rule 3 (Dagger engine) is the mechanical
+    sub-agent''s.'
+  - 'Read decisions.md (no Changed in the build section), findings.yaml answered outcomes
+    and the decisions notes of passes 1 to 4, the fix round 4 diff f7074d7..c0aba43
+    (text only: ADR 0031, docs/reference.md, design.md, run-viewer spec, build-report.md;
+    touches no decision), and at HEAD internal/kernel/gate.go (GateKindOf default
+    choice and old methods read as a kind, Serves, AnswerGate as the one answer path),
+    the four answer callers, the bundle fields in sqlite.go, the viewer routes in
+    server.go, viewPages.Open reuse and hostOf/JoinHostPort in cmd/loom/view.go, the
+    artifact pre in app.js, the --field flag in main.go and go.mod/go.sum (unchanged);
+    every owner answer and agent choice holds'
+  - Read ADR-FORMAT.md Review, i2c.yaml repo.rules.decision_records, decisions.md
+    of gate-link, the earlier adr records and F233, F234, F270, F314 in findings.yaml,
+    ADRs 0029, 0030, 0031 in full at HEAD, the diff 71f5a7e..HEAD of 0009, 0020, 0023,
+    0009 at 71f5a7e, the round 4 diff a2e7b20, and checked that the tests and checklist
+    step named in the Confirmations exist; questions 1 to 7 pass for all six except
+    question 4 of 0031 (F319).
+  - 'sh scripts/test.sh through runner.py run test: all Go and Python suites passed,
+    no failure, so no base run'
+  - 'sh scripts/check.sh through runner.py run check: all parts passed (OpenSpec pin
+    and config, generated skills, go vet, workflow manifests)'
+  - 'test lock with B=71f5a7e over the eight test-file patterns: no OFFENCE, no UNCOMMITTED,
+    no IGNORED RECORD, no ANSWERED line; 28 commits in range'
+  - findings.py docs --change gate-link --base 71f5a7e exit 0, no line printed
+  - findings.py docs --change gate-link --base 71f5a7e exit 0, no line printed
+  - '158 Go tests added from 71f5a7e: each has a Scenario line before its first statement;
+    one label mismatch recorded as a lead'
+  - '158 Go tests added: each has a Fails when line; no two added tests share one'
+  - design.md Libraries says none; no dependency file in the diff; added imports are
+    internal packages only
+  - five committed past records in build-report.md at HEAD (dfbe28a, 53e20ba, 859530c,
+    7de2fa0, d397605), each recorded as answered
+  - 'Ran the openspec-verify-change skill on gate-link: status and apply instructions
+    (20/20 tasks done), openspec validate --strict (valid), git log 71f5a7e..c0aba43,
+    diff stat 71f5a7e..HEAD, the round 4 diff f7074d7..HEAD of the specs, design.md,
+    ADR 0031 and docs/reference.md (no code changed), the requirement list of all
+    7 delta specs, and cmd/loom/view.go lines 170-460 (viewPages Open, startPage,
+    finish, fail, waitsAt, forget, PageError, watch, unread, readable) against the
+    new run-viewer requirement and the reworded token-history requirement; earlier
+    openspec records F232, F278, F318 and lead F313 / D252 in findings.yaml and the
+    round 4 Fix round of build-report.md. Requirements unchanged since pass 4 were
+    not re-searched, as no code changed since f7074d7.'
+  - Read git log 71f5a7e..c0aba43; the full diff 71f5a7e..HEAD of cmd and internal
+    production code (kernel gate.go, topology.go, manifest.go, load_workflow.go, sqlite.go,
+    store.go, workflow.cue; cmd/loom main.go, open.go, view.go, feedback.go, review.go;
+    internal/view server.go, fold.go, stream.go, page/app.js, index.html, style.css)
+    and the test file list; all seven delta specs, tasks.md, the Slices of design.md,
+    build-report.md assumptions and answers, and the earlier unasked records of findings.yaml
+    (F207 to F305, not recorded again).
+  - 'Read git log and git diff 71f5a7e..HEAD (focus on a2e7b20 and c0aba43, the only
+    commits since pass 4; code unchanged since f7074d7), cmd/loom/view.go in full,
+    the diffs of AGENTS.md, GLOSSARY.md, README.md, docs/architecture.md, docs/program-design.md,
+    docs/reference.md, ADR 0031, design.md and specs/run-viewer, against AGENTS.md,
+    openspec/config.yaml, GLOSSARY.md, docs/principles.md, docs/test-strategy.md,
+    docs/commits.md, i2c.yaml repo.rules.commit and repo.rules.release, ADRs 0009,
+    0010, 0020, 0023, 0029, 0030, 0031; greps for dashes, @, glossary avoid words
+    and dropped errors; openspec validate --strict passes. Project rules: i2c.yaml
+    repo.rules.written_standards, repo.rules.decision_records, repo.rules.commit'
+  - Read git diff 71f5a7e HEAD of AGENTS.md, GLOSSARY.md, README.md, docs/reference.md,
+    docs/architecture.md, docs/program-design.md, docs/loom-v1/feedback-architecture.md
+    and feedback-system.html, ADRs 0009, 0020, 0023, 0029, 0030, 0031 in full, round
+    4 a2e7b20; searched the Changed and Retired names in tracked docs outside eval/
+    and .loom/; held them to cmd/loom/view.go, main.go, open.go, internal/view/server.go,
+    page/app.js, internal/kernel/topology.go, store.go, gate.go at HEAD
+  - 'Read git log 71f5a7e..c0aba43, git diff --stat 71f5a7e HEAD and git diff f7074d7
+    HEAD (round 4 text only); read in full at HEAD internal/view/server.go, internal/view/stream.go,
+    cmd/loom/view.go, internal/kernel/gate.go, internal/view/guard_test.go, cmd/loom/view_guard_test.go,
+    ADR 0031; the diffs of app.js (token, apiFetch, streamURL, gate controls, fields,
+    page button, artifacts, answer dialog), fold.go, index.html, 29bc80a and 2e5b670;
+    the leads and findings of passes 1 to 4 in findings.yaml. Token scheme judged
+    again: no cookie, header plus query (ADR 0031 point 1 endorses ?token= on /api/),
+    guard on the decoded path, constant-time compare, Referer to the page port carries
+    no token, page files hold no run data, no innerHTML; no CWE Top 25 weakness found.
+    New leads: the third copy of the JSON body reading in Server.answer (F341), and
+    the token comment that overlooks the session storage copy of window.open (F342).
+    F249, F272, F290 to F292 and F313 still hold and are not recorded again.'
+findings:
+- id: F1
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/feedback.go:128
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F2
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/feedback.go:136
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F3
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/feedback.go:138
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F4
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/feedback.go:163
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F5
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/feedback.go:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F6
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/feedback.go:165
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F7
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/feedback.go:166
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F8
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/feedback_fields.go:14
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F9
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/feedback_fields.go:16
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F10
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/feedback_fields.go:40
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F11
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/main.go:464
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F12
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/main.go:467
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F13
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/open.go:99
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F14
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/open.go:100
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F15
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/review.go:34
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F16
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/review.go:35
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F17
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/review.go:37
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F18
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/review.go:38
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F19
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/loom-v1/feedback-architecture.md:100
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F20
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/loom-v1/feedback-architecture.md:105
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F21
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/loom-v1/feedback-architecture.md:228
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F22
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/loom-v1/feedback-system.html:670
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F23
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: AnswerFromPage'
+  why: The retired name AnswerFromPage is still in this file.
+  where: docs/loom-v1/feedback-system.html:960
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F24
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/loom-v1/feedback-system.html:962
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F25
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/loom-v1/feedback-system.html:963
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F26
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/loom-v1/feedback-system.html:1401
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F27
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: AnswerFromPage'
+  why: The retired name AnswerFromPage is still in this file.
+  where: docs/loom-v1/feedback-system.html:1431
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F28
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/loom-v1/prompt-parts.md:102
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F29
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/milestones/8-recall-verification/README.md:7
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F30
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/milestones/8-recall-verification/verification-methods.md:1
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F31
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/milestones/8-recall-verification/verification-methods.md:3
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F32
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/milestones/8-recall-verification/verification-methods.md:16
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F33
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/milestones/9-workflow-lab/README.md:8
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F34
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/program-design.md:63
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F35
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/reference.md:11
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F36
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/reference.md:12
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F37
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/reference.md:38
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F38
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/reference.md:40
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F39
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/reference.md:101
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F40
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/reference.md:109
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F41
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/reference.md:111
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F42
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/reference.md:116
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F43
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/reference.md:119
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F44
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/reference.md:121
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F45
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/anchoring-credit.md:63
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F46
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/anchoring-credit.md:64
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F47
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/anchoring-credit.md:69
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F48
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/anchoring-credit.md:92
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F49
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/anchoring-credit.verify.md:67
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F50
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/eval-driven-loops.md:14
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F51
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/eval-driven-loops.md:70
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F52
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/eval-driven-loops.md:138
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F53
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/nl-critique.md:3
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F54
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/nl-critique.md:26
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F55
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/nl-critique.md:31
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F56
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/nl-critique.md:49
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F57
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/nl-critique.md:58
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F58
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/nl-critique.md:69
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F59
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/nl-critique.md:75
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F60
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/nl-critique.md:108
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F61
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/nl-critique.md:186
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F62
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/preference-finetuning.md:14
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F63
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/preference-finetuning.md:19
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F64
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/preference-finetuning.md:27
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F65
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/preference-finetuning.md:72
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F66
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/preference-finetuning.md:89
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F67
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/preference-finetuning.md:100
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F68
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/preference-finetuning.verify.md:12
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F69
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/prompt-optimization.md:10
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F70
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/prompt-optimization.md:66
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F71
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/prompt-optimization.md:78
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F72
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/prompt-optimization.md:93
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F73
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/prompt-optimization.md:103
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F74
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/prompt-optimization.verify.md:45
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F75
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/report.md:20
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F76
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/report.md:22
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F77
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/report.md:44
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F78
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/report.md:51
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F79
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/report.md:195
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F80
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/report.md:253
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F81
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/roadmap.md:277
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F82
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/gate.go:56
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F83
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/gate.go:69
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F84
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/gate.go:72
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F85
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/gate.go:89
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F86
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/gate.go:109
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F87
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/gate.go:123
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F88
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/gate.go:206
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F89
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/gate.go:207
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F90
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/gate.go:208
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F91
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/gate.go:209
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F92
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/manifest.go:37
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F93
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/manifest.go:38
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F94
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/manifest.go:39
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F95
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/manifest.go:116
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F96
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/manifest.go:129
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F97
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/manifest.go:130
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F98
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/manifest.go:156
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F99
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/schema/workflow.cue:61
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F100
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/schema/workflow.cue:137
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F101
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/schema/workflow.cue:141
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F102
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:193
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F103
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:199
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F104
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:207
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F105
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:313
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F106
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:339
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F107
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:350
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F108
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:352
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F109
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:353
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F110
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:356
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F111
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:357
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F112
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:371
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F113
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:373
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F114
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:374
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F115
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:380
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F116
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:382
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F117
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:383
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F118
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:384
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F119
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:387
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F120
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:427
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F121
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:435
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F122
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:437
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F123
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:581
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F124
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:587
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F125
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/plannotator/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F126
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/plannotator/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F127
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/plannotator/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F128
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/plannotator/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F129
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/plannotator/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F130
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/plannotator/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F131
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/plannotator/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F132
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/snapshot/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F133
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/snapshot/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F134
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/snapshot/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F135
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/snapshot/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F136
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/snapshot/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F137
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/snapshot/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F138
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/snapshot/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F139
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/tools/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F140
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/tools/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F141
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/tools/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F142
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/tools/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F143
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/tools/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F144
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/tools/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F145
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/tools/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F146
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: openspec/changes/outside-kinds/decisions.md:157
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F147
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: openspec/changes/outside-kinds/decisions.md:307
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F148
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: openspec/changes/outside-kinds/design.md:58
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F149
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/cve/modules/rate/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F150
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/cve/modules/rate/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F151
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/cve/modules/rate/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F152
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/cve/modules/rate/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F153
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/cve/modules/rate/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F154
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/cve/modules/rate/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F155
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/cve/modules/rate/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F156
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/research/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F157
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/research/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F158
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/research/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F159
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/research/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F160
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/research/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F161
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/research/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F162
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/research/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F163
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/scope/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F164
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/scope/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F165
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/scope/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F166
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/scope/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F167
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/scope/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F168
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/scope/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F169
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/scope/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F170
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/write/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F171
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/write/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F172
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/write/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F173
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/write/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F174
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/write/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F175
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/write/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F176
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/write/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F177
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/workflow.json:72
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F178
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/recall/modules/distill/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F179
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/recall/modules/distill/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F180
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/recall/modules/distill/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F181
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/recall/modules/distill/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F182
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/recall/modules/distill/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F183
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/recall/modules/distill/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F184
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/recall/modules/distill/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F185
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/research/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F186
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/research/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F187
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/research/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F188
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/research/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F189
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/research/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F190
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/research/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F191
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/research/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F192
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/scope/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F193
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/scope/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F194
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/scope/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F195
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/scope/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F196
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/scope/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F197
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/scope/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F198
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/scope/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F199
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/write/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F200
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/write/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F201
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/write/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F202
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/write/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F203
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/write/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F204
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/write/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F205
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/write/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F206
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/workflow.json:58
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F207
+  pass: 1
+  check: unasked
+  kind: finding
+  cites: 'searched run-viewer ''The viewer opens the review page of a gate'' and its
+    scenarios, review-pages ''A page ends with its command'', tasks 4.1-4.2, S4 Done
+    when, Interface sheet Viewer server viewPage bullet: none asks to replace a page
+    for a new gate or artifact'
+  why: viewPages.Open stops an open page and starts a new one when the run now waits
+    at another gate or at the same gate for another artifact digest, a behaviour that
+    no requirement, scenario, task or Done when line asks for (run-viewer says only
+    that a second request gives the same address and starts no other page).
+  where: cmd/loom/view.go:213
+  introduced_by: c389eea
+  type: code
+  route: owner
+  outcome: answered
+  debt: null
+- id: F208
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/tender/modules/sort/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F209
+  pass: 1
+  check: unasked
+  kind: finding
+  cites: 'searched run-viewer ''The viewer shows the artifacts of a run'' and its
+    two scenarios, tasks 3.1-3.2, S3 Done when, Interface sheet Viewer server artifacts
+    route: 404 only for an unknown run or name'
+  why: GET /api/runs/{id}/artifacts/{name} answers 404 when a delivered artifact's
+    content file is missing from the store, and when the journal digest is not a bare
+    file name, cases that no requirement, scenario, task or Done when line asks for
+    (they name 404 only for an unknown run and a name that no step delivered).
+  where: internal/view/server.go:447
+  introduced_by: e2c2816
+  type: code
+  route: owner
+  outcome: answered
+  debt: null
+- id: F210
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/tender/modules/sort/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F211
+  pass: 1
+  check: unasked
+  kind: finding
+  cites: 'searched gate-answers ''A waiting gate takes a declared answer from the
+    command line'' and its form scenarios, tasks 5.2 and 5.4, S5 Done when, Interface
+    sheet loom commands: each names only --field <name>=<value>'
+  why: loom answer also takes the form --field=<name>=<value>, a syntax that no requirement,
+    scenario, task or Done when line asks for and that docs/reference.md does not
+    name (it mirrors the existing --comment= and --feedback= forms).
+  where: cmd/loom/main.go:542
+  introduced_by: 8bdd78b
+  type: code
+  route: owner
+  outcome: answered
+  debt: null
+- id: F212
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/tender/modules/sort/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F213
+  pass: 1
+  check: unasked
+  kind: finding
+  cites: 'searched gate-kinds ''A review declares what it shows and its page'' and
+    ''A form declares its fields'' with their scenarios, tasks 2.2 and 5.2, S2 and
+    S5 Done when, Interface sheet Manifest validation: none names a blank artifact,
+    field or function name'
+  why: The Go topology check refuses a review that shows an artifact whose name is
+    only blanks, a form field whose name is only blanks (line 501), and a page whose
+    function is only blanks (line 524), refusals that no requirement, scenario, task
+    or Done when line asks for; the CUE schema already refuses empty names.
+  where: internal/kernel/topology.go:473
+  introduced_by: 0d49a05
+  type: code
+  route: owner
+  outcome: answered
+  debt: null
+- id: F214
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/tender/modules/sort/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F215
+  pass: 1
+  check: unasked
+  kind: finding
+  cites: 'searched run-viewer ''The run page answers a waiting gate'' (a button that
+    opens the page in a new tab), tasks 4.3, S4 Done when, verify-checklist step 8:
+    none asks for a message by the page button'
+  why: 'The page button of a waiting review shows a message by the button: the page''s
+    address when the browser blocks the new tab, and the status and message of a refused
+    page request (closing the opened tab), behaviour that no requirement, scenario,
+    task, Done when line or checklist step asks for.'
+  where: internal/view/page/app.js:1981
+  introduced_by: c389eea
+  type: code
+  route: owner
+  outcome: answered
+  debt: null
+- id: F216
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/tender/modules/sort/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F217
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/tender/modules/sort/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F218
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/tender/modules/sort/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F219
+  pass: 1
+  check: scenario_line
+  kind: finding
+  cites: 'scenario_line check: each new test needs a Scenario line before its first
+    statement'
+  why: The new test TestAnswerWithTheRequiredFieldMovesTheFormOnAndTheNextBundleHoldsIt
+    has no Scenario line before its first statement.
+  where: cmd/loom/answer_form_test.go:90
+  introduced_by: null
+  type: test
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F220
+  pass: 1
+  check: scenario_line
+  kind: finding
+  cites: 'scenario_line check: each new test needs a Scenario line before its first
+    statement'
+  why: The new test TestAnArtifactOnAnotherAddressNeedsTheToken has no Scenario line
+    before its first statement.
+  where: internal/view/server_artifact_test.go:203
+  introduced_by: null
+  type: test
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F221
+  pass: 1
+  check: scenario_line
+  kind: finding
+  cites: 'scenario_line check: each new test needs a Scenario line before its first
+    statement'
+  why: The new test TestAStubRunAtPlanServesItsPlanAndItsDocumentGivesTheReview has
+    no Scenario line before its first statement.
+  where: internal/view/server_artifact_test.go:230
+  introduced_by: null
+  type: test
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F222
+  pass: 1
+  check: docs
+  kind: finding
+  cites: internal/kernel/store.go:211 replaces Answer(runID, answer, comment string,
+    rows ...FeedbackRow) with AnswerGate(run string, a GateAnswer) ([]string, error)
+    (commit 0d49a05); design Docs > Retired names AnswerFromPage and the interface
+    sheet says AnswerGate replaces Answer
+  why: The Store interface of program-design.md still lists Answer(runID, answer,
+    comment string), which the change replaced with AnswerGate, while line 218 of
+    the same doc already names store.AnswerGate.
+  where: docs/program-design.md:93
+  introduced_by: 0d49a05
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F223
+  pass: 1
+  check: docs
+  kind: lead
+  cites: 'internal/kernel/schema/workflow.cue #GateStep drops methods for gate_kind,
+    shows, page and fields; loom check refuses a methods list on a gate (docs/reference.md:101,
+    ADR 0029)'
+  why: The milestone 2 design note still says a gate declares a list of methods and
+    that a gate with no list takes the command line only, and that the name form is
+    reserved for a later kind, with no pointer to ADR 0029; it is a dated draft, so
+    it may count as a record, but docs/README.md does not mark it as one.
+  where: docs/loom-v1/feedback-architecture.md:100
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: D228
+- id: F224
+  pass: 1
+  check: docs
+  kind: lead
+  cites: workflows/stub/workflow.json and workflows/recall/workflow.json now name
+    ../../modules/plannotator under page of a review gate, not in a methods list (commit
+    0d49a05)
+  why: ADR 0010 says a workflow names the Plannotator module in a method's entry and
+    uses it through one entry in its list of methods; for a gate that is now the page
+    block of a review, and unlike ADRs 0009 and 0020 its status line carries no note
+    of ADR 0029.
+  where: docs/adr/0010-the-review-page-is-plannotator-in-a-dagger-module.md:10
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: D229
+- id: F225
+  pass: 1
+  check: adr
+  kind: finding
+  cites: ADR-FORMAT.md Review, questions 3 and 4
+  why: The second driver, 'the author still decides what a person must see', is contradicted
+    by the chosen option's own bad consequence at line 25 (an author can no longer
+    require that a person sees the artifact), so the reasons do not follow from the
+    drivers as stated.
+  where: docs/adr/0029-a-gate-declares-its-kind.md:5
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F226
+  pass: 1
+  check: docs
+  kind: lead
+  cites: internal/view/server.go adds POST /api/runs/{id}/answer and POST /api/runs/{id}/page
+    (commits a16606d, c389eea); GLOSSARY.md:60 Method
+  why: The glossary entry Viewer lists what the viewer does (list, start, abandon,
+    replay) but not that it answers a gate and opens a review page, while the new
+    entry Method in the same diff names the viewer as a way to answer a gate.
+  where: GLOSSARY.md:72
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: D230
+- id: F227
+  pass: 1
+  check: adr
+  kind: finding
+  cites: ADR-FORMAT.md Review, question 2
+  why: The option 'A review that only a method that shows the artifact may answer'
+    does not solve the ADR's problem (how a gate says how it may be answered); it
+    is an option of the separate decision 'May the command line answer a review gate?',
+    which decisions.md shows the owner did not pick for an ADR.
+  where: docs/adr/0029-a-gate-declares-its-kind.md:17
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F228
+  pass: 1
+  check: adr
+  kind: finding
+  cites: ADR-FORMAT.md Review, question 6
+  why: The Confirmation names no test of point 3, the core of the decision (the kernel
+    refuses an answer through a method that does not serve the gate kind), although
+    tests such as TestServesGivesTheMethodsOfEachGateKind and TestAnswerGateThroughAPageAtAChoiceIsRefused
+    exist.
+  where: docs/adr/0029-a-gate-declares-its-kind.md:26
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F229
+  pass: 1
+  check: adr
+  kind: finding
+  cites: ADR-FORMAT.md Changing an ADR (status of the old record) and Review, question
+    7
+  why: The new status line says only points 2 and 3 are superseded, but ADR 0029 also
+    overtakes point 4 for gates (form is now a gate kind, and a review gate's page,
+    not a method entry, maps page results) and makes the consequences at lines 30
+    and 31 untrue.
+  where: docs/adr/0009-a-gate-is-answered-through-declared-methods.md:3
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F230
+  pass: 1
+  check: adr
+  kind: lead
+  cites: null
+  why: The status line marks only point 2 as amended by ADR 0030, but the consequence
+    'the viewer needs no container and no network' is no longer true once the viewer
+    starts a Dagger page; the status line could name it too.
+  where: docs/adr/0020-the-viewer-is-a-command-of-the-loom-binary.md:19
+  introduced_by: 49989ae
+  type: docs
+  route: null
+  outcome: null
+  debt: D231
+- id: F231
+  pass: 1
+  check: adr
+  kind: outside
+  cites: null
+  why: ADR 0010 still says a workflow lists a page as a method of a gate and names
+    the module in a method's entry (lines 5, 10, 22); after ADR 0029 a review gate
+    names its page module in its page field, and the diff leaves ADR 0010 untouched.
+  where: docs/adr/0010-the-review-page-is-plannotator-in-a-dagger-module.md:10
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: D232
+- id: F232
+  pass: 1
+  check: openspec
+  kind: finding
+  cites: 'design.md Interface sheet, Kernel store: kernel.Step gains Page *Page; (Step).Kind()
+    of a gate returns its gate kind (tasks 1.2, 2.2)'
+  why: The Kernel store interface sheet of design.md, and tasks 1.2 and 2.2, name
+    (Step).Kind(), a field Page *Page and a GatePage() that returns the page, but
+    the code has (Step).GateKindOf(), the type ReviewPage and GatePage() (ReviewPage,
+    bool) (internal/kernel/gate.go:59,91,285), so the archived design names identifiers
+    that do not exist; the build report lists these as departures but design.md was
+    not revised.
+  where: openspec/changes/gate-link/design.md:78
+  introduced_by: 574853e
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F233
+  pass: 1
+  check: smell
+  kind: finding
+  cites: CWE-200
+  why: On a non-loopback --addr the viewer sends the tab to http://<request host>:<page
+    port>/ (Open returns net.JoinHostPort(hostOf(host), port); app.js:1979 navigates
+    there), and because cookies are not scoped by port the browser sends the HttpOnly
+    loom_view token cookie (Path=/, SameSite=Strict, same site) to the module page
+    program, which OpenPage otherwise starts with no model key, so the page can replay
+    the token against every viewer route, start included.
+  where: cmd/loom/view.go:244
+  introduced_by: c389eea
+  type: security
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F234
+  pass: 1
+  check: smell
+  kind: finding
+  cites: CWE-352
+  why: POST /api/runs/{id}/page reads no body and checks no Content-Type, unlike answer,
+    abandon and start, so it takes a CORS simple request (a plain form POST); on a
+    non-loopback Addr the guard checks no Origin and the SameSite=Strict cookie still
+    goes with a same-site request from another port, such as the review page that
+    this route opens, so a page on that host can make the viewer start review pages
+    for any waiting run.
+  where: internal/view/server.go:371
+  introduced_by: c389eea
+  type: security
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F235
+  pass: 1
+  check: smell
+  kind: answered
+  cites: CWE-306
+  why: 'The review page that the viewer starts listens on every interface with no
+    token of its own, and the viewer now hands out its address on the request host;
+    design.md (Risks: "The page port is open on every interface", ADR 0010 accepts
+    it on a trusted network) answers it.'
+  where: null
+  introduced_by: null
+  type: security
+  route: null
+  outcome: null
+  debt: null
+- id: F236
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.release.typing: a commit that holds only openspec/changes/<change
+    name>/build-report.md has the title chore(openspec): record the build report of
+    <change name>'
+  why: 'Past commit dfbe28a ''docs(openspec): add the build report of gate-link''
+    holds only the build report, so its title must be ''chore(openspec): record the
+    build report of gate-link''.'
+  where: openspec/changes/gate-link/build-report.md:1
+  introduced_by: dfbe28a
+  type: docs
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F237
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'docs/commits.md ## Scopes (read before a scope is picked, i2c.yaml repo.rules.commit.read):
+    a docs commit takes the scope of the doc or of the code it documents; a new scope
+    is added to the table in the same commit'
+  why: 'Past commit 53e20ba ''docs(gate-link): describe the gate answer path and the
+    waiting gate document'' uses the scope gate-link, which is no scope of the table
+    and no doc or code scope, and the commit adds no row for it.'
+  where: docs/reference.md:196
+  introduced_by: 53e20ba
+  type: docs
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F238
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md ## Standards and records: a change built through the flow writes
+    its behaviour only in its delta spec, never in docs/program-design.md or docs/architecture.md;
+    openspec/config.yaml rules.specs: the delta spec is the only place for the change''s
+    behaviour'
+  why: The new sentence says what AnswerGate checks (the gate kind, the method and
+    the fields) and that a review page saves its result through the same call, which
+    is behaviour of the change written into program-design.md.
+  where: docs/program-design.md:218
+  introduced_by: 53e20ba
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F239
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.design: each slice block has exactly four fields,
+    one per line: Delivers, Seam, Depends on and Done when'
+  why: 'Slice S1 of the Slices section has a fifth field, ''Evidence: none'', beside
+    the four fields the rule allows.'
+  where: openspec/changes/gate-link/design.md:149
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F240
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.design: each slice block has exactly four fields,
+    one per line: Delivers, Seam, Depends on and Done when'
+  why: 'Slice S2 of the Slices section has a fifth field, ''Evidence: none'', beside
+    the four fields the rule allows.'
+  where: openspec/changes/gate-link/design.md:157
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F241
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.design: each slice block has exactly four fields,
+    one per line: Delivers, Seam, Depends on and Done when'
+  why: 'Slice S3 of the Slices section has a fifth field, ''Evidence: none'', beside
+    the four fields the rule allows.'
+  where: openspec/changes/gate-link/design.md:165
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F242
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.design: each slice block has exactly four fields,
+    one per line: Delivers, Seam, Depends on and Done when'
+  why: 'Slice S4 of the Slices section has a fifth field, ''Evidence: none'', beside
+    the four fields the rule allows.'
+  where: openspec/changes/gate-link/design.md:173
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F243
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.design: each slice block has exactly four fields,
+    one per line: Delivers, Seam, Depends on and Done when'
+  why: 'Slice S5 of the Slices section has a fifth field, ''Evidence: none'', beside
+    the four fields the rule allows.'
+  where: openspec/changes/gate-link/design.md:181
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F244
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.design: write each decision of explore, and each
+    assumption, into the design'
+  why: The Decisions section of design.md holds no decision and only points to decisions.md,
+    so the decisions of the Idea phase are not written into the design.
+  where: openspec/changes/gate-link/design.md:34
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F245
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: in Step.check the branch "if kind == GateForm" and
+    the branch "if kind != GateReview" each refuse s.Shows != nil and s.Page != nil
+    with the same two messages, differing only in the word form versus %s; one shows/page
+    refusal before the form check would say it once.'
+  where: internal/kernel/topology.go:450
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D233
+- id: F246
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Repeated Switches and Primitive Obsession: the gate kind and the
+    method are bare strings (Serves(method, gateKind string) takes two swappable strings)
+    and the kind is switched on in Serves, GateKindOf, GatePage, GateShows, takesFields,
+    Step.check, fold.waitingGate and app.js, while the field type is switched on twice,
+    in Field.takes and in readFieldFlags (cmd/loom/main.go:601); a named type for
+    the gate kind and one for the field type with their own methods would hold each
+    switch once.'
+  where: internal/kernel/gate.go:45
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D234
+- id: F247
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Large Class / Temporary Field: Step gains GateKind, Shows, Page and
+    Fields beside its agent fields and the old Methods, each set only for one gate
+    kind ("// gate: review", "// gate: form"), so every Step carries fields that hold
+    only for some kinds; the field comment also says GateKind is "choice, review,
+    or empty" and leaves out form.'
+  where: internal/kernel/topology.go:576
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D235
+- id: F248
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: Server.page repeats the checks and messages of reviewTargetOf
+    (cmd/loom/open.go:80-88: "not waiting for an answer (status %s at %s)" and "gate
+    %s has no page"), and strips the port of r.Host which viewPages.Open strips again
+    with hostOf (cmd/loom/view.go:244), so the same rule lives in two packages.'
+  where: internal/view/server.go:386
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D236
+- id: F249
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Comments smell: comments that no longer match the code they explain:
+    viewPageEntry says "addr and err are set before" but has no addr field (it is
+    page), and stopPage says it "waits until it is gone" but only calls op.stop()
+    and returns.'
+  where: cmd/loom/view.go:169
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D237
+- id: F250
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md ## Text rules, Mentions: no @ before a word, code spans and fenced
+    code included; glue the @ to a word or drop it'
+  why: The delta spec writes the code span `@ref`, an @ before a word, carried over
+    from the main spec into the MODIFIED requirement.
+  where: openspec/changes/gate-link/specs/workflow-manifests/spec.md:39
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F251
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md ## Text rules, Mentions: no @ before a word, code spans and fenced
+    code included; glue the @ to a word or drop it'
+  why: The delta spec writes the code span `@ref`, an @ before a word, carried over
+    from the main spec into the MODIFIED requirement.
+  where: openspec/changes/gate-link/specs/workflow-manifests/spec.md:54
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F252
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'GLOSSARY.md, Method: _Avoid_: Surface, channel, UI'
+  why: decisions.md uses the word surface (or surfaces) for a method, a word that
+    the glossary entry Method lists to avoid.
+  where: openspec/changes/gate-link/decisions.md:121
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: answered
+  debt: null
+- id: F253
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'GLOSSARY.md, Method: _Avoid_: Surface, channel, UI'
+  why: decisions.md uses the word surface (or surfaces) for a method, a word that
+    the glossary entry Method lists to avoid.
+  where: openspec/changes/gate-link/decisions.md:159
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: answered
+  debt: null
+- id: F254
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'GLOSSARY.md, Method: _Avoid_: Surface, channel, UI'
+  why: decisions.md uses the word surface (or surfaces) for a method, a word that
+    the glossary entry Method lists to avoid.
+  where: openspec/changes/gate-link/decisions.md:176
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: answered
+  debt: null
+- id: F255
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'GLOSSARY.md, Method: _Avoid_: Surface, channel, UI'
+  why: decisions.md uses the word surface (or surfaces) for a method, a word that
+    the glossary entry Method lists to avoid.
+  where: openspec/changes/gate-link/decisions.md:200
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: answered
+  debt: null
+- id: F256
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'docs/principles.md rule 2, Violation: an error that is logged and dropped'
+  why: When AnswerGate refuses or fails to save the result that a review page handed
+    in, the viewer only logs it to stderr and drops the error, so the person's answer
+    is lost with nothing shown on the page.
+  where: cmd/loom/view.go:305
+  introduced_by: c389eea
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F257
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'docs/principles.md rule 2, Violation: an error that is logged and dropped'
+  why: An error from waitPage of a page that the viewer opened is logged to stderr
+    and dropped; the viewer reports nothing of it to the person.
+  where: cmd/loom/view.go:295
+  introduced_by: c389eea
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F258
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'docs/principles.md rule 2, Violation: an error that is logged and dropped'
+  why: The artifact route drops the error of a loom.step.end body that does not decode
+    (continue), with no log, so a bad journal entry silently hides an artifact as
+    a 404.
+  where: internal/view/server.go:439
+  introduced_by: e2c2816
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F259
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Run War: pageViewAddr is the fixed "localhost:7420", the default
+    port of loom view, shared with view_page_integration_test.go and with a loom view
+    the developer may have open; the build report already records a suite failure
+    "likely a port taken by a parallel test run" on 7420.'
+  where: cmd/loom/view_page_test.go:31
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D238
+- id: F260
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Conditional Test Logic: TestAnAnswerThatNamesAnotherMethodIsStillTheViewers
+    takes status 200 or 400 and then loops over a.calls(), so with no call at all
+    it passes without checking the method; likewise the table rows of TestAnAnswerThatIsNoSingleJSONObjectIsRefused
+    branch on row.name ("a body of 1 MiB and one byte", line 377) and TestAnswerRefusesAFieldValueThatDoesNotReadAsItsType
+    branches on strings.HasPrefix(row.flag, "budget") (cmd/loom/answer_form_test.go:193).'
+  where: internal/view/server_answer_test.go:238
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D239
+- id: F261
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: oldGateOnlyCommand is rewriteStoredGate (cmd/loom/gate_review_test.go:257)
+    of the same package with the gate plan and [{"kind": "command"}] fixed, line for
+    line; and the fold helpers waitingStep, waitingReview and waitingForm (internal/view/fold_gate_kind_test.go:28,
+    fold_gate_review_test.go:48, fold_gate_form_test.go:37) repeat one fold-and-take-the-last-step
+    body with three struct types.'
+  where: cmd/loom/view_answer_test.go:75
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D240
+- id: F262
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'dfbe28a: title type docs where the typing rule asks chore (record kind past,
+    choice keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F263
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: '53e20ba: scope gate-link not in the table of docs/commits.md (record kind
+    past, choice keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F264
+  pass: 2
+  check: docs
+  kind: finding
+  cites: 'internal/view/stream.go (859530c) sends the document again when pageErrorOf
+    changes; run-viewer delta spec: the stream of the run SHALL send the document
+    again when it [the page_error] changes'
+  why: The stream row says the document is sent each time the run changes, but the
+    fix round also sends it when the page_error of the waiting gate changes, which
+    is no change of the run, so the doc names too few triggers and a reader cannot
+    learn that a page error reaches an open run page live.
+  where: docs/reference.md:163
+  introduced_by: 859530c
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F265
+  pass: 2
+  check: unasked
+  kind: finding
+  cites: 'Searched run-viewer ''The token stays in the tab of the run page'' and its
+    scenario ''The page files need no token'' (a request for the page, not /index.html
+    in place of a redirect), the other run-viewer requirements, tasks 1.1 to 5.4 and
+    the Done when lines of S1 to S5: none asks for /index.html to answer in place
+    of the redirect.'
+  why: The fix round adds a route GET /index.html that answers 200 with the page,
+    where the file server before redirected /index.html to /, a behaviour that no
+    requirement, scenario, task or Done when line asks for.
+  where: internal/view/server.go:109
+  introduced_by: 859530c
+  type: null
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F266
+  pass: 2
+  check: unasked
+  kind: finding
+  cites: 'Searched run-viewer ''The token stays in the tab of the run page'' (session
+    storage, the header, the query for the stream only) and its three scenarios, the
+    other run-viewer requirements, tasks 1.1 to 5.4 and the Done when lines of S1
+    to S5: none asks that the token leave the address bar.'
+  why: The run page takes ?token= off the address bar with history.replaceState once
+    it has kept the token, a behaviour that no requirement, scenario, task or Done
+    when line asks for (only step 10 of verify-checklist.md checks it).
+  where: internal/view/page/app.js:58
+  introduced_by: 859530c
+  type: null
+  route: owner
+  outcome: answered
+  debt: null
+- id: F267
+  pass: 2
+  check: unasked
+  kind: finding
+  cites: 'Searched run-viewer ''The token stays in the tab of the run page'', ''Only
+    the person who started the viewer can reach it'' (the server''s 401 only), ''The
+    page button shows a message'' (messages by the page button only), tasks 1.1 to
+    5.4 and the Done when lines of S1 to S5: none asks the run page to show a message
+    on a 401.'
+  why: 'Every API request of the run page that gets 401 shows the page-wide error
+    ''The viewer refused the request: open the URL that loom view printed, with its
+    token.'', a behaviour that no requirement, scenario, task or Done when line asks
+    for.'
+  where: internal/view/page/app.js:69
+  introduced_by: 859530c
+  type: null
+  route: owner
+  outcome: answered
+  debt: null
+- id: F268
+  pass: 2
+  check: adr
+  kind: finding
+  cites: ADR-FORMAT.md Review, questions 2 and 4
+  why: 'The fix of F227 replaced its off-topic option with the two not-chosen options
+    of the separate program-design decision ''How does a gate write its kind in workflow.json?''
+    (decisions.md: one kind per step, a nested gate block), which both still declare
+    the kind and so are forms of the chosen option rather than alternatives to it,
+    and their rejection reasons (the cost of renaming the step kind, two keys named
+    kind) follow from none of the ADR''s three drivers.'
+  where: docs/adr/0029-a-gate-declares-its-kind.md:17
+  introduced_by: de2cbe3
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F269
+  pass: 2
+  check: unasked
+  kind: finding
+  cites: 'Searched review-pages ''A page ends with its command'' (stop when the result
+    is saved and when the command or the viewer that opened it ends), run-viewer ''The
+    viewer opens the review page of a gate'' and ''A page for another gate replaces
+    the open page'' (a stop only on a new page request), task 4.2 (stop each page
+    when loom view stops) and the Done when of S4: none asks for a stop when the gate
+    stops waiting.'
+  why: viewPages.watch polls the store each second and stops an open review page when
+    its run no longer waits at the gate the page serves (answered through the command
+    line or the viewer, abandoned, or gone), a behaviour that no requirement, scenario,
+    task or Done when line asks for.
+  where: cmd/loom/view.go:337
+  introduced_by: c389eea
+  type: null
+  route: owner
+  outcome: answered
+  debt: null
+- id: F270
+  pass: 2
+  check: adr
+  kind: finding
+  cites: ADR-FORMAT.md Changing an ADR (a change to the chosen option is a new decision)
+    and Review, question 7
+  why: ADR 0023 is on the default branch, and the fix round rewrote its decided point
+    2 from 'refuses every request without it' (the token or its cookie) to 'refuses
+    every request to a route under /api/ without it, in a Bearer header or ?token=,
+    sets no cookie', which changes the chosen option, not its wording, yet no new
+    ADR supersedes it and its status line is unchanged.
+  where: docs/adr/0023-the-viewer-listens-on-loopback-or-elsewhere-with-a-token.md:10
+  introduced_by: de2cbe3
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F271
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Mutable Data / Temporary Field: the page error is kept by run alone
+    ("errs map[string]string // ... by run id", "v.errs[run] = text"), and only a
+    new page of the run deletes it, so the error of a page at review gate A, after
+    the run is answered another way and waits at a later review gate B, is given to
+    B as its page_error by wholeDoc (internal/view/server.go:515), and an entry is
+    never removed for the life of loom view; keeping the gate id beside the text,
+    or clearing it when the run leaves the gate as watch already sees, would say what
+    the error belongs to.'
+  where: cmd/loom/view.go:322
+  introduced_by: 859530c
+  type: code
+  route: null
+  outcome: null
+  debt: D241
+- id: F272
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: each tick reads the page error up to three times
+    ("if pe := s.pageErrorOf(run); !changed && pe == sentError", then "sentError =
+    s.pageErrorOf(run)", then wholeDoc calls pageErrorOf again), so pe is thrown away
+    and the error that sentError remembers can differ from the one the sent doc holds;
+    one read handed to wholeDoc would say it once.'
+  where: internal/view/stream.go:93
+  introduced_by: 859530c
+  type: code
+  route: null
+  outcome: null
+  debt: D242
+- id: F273
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible For Testers Only / Speculative Generality: the fix adds a route "GET
+    /index.html" that reads and writes index.html by hand ("The file server redirects
+    /index.html to /; the page answers on both"), which no page links to and whose
+    only user is the /index.html row of TestThePageFilesNeedNoToken (internal/view/guard_test.go);
+    the file server redirect keeps the query and needs no token, so the route repeats
+    what http.FileServerFS already does.'
+  where: internal/view/server.go:109
+  introduced_by: 859530c
+  type: code
+  route: null
+  outcome: null
+  debt: D243
+- id: F274
+  pass: 2
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md ## How work is done here: ''A page that takes a person''s answer
+    is a page program in a Dagger module (ADR 0010).''; docs/adr/0020 Decided point
+    2'
+  why: The run page of the viewer, Loom's own page, now takes a person's answer at
+    every gate kind (sendAnswer, through POST /api/runs/{id}/answer at internal/view/server.go:124),
+    while AGENTS.md still says that a page that takes a person's answer is a page
+    program in a Dagger module and ADR 0020 point 2 says the same for an answer on
+    an artifact, and the diff updates neither rule nor marks ADR 0020 point 2 as changed
+    by ADR 0029.
+  where: internal/view/page/app.js:2077
+  introduced_by: a16606d
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F275
+  pass: 2
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md ## Standards and records: Docs are plain English with short sentences
+    and no em or en dashes.'
+  why: The fix round rewrote the caption of Figure 6 and kept its em dash, so a line
+    that the diff writes into a doc holds an em dash.
+  where: docs/loom-v1/feedback-system.html:1368
+  introduced_by: de2cbe3
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F276
+  pass: 2
+  check: code_review
+  kind: answered
+  cites: i2c.yaml repo.rules.release.typing, the build-report title rule
+  why: 'Past commit dfbe28a ''docs(openspec): add the build report of gate-link''
+    holds only the build report, where the typing rule asks the title ''chore(openspec):
+    record the build report of gate-link''; the owner kept it (build-report.md ###
+    Answers, 2026-12-23).'
+  where: null
+  introduced_by: dfbe28a
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F277
+  pass: 2
+  check: code_review
+  kind: answered
+  cites: 'docs/commits.md ## Scopes'
+  why: 'Past commit 53e20ba ''docs(gate-link): describe the gate answer path and the
+    waiting gate document'' uses the scope gate-link, which the scope table of docs/commits.md
+    does not hold; the owner kept it (build-report.md ### Answers, 2026-12-23).'
+  where: null
+  introduced_by: 53e20ba
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F278
+  pass: 2
+  check: openspec
+  kind: lead
+  cites: null
+  why: 'The page_error that the viewer keeps for a page result that waitPage refuses
+    says "nothing is saved" twice (seen at checklist step 11: "...the unknown result
+    \"later\" (results: approve, feedback, none); nothing is saved; nothing is saved"),
+    because finish appends "; nothing is saved" to an error of waitPage that already
+    ends with it.'
+  where: cmd/loom/view.go:299
+  introduced_by: 859530c
+  type: code
+  route: null
+  outcome: null
+  debt: D244
+- id: F279
+  pass: 2
+  check: smell
+  kind: finding
+  cites: 'owner''s answer to lead F271 (2026-12-23): Clear it when the run leaves
+    the gate; run-viewer ''The viewer keeps the error of a page'', scenario ''A page
+    error ends when the run leaves its gate'''
+  why: 'The page error is kept by run, so a later review gate shows the error of an
+    earlier gate''s page; the owner asked to fix lead F271: clear it when the run
+    leaves the gate.'
+  where: cmd/loom/view.go:322
+  introduced_by: 859530c
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F280
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit dfbe28a (past record, keep): title type docs where the typing rule
+    asks chore'
+  where: null
+  introduced_by: dfbe28a399f661931b2cfa152e04bc547801b828
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F281
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 53e20ba (past record, keep): scope gate-link not in the table of docs/commits.md'
+  where: null
+  introduced_by: 53e20ba6b8954eede5b2e38c784330e568465e3c
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F282
+  pass: 3
+  check: docs
+  kind: finding
+  cites: cmd/loom/view.go viewPages.watch stops the page when the run no longer waits
+    at its gate (F269 kept by the owner, written into the delta spec in 2e5b670);
+    docs/reference.md already says it
+  why: Point 2 of ADR 0030 names the only ends of a viewer page as a saved result
+    and the stop of the viewer, but the viewer also stops a page within about a second
+    once its run no longer waits at the gate the page serves (the behaviour the owner
+    kept for F269), so the decided point no longer says when a page ends.
+  where: docs/adr/0030-the-viewer-starts-the-review-page-of-a-gate.md:10
+  introduced_by: 2e5b670
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F283
+  pass: 3
+  check: adr
+  kind: finding
+  cites: ADR-FORMAT.md Review, questions 3 and 4
+  why: The option written in fix round 2, the kernel infers the kind from what a gate
+    carries, meets all three stated drivers (no workflow edit for a new method, the
+    command line serves every gate, the kernel still makes the one check), and its
+    rejection rests on concerns that no driver names (the later grant kind, the viewer
+    and loom status saying what a gate is about), so the drivers do not cover what
+    decides and the reasons do not follow from them.
+  where: docs/adr/0029-a-gate-declares-its-kind.md:17
+  introduced_by: 70dfa74
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F284
+  pass: 3
+  check: adr
+  kind: finding
+  cites: ADR-FORMAT.md Review, questions 3 and 4
+  why: The token in the query of every request meets all three stated drivers, and
+    its rejection (the token stays in the address bar, the history and the logs) follows
+    from none of them and even runs against the third driver as worded, 'the token
+    stays in the URL that the person opens', while Decided point 4 takes ?token= off
+    the address bar; the concern that decides between header and query is missing
+    from the drivers.
+  where: docs/adr/0031-the-viewers-token-stays-in-the-tab-of-the-run-page.md:17
+  introduced_by: 70dfa74
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F285
+  pass: 3
+  check: adr
+  kind: lead
+  cites: null
+  why: The status line of ADR 0020 now says that ADR 0029 changes its point 2 (the
+    viewer's own page answers a gate of every kind), but ADR 0029 names only ADR 0009
+    in its status line and nowhere says it changes ADR 0020, so the link runs one
+    way only.
+  where: docs/adr/0029-a-gate-declares-its-kind.md:3
+  introduced_by: 70dfa74
+  type: docs
+  route: null
+  outcome: null
+  debt: D245
+- id: F286
+  pass: 3
+  check: adr
+  kind: lead
+  cites: null
+  why: The Confirmation points at openspec/changes/gate-link/verify-checklist.md,
+    and the status line at line 3 at finding ids F233, F234 and F270 of the change's
+    findings.yaml; both move to the archive at Ship, so the path breaks and the ids
+    mean nothing to a later reader of the ADR.
+  where: docs/adr/0031-the-viewers-token-stays-in-the-tab-of-the-run-page.md:25
+  introduced_by: 70dfa74
+  type: docs
+  route: null
+  outcome: null
+  debt: D246
+- id: F287
+  pass: 3
+  check: unasked
+  kind: finding
+  cites: Searched gate-kinds 'A form declares its fields' (its refusal list names
+    fields on a non-form, a form with no field, an unknown type and a one_of with
+    no values) and its five scenarios, tasks 5.1 and 5.2, and the S5 Done when line;
+    none asks to refuse values on a text, number or boolean field.
+  why: The Go topology check refuses a form field that is not a one_of but declares
+    values ('only a one_of has values'), a refusal that no requirement, scenario,
+    task or Done when line asks for; only the Interface sheet of design.md names it.
+  where: internal/kernel/topology.go:510
+  introduced_by: 8bdd78b
+  type: code
+  route: test-first
+  outcome: answered
+  debt: null
+- id: F288
+  pass: 3
+  check: unasked
+  kind: finding
+  cites: Searched run-viewer 'The run page answers a waiting gate' (an input per field
+    of a form) and its scenarios, gate-kinds 'The answer of a form carries its fields'
+    (MAY carry a value for each other field), tasks 5.3 and 5.4, the S5 Done when
+    line, and verify-checklist.md steps 6 and 7; none says an untouched boolean is
+    sent as false.
+  why: The run page always sends a boolean field of a form, as false when the person
+    never ticked its checkbox, so the bundle of the next step holds false for an optional
+    boolean that the person did not give (the command line leaves it out), a behaviour
+    that no requirement, scenario, task or Done when line asks for.
+  where: internal/view/page/app.js:1983
+  introduced_by: 8bdd78b
+  type: code
+  route: owner
+  outcome: answered
+  debt: null
+- id: F289
+  pass: 3
+  check: unasked
+  kind: finding
+  cites: Searched run-viewer 'The run page answers a waiting gate' (the text of each
+    artifact a review shows), 'The page button shows a message' (which names only
+    the page button), 'The viewer shows the artifacts of a run' and its scenarios,
+    tasks 3.2 and 3.3, the S3 Done when line, and verify-checklist.md step 4; none
+    asks for a message in place of an artifact that cannot be read.
+  why: When the read of an artifact that a waiting review shows fails, the run page
+    shows the status and the message of the refusal in red in place of the text, a
+    behaviour that no requirement, scenario, task or Done when line asks for.
+  where: internal/view/page/app.js:2049
+  introduced_by: e2c2816
+  type: code
+  route: owner
+  outcome: answered
+  debt: null
+- id: F290
+  pass: 3
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: watch re-implements the test of waitsAt ("ok &&
+    r.Status == kernel.Waiting && step.ID == gate && r.Visits[gate] == visit") as
+    "!ok || r.Status != kernel.Waiting || step.ID != op.gate" without the visit, so
+    the two rules of "the wait is over" diverge: a run that leaves the gate and comes
+    back to it (revise) within one poll keeps its old page open and never reaches
+    forget, while PageError already counts it as another wait; watch could call waitsAt(run,
+    op.gate, op.visit).'
+  where: cmd/loom/view.go:394
+  introduced_by: 7de2fa0
+  type: code
+  route: null
+  outcome: null
+  debt: D247
+- id: F291
+  pass: 3
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Data Clumps: the pair gate and visit, "the wait" of a gate, travels
+    together in viewPageError{gate, visit, text}, viewPageEntry{gate, visit}, waitsAt(run,
+    gate, visit) and forget(run, gate, visit), and each call site unpacks it again
+    ("v.waitsAt(run, op.gate, op.visit)", "v.forget(run, e.gate, e.visit)"); one small
+    type for the wait, with its own waits-now check, would name it once.'
+  where: cmd/loom/view.go:176
+  introduced_by: 7de2fa0
+  type: code
+  route: null
+  outcome: null
+  debt: D248
+- id: F292
+  pass: 3
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Feature Envy / repeated read: PageError(run string) takes only the
+    run id and reads the run row again through waitsAt (store.Get), while its caller
+    pageErrorOf (internal/view/server.go:518) already holds that kernel.Run; with
+    the up to three calls of each stream tick (lead F272) a stream of a run with a
+    kept error now reads the store up to three more times every 250 ms, and the row
+    it judges can differ from the one in the doc; handing the run (status, state,
+    visits) to PageError would read it once.'
+  where: cmd/loom/view.go:371
+  introduced_by: 7de2fa0
+  type: code
+  route: null
+  outcome: null
+  debt: D249
+- id: F293
+  pass: 3
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Sleepy Test: TestTheStreamSendsTheDocumentAgainWhenAPageErrorComes
+    and TestTheStreamSendsTheDocumentAgainWhenThePageErrorIsCleared (line 244) each
+    wait "time.Sleep(settle)" (300 ms, server_live_test.go:31) before they change
+    the page error, so a slow machine can still race the first tick and a fast one
+    waits for nothing; the pattern comes from server_live_test.go, and the fix round
+    adds two more uses of it.'
+  where: internal/view/server_page_error_test.go:202
+  introduced_by: fd57ba5
+  type: test
+  route: null
+  outcome: null
+  debt: D250
+- id: F294
+  pass: 3
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.commit.body: write a body when the diff does not say
+    why: the reason, the rule that the change follows, or what the owner decided'
+  why: 'Past commit 859530c ''fix(view): keep the viewer token in a header and show
+    the error of a review page'' has no body, though its diff does not say why the
+    token moved out of the cookie: the cookie leak to a page on another port (CWE-200,
+    CWE-352) and the owner''s answers to F233 and F234.'
+  where: cmd/loom/view.go:1
+  introduced_by: 859530c
+  type: null
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F295
+  pass: 3
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.commit.body: write a body when the diff does not say
+    why: the reason, the rule that the change follows, or what the owner decided ("Decided
+    by the owner.")'
+  why: 'Past commit 7de2fa0 ''fix(cli): end a page error with the wait of its gate
+    and drop the index.html route'' has no body, though its diff does not say why:
+    both changes are the owner''s answers to F265 (''Remove it'') and F279 (''Clear
+    it when the run leaves the gate'').'
+  where: cmd/loom/view.go:1
+  introduced_by: 7de2fa0
+  type: null
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F296
+  pass: 3
+  check: code_review
+  kind: finding
+  cites: 'docs/principles.md rule 2, Violation: an error that is logged and dropped'
+  why: waitsAt drops the error of store.Get with no log and no report, and counts
+    an unreadable run as waiting, the same kind of dropped error as F258 that pass
+    1 fixed.
+  where: cmd/loom/view.go:343
+  introduced_by: 7de2fa0
+  type: null
+  route: fix
+  outcome: fixed
+  debt: null
+- id: F297
+  pass: 3
+  check: code_review
+  kind: finding
+  cites: 'docs/principles.md rule 2, Violation: an error that is logged and dropped'
+  why: watch drops each error of store.Get with continue, with no log and no report,
+    so a store that keeps failing leaves the page open with nothing told to the person,
+    the same kind of dropped error as F258 that pass 1 fixed.
+  where: cmd/loom/view.go:390
+  introduced_by: c389eea
+  type: null
+  route: fix
+  outcome: fixed
+  debt: null
+- id: F298
+  pass: 3
+  check: code_review
+  kind: answered
+  cites: i2c.yaml repo.rules.release.typing, build report title
+  why: 'Past commit dfbe28a ''docs(openspec): add the build report of gate-link''
+    holds only the build report, where the typing rule asks ''chore(openspec): record
+    the build report of gate-link''; the owner kept it (build-report.md, ### Answers,
+    2026-12-23T07:03Z).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F299
+  pass: 3
+  check: code_review
+  kind: answered
+  cites: 'docs/commits.md ## Scopes'
+  why: 'Past commit 53e20ba ''docs(gate-link): describe the gate answer path and the
+    waiting gate document'' uses the scope gate-link, which the scope table of docs/commits.md
+    does not hold; the owner kept it (build-report.md, ### Answers, 2026-12-23T07:03Z).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F300
+  pass: 3
+  check: code_review
+  kind: answered
+  cites: 'openspec/config.yaml rules.design: a record in docs/adr/ is written only
+    in explore; i2c.yaml repo.rules.decision_records: for a change, an ADR is written
+    in explore'
+  why: ADR 0031 was written in verify (70dfa74), not in explore, which the owner asked
+    for in the answer to F270 ('A new ADR that supersedes point 2').
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F301
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit dfbe28a: title type docs where the typing rule asks chore (owner answer
+    keep, 2026-12-23T07:03Z)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F302
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 53e20ba: scope gate-link not in the table of docs/commits.md (owner
+    answer keep, 2026-12-23T07:03Z)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F303
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 859530c: fix commit with no body on why (owner answer keep, 2026-12-23T08:23Z)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F304
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 7de2fa0: fix commit with no body on why (owner answer keep, 2026-12-23T08:23Z)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F305
+  pass: 4
+  check: unasked
+  kind: finding
+  cites: 'Searched run-viewer ''The viewer keeps the error of a page'' (page_error
+    only when a page fails or its result cannot be saved) and its three scenarios,
+    ''The viewer stops a page whose gate no longer waits'', ''The page button shows
+    a message'', review-pages ''A page ends with its command'', tasks 4.1 to 4.3,
+    the S4 Done when line, the design Interface sheet PageError bullet (a page that
+    failed or a result not saved) and verify-checklist.md step 11: none asks that
+    a store read error become a page_error'
+  why: 'The round 3 fix makes a store read error a page_error of the run: the page
+    watcher sets ''the viewer cannot read run <id>: <err>'' as the run''s page_error
+    while its page is open and no page failed, logs it once and clears it once the
+    run reads again (unread, readable, line 429), and fail and PageError (line 391)
+    append that text to a page error, behaviour that no requirement, scenario, task
+    or Done when line asks for and that no test covers.'
+  where: cmd/loom/view.go:429
+  introduced_by: d397605
+  type: null
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F306
+  pass: 4
+  check: adr
+  kind: lead
+  cites: null
+  why: The Confirmation of ADR 0031 names only step 10 of the checklist, which checks
+    the header, the clean address bar and the absent cookie, but the 401 message of
+    point 4 is checked by step 14, which it does not name, and nothing names a check
+    that the token is kept in the session storage of the tab.
+  where: docs/adr/0031-the-viewers-token-stays-in-the-tab-of-the-run-page.md:25
+  introduced_by: 70dfa74
+  type: docs
+  route: null
+  outcome: null
+  debt: D251
+- id: F307
+  pass: 4
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.commit.body: Wrap lines at 72 characters.'
+  why: 'Past commit d397605 ''fix(cli): show a store error of the page watcher on
+    the run page'' has its body as one line of 244 characters, where the commit rules
+    ask that body lines wrap at 72 characters.'
+  where: cmd/loom/view.go:1
+  introduced_by: d397605
+  type: null
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F308
+  pass: 4
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit dfbe28a ''docs(openspec): add the build report of gate-link''
+    holds only the build report, where the typing rule asks ''chore(openspec): record
+    the build report of gate-link''; the owner kept it (build-report.md, ### Answers,
+    2026-12-23T07:03Z).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F309
+  pass: 4
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit 53e20ba ''docs(gate-link): describe the gate answer path and the
+    waiting gate document'' uses the scope gate-link, which the scope table of docs/commits.md
+    does not hold; the owner kept it (build-report.md, ### Answers, 2026-12-23T07:03Z).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F310
+  pass: 4
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit 859530c ''fix(view): keep the viewer token in a header and show
+    the error of a review page'' has no body though its diff does not say why; the
+    owner kept it (build-report.md, ### Answers, 2026-12-23T08:23Z).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F311
+  pass: 4
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit 7de2fa0 ''fix(cli): end a page error with the wait of its gate
+    and drop the index.html route'' has no body though its diff does not say why;
+    the owner kept it (build-report.md, ### Answers, 2026-12-23T08:23Z).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F312
+  pass: 4
+  check: code_review
+  kind: answered
+  cites: null
+  why: ADR 0031 was written in verify (70dfa74), not in explore as openspec/config.yaml
+    asks, which the owner asked for in the answer to F270 ('A new ADR that supersedes
+    point 2').
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F313
+  pass: 4
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Temporary Field / Duplicated Code: the unread flag holds only while
+    watch runs, since only watch calls readable ("if e, ok := v.errs[run]; ok && e.unread
+    ... delete(v.errs, run)"), so after one failed store read followed by a page that
+    ends with the result none (finish returns, watch stops) the run page keeps "the
+    viewer cannot read run X" for as long as the run waits, though the store reads
+    again; and PageError appends unreadText to every kept text ("return e.text + \";
+    \" + unreadText(run, err)"), so an unread entry, whose text is already unreadText,
+    reads the same sentence twice, as F278 did with "nothing is saved"; none of these
+    store-error paths has a test, as viewPages holds a concrete *kernel.SQLite with
+    no seam for a failing read.'
+  where: cmd/loom/view.go:391
+  introduced_by: d397605
+  type: code
+  route: null
+  outcome: null
+  debt: D252
+- id: F314
+  pass: 4
+  check: smell
+  kind: finding
+  cites: CWE-200
+  why: 'history.replaceState only rewrites the session history entry of the tab; the
+    first navigation to the printed http://<addr>/?token=<token> is still recorded
+    in the browser global history and address-bar suggestions (and in synced history
+    where the browser syncs it), so the token stays readable to whoever reads that
+    profile, while run-viewer (line 209: "so that the token stays out of the browser
+    history") and the third driver of ADR 0031 claim it does not; the impact is low
+    for one person, as the token lives only as long as loom view.'
+  where: internal/view/page/app.js:58
+  introduced_by: 859530c
+  type: security
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F315
+  pass: 4
+  check: docs
+  kind: finding
+  cites: cmd/loom/view.go readable() deletes an unread page error once store.Get succeeds
+    (d397605), while reference.md line 141 says it lasts while that gate waits and
+    line 159 says it is there until a new page opens or the run leaves the gate
+  why: The viewer section says a page_error, including a store error of the viewer
+    reading the run, lasts while that gate waits and is cleared only by a new page
+    of the run, but the round 3 code clears the watcher's store error as soon as the
+    run reads again, so the doc states a lifetime that the store-error kind does not
+    have.
+  where: docs/reference.md:141
+  introduced_by: 6d80f87
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F316
+  pass: 4
+  check: docs
+  kind: finding
+  cites: 'cmd/loom/view.go unread() and readable() (d397605): the unread page error
+    ends at the next good read of the run'
+  why: The API row of GET /api/runs/<run> says the page_error is there until a new
+    page of the run opens or the run leaves that gate, but a page_error from the viewer
+    failing to read the run (which the same sentence names) goes away once the run
+    reads again, so the row names too few ends.
+  where: docs/reference.md:159
+  introduced_by: 6d80f87
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F317
+  pass: 4
+  check: docs
+  kind: lead
+  cites: null
+  why: The recall section says a person answers the gate review on the command line
+    or on the Plannotator page, and feedback-system.html line 1200 says the same,
+    though the viewer now answers a gate of every kind; the sentences are not false
+    but list the ways as if complete.
+  where: docs/reference.md:345
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: D253
+- id: F318
+  pass: 4
+  check: openspec
+  kind: finding
+  cites: 'run-viewer delta spec, Requirement: The viewer keeps the error of a page;
+    AGENTS.md: behaviour lives in OpenSpec specs'
+  why: 'Fix d397605 makes a store read error of the page watcher a third source of
+    page_error, with its own end (it clears once the run can be read again), which
+    docs/reference.md now states but the requirement names only a failed page and
+    a result that cannot be saved, design.md line 119 gives only the end by a new
+    page or a left gate, and no scenario or test covers it (WARNING: implementation
+    may diverge from spec).'
+  where: cmd/loom/view.go:426
+  introduced_by: d397605
+  type: null
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F319
+  pass: 5
+  check: adr
+  kind: finding
+  cites: ADR-FORMAT.md Review, question 4
+  why: The sentence that round 4 added to point 4, 'The token then is in the address
+    bar and in no later history entry', says the token stays in the address bar, which
+    contradicts the first sentence of point 4, the third driver (the token stays out
+    of the address bar) and the reason the query option is rejected, so the chosen
+    option as written does not meet its own driver.
+  where: docs/adr/0031-the-viewers-token-stays-in-the-tab-of-the-run-page.md:12
+  introduced_by: a2e7b20
+  type: docs
+  route: null
+  outcome: kept
+  debt: D259
+- id: F320
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit dfbe28a: title type docs where the typing rule asks chore (owner kept
+    it, past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F321
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 53e20ba: scope gate-link not in the table of docs/commits.md (owner
+    kept it, past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F322
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 859530c: fix commit with no body on why (owner kept it, past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F323
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 7de2fa0: fix commit with no body on why (owner kept it, past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F324
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit d397605: body line not wrapped at 72 (owner kept it, past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F325
+  pass: 5
+  check: scenario_line
+  kind: lead
+  cites: null
+  why: TestAnAnswerOfOneMiBMovesTheRunOn carries the Scenario line of the refusal
+    of a non-object answer, not the scenario of a 1 MiB answer
+  where: internal/view/server_answer_test.go:410
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D254
+- id: F326
+  pass: 5
+  check: openspec
+  kind: answered
+  cites: 'owner answer of round 4 (build-report.md Fix round 4): its test stays in
+    debt (D252)'
+  why: 'Scenario not covered: "A run that the viewer cannot read is shown on the run
+    page" of the new run-viewer requirement "The viewer shows an error of reading
+    the run" has no test and no checklist step; the owner kept its test as debt D252
+    in the answer of fix round 4.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F327
+  pass: 5
+  check: openspec
+  kind: finding
+  cites: 'run-viewer delta spec, Requirement: The viewer shows an error of reading
+    the run ("SHALL drop it once the run can be read again"); see F313 / D252'
+  why: 'Implementation may diverge from the new requirement: the read error is dropped
+    only by readable(), which only watch calls, so when a page ends (result none,
+    or its ctx stops watch) while an unread entry is kept, PageError keeps giving
+    "the viewer cannot read run X" for as long as the gate waits though the store
+    reads again; and when fail() records a page error while the run cannot be read,
+    it folds the read error into a page error entry (unread false), so that read error
+    part also never drops once the run reads again. This is the behaviour of lead
+    F313, already in debt D252, now breaking a SHALL.'
+  where: cmd/loom/view.go:382
+  introduced_by: d397605
+  type: code
+  route: null
+  outcome: kept
+  debt: D261
+- id: F328
+  pass: 5
+  check: unasked
+  kind: finding
+  cites: Searched run-viewer 'The viewer keeps the error of a page' and 'The viewer
+    shows an error of reading the run', review-pages 'A page ends with its command',
+    tasks 4.1 to 4.4, S4 Done when; none names output on stderr (only the S4 code
+    writer's assumption in build-report.md does)
+  why: loom view writes the error of each page that failed, of each result that could
+    not be saved, and of a run it cannot read (logged once per text) to stderr through
+    viewPages.logf, a behaviour that no requirement, scenario, task or Done when line
+    asks for; the specs ask only that the error be kept as page_error in the run document.
+  where: cmd/loom/view.go:209
+  introduced_by: c389eea
+  type: null
+  route: null
+  outcome: kept
+  debt: D264
+- id: F329
+  pass: 5
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md ## Standards and records, Docs: plain English with short sentences'
+  why: The bullet of the review page button holds one sentence of 87 words, which
+    a2e7b20 made longer with a nested clause on when each page_error ends, where the
+    docs rule asks for short sentences.
+  where: docs/reference.md:141
+  introduced_by: a2e7b20
+  type: docs
+  route: null
+  outcome: kept
+  debt: D265
+- id: F330
+  pass: 5
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md ## Standards and records, Docs: plain English with short sentences'
+  why: The sentence of the --addr bullet on how the run page keeps the token is 82
+    words long, after a2e7b20 put a parenthesis with a semicolon on the history into
+    it, where the docs rule asks for short sentences.
+  where: docs/reference.md:150
+  introduced_by: a2e7b20
+  type: docs
+  route: null
+  outcome: kept
+  debt: D266
+- id: F331
+  pass: 5
+  check: code_review
+  kind: lead
+  cites: null
+  why: Point 4 of ADR 0031 now says 'The token then is in the address bar and in no
+    later history entry', which states the opposite of the sentence before it, that
+    the run page takes ?token= off the address bar.
+  where: docs/adr/0031-the-viewers-token-stays-in-the-tab-of-the-run-page.md:12
+  introduced_by: a2e7b20
+  type: docs
+  route: null
+  outcome: null
+  debt: D255
+- id: F332
+  pass: 5
+  check: code_review
+  kind: answered
+  cites: 'build-report.md ### Answers, 2026-12-23T07:03Z'
+  why: 'Past commit dfbe28a ''docs(openspec): add the build report of gate-link''
+    holds only the build report, where the typing rule asks ''chore(openspec): record
+    the build report of gate-link''; the owner kept it.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F333
+  pass: 5
+  check: code_review
+  kind: answered
+  cites: 'build-report.md ### Answers, 2026-12-23T07:03Z'
+  why: 'Past commit 53e20ba ''docs(gate-link): describe the gate answer path and the
+    waiting gate document'' uses the scope gate-link, which the scope table of docs/commits.md
+    does not hold; the owner kept it.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F334
+  pass: 5
+  check: code_review
+  kind: answered
+  cites: 'build-report.md ### Answers, 2026-12-23T08:23Z'
+  why: 'Past commit 859530c ''fix(view): keep the viewer token in a header and show
+    the error of a review page'' has no body though its diff does not say why; the
+    owner kept it.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F335
+  pass: 5
+  check: code_review
+  kind: answered
+  cites: 'build-report.md ### Answers, 2026-12-23T08:23Z'
+  why: 'Past commit 7de2fa0 ''fix(cli): end a page error with the wait of its gate
+    and drop the index.html route'' has no body though its diff does not say why;
+    the owner kept it.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F336
+  pass: 5
+  check: code_review
+  kind: answered
+  cites: 'build-report.md ### Answers, 2026-12-23T08:47Z'
+  why: 'Past commit d397605 ''fix(cli): show a store error of the page watcher on
+    the run page'' has its body as one line of 244 characters, where the commit rules
+    ask that body lines wrap at 72; the owner kept it.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F337
+  pass: 5
+  check: code_review
+  kind: answered
+  cites: the owner's answer to F270 ('A new ADR that supersedes point 2')
+  why: ADR 0031 was written in verify (70dfa74), not in explore as openspec/config.yaml
+    asks, which the owner asked for.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F338
+  pass: 5
+  check: docs
+  kind: finding
+  cites: internal/view/page/app.js:57-58 deletes the token from the URL and calls
+    history.replaceState; docs/reference.md:150 says the page takes ?token= off the
+    address bar (sentence added in a2e7b20)
+  why: Point 4 of ADR 0031 says 'The token then is in the address bar and in no later
+    history entry', but the run page takes ?token= off the address bar, so the sentence
+    states the opposite of what the page does and of the bold line of the same point.
+  where: docs/adr/0031-the-viewers-token-stays-in-the-tab-of-the-run-page.md:12
+  introduced_by: a2e7b20
+  type: docs
+  route: null
+  outcome: kept
+  debt: D260
+- id: F339
+  pass: 5
+  check: docs
+  kind: finding
+  cites: cmd/loom/view.go:333-346 (fail appends unreadText to the page error it keeps,
+    d397605), view.go:397 (PageError returns e.text once the run reads), view.go:446
+    (readable runs only from watch); the sentence was added in a2e7b20
+  why: The viewer section says the error of reading the run ends once the run can
+    be read again, but when a page fails while the store cannot be read, fail bakes
+    'the viewer cannot read run <id>' into the stored page error, which PageError
+    keeps giving for as long as the gate waits after the run reads again, and an unread
+    error kept when a page ends with none is never cleared, as only watch calls readable.
+  where: docs/reference.md:141
+  introduced_by: a2e7b20
+  type: docs
+  route: null
+  outcome: kept
+  debt: D262
+- id: F340
+  pass: 5
+  check: docs
+  kind: finding
+  cites: cmd/loom/view.go:337 and 346 (fail keeps the joined text as a page error,
+    d397605), view.go:389-397 (PageError), view.go:446 (readable only from watch);
+    the sentence was added in a2e7b20
+  why: The API row of GET /api/runs/<run> says the error of reading the run is there
+    until the run can be read again, but a read error that fail joined to the error
+    of a page stays in page_error while the gate waits after the run reads again,
+    and an unread error left when a page ends with none stays until a new page or
+    the end of the wait.
+  where: docs/reference.md:159
+  introduced_by: a2e7b20
+  type: docs
+  route: null
+  outcome: kept
+  debt: D263
+- id: F341
+  pass: 5
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: Server.answer copies the body reading of abandon
+    step for step, the third copy after start ("mime.ParseMediaType ... != \"application/json\"",
+    "json.NewDecoder(http.MaxBytesReader(w, r.Body, startBodyLimit))", "req is a pointer
+    so that the body null is seen and refused as no object, as in abandon", "if _,
+    err := dec.Token(); err != io.EOF"), so a change of the rule for a JSON body (its
+    limit, null, a second object) has to be made in three routes; one decodeOneObject(w,
+    r, &req, what) helper would hold it once.'
+  where: internal/view/server.go:321
+  introduced_by: a16606d
+  type: code
+  route: null
+  outcome: null
+  debt: D256
+- id: F342
+  pass: 5
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Comments smell: the comment says the token is kept in "the sessionStorage
+    of its tab, which no other tab and no other port reads", but pageButton opens
+    the review tab with window.open("", "_blank") and no noopener ("const tab = window.open(\"\",
+    \"_blank\"); if (tab) tab.opener = null;", line 2013), and a browser copies the
+    session storage of the opener into a tab opened that way, so that tab holds the
+    token too, for the viewer origin only; the review origin still cannot read it,
+    but the comment and ADR 0031 point 4 overstate the scope, and window.open with
+    "noopener" (then setting the address on the returned null is not possible) or
+    opening the tab after the answer would keep the copy out.'
+  where: internal/view/page/app.js:49
+  introduced_by: 859530c
+  type: code
+  route: null
+  outcome: null
+  debt: D257
+- id: F343
+  pass: 5
+  check: smell
+  kind: outside
+  cites: null
+  why: The viewer sends no X-Frame-Options or frame-ancestors header, so on loopback,
+    where there is no token, another site could frame the run page; a gate answer,
+    an abandon or a start sits behind two clicks (the button, then the confirm).
+  where: internal/view/server.go:131
+  introduced_by: null
+  type: security
+  route: null
+  outcome: null
+  debt: D258
+- id: F344
+  pass: 5
+  check: merge
+  kind: finding
+  cites: main 05346111a4c4d89202f3cf202a9e4e09cf2779e6
+  why: Merging origin/main into main conflicts in docs/reference.md.
+  where: null
+  introduced_by: null
+  type: null
+  route: merge
+  outcome: fixed
+  debt: null

@@ -25,7 +25,8 @@ import (
 //
 // The expected manifest is the topology that modules/research declared: the
 // agent step scope with a limit of three visits, the gate plan with the
-// answers approve and revise, its methods command and annotate on plan.md,
+// answers approve and revise as a review that shows plan.md with the page
+// of modules/plannotator,
 // the agent step research with the secret search_key from BRAVE_API_KEY, the
 // agent step write, the feedback block of report.md and the memory recall.
 
@@ -50,6 +51,16 @@ type deepResearchStep struct {
 	Answers   []string             `json:"answers"`
 	Methods   []deepResearchMethod `json:"methods"`
 	On        map[string]string    `json:"on"`
+	GateKind  string               `json:"gate_kind"`
+	Shows     []string             `json:"shows"`
+	Page      *deepResearchPage    `json:"page"`
+}
+
+// deepResearchPage is the page of a review gate in the manifest.
+type deepResearchPage struct {
+	Module   string            `json:"module"`
+	Function string            `json:"function"`
+	Results  map[string]string `json:"results"`
 }
 
 // deepResearchManifest is the part of workflows/deep-research/workflow.json
@@ -207,9 +218,12 @@ func TestDeepResearchWorkflowManifestKeepsTheOrderOfTheSteps(t *testing.T) {
 }
 
 // Requirement: the gate plan as the topology of modules/research declared
-// it: the answers approve and revise, answered on the command line or on a
-// page of modules/plannotator that shows plan.md.
+// it: the answers approve and revise, as a review that shows plan.md with a
+// page of modules/plannotator (gate-methods, "The deep-research workflow
+// declares its methods").
 func TestDeepResearchWorkflowManifestDeclaresTheGatePlan(t *testing.T) {
+	// Scenario: A run of the deep-research workflow shows the methods of its report
+	// Fails when: the gate plan of workflows/deep-research is no gate with the answers approve and revise, still lists methods, or is not a review that shows plan.md with a page of ../../modules/plannotator that maps approve to approve and feedback to revise
 	plan := deepResearchStepOf(t, readDeepResearchManifest(t), "plan")
 	if plan.Kind != "gate" {
 		t.Errorf("the step plan has the kind %q, want gate", plan.Kind)
@@ -217,22 +231,20 @@ func TestDeepResearchWorkflowManifestDeclaresTheGatePlan(t *testing.T) {
 	if want := []string{"approve", "revise"}; !slices.Equal(plan.Answers, want) {
 		t.Errorf("the gate plan declares the answers %v, want %v", plan.Answers, want)
 	}
-	var kinds []string
-	for _, method := range plan.Methods {
-		kinds = append(kinds, method.Kind)
+	if plan.Methods != nil {
+		t.Errorf("the gate plan lists the methods %+v, want none", plan.Methods)
 	}
-	if want := []string{"command", "annotate"}; !slices.Equal(kinds, want) {
-		t.Fatalf("the gate plan lists the methods %v, want %v", kinds, want)
+	if plan.GateKind != "review" || !slices.Equal(plan.Shows, []string{"plan.md"}) {
+		t.Errorf("the gate plan is of the gate kind %q and shows %v, want review and [plan.md]", plan.GateKind, plan.Shows)
 	}
-	annotate := plan.Methods[1]
-	if annotate.Module != "../../modules/plannotator" {
-		t.Errorf("the method annotate of plan points to %q, want ../../modules/plannotator", annotate.Module)
+	if plan.Page == nil {
+		t.Fatalf("the gate plan names no page")
 	}
-	if want := []string{"plan.md"}; !slices.Equal(annotate.Inputs, want) {
-		t.Errorf("the method annotate of plan has the inputs %v, want %v", annotate.Inputs, want)
+	if plan.Page.Module != "../../modules/plannotator" {
+		t.Errorf("the page of plan points to %q, want ../../modules/plannotator", plan.Page.Module)
 	}
-	if want := map[string]string{"approve": "approve", "feedback": "revise"}; !maps.Equal(annotate.Results, want) {
-		t.Errorf("the method annotate of plan maps the results %v, want %v", annotate.Results, want)
+	if want := map[string]string{"approve": "approve", "feedback": "revise"}; !maps.Equal(plan.Page.Results, want) {
+		t.Errorf("the page of plan maps the results %v, want %v", plan.Page.Results, want)
 	}
 }
 

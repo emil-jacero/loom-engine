@@ -11,21 +11,23 @@ import (
 	"github.com/emil-jacero/loom-engine/internal/kernel"
 )
 
-// The methods of the toy topology, in the form of assumption A13. The page
-// module is the module plannotator of the workflow folder.
+// The methods of report.md in the toy topology, in the form of assumption
+// A13, and the fields of its gate review when it is a review with a page.
+// The page module is the module plannotator of the workflow folder.
 const (
 	commandMethod  = `{"kind": "command"}`
-	gatePageMethod = `{"kind": "annotate", "module": "./modules/plannotator", "function": "annotate",
-		"inputs": ["report.md"], "results": {"approve": "approve", "feedback": "revise"}}`
+	reviewWithPage = `"gate_kind": "review", "shows": ["report.md"],
+		"page": {"module": "./modules/plannotator", "function": "annotate", "results": {"approve": "approve", "feedback": "revise"}}`
 	artifactPageMethod = `{"kind": "annotate", "module": "./modules/plannotator", "function": "annotate"}`
 )
 
-// methodsTopology is the topology of answerTopology, with a list of methods
-// on the gate review and on report.md. An empty list text means no list.
-func methodsTopology(gateMethods, artifactMethods string) string {
+// methodsTopology is the topology of answerTopology, with the fields given
+// on the gate review and a list of methods on report.md. An empty text means
+// no fields, a choice, and no list.
+func methodsTopology(gateFields, artifactMethods string) string {
 	gate := ""
-	if gateMethods != "" {
-		gate = `, "methods": [` + gateMethods + `]`
+	if gateFields != "" {
+		gate = `, ` + gateFields
 	}
 	artifact := ""
 	if artifactMethods != "" {
@@ -70,41 +72,6 @@ func newMethodsWorld(t *testing.T, topology string) gateWorld {
 
 // commandWord matches the method name command as a whole word.
 var commandWord = regexp.MustCompile(`\bcommand\b`)
-
-// Scenario: A gate with no list takes an answer from the command line.
-// Done when: loom answer is accepted at a gate with no list.
-// Guard: loom answer does this today; the test keeps it while the methods are added.
-func TestMethodsGateWithNoListTakesAnAnswerFromTheCommandLine(t *testing.T) {
-	w := newMethodsWorld(t, methodsTopology("", ""))
-	got := loom(t, "answer", w.run, "approve")
-	if strings.Contains(got, "waiting") {
-		t.Errorf("the answer printed a waiting run:\n%s", got)
-	}
-	if status := loom(t, "status", w.run); strings.Contains(status, "waiting") {
-		t.Errorf("the run still waits after the answer:\n%s", status)
-	}
-}
-
-// Scenario: A gate that lists only a page refuses the command line.
-// Done when: loom answer is refused at a toy gate that lists only a page.
-func TestMethodsGateThatListsOnlyAPageRefusesTheCommandLine(t *testing.T) {
-	w := newMethodsWorld(t, methodsTopology(gatePageMethod, ""))
-	got := loomFails(t, "answer", w.run, "approve")
-	mustContain(t, "the error", got, "annotate")
-	w.stillWaits(t)
-	if n := len(answerLines(loom(t, "feedback", "list", w.run))); n != 0 {
-		t.Errorf("the refused answer stored %d records of kind answer, want 0", n)
-	}
-}
-
-// Scenario: A gate that does not list the command line refuses the answer
-// (gate-answers).
-func TestAnswerAtAGateThatDoesNotListTheCommandLineIsRefused(t *testing.T) {
-	w := newMethodsWorld(t, methodsTopology(gatePageMethod, ""))
-	got := loomFails(t, "answer", w.run, "approve")
-	mustContain(t, "the error", got, "command line", "annotate")
-	w.stillWaits(t)
-}
 
 // Scenario: An artifact that lists only a page refuses a comment from the
 // command line.
@@ -181,25 +148,42 @@ func TestMethodsAnswerFromTheCommandLineNamesTheCommandLine(t *testing.T) {
 	}
 }
 
-// Scenario: A waiting gate shows its methods. The two names stand on one
-// line, so a stray word elsewhere in the output does not count.
-func TestMethodsWaitingGateShowsItsMethods(t *testing.T) {
-	w := newMethodsWorld(t, methodsTopology(commandMethod+", "+gatePageMethod, ""))
+func TestMethodsWaitingReviewShowsItsKindAndItsMethods(t *testing.T) {
+	// Scenario: A waiting gate shows its methods
+	// Fails when: loom status of a run that waits at a review gate with a page prints no line "gate      review", or no line "methods   command, viewer, annotate" with the three methods in that order
+	w := newMethodsWorld(t, methodsTopology(reviewWithPage, ""))
 	got := loom(t, "status", w.run)
-	for line := range strings.SplitSeq(got, "\n") {
-		if commandWord.MatchString(line) && strings.Contains(line, "annotate") {
-			return
-		}
-	}
-	t.Errorf("the status names the methods command and annotate on no line:\n%s", got)
+	mustHaveLines(t, "loom status", got, "gate      review", "methods   command, viewer, annotate")
 }
 
-// Scenario: A gate with no list shows the command line.
+func TestMethodsWaitingReviewWithNoPageShowsNoPage(t *testing.T) {
+	// Scenario: A waiting gate shows its methods
+	// Fails when: loom status of a run that waits at a review gate that names no page names the method annotate, which only a review with a page has (design.md, Interface sheet, loom commands), or does not print "gate      review" and "methods   command, viewer"
+	w := newMethodsWorld(t, methodsTopology(`"gate_kind": "review", "shows": ["report.md"]`, ""))
+	got := loom(t, "status", w.run)
+	mustHaveLines(t, "loom status", got, "gate      review", "methods   command, viewer")
+}
+
 func TestMethodsGateWithNoListShowsTheCommandLine(t *testing.T) {
+	// Scenario: A gate with no list shows the command line
+	// Guard: loom status prints this since slice S1.
+	// Fails when: loom status of a run that waits at a gate with no gate_kind prints no line "gate      choice", or no line "methods   command, viewer"
 	w := newMethodsWorld(t, methodsTopology("", ""))
 	got := loom(t, "status", w.run)
-	if !commandWord.MatchString(got) {
-		t.Errorf("the status does not name the method command:\n%s", got)
+	mustHaveLines(t, "loom status", got, "gate      choice", "methods   command, viewer")
+}
+
+// mustHaveLines checks that the output holds each line given as a whole line.
+func mustHaveLines(t *testing.T, what, got string, lines ...string) {
+	t.Helper()
+	have := map[string]bool{}
+	for l := range strings.SplitSeq(got, "\n") {
+		have[strings.TrimRight(l, " ")] = true
+	}
+	for _, l := range lines {
+		if !have[l] {
+			t.Errorf("%s prints no line %q:\n%s", what, l, got)
+		}
 	}
 }
 

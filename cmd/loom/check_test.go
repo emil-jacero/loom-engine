@@ -458,9 +458,11 @@ func TestStartAndServeManifestWorkflowRunsPerStepModulesWithConfig(t *testing.T)
 }
 
 // Scenario: An annotate page module never receives --allow-llm, and manifest
-// loading in loom open uses the resolved annotate module (local absolute path
-// or remote Git ref) with function defaulted to "annotate".
+// loading in loom open uses the resolved page module of a review gate (local
+// absolute path or remote Git ref) with function defaulted to "annotate".
 func TestOpenManifestWorkflowUsesResolvedAnnotateModuleWithoutAllowLLM(t *testing.T) {
+	// Scenario: A review with a page starts a run
+	// Fails when: loom start refuses a review that shows report.md with a page of a module and no function, or loom open does not call the function annotate of the resolved module, local or remote, or hands it --allow-llm
 	bin, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -498,15 +500,9 @@ func TestOpenManifestWorkflowUsesResolvedAnnotateModuleWithoutAllowLLM(t *testin
 				"review": {
 					"kind": "gate",
 					"answers": ["approve", "revise"],
-					"methods": [
-						{"kind": "command"},
-						{
-							"kind": "annotate",
-							"module": "../../modules/plannotator",
-							"inputs": ["report.md"],
-							"results": {"approve": "approve", "feedback": "revise"}
-						}
-					],
+					"gate_kind": "review",
+					"shows": ["report.md"],
+					"page": {"module": "../../modules/plannotator", "results": {"approve": "approve", "feedback": "revise"}},
 					"on": {"approve": "publish", "revise": "write"}
 				},
 				"publish": {
@@ -570,14 +566,9 @@ func TestOpenManifestWorkflowUsesResolvedAnnotateModuleWithoutAllowLLM(t *testin
 				"review": {
 					"kind": "gate",
 					"answers": ["approve", "revise"],
-					"methods": [
-						{
-							"kind": "annotate",
-							"module": "`+remoteRef+`",
-							"inputs": ["report.md"],
-							"results": {"approve": "approve", "feedback": "revise"}
-						}
-					],
+					"gate_kind": "review",
+					"shows": ["report.md"],
+					"page": {"module": "`+remoteRef+`", "results": {"approve": "approve", "feedback": "revise"}},
 					"on": {"approve": "publish", "revise": "write"}
 				},
 				"publish": {

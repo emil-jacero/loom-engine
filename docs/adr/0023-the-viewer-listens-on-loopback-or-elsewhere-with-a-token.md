@@ -1,6 +1,6 @@
 # The viewer listens on the loopback address, or on another address with a token
 
-Status: decided by the owner, 2026-12-21, in the Idea phase of the change `journal-replay`. The change `journal-replay` builds it.
+Status: decided by the owner, 2026-12-21, in the Idea phase of the change `journal-replay`. The change `journal-replay` builds it. Point 2 is superseded by ADR 0031, 2026-12-23, for how the token is carried and which requests need it.
 
 **Context.** The viewer shows every prompt and reply of every run, and its Start button queues a run that spends money once `loom serve` takes it. Any web page in the person's browser can send a request to a server on localhost. ADR 0010 accepted an open port for a page that lives a few minutes; the viewer can run for days. The owner reaches other local services over a private network from other devices. This decision binds the server of `loom view` and its command line. The drivers, in order, are: no prompt and no paid run reachable by default, and a way to open the viewer from another device on purpose.
 

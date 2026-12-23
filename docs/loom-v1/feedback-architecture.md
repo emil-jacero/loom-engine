@@ -1,6 +1,6 @@
 # Feedback architecture for milestone 2
 
-Status: draft, 2026-11-27. Written during the explore step for milestone 2 (`docs/roadmap.md`, section 2). It records the design as discussed so far, at a high level. It is not complete: the open points are listed at the end.
+Status: draft, 2026-11-27. The list of methods on a gate, which this note describes, is superseded by ADR 0029 (2026-12-22): a gate declares its kind, each method serves the kinds it can, and a review gate names its page. An artifact keeps its list of methods. Written during the explore step for milestone 2 (`docs/roadmap.md`, section 2). It records the design as discussed so far, at a high level. It is not complete: the open points are listed at the end.
 
 Each decision carries a mark:
 

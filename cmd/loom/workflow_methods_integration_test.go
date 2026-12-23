@@ -58,16 +58,11 @@ func checkReportMethods(t *testing.T, module string) {
 	t.Errorf("the fields of %s do not name the methods command and annotate under report.md:\n%s", module, fields)
 }
 
-// Scenario: A run of the stub workflow shows the methods of its plan gate.
-// Done when: loom status names the methods command and annotate for that gate.
 func TestWorkflowStubPlanGateShowsItsMethods(t *testing.T) {
+	// Scenario: A run of the stub workflow shows the methods of its plan gate
+	// Fails when: loom status of a run of workflows/stub that waits at plan prints no line "gate      review", or no line "methods   command, viewer, annotate"
 	got := stubRunAtPlanGate(t)
-	for line := range strings.SplitSeq(got, "\n") {
-		if strings.HasPrefix(line, "methods") && commandWord.MatchString(line) && strings.Contains(line, "annotate") {
-			return
-		}
-	}
-	t.Errorf("the status of the stub's plan gate names the methods command and annotate on no line:\n%s", got)
+	mustHaveLines(t, "loom status", got, "gate      review", "methods   command, viewer, annotate")
 }
 
 // Scenario: A run of the stub workflow lists its plan.

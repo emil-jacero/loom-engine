@@ -852,7 +852,7 @@ footer li { margin-bottom: 4px; }
 
         <rect x="267" y="68" width="208" height="46" rx="5" class="box"/>
         <text x="277" y="87" class="cd">sqlite.go &amp; store.go</text>
-        <text x="277" y="103" class="sub">4 tables, Bundle, Finish, Answer</text>
+        <text x="277" y="103" class="sub">4 tables, Bundle, Finish, AnswerGate</text>
 
         <rect x="267" y="122" width="208" height="46" rx="5" class="box"/>
         <text x="277" y="141" class="cd">feedback.go &amp; feedbackstore.go</text>
@@ -957,7 +957,7 @@ footer li { margin-bottom: 4px; }
       <tbody>
         <tr data-cat="feedback"><td><span class="badge b-lm">Feedback</span></td><td class="mono">internal/kernel/feedback.go</td><td class="mono">CheckRecord, CheckPageRecord, checkQuote, checkItem, checkRating, checkCorrection</td><td>Pure validation of feedback records against a run's topology and artifact bytes; sets <code>failed</code> on page quote faults.</td></tr>
         <tr data-cat="feedback"><td><span class="badge b-lm">Feedback</span></td><td class="mono">internal/kernel/feedbackstore.go</td><td class="mono">AddFeedback, insertFeedback, Feedback</td><td>Append-only inserts into SQLite <code>feedback</code> table (<code>f-&lt;seq&gt;</code>), atomic verification of <code>repeats</code> references.</td></tr>
-        <tr data-cat="feedback"><td><span class="badge b-lm">Feedback</span></td><td class="mono">internal/kernel/sqlite.go</td><td class="mono">schema, OpenSQLite, Answer, AnswerFromPage, Bundle, Finish</td><td>SQLite schema (<code>runs</code>, <code>journal</code>, <code>feedback</code>, <code>revisions</code>); single-transaction gate answer + feedback persistence.</td></tr>
+        <tr data-cat="feedback"><td><span class="badge b-lm">Feedback</span></td><td class="mono">internal/kernel/sqlite.go</td><td class="mono">schema, OpenSQLite, AnswerGate, Bundle, Finish</td><td>SQLite schema (<code>runs</code>, <code>journal</code>, <code>feedback</code>, <code>revisions</code>); single-transaction gate answer + feedback persistence.</td></tr>
         <tr data-cat="feedback"><td><span class="badge b-lm">Feedback</span></td><td class="mono">cmd/loom/feedback.go</td><td class="mono">feedbackOne, feedbackImport, feedbackList, loadRecordFile, checkedRow</td><td>CLI commands <code>loom feedback comment|rate|correct|accept|import|list</code> and shared row-validation helper.</td></tr>
         <tr data-cat="feedback"><td><span class="badge b-lm">Feedback</span></td><td class="mono">cmd/loom/feedback_fields.go</td><td class="mono">feedbackFields</td><td>Prints declared scopes, artifact methods, ratings, and correctable JSON item fields for a run.</td></tr>
         <tr data-cat="feedback"><td><span class="badge b-lm">Feedback</span></td><td class="mono">internal/kernel/topology.go<br>internal/kernel/schema/workflow.cue</td><td class="mono">Feedback, Slots, Snapshot, Method, #Workflow</td><td>CUE schema and Go structural validation for <code>feedback</code>, <code>slots</code>, <code>snapshot</code>, and gate/artifact <code>methods</code>.</td></tr>
@@ -1274,7 +1274,7 @@ footer li { margin-bottom: 4px; }
     <h3>4A. Feedback Store &amp; Pure Validator</h3>
     <span class="comp-files">internal/kernel/feedback.go · feedbackstore.go · sqlite.go · cmd/loom/feedback.go · feedback_fields.go</span>
   </div>
-  <p>Loom enforces a single canonical record schema (ADR 0008) across all five kinds of feedback and all entry points. Validation is split cleanly between pure domain logic (<code>CheckRecord</code> / <code>CheckPageRecord</code>, zero I/O) and transactional persistence (<code>AddFeedback</code> / <code>Answer</code>).</p>
+  <p>Loom enforces a single canonical record schema (ADR 0008) across all five kinds of feedback and all entry points. Validation is split cleanly between pure domain logic (<code>CheckRecord</code> / <code>CheckPageRecord</code>, zero I/O) and transactional persistence (<code>AddFeedback</code> / <code>AnswerGate</code>).</p>
 
   <figure>
     <div class="scroll">
@@ -1365,7 +1365,7 @@ footer li { margin-bottom: 4px; }
         <path d="M 710 220 L 728 220 L 728 310 L 736 310" class="lnd"/>
       </svg>
     </div>
-    <figcaption><strong>Figure 6 — Feedback validation and transactional persistence pipeline.</strong> CLI entries use strict <code>CheckRecord</code>; browser pages use <code>CheckPageRecord</code> so an unmatched quote is marked instead of discarded. Notice how <code>store.Answer()</code> commits the journal event, the synthetic <code>FeedbackAnswer</code> row, every attached feedback row, and the run state transition inside one atomic SQLite transaction.</figcaption>
+    <figcaption><strong>Figure 6: Feedback validation and transactional persistence pipeline.</strong> CLI entries use strict <code>CheckRecord</code>; browser pages use <code>CheckPageRecord</code> so an unmatched quote is marked instead of discarded. Notice how <code>store.AnswerGate()</code> commits the journal event, the synthetic <code>FeedbackAnswer</code> row, every attached feedback row, and the run state transition inside one atomic SQLite transaction.</figcaption>
   </figure>
 
   <div class="tbl">
@@ -1398,7 +1398,7 @@ footer li { margin-bottom: 4px; }
     <h3>4B. Gate Methods &amp; Plannotator Review Page</h3>
     <span class="comp-files">internal/kernel/page.go · cmd/loom/open.go · cmd/loom/review.go · modules/plannotator/</span>
   </div>
-  <p>Gates and artifacts declare which review <code>methods</code> they permit (ADR 0009): <code>command</code> (CLI) and/or <code>annotate</code> (a browser page served by a Dagger module). The Go kernel never mentions Plannotator by name (ADR 0010); any Dagger module honoring the <code>annotate</code> function signature and <code>/result</code> JSON contract can drop right in.</p>
+  <p>An artifact declares which review <code>methods</code> it permits (ADR 0009): <code>command</code> (CLI) and/or <code>annotate</code> (a browser page served by a Dagger module). A gate no longer lists methods: it declares its gate kind, each method serves the kinds it can, and a review gate names its page (ADR 0029). The Go kernel never mentions Plannotator by name (ADR 0010); any Dagger module honoring the <code>annotate</code> function signature and <code>/result</code> JSON contract can drop right in.</p>
 
   <figure>
     <div class="scroll">
@@ -1428,7 +1428,7 @@ footer li { margin-bottom: 4px; }
         <rect x="30" y="274" width="414" height="92" rx="6" class="okb"/>
         <text x="42" y="294" class="h hok">Save &amp; Teardown (open.go / review.go)</text>
         <text x="42" y="311" class="sub">• CheckPageRecord(): quoteFault → kept with failed mark</text>
-        <text x="42" y="326" class="sub">• open: map via method.results → AnswerFromPage() (1 tx)</text>
+        <text x="42" y="326" class="sub">• open: map via page.results → AnswerGate(annotate) (1 tx)</text>
         <text x="42" y="341" class="sub">• review: approve prepends accept → AddFeedback()</text>
         <text x="42" y="357" class="m">• page.Close() SIGKILLs pgid; prints loom review cmd</text>
 

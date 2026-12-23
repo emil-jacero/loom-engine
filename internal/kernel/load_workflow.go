@@ -30,7 +30,9 @@ type LoadedWorkflow struct {
 	Modules  map[string]PinnedModule
 }
 
-// LoadWorkflow reads, validates, resolves, and pins the workflow folder at dir.
+// LoadWorkflow reads, validates, resolves, and pins the workflow folder at dir:
+// the module of each agent step, of the page of each review gate, and of each
+// annotate method of a feedback artifact.
 // Local module paths resolve relative to dir and must contain dagger-module.toml.
 // Remote Git references must carry an explicit @ref; OCI and unpinned remote
 // references are refused.
@@ -87,18 +89,17 @@ func LoadWorkflow(dir string) (LoadedWorkflow, error) {
 			step.Module = pinned.Ref
 			modules[step.ID] = pinned
 		case KindGate:
-			for j := range step.Methods {
-				if step.Methods[j].Kind != MethodAnnotate {
-					continue
-				}
-				owner := fmt.Sprintf("gate %q annotate method", step.ID)
-				pinned, err := pin(owner, step.Methods[j].Module)
-				if err != nil {
-					return LoadedWorkflow{}, err
-				}
-				step.Methods[j].Module = pinned.Ref
-				modules[fmt.Sprintf("gate:%s:%d", step.ID, j)] = pinned
+			if step.Page == nil {
+				continue
 			}
+			pinned, err := pin(fmt.Sprintf("gate %q page", step.ID), step.Page.Module)
+			if err != nil {
+				return LoadedWorkflow{}, err
+			}
+			page := *step.Page
+			page.Module = pinned.Ref
+			step.Page = &page
+			modules[fmt.Sprintf("gate:%s:page", step.ID)] = pinned
 		}
 	}
 

@@ -8,7 +8,7 @@ Status: approved by the owner, 2026-11-22. MVP step 2 in `docs/mvp.md`. Signatur
 loom-engine/
 ├── go.mod                  # modernc.org/sqlite (ADR 0006), cuelang.org/go (ADR 0018), oras-go (ADR 0027)
 ├── cmd/loom/main.go        # start, status, answer, serve and the other commands
-├── cmd/loom/view.go        # view: serves the viewer (ADR 0020, ADR 0023)
+├── cmd/loom/view.go        # view: serves the viewer (ADR 0020, ADR 0023, ADR 0031)
 ├── internal/kernel/
 │   ├── topology.go         # Topology, Step
 │   ├── next.go             # Next(): no I/O
@@ -62,7 +62,11 @@ type Step struct {
     Snapshot   string            // agent: the argument that takes the snapshot folder
     Answers    []string          // gate
     On         map[string]string // outcome or answer -> step id, "deliver" or "abandon"
-    Methods    []Method          // gate: how a person answers (optional)
+    GateKind   string            // gate: "choice", "review" or "form"; absent means a choice
+    Shows      []string          // gate: the artifacts that a review shows
+    Page       *ReviewPage       // gate: the page of a review (optional): module, function, results
+    Fields     map[string]Field  // gate: the fields of a form: type, required, values
+    Methods    []Method          // gate: the old list of methods, read only from a stored run
 }
 
 type Outcome string // done, ask, escalate, limit, invalid
@@ -93,7 +97,7 @@ type Store interface {
     Begin(Run, bundle []byte) error      // start record, status running, Launches+1
     Retry(Run, reason string) error      // loom.retry record, status ready
     Finish(Run, Record, state string, Status, visits map[string]int) error
-    Answer(runID, answer, comment string) error // answer record and Next(), together
+    AnswerGate(run string, a GateAnswer) ([]string, error) // answer record and Next(), together
     Abandon(run, by, reason string) (Status, error) // a person's end of an open run
     EndStopped(run string) error         // the end of a stopping run
     Get(id string) (Run, bool, error)    // one run
@@ -233,7 +237,7 @@ loom serve
    └─ store.Finish(run, endRecord(env, digests), state, status, visits)
 ```
 
-`loom answer` calls `store.Answer`, which applies `Next()` to the gate's answer. `loom abandon` and the viewer call `store.Abandon`.
+`loom answer` and the viewer call `store.AnswerGate`, which applies `Next()` to the gate's answer. `loom abandon` and the viewer call `store.Abandon`.
 
 ## Test expectations
 

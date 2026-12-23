@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -50,6 +51,12 @@ const usage = `usage:
                                        workflow has to exist
   loom status [run]                    list the runs, or show one
   loom answer <run> <answer> [--comment "..."] [--feedback <file>]
+               [--field <name>=<value>]...
+                                       answer a waiting gate. A form takes
+                                       its fields with --field, once for
+                                       each field: a number for a number
+                                       field, true or false for a boolean,
+                                       and the text as it is for the rest
   loom abandon <run> [--reason "<text>"]
                                        end a ready or waiting run for good
                                        as abandoned, at its state, or set a
@@ -57,7 +64,8 @@ const usage = `usage:
                                        serve ends; the journal names the
                                        command line as who asked, and the
                                        reason
-  loom open <run>                      open the page of a waiting gate, and
+  loom open <run>                      open the page of a waiting review
+                                       gate on the artifact it shows, and
                                        save the answer it hands in
   loom review <run> <artifact>         open the page of an artifact, and
                                        store the feedback it hands in
@@ -104,8 +112,9 @@ const usage = `usage:
                                        or on --addr, until it is stopped.
                                        On an address that is not loopback,
                                        the URL it prints holds a new token,
-                                       and a request needs that token or
-                                       the cookie it sets
+                                       and each request to the API needs it,
+                                       in the header Authorization: Bearer
+                                       or in ?token=
 
 environment:
   LOOM_HOME       where loom.db and artifacts/ are (default .loom)
@@ -485,8 +494,10 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 		fmt.Fprintf(out, "snapshot  %s, digest %s: %s\n", frozen.Workflow, frozen.Digest, artifacts.Path(frozen.Digest))
 	}
 	if step, _ := r.Topology.Step(r.State); r.Status == kernel.Waiting {
+		// The gate kind of the waiting gate, and the methods that serve it.
 		fmt.Fprintf(out, "answers   %s\n", strings.Join(step.Answers, ", "))
-		fmt.Fprintf(out, "methods   %s\n", strings.Join(kernel.MethodKinds(step.Methods), ", "))
+		fmt.Fprintf(out, "gate      %s\n", step.GateKindOf())
+		fmt.Fprintf(out, "methods   %s\n", strings.Join(step.GateMethods(), ", "))
 	}
 
 	// The last step that ended shows what a gate asks about, or why a run
@@ -543,6 +554,7 @@ func answer(store *kernel.SQLite, args []string, out io.Writer) error {
 	// The comment flag may come after the positional arguments, which the
 	// flag package does not allow.
 	var pos []string
+	var fieldFlags []string
 	comment, file := "", ""
 	for i := 0; i < len(args); i++ {
 		name, isFlag := strings.TrimLeft(args[i], "-"), strings.HasPrefix(args[i], "-")
@@ -557,12 +569,21 @@ func answer(store *kernel.SQLite, args []string, out io.Writer) error {
 			file = args[i]
 		case isFlag && strings.HasPrefix(name, "feedback="):
 			file = strings.TrimPrefix(name, "feedback=")
+		case isFlag && name == "field" && i+1 < len(args):
+			i++
+			fieldFlags = append(fieldFlags, args[i])
+		case isFlag && strings.HasPrefix(name, "field="):
+			fieldFlags = append(fieldFlags, strings.TrimPrefix(name, "field="))
 		default:
 			pos = append(pos, args[i])
 		}
 	}
 	if len(pos) != 2 {
-		return errors.New(`usage: loom answer <run> <answer> [--comment "..."] [--feedback <file>]`)
+		return errors.New(`usage: loom answer <run> <answer> [--comment "..."] [--feedback <file>] [--field <name>=<value>]...`)
+	}
+	fields, err := readFieldFlags(store, pos[0], fieldFlags)
+	if err != nil {
+		return err
 	}
 	var rows []kernel.FeedbackRow
 	if file != "" {
@@ -571,7 +592,8 @@ func answer(store *kernel.SQLite, args []string, out io.Writer) error {
 			return err
 		}
 	}
-	if err := store.Answer(pos[0], pos[1], comment, rows...); err != nil {
+	_, err = store.AnswerGate(pos[0], kernel.GateAnswer{Method: kernel.MethodCommand, Answer: pos[1], Comment: comment, Fields: fields, Rows: rows})
+	if err != nil {
 		var refused *kernel.RefusedRow
 		if errors.As(err, &refused) {
 			return fmt.Errorf("feedback record: %w", refused)
@@ -584,6 +606,55 @@ func answer(store *kernel.SQLite, args []string, out io.Writer) error {
 	}
 	fmt.Fprintf(out, "%s: %s at %s\n", r.ID, r.Status, r.State)
 	return nil
+}
+
+// readFieldFlags reads each --field name=value, split on the first equals
+// sign, by the type of the field in the form at which the run waits: a number
+// for a number, true or false for a boolean, and the text as it is for the
+// rest. A name that the gate does not declare, or a run that waits at no
+// form, keeps the value as text, and AnswerGate refuses it with its own
+// message.
+func readFieldFlags(store *kernel.SQLite, run string, flags []string) (map[string]json.RawMessage, error) {
+	if len(flags) == 0 {
+		return nil, nil
+	}
+	var declared map[string]kernel.Field
+	if r, _, err := store.Get(run); err == nil {
+		if step, ok := r.Topology.Step(r.State); ok {
+			declared = step.Fields
+		}
+	}
+	out := map[string]json.RawMessage{}
+	for _, flag := range flags {
+		name, value, ok := strings.Cut(flag, "=")
+		if !ok || name == "" {
+			return nil, errors.New("a field takes <name>=<value>")
+		}
+		var v any = value
+		switch declared[name].Type {
+		case kernel.FieldNumber:
+			n, err := strconv.ParseFloat(value, 64)
+			if err != nil || math.IsNaN(n) || math.IsInf(n, 0) {
+				return nil, fmt.Errorf("the field %q is a number and %q does not read as one", name, value)
+			}
+			v = n
+		case kernel.FieldBoolean:
+			switch value {
+			case "true":
+				v = true
+			case "false":
+				v = false
+			default:
+				return nil, fmt.Errorf("the field %q is a boolean and %q is not true or false", name, value)
+			}
+		}
+		raw, err := json.Marshal(v)
+		if err != nil {
+			return nil, err
+		}
+		out[name] = raw
+	}
+	return out, nil
 }
 
 func serve(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, artifacts kernel.Artifacts, args []string) error {

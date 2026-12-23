@@ -13,7 +13,7 @@ person ──▶ loom CLI ──▶ store (SQLite) ◀──▶ kernel loop ─�
 
 | Component | What it does |
 |---|---|
-| `loom` CLI | One Go binary. `start`, `status` and `answer` read and write the store. `serve` runs the kernel loop. `view` serves a page on the store (ADR 0020). |
+| `loom` CLI | One Go binary. `start`, `status` and `answer` read and write the store. `serve` runs the kernel loop. `view` serves a page on the store (ADR 0020), where a person also answers a gate and opens its review page (ADR 0030). |
 | Kernel loop | Picks a run that is `ready`, launches its step, records the result and picks the next state. It writes the journal, and it is the only writer of the artifact directory. |
 | Model proxy | Part of the kernel. It runs in `loom serve`, between the Dagger engine and the model provider (ADR 0007). It writes the journal entries of each model call, and their bodies to the store (ADR 0021, ADR 0022). |
 | Store | One SQLite file. `runs` holds where each run is, and `journal` holds what happened (ADR 0006). `bodies` holds the raw request and reply of each model call (ADR 0022). |

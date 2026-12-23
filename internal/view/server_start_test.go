@@ -277,7 +277,7 @@ func TestAStartForAnotherHostNameQueuesNothing(t *testing.T) {
 func TestAStartWithoutTheTokenQueuesNothing(t *testing.T) {
 	// Scenario: A run is queued
 	// Guard: the guard of S2 refuses it already; it holds before the route exists.
-	// Fails when: on an address that is not loopback, a POST /api/runs with neither the token nor its cookie reaches Start
+	// Fails when: on an address that is not loopback, a POST /api/runs with no token reaches Start
 	h, s := startWithToken(t)
 	r := httptest.NewRequest(http.MethodPost, "/api/runs", strings.NewReader(skyRun))
 	r.Host = otherAddr
@@ -289,22 +289,32 @@ func TestAStartWithoutTheTokenQueuesNothing(t *testing.T) {
 	}
 }
 
-func TestAStartWithTheCookieOfTheTokenIsQueued(t *testing.T) {
-	// Scenario: A run is queued
-	// Fails when: on an address that is not loopback, the route refuses a POST /api/runs that carries the cookie loom_view that the token set
+func TestAStartWithTheTokenInTheHeaderIsQueued(t *testing.T) {
+	// Scenario: Another address needs the token
+	// Fails when: on an address that is not loopback, the route refuses a POST /api/runs that carries the header Authorization: Bearer <token>, or does not reach Start once
 	h, s := startWithToken(t)
-	c := viewCookie(serve(h, get(otherAddr, "/?token="+theToken)))
-	if c == nil {
-		t.Fatal("GET / with the token set no cookie loom_view")
-	}
 	r := httptest.NewRequest(http.MethodPost, "/api/runs", strings.NewReader(skyRun))
 	r.Host = otherAddr
 	r.Header.Set("Origin", "http://"+otherAddr)
 	r.Header.Set("Content-Type", "application/json")
-	r.AddCookie(&http.Cookie{Name: c.Name, Value: c.Value})
-	queuedID(t, serve(h, r))
+	queuedID(t, serve(h, bearer(r, theToken)))
 	if len(s.calls()) != 1 {
 		t.Fatalf("Start was called %d times, want once", len(s.calls()))
+	}
+}
+
+func TestAStartWithTheTokenOnlyInACookieQueuesNothing(t *testing.T) {
+	// Scenario: A cookie is no token
+	// Fails when: on an address that is not loopback, a POST /api/runs that carries the token only in a cookie loom_view is answered with another status than 401, or reaches Start
+	h, s := startWithToken(t)
+	r := httptest.NewRequest(http.MethodPost, "/api/runs", strings.NewReader(skyRun))
+	r.Host = otherAddr
+	r.Header.Set("Origin", "http://"+otherAddr)
+	r.Header.Set("Content-Type", "application/json")
+	r.AddCookie(&http.Cookie{Name: "loom_view", Value: theToken})
+	status, raw := answer(serve(h, r))
+	if status != http.StatusUnauthorized || len(s.calls()) != 0 {
+		t.Fatalf("POST /api/runs with the token only in a cookie: status %d and %d calls of Start, want 401 and none: %s", status, len(s.calls()), raw)
 	}
 }
 

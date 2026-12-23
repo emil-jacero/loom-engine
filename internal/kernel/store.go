@@ -241,8 +241,9 @@ type Store interface {
 	// step, of the run's own artifact or of the project artifact of the
 	// memory it names, and moves the run to its next state.
 	Finish(run Run, rec Record, state string, status Status, visits map[string]int) error
-	// Answer records a gate's answer and applies Next to it.
-	Answer(runID, answer, comment string, rows ...FeedbackRow) error
+	// AnswerGate records the answer of a gate through the method that gave
+	// it, and applies Next to it. It returns the ids of the rows given.
+	AnswerGate(run string, a GateAnswer) ([]string, error)
 	// Abandon ends a ready or waiting run as abandoned at a person's
 	// request, with an end record that names who asked and the reason, and
 	// gives a running run a stop request, which sets it to stopping. It

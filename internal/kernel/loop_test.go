@@ -193,7 +193,7 @@ func TestAnEndedRunIsNeverPicked(t *testing.T) {
 	if len(h.runner.calls) != launches {
 		t.Errorf("a delivered run was launched again")
 	}
-	if err := h.store.Answer(r.ID, "yes", ""); err == nil {
+	if _, err := h.store.AnswerGate(r.ID, GateAnswer{Method: MethodCommand, Answer: "yes"}); err == nil {
 		t.Errorf("a delivered run accepted an answer")
 	}
 }
@@ -215,11 +215,11 @@ func TestMaxVisitsEndsTheReviseLoop(t *testing.T) {
 func TestAnAnswerMustBeOneOfTheGates(t *testing.T) {
 	h := newHarness(t, topology(t, research), researchReplies())
 	r := h.start()
-	if err := h.store.Answer(r.ID, "approve", ""); err == nil {
+	if _, err := h.store.AnswerGate(r.ID, GateAnswer{Method: MethodCommand, Answer: "approve"}); err == nil {
 		t.Errorf("a run that is not at a gate accepted an answer")
 	}
 	h.drain()
-	if err := h.store.Answer(r.ID, "maybe", ""); err == nil {
+	if _, err := h.store.AnswerGate(r.ID, GateAnswer{Method: MethodCommand, Answer: "maybe"}); err == nil {
 		t.Errorf("the gate accepted an answer it does not have")
 	}
 	h.expect(r.ID, Waiting, "plan")

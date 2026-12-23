@@ -309,7 +309,7 @@ func (f Feedback) check() error {
 			}
 		}
 		if a.Methods != nil {
-			if err := checkMethods(a.Methods, nil); err != nil {
+			if err := checkMethods(a.Methods); err != nil {
 				return fmt.Errorf("topology: feedback methods of %q: %w", art, err)
 			}
 		}
@@ -334,16 +334,17 @@ const (
 	MethodAnnotate = "annotate" // a page that a module function serves
 )
 
-// Method is one way through which a person answers a gate or gives feedback
-// on an artifact. A method of the kind annotate names the module function
-// that serves the page. At a gate it also names the one artifact it shows
-// and maps each result of the page to an answer of the gate.
+// Method is one way through which a person gives feedback on an artifact.
+// A method of the kind annotate names the module function that serves the
+// page. A gate stored before gate kinds holds a list of methods too: there
+// a method annotate also names the one artifact it shows and maps each
+// result of the page to an answer of the gate (GatePage, GateShows).
 type Method struct {
 	Kind     string            `json:"kind"`
 	Module   string            `json:"module,omitempty"`
 	Function string            `json:"function,omitempty"`
-	Inputs   []string          `json:"inputs,omitempty"`  // gate: the one artifact the page shows
-	Results  map[string]string `json:"results,omitempty"` // gate: page result -> answer
+	Inputs   []string          `json:"inputs,omitempty"`  // old gate: the one artifact the page shows
+	Results  map[string]string `json:"results,omitempty"` // old gate: page result -> answer
 }
 
 // MethodKinds returns the kinds of a list of methods, in the order of the
@@ -373,13 +374,12 @@ func AllowsMethod(methods []Method, kind string) bool {
 	return slices.Contains(MethodKinds(methods), kind)
 }
 
-// The results a page of the kind annotate hands in at a gate.
+// The results a page hands in at a review gate.
 var pageResults = []string{"approve", "feedback"}
 
-// checkMethods refuses a list of methods that is not well formed. A gate
-// passes its declared answers. An artifact passes nil, and then a method
-// may name no input and no result.
-func checkMethods(methods []Method, gate *Step) error {
+// checkMethods refuses a list of methods of an artifact that is not well
+// formed. A method of an artifact names no input and no result.
+func checkMethods(methods []Method) error {
 	if len(methods) == 0 {
 		return errors.New("the list of methods is empty")
 	}
@@ -395,7 +395,7 @@ func checkMethods(methods []Method, gate *Step) error {
 				return fmt.Errorf("method %d: the method %q names no module, function, input or result", i+1, MethodCommand)
 			}
 		case MethodAnnotate:
-			if err := checkAnnotate(m, gate); err != nil {
+			if err := checkAnnotate(m); err != nil {
 				return fmt.Errorf("method %d: %w", i+1, err)
 			}
 		default:
@@ -405,59 +405,156 @@ func checkMethods(methods []Method, gate *Step) error {
 	return nil
 }
 
-func checkAnnotate(m Method, gate *Step) error {
+func checkAnnotate(m Method) error {
 	if m.Module == "" {
 		return fmt.Errorf("the method %q has no module", MethodAnnotate)
 	}
 	if m.Function == "" {
 		return fmt.Errorf("the method %q has no function", MethodAnnotate)
 	}
-	if gate == nil {
-		if m.Inputs != nil {
-			return fmt.Errorf("the method %q of an artifact names no input, because the artifact is its input", MethodAnnotate)
+	if m.Inputs != nil {
+		return fmt.Errorf("the method %q of an artifact names no input, because the artifact is its input", MethodAnnotate)
+	}
+	if m.Results != nil {
+		return fmt.Errorf("the method %q of an artifact names no result, because it answers no gate", MethodAnnotate)
+	}
+	return nil
+}
+
+// gateKinds are the gate kinds that a workflow may declare.
+var gateKinds = []string{GateChoice, GateReview, GateForm}
+
+// check refuses a list of methods on any step, and a gate whose form is not
+// well formed: an unknown gate kind, shows or a page on a gate that is not
+// a review, a review that shows nothing, and a page that shows other than
+// one artifact, has no module, or maps a result that is unknown or an
+// answer that the gate does not declare. It names the step.
+func (s Step) check() error {
+	if s.Methods != nil {
+		if s.Kind != KindGate {
+			return fmt.Errorf("topology: step %q is of the kind %q and takes no list of methods", s.ID, s.Kind)
 		}
-		if m.Results != nil {
-			return fmt.Errorf("the method %q of an artifact names no result, because it answers no gate", MethodAnnotate)
+		return fmt.Errorf("topology: gate %q lists methods, and a gate lists no methods: it declares its gate_kind (%s), "+
+			"and each method that serves that kind answers it", s.ID, strings.Join(gateKinds, " or "))
+	}
+	if s.Kind != KindGate {
+		return nil
+	}
+	if s.GateKind != "" && !slices.Contains(gateKinds, s.GateKind) {
+		return fmt.Errorf("topology: gate %q has the unknown gate_kind %q (gate kinds: %s)", s.ID, s.GateKind, strings.Join(gateKinds, ", "))
+	}
+	kind := s.GateKindOf()
+	if kind != GateForm && s.Fields != nil {
+		return fmt.Errorf("topology: gate %q is a %s and declares fields, and only a form takes fields", s.ID, kind)
+	}
+	if kind == GateForm {
+		if s.Shows != nil {
+			return fmt.Errorf("topology: gate %q is a form and declares shows, and only a review shows artifacts", s.ID)
+		}
+		if s.Page != nil {
+			return fmt.Errorf("topology: gate %q is a form and names a page, and only a review has a page", s.ID)
+		}
+		return s.checkFields()
+	}
+	if kind != GateReview {
+		if s.Shows != nil {
+			return fmt.Errorf("topology: gate %q is a %s and declares shows, and only a review shows artifacts", s.ID, kind)
+		}
+		if s.Page != nil {
+			return fmt.Errorf("topology: gate %q is a %s and names a page, and only a review has a page", s.ID, kind)
 		}
 		return nil
 	}
-	if len(m.Inputs) != 1 {
-		return fmt.Errorf("the method %q names %d inputs, and a page takes one input", MethodAnnotate, len(m.Inputs))
+	if len(s.Shows) == 0 {
+		return fmt.Errorf("topology: gate %q is a review and shows nothing: a review declares shows, a list of one or more artifact names", s.ID)
 	}
-	if strings.TrimSpace(m.Inputs[0]) == "" {
-		return fmt.Errorf("the method %q names an input with no name, and a page takes one input", MethodAnnotate)
-	}
-	for _, result := range pageResults {
-		answer, ok := m.Results[result]
-		if !ok {
-			return fmt.Errorf("the method %q maps no answer to the result %q", MethodAnnotate, result)
-		}
-		if !slices.Contains(gate.Answers, answer) {
-			return fmt.Errorf("the method %q maps the result %q to %q, which the gate does not declare (answers: %s)",
-				MethodAnnotate, result, answer, strings.Join(gate.Answers, ", "))
+	for _, name := range s.Shows {
+		if strings.TrimSpace(name) == "" {
+			return fmt.Errorf("topology: gate %q shows an artifact with no name", s.ID)
 		}
 	}
-	for _, result := range slices.Sorted(maps.Keys(m.Results)) {
-		if !slices.Contains(pageResults, result) {
-			return fmt.Errorf("the method %q maps the unknown result %q, want %q and %q", MethodAnnotate, result, pageResults[0], pageResults[1])
+	if s.Page == nil {
+		return nil
+	}
+	if len(s.Shows) != 1 {
+		return fmt.Errorf("topology: gate %q has a page and shows %d artifacts, and a page shows one artifact", s.ID, len(s.Shows))
+	}
+	if err := s.Page.check(s.Answers); err != nil {
+		return fmt.Errorf("topology: the page of gate %q %w", s.ID, err)
+	}
+	return nil
+}
+
+// FieldTypes are the types of a field of a form.
+var FieldTypes = []string{FieldText, FieldNumber, FieldBoolean, FieldOneOf}
+
+// checkFields refuses a form that declares no field, a field of an unknown
+// type, a pick with no values, and values on a field that is not a pick. It
+// names the gate and the field.
+func (s Step) checkFields() error {
+	if len(s.Fields) == 0 {
+		return fmt.Errorf("topology: gate %q is a form and declares no field: a form declares fields, a map of one or more fields", s.ID)
+	}
+	for _, name := range slices.Sorted(maps.Keys(s.Fields)) {
+		f := s.Fields[name]
+		if strings.TrimSpace(name) == "" {
+			return fmt.Errorf("topology: gate %q declares a field with no name", s.ID)
+		}
+		if !slices.Contains(FieldTypes, f.Type) {
+			return fmt.Errorf("topology: gate %q: field %q has the unknown type %q (types: %s)", s.ID, name, f.Type, strings.Join(FieldTypes, ", "))
+		}
+		if f.Type == FieldOneOf && len(f.Values) == 0 {
+			return fmt.Errorf("topology: gate %q: field %q is a one_of and declares no values: a pick declares values, a list of one or more texts", s.ID, name)
+		}
+		if f.Type != FieldOneOf && f.Values != nil {
+			return fmt.Errorf("topology: gate %q: field %q is a %s and declares values, and only a one_of has values", s.ID, name, f.Type)
 		}
 	}
 	return nil
 }
 
-// check refuses a list of methods on a step that is not a gate, and a list
-// on a gate that is not well formed. It names the step.
-func (s Step) check() error {
-	if s.Methods == nil {
-		return nil
+// check refuses a page with no module or no function, and a map of results
+// that misses approve or feedback, maps an unknown result, or maps to an
+// answer that is not one of the gate's answers.
+func (p ReviewPage) check(answers []string) error {
+	if strings.TrimSpace(p.Module) == "" {
+		return errors.New("has no module")
 	}
-	if s.Kind != KindGate {
-		return fmt.Errorf("topology: step %q is of the kind %q and takes no list of methods", s.ID, s.Kind)
+	if strings.TrimSpace(p.Function) == "" {
+		return errors.New("has no function")
 	}
-	if err := checkMethods(s.Methods, &s); err != nil {
-		return fmt.Errorf("topology: methods of gate %q: %w", s.ID, err)
+	for _, result := range slices.Sorted(maps.Keys(p.Results)) {
+		if !slices.Contains(pageResults, result) {
+			return fmt.Errorf("maps the unknown result %q, want %q and %q", result, pageResults[0], pageResults[1])
+		}
+	}
+	for _, result := range pageResults {
+		answer, ok := p.Results[result]
+		if !ok {
+			return fmt.Errorf("maps no answer to the result %q", result)
+		}
+		if !slices.Contains(answers, answer) {
+			return fmt.Errorf("maps the result %q to %q, which the gate does not declare (answers: %s)",
+				result, answer, strings.Join(answers, ", "))
+		}
 	}
 	return nil
+}
+
+// The types of a field of a form.
+const (
+	FieldText    = "text"
+	FieldNumber  = "number"
+	FieldBoolean = "boolean"
+	FieldOneOf   = "one_of"
+)
+
+// Field is one field of a form gate: its type, whether an answer must give
+// it, and for a one_of the values that it may take.
+type Field struct {
+	Type     string   `json:"type"`
+	Required bool     `json:"required,omitempty"`
+	Values   []string `json:"values,omitempty"`
 }
 
 // Step is one state of a run. An agent step is launched. A gate waits for an
@@ -472,8 +569,21 @@ type Step struct {
 	Answers   []string          `json:"answers,omitempty"`    // gate
 	On        map[string]string `json:"on,omitempty"`         // outcome or answer -> step id, deliver, or abandon
 
-	// Methods lists how a person answers the gate. It is optional. A gate
-	// with no list takes the command line only.
+	// GateKind is the gate kind of a gate: choice, review, or empty, which
+	// is a choice. Shows names the artifacts that a review shows, and Page
+	// is the page of a review, which is optional. Fields declares the fields
+	// of a form. GateKindOf, GateShows and GatePage read them.
+	GateKind string           `json:"gate_kind,omitempty"` // gate
+	Shows    []string         `json:"shows,omitempty"`     // gate: review
+	Page     *ReviewPage      `json:"page,omitempty"`      // gate: review
+	Fields   map[string]Field `json:"fields,omitempty"`    // gate: form
+
+	// Methods lists the methods of a gate in the old form, as a run stored
+	// before gate kinds holds it. A workflow manifest may not declare it.
+	// GateKindOf reads it as a gate kind: a list that holds a method
+	// annotate is a review, with the page and the input of that method, and
+	// any other list a choice. The command line and the viewer serve every
+	// kind (GateMethods).
 	Methods []Method `json:"methods,omitempty"` // gate
 
 	// BuiltinTools names the tools of the runner's own that the step's model
