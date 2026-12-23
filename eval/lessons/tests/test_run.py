@@ -112,6 +112,19 @@ class Run(unittest.TestCase):
         for name in ("by kind", "learners", "rules", "marks", "met", "once", "no answer"):
             self.assertEqual(got[name], want[name], name)
 
+    def test_a_dry_run_asks_about_ten_notices_and_judges_no_mark(self):
+        with standin.running(cases.DRY) as url:
+            look = Look(self.folder, cases.DRY)
+            look.run(self.client(url).call, **QUIET)
+        asked = {json.loads(line)["id"] for path in self.folder.rglob("*.jsonl") for line in path.read_text().splitlines()}
+        self.assertEqual(len(asked), 10)
+        numbers = self.numbers(look)
+        self.assertFalse(numbers["counts"])
+        page = report.text(numbers, json.loads(report.MARKS.read_text()))
+        self.assertIn("Its cases never count", page)
+        self.assertNotIn("The test passes", page)
+        self.assertNotIn("does not pass", page)
+
     def test_a_key_that_is_refused_is_no_wrong_answer(self):
         class Refuses(standin._Handler):
             def do_POST(self):
