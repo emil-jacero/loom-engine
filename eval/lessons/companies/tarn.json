@@ -1,0 +1,87 @@
+{
+  "name": "tarn",
+  "line": "Tarn is an Irish contractor with 250 people. It does building work, technical installations and the upkeep of buildings.",
+  "rules": [
+    {
+      "text": "EU money pays for a part of it: partner. Tarn cannot do the paperwork of EU funds alone.",
+      "answer": "partner",
+      "when": [
+        {
+          "field": "eu-funds",
+          "is": [
+            "eu-funds"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "The buyer talks with chosen bidders before it decides, by a restricted or a negotiated procedure: bid. Tarn wins when it can explain itself.",
+      "answer": "bid",
+      "when": [
+        {
+          "field": "procedure",
+          "is": [
+            "neg-w-call",
+            "restricted",
+            "comp-dial"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Building work, or design and engineering for buildings: watch. The order book for building is full until summer.",
+      "answer": "watch",
+      "when": [
+        {
+          "field": "category",
+          "is": [
+            "45",
+            "71",
+            "44",
+            "70"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "The buyer is in Ireland, Malta or Cyprus: bid. The crews are near.",
+      "answer": "bid",
+      "when": [
+        {
+          "field": "country",
+          "is": [
+            "MLT",
+            "CYP",
+            "IRL"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Repair, maintenance, cleaning, waste or grounds: partner. Tarn's upkeep crews work only on the islands.",
+      "answer": "partner",
+      "when": [
+        {
+          "field": "category",
+          "is": [
+            "50",
+            "51",
+            "90",
+            "98",
+            "77"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Everything else: skip.",
+      "answer": "skip",
+      "when": []
+    }
+  ],
+  "change": {
+    "rule": 4,
+    "answer": "skip",
+    "text": "The buyer is in Ireland, Malta or Cyprus: skip. The crews are booked abroad."
+  }
+}

@@ -243,7 +243,7 @@ func TestAnAbandonThatFailsForAnotherReasonAnswers500WithItsMessage(t *testing.T
 	h, a, id := abandonOnLoopback(t)
 	a.fail = errors.New("database is locked")
 	status, raw := answer(serve(h, postAbandonOf(id, wrongMemory)))
-	if status != http.StatusInternalServerError || strings.TrimSpace(raw) != "database is locked" {
+	if status != http.StatusInternalServerError || sentence(raw) != "database is locked" {
 		t.Fatalf("an abandon that fails with \"database is locked\": status %d with %q, want 500 with that message", status, strings.TrimSpace(raw))
 	}
 }

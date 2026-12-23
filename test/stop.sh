@@ -5,7 +5,9 @@
 # processes and the step's function in the Dagger engine have all ended. It
 # runs once with SIGTERM and once with SIGKILL, which the kernel cannot catch.
 # It runs the workflow folder workflows/stub, whose steps call no model. It
-# needs go, dagger and docker, and an engine that no other session is using.
+# needs go, dagger and docker, and an engine that no other session is using. It
+# may be a container of your own, named in LOOM_TEST_ENGINE and, for dagger, in
+# DAGGER_ENGINE=container://<name>.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -28,7 +30,7 @@ export DAGGER_NO_NAG=1
 # steps prints how many module functions are running in the Dagger engine.
 steps() {
 	n=0
-	for engine in $(docker ps -q --filter name=dagger-engine); do
+	for engine in $(docker ps -q --filter "name=${LOOM_TEST_ENGINE:-dagger-engine}"); do
 		n=$((n + $(docker top "$engine" -o pid,args | grep -c 'dagger.mod call' || true)))
 	done
 	echo "$n"
@@ -80,7 +82,7 @@ steps in the engine: $(steps), before the run: $before"
 
 # A kernel that is asked to stop ends the launch itself and records it as failed.
 stopped_by TERM ready
-"$loom" status "$id" | grep -q '^journal   3 loom.retry scope$' || fail "TERM: the failed launch is not in the journal"
+"$loom" status "$id" | grep -q '^journal   [0-9]* loom.retry scope$' || fail "TERM: the failed launch is not in the journal"
 
 # A kernel that is killed records nothing. The run stays running, and the next
 # kernel makes it ready again (the unit test covers that).

@@ -117,6 +117,16 @@ func answer(resp *http.Response) (int, string) {
 	return resp.StatusCode, string(raw)
 }
 
+// sentence reads the error of an answer of the API, {"error": <sentence>}, and
+// gives the whole answer when it has another form.
+func sentence(raw string) string {
+	var refused struct{ Error string }
+	if json.Unmarshal([]byte(raw), &refused) != nil || refused.Error == "" {
+		return raw
+	}
+	return refused.Error
+}
+
 // queuedID reads the id of the answer to a POST /api/runs, which must be 201.
 func queuedID(t *testing.T, resp *http.Response) string {
 	t.Helper()
@@ -222,7 +232,7 @@ func TestARefusedStartShowsTheMessageOfLoomStart(t *testing.T) {
 	h, s := startOnLoopback(t)
 	s.refuse = errors.New(noWorkflowRefusal)
 	_, raw := answer(serve(h, postRuns(`{"workflow": "recall", "question": "what did people say?"}`)))
-	if strings.TrimSpace(raw) != noWorkflowRefusal {
+	if sentence(raw) != noWorkflowRefusal {
 		t.Fatalf("the answer to a refused start is\n%s\nwant the message of loom start\n%s", raw, noWorkflowRefusal)
 	}
 }

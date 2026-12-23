@@ -94,14 +94,14 @@ func bindRevision(memory string, rev Revision) (BoundMemory, error) {
 }
 
 // NewestThatCounts returns the newest revision of an artifact that counts:
-// one that a person made, or one whose run is delivered (assumption A15 of
+// one that a person or a program made, or one whose run is delivered (assumption A15 of
 // add-project-artifacts). The bool is false when no revision counts.
 func (s *SQLite) NewestThatCounts(artifact string) (Revision, bool, error) {
 	var v Revision
 	err := s.db.QueryRow(`SELECT v.artifact, v.number, v.digest, v.media_type, v.maker, v.run, v.step, v.why, v.time
 		FROM revisions v LEFT JOIN runs r ON v.maker = ? AND r.id = v.run
-		WHERE v.artifact = ? AND (v.maker = ? OR r.status = ?)
-		ORDER BY v.number DESC LIMIT 1`, MakerRun, artifact, MakerPerson, Delivered).
+		WHERE v.artifact = ? AND (v.maker <> ? OR r.status = ?)
+		ORDER BY v.number DESC LIMIT 1`, MakerRun, artifact, MakerRun, Delivered).
 		Scan(&v.Artifact, &v.Number, &v.Digest, &v.MediaType, &v.Maker, &v.Run, &v.Step, &v.Why, &v.Time)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Revision{}, false, nil

@@ -23,6 +23,7 @@ The commit rules of loom-engine are the keys `repo.rules.commit`, `repo.rules.re
 | `dagger` | `dagger.toml`, `dagger.lock` |
 | `openspec` | `openspec/` |
 | `scripts` | `scripts/`, except `scripts/kit/`: the test command, the check command and the OpenSpec PATH scripts |
+| `eval` | `eval/lessons/`: the programs of the lesson test |
 | `kit` | The files of the Idea to Code flow: `.claude/`, `.agents/`, `scripts/kit/`, `tools/openspec/`, `.envrc`, `i2c.yaml` |
 
 A `docs` commit takes the scope of the doc, such as `docs(adr)`, `docs(design)` or `docs(mvp)`, or the scope of the code that it documents.

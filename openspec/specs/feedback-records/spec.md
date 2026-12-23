@@ -8,7 +8,7 @@ What a feedback record is, how the kernel checks one, how a person writes and li
 
 ### Requirement: A feedback record has one target
 
-A feedback record SHALL point at exactly one target: a part of an artifact, or a gate in a run. A part of an artifact is the whole artifact, a quote from it, or one item and one field of it. A record on a gate SHALL be of kind `answer` or `comment`. The kernel MUST refuse a record whose target it cannot find. One exception: a comment from a page SHALL keep a quote that the kernel does not find exactly once, and the kernel SHALL mark that record as failed, with the reason.
+A feedback record SHALL point at exactly one target: a part of an artifact, or a gate in a run. A part is the whole artifact, a quote, one item and one field, or one field that the kind of the artifact declares. A record on a gate SHALL be of kind `answer` or `comment`. The kernel MUST refuse a record whose target it cannot find. One exception: a comment from a page SHALL keep a quote that the kernel does not find exactly once, and the kernel SHALL mark that record as failed, with the reason.
 
 #### Scenario: A comment on a quote is accepted
 - **WHEN** a record of kind `comment` names an artifact and a quote that is in the artifact once
@@ -141,6 +141,12 @@ The kernel MUST refuse a record that disagrees and gives no reason. A record dis
 ### Requirement: A correction names what it corrects
 
 A record of kind `correction` SHALL name an item and a field that the run's topology declares as correctable, with one of the field's allowed values. A correction SHALL also be accepted on a quote, with the corrected text as its value.
+
+A correction that is given over the web API SHALL also be accepted on a field that the kind of the artifact declares, with no item and with a value that fits the field.
+
+#### Scenario: A field of the kind takes a value that fits
+- **WHEN** a person corrects over the web API the field `severity` of a score to `critical` with a reason, and the kind of the score declares that value
+- **THEN** the record is accepted, and it names no item
 
 #### Scenario: A declared field takes an allowed value
 - **WHEN** a record corrects the field `severity` of the item `CVE-2026-1234` to `MEDIUM` with a reason, and the topology allows `LOW`, `MEDIUM`, `HIGH` and `CRITICAL`

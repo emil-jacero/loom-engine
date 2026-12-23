@@ -393,23 +393,23 @@ func checkMethods(methods []Method) error {
 	if len(methods) == 0 {
 		return errors.New("the list of methods is empty")
 	}
-	commands := 0
+	seen := map[string]bool{}
 	for i, m := range methods {
 		switch m.Kind {
-		case MethodCommand:
-			commands++
-			if commands > 1 {
-				return fmt.Errorf("lists the method %q more than once", MethodCommand)
+		case MethodCommand, MethodViewer:
+			if seen[m.Kind] {
+				return fmt.Errorf("lists the method %q more than once", m.Kind)
 			}
+			seen[m.Kind] = true
 			if m.Module != "" || m.Function != "" || m.Inputs != nil || m.Results != nil {
-				return fmt.Errorf("method %d: the method %q names no module, function, input or result", i+1, MethodCommand)
+				return fmt.Errorf("method %d: the method %q names no module, function, input or result", i+1, m.Kind)
 			}
 		case MethodAnnotate:
 			if err := checkAnnotate(m); err != nil {
 				return fmt.Errorf("method %d: %w", i+1, err)
 			}
 		default:
-			return fmt.Errorf("method %d: unknown kind %q, want %q or %q", i+1, m.Kind, MethodCommand, MethodAnnotate)
+			return fmt.Errorf("method %d: unknown kind %q, want %q, %q or %q", i+1, m.Kind, MethodCommand, MethodViewer, MethodAnnotate)
 		}
 	}
 	return nil
@@ -598,6 +598,11 @@ type Step struct {
 	Shows    []string         `json:"shows,omitempty"`     // gate: review
 	Page     *ReviewPage      `json:"page,omitempty"`      // gate: review
 	Fields   map[string]Field `json:"fields,omitempty"`    // gate: form
+
+	// Title and Text are what the gate asks, in the words of the workflow.
+	// Both are optional: WaitingGates says what stands in their place.
+	Title string `json:"title,omitempty"` // gate
+	Text  string `json:"text,omitempty"`  // gate
 
 	// Methods lists the methods of a gate in the old form, as a run stored
 	// before gate kinds holds it. A workflow manifest may not declare it.

@@ -54,6 +54,14 @@ A review SHALL declare `shows`, a list of one or more artifact names. It MAY dec
 - **WHEN** a page of a review maps the results `approve`, `feedback` and `later`
 - **THEN** `loom start` fails, names the result `later`, and creates no run
 
+### Requirement: A gate may say what it asks
+
+A gate of any kind MAY declare a `title` and a `text`, both not empty, which say in the words of the workflow what the gate asks. A list of the gates that wait SHALL show them. A gate with neither SHALL work as before.
+
+#### Scenario: A gate speaks for itself
+- **WHEN** a gate declares `"title": "Is this score right?"`, and a run waits at it
+- **THEN** `GET /api/gates` gives that title
+
 ### Requirement: A form declares its fields
 
 A form SHALL declare `fields`, a map from a field name to a field with a `type` of `text`, `number`, `boolean` or `one_of`, an optional `required`, and for `one_of` a non-empty list of `values`. The kernel MUST refuse `fields` on a gate that is not a form, a form with no field, a field of an unknown type, and a `one_of` with no values, and each refusal SHALL name the gate and the field.

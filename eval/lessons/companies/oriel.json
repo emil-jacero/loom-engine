@@ -1,0 +1,88 @@
+{
+  "name": "oriel",
+  "line": "Oriel is a supplier of equipment and IT to hospitals, laboratories and public offices.",
+  "rules": [
+    {
+      "text": "Medical equipment, laboratory equipment or health services: watch. A recall of its main product line is not over.",
+      "answer": "watch",
+      "when": [
+        {
+          "field": "category",
+          "is": [
+            "33",
+            "85",
+            "38"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "The estimated value is over 5 million euros: skip. The bank does not back contracts of that size.",
+      "answer": "skip",
+      "when": [
+        {
+          "field": "value-eur",
+          "over": 5000000
+        }
+      ]
+    },
+    {
+      "text": "Vehicles, transport, energy or machines: bid. Oriel has taken over a dealer of vehicles and machines.",
+      "answer": "bid",
+      "when": [
+        {
+          "field": "category",
+          "is": [
+            "34",
+            "60",
+            "63",
+            "09",
+            "31",
+            "65",
+            "42",
+            "43"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Building work, or design and engineering for buildings: partner. A builder from the same town asks for joint bids.",
+      "answer": "partner",
+      "when": [
+        {
+          "field": "category",
+          "is": [
+            "45",
+            "71",
+            "44",
+            "70"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "A framework agreement of any kind: bid.",
+      "answer": "bid",
+      "when": [
+        {
+          "field": "framework",
+          "is": [
+            "fa-wo-rc",
+            "fa-w-rc",
+            "fa-mix"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Everything else: skip.",
+      "answer": "skip",
+      "when": []
+    }
+  ],
+  "change": {
+    "rule": 4,
+    "answer": "watch",
+    "text": "Building work, or design and engineering for buildings: watch. The builder has gone out of business."
+  }
+}

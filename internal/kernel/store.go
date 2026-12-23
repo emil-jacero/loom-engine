@@ -90,6 +90,9 @@ type Run struct {
 	// no inner run. Any read of a run leaves it nil: the store method Parents
 	// reads it.
 	Parent *Parent
+	// Key is the key of the start, or empty. CreateRun refuses a second run
+	// with the same key (KeyTakenError). Any read of a run leaves it empty.
+	Key string
 	// Modules holds the resolved reference and digest of each module pinned
 	// when a manifest workflow run starts. It is set when the run is created,
 	// and CreateRun writes it into the run start record when non-empty.
@@ -128,13 +131,16 @@ type Record struct {
 }
 
 // MakerRun is the maker of a revision that a step of a run returned.
+// MakerProgram is the maker of a revision that a program wrote from outside of
+// any run, such as an automation. AuthorOf says which one.
 // MakerPerson is the maker of a revision that a person saved in an editor or
 // added with a command, and of what a person gave a start, such as the
 // question. A person has no name, as the author of a feedback record has
 // none.
 const (
-	MakerRun    = "run"
-	MakerPerson = "person"
+	MakerRun     = "run"
+	MakerPerson  = "person"
+	MakerProgram = "program"
 )
 
 // The storage kinds of a revision: where its content is. Loom keeps the
@@ -153,7 +159,7 @@ type Revision struct {
 	Number    int
 	Digest    string
 	MediaType string
-	Maker     string // MakerRun or MakerPerson
+	Maker     string // MakerRun, MakerPerson or MakerProgram
 	Run, Step string // the maker, when it is a run
 	Why       string
 	Time      string // RFC 3339
@@ -164,7 +170,8 @@ type Revision struct {
 	StorageKind string
 	Place       string
 	Source      string
-	// Kind is the kind that the step declared in its gives, or empty.
+	// Kind is the kind that the step declared in its gives, or that the writer
+	// named, or empty.
 	Kind string
 }
 

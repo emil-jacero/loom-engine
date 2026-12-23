@@ -310,7 +310,7 @@ Shows that workflows can hold both rigid and flexible paths, that Loom's out-of-
 
 ## 10. The engine can be called
 
-Status: open
+Status: built, 2026-12-23. The files are in `milestones/10-the-engine-can-be-called/`.
 
 **Shows:** A program other than the `loom` command can drive the engine.
 

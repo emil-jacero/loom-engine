@@ -2,7 +2,6 @@ package kernel
 
 import (
 	"bytes"
-	"cmp"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -135,7 +134,7 @@ func OpenSQLite(path string) (*SQLite, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema + fieldsSchema + innerSchema); err != nil {
+	if _, err := db.Exec(schema + fieldsSchema + authorsSchema + targetsSchema + keysSchema + kindIndex + innerSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("store %s: %w", path, err)
 	}
@@ -252,6 +251,11 @@ func createRun(tx *sql.Tx, now string, r Run) error {
 	if err != nil {
 		return err
 	}
+	if r.Key != "" {
+		if err := takeKey(tx, r.Key, r.ID); err != nil {
+			return err
+		}
+	}
 	_, err = tx.Exec(`INSERT INTO runs (`+runColumns+`, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		r.ID, r.Workflow, r.Module, r.ModuleDigest, string(topology), string(r.Input),
 		r.State, r.Status, string(visits), r.Launches, now, now)
@@ -260,11 +264,20 @@ func createRun(tx *sql.Tx, now string, r Run) error {
 	}
 	for _, a := range r.TookIn {
 		v := Revision{Artifact: r.ID + "/" + a.Name, Digest: a.Digest, MediaType: a.MediaType, Maker: MakerPerson, Why: a.Why}
-		if r.Parent != nil {
+		switch {
+		case r.Parent != nil:
 			v.Maker, v.Run, v.Step = MakerRun, r.Parent.Run, r.Parent.Step
+		case r.Starter().Kind != ActorPerson:
+			v.Maker = MakerProgram
 		}
-		if _, err := insertRevision(tx, now, v, a.Facts); err != nil {
+		number, err := insertRevision(tx, now, v, a.Facts)
+		if err != nil {
 			return err
+		}
+		if r.Starter() != LocalPerson {
+			if err := insertAuthor(tx, v.Artifact, number, r.Starter()); err != nil {
+				return err
+			}
 		}
 	}
 	body := map[string]any{"input": r.Input, "topology": r.Topology}
@@ -284,7 +297,10 @@ func createRun(tx *sql.Tx, now string, r Run) error {
 	if off := r.Topology.GatesOff(); off != nil {
 		attrs["gates_off"] = off
 	}
-	return record(tx, now, r.ID, EventRunStart, r.State, attrs, body)
+	if err := record(tx, now, r.ID, EventRunStart, r.State, attrs, body); err != nil {
+		return err
+	}
+	return tellRun(tx, now, r.ID)
 }
 
 // Requeue makes each running run ready again with a loom.retry entry, and
@@ -327,6 +343,9 @@ func (s *SQLite) Requeue() error {
 				return err
 			}
 			if _, err := tx.Exec(`UPDATE runs SET status = ?, updated = ? WHERE id = ?`, Ready, now, o.id); err != nil {
+				return err
+			}
+			if err := tellRun(tx, now, o.id); err != nil {
 				return err
 			}
 		}
@@ -546,8 +565,11 @@ func begin(tx *sql.Tx, now string, r Run, bundle []byte, to Status) error {
 	if err != nil {
 		return err
 	}
-	return record(tx, now, r.ID, EventStepStart, r.State,
-		map[string]any{"launch": launch}, json.RawMessage(bundle))
+	if err := record(tx, now, r.ID, EventStepStart, r.State,
+		map[string]any{"launch": launch}, json.RawMessage(bundle)); err != nil {
+		return err
+	}
+	return tellRun(tx, now, r.ID)
 }
 
 func (s *SQLite) Retry(r Run, reason string) error {
@@ -571,8 +593,11 @@ func (s *SQLite) Retry(r Run, reason string) error {
 			}
 			return fmt.Errorf("run %s: retry: the run is not running", r.ID)
 		}
-		return record(tx, now, r.ID, EventRetry, r.State,
-			map[string]any{"launch": launch}, map[string]any{"reason": reason})
+		if err := record(tx, now, r.ID, EventRetry, r.State,
+			map[string]any{"launch": launch}, map[string]any{"reason": reason}); err != nil {
+			return err
+		}
+		return tellRun(tx, now, r.ID)
 	})
 }
 
@@ -632,6 +657,9 @@ func addRevisions(tx *sql.Tx, now string, r Run, arts []ArtifactRef) ([]Artifact
 		if err := insertFields(tx, name, a.Revision, a.Fields); err != nil {
 			return nil, err
 		}
+		if err := insertAuthor(tx, name, a.Revision, nextLaunch(r).Actor); err != nil {
+			return nil, err
+		}
 		refs = append(refs, a)
 	}
 	return refs, nil
@@ -659,7 +687,7 @@ func insertRevision(tx *sql.Tx, now string, v Revision, facts map[string]string)
 			return 0, err
 		}
 	}
-	return number, nil
+	return number, tell(tx, now, NewsRevision, v.Step, RevisionNews{Address(v.Artifact), number, facts[factKind], v.MediaType})
 }
 
 // Revisions returns the revisions of one artifact, oldest first. An artifact
@@ -700,6 +728,25 @@ func revisions(q interface {
 	return revs, nil
 }
 
+// setFact puts one row of the table facts into the revision.
+func (v *Revision) setFact(name, value string) {
+	switch name {
+	case factStorageKind:
+		v.StorageKind = value
+	case factPlace:
+		v.Place = value
+	case factSource:
+		v.Source = value
+	case factKind:
+		v.Kind = value
+	default:
+		if v.Facts == nil {
+			v.Facts = map[string]string{}
+		}
+		v.Facts[name] = value
+	}
+}
+
 // readRevisionFacts reads the rows of the table facts of one revision into it: the
 // storage kind, the place and the source into their fields, and the facts
 // that a step or a person set into Facts, which stays nil when there is none.
@@ -718,63 +765,9 @@ func readRevisionFacts(q interface {
 		if err := rows.Scan(&name, &value); err != nil {
 			return err
 		}
-		switch name {
-		case factStorageKind:
-			v.StorageKind = value
-		case factPlace:
-			v.Place = value
-		case factSource:
-			v.Source = value
-		case factKind:
-			v.Kind = value
-		default:
-			if v.Facts == nil {
-				v.Facts = map[string]string{}
-			}
-			v.Facts[name] = value
-		}
+		v.setFact(name, value)
 	}
 	return rows.Err()
-}
-
-// AddPersonRevision adds the next revision of a project artifact, made by a
-// person, with the digest of content already stored, or for a pointer with
-// its content id. It takes the artifact, the digest, the media type, the why,
-// the facts, the storage kind, the place and the source of v, and returns the
-// revision. A name with no revision gets revision 1. The facts are the ones
-// that the person set. They, the storage kind, the place and the source are
-// written with the revision in one transaction.
-func (s *SQLite) AddPersonRevision(v Revision) (Revision, error) {
-	artifact, digest, mediaType, why, facts := v.Artifact, v.Digest, v.MediaType, v.Why, v.Facts
-	v = Revision{Artifact: artifact, Digest: digest, MediaType: mediaType, Maker: MakerPerson, Why: why,
-		StorageKind: cmp.Or(v.StorageKind, StorageFile), Place: v.Place, Source: v.Source}
-	// A file has no row for its storage kind, as a revision of an earlier
-	// store has none.
-	rows := maps.Clone(facts)
-	if rows == nil {
-		rows = map[string]string{}
-	}
-	if v.StorageKind != StorageFile {
-		rows[factStorageKind] = v.StorageKind
-	}
-	if v.Place != "" {
-		rows[factPlace] = v.Place
-	}
-	if v.Source != "" {
-		rows[factSource] = v.Source
-	}
-	err := s.tx(func(tx *sql.Tx, now string) error {
-		number, err := insertRevision(tx, now, v, rows)
-		v.Number, v.Time = number, now
-		return err
-	})
-	if err != nil {
-		return Revision{}, err
-	}
-	if len(facts) > 0 {
-		v.Facts = maps.Clone(facts)
-	}
-	return v, nil
 }
 
 // TookIn returns the revisions of what a run took in at its start as
@@ -901,6 +894,15 @@ func abandonRun(tx *sql.Tx, now, run, by, reason string) (Status, error) {
 	if err := closedTo(run, status); err != nil {
 		return "", err
 	}
+	if status == Waiting {
+		r, err := scanRun(tx.QueryRow(`SELECT `+runRead+` FROM runs WHERE id = ?`, run))
+		if err != nil {
+			return "", err
+		}
+		if err := tellGate(tx, now, r, GateClosed); err != nil {
+			return "", err
+		}
+	}
 	var to Status
 	event := EventRunEnd
 	attrs := map[string]any{"by": by}
@@ -926,6 +928,9 @@ func abandonRun(tx *sql.Tx, now, run, by, reason string) (Status, error) {
 		return "", fmt.Errorf("run %s: its status changed under the abandon", run)
 	}
 	if err := record(tx, now, run, event, state, attrs, map[string]any{}); err != nil {
+		return "", err
+	}
+	if err := tellRun(tx, now, run); err != nil {
 		return "", err
 	}
 	if status == Inside {
@@ -999,7 +1004,10 @@ func endStopped(tx *sql.Tx, now, run string) error {
 	if n, _ := res.RowsAffected(); n != 1 {
 		return fmt.Errorf("run %s: its status changed under the end of its stop", run)
 	}
-	return record(tx, now, run, EventRunEnd, state, attrs, map[string]any{})
+	if err := record(tx, now, run, EventRunEnd, state, attrs, map[string]any{}); err != nil {
+		return err
+	}
+	return tellRun(tx, now, run)
 }
 
 // statusOf returns the status of a run, and "" for a run that the store
@@ -1061,9 +1069,11 @@ func move(tx *sql.Tx, now, runID, state string, status Status, visits string, fr
 		return fmt.Errorf("run %s: its status changed under the kernel", runID)
 	}
 	if status.Final() {
-		return record(tx, now, runID, EventRunEnd, state, map[string]any{"status": status}, map[string]any{})
+		if err := record(tx, now, runID, EventRunEnd, state, map[string]any{"status": status}, map[string]any{}); err != nil {
+			return err
+		}
 	}
-	return nil
+	return tellRun(tx, now, runID)
 }
 
 func launches(tx *sql.Tx, runID string) (int, error) {

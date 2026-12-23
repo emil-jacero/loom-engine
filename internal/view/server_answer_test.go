@@ -291,7 +291,7 @@ func TestAnAnswerRefusedAsNotWaitingAnswers409WithItsMessage(t *testing.T) {
 	h, a, id := answerOnLoopback(t)
 	a.fail = fmt.Errorf("run %s: %w (status delivered at write)", id, kernel.ErrNotWaiting)
 	status, raw := answer(serve(h, postAnswerOf(id, looksRight)))
-	if want := a.fail.Error(); status != http.StatusConflict || strings.TrimSpace(raw) != want {
+	if want := a.fail.Error(); status != http.StatusConflict || sentence(raw) != want {
 		t.Fatalf("an answer that Answer refuses as not waiting: status %d with %q, want 409 with %q", status, strings.TrimSpace(raw), want)
 	}
 }
@@ -314,7 +314,7 @@ func TestAnAnswerRefusedByTheKernelAnswers400WithItsMessage(t *testing.T) {
 	h, a, id := answerOnLoopback(t)
 	a.fail = fmt.Errorf("run %s: %w: \"maybe\" is not an answer of plan (answers: approve, revise)", id, kernel.ErrAnswerRefused)
 	status, raw := answer(serve(h, postAnswerOf(id, `{"answer": "maybe"}`)))
-	if want := a.fail.Error(); status != http.StatusBadRequest || strings.TrimSpace(raw) != want {
+	if want := a.fail.Error(); status != http.StatusBadRequest || sentence(raw) != want {
 		t.Fatalf("an answer that Answer refuses: status %d with %q, want 400 with %q", status, strings.TrimSpace(raw), want)
 	}
 }
@@ -339,7 +339,7 @@ func TestAnAnswerThatFailsForAnotherReasonAnswers500WithItsMessage(t *testing.T)
 	h, a, id := answerOnLoopback(t)
 	a.fail = errors.New("database is locked")
 	status, raw := answer(serve(h, postAnswerOf(id, looksRight)))
-	if status != http.StatusInternalServerError || strings.TrimSpace(raw) != "database is locked" {
+	if status != http.StatusInternalServerError || sentence(raw) != "database is locked" {
 		t.Fatalf("an answer that fails with \"database is locked\": status %d with %q, want 500 with that message", status, strings.TrimSpace(raw))
 	}
 }

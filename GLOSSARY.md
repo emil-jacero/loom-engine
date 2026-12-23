@@ -124,6 +124,18 @@ _Avoid_: Action, operation, verb
 Who did something: a person, a launch of a step, an automation, live data or a program. It also names who stands at the start of the chain.
 _Avoid_: User, caller, principal
 
+**News**:
+What the engine tells programs as it happens, over all runs: a run moved, a gate opened or closed, a revision or a record of feedback was written.
+_Avoid_: Notification, webhook, event bus
+
+**Rule**:
+A query that chooses artifacts by their kind and by the declared fields of that kind, and orders them.
+_Avoid_: Filter, search, view
+
+**Key of a start**:
+A text that a program gives with a start, so that sending the start again gives the same run and not a second one.
+_Avoid_: Idempotency key, token, run id
+
 **Outside call**:
 One call to a service outside Loom through the gateway. The journal keeps it, also when it was refused.
 _Avoid_: Request, egress
