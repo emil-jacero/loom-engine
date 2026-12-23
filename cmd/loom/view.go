@@ -177,6 +177,9 @@ type viewPageError struct {
 	gate  string
 	visit int
 	text  string
+	// unread marks an error of the store: the viewer could not read the run.
+	// The page of the run shows it, and it ends when the run can be read.
+	unread bool
 }
 
 // viewPageEntry is one page of the viewer. ready is closed once the page has
@@ -327,7 +330,14 @@ func (v *viewPages) finish(ctx context.Context, run string, target reviewTarget,
 // wait goes on.
 func (v *viewPages) fail(run string, op *viewPageEntry, text string) {
 	v.logf("%s", text)
-	waits := v.waitsAt(run, op.gate, op.visit)
+	waits, err := v.waitsAt(run, op.gate, op.visit)
+	if err != nil {
+		// The run cannot be read, so the page error of the run says so, with
+		// the error of the page.
+		text = fmt.Sprintf("%s; %s", text, unreadText(run, err))
+		v.logf("%s", unreadText(run, err))
+		waits = true
+	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if cur, ok := v.open[run]; (ok && cur != op) || !waits {
@@ -336,15 +346,23 @@ func (v *viewPages) fail(run string, op *viewPageEntry, text string) {
 	v.errs[run] = viewPageError{gate: op.gate, visit: op.visit, text: text}
 }
 
-// waitsAt reports whether the run waits at the visit of the gate. A run that
-// cannot be read counts as waiting: the error is kept until it can be read.
-func (v *viewPages) waitsAt(run, gate string, visit int) bool {
+// unreadText is the page error of a run that the viewer cannot read.
+func unreadText(run string, err error) string {
+	return fmt.Sprintf("the viewer cannot read run %s: %v", run, err)
+}
+
+// waitsAt reports whether the run waits at the visit of the gate. It gives
+// the error of the store when the run cannot be read, in place of a guess.
+func (v *viewPages) waitsAt(run, gate string, visit int) (bool, error) {
 	r, ok, err := v.store.Get(run)
 	if err != nil {
-		return true
+		return false, err
+	}
+	if !ok {
+		return false, nil
 	}
 	step, _ := r.Topology.Step(r.State)
-	return ok && r.Status == kernel.Waiting && step.ID == gate && r.Visits[gate] == visit
+	return r.Status == kernel.Waiting && step.ID == gate && r.Visits[gate] == visit, nil
 }
 
 // forget drops the error of the run when it belongs to the visit of the gate.
@@ -368,7 +386,11 @@ func (v *viewPages) PageError(run string) string {
 	if !ok {
 		return ""
 	}
-	if !v.waitsAt(run, e.gate, e.visit) {
+	waits, err := v.waitsAt(run, e.gate, e.visit)
+	if err != nil {
+		return e.text + "; " + unreadText(run, err)
+	}
+	if !waits {
 		v.forget(run, e.gate, e.visit)
 		return ""
 	}
@@ -388,14 +410,44 @@ func (v *viewPages) watch(ctx context.Context, run string, op *viewPageEntry) {
 		}
 		r, ok, err := v.store.Get(run)
 		if err != nil {
+			v.unread(run, op, err)
 			continue
 		}
+		v.readable(run, op)
 		step, _ := r.Topology.Step(r.State)
 		if !ok || r.Status != kernel.Waiting || step.ID != op.gate {
 			v.forget(run, op.gate, op.visit) // the wait of the gate is over
 			op.stop()
 			return
 		}
+	}
+}
+
+// unread keeps the store error of a run whose page is open as the page error
+// of the run, and logs it once, unless the run has another error or a newer
+// page.
+func (v *viewPages) unread(run string, op *viewPageEntry, err error) {
+	text := unreadText(run, err)
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if cur, ok := v.open[run]; !ok || cur != op {
+		return
+	}
+	if e, ok := v.errs[run]; ok && !e.unread {
+		return
+	}
+	if e, ok := v.errs[run]; !ok || e.text != text {
+		v.logf("%s", text)
+	}
+	v.errs[run] = viewPageError{gate: op.gate, visit: op.visit, text: text, unread: true}
+}
+
+// readable ends the store error of the run, once the run can be read.
+func (v *viewPages) readable(run string, op *viewPageEntry) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if e, ok := v.errs[run]; ok && e.unread && e.gate == op.gate && e.visit == op.visit {
+		delete(v.errs, run)
 	}
 }
 
