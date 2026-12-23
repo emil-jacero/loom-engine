@@ -32,12 +32,13 @@ A workflow is a folder containing `workflow.json` and optional local step module
 - `workflow.json` declares `"schema": "loom.workflow/v1"`, `"name"`, `"entry"`, and a `"steps"` map. Each step maps outcomes or gate answers in `"on"` to another step id, `"deliver"`, or `"abandon"`.
 - The kernel validates every manifest in-process against the embedded CUE schema (`internal/kernel/schema/workflow.cue`), then checks the graph (`entry` exists, all targets exist, all steps are reachable from `entry`, and every cycle has a step with `max_visits > 0`).
 - Each `agent` step names `"module"` (a local path relative to the workflow folder containing `dagger-module.toml`, or a pinned remote Git reference with `@ref`) and runs the fixed entry function `run`. An optional `"config"` JSON object on a step passes unchanged into `bundle.config`.
-- `loom check <workflow>` runs schema, graph, and module reference checks with no store write and no Dagger call. `sh scripts/check.sh` runs it over every folder under `workflows/`.
+- Each `agent` step declares `"takes"` and `"gives"` ("What a step takes in and gives out"). A manifest with an agent step that lacks one of them is refused.
+- `loom check <workflow>` runs schema, graph, declaration, and module reference checks with no store write and no Dagger call. `sh scripts/check.sh` runs it over every folder under `workflows/`.
 - `loom start` pins every referenced module upfront, stores the combined digest in `module_digest`, and records per-step resolved refs and digests in `loom.run.start`. The digest leaves out a module that a step reaches through a Dagger client, such as `modules/tools` (`docs/program-design.md`). `loom serve` passes `--allow-llm` only for remote Git `agent` modules, never for local modules or the modules of pages.
 
 ## What a step takes in and gives out
 
-An agent step says in `workflow.json` what it gets and what it hands over. `write` of a research workflow, for example:
+An agent step says in `workflow.json` what it gets and what it hands over. Both lists are required, and an empty list means nothing. `write` of a research workflow, for example:
 
 ```json
 "write": {
@@ -388,7 +389,7 @@ A workflow declares its memory in the `memory` block of its manifest. Each memor
 ```
 
 - `--memory <memory>=<name>` binds the newest revision that counts. A revision counts when a person made it, or when the run that wrote it is delivered. `--memory <memory>=<name>@<revision>` binds that revision, whoever made it.
-- The run keeps that revision to its end. Every step receives its content in the field `memory` of the bundle, also when a newer revision is added meanwhile.
+- The run keeps that revision to its end. Every step that takes the memory receives its content in the field `memory` of the bundle, also when a newer revision is added meanwhile.
 - Loom refuses a memory that the workflow does not declare, a memory named twice, a run's own artifact, and a name or a revision that does not exist. It also refuses a revision that is a pointer or is not text ("Artifacts and revisions"). A memory with `write` also takes a name with no revision yet.
 - A step writes the next revision of the bound project artifact when an artifact in its envelope names the memory in its field `memory`. The end record of the step names the memory in the field `memory` of that artifact.
 - The run start record lists the bound memory under the key `memory`, with the `artifact`, the `revision` and the `digest` of each.
@@ -405,10 +406,10 @@ Every workflow in the repo declares the memory `recall`. Only the recall workflo
 ./loom start workflows/deep-research "<question>" --prompt "Use primary sources where they exist."
 ```
 
-- The input of the run is then `{"question": "<question>", "prompt": "<text>"}`. Every step receives the input in its bundle. With no flag, the input has no field `prompt`. The text is also the artifact `<run>/prompt` ("Artifacts and revisions").
+- The input of the run is then `{"question": "<question>", "prompt": "<text>"}`. A step that takes the input `prompt` receives it in its bundle. With no flag, the input has no field `prompt`. The text is also the artifact `<run>/prompt` ("Artifacts and revisions").
 - Loom stores and passes the text unchanged. It does not read it.
 - Loom refuses an empty text, a text that holds only spaces, a text that is not valid UTF-8, and a second `--prompt`. It then creates no run.
-- The flag works for every workflow. The roles of the stub and of the research workflow do not read the text yet.
+- Every workflow accepts the flag, but only `recall` has a step that takes the prompt. In the other workflows of the repo the text is kept with the run and reaches no step.
 
 ## Snapshots
 

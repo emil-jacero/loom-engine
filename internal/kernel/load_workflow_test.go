@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/emil-jacero/loom-engine/internal/manifesttest"
 )
 
 func writeFile(t *testing.T, path, content string) {
@@ -109,7 +111,7 @@ func TestLoadWorkflowResolvesLocalPathsAndPinsRunStart(t *testing.T) {
 			}
 		}
 	}`
-	writeFile(t, filepath.Join(wfDir, "workflow.json"), manifest)
+	writeFile(t, filepath.Join(wfDir, "workflow.json"), manifesttest.Declare(manifest, nil))
 
 	wf, err := LoadWorkflow(wfDir)
 	if err != nil {
@@ -328,7 +330,7 @@ func TestLoadWorkflowRefusesMissingLocalModule(t *testing.T) {
 			if tc.setup != nil {
 				tc.setup(t, wfDir)
 			}
-			writeFile(t, filepath.Join(wfDir, "workflow.json"), tc.manifest)
+			writeFile(t, filepath.Join(wfDir, "workflow.json"), manifesttest.Declare(tc.manifest, nil))
 
 			wf, err := LoadWorkflow(wfDir)
 			if err == nil {
@@ -376,7 +378,7 @@ func TestLoadWorkflowAcceptsPinnedRemoteGitRef(t *testing.T) {
 	}
 
 	wfDir := t.TempDir()
-	writeFile(t, filepath.Join(wfDir, "workflow.json"), makeManifest(remoteStep))
+	writeFile(t, filepath.Join(wfDir, "workflow.json"), manifesttest.Declare(makeManifest(remoteStep), nil))
 
 	wf, err := LoadWorkflow(wfDir)
 	if err != nil {
@@ -423,7 +425,7 @@ func TestLoadWorkflowAcceptsPinnedRemoteGitRef(t *testing.T) {
 	}
 
 	// Changing the pinned remote version ref changes module_digest.
-	writeFile(t, filepath.Join(wfDir, "workflow.json"), makeManifest(remoteStepNext))
+	writeFile(t, filepath.Join(wfDir, "workflow.json"), manifesttest.Declare(makeManifest(remoteStepNext), nil))
 	wfNext, err := LoadWorkflow(wfDir)
 	if err != nil {
 		t.Fatalf("LoadWorkflow failed after ref bump: %v", err)
@@ -543,7 +545,7 @@ func TestLoadWorkflowRefusesUnpinnedRemoteAndOCIRefs(t *testing.T) {
 			if tc.setup != nil {
 				tc.setup(t, wfDir)
 			}
-			writeFile(t, filepath.Join(wfDir, "workflow.json"), tc.manifest)
+			writeFile(t, filepath.Join(wfDir, "workflow.json"), manifesttest.Declare(tc.manifest, nil))
 
 			wf, err := LoadWorkflow(wfDir)
 			if err == nil {
@@ -587,7 +589,7 @@ func TestLoadWorkflowEditingLocalModuleChangesDigest(t *testing.T) {
 			}
 		}
 	}`
-	writeFile(t, filepath.Join(wfDir, "workflow.json"), manifest)
+	writeFile(t, filepath.Join(wfDir, "workflow.json"), manifesttest.Declare(manifest, nil))
 
 	wf1, err := LoadWorkflow(wfDir)
 	if err != nil {
@@ -637,7 +639,7 @@ func TestLoadWorkflowEditingLocalModuleChangesDigest(t *testing.T) {
 
 	// Editing workflow.json also changes module_digest.
 	editedManifest := strings.Replace(manifest, `"name": "sample"`, `"name": "sample-v2"`, 1)
-	writeFile(t, filepath.Join(wfDir, "workflow.json"), editedManifest)
+	writeFile(t, filepath.Join(wfDir, "workflow.json"), manifesttest.Declare(editedManifest, nil))
 	wf5, err := LoadWorkflow(wfDir)
 	if err != nil {
 		t.Fatalf("LoadWorkflow after workflow.json edit failed: %v", err)
@@ -676,7 +678,7 @@ loom-role = { path = "../../../../modules/role" }
 			"scope": {"kind": "agent", "module": "./modules/scope", "on": {"done": "deliver"}}
 		}
 	}`
-	writeFile(t, filepath.Join(wfDir, "workflow.json"), manifest)
+	writeFile(t, filepath.Join(wfDir, "workflow.json"), manifesttest.Declare(manifest, nil))
 
 	wf1, err := LoadWorkflow(wfDir)
 	if err != nil {
@@ -724,7 +726,7 @@ func TestLoadWorkflowRefusesMissingOrInvalidManifest(t *testing.T) {
 			"name": "toy",
 			"entry": "scope",
 			"steps": {
-				"scope": {"kind": "agent", "module": "./modules/scope", "on": {"done": "ghost"}}
+				"scope": {"kind": "agent", "module": "./modules/scope", "takes": [], "gives": [], "on": {"done": "ghost"}}
 			}
 		}`)
 		_, err := LoadWorkflow(wfDir)
@@ -739,7 +741,7 @@ func TestLoadWorkflowRefusesMissingOrInvalidManifest(t *testing.T) {
 
 // Seam: SQLite.CreateRun records per-step pinned modules in loom.run.start.
 func TestCreateRunRecordsPinnedModulesInRunStart(t *testing.T) {
-	top, err := ParseManifest([]byte(`{
+	top, err := parseManifest([]byte(`{
 		"schema": "loom.workflow/v1",
 		"name": "toy",
 		"entry": "scope",

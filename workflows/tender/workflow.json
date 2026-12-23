@@ -6,6 +6,15 @@
     "sort": {
       "kind": "agent",
       "module": "./modules/sort",
+      "takes": [
+        {"input": "question"},
+        {"memory": "recall"}
+      ],
+      "gives": [
+        {"name": "bin", "media_type": "application/json"},
+        {"name": "reason", "media_type": "application/json"},
+        {"name": "bin.json", "kind": "bin-choice", "media_type": "application/json"}
+      ],
       "on": {
         "done": "deliver"
       }

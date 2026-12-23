@@ -37,7 +37,7 @@ func generic(t *testing.T, src string) any {
 
 func refusesTopology(t *testing.T, src []byte, part string) {
 	t.Helper()
-	topo, err := ParseManifest(src)
+	topo, err := parseManifest(src)
 	if err == nil {
 		t.Fatalf("accepted %s", src)
 	}
@@ -55,7 +55,7 @@ const goodArtifactMethods = `[{"kind":"command"},{"kind":"annotate","module":"pl
 
 func TestParseManifestReadsTheMethodsOfAnArtifact(t *testing.T) {
 	block := `{"artifacts":{"report.md":{"ratings":{"overall":{"scale":[1,5],"pass":4},"useful":"thumbs"},"methods":` + goodArtifactMethods + `}}}`
-	topo, err := ParseManifest(feedbackTopology(block))
+	topo, err := parseManifest(feedbackTopology(block))
 	if err != nil {
 		t.Fatalf("refused a well-formed list: %v", err)
 	}

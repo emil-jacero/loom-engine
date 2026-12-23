@@ -8,11 +8,15 @@ How a step of a workflow says what it takes in and what it gives out, and how th
 
 ### Requirement: A step declares what it takes in
 
-An agent step SHALL name what it gets in the list `takes`. Each entry SHALL name exactly one source: an `input` of the run, a `memory`, the `answer` of a gate, or a `step` with the `name` of a thing that it gives. The kernel SHALL refuse an entry whose source does not exist or can never run before the step, and the error SHALL name the step and the wrong name. A gate SHALL have no `takes`.
+An agent step SHALL name what it gets in the list `takes`, which is empty for a step that needs nothing. Each entry SHALL name exactly one source: an `input` of the run, a `memory`, the `answer` of a gate, or a `step` with the `name` of a thing that it gives. The kernel SHALL refuse an entry whose source does not exist or can never run before the step, and the error SHALL name the step and the wrong name. A gate SHALL have no `takes`.
 
 #### Scenario: A workflow that takes what is given passes
 - **WHEN** the step `write` takes the answer of the gate `plan` and the `findings` of the step `research`, and `research` gives `findings`
 - **THEN** `loom check` exits with 0
+
+#### Scenario: A step that says nothing is refused
+- **WHEN** an agent step of a `workflow.json` has no `takes`, or no `gives`
+- **THEN** `loom check` and `loom start` exit non-zero, and the error names the step and the missing list
 
 #### Scenario: A misspelled name is refused
 - **WHEN** the step `write` takes `findngs` of the step `research`, which gives `findings`
@@ -32,7 +36,7 @@ An agent step SHALL name what it gets in the list `takes`. Each entry SHALL name
 
 ### Requirement: A step declares what it gives out
 
-An agent step SHALL name what it hands over in the list `gives`. Each entry SHALL have a `name` and a `media_type`, and MAY have a `kind`. A name MAY end in `/*` for every name below that folder, and a media type MAY be `<type>/*` or `*/*`. The kernel SHALL refuse an entry that breaks a rule and a name that stands twice, and name the step and the entry. A gate SHALL have no `gives`.
+An agent step SHALL name what it hands over in the list `gives`, which is empty for a step that hands over nothing. Each entry SHALL have a `name` and a `media_type`, and MAY have a `kind`. A name MAY end in `/*` for every name below that folder, and a media type MAY be `<type>/*` or `*/*`. The kernel SHALL refuse an entry that breaks a rule and a name that stands twice, and name the step and the entry. A gate SHALL have no `gives`.
 
 #### Scenario: An entry with no media type is refused
 - **WHEN** an entry of `gives` has a name and no `media_type`
@@ -145,3 +149,11 @@ When the kernel stores a revision of a kind with fields, it SHALL keep the value
 #### Scenario: A value that is not declared fails the launch
 - **WHEN** the step hands over the severity `urgent`
 - **THEN** the launch fails, and the reason names the thing, the field `severity` and the declared values
+
+### Requirement: Every workflow of the repo declares its steps
+
+Each agent step of `stub`, `cve`, `tender`, `recall` and `deep-research` SHALL declare what it takes in and what it gives out. What a module reads of the run SHALL stand in the `takes` of its step, and what it hands over in its `gives`.
+
+#### Scenario: A workflow of the repo runs to its end
+- **WHEN** a person runs `cve` on one advisory to its end
+- **THEN** no launch fails for a thing that is not declared, and `rating.json` has the kind `severity-rating` and the field `severity`

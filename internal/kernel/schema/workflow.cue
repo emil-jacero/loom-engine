@@ -39,8 +39,8 @@ import "struct"
 	secrets?:       {[string & !=""]: string & !=""}
 	builtin_tools?: [...(string & =~"^\\p{Lu}")]
 	snapshot?:      string & !=""
-	takes?:         [...#Take]
-	gives?:         [...#Give]
+	takes!:         [...#Take]
+	gives!:         [...#Give]
 	on?:            #AgentTransitions
 }
 

@@ -415,7 +415,7 @@ Every artifact SHALL have one address: the text `loom:` and the name of the arti
 `loom artifact list --run <run>` SHALL print one line for each revision that the run took in at its start, the memories last, and then one line for each revision that a step of it wrote, in the order of the writes. Each line SHALL hold the address, the number, `in` or `out`, the step (a hyphen for `in`) and the media type. It MUST fail for a run that does not exist, and for a name beside `--run`. A run with no such revision SHALL get the line `no artifact`.
 
 #### Scenario: The revisions that a run wrote
-- **WHEN** the step `write` of a run returns `report.md` and one source file
+- **WHEN** the step `write` of a run returns `report.md`, one source file and no data
 - **THEN** `loom artifact list --run <run>` prints two lines with the word `out`, each with its address, the number 1, the step `write` and its media type
 
 #### Scenario: A plan that is written twice has two lines
@@ -439,7 +439,7 @@ Every artifact SHALL have one address: the text `loom:` and the name of the arti
 - **THEN** the command fails and says that `--run` takes no name
 
 #### Scenario: A run with no artifact
-- **WHEN** a run was made before Loom kept the question as an artifact, it took in no memory, and no step of it returned an artifact
+- **WHEN** a run was made before Loom kept the question as an artifact, it took in no memory, and no step of it returned data or an artifact
 - **THEN** the command says that the run has no artifact
 
 #### Scenario: The question and the prompt stand first
@@ -595,7 +595,7 @@ A start that names a project artifact whose chosen revision is a pointer MUST be
 - **THEN** the run has the artifacts `<run>/question` and `<run>/prompt` with these texts
 
 #### Scenario: The steps get the same bundle
-- **WHEN** a run with a question and a prompt launches a step
+- **WHEN** a run with a question and a prompt launches a step that takes both
 - **THEN** the bundle holds both under `input`, as before, and nothing of the new artifacts
 
 ### Requirement: The names question, prompt and snapshot of a run belong to Loom

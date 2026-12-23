@@ -14,7 +14,7 @@ func TestParseManifestReadsADeclaredMemory(t *testing.T) {
 	// Scenario: A workflow with a declared memory starts
 	// Fails when: the kernel does not read the key memory of a manifest, so
 	// a memory block is refused or the topology declares no memory recall.
-	topo, err := ParseManifest(memoryTopology(`{"recall":{"description":"Lessons from feedback on earlier runs."}}`))
+	topo, err := parseManifest(memoryTopology(`{"recall":{"description":"Lessons from feedback on earlier runs."}}`))
 	if err != nil {
 		t.Fatalf("refused a well-formed memory block: %v", err)
 	}
@@ -38,7 +38,7 @@ func TestParseManifestAcceptsNoMemoryBlock(t *testing.T) {
 	// Fails when: a topology with no memory block is refused, or declares a
 	// memory.
 	// Guard: a topology with no memory block parses as before.
-	topo, err := ParseManifest(manifestOf(`{"id":"a","kind":"agent","module":"./modules/f"}`))
+	topo, err := parseManifest(manifestOf(`{"id":"a","kind":"agent","module":"./modules/f"}`))
 	if err != nil {
 		t.Fatalf("refused a topology with no memory block: %v", err)
 	}
@@ -52,7 +52,7 @@ func TestParseManifestReadsAMemoryMarkedAsWritten(t *testing.T) {
 	// Fails when: the kernel refuses a memory with write, or does not read
 	// write from the key memory of a manifest.
 	block := `{"recall":{"description":"Lessons from feedback on earlier runs.","write":true},"notes":{"description":"Notes that a step reads.","write":false}}`
-	topo, err := ParseManifest(memoryTopology(block))
+	topo, err := parseManifest(memoryTopology(block))
 	if err != nil {
 		t.Fatalf("refused a memory marked as written: %v", err)
 	}
@@ -70,7 +70,7 @@ func TestParseManifestReadsAMemoryMarkedAsWritten(t *testing.T) {
 // text (interface sheet, Manifest).
 func refusesMemory(t *testing.T, block, memory string) {
 	t.Helper()
-	topo, err := ParseManifest(memoryTopology(block))
+	topo, err := parseManifest(memoryTopology(block))
 	if err == nil {
 		t.Fatalf("accepted %s", block)
 	}
@@ -126,7 +126,7 @@ func TestParseManifestMemoryNameRule(t *testing.T) {
 	long65 := "a" + strings.Repeat("b", 64)
 	for _, name := range []string{"recall", "team-lessons", "1st-set", "a", "r2-d2", long64} {
 		block := `{"` + name + `":{"description":"A memory."}}`
-		if _, err := ParseManifest(memoryTopology(block)); err != nil {
+		if _, err := parseManifest(memoryTopology(block)); err != nil {
 			t.Errorf("refused the memory name %q, which keeps the rule: %v", name, err)
 		}
 	}

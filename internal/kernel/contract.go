@@ -146,14 +146,21 @@ func (s Step) giveNames() string {
 	return strings.Join(names, ", ")
 }
 
-// checkContract refuses takes and gives on a gate, and an entry of either
-// that is not well formed by itself. It names the step.
+// checkContract refuses an agent step with no takes or no gives, a gate with
+// either, and an entry that is not well formed by itself. It names the step.
+// A stored run is not checked: its steps may be from before the declarations.
 func (s Step) checkContract() error {
 	if s.Kind != KindAgent {
 		if s.Takes != nil || s.Gives != nil {
 			return fmt.Errorf("topology: step %q is of the kind %q and has no takes and no gives: a gate says what it shows and which answers and fields it gives", s.ID, s.Kind)
 		}
 		return nil
+	}
+	if s.Takes == nil {
+		return fmt.Errorf("topology: step %q declares no takes: a step gets only what its takes name, and a step that needs nothing declares an empty list", s.ID)
+	}
+	if s.Gives == nil {
+		return fmt.Errorf("topology: step %q declares no gives: a step hands over only what its gives name, and a step that hands over nothing declares an empty list", s.ID)
 	}
 	for i, take := range s.Takes {
 		if err := take.check(); err != nil {

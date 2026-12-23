@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
+	"github.com/emil-jacero/loom-engine/internal/manifesttest"
 	"github.com/emil-jacero/loom-engine/internal/view"
 )
 
@@ -59,7 +60,7 @@ func (s *starts) start(_ context.Context, req view.StartRequest) (string, error)
 	if s.refuse != nil {
 		return "", s.refuse
 	}
-	top, err := kernel.ParseManifest([]byte(stubManifest))
+	top, err := kernel.ParseManifest([]byte(manifesttest.Declare(stubManifest, nil)))
 	if err != nil {
 		return "", err
 	}

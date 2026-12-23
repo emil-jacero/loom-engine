@@ -21,7 +21,9 @@ const readRecordsTopology = `{
   "entry": "read",
   "snapshot": {"description": "The feedback on the runs of one workflow."},
   "steps": {
-    "read": {"kind": "agent", "module": "MODULE", "snapshot": "records", "on": {"done": "deliver"}}
+    "read": {"kind": "agent", "module": "MODULE", "snapshot": "records",
+      "takes": [], "gives": [{"name": "workflow", "media_type": "application/json"}, {"name": "feedback", "media_type": "application/json"}],
+      "on": {"done": "deliver"}}
   }
 }`
 

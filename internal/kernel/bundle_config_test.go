@@ -8,7 +8,7 @@ import (
 
 // Scenario: Step config reaches the step bundle unchanged.
 func TestBundleIncludesStepConfigUnchanged(t *testing.T) {
-	top, err := ParseManifest([]byte(`{
+	top, err := parseManifest([]byte(`{
 		"schema": "loom.workflow/v1",
 		"name": "cfg-toy",
 		"entry": "scope",
@@ -104,7 +104,7 @@ func TestBundleIncludesStepConfigUnchanged(t *testing.T) {
 
 // Scenario: An explicit empty object config still reaches bundle.config unchanged.
 func TestBundleIncludesEmptyObjectConfig(t *testing.T) {
-	top, err := ParseManifest([]byte(`{
+	top, err := parseManifest([]byte(`{
 		"schema": "loom.workflow/v1",
 		"name": "empty-cfg-toy",
 		"entry": "scope",
@@ -154,7 +154,7 @@ func TestBundleIncludesEmptyObjectConfig(t *testing.T) {
 
 // Guard — Scenario: A step with no config omits config from its bundle.
 func TestBundleOmitsConfigWhenStepHasNone(t *testing.T) {
-	top, err := ParseManifest([]byte(`{
+	top, err := parseManifest([]byte(`{
 		"schema": "loom.workflow/v1",
 		"name": "mixed-cfg-toy",
 		"entry": "scope",

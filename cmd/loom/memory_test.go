@@ -318,7 +318,8 @@ func TestMemoryRunWithNoBoundMemoryPrintsNoMemoryLine(t *testing.T) {
 	teamLessons(t)
 	id := startRun(t, "stub", "why is the sky blue?")
 	loom(t, "serve", "--drain")
-	status := loom(t, "status", id)
+	// The path of a data artifact holds the name of this test.
+	status := strings.ReplaceAll(loom(t, "status", id), os.Getenv("LOOM_HOME"), "")
 	for line := range strings.SplitSeq(status, "\n") {
 		if strings.Contains(strings.ToLower(line), "memory") || strings.Contains(line, "recall") || strings.Contains(line, "team-lessons") {
 			t.Errorf("loom status prints a memory line: %q", line)

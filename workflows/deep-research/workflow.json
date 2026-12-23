@@ -6,6 +6,16 @@
     "scope": {
       "kind": "agent",
       "module": "./modules/scope",
+      "takes": [
+        {"input": "question"},
+        {"memory": "recall"},
+        {"answer": "plan"},
+        {"step": "scope", "name": "angles"}
+      ],
+      "gives": [
+        {"name": "angles", "media_type": "application/json"},
+        {"name": "plan.md", "kind": "plan", "media_type": "text/markdown"}
+      ],
       "max_visits": 3,
       "on": {
         "done": "plan"
@@ -36,6 +46,17 @@
     "research": {
       "kind": "agent",
       "module": "./modules/research",
+      "takes": [
+        {"input": "question"},
+        {"memory": "recall"},
+        {"step": "scope", "name": "angles"}
+      ],
+      "gives": [
+        {"name": "findings", "media_type": "application/json"},
+        {"name": "gaps", "media_type": "application/json"},
+        {"name": "dropped", "media_type": "application/json"},
+        {"name": "sources/*", "kind": "source", "media_type": "*/*"}
+      ],
       "on": {
         "done": "write"
       },
@@ -46,6 +67,21 @@
     "write": {
       "kind": "agent",
       "module": "./modules/write",
+      "takes": [
+        {"input": "question"},
+        {"memory": "recall"},
+        {"step": "scope", "name": "angles"},
+        {"step": "research", "name": "findings"},
+        {"step": "research", "name": "gaps"}
+      ],
+      "gives": [
+        {"name": "title", "media_type": "application/json"},
+        {"name": "words", "media_type": "application/json"},
+        {"name": "sources", "media_type": "application/json"},
+        {"name": "shortened", "media_type": "application/json"},
+        {"name": "unmatched_figures", "media_type": "application/json"},
+        {"name": "report.md", "kind": "report", "media_type": "text/markdown"}
+      ],
       "on": {
         "done": "deliver"
       }

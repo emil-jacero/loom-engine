@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
+	"github.com/emil-jacero/loom-engine/internal/manifesttest"
 	"github.com/emil-jacero/loom-engine/internal/view"
 )
 
@@ -91,7 +92,7 @@ func stepsOf(d wholeDoc, id string) []wholeStep {
 // newRun gives a run of the manifest given, at the state and status given.
 func newRun(t *testing.T, manifest, id, state string, status kernel.Status) kernel.Run {
 	t.Helper()
-	top, err := kernel.ParseManifest([]byte(manifest))
+	top, err := kernel.ParseManifest([]byte(manifesttest.Declare(manifest, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

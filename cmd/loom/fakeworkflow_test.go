@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/emil-jacero/loom-engine/internal/manifesttest"
 )
 
 // The unit tests of loom start their runs from workflow folders that a
@@ -26,10 +28,32 @@ type fakeModules map[string]map[string]string
 // dagger-module.toml and the files given.
 func writeFakeWorkflow(t *testing.T, dir, manifest string, modules fakeModules) {
 	t.Helper()
-	writeTestFile(t, filepath.Join(dir, "workflow.json"), manifest)
 	for name, files := range modules {
 		writeFakeModule(t, filepath.Join(dir, "modules", name), files)
 	}
+	writeManifest(t, dir, manifest)
+}
+
+// writeManifest writes workflow.json into the workflow folder dir, whose
+// modules are there already. An agent step that says nothing about what it
+// takes in and gives out takes everything, and gives what the envelopes in the
+// folder of its module hand over (manifesttest.Declare).
+func writeManifest(t *testing.T, dir, manifest string) {
+	t.Helper()
+	envelopes := map[string][]string{}
+	files, err := filepath.Glob(filepath.Join(dir, "modules", "*", "*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		content, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		module := filepath.Base(filepath.Dir(file))
+		envelopes[module] = append(envelopes[module], string(content))
+	}
+	writeTestFile(t, filepath.Join(dir, "workflow.json"), manifesttest.Declare(manifest, envelopes))
 }
 
 // writeFakeModule writes the module folder dir: a dagger-module.toml and the

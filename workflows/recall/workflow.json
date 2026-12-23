@@ -9,6 +9,22 @@
     "distill": {
       "kind": "agent",
       "module": "./modules/distill",
+      "takes": [
+        {"input": "question"},
+        {"input": "prompt"},
+        {"memory": "recall"},
+        {"answer": "review"},
+        {"step": "distill", "name": "reply"},
+        {"step": "distill", "name": "highest"}
+      ],
+      "gives": [
+        {"name": "workflow", "media_type": "application/json"},
+        {"name": "artifact", "media_type": "application/json"},
+        {"name": "reply", "media_type": "application/json"},
+        {"name": "highest", "media_type": "application/json"},
+        {"name": "lessons.json", "kind": "lessons", "media_type": "application/json"},
+        {"name": "review.md", "kind": "lessons-review", "media_type": "text/markdown"}
+      ],
       "snapshot": "folder",
       "max_visits": 3,
       "on": {

@@ -266,6 +266,12 @@ func TestStubManifestPassesStepConfigThroughBundleConfig(t *testing.T) {
 			"scope": {
 				"kind": "agent",
 				"module": ` + string(moduleJSON) + `,
+				"takes": [{"input": "question"}],
+				"gives": [
+					{"name": "angles", "media_type": "application/json"},
+					{"name": "config", "media_type": "application/json"},
+					{"name": "plan.md", "media_type": "text/markdown"}
+				],
 				"config": {
 					"model": "stub-model",
 					"max_steps": 4
@@ -276,7 +282,7 @@ func TestStubManifestPassesStepConfigThroughBundleConfig(t *testing.T) {
 			}
 		}
 	}`
-	writeTestFile(t, filepath.Join(wfDir, "workflow.json"), manifest)
+	writeManifest(t, wfDir, manifest)
 
 	home := t.TempDir()
 	t.Setenv("LOOM_HOME", home)

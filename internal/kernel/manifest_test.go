@@ -11,7 +11,7 @@ import (
 
 func parseManifestOrFatal(t *testing.T, src string) Topology {
 	t.Helper()
-	top, err := ParseManifest([]byte(src))
+	top, err := parseManifest([]byte(src))
 	if err != nil {
 		t.Fatalf("ParseManifest refused valid manifest: %v", err)
 	}
@@ -20,7 +20,7 @@ func parseManifestOrFatal(t *testing.T, src string) Topology {
 
 func refusesManifest(t *testing.T, src string, wantParts ...string) {
 	t.Helper()
-	top, err := ParseManifest([]byte(src))
+	top, err := parseManifest([]byte(src))
 	if err == nil {
 		t.Fatalf("ParseManifest accepted invalid manifest:\n%s", src)
 	}
@@ -809,7 +809,7 @@ func mustNameTheLegacyForm(t *testing.T, err error) {
 
 // Scenario: A legacy array topology is refused.
 func TestParseManifestRefusesALegacyArrayTopology(t *testing.T) {
-	top, err := ParseManifest([]byte(legacyTopology))
+	top, err := parseManifest([]byte(legacyTopology))
 	mustNameTheLegacyForm(t, err)
 	if top.Name != "" || len(top.Steps) != 0 {
 		t.Errorf("returned a topology with the error: %+v", top)
@@ -896,7 +896,7 @@ func TestParseManifestValidatesBuiltinTools(t *testing.T) {
 					}
 				}
 			}`
-			got, err := ParseManifest([]byte(src))
+			got, err := parseManifest([]byte(src))
 			if err == nil {
 				t.Fatalf("ParseManifest accepted invalid builtin_tools %s, want error", tc.tools)
 			}

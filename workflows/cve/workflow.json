@@ -6,8 +6,24 @@
     "rate": {
       "kind": "agent",
       "module": "./modules/rate",
+      "takes": [
+        {"input": "question"},
+        {"memory": "recall"}
+      ],
+      "gives": [
+        {"name": "severity", "media_type": "application/json"},
+        {"name": "reason", "media_type": "application/json"},
+        {"name": "rating.json", "kind": "severity-rating", "media_type": "application/json"}
+      ],
       "on": {
         "done": "deliver"
+      }
+    }
+  },
+  "kinds": {
+    "severity-rating": {
+      "fields": {
+        "severity": {"type": "one_of", "at": "/ratings/0/severity", "values": ["low", "moderate", "important", "critical"]}
       }
     }
   },

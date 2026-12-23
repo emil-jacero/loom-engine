@@ -10,6 +10,8 @@ import (
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
 	"github.com/emil-jacero/loom-engine/internal/view"
+
+	"github.com/emil-jacero/loom-engine/internal/manifesttest"
 )
 
 // The tests of the drawing layout (design.md, Seam map): a loaded workflow
@@ -162,7 +164,7 @@ func workflowFolder(t *testing.T, root, name, manifest string, modules ...string
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "workflow.json"), []byte(manifest), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "workflow.json"), []byte(manifesttest.Declare(manifest, nil)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return dir

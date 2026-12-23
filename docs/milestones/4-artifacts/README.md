@@ -30,5 +30,5 @@ The owner decided on 2026-12-21 that the milestone is built as four changes, one
   - `artifact-model`, under `openspec/changes/archive/`. Its spec is `artifact-revisions`.
   - `outside-kinds`, under `openspec/changes/archive/`. Its new spec is `storage-kinds`. It also changes `artifact-revisions`, `snapshots` and `lesson-distilling`.
   - `run-inputs`, under `openspec/changes/archive/`. It changes `artifact-revisions`, `snapshots` and `feedback-records`.
-  - Change 4 is not started.
+  - Change 4 went through Towpath, as the thread `step-contract`, and has no change folder. Its new spec is `step-contract`. It also changes `workflow-manifests`, `start-prompt`, `workflow-memory` and `artifact-revisions`. A file that is no text from a step is not part of it: the thread `step-files` takes that up.
 - **Glossary:** the terms Fact, Capture, Storage kind and Pointer are in `GLOSSARY.md`.

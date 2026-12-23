@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
+	"github.com/emil-jacero/loom-engine/internal/manifesttest"
 	"github.com/emil-jacero/loom-engine/internal/view"
 )
 
@@ -106,7 +107,7 @@ func done(j *journal, step string) {
 // the run, its entries, and the seq of its end entry.
 func delivered(t *testing.T) (kernel.Run, []kernel.Entry, int64) {
 	t.Helper()
-	top, err := kernel.ParseManifest([]byte(threeSteps))
+	top, err := kernel.ParseManifest([]byte(manifesttest.Declare(threeSteps, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

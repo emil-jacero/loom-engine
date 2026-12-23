@@ -15,7 +15,7 @@ const goodScopes = `"scopes":{"sources":"Which sources the report uses.","style"
 
 func TestParseManifestReadsAWellFormedFeedbackBlock(t *testing.T) {
 	block := `{` + goodScopes + `,"artifacts":{"report.md":{"ratings":{"overall":{"scale":[1,5],"pass":4},"useful":"thumbs"}},"data.json":{"items":{"path":"advisories","key":"id","fields":{"severity":["LOW","HIGH"]}}}}}`
-	topo, err := ParseManifest(feedbackTopology(block))
+	topo, err := parseManifest(feedbackTopology(block))
 	if err != nil {
 		t.Fatalf("refused a well-formed block: %v", err)
 	}
@@ -38,14 +38,14 @@ func TestParseManifestReadsAWellFormedFeedbackBlock(t *testing.T) {
 
 // Guard: a topology with no block starts as before.
 func TestParseManifestAcceptsNoFeedbackBlock(t *testing.T) {
-	if _, err := ParseManifest(manifestOf(`{"id":"a","kind":"agent","module":"./modules/f"}`)); err != nil {
+	if _, err := parseManifest(manifestOf(`{"id":"a","kind":"agent","module":"./modules/f"}`)); err != nil {
 		t.Errorf("refused a topology with no feedback block: %v", err)
 	}
 }
 
 func refuses(t *testing.T, block, part string) {
 	t.Helper()
-	topo, err := ParseManifest(feedbackTopology(block))
+	topo, err := parseManifest(feedbackTopology(block))
 	if err == nil {
 		t.Fatalf("accepted %s", block)
 	}

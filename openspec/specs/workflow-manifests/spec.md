@@ -8,10 +8,10 @@ How a workflow is declared and started: a folder under `workflows/` with a `loom
 
 ### Requirement: A workflow manifest declares a schema, an entry step, and a map of steps
 
-A workflow manifest (`workflow.json`) SHALL declare `"schema": "loom.workflow/v1"`, `"name"`, `"entry"`, and a non-empty `"steps"` map (step ids MUST NOT be `"deliver"` or `"abandon"`). Steps SHALL be `"agent"` (with `"module"`, no `"function"` or `"methods"`, `"on"` limited to closed outcomes) or `"gate"` (`"on"` limited to declared `answers` plus optional `limit`, and no `"methods"`). The kernel SHALL validate manifests in-process against its embedded CUE schema and refuse unknown fields.
+A manifest (`workflow.json`) SHALL declare `"schema": "loom.workflow/v1"`, `"name"`, `"entry"`, and a non-empty `"steps"` map (step ids MUST NOT be `"deliver"` or `"abandon"`). Steps SHALL be `"agent"` (with `"module"`, `"takes"` and `"gives"`, no `"function"` or `"methods"`, `"on"` limited to closed outcomes) or `"gate"` (`"on"` limited to declared `answers` plus optional `limit`, and no `"methods"`). The kernel SHALL validate manifests against its CUE schema and refuse unknown fields.
 
 #### Scenario: A valid manifest passes validation
-- **WHEN** a manifest declares `"schema": "loom.workflow/v1"`, `"name": "toy"`, `"entry": "scope"`, an `agent` step `scope` with `"module"` and `"on": {"done": "plan"}`, a `gate` step `plan` with `"answers": ["approve", "revise"]` and `"on": {"approve": "write", "revise": "scope"}`, and an `agent` step `write` with `"on": {"done": "deliver"}`
+- **WHEN** a manifest declares `"schema": "loom.workflow/v1"`, `"name": "toy"`, `"entry": "scope"`, an `agent` step `scope` with `"module"`, `"takes"`, `"gives"` and `"on": {"done": "plan"}`, a `gate` step `plan` with `"answers": ["approve", "revise"]` and `"on": {"approve": "write", "revise": "scope"}`, and an `agent` step `write` with the same members and `"on": {"done": "deliver"}`
 - **THEN** manifest validation succeeds
 
 #### Scenario: An unknown schema version is refused

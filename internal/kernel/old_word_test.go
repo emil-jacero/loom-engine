@@ -59,7 +59,7 @@ func TestAManifestWithTheKeySlotsIsRefusedWithTheNewKey(t *testing.T) {
 		"the key slots beside memory": bothKeysManifest,
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := ParseManifest([]byte(src))
+			_, err := parseManifest([]byte(src))
 
 			if err == nil {
 				t.Fatal("the manifest with the key slots is taken")
@@ -83,7 +83,7 @@ func TestAManifestWithTheKeyMemoryIsTaken(t *testing.T) {
 		"a memory named slots": memoryNamedSlotsManifest,
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := ParseManifest([]byte(src))
+			_, err := parseManifest([]byte(src))
 
 			if err != nil {
 				t.Errorf("the manifest with the key memory is refused: %v", err)
