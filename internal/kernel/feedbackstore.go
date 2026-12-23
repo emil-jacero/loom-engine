@@ -93,8 +93,14 @@ func insertFeedback(tx *sql.Tx, now string, rows []FeedbackRow, after func() err
 		if err != nil {
 			return nil, err
 		}
-		if _, _, err := insertTarget(tx, id, r); err != nil {
+		at, onArtifact, err := insertTarget(tx, id, r)
+		if err != nil {
 			return nil, err
+		}
+		if onArtifact {
+			if err := tell(tx, now, NewsFeedback, r.Step, FeedbackNews{Address(at.Artifact), at.Revision, id}); err != nil {
+				return nil, err
+			}
 		}
 		ids = append(ids, id)
 		if after != nil {

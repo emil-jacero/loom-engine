@@ -186,6 +186,9 @@ func (s *SQLite) AnswerGate(run string, a GateAnswer) ([]string, error) {
 		if ids, err = insertFeedback(tx, now, a.Rows, stop); err != nil {
 			return err
 		}
+		if err := tellGate(tx, now, r, GateClosed); err != nil {
+			return err
+		}
 		state, status, visits := Next(r.Topology, r.State, r.Visits, a.Answer)
 		v, err := json.Marshal(visits)
 		if err != nil {

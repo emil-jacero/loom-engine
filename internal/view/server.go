@@ -123,6 +123,7 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/artifacts/{address}", s.artifactFacts)
 	mux.HandleFunc("GET /api/artifacts/{address}/content", s.content)
 	mux.HandleFunc("GET /api/feedback", s.feedback)
+	mux.HandleFunc("GET /api/news", s.news)
 	mux.HandleFunc("GET /api/bodies/{digest}", s.body)
 	mux.HandleFunc("GET /api/workflows", s.workflows)
 	mux.HandleFunc("GET /api/workflows/{name}/drawing", s.drawing)

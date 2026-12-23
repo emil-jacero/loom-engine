@@ -270,7 +270,10 @@ func (s *SQLite) CreateRun(r Run) error {
 		if r.Snapshot != nil {
 			attrs["snapshot"] = r.Snapshot
 		}
-		return record(tx, now, r.ID, EventRunStart, r.State, attrs, body)
+		if err := record(tx, now, r.ID, EventRunStart, r.State, attrs, body); err != nil {
+			return err
+		}
+		return tellRun(tx, now, r.ID)
 	})
 }
 
@@ -314,6 +317,9 @@ func (s *SQLite) Requeue() error {
 				return err
 			}
 			if _, err := tx.Exec(`UPDATE runs SET status = ?, updated = ? WHERE id = ?`, Ready, now, o.id); err != nil {
+				return err
+			}
+			if err := tellRun(tx, now, o.id); err != nil {
 				return err
 			}
 		}
@@ -526,8 +532,11 @@ func (s *SQLite) Begin(r Run, bundle []byte) error {
 		if err != nil {
 			return err
 		}
-		return record(tx, now, r.ID, EventStepStart, r.State,
-			map[string]any{"launch": launch}, json.RawMessage(bundle))
+		if err := record(tx, now, r.ID, EventStepStart, r.State,
+			map[string]any{"launch": launch}, json.RawMessage(bundle)); err != nil {
+			return err
+		}
+		return tellRun(tx, now, r.ID)
 	})
 }
 
@@ -552,8 +561,11 @@ func (s *SQLite) Retry(r Run, reason string) error {
 			}
 			return fmt.Errorf("run %s: retry: the run is not running", r.ID)
 		}
-		return record(tx, now, r.ID, EventRetry, r.State,
-			map[string]any{"launch": launch}, map[string]any{"reason": reason})
+		if err := record(tx, now, r.ID, EventRetry, r.State,
+			map[string]any{"launch": launch}, map[string]any{"reason": reason}); err != nil {
+			return err
+		}
+		return tellRun(tx, now, r.ID)
 	})
 }
 
@@ -643,7 +655,7 @@ func insertRevision(tx *sql.Tx, now string, v Revision, facts map[string]string)
 			return 0, err
 		}
 	}
-	return number, nil
+	return number, tell(tx, now, NewsRevision, v.Step, RevisionNews{Address(v.Artifact), number, facts[factKind], v.MediaType})
 }
 
 // Revisions returns the revisions of one artifact, oldest first. An artifact
@@ -875,6 +887,15 @@ func (s *SQLite) Abandon(run, by, reason string) (Status, error) {
 		if err := closedTo(run, status); err != nil {
 			return err
 		}
+		if status == Waiting {
+			r, err := scanRun(tx.QueryRow(`SELECT `+runRead+` FROM runs WHERE id = ?`, run))
+			if err != nil {
+				return err
+			}
+			if err := tellGate(tx, now, r, GateClosed); err != nil {
+				return err
+			}
+		}
 		event := EventRunEnd
 		attrs := map[string]any{"by": by}
 		switch status {
@@ -898,7 +919,10 @@ func (s *SQLite) Abandon(run, by, reason string) (Status, error) {
 		if n, _ := res.RowsAffected(); n != 1 {
 			return fmt.Errorf("run %s: its status changed under the abandon", run)
 		}
-		return record(tx, now, run, event, state, attrs, map[string]any{})
+		if err := record(tx, now, run, event, state, attrs, map[string]any{}); err != nil {
+			return err
+		}
+		return tellRun(tx, now, run)
 	})
 	if err != nil {
 		return "", err
@@ -971,7 +995,10 @@ func endStopped(tx *sql.Tx, now, run string) error {
 	if n, _ := res.RowsAffected(); n != 1 {
 		return fmt.Errorf("run %s: its status changed under the end of its stop", run)
 	}
-	return record(tx, now, run, EventRunEnd, state, attrs, map[string]any{})
+	if err := record(tx, now, run, EventRunEnd, state, attrs, map[string]any{}); err != nil {
+		return err
+	}
+	return tellRun(tx, now, run)
 }
 
 // statusOf returns the status of a run, and "" for a run that the store
@@ -1033,9 +1060,11 @@ func move(tx *sql.Tx, now, runID, state string, status Status, visits string, fr
 		return fmt.Errorf("run %s: its status changed under the kernel", runID)
 	}
 	if status.Final() {
-		return record(tx, now, runID, EventRunEnd, state, map[string]any{"status": status}, map[string]any{})
+		if err := record(tx, now, runID, EventRunEnd, state, map[string]any{"status": status}, map[string]any{}); err != nil {
+			return err
+		}
 	}
-	return nil
+	return tellRun(tx, now, runID)
 }
 
 func launches(tx *sql.Tx, runID string) (int, error) {
