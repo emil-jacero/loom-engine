@@ -187,3 +187,41 @@ Check command: sh scripts/check.sh (repo.commands.check), passed at each code co
 | Set-up | 124.3 |
 | Whole suite and docs | 114.6 |
 | Whole suite and docs | 3.4 |
+
+## Fix round
+
+Round 1 of verify, after pass 1 (full, `71f5a7e..dfbe28a`, Base `main`).
+
+### Findings
+
+| Findings | Route | Outcome |
+| --- | --- | --- |
+| F219, F220, F221: tests with no `Scenario:` line | test-first | fixed in `fd57ba5` |
+| F233 (CWE-200), F234 (CWE-352): the viewer token cookie reached the review page on another port | owner, then test-first | the owner answered "Token in a header"; spec edit and tests in `fd57ba5`, fix in `859530c` |
+| F256, F257: an error of a page that the viewer opened was logged and dropped | owner, then test-first | the owner answered "Show it on the run page"; spec edit and tests in `fd57ba5`, fix in `859530c` |
+| F258: the artifact route skipped a step end that does not decode | test-first | fixed in `fd57ba5` and `859530c` (500) |
+| F207, F209, F211, F213, F215: unasked behaviour | owner | the owner kept each; written into the delta specs in `fd57ba5`, guard tests there |
+| F236, F237: past commits `dfbe28a` and `53e20ba` | past-commit | the owner kept both (Answers below) |
+| F222, F225, F227, F228, F229, F232, F238, F239 to F244, F250, F251: docs, ADRs and the change folder | docs | fixed in `de2cbe3` |
+| 213 retired_name hits | docs | fixed in `de2cbe3`: the Retired item of `design.md` named the bare word `methods`, which stays in use for an artifact; it is rewritten, and the real hits in `docs/loom-v1/` are corrected |
+| F252 to F255: the word "surface" in `decisions.md`, which is printed from the log | docs | open: put to the owner, `decisions.md` cannot be edited by hand |
+
+### Commits
+
+- `fd57ba5` test(view): cover the token in a header and the error of a review page (`Tests-For: verify`, with the spec edits of the owner's answers)
+- `859530c` fix(view): keep the viewer token in a header and show the error of a review page
+- `de2cbe3` docs(kernel): correct the docs of gate kinds, the viewer token and page errors
+
+### Checks
+
+- Red check: 24 new tests red on the missing behaviour, 12 guard tests passing (the kept behaviours and the token refusals that already held).
+- Test lock against `fd57ba5`: no test file changed.
+- Whole suite: passed after the fix commit and after the docs commit.
+- Check command: sh scripts/check.sh (repo.commands.check), passed at the fix commit and at the docs commit.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+### Answers
+
+- Answer: past | dfbe28a399f661931b2cfa152e04bc547801b828 | keep | title type docs where the typing rule asks chore | 2026-12-23T07:03Z
+- Answer: past | 53e20ba6b8954eede5b2e38c784330e568465e3c | keep | scope gate-link not in the table of docs/commits.md | 2026-12-23T07:03Z

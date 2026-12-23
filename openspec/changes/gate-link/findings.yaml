@@ -1,0 +1,3353 @@
+passes:
+- number: 1
+  kind: full
+  base: 71f5a7e
+  rules: openspec/verify.md
+  from: 71f5a7e7caabe015ee05c2da60765b591b86fefb
+  to: dfbe28a399f661931b2cfa152e04bc547801b828
+  at: '2026-12-22T20:31:09Z'
+  ran:
+  - verify_rules
+  - test
+  - check
+  - decisions
+  - retired_name
+  - removed_link
+  - unasked
+  - scenario_line
+  - fails_when_line
+  - adr
+  - libraries
+  - past_commits
+  - openspec
+  - docs
+  - code_review
+  - smell
+  notes:
+  - 'Check 3: all five user stories covered (viewer answer: run-viewer answer route
+    and run page; artifact read: artifacts route; review page in new tab: page route
+    and run page; typed fields: gate-kinds form; author declares kind: gate-kinds).
+    Rule 1: i2c.yaml untouched by the diff, test_files patterns all hold a slash and
+    none starts with **. Rule 2: proposal has ## User stories. Rule 3: test command
+    left to the mechanical sub-agent.'
+  - Each owner answer and agent choice of decisions.md is kept by the code; no Changed
+    in the build section exists.
+  - 213 hits of the retired names; most are the word methods in generated Dagger SDK
+    clients, historical research notes and prose, recorded as the tool prints them
+  - no link to a removed doc; the design lists no removed doc
+  - 'Read the code diff of 71f5a7e..HEAD against the seven delta specs, tasks.md,
+    Slices and Interface sheet. Left out as asked or as following existing conventions:
+    nosniff on the artifact route (same as the bodies route), the stderr log of a
+    page result that the viewer cannot save, the ''loom view is stopping'' refusal,
+    the kept comment of the gate box, and the docs, ADR and glossary edits (docs,
+    not behaviour).'
+  - 119 new Go tests scanned; 3 lack the Scenario line
+  - 119 new Go tests scanned; every one has a Fails when line, and no two share one
+  - 'Reviewed 0029, 0030 (added) and the status lines of 0009, 0020. Q1 passes for
+    both new ADRs: decisions.md shows both ticked by the owner. Naming, numbering
+    (0029, 0030 after 0028) and the form of 0028 hold; 0030 passes every question.'
+  - no dependency file changed; design.md Libraries says none
+  - build-report.md holds no committed past record
+  - 20/20 tasks done; 7 delta specs (3 REMOVED confirmed gone, all ADDED/MODIFIED
+    requirements implemented with tests; page scenarios on verify-checklist.md); one
+    design naming drift
+  - Read README.md, GLOSSARY.md, docs/reference.md, architecture.md, program-design.md,
+    mvp.md, snapshots.md, ADRs 0009/0010/0020/0029/0030, docs/loom-v1/feedback-architecture.md;
+    searched every listed name. reference.md and README.md match the code (status
+    lines, --field, loom open refusal, viewer routes and status codes).
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit'
+  - 'Read the touched Go, JS and test files and the code they call (page.go, artifacts.go,
+    fakepage/open/view test helpers); XSS: the page sets artifact text and field values
+    only through textContent; path traversal: digest from the journal is checked with
+    filepath.Base; no shell built from input.'
+  - 'Read the touched Go, JS and test files and the code they call; XSS: artifact
+    text and field values go in only through textContent; path traversal: the journal
+    digest is checked with filepath.Base; no shell built from input.'
+findings:
+- id: F1
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/feedback.go:128
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F2
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/feedback.go:136
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F3
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/feedback.go:138
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F4
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/feedback.go:163
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F5
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/feedback.go:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F6
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/feedback.go:165
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F7
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/feedback.go:166
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F8
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/feedback_fields.go:14
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F9
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/feedback_fields.go:16
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F10
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/feedback_fields.go:40
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F11
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/main.go:464
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F12
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/main.go:467
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F13
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/open.go:99
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F14
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/open.go:100
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F15
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/review.go:34
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F16
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/review.go:35
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F17
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/review.go:37
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F18
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: cmd/loom/review.go:38
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F19
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/loom-v1/feedback-architecture.md:100
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F20
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/loom-v1/feedback-architecture.md:105
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F21
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/loom-v1/feedback-architecture.md:228
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F22
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/loom-v1/feedback-system.html:670
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F23
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: AnswerFromPage'
+  why: The retired name AnswerFromPage is still in this file.
+  where: docs/loom-v1/feedback-system.html:960
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F24
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/loom-v1/feedback-system.html:962
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F25
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/loom-v1/feedback-system.html:963
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F26
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/loom-v1/feedback-system.html:1401
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F27
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: AnswerFromPage'
+  why: The retired name AnswerFromPage is still in this file.
+  where: docs/loom-v1/feedback-system.html:1431
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F28
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/loom-v1/prompt-parts.md:102
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F29
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/milestones/8-recall-verification/README.md:7
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F30
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/milestones/8-recall-verification/verification-methods.md:1
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F31
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/milestones/8-recall-verification/verification-methods.md:3
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F32
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/milestones/8-recall-verification/verification-methods.md:16
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F33
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/milestones/9-workflow-lab/README.md:8
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F34
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/program-design.md:63
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F35
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/reference.md:11
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F36
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/reference.md:12
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F37
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/reference.md:38
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F38
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/reference.md:40
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F39
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/reference.md:101
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F40
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/reference.md:109
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F41
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/reference.md:111
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F42
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/reference.md:116
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F43
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/reference.md:119
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F44
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/reference.md:121
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F45
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/anchoring-credit.md:63
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F46
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/anchoring-credit.md:64
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F47
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/anchoring-credit.md:69
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F48
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/anchoring-credit.md:92
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F49
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/anchoring-credit.verify.md:67
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F50
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/eval-driven-loops.md:14
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F51
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/eval-driven-loops.md:70
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F52
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/eval-driven-loops.md:138
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F53
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/nl-critique.md:3
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F54
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/nl-critique.md:26
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F55
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/nl-critique.md:31
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F56
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/nl-critique.md:49
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F57
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/nl-critique.md:58
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F58
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/nl-critique.md:69
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F59
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/nl-critique.md:75
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F60
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/nl-critique.md:108
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F61
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/nl-critique.md:186
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F62
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/preference-finetuning.md:14
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F63
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/preference-finetuning.md:19
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F64
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/preference-finetuning.md:27
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F65
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/preference-finetuning.md:72
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F66
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/preference-finetuning.md:89
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F67
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/preference-finetuning.md:100
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F68
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/preference-finetuning.verify.md:12
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F69
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/prompt-optimization.md:10
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F70
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/prompt-optimization.md:66
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F71
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/prompt-optimization.md:78
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F72
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/prompt-optimization.md:93
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F73
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/prompt-optimization.md:103
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F74
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/notes/prompt-optimization.verify.md:45
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F75
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/report.md:20
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F76
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/report.md:22
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F77
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/report.md:44
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F78
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/report.md:51
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F79
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/report.md:195
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F80
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/research/feedback-loops/report.md:253
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F81
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: docs/roadmap.md:277
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F82
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/gate.go:56
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F83
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/gate.go:69
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F84
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/gate.go:72
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F85
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/gate.go:89
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F86
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/gate.go:109
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F87
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/gate.go:123
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F88
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/gate.go:206
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F89
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/gate.go:207
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F90
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/gate.go:208
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F91
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/gate.go:209
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F92
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/manifest.go:37
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F93
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/manifest.go:38
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F94
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/manifest.go:39
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F95
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/manifest.go:116
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F96
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/manifest.go:129
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F97
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/manifest.go:130
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F98
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/manifest.go:156
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F99
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/schema/workflow.cue:61
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F100
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/schema/workflow.cue:137
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F101
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/schema/workflow.cue:141
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F102
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:193
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F103
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:199
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F104
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:207
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F105
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:313
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F106
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:339
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F107
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:350
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F108
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:352
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F109
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:353
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F110
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:356
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F111
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:357
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F112
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:371
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F113
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:373
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F114
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:374
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F115
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:380
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F116
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:382
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F117
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:383
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F118
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:384
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F119
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:387
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F120
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:427
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F121
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:435
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F122
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:437
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F123
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:581
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F124
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: internal/kernel/topology.go:587
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F125
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/plannotator/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F126
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/plannotator/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F127
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/plannotator/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F128
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/plannotator/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F129
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/plannotator/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F130
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/plannotator/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F131
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/plannotator/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F132
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/snapshot/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F133
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/snapshot/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F134
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/snapshot/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F135
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/snapshot/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F136
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/snapshot/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F137
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/snapshot/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F138
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/snapshot/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F139
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/tools/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F140
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/tools/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F141
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/tools/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F142
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/tools/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F143
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/tools/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F144
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/tools/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F145
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: modules/tools/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F146
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: openspec/changes/outside-kinds/decisions.md:157
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F147
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: openspec/changes/outside-kinds/decisions.md:307
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F148
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: openspec/changes/outside-kinds/design.md:58
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F149
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/cve/modules/rate/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F150
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/cve/modules/rate/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F151
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/cve/modules/rate/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F152
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/cve/modules/rate/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F153
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/cve/modules/rate/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F154
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/cve/modules/rate/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F155
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/cve/modules/rate/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F156
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/research/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F157
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/research/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F158
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/research/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F159
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/research/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F160
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/research/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F161
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/research/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F162
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/research/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F163
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/scope/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F164
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/scope/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F165
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/scope/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F166
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/scope/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F167
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/scope/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F168
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/scope/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F169
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/scope/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F170
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/write/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F171
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/write/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F172
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/write/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F173
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/write/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F174
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/write/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F175
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/write/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F176
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/modules/write/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F177
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/deep-research/workflow.json:72
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F178
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/recall/modules/distill/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F179
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/recall/modules/distill/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F180
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/recall/modules/distill/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F181
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/recall/modules/distill/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F182
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/recall/modules/distill/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F183
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/recall/modules/distill/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F184
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/recall/modules/distill/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F185
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/research/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F186
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/research/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F187
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/research/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F188
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/research/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F189
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/research/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F190
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/research/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F191
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/research/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F192
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/scope/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F193
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/scope/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F194
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/scope/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F195
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/scope/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F196
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/scope/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F197
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/scope/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F198
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/scope/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F199
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/write/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F200
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/write/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F201
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/write/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F202
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/write/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F203
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/write/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F204
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/write/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F205
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/modules/write/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F206
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/stub/workflow.json:58
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F207
+  pass: 1
+  check: unasked
+  kind: finding
+  cites: 'searched run-viewer ''The viewer opens the review page of a gate'' and its
+    scenarios, review-pages ''A page ends with its command'', tasks 4.1-4.2, S4 Done
+    when, Interface sheet Viewer server viewPage bullet: none asks to replace a page
+    for a new gate or artifact'
+  why: viewPages.Open stops an open page and starts a new one when the run now waits
+    at another gate or at the same gate for another artifact digest, a behaviour that
+    no requirement, scenario, task or Done when line asks for (run-viewer says only
+    that a second request gives the same address and starts no other page).
+  where: cmd/loom/view.go:213
+  introduced_by: c389eea
+  type: code
+  route: owner
+  outcome: answered
+  debt: null
+- id: F208
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/tender/modules/sort/clients/core/src/dagger_clients/core/__init__.py:13731
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F209
+  pass: 1
+  check: unasked
+  kind: finding
+  cites: 'searched run-viewer ''The viewer shows the artifacts of a run'' and its
+    two scenarios, tasks 3.1-3.2, S3 Done when, Interface sheet Viewer server artifacts
+    route: 404 only for an unknown run or name'
+  why: GET /api/runs/{id}/artifacts/{name} answers 404 when a delivered artifact's
+    content file is missing from the store, and when the journal digest is not a bare
+    file name, cases that no requirement, scenario, task or Done when line asks for
+    (they name 404 only for an unknown run and a name that no step delivered).
+  where: internal/view/server.go:447
+  introduced_by: e2c2816
+  type: code
+  route: owner
+  outcome: answered
+  debt: null
+- id: F210
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/tender/modules/sort/clients/core/src/dagger_clients/core/__init__.py:13738
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F211
+  pass: 1
+  check: unasked
+  kind: finding
+  cites: 'searched gate-answers ''A waiting gate takes a declared answer from the
+    command line'' and its form scenarios, tasks 5.2 and 5.4, S5 Done when, Interface
+    sheet loom commands: each names only --field <name>=<value>'
+  why: loom answer also takes the form --field=<name>=<value>, a syntax that no requirement,
+    scenario, task or Done when line asks for and that docs/reference.md does not
+    name (it mirrors the existing --comment= and --feedback= forms).
+  where: cmd/loom/main.go:542
+  introduced_by: 8bdd78b
+  type: code
+  route: owner
+  outcome: answered
+  debt: null
+- id: F212
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/tender/modules/sort/clients/core/src/dagger_clients/core/__init__.py:14837
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F213
+  pass: 1
+  check: unasked
+  kind: finding
+  cites: 'searched gate-kinds ''A review declares what it shows and its page'' and
+    ''A form declares its fields'' with their scenarios, tasks 2.2 and 5.2, S2 and
+    S5 Done when, Interface sheet Manifest validation: none names a blank artifact,
+    field or function name'
+  why: The Go topology check refuses a review that shows an artifact whose name is
+    only blanks, a form field whose name is only blanks (line 501), and a page whose
+    function is only blanks (line 524), refusals that no requirement, scenario, task
+    or Done when line asks for; the CUE schema already refuses empty names.
+  where: internal/kernel/topology.go:473
+  introduced_by: 0d49a05
+  type: code
+  route: owner
+  outcome: answered
+  debt: null
+- id: F214
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/tender/modules/sort/sdk/src/dagger/mod/_converter.py:87
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F215
+  pass: 1
+  check: unasked
+  kind: finding
+  cites: 'searched run-viewer ''The run page answers a waiting gate'' (a button that
+    opens the page in a new tab), tasks 4.3, S4 Done when, verify-checklist step 8:
+    none asks for a message by the page button'
+  why: 'The page button of a waiting review shows a message by the button: the page''s
+    address when the browser blocks the new tab, and the status and message of a refused
+    page request (closing the opened tab), behaviour that no requirement, scenario,
+    task, Done when line or checklist step asks for.'
+  where: internal/view/page/app.js:1981
+  introduced_by: c389eea
+  type: code
+  route: owner
+  outcome: answered
+  debt: null
+- id: F216
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/tender/modules/sort/sdk/src/dagger/mod/_converter.py:97
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F217
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/tender/modules/sort/sdk/src/dagger/mod/_module.py:965
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F218
+  pass: 1
+  check: retired_name
+  kind: finding
+  cites: 'design.md ## Docs, Retired: the methods list of a gate'
+  why: The retired name methods is still in this file.
+  where: workflows/tender/modules/sort/sdk/src/dagger/mod/_resolver.py:164
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F219
+  pass: 1
+  check: scenario_line
+  kind: finding
+  cites: 'scenario_line check: each new test needs a Scenario line before its first
+    statement'
+  why: The new test TestAnswerWithTheRequiredFieldMovesTheFormOnAndTheNextBundleHoldsIt
+    has no Scenario line before its first statement.
+  where: cmd/loom/answer_form_test.go:90
+  introduced_by: null
+  type: test
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F220
+  pass: 1
+  check: scenario_line
+  kind: finding
+  cites: 'scenario_line check: each new test needs a Scenario line before its first
+    statement'
+  why: The new test TestAnArtifactOnAnotherAddressNeedsTheToken has no Scenario line
+    before its first statement.
+  where: internal/view/server_artifact_test.go:203
+  introduced_by: null
+  type: test
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F221
+  pass: 1
+  check: scenario_line
+  kind: finding
+  cites: 'scenario_line check: each new test needs a Scenario line before its first
+    statement'
+  why: The new test TestAStubRunAtPlanServesItsPlanAndItsDocumentGivesTheReview has
+    no Scenario line before its first statement.
+  where: internal/view/server_artifact_test.go:230
+  introduced_by: null
+  type: test
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F222
+  pass: 1
+  check: docs
+  kind: finding
+  cites: internal/kernel/store.go:211 replaces Answer(runID, answer, comment string,
+    rows ...FeedbackRow) with AnswerGate(run string, a GateAnswer) ([]string, error)
+    (commit 0d49a05); design Docs > Retired names AnswerFromPage and the interface
+    sheet says AnswerGate replaces Answer
+  why: The Store interface of program-design.md still lists Answer(runID, answer,
+    comment string), which the change replaced with AnswerGate, while line 218 of
+    the same doc already names store.AnswerGate.
+  where: docs/program-design.md:93
+  introduced_by: 0d49a05
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F223
+  pass: 1
+  check: docs
+  kind: lead
+  cites: 'internal/kernel/schema/workflow.cue #GateStep drops methods for gate_kind,
+    shows, page and fields; loom check refuses a methods list on a gate (docs/reference.md:101,
+    ADR 0029)'
+  why: The milestone 2 design note still says a gate declares a list of methods and
+    that a gate with no list takes the command line only, and that the name form is
+    reserved for a later kind, with no pointer to ADR 0029; it is a dated draft, so
+    it may count as a record, but docs/README.md does not mark it as one.
+  where: docs/loom-v1/feedback-architecture.md:100
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: D228
+- id: F224
+  pass: 1
+  check: docs
+  kind: lead
+  cites: workflows/stub/workflow.json and workflows/recall/workflow.json now name
+    ../../modules/plannotator under page of a review gate, not in a methods list (commit
+    0d49a05)
+  why: ADR 0010 says a workflow names the Plannotator module in a method's entry and
+    uses it through one entry in its list of methods; for a gate that is now the page
+    block of a review, and unlike ADRs 0009 and 0020 its status line carries no note
+    of ADR 0029.
+  where: docs/adr/0010-the-review-page-is-plannotator-in-a-dagger-module.md:10
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: D229
+- id: F225
+  pass: 1
+  check: adr
+  kind: finding
+  cites: ADR-FORMAT.md Review, questions 3 and 4
+  why: The second driver, 'the author still decides what a person must see', is contradicted
+    by the chosen option's own bad consequence at line 25 (an author can no longer
+    require that a person sees the artifact), so the reasons do not follow from the
+    drivers as stated.
+  where: docs/adr/0029-a-gate-declares-its-kind.md:5
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F226
+  pass: 1
+  check: docs
+  kind: lead
+  cites: internal/view/server.go adds POST /api/runs/{id}/answer and POST /api/runs/{id}/page
+    (commits a16606d, c389eea); GLOSSARY.md:60 Method
+  why: The glossary entry Viewer lists what the viewer does (list, start, abandon,
+    replay) but not that it answers a gate and opens a review page, while the new
+    entry Method in the same diff names the viewer as a way to answer a gate.
+  where: GLOSSARY.md:72
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: D230
+- id: F227
+  pass: 1
+  check: adr
+  kind: finding
+  cites: ADR-FORMAT.md Review, question 2
+  why: The option 'A review that only a method that shows the artifact may answer'
+    does not solve the ADR's problem (how a gate says how it may be answered); it
+    is an option of the separate decision 'May the command line answer a review gate?',
+    which decisions.md shows the owner did not pick for an ADR.
+  where: docs/adr/0029-a-gate-declares-its-kind.md:17
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F228
+  pass: 1
+  check: adr
+  kind: finding
+  cites: ADR-FORMAT.md Review, question 6
+  why: The Confirmation names no test of point 3, the core of the decision (the kernel
+    refuses an answer through a method that does not serve the gate kind), although
+    tests such as TestServesGivesTheMethodsOfEachGateKind and TestAnswerGateThroughAPageAtAChoiceIsRefused
+    exist.
+  where: docs/adr/0029-a-gate-declares-its-kind.md:26
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F229
+  pass: 1
+  check: adr
+  kind: finding
+  cites: ADR-FORMAT.md Changing an ADR (status of the old record) and Review, question
+    7
+  why: The new status line says only points 2 and 3 are superseded, but ADR 0029 also
+    overtakes point 4 for gates (form is now a gate kind, and a review gate's page,
+    not a method entry, maps page results) and makes the consequences at lines 30
+    and 31 untrue.
+  where: docs/adr/0009-a-gate-is-answered-through-declared-methods.md:3
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F230
+  pass: 1
+  check: adr
+  kind: lead
+  cites: null
+  why: The status line marks only point 2 as amended by ADR 0030, but the consequence
+    'the viewer needs no container and no network' is no longer true once the viewer
+    starts a Dagger page; the status line could name it too.
+  where: docs/adr/0020-the-viewer-is-a-command-of-the-loom-binary.md:19
+  introduced_by: 49989ae
+  type: docs
+  route: null
+  outcome: null
+  debt: D231
+- id: F231
+  pass: 1
+  check: adr
+  kind: outside
+  cites: null
+  why: ADR 0010 still says a workflow lists a page as a method of a gate and names
+    the module in a method's entry (lines 5, 10, 22); after ADR 0029 a review gate
+    names its page module in its page field, and the diff leaves ADR 0010 untouched.
+  where: docs/adr/0010-the-review-page-is-plannotator-in-a-dagger-module.md:10
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: D232
+- id: F232
+  pass: 1
+  check: openspec
+  kind: finding
+  cites: 'design.md Interface sheet, Kernel store: kernel.Step gains Page *Page; (Step).Kind()
+    of a gate returns its gate kind (tasks 1.2, 2.2)'
+  why: The Kernel store interface sheet of design.md, and tasks 1.2 and 2.2, name
+    (Step).Kind(), a field Page *Page and a GatePage() that returns the page, but
+    the code has (Step).GateKindOf(), the type ReviewPage and GatePage() (ReviewPage,
+    bool) (internal/kernel/gate.go:59,91,285), so the archived design names identifiers
+    that do not exist; the build report lists these as departures but design.md was
+    not revised.
+  where: openspec/changes/gate-link/design.md:78
+  introduced_by: 574853e
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F233
+  pass: 1
+  check: smell
+  kind: finding
+  cites: CWE-200
+  why: On a non-loopback --addr the viewer sends the tab to http://<request host>:<page
+    port>/ (Open returns net.JoinHostPort(hostOf(host), port); app.js:1979 navigates
+    there), and because cookies are not scoped by port the browser sends the HttpOnly
+    loom_view token cookie (Path=/, SameSite=Strict, same site) to the module page
+    program, which OpenPage otherwise starts with no model key, so the page can replay
+    the token against every viewer route, start included.
+  where: cmd/loom/view.go:244
+  introduced_by: c389eea
+  type: security
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F234
+  pass: 1
+  check: smell
+  kind: finding
+  cites: CWE-352
+  why: POST /api/runs/{id}/page reads no body and checks no Content-Type, unlike answer,
+    abandon and start, so it takes a CORS simple request (a plain form POST); on a
+    non-loopback Addr the guard checks no Origin and the SameSite=Strict cookie still
+    goes with a same-site request from another port, such as the review page that
+    this route opens, so a page on that host can make the viewer start review pages
+    for any waiting run.
+  where: internal/view/server.go:371
+  introduced_by: c389eea
+  type: security
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F235
+  pass: 1
+  check: smell
+  kind: answered
+  cites: CWE-306
+  why: 'The review page that the viewer starts listens on every interface with no
+    token of its own, and the viewer now hands out its address on the request host;
+    design.md (Risks: "The page port is open on every interface", ADR 0010 accepts
+    it on a trusted network) answers it.'
+  where: null
+  introduced_by: null
+  type: security
+  route: null
+  outcome: null
+  debt: null
+- id: F236
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.release.typing: a commit that holds only openspec/changes/<change
+    name>/build-report.md has the title chore(openspec): record the build report of
+    <change name>'
+  why: 'Past commit dfbe28a ''docs(openspec): add the build report of gate-link''
+    holds only the build report, so its title must be ''chore(openspec): record the
+    build report of gate-link''.'
+  where: openspec/changes/gate-link/build-report.md:1
+  introduced_by: dfbe28a
+  type: docs
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F237
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'docs/commits.md ## Scopes (read before a scope is picked, i2c.yaml repo.rules.commit.read):
+    a docs commit takes the scope of the doc or of the code it documents; a new scope
+    is added to the table in the same commit'
+  why: 'Past commit 53e20ba ''docs(gate-link): describe the gate answer path and the
+    waiting gate document'' uses the scope gate-link, which is no scope of the table
+    and no doc or code scope, and the commit adds no row for it.'
+  where: docs/reference.md:196
+  introduced_by: 53e20ba
+  type: docs
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F238
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md ## Standards and records: a change built through the flow writes
+    its behaviour only in its delta spec, never in docs/program-design.md or docs/architecture.md;
+    openspec/config.yaml rules.specs: the delta spec is the only place for the change''s
+    behaviour'
+  why: The new sentence says what AnswerGate checks (the gate kind, the method and
+    the fields) and that a review page saves its result through the same call, which
+    is behaviour of the change written into program-design.md.
+  where: docs/program-design.md:218
+  introduced_by: 53e20ba
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F239
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.design: each slice block has exactly four fields,
+    one per line: Delivers, Seam, Depends on and Done when'
+  why: 'Slice S1 of the Slices section has a fifth field, ''Evidence: none'', beside
+    the four fields the rule allows.'
+  where: openspec/changes/gate-link/design.md:149
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F240
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.design: each slice block has exactly four fields,
+    one per line: Delivers, Seam, Depends on and Done when'
+  why: 'Slice S2 of the Slices section has a fifth field, ''Evidence: none'', beside
+    the four fields the rule allows.'
+  where: openspec/changes/gate-link/design.md:157
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F241
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.design: each slice block has exactly four fields,
+    one per line: Delivers, Seam, Depends on and Done when'
+  why: 'Slice S3 of the Slices section has a fifth field, ''Evidence: none'', beside
+    the four fields the rule allows.'
+  where: openspec/changes/gate-link/design.md:165
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F242
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.design: each slice block has exactly four fields,
+    one per line: Delivers, Seam, Depends on and Done when'
+  why: 'Slice S4 of the Slices section has a fifth field, ''Evidence: none'', beside
+    the four fields the rule allows.'
+  where: openspec/changes/gate-link/design.md:173
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F243
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.design: each slice block has exactly four fields,
+    one per line: Delivers, Seam, Depends on and Done when'
+  why: 'Slice S5 of the Slices section has a fifth field, ''Evidence: none'', beside
+    the four fields the rule allows.'
+  where: openspec/changes/gate-link/design.md:181
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F244
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.design: write each decision of explore, and each
+    assumption, into the design'
+  why: The Decisions section of design.md holds no decision and only points to decisions.md,
+    so the decisions of the Idea phase are not written into the design.
+  where: openspec/changes/gate-link/design.md:34
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F245
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: in Step.check the branch "if kind == GateForm" and
+    the branch "if kind != GateReview" each refuse s.Shows != nil and s.Page != nil
+    with the same two messages, differing only in the word form versus %s; one shows/page
+    refusal before the form check would say it once.'
+  where: internal/kernel/topology.go:450
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D233
+- id: F246
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Repeated Switches and Primitive Obsession: the gate kind and the
+    method are bare strings (Serves(method, gateKind string) takes two swappable strings)
+    and the kind is switched on in Serves, GateKindOf, GatePage, GateShows, takesFields,
+    Step.check, fold.waitingGate and app.js, while the field type is switched on twice,
+    in Field.takes and in readFieldFlags (cmd/loom/main.go:601); a named type for
+    the gate kind and one for the field type with their own methods would hold each
+    switch once.'
+  where: internal/kernel/gate.go:45
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D234
+- id: F247
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Large Class / Temporary Field: Step gains GateKind, Shows, Page and
+    Fields beside its agent fields and the old Methods, each set only for one gate
+    kind ("// gate: review", "// gate: form"), so every Step carries fields that hold
+    only for some kinds; the field comment also says GateKind is "choice, review,
+    or empty" and leaves out form.'
+  where: internal/kernel/topology.go:576
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D235
+- id: F248
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: Server.page repeats the checks and messages of reviewTargetOf
+    (cmd/loom/open.go:80-88: "not waiting for an answer (status %s at %s)" and "gate
+    %s has no page"), and strips the port of r.Host which viewPages.Open strips again
+    with hostOf (cmd/loom/view.go:244), so the same rule lives in two packages.'
+  where: internal/view/server.go:386
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D236
+- id: F249
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Comments smell: comments that no longer match the code they explain:
+    viewPageEntry says "addr and err are set before" but has no addr field (it is
+    page), and stopPage says it "waits until it is gone" but only calls op.stop()
+    and returns.'
+  where: cmd/loom/view.go:169
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D237
+- id: F250
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md ## Text rules, Mentions: no @ before a word, code spans and fenced
+    code included; glue the @ to a word or drop it'
+  why: The delta spec writes the code span `@ref`, an @ before a word, carried over
+    from the main spec into the MODIFIED requirement.
+  where: openspec/changes/gate-link/specs/workflow-manifests/spec.md:39
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F251
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md ## Text rules, Mentions: no @ before a word, code spans and fenced
+    code included; glue the @ to a word or drop it'
+  why: The delta spec writes the code span `@ref`, an @ before a word, carried over
+    from the main spec into the MODIFIED requirement.
+  where: openspec/changes/gate-link/specs/workflow-manifests/spec.md:54
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F252
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'GLOSSARY.md, Method: _Avoid_: Surface, channel, UI'
+  why: decisions.md uses the word surface (or surfaces) for a method, a word that
+    the glossary entry Method lists to avoid.
+  where: openspec/changes/gate-link/decisions.md:121
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: open
+  debt: null
+- id: F253
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'GLOSSARY.md, Method: _Avoid_: Surface, channel, UI'
+  why: decisions.md uses the word surface (or surfaces) for a method, a word that
+    the glossary entry Method lists to avoid.
+  where: openspec/changes/gate-link/decisions.md:159
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: open
+  debt: null
+- id: F254
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'GLOSSARY.md, Method: _Avoid_: Surface, channel, UI'
+  why: decisions.md uses the word surface (or surfaces) for a method, a word that
+    the glossary entry Method lists to avoid.
+  where: openspec/changes/gate-link/decisions.md:176
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: open
+  debt: null
+- id: F255
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'GLOSSARY.md, Method: _Avoid_: Surface, channel, UI'
+  why: decisions.md uses the word surface (or surfaces) for a method, a word that
+    the glossary entry Method lists to avoid.
+  where: openspec/changes/gate-link/decisions.md:200
+  introduced_by: 49989ae
+  type: docs
+  route: docs
+  outcome: open
+  debt: null
+- id: F256
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'docs/principles.md rule 2, Violation: an error that is logged and dropped'
+  why: When AnswerGate refuses or fails to save the result that a review page handed
+    in, the viewer only logs it to stderr and drops the error, so the person's answer
+    is lost with nothing shown on the page.
+  where: cmd/loom/view.go:305
+  introduced_by: c389eea
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F257
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'docs/principles.md rule 2, Violation: an error that is logged and dropped'
+  why: An error from waitPage of a page that the viewer opened is logged to stderr
+    and dropped; the viewer reports nothing of it to the person.
+  where: cmd/loom/view.go:295
+  introduced_by: c389eea
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F258
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'docs/principles.md rule 2, Violation: an error that is logged and dropped'
+  why: The artifact route drops the error of a loom.step.end body that does not decode
+    (continue), with no log, so a bad journal entry silently hides an artifact as
+    a 404.
+  where: internal/view/server.go:439
+  introduced_by: e2c2816
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F259
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Run War: pageViewAddr is the fixed "localhost:7420", the default
+    port of loom view, shared with view_page_integration_test.go and with a loom view
+    the developer may have open; the build report already records a suite failure
+    "likely a port taken by a parallel test run" on 7420.'
+  where: cmd/loom/view_page_test.go:31
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D238
+- id: F260
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Conditional Test Logic: TestAnAnswerThatNamesAnotherMethodIsStillTheViewers
+    takes status 200 or 400 and then loops over a.calls(), so with no call at all
+    it passes without checking the method; likewise the table rows of TestAnAnswerThatIsNoSingleJSONObjectIsRefused
+    branch on row.name ("a body of 1 MiB and one byte", line 377) and TestAnswerRefusesAFieldValueThatDoesNotReadAsItsType
+    branches on strings.HasPrefix(row.flag, "budget") (cmd/loom/answer_form_test.go:193).'
+  where: internal/view/server_answer_test.go:238
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D239
+- id: F261
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: oldGateOnlyCommand is rewriteStoredGate (cmd/loom/gate_review_test.go:257)
+    of the same package with the gate plan and [{"kind": "command"}] fixed, line for
+    line; and the fold helpers waitingStep, waitingReview and waitingForm (internal/view/fold_gate_kind_test.go:28,
+    fold_gate_review_test.go:48, fold_gate_form_test.go:37) repeat one fold-and-take-the-last-step
+    body with three struct types.'
+  where: cmd/loom/view_answer_test.go:75
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D240
