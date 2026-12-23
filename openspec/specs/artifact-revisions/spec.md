@@ -38,6 +38,14 @@ A revision SHALL hold its number, the digest of its content, its maker, its time
 - **WHEN** a person adds a git commit as the artifact `tool`
 - **THEN** `loom artifact list tool` shows revision 1 with the id of the commit as its digest, the maker `person` and the why
 
+### Requirement: A revision may come from a program
+
+A revision that a program outside of any run wrote over the web API SHALL have the maker `program`. A revision that is written over the web API with no kind, and one that `loom artifact edit` makes, SHALL keep the kind that the artifact has.
+
+#### Scenario: An edit keeps the kind
+- **WHEN** a person edits a project artifact of the kind `advisory-score` with `loom artifact edit`
+- **THEN** the new revision is of the kind `advisory-score`
+
 ### Requirement: Every artifact that a step returns is a revision
 
 Each artifact in the envelope of a step SHALL add the next revision of the run's own artifact of that name, unless the artifact names a memory. The kernel SHALL add the revisions in the transaction that writes the end record of the step. An artifact of the same name that a run returns again SHALL add the next revision, also when the content is the same. Inside its run, an artifact SHALL still be found by its short name, and the newest delivery wins.
