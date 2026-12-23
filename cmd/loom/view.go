@@ -49,47 +49,76 @@ func serveView(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, 
 	if fs.NArg() > 0 {
 		return fmt.Errorf("view: unexpected argument %q\n%s", fs.Arg(0), viewUsage)
 	}
-	url := "http://" + *addr + "/"
+	v, err := openViewer("view", store, runner, *addr)
+	if err != nil {
+		return err
+	}
+	defer v.Close()
+	return v.Serve(ctx, out)
+}
+
+// viewer is the viewer on its address, ready to serve.
+type viewer struct {
+	cmd   string // the command that serves it, for its errors
+	url   string
+	ln    net.Listener
+	pages *viewPages
+	srv   *http.Server
+}
+
+// openViewer listens on addr. It answers no request before Serve.
+func openViewer(cmd string, store *kernel.SQLite, runner kernel.Dagger, addr string) (*viewer, error) {
+	url := "http://" + addr + "/"
 	var token string
-	if !view.IsLoopback(*addr) {
+	if !view.IsLoopback(addr) {
 		token = rand.Text()
 		url += "?token=" + token
 	}
-	ln, err := net.Listen("tcp", *addr)
+	ln, err := net.Listen("tcp", addr)
 	if err != nil {
-		return fmt.Errorf("view: cannot listen on %s: %w", *addr, err)
+		return nil, fmt.Errorf("%s: cannot listen on %s: %w", cmd, addr, err)
 	}
 	pages := viewPage(store, runner)
-	defer pages.Close()
 	srv := &http.Server{
 		Handler: view.Server{
-			Store: store, Workflows: env("LOOM_WORKFLOWS", "workflows"), Addr: *addr, Token: token,
+			Store: store, Workflows: env("LOOM_WORKFLOWS", "workflows"), Addr: addr, Token: token,
 			Start: viewStart(store, runner), Abandon: viewAbandon(store), Answer: viewAnswer(store), Page: pages.Open, PageError: pages.PageError,
 			Pointer: func(ctx context.Context, v kernel.Revision) ([]byte, error) {
 				return storageKinds[v.StorageKind].Read(ctx, v.Place, v.Digest)
 			},
 		}.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
-		// Each request lives in ctx, so that the stream of a live run ends
-		// when loom view stops, and Shutdown waits for no stream.
-		BaseContext: func(net.Listener) context.Context { return ctx },
 	}
+	return &viewer{cmd: cmd, url: url, ln: ln, pages: pages, srv: srv}, nil
+}
+
+// Serve prints the URL and answers requests until ctx ends.
+func (v *viewer) Serve(ctx context.Context, out io.Writer) error {
+	// Each request lives in ctx, so that a stream ends when the viewer stops,
+	// and Shutdown waits for no stream.
+	v.srv.BaseContext = func(net.Listener) context.Context { return ctx }
 	served := make(chan error, 1)
-	go func() { served <- srv.Serve(ln) }()
-	fmt.Fprintln(out, url)
+	go func() { served <- v.srv.Serve(v.ln) }()
+	fmt.Fprintln(out, v.url)
 
 	select {
 	case err := <-served:
-		return fmt.Errorf("view: %w", err)
+		return fmt.Errorf("%s: %w", v.cmd, err)
 	case <-ctx.Done():
 	}
 	shut, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := srv.Shutdown(shut); err != nil {
+	if err := v.srv.Shutdown(shut); err != nil {
 		// A request that is still open after the wait is cut.
-		srv.Close()
+		v.srv.Close()
 	}
 	return nil
+}
+
+// Close stops each open page and gives the address back.
+func (v *viewer) Close() {
+	v.pages.Close()
+	v.ln.Close() //nolint:errcheck // Serve may have closed it
 }
 
 // viewStart gives the Start of the viewer: it calls start with the
