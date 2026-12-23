@@ -15,7 +15,8 @@ type Artifacts struct {
 	Dir string
 }
 
-// ArtifactRef points from a journal record to a stored artifact. Revision
+// ArtifactRef points from a journal record to a stored artifact, or hands
+// CreateRun a stored artifact that a run takes in (Run.TookIn). Revision
 // and Why name the revision that the artifact added. A record of a step
 // that ended before artifacts had revisions holds neither. Memory names
 // the memory that the artifact was written through: Revision is then a

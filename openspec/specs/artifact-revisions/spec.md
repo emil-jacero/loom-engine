@@ -24,7 +24,7 @@ Every artifact SHALL have one name that is unique in the project, and a list of 
 
 ### Requirement: A revision records its content, its maker and its why
 
-A revision SHALL hold its number, the digest of its content, its maker, its time and a why. The content SHALL be stored under its digest, as every artifact is. The maker SHALL be the run and the step that returned the artifact, or `person` for a revision that a person made. The numbers of one artifact SHALL count from 1 with no gap.
+A revision SHALL hold its number, the digest of its content, its maker, its time and a why. The content SHALL be stored under its digest, as every artifact is, unless the revision is a pointer. A pointer SHALL hold the content id as its digest, and its content SHALL NOT be stored. The maker SHALL be the run and the step that returned the artifact, or `person` for a revision that a person made. The numbers of one artifact SHALL count from 1 with no gap.
 
 #### Scenario: A revision from a step names its run and its step
 - **WHEN** the step `scope` of a run returns `plan.md` with a why
@@ -33,6 +33,10 @@ A revision SHALL hold its number, the digest of its content, its maker, its time
 #### Scenario: Equal content is stored once
 - **WHEN** two revisions hold the same content
 - **THEN** both revisions name the same digest
+
+#### Scenario: A pointer holds the content id as its digest
+- **WHEN** a person adds a git commit as the artifact `tool`
+- **THEN** `loom artifact list tool` shows revision 1 with the id of the commit as its digest, the maker `person` and the why
 
 ### Requirement: Every artifact that a step returns is a revision
 
@@ -80,7 +84,7 @@ Each artifact in the envelope SHALL have a field `why` with a text that is not e
 
 ### Requirement: A person reads a revision
 
-`loom artifact show <name>` SHALL print the content of the newest revision of the artifact, and `loom artifact show <name>@<revision>` SHALL print the content of that revision. The output SHALL be the content and nothing else. The command SHALL take a project artifact and a run's own artifact.
+`loom artifact show <name>` SHALL print the content of the newest revision of the artifact, and `loom artifact show <name>@<revision>` SHALL print the content of that revision. The output SHALL be the content and nothing else. For a pointer, the content is the record that its place holds: the commit object or the manifest. The command SHALL take a project artifact and a run's own artifact.
 
 #### Scenario: The newest revision is printed
 - **WHEN** a run returned `plan.md` twice, and a person runs `loom artifact show <run>/plan.md`
@@ -224,7 +228,7 @@ The name of a fact that a step or a person sets SHALL hold lowercase letters, di
 
 ### Requirement: A person adds a local file as an artifact
 
-`loom artifact add <name> <file> -m "<why>"` SHALL add the next revision of the project artifact `<name>`, made by a person, with the content of the file. The kernel SHALL store a copy of the content under its digest, so a later change of the file changes no revision. The command SHALL take any file, text or not. It SHALL print the address of the artifact with the number of the revision.
+`loom artifact add <name> <file> -m "<why>"` SHALL add the next revision of the project artifact `<name>`, made by a person, with the content of the file. A text that starts as a source outside Loom names no local file; every other text does. The kernel SHALL store a copy of the content under its digest, so a later change of the file changes no revision. The command SHALL take any file, text or not. It SHALL print the address of the artifact with the number of the revision.
 
 #### Scenario: A file becomes revision 1
 - **WHEN** a person runs `loom artifact add notes ./notes.md -m "The first notes."` and no artifact `notes` exists
@@ -241,6 +245,10 @@ The name of a fact that a step or a person sets SHALL hold lowercase letters, di
 #### Scenario: A file that is not text is added
 - **WHEN** a person adds a file whose bytes are no text in UTF-8
 - **THEN** a revision is added, and `loom artifact show <name>` writes the same bytes
+
+#### Scenario: A file whose name starts like a source is added by its path
+- **WHEN** a folder holds a file at the path `./oci:/x`, and a person adds `./oci:/x`
+- **THEN** the content of that file is revision 1
 
 ### Requirement: An add sets facts
 
@@ -260,7 +268,7 @@ The name of a fact that a step or a person sets SHALL hold lowercase letters, di
 
 ### Requirement: An add sets a media type
 
-`--media-type <type>` of `loom artifact add` SHALL set the media type of the revision. Without it, the media type SHALL come from the ending of the file name, by a list that is the same on every machine: `md`, `txt`, `json`, `html`, `csv`, `yaml`, `yml`, `pdf`, `png`, `jpg` and `jpeg`. The ending SHALL be read with no regard to the case of its letters, so `MD` gives what `md` gives. Any other ending SHALL give `application/octet-stream`.
+`--media-type <type>` of `loom artifact add` SHALL set the media type of the revision. Without it, the media type of a local file SHALL come from the ending of the file name, by a list that is the same on every machine: `md`, `txt`, `json`, `html`, `csv`, `yaml`, `yml`, `pdf`, `png`, `jpg` and `jpeg`. The ending SHALL be read with no regard to the case of its letters, so `MD` gives what `md` gives. Any other ending SHALL give `application/octet-stream`.
 
 #### Scenario: The media type comes from the ending
 - **WHEN** a person adds the file `advisory.json` with no `--media-type`
@@ -284,7 +292,7 @@ The name of a fact that a step or a person sets SHALL hold lowercase letters, di
 
 ### Requirement: An add that cannot be made adds no revision
 
-`loom artifact add` MUST fail, and add no revision, when the why is missing or empty, when the name is no name of a project artifact, and when the file is missing, is a folder or is empty. When the content, the media type and the facts all equal those of the newest revision, the command SHALL add no revision and say that nothing changed.
+`loom artifact add` MUST fail, and add no revision, when the why is missing or empty, when the name is no name of a project artifact, and when the file is missing, is a folder or is empty. When the digest, the media type, the facts, the storage kind, the place and the source all equal those of the newest revision, the command SHALL add no revision and say that nothing changed.
 
 #### Scenario: An add with no why is refused
 - **WHEN** a person runs `loom artifact add notes ./notes.md` with no `-m`
@@ -313,6 +321,14 @@ The name of a fact that a step or a person sets SHALL hold lowercase letters, di
 #### Scenario: The same content with another fact is a new revision
 - **WHEN** a person adds the same file again with one more fact
 - **THEN** the artifact has two revisions with the same digest, and only revision 2 has the new fact
+
+#### Scenario: The same source with the same content changes nothing
+- **WHEN** a person adds a git commit by the branch `main` twice, and the branch did not move
+- **THEN** the command says that nothing changed, and the artifact still has one revision
+
+#### Scenario: The same commit by another name is a new revision
+- **WHEN** a person adds a commit by the branch `main`, and then the same commit by the tag `v1`
+- **THEN** the artifact has two revisions with the same digest, and the source of revision 2 names `v1`
 
 ### Requirement: An artifact has one address
 
@@ -358,6 +374,14 @@ Every artifact SHALL have one address: the text `loom:` and the name of the arti
 - **WHEN** a person runs `loom artifact show loom:notes%zz`
 - **THEN** the command fails and names the address
 
+#### Scenario: A broken percent form with the revision 0 is refused as broken
+- **WHEN** a person runs `loom artifact show loom:no%zz@0`
+- **THEN** the command fails and says that the percent form of the address is broken
+
+#### Scenario: An address with the revision 0 is refused
+- **WHEN** the artifact `notes` exists, and a person runs `loom artifact show loom:notes@0`
+- **THEN** the command fails and says that there is no revision 0
+
 ### Requirement: A person shows and lists artifacts with their facts
 
 `loom artifact facts <name>[@<revision>]` SHALL print the address of the artifact, the number of the revision, and each fact of the revision with its name and its value, one on a line, sorted by the name of the fact. With no revision it SHALL print the facts of the newest revision. The command MUST fail for an artifact with no revision and for a revision that does not exist. `loom artifact show` and `loom artifact list` SHALL print what they printed before facts existed.
@@ -388,7 +412,7 @@ Every artifact SHALL have one address: the text `loom:` and the name of the arti
 
 ### Requirement: A person lists the artifacts of a run
 
-`loom artifact list --run <run>` SHALL print one line for each revision that the run took in when it started, and then one line for each revision that a step of the run wrote, in the order of the writes. Each line SHALL hold the address, the number, the word `in` or `out`, the step or a hyphen for a line of `in`, and the media type. The command MUST fail for a run that does not exist, and when a name is given beside `--run`. A run with no such revision SHALL get the line `no artifact`.
+`loom artifact list --run <run>` SHALL print one line for each revision that the run took in at its start, the memories last, and then one line for each revision that a step of it wrote, in the order of the writes. Each line SHALL hold the address, the number, `in` or `out`, the step (a hyphen for `in`) and the media type. It MUST fail for a run that does not exist, and for a name beside `--run`. A run with no such revision SHALL get the line `no artifact`.
 
 #### Scenario: The revisions that a run wrote
 - **WHEN** the step `write` of a run returns `report.md` and one source file
@@ -415,8 +439,12 @@ Every artifact SHALL have one address: the text `loom:` and the name of the arti
 - **THEN** the command fails and says that `--run` takes no name
 
 #### Scenario: A run with no artifact
-- **WHEN** a run took in nothing and no step of it returned an artifact
+- **WHEN** a run was made before Loom kept the question as an artifact, it took in no memory, and no step of it returned an artifact
 - **THEN** the command says that the run has no artifact
+
+#### Scenario: The question and the prompt stand first
+- **WHEN** a person starts a run with the question `Is the sky blue?`, a prompt and revision 2 of the project artifact `team-lessons`
+- **THEN** the list starts with the lines of `loom:<run>/question`, `loom:<run>/prompt` and `loom:team-lessons`, in this order, each with the word `in` and a hyphen for the step
 
 ### Requirement: A step sets facts on an artifact that it returns
 
@@ -485,3 +513,103 @@ A run SHALL take in a revision of a project artifact only when its content is te
 #### Scenario: The editor refuses a file that is not text
 - **WHEN** the newest revision that counts of a project artifact is not text, and a person runs `loom artifact edit <name> -m "A fix."`
 - **THEN** the command fails, says that the revision is not text, and starts no editor
+
+### Requirement: The facts of a revision say where its content is
+
+The kernel SHALL set the fact `loom.storage_kind` on every revision, with the value `file`, `git` or `oci`. A pointer SHALL also have the fact `loom.place`, the place that holds its content. A pointer and a capture SHALL have the fact `loom.source`, which holds the source as the person gave it.
+
+#### Scenario: A local file has the storage kind file
+- **WHEN** a person adds a local file
+- **THEN** `loom artifact facts <name>` shows `loom.storage_kind` with the value `file`, and no `loom.place` and no `loom.source`
+
+#### Scenario: A pointer shows its place and its source
+- **WHEN** a person adds a git commit by the branch `main`
+- **THEN** `loom artifact facts <name>` shows `loom.storage_kind` with the value `git`, `loom.digest` with the id of the commit, `loom.place` with the address of the repository, and `loom.source` with the source and its `main`
+
+#### Scenario: A capture shows its source
+- **WHEN** a person adds a web page
+- **THEN** `loom artifact facts <name>` shows `loom.storage_kind` with the value `file` and `loom.source` with the address
+
+### Requirement: A source outside Loom has a media type
+
+For a web page, `--media-type` SHALL win over the media type that the server names. A pointer to a git commit SHALL have the media type `text/x-git-commit`, and a pointer to an OCI artifact the media type that the registry names for its manifest, with no parameter. When the registry names none, or a text that is no media type, the pointer SHALL have `application/octet-stream`. The option MUST be refused for a pointer.
+
+#### Scenario: The option wins over the server
+- **WHEN** a person adds a web page with `--media-type text/markdown`, and the server names `text/plain`
+- **THEN** the fact `loom.media_type` of the revision is `text/markdown`
+
+#### Scenario: A pointer has the media type of its record
+- **WHEN** a person adds a git commit and an OCI artifact
+- **THEN** their media types are `text/x-git-commit` and the media type that the manifest has at the registry
+
+#### Scenario: A manifest with no media type gets the general one
+- **WHEN** a registry names no media type for a manifest, or a text that is no media type, and a person adds the artifact
+- **THEN** a revision is added, and its media type is `application/octet-stream`
+
+#### Scenario: A media type for a pointer is refused
+- **WHEN** a person adds a git commit with `--media-type text/plain`
+- **THEN** the command fails, says that a pointer has the media type of its record, and no revision is added
+
+### Requirement: A run and the editor refuse a pointer
+
+A start that names a project artifact whose chosen revision is a pointer MUST be refused: the command fails, names the artifact and the revision, says that a step cannot read a pointer for now, and creates no run. `loom artifact edit` MUST refuse a project artifact whose newest revision that counts is a pointer, and say so. A capture SHALL be treated as a local file.
+
+#### Scenario: A start on a pointer is refused
+- **WHEN** the newest revision of the project artifact `team-lessons` is a git commit, and a person starts a run that takes in `team-lessons`
+- **THEN** the command fails, names `team-lessons` and the revision, says that it is a pointer, and no run is created
+
+#### Scenario: A start on a capture that is text works
+- **WHEN** the newest revision of `team-lessons` is a capture whose content is text, and a person starts a run on it
+- **THEN** the run is created, and it holds that content
+
+#### Scenario: The editor refuses a pointer
+- **WHEN** the newest revision that counts of a project artifact is a pointer, and a person runs `loom artifact edit <name> -m "A fix."`
+- **THEN** the command fails, says that the revision is a pointer, and starts no editor
+
+### Requirement: The question and the prompt of a start are artifacts of the run
+
+`loom start` SHALL add the question as revision 1 of the artifact `<run>/question` of the new run. With a prompt, it SHALL add the prompt as revision 1 of `<run>/prompt`. The content SHALL be the text as the person gave it, the media type `text/plain`, and the maker `person`. The why SHALL say what the text is. Loom SHALL add the revisions together with the run, so that a start that is refused adds none. A start from the viewer SHALL do the same.
+
+#### Scenario: A question is shown by its address
+- **WHEN** a person starts a run with the question `Is the sky blue?`
+- **THEN** `loom artifact show loom:<run>/question` prints `Is the sky blue?`, and `loom artifact facts <run>/question` shows the maker `person` and the media type `text/plain`
+
+#### Scenario: A prompt is shown by its address
+- **WHEN** a person starts a run with the prompt `Use primary sources.`
+- **THEN** `loom artifact show <run>/prompt` prints `Use primary sources.`
+
+#### Scenario: A run with no prompt has no such artifact
+- **WHEN** a person starts a run with no `--prompt`
+- **THEN** `loom artifact show <run>/prompt` fails and names the artifact
+
+#### Scenario: A question that is JSON stays text
+- **WHEN** a person starts a run whose question is the text of a JSON object
+- **THEN** the artifact `<run>/question` holds the text unchanged, with the media type `text/plain`
+
+#### Scenario: A refused start adds no artifact
+- **WHEN** a start is refused, such as one with a memory that the workflow does not declare
+- **THEN** the store holds no run and no revision of it
+
+#### Scenario: A start from the viewer adds the same artifacts
+- **WHEN** a person starts a run from the viewer with a question and a prompt
+- **THEN** the run has the artifacts `<run>/question` and `<run>/prompt` with these texts
+
+#### Scenario: The steps get the same bundle
+- **WHEN** a run with a question and a prompt launches a step
+- **THEN** the bundle holds both under `input`, as before, and nothing of the new artifacts
+
+### Requirement: The names question, prompt and snapshot of a run belong to Loom
+
+A step SHALL NOT return an artifact with the name `question`, `prompt` or `snapshot`, unless the artifact names a memory. Such an envelope SHALL NOT count as a valid envelope, whether or not the run took in a prompt or a snapshot, so the launch fails as for every envelope that is not valid.
+
+#### Scenario: A step that returns one of the names fails the launch
+- **WHEN** a step returns an artifact named `question`
+- **THEN** the kernel counts a failed launch, the reason names the artifact and says that the name belongs to Loom, and no artifact of that envelope is stored
+
+#### Scenario: A name with an ending is free
+- **WHEN** a step returns an artifact named `question.md`
+- **THEN** the revision is added
+
+#### Scenario: An artifact that is written through a memory may have the name
+- **WHEN** a step returns an artifact named `snapshot` that names a memory with write
+- **THEN** the project artifact that the run bound to the memory gets its next revision

@@ -1,0 +1,26 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "contract"
+    ],
+    "reason": "The change adds lines to the output of loom artifact list --run and refuses an envelope with one of three artifact names, which are public contracts. At the autonomy run the plan is shown in any case.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-22T18:56:11Z"
+  },
+  "result": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "fix-round",
+      "open-finding"
+    ],
+    "reason": "Verify needed three small fix rounds, all for docs and one older spec. Thirteen leads are open in the debt log. The build report names no disputed test, no bug and no stop, and no product or architecture decision changed in the build.",
+    "result": "approve",
+    "comments": [],
+    "commit": "b90fa093f7212d03b1a978112dc32bcc0a7fad0e",
+    "datetime": "2026-12-22T19:52:19Z"
+  }
+}

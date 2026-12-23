@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -20,12 +21,15 @@ import (
 )
 
 const artifactUsage = `usage:
-  loom artifact add <name> <file> -m "<why>" [--fact <name>=<value>]... [--media-type <type>]
+  loom artifact add <name> <source> -m "<why>" [--fact <name>=<value>]... [--media-type <type>]
   loom artifact facts <name|address>[@<revision>]
   loom artifact edit <name> -m "<why>"
   loom artifact show <name|address>[@<revision>]
   loom artifact list [<name|address>]
-  loom artifact list --run <run>`
+  loom artifact list --run <run>
+a <source> is a file, a web page (http:// or https://) of which Loom keeps a
+copy, a git commit (git+<address>@<name>) or an OCI artifact
+(oci://<registry>/<repository>:<tag>, or @<digest> in place of :<tag>)`
 
 // artifact runs the commands on the revisions of an artifact. add and edit
 // take a project artifact only. facts prints the facts of the newest
@@ -33,12 +37,12 @@ const artifactUsage = `usage:
 // facts and list take a name or an address, loom:<name>, and show and list
 // take a project artifact or a run's own artifact, <run>/<name>. list with no name prints the project
 // artifacts. list --run <run> prints what the run took in and what it wrote.
-func artifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) error {
+func artifact(ctx context.Context, store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) error {
 	if len(args) >= 1 && args[0] == "edit" {
 		return editArtifact(store, artifacts, args[1:], out)
 	}
 	if len(args) >= 1 && args[0] == "add" {
-		return addArtifact(store, artifacts, args[1:], out)
+		return addArtifact(ctx, store, artifacts, args[1:], out)
 	}
 	if len(args) >= 1 && args[0] == "list" && slices.Contains(args[1:], "--run") {
 		return listRunArtifacts(store, args[1:], out)
@@ -51,7 +55,7 @@ func artifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, o
 	}
 	switch args[0] {
 	case "show":
-		return showRevision(store, artifacts, args[1], out)
+		return showRevision(ctx, store, artifacts, args[1], out)
 	case "facts":
 		return showFacts(store, args[1], out)
 	case "list":
@@ -114,13 +118,20 @@ func pickRevision(store *kernel.SQLite, arg string) (string, kernel.Revision, er
 
 // showRevision prints the content of one revision and nothing else: the
 // revision after the last @, or the newest one. An @ that is not followed by
-// digits only is part of the name.
-func showRevision(store *kernel.SQLite, artifacts kernel.Artifacts, arg string, out io.Writer) error {
+// digits only is part of the name. For a pointer the content is the record
+// that its place holds, the commit object or the manifest, which is read at
+// each call.
+func showRevision(ctx context.Context, store *kernel.SQLite, artifacts kernel.Artifacts, arg string, out io.Writer) error {
 	name, rev, err := pickRevision(store, arg)
 	if err != nil {
 		return err
 	}
-	content, err := os.ReadFile(artifacts.Path(rev.Digest))
+	var content []byte
+	if rev.IsPointer() {
+		content, err = storageKinds[rev.StorageKind].Read(ctx, rev.Place, rev.Digest)
+	} else {
+		content, err = os.ReadFile(artifacts.Path(rev.Digest))
+	}
 	if err != nil {
 		return fmt.Errorf("artifact %s@%d: %w", name, rev.Number, err)
 	}
@@ -183,8 +194,8 @@ const editMediaType = "text/plain; charset=utf-8"
 // editArtifact runs loom artifact edit <name> -m <why>. It writes the newest
 // revision that counts of a project artifact to a temporary file, or an
 // empty file for a name with no revision that counts, starts the editor that EDITOR names with the file
-// as the last argument, and waits. A newest revision that is not text in
-// UTF-8 is refused before the editor starts. Saved content that is not empty and that
+// as the last argument, and waits. A newest revision that is a pointer or is
+// not text in UTF-8 is refused before the editor starts. Saved content that is not empty and that
 // differs is the next revision, made by a person, with the why. The why, the
 // name and EDITOR are checked before the editor starts.
 func editArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) error {
@@ -216,6 +227,9 @@ func editArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []strin
 	}
 	var before []byte
 	if found {
+		if newest.IsPointer() {
+			return fmt.Errorf("artifact edit %s: revision %d is a pointer (storage kind %s), and Loom keeps no content of it, so the editor is not started and no revision is added", name, newest.Number, newest.StorageKind)
+		}
 		if before, err = os.ReadFile(artifacts.Path(newest.Digest)); err != nil {
 			return fmt.Errorf("artifact %s@%d: %w", name, newest.Number, err)
 		}
@@ -255,7 +269,7 @@ func editArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []strin
 		keep = true
 		return fmt.Errorf("artifact edit %s: %w; the saved file is kept at %s", name, err, path)
 	}
-	rev, err := store.AddPersonRevision(name, digest, editMediaType, *why, nil)
+	rev, err := store.AddPersonRevision(kernel.Revision{Artifact: name, Digest: digest, MediaType: editMediaType, Why: *why})
 	if err != nil {
 		keep = true
 		return fmt.Errorf("artifact edit %s: %w; the saved file is kept at %s", name, err, path)
@@ -328,10 +342,11 @@ func listProjectArtifacts(store *kernel.SQLite, out io.Writer) error {
 
 // listRunArtifacts runs loom artifact list --run <run>. It prints a header
 // line, then one line for each revision that the run took in when it started,
-// then one line for each revision that a step of the run wrote, in the order
-// of the writes. A line holds the address, the number, in or out, the step or
-// a hyphen, and the media type. A run that took in nothing and wrote nothing
-// gets the line no artifact. A name beside --run is refused.
+// the question, the prompt and the snapshot first and the memories after
+// them, then one line for each revision that a step of the run wrote, in the
+// order of the writes. A line holds the address, the number, in or out, the
+// step or a hyphen, and the media type. A run that took in nothing and wrote
+// nothing gets the line no artifact. A name beside --run is refused.
 func listRunArtifacts(store *kernel.SQLite, args []string, out io.Writer) error {
 	var runID string
 	var names []string
@@ -368,9 +383,16 @@ func listRunArtifacts(store *kernel.SQLite, args []string, out io.Writer) error 
 		address, number, way, step, mediaType string
 	}
 	var lines []line
-	// What the run took in: each memory that was bound to a revision when the
-	// run started, once for each revision. A memory bound to a name with no
-	// revision took in nothing.
+	// What the run took in: its own artifacts of the start, then each memory
+	// that was bound to a revision when the run started, once for each
+	// revision. A memory bound to a name with no revision took in nothing.
+	took, err := store.TookIn(r.ID)
+	if err != nil {
+		return err
+	}
+	for _, v := range took {
+		lines = append(lines, line{kernel.Address(v.Artifact), strconv.Itoa(v.Number), "in", "-", v.MediaType})
+	}
 	seen := map[string]bool{}
 	for _, name := range slices.Sorted(maps.Keys(bound)) {
 		m := bound[name]
@@ -457,14 +479,28 @@ func (f factFlags) Set(text string) error {
 	return nil
 }
 
-// addArtifact runs loom artifact add <name> <file> -m <why>. It adds the
-// bytes of the file as the next revision of the project artifact, made by a
-// person, with the facts of --fact and the media type of --media-type, or
-// of the ending of the file name. It prints the address and the number of
-// the revision. When the content, the media type and the facts equal those
-// of the newest revision, it adds nothing and says so. Every refusal comes
-// before the first write.
-func addArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) error {
+// addArtifact runs loom artifact add <name> <source> -m <why>. It adds the
+// next revision of the project artifact, made by a person, with the facts of
+// --fact. For a git or an OCI source the revision is a pointer (addPointer).
+// For a local file it holds the bytes of the file, and for a web page a
+// capture: a copy of the bytes that the server sent, with the address as the
+// source. The media type is that of --media-type, or else of the ending of the
+// file name or the one that the server names. It prints the address and the
+// number of the revision, and the word capture for a web page. When nothing differs from the newest revision
+// (unchanged), it adds nothing and says so. Every refusal comes before the
+// first write, and no message holds the login of an address.
+func addArtifact(ctx context.Context, store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out io.Writer) (err error) {
+	// A text with a login that is no source, such as one with a mistyped
+	// start, is read as a path or a name, which a message repeats. A web
+	// address holds no login, and a message names it as typed.
+	var src kernel.Source
+	defer func() {
+		if err != nil && src.Type != kernel.SourceWeb {
+			if text := err.Error(); kernel.WithoutLogin(text) != text {
+				err = errors.New(kernel.WithoutLogin(text))
+			}
+		}
+	}()
 	fs := flag.NewFlagSet("artifact add", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	why := fs.String("m", "", "")
@@ -478,7 +514,7 @@ func addArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string
 	if len(pos) != 2 {
 		return fmt.Errorf("artifact add: wrong number of arguments\n%s", artifactUsage)
 	}
-	name, path := pos[0], pos[1]
+	name, text := pos[0], pos[1]
 	if strings.TrimSpace(*why) == "" {
 		return fmt.Errorf("artifact add %s: give the why of the add with -m \"<why>\"", name)
 	}
@@ -488,22 +524,26 @@ func addArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string
 	if err := kernel.CheckFacts(facts); err != nil {
 		return fmt.Errorf("artifact add %s: %w", name, err)
 	}
-	info, err := os.Stat(path)
+	src, err = kernel.ParseSource(text)
 	if err != nil {
 		return fmt.Errorf("artifact add %s: %w", name, err)
 	}
-	if info.IsDir() {
-		return fmt.Errorf("artifact add %s: %s is a folder, and add takes a file", name, path)
+	if _, ok := storageKinds[string(src.Type)]; ok {
+		if *mediaType != "" {
+			return fmt.Errorf("artifact add %s: a pointer has the media type of its record, so --media-type is refused", name)
+		}
+		return addPointer(ctx, store, src, kernel.Revision{Artifact: name, Why: *why, Facts: facts}, out)
 	}
-	content, err := os.ReadFile(path)
+	read := readFile
+	if src.Type == kernel.SourceWeb {
+		read = webReader.Read
+	}
+	content, sourceType, err := read(ctx, src.Text)
 	if err != nil {
 		return fmt.Errorf("artifact add %s: %w", name, err)
-	}
-	if len(content) == 0 {
-		return fmt.Errorf("artifact add %s: the file %s is empty", name, path)
 	}
 	if *mediaType == "" {
-		*mediaType = mediaTypeOfFile(path)
+		*mediaType = sourceType
 	}
 	revs, err := store.Revisions(name)
 	if err != nil {
@@ -513,17 +553,92 @@ func addArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []string
 	if err != nil {
 		return fmt.Errorf("artifact add %s: %w", name, err)
 	}
-	if n := len(revs); n > 0 {
-		newest := revs[n-1]
-		if newest.Digest == digest && newest.MediaType == *mediaType && maps.Equal(newest.Facts, map[string]string(facts)) {
-			_, err := fmt.Fprintf(out, "artifact %s: nothing changed, so no revision is added\n", name)
-			return err
-		}
+	v := kernel.Revision{Artifact: name, Digest: digest, MediaType: *mediaType, Why: *why, Facts: facts, StorageKind: kernel.StorageFile}
+	word := ""
+	if src.Type == kernel.SourceWeb {
+		v.Source, word = src.Text, " capture"
 	}
-	rev, err := store.AddPersonRevision(name, digest, *mediaType, *why, facts)
+	if unchanged(revs, v) {
+		return sayUnchanged(out, name)
+	}
+	rev, err := store.AddPersonRevision(v)
 	if err != nil {
 		return fmt.Errorf("artifact add %s: %w", name, err)
 	}
-	fmt.Fprintf(out, "%s@%d\n", kernel.Address(rev.Artifact), rev.Number)
+	fmt.Fprintf(out, "%s@%d%s\n", kernel.Address(rev.Artifact), rev.Number, word)
 	return nil
+}
+
+// readFile returns the content of a local file and the media type that the
+// ending of its name gives. It refuses a folder and an empty file.
+func readFile(_ context.Context, path string) ([]byte, string, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, "", err
+	}
+	if info.IsDir() {
+		return nil, "", fmt.Errorf("%s is a folder, and add takes a file", path)
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return nil, "", err
+	}
+	if len(content) == 0 {
+		return nil, "", fmt.Errorf("the file %s is empty", path)
+	}
+	return content, mediaTypeOfFile(path), nil
+}
+
+// storageKinds reads the record of a pointer, for each storage kind of one. A
+// source of a pointer has the type with the same name.
+var storageKinds = map[string]kernel.StorageKind{
+	kernel.StorageGit: kernel.GitKind{},
+	kernel.StorageOCI: kernel.OCIKind{},
+}
+
+// webReader reads a web page for a capture, with the limits of the spec.
+var webReader = kernel.WebReader{}
+
+// addPointer adds a git commit or an OCI artifact as the next revision of the
+// artifact of v: a pointer with the place, the content id that the name stands
+// for now and the source as typed. No content is stored. It prints the address, the
+// number, the storage kind and the content id, or that nothing changed.
+func addPointer(ctx context.Context, store *kernel.SQLite, src kernel.Source, v kernel.Revision, out io.Writer) error {
+	p, err := storageKinds[string(src.Type)].Resolve(ctx, src)
+	if err != nil {
+		return fmt.Errorf("artifact add %s: %w", v.Artifact, err)
+	}
+	v.Digest, v.MediaType = p.ContentID, p.MediaType
+	v.StorageKind, v.Place, v.Source = string(src.Type), p.Place, src.Text
+	revs, err := store.Revisions(v.Artifact)
+	if err != nil {
+		return fmt.Errorf("artifact add %s: %w", v.Artifact, err)
+	}
+	if unchanged(revs, v) {
+		return sayUnchanged(out, v.Artifact)
+	}
+	rev, err := store.AddPersonRevision(v)
+	if err != nil {
+		return fmt.Errorf("artifact add %s: %w", v.Artifact, err)
+	}
+	fmt.Fprintf(out, "%s@%d %s %s\n", kernel.Address(rev.Artifact), rev.Number, rev.StorageKind, rev.Digest)
+	return nil
+}
+
+// unchanged says whether v holds what the newest of the revisions holds: the
+// digest, the media type, the facts of the person, the storage kind, the place
+// and the source. The why does not count.
+func unchanged(revs []kernel.Revision, v kernel.Revision) bool {
+	if len(revs) == 0 {
+		return false
+	}
+	newest := revs[len(revs)-1]
+	return newest.Digest == v.Digest && newest.MediaType == v.MediaType && maps.Equal(newest.Facts, v.Facts) &&
+		newest.StorageKind == v.StorageKind && newest.Place == v.Place && newest.Source == v.Source
+}
+
+// sayUnchanged says that the add of the artifact added no revision.
+func sayUnchanged(out io.Writer, name string) error {
+	_, err := fmt.Fprintf(out, "artifact %s: nothing changed, so no revision is added\n", name)
+	return err
 }

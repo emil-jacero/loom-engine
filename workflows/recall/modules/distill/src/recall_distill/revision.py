@@ -37,8 +37,9 @@ def new_ids(
     id that the earlier draft gave. Every other new lesson gets lesson-<n>,
     counted on from the highest number in every revision of the artifact
     that the frozen file lists, in the earlier draft, and in the ids that
-    the reply keeps. A revision file that cannot be read raises OSError, so
-    that no number is given twice.
+    the reply keeps. A revision that is a pointer has no file and is skipped.
+    Any other revision file that cannot be read raises OSError, so that no
+    number is given twice.
     """
     highest_number = highest(frozen, artifact, read_file, used)
     for lesson in new_lessons:
@@ -60,12 +61,16 @@ def highest(frozen: dict, artifact: str, read_file: Callable[[str], str], used: 
 
     It looks in every revision of the artifact that the frozen file lists,
     and takes used, the highest number that the earlier draft of the same
-    run used, as a floor. A revision file that cannot be read raises
-    OSError, so that no number is given twice.
+    run used, as a floor. It skips an entry with a storage_kind, which the
+    frozen file names for a pointer only, and the folder holds no file for
+    it. Any other revision file that cannot be read raises OSError, so that
+    no number is given twice.
     """
     top = used
     for entry in (frozen.get("revisions") or {}).get(artifact) or []:
-        digest = entry.get("digest") if isinstance(entry, dict) else None
+        if not isinstance(entry, dict) or entry.get("storage_kind"):
+            continue
+        digest = entry.get("digest")
         if isinstance(digest, str) and digest:
             top = max(top, _highest(read_file(f"artifacts/{digest}")))
     return top

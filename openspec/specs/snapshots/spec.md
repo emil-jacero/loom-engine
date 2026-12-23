@@ -100,7 +100,7 @@ For each listed run, the frozen file SHALL hold its status, its module digest, i
 
 ### Requirement: The frozen file lists the revisions of each bound project artifact
 
-The frozen file SHALL hold each revision of each project artifact that the new run bound to a memory, whoever made the revision. For each revision it SHALL hold the number, the digest, the maker, the time and the why.
+The frozen file SHALL hold each revision of each project artifact that the new run bound to a memory, whoever made the revision. For each revision it SHALL hold the number, the digest, the maker, the time and the why. For a pointer it SHALL also hold the storage kind, and for any other revision no such field.
 
 #### Scenario: The revisions of a bound project artifact are listed
 - **WHEN** the new run bound a memory to a project artifact with two revisions
@@ -113,6 +113,10 @@ The frozen file SHALL hold each revision of each project artifact that the new r
 #### Scenario: A project artifact with no revision is listed with none
 - **WHEN** the new run bound a memory with `write` to a name that has no revision yet
 - **THEN** the frozen file names that project artifact with an empty list of revisions
+
+#### Scenario: A pointer is listed with its storage kind
+- **WHEN** the new run bound a memory to revision 1 of a project artifact, and revision 2 is a git commit
+- **THEN** the frozen file lists both revisions, revision 2 with the storage kind `git`, and revision 1 with no storage kind
 
 ### Requirement: A run records what it froze
 
@@ -160,7 +164,7 @@ The folder SHALL hold one file `journals/<run>.jsonl` for each listed run. The f
 
 ### Requirement: The folder holds the artifacts that the frozen file points at
 
-The folder SHALL hold one file `artifacts/<digest>` with the content of each artifact that a listed feedback record or a listed revision points at. It SHALL hold no file for any other artifact. The kernel SHALL NOT read or check the content of an artifact.
+The folder SHALL hold one file `artifacts/<digest>` with the content of each artifact that a listed feedback record or a listed revision points at. It SHALL hold no file for a revision that is a pointer. It SHALL hold no file for any other artifact. The kernel SHALL NOT read or check the content of an artifact.
 
 #### Scenario: The folder holds the artifact that a record points at
 - **WHEN** a listed feedback record points at a report of a listed run
@@ -173,6 +177,10 @@ The folder SHALL hold one file `artifacts/<digest>` with the content of each art
 #### Scenario: An artifact that nothing points at is left out
 - **WHEN** a listed run stored a source file, and no listed feedback record and no listed revision points at it
 - **THEN** the folder holds no file for that digest
+
+#### Scenario: A pointer has no file in the folder
+- **WHEN** the frozen file lists a revision that is a git commit
+- **THEN** the folder is written, it holds no file for that revision, and no call goes to the repository
 
 ### Requirement: A real Dagger call hands the folder to a module function
 
@@ -189,3 +197,19 @@ The journal file of a listed run SHALL hold its `loom.model_call.start` and `loo
 #### Scenario: The call entries are in the snapshot without their bodies
 - **WHEN** a listed run made one model call before the freeze
 - **THEN** its journal file holds the start entry and the end entry of that call with their digests, and no file of the folder holds the request body or the reply body
+
+### Requirement: The frozen file of a run is an artifact of the run
+
+The frozen file of a run with a snapshot SHALL be revision 1 of the artifact `<run>/snapshot`, with the media type `application/json`, the maker `person` and a why that names the workflow to learn from. Loom SHALL add the revision together with the run. A run with no snapshot SHALL have no such artifact.
+
+#### Scenario: The frozen file is shown by its address
+- **WHEN** a run was created with a snapshot of the workflow `deep-research`
+- **THEN** `loom artifact show loom:<run>/snapshot` prints the frozen file, and its fact `loom.digest` is the digest that `loom status <run>` prints
+
+#### Scenario: The list of the run holds the snapshot
+- **WHEN** a run was created with a question, a snapshot and a memory
+- **THEN** `loom artifact list --run <run>` prints the line of `loom:<run>/snapshot` after the line of the question and before the line of the memory, with the word `in`
+
+#### Scenario: A run with no snapshot has no such artifact
+- **WHEN** a run of a workflow with no `snapshot` block was created
+- **THEN** `loom artifact show <run>/snapshot` fails and names the artifact

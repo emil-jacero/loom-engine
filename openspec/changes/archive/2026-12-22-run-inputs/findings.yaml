@@ -1,0 +1,534 @@
+passes:
+- number: 1
+  kind: full
+  base: origin/main
+  rules: openspec/verify.md
+  from: 1d88c47b40cbaa7aaad2b0c2a1c820d2d8a6db89
+  to: 42c24529f988d1cfcdc1f23bde184d907acdffbc
+  at: '2026-12-22T19:33:01Z'
+  ran:
+  - verify_rules
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - unasked
+  - decisions
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - openspec
+  - smell
+  - docs
+  - code_review
+  notes:
+  - Each of the three user stories has a requirement; i2c.yaml and its test patterns
+    are unchanged; the proposal has its user stories; the container of the Dagger
+    engine is up. The mechanical check runs the test command.
+  - 'findings: the change run-inputs holds no design (exit 2, no design.md, no ##
+    Docs section)'
+  - 'findings: the change run-inputs holds no design (exit 2, no design.md, no ##
+    Docs section)'
+  - Each behaviour of the diff traces to a requirement, a scenario or a task; the
+    shared insertRevision in sqlite.go is a refactor with no change in behaviour.
+  - Each decision of decisions.md was held against the whole diff, and the code follows
+    all of them; no entry stands under Changed in the build.
+  - no dependency file changed by the diff (go.mod untouched)
+  - no committed past record in build-report.md at HEAD
+  - 7 of 7 tasks, 4 of 4 requirements and all 21 scenarios have code and a test; no
+    design.md, which openspec/config.yaml allows for two task sections, so decisions.md
+    was used; no CRITICAL and no WARNING.
+  - Read every touched Go file in full and the test helpers it calls; no weakness
+    of the CWE Top 25 found; D24, D110, D151 and D161 of the debt log already name
+    the smells of listRunArtifacts, AddPersonRevision and startWith.
+  - The stale line docs/architecture.md:17 on the only writer of the artifact directory
+    is debt D176 already, so it was not recorded again.
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit, repo.rules.release'
+- number: 2
+  kind: full
+  base: origin/main
+  rules: openspec/verify.md
+  from: 1d88c47b40cbaa7aaad2b0c2a1c820d2d8a6db89
+  to: 3d77d2402081ef93fc09da93bc6924efe5004f84
+  at: '2026-12-22T19:37:35Z'
+  ran:
+  - verify_rules
+  - test
+  - decisions
+  - unasked
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - libraries
+  - openspec
+  - scenario_line
+  - fails_when_line
+  - past_commits
+  - smell
+  - code_review
+  - docs
+  notes:
+  - Each of the three user stories has a requirement in the delta specs; the proposal
+    has its user stories; i2c.yaml and its test patterns are unchanged; the container
+    of the Dagger engine is up. The mechanical check runs the test command.
+  - whole test command passed through the runner; Go results were cached
+  - Each of the 24 decisions of decisions.md was held against the whole diff by reading,
+    and the code follows all of them; no entry stands under Changed in the build.
+  - Each behaviour that the diff adds traces to a requirement, a scenario or a task;
+    sharing insertRevision keeps AddPersonRevision and the revisions of a step as
+    they were, and the filter on the maker in TookIn follows from the in and out lines
+    of the requirement on the list of a run.
+  - check command passed with the repo's openspec on PATH
+  - 'test lock: no OFFENCE, UNCOMMITTED, ANSWERED or IGNORED RECORD line against origin/main'
+  - 'findings.py docs exited 2: the change run-inputs holds no design'
+  - 'findings.py docs exited 2: the change run-inputs holds no design'
+  - 'no dependency file (go.mod, go.sum, package or requirements file) changed in
+    the diff from the merge base: no library added'
+  - 7 of 7 tasks, 4 of 4 requirements and all 21 scenarios have code and a test; no
+    design.md, which openspec/config.yaml allows for two task sections, so decisions.md
+    was used and is followed; no CRITICAL and no WARNING. Task 2.3 still says that
+    the decisions file of the milestone holds what is put off, but the fix of F14
+    moved that to the README of the milestone and the change, as build-report.md records.
+  - 32 tests added by the change, each with a Scenario line before its first statement
+  - 32 tests added by the change, each with a Fails when line; no two share one line
+  - no committed past record in build-report.md at HEAD; no findings.yaml entry with
+    outcome kept
+  - Read every touched Go file in full and the test helpers it calls; no weakness
+    of the CWE Top 25 found; smells already named by F2 to F8 and by D10, D19, D24,
+    D102, D110, D151 and D161 were not recorded again.
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit, repo.rules.release'
+  - Read each touched doc in full and searched the other docs and main specs; docs/architecture.md:17
+    (D176) and docs/design.md:133 (D223) are in the debt log already, so they were
+    not recorded again.
+- number: 3
+  kind: scoped
+  base: origin/main
+  rules: openspec/verify.md
+  from: 3d77d2402081ef93fc09da93bc6924efe5004f84
+  to: 03eada48bada9291ee0ce48a3127d186ef83dcc2
+  at: '2026-12-22T19:43:57Z'
+  ran:
+  - unasked
+  - test
+  - verify_rules
+  - decisions
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - code_review
+  - smell
+  - openspec
+  - docs
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  notes:
+  - 'The commits add no behaviour to the product code: only one guard test, two spec
+    requirements and the records changed; each case of the test traces to the added
+    requirement of feedback-records, and the refusal is in cmd/loom/feedback.go from
+    before.'
+  - all suites pass on the change; no base failure
+  - Each of the three user stories still has a requirement in the delta specs; the
+    proposal has its user stories; i2c.yaml and its test patterns are unchanged; the
+    container of the Dagger engine is up. The mechanical check runs the test command.
+  - The patch of the pass (one guard test, the delta spec feedback-records, one line
+    of the proposal and the records) was held against each decision of decisions.md;
+    it follows the decision that feedback stays on what a step returned and the test
+    seam of the commands, and no entry stands under Changed in the build.
+  - check command passes
+  - no offence, no uncommitted test-file change, no ignored record
+  - 'findings.py docs exit 2: findings: the change run-inputs holds no design'
+  - 'findings.py docs exit 2: findings: the change run-inputs holds no design'
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit, repo.rules.release'
+  - Read cmd/loom/run_inputs_test.go in full, with the helpers and the feedback command
+    that the new test calls; no smell in the new test worth a lead, and no weakness
+    of the CWE Top 25.
+  - 7 of 7 tasks; the two requirements of the new delta spec feedback-records (one
+    added, one modified) match find in cmd/loom/feedback.go, and their four scenarios
+    have tests; the modified requirement keeps all three scenarios of the main spec;
+    openspec validate --strict passes; no design.md, so decisions.md was used and
+    is followed; no CRITICAL and no WARNING.
+  - Read the scoped diff, the touched docs and the main specs; feedback-records now
+    bounds feedback to what a step returned, and docs/reference.md says the same;
+    D176, D223 and D226 are in the debt log already, so they were not recorded again.
+  - all 42 added tests carry a Scenario line before their first statement
+  - all 42 added tests carry a Fails when line; no two share one
+  - 'no dependency file changed in the diff; the proposal says Libraries: none'
+  - build-report.md has no committed past record
+- number: 4
+  kind: scoped
+  base: origin/main
+  rules: openspec/verify.md
+  from: 03eada48bada9291ee0ce48a3127d186ef83dcc2
+  to: cadb58b2e1e0ce6e08050c9b2ca264cbca445974
+  at: '2026-12-22T19:47:16Z'
+  ran:
+  - unasked
+  - smell
+  - decisions
+  - verify_rules
+  - code_review
+  - openspec
+  - test
+  - docs
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  notes:
+  - 'The commits add no behaviour: only one line of docs/milestones/4-artifacts/README.md,
+    which names the third delta spec of the change, and the records build-report.md
+    and findings.yaml changed.'
+  - The patch of the pass touches only one line of a milestone page, build-report.md
+    and findings.yaml, with no code and no test, so there is nothing to judge for
+    smells, test smells or the CWE Top 25.
+  - 'The patch of the pass changes no code: one line of the milestone page and the
+    records. The line and the plan on that page agree with decisions.md and the three
+    delta specs, and no entry stands under Changed in the build.'
+  - Each of the three user stories has a requirement in the delta specs; the proposal
+    has its user stories; i2c.yaml and its test patterns are unchanged; the container
+    of the Dagger engine is up. The commits of the pass change docs and records only.
+    The mechanical check runs the test command.
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit, repo.rules.release'
+  - 7 of 7 tasks; openspec validate --strict passes; the pass changes no spec, task,
+    code or test, so the spec coverage of the passes before stands and was not checked
+    again; the corrected line of the milestone page names the three delta specs that
+    the change holds; the count of 33 added tests in build-report.md is right; no
+    design.md, so design adherence was not checked here; no CRITICAL and no WARNING.
+  - 'test command passed: all Go and Python suites OK'
+  - The line of the milestone page now names all three specs that the change modifies,
+    as the proposal and the delta specs do; the other docs that describe what a run
+    takes in are still true; D176, D223 and D226 are in the debt log already, so they
+    were not recorded again.
+  - 'findings.py docs exit 2: findings: the change run-inputs holds no design'
+  - 'findings.py docs exit 2: findings: the change run-inputs holds no design'
+  - all 33 added tests have a Scenario line before their first statement
+  - all 33 added tests have a Fails when line, none shared
+  - no dependency file changed in the diff; no design.md, so no Libraries section
+  - no committed past record in build-report.md at HEAD
+findings:
+- id: F1
+  pass: 1
+  check: openspec
+  kind: outside
+  cites: null
+  why: loom start takes a question with a byte that is not valid UTF-8, although it
+    refuses such a prompt, and json.Marshal then replaces the byte in the input of
+    the run, so the steps read another text than the artifact question holds.
+  where: cmd/loom/main.go:320
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D215
+- id: F2
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Mysterious Name: `insertRevision(tx *sql.Tx, now string, v Revision,
+    facts map[string]string)` takes a whole `Revision` but silently ignores its fields
+    `Facts`, `StorageKind`, `Place`, `Source` and `Time`, so a caller that sets one
+    of them and does not repeat it in the parameter `facts` loses it with no error,
+    and only the comment warns of this.'
+  where: internal/kernel/sqlite.go:616
+  introduced_by: a2846a4
+  type: code
+  route: null
+  outcome: null
+  debt: D216
+- id: F3
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Temporary Field: `TookIn []ArtifactRef` on `Run` holds a value only
+    between `startWith` and `CreateRun` and is empty on every read of a run, as its
+    comment says, while the store method `TookIn` has the same name and returns another
+    type, so a reader can take the empty field for "this run took in nothing".'
+  where: internal/kernel/store.go:83
+  introduced_by: a2846a4
+  type: code
+  route: null
+  outcome: null
+  debt: D217
+- id: F4
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: `startWith` lists what the run takes in twice, first
+    as `fields := map[string]string{"question": pos[1]}` with `if prompt.count > 0
+    { fields["prompt"] = prompt.text }`, and then as `takeIn(kernel.QuestionName,
+    pos[1])` with the same `if prompt.count > 0`, so a new text of a start must be
+    added in both places, and the first one spells out the names that now have constants.'
+  where: cmd/loom/main.go:347
+  introduced_by: a2846a4
+  type: code
+  route: null
+  outcome: null
+  debt: D218
+- id: F5
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible weak assertion in a shared helper: `mustAddNothing` throws away the
+    error text that `loomFails(t, append([]string{"start"}, args...)...)` returns,
+    so each test of a refused start also passes when the start fails for another reason
+    than the one that the case names, such as a mistake in the arguments or in the
+    trigger of `refuseInsert`.'
+  where: cmd/loom/run_inputs_test.go:104
+  introduced_by: 593fd18
+  type: test
+  route: null
+  outcome: null
+  debt: D219
+- id: F6
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: `TestAStartThatCannotWriteTheRunAddsNoSnapshot`
+    repeats the table `map[string]string{"the row of the run": "runs", "the start
+    record": "journal"}` and the loop of `TestAStartThatCannotWriteTheRunAddsNoRevision`
+    in run_inputs_test.go, and differs only in the set-up and the arguments of the
+    start, so one table could hold both.'
+  where: cmd/loom/run_snapshot_test.go:89
+  introduced_by: 2b86760
+  type: test
+  route: null
+  outcome: null
+  debt: D220
+- id: F7
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Conditional Test Logic: `TestArtifactListRunPutsTheSnapshotBeforeTheMemory`
+    builds the expected lines with a loop, `for _, text := range c.texts { want =
+    append(want, tookIn(id, text)) }`, and two more appends, so a reader has to run
+    the code in the head to see which list the test wants.'
+  where: cmd/loom/run_artifacts_test.go:221
+  introduced_by: 2b86760
+  type: test
+  route: null
+  outcome: null
+  debt: D221
+- id: F8
+  pass: 1
+  check: smell
+  kind: outside
+  cites: null
+  why: 'Possible Duplicated Code from before the change: the folder of the artifacts
+    is worked out again from `LOOM_HOME` in main.go:147, main.go:311 and feedback.go:80,
+    although `OpenSQLite` sets `store.Artifacts` to the same folder, so `startWith`
+    now reads a bound memory through one of them and stores the question through the
+    other.'
+  where: cmd/loom/main.go:311
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D222
+- id: F9
+  pass: 1
+  check: docs
+  kind: finding
+  cites: The change added the sentence with Run.TookIn, while the table runs in internal/kernel/sqlite.go
+    line 28 keeps the column input, which CreateRun fills with the question and the
+    prompt.
+  why: The new sentence says that what a run takes in has no column in the table runs,
+    but the column input of that table still holds the text of the question and the
+    prompt, so only the new artifacts have no column there.
+  where: docs/program-design.md:127
+  introduced_by: a202873
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F10
+  pass: 1
+  check: docs
+  kind: outside
+  cites: null
+  why: The table of core concepts says that an artifact is anything a step produces,
+    stored by digest, but a person has long been able to make one too, a pointer keeps
+    no content in Loom, and GLOSSARY.md now also counts what a run takes in at its
+    start.
+  where: docs/design.md:133
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: D223
+- id: F11
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md, Standards and records: "a change built through the flow writes
+    its behaviour only in its delta spec, never in those two docs"; openspec/config.yaml
+    rules.specs: "Never write behaviour into docs/program-design.md"'
+  why: The Store section says when the revisions of what a run takes in are written
+    (in the transaction that creates the run, and after each content is stored), and
+    the comment of CreateRun at line 89 says the same with "together", but this is
+    behaviour that belongs only in the delta spec, because this doc keeps structure
+    only.
+  where: docs/program-design.md:127
+  introduced_by: a202873fac797bcde79e36a7f1907cf7123fb28e
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F12
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md, Standards and records: "Docs are plain English with short sentences"'
+  why: Decision 17 holds one sentence of 49 words on the two forms that were not chosen,
+    and the change made the sentence on loom artifact list --run at docs/reference.md:134
+    longer, to 39 words, against the rule of short sentences.
+  where: docs/milestones/4-artifacts/decisions.md:40
+  introduced_by: a202873fac797bcde79e36a7f1907cf7123fb28e
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F13
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'GLOSSARY.md, Journal: "_Avoid_: Log, trace, history"'
+  why: Decision 16 calls the record of a run "the history of a run", but the glossary
+    names this thing the journal and lists history as a word to avoid for it.
+  where: docs/milestones/4-artifacts/decisions.md:39
+  introduced_by: a202873fac797bcde79e36a7f1907cf7123fb28e
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F14
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.decision_records.added: "The decisions.md of a milestone
+    folder holds such a decision that was an ADR until 2026-12-04, and one that no
+    change holds"'
+  why: Decisions 17, 18 and 19 (lines 40, 47 and 48) are written into the decisions
+    file of the milestone although the change run-inputs already holds them in its
+    own decisions.md, while the rule keeps that file for decisions that no change
+    holds.
+  where: docs/milestones/4-artifacts/decisions.md:40
+  introduced_by: a202873fac797bcde79e36a7f1907cf7123fb28e
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F15
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Speculative Generality: `for _, a := range r.TookIn` in `CreateRun`
+    passes `a.Facts` on to `insertRevision`, although no caller sets facts on what
+    a run takes in, while the fields `Memory` and `Revision` of the same `ArtifactRef`
+    are ignored with no error, so the borrowed type offers more than a start uses
+    or honours.'
+  where: internal/kernel/sqlite.go:257
+  introduced_by: a2846a4
+  type: code
+  route: null
+  outcome: null
+  debt: D224
+- id: F16
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Lazy Test: the case `"a JSON object": jsonQuestion` of `TestAStartKeepsEachTextAsThePersonGaveIt`
+    checks `mustShow(t, id+"/question", text)` with the same text as `TestAQuestionThatIsJSONStaysText`
+    does a few lines above, so two tests check one behaviour of the question and only
+    the check of the prompt is new.'
+  where: cmd/loom/run_inputs_test.go:184
+  introduced_by: 593fd18
+  type: test
+  route: null
+  outcome: null
+  debt: D225
+- id: F17
+  pass: 2
+  check: docs
+  kind: finding
+  cites: The change made the question, the prompt and the snapshot artifacts of a
+    run in cmd/loom/main.go and internal/kernel/sqlite.go, and its decisions.md keeps
+    feedback on what a step returned, but its delta specs leave feedback-records as
+    it was.
+  why: The spec says that an accept is taken on every artifact of a run, but the question,
+    the prompt and the snapshot are now artifacts of a run too, and loom feedback
+    accept <run> question is refused because no step delivered it, so the sentence
+    should say every artifact that a step of the run returned.
+  where: openspec/specs/feedback-records/spec.md:107
+  introduced_by: a2846a4
+  type: docs
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F18
+  pass: 2
+  check: docs
+  kind: lead
+  cites: null
+  why: The message that refuses loom artifact edit or add on <run>/question says that
+    a run writes its own artifacts, but no step of the run wrote the question, the
+    start did, so the message and the two scenarios in openspec/specs/artifact-revisions/spec.md
+    that quote it no longer fit what docs/reference.md now says.
+  where: cmd/loom/artifact.go:289
+  introduced_by: a2846a4
+  type: docs
+  route: null
+  outcome: null
+  debt: D226
+- id: F19
+  pass: 3
+  check: smell
+  kind: outside
+  cites: null
+  why: 'Possible Repeated Switches in code that the change did not touch: `feedbackOne`
+    looks up the same `cmd` three times, in the map `want` of the argument counts,
+    in the map of the record kinds and in `switch cmd` for the value, and `feedback`
+    lists the four names once more, so a new feedback command needs an edit in four
+    places where one table could hold them.'
+  where: cmd/loom/feedback.go:239
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D227
+- id: F20
+  pass: 3
+  check: docs
+  kind: finding
+  cites: Commit 0740836 added the delta spec openspec/changes/run-inputs/specs/feedback-records/spec.md,
+    so the change now modifies three specs, as its proposal.md says.
+  why: The page of the milestone says that run-inputs changes the specs artifact-revisions
+    and snapshots, but since the last fix round the change also changes feedback-records,
+    so the list of specs leaves one out.
+  where: docs/milestones/4-artifacts/README.md:32
+  introduced_by: 0740836
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null

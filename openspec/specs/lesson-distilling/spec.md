@@ -304,7 +304,7 @@ Each record that a dropped lesson names, and each record that is linked to it, S
 
 ### Requirement: Code gives each new lesson an id that was never used
 
-Code, and never the model, SHALL give each new lesson an id of the form `lesson-<n>`. The number SHALL be higher than every such number in every revision of the project artifact that the snapshot folder holds, and than every number that an earlier draft of the same run used. A new lesson that names an id of the earlier draft SHALL keep that id.
+Code, and never the model, SHALL give each new lesson an id of the form `lesson-<n>`. The number SHALL be higher than every such number in every revision of the project artifact that the snapshot folder holds, and than every number that an earlier draft of the same run used. A listed revision that is a pointer has no file in the folder, and code SHALL skip it. A new lesson that names an id of the earlier draft SHALL keep that id.
 
 #### Scenario: The first lesson of a new name is lesson-1
 - **WHEN** the run bound a new name, and the reply adds two new lessons
@@ -321,6 +321,10 @@ Code, and never the model, SHALL give each new lesson an id of the form `lesson-
 #### Scenario: A new lesson keeps its id over a revise
 - **WHEN** the earlier draft gave the id `lesson-5` to a new lesson, and a new lesson of the reply after a revise names the id `lesson-5`
 - **THEN** that lesson has the id `lesson-5` in the next revision
+
+#### Scenario: A pointer among the revisions is skipped
+- **WHEN** revision 1 of the project artifact holds `lesson-1` to `lesson-4`, revision 2 is a git commit, and the reply adds one new lesson
+- **THEN** the new lesson gets the id `lesson-5`
 
 ### Requirement: The prompt of the distiller holds the small parts whole
 

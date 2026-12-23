@@ -1,6 +1,7 @@
 package kernel
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -74,6 +75,12 @@ type Run struct {
 	// snapshot. Any read of a run leaves it nil: the status and the
 	// snapshot folder of a launch read that record (FrozenSnapshot).
 	Snapshot *SnapshotRef
+	// TookIn holds what the run takes in at its start as artifacts of its
+	// own: the question, the prompt and the frozen file of its snapshot.
+	// Each content is stored before the run is created, and CreateRun adds
+	// each one as a revision of <run>/<name> made by a person. Any read of a
+	// run leaves it empty: the store method TookIn reads those revisions.
+	TookIn []ArtifactRef
 	// Modules holds the resolved reference and digest of each module pinned
 	// when a manifest workflow run starts. It is set when the run is created,
 	// and CreateRun writes it into the run start record when non-empty.
@@ -112,16 +119,26 @@ type Record struct {
 }
 
 // MakerRun is the maker of a revision that a step of a run returned.
-// MakerPerson is the maker of a revision that a person saved in an editor.
-// A person has no name, as the author of a feedback record has none.
+// MakerPerson is the maker of a revision that a person saved in an editor or
+// added with a command, and of what a person gave a start, such as the
+// question. A person has no name, as the author of a feedback record has
+// none.
 const (
 	MakerRun    = "run"
 	MakerPerson = "person"
 )
 
+// The storage kinds of a revision: where its content is. Loom keeps the
+// content of a file. A git commit and an OCI artifact are pointers.
+const (
+	StorageFile = "file"
+	StorageGit  = "git"
+	StorageOCI  = "oci"
+)
+
 // Revision is one state of an artifact (ADR 0011). It never changes. A run's
 // own artifact is named <run>/<name>. The numbers of one artifact count from
-// 1 with no gap.
+// 1 with no gap. The digest of a pointer is its content id.
 type Revision struct {
 	Artifact  string
 	Number    int
@@ -133,6 +150,16 @@ type Revision struct {
 	Time      string // RFC 3339
 	// Facts holds the facts that a step or a person set, by name.
 	Facts map[string]string
+	// StorageKind is file, git or oci. Place and Source are empty for a
+	// local file and for a revision that a step returned.
+	StorageKind string
+	Place       string
+	Source      string
+}
+
+// IsPointer reports whether Loom keeps no content of the revision.
+func (v Revision) IsPointer() bool {
+	return v.StorageKind == StorageGit || v.StorageKind == StorageOCI
 }
 
 // AllFacts returns the facts of the kernel, read from the fields of the
@@ -147,6 +174,13 @@ func (v Revision) AllFacts() map[string]string {
 	all[FactPrefix+"media_type"] = v.MediaType
 	all[FactPrefix+"time"] = v.Time
 	all[FactPrefix+"why"] = v.Why
+	all[factStorageKind] = cmp.Or(v.StorageKind, StorageFile)
+	if v.Place != "" {
+		all[factPlace] = v.Place
+	}
+	if v.Source != "" {
+		all[factSource] = v.Source
+	}
 	if v.Maker == MakerRun {
 		all[FactPrefix+"run"] = v.Run
 		all[FactPrefix+"step"] = v.Step
@@ -181,7 +215,8 @@ type Store interface {
 	// CreateRun writes the run's row and its start record, which holds what
 	// each bound memory holds, the pinned module references and digests of a
 	// manifest workflow run, and for a run with a snapshot the workflow that
-	// it learns from and the digest of its frozen file.
+	// it learns from and the digest of its frozen file. In the same
+	// transaction it adds a revision for each artifact that the run takes in.
 	CreateRun(Run) error
 	// Requeue runs once at startup. A run found running had an open launch
 	// when the kernel stopped. That launch has failed, and the run is ready

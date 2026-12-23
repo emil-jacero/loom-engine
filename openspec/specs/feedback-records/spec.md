@@ -104,7 +104,7 @@ A record of kind `rating` SHALL target the whole of an artifact. It SHALL name a
 
 ### Requirement: Accepting an artifact needs no declaration
 
-A record of kind `accept` says that its author accepts an artifact as it is. It SHALL target the whole of an artifact, and it SHALL carry no value. It needs no declaration and no reason, so it SHALL be accepted on every artifact of a run.
+A record of kind `accept` says that its author accepts an artifact as it is. It SHALL target the whole of an artifact, and it SHALL carry no value. It needs no declaration and no reason, so it SHALL be accepted on every artifact that a step of the run returned.
 
 #### Scenario: Accepting needs no declaration
 - **WHEN** a record of kind `accept` targets the whole of an artifact whose run declares no feedback fields
@@ -285,3 +285,11 @@ A record SHALL take one mark, which says that the kernel did not find the record
 #### Scenario: A file cannot set the mark
 - **WHEN** a person imports a file whose record holds the mark
 - **THEN** the command fails, says that only the kernel sets the mark, and stores nothing
+
+### Requirement: Feedback on an artifact is feedback on what a step returned
+
+A feedback record that targets an artifact SHALL target one that a step of the run returned. Loom SHALL refuse a record on the question, the prompt or the snapshot that the run took in at its start, name the artifact, and store no record.
+
+#### Scenario: Feedback on what the run took in is refused
+- **WHEN** a person comments on `question`, or accepts it, for a run that has the artifact `<run>/question`
+- **THEN** the command fails, says that no step delivered `question`, and the run has no new feedback record
