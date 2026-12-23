@@ -22,8 +22,9 @@ const (
 	EventStopRequestStart = "loom.stop_request.start"
 )
 
-// MaxLaunches is how often one step is launched before the kernel ends it as
-// invalid (principle 2).
+// MaxLaunches is how often a launch of one step may fail before the kernel ends
+// the step as invalid (principle 2). A launch that a stop of the kernel cut has
+// not failed, and is done again.
 const MaxLaunches = 2
 
 // ErrNotReady means a run changed under the kernel: it was not ready when a
@@ -61,6 +62,9 @@ type Run struct {
 	Status       Status
 	Visits       map[string]int // times each step was entered
 	Launches     int            // launches of the current step: 0, 1 or 2
+	// Cut is how many of those launches a stop of the kernel cut. They did not
+	// fail, so they do not count against MaxLaunches.
+	Cut int
 	// Memory holds what each bound memory holds, by memory name. It is set
 	// when the run is created, and CreateRun writes it into the run start
 	// record. NextReady reads it back from that record, so that the kernel
@@ -85,6 +89,11 @@ type Run struct {
 	// start record, the one person of the computer when it is not set.
 	// NextReady reads it back; any other read of a run leaves it empty.
 	StartedBy Actor
+	// Parent is the visit of a workflow step that started the run. CreateRun
+	// writes it into the run start record, and it is nil for a run that is
+	// no inner run. Any read of a run leaves it nil: the store method AllInner
+	// reads it.
+	Parent *Parent
 	// Key is the key of the start, or empty. CreateRun refuses a second run
 	// with the same key (KeyTakenError). Any read of a run leaves it empty.
 	Key string
@@ -251,8 +260,21 @@ type Store interface {
 	// Begin writes the start record, sets the status to running and counts
 	// the launch.
 	Begin(run Run, bundle []byte) error
+	// OpenInner writes the start record of a workflow step and what each of
+	// its inner runs gets, and sets the status to inside.
+	OpenInner(run Run, bundle []byte, inputs []json.RawMessage) error
+	// NextInside returns the oldest run that is inside and has something to
+	// do: an inner run to start, or the step to end.
+	NextInside() (Run, bool, error)
+	// StartInner starts the inner runs of the current visit that may start
+	// now, each exactly once, and returns every inner run of the visit.
+	StartInner(run Run) ([]InnerRun, error)
+	// Journal returns the records of a run in order.
+	Journal(run string) ([]Entry, error)
 	// Retry records why a launch failed and makes the run ready again.
 	Retry(run Run, reason string) error
+	// CutLaunch does the same for a launch that the stop of this kernel cut.
+	CutLaunch(run Run) error
 	// Finish writes the end record, adds a revision for each artifact of the
 	// step, of the run's own artifact or of the project artifact of the
 	// memory it names, and moves the run to its next state.
@@ -260,8 +282,12 @@ type Store interface {
 	// AnswerGate records the answer of a gate through the method that gave
 	// it, and applies Next to it. It returns the ids of the rows given.
 	AnswerGate(run string, a GateAnswer) ([]string, error)
-	// Abandon ends a ready or waiting run as abandoned at a person's
-	// request, with an end record that names who asked and the reason, and
+	// PassGate writes the answer of the gate that is switched off and at
+	// which the run stands, and applies Next to it.
+	PassGate(run Run) error
+	// Abandon ends a ready, waiting or inside run as abandoned at a person's
+	// request, with an end record that names who asked and the reason, ends
+	// its inner runs in the same way, and
 	// gives a running run a stop request, which sets it to stopping. It
 	// returns the run's new status.
 	Abandon(run, by, reason string) (Status, error)

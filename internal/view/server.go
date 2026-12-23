@@ -91,6 +91,7 @@ type StartRequest struct {
 	Question string   `json:"question"`
 	Prompt   string   `json:"prompt"`
 	Memory   []string `json:"memory"`
+	Without  []string `json:"without"` // the values of --without: the optional gates that are off
 	// Inputs gives the question and the prompt by the names of the inputs of
 	// a run, as a program does. The server moves them into Question and
 	// Prompt.
@@ -130,7 +131,8 @@ func (r *StartRequest) settle() error {
 	return nil
 }
 
-// RunRow is one run of the run list.
+// RunRow is one run of the run list. Depth is 0 for a run that is inside no
+// other run, and one more than the depth of its outer run for an inner run.
 type RunRow struct {
 	ID       string `json:"id"`
 	Workflow string `json:"workflow"`
@@ -140,6 +142,8 @@ type RunRow struct {
 	Updated  string `json:"updated"` // RFC 3339: when its runs row last changed
 	// StartedBy is who started the run.
 	StartedBy kernel.Actor `json:"started_by"`
+	Depth     int          `json:"depth"`
+	About     string       `json:"about,omitempty"` // the start of the item that an inner run is for
 }
 
 // rowOf gives a run as a row of the run list.
@@ -245,7 +249,8 @@ func IsLoopback(addr string) bool {
 }
 
 // runs answers the run list, the newest first: in the reverse of the order
-// the store created the runs. It reads the store on each request, so a run
+// the store created the runs. The inner runs of a run come right below it, in
+// the order in which they were started. It reads the store on each request, so a run
 // started since the last read is in the next.
 func (s Server) runs(w http.ResponseWriter, r *http.Request) {
 	runs, err := s.Store.List()
@@ -258,9 +263,32 @@ func (s Server) runs(w http.ResponseWriter, r *http.Request) {
 		refuse(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	inner, err := s.Store.AllInner()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	inside := map[string][]kernel.Run{}
+	for _, run := range runs {
+		if in, ok := inner[run.ID]; ok {
+			inside[in.Parent.Run] = append(inside[in.Parent.Run], run)
+		}
+	}
 	rows := make([]RunRow, 0, len(runs))
+	var add func(run kernel.Run, depth int, about string)
+	add = func(run kernel.Run, depth int, about string) {
+		row := rowOf(run, starters[run.ID])
+		row.Depth, row.About = depth, about
+		rows = append(rows, row)
+		for _, in := range inside[run.ID] {
+			step, _ := run.Topology.Step(inner[in.ID].Step)
+			add(in, depth+1, inner[in.ID].About(step))
+		}
+	}
 	for _, run := range slices.Backward(runs) {
-		rows = append(rows, rowOf(run, starters[run.ID]))
+		if _, ok := inner[run.ID]; !ok {
+			add(run, 0, "")
+		}
 	}
 	writeJSON(w, rows)
 }
@@ -610,7 +638,9 @@ func (s Server) runDoc(w http.ResponseWriter, r *http.Request) {
 			refuse(w, fmt.Sprintf("run %s has no entry %d", id, at), http.StatusNotFound)
 			return
 		}
-		writeJSON(w, s.withWorkflowDir(Fold(run, entries[:n+1]), run))
+		d := s.withWorkflowDir(Fold(run, entries[:n+1]), run)
+		s.withInnerItems(&d, run)
+		writeJSON(w, d)
 		return
 	}
 	writeJSON(w, s.wholeDoc(run, entries))
@@ -620,6 +650,7 @@ func (s Server) runDoc(w http.ResponseWriter, r *http.Request) {
 // workflow name of the run, and the page error of the run.
 func (s Server) wholeDoc(run kernel.Run, entries []kernel.Entry) Doc {
 	d := s.withWorkflowDir(FoldWhole(run, entries), run)
+	s.withInner(&d, run)
 	if text := s.pageErrorOf(run); text != "" {
 		for i := range d.Steps {
 			if d.Steps[i].Status == "waiting" {

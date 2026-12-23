@@ -484,8 +484,8 @@ func TestMemoryRunStartRecordHoldsTheBoundMemory(t *testing.T) {
 	}
 }
 
-// The Done when line of the slice: every workflow of the repo declares
-// memory. Each workflow.json under workflows/ declares the memory recall
+// The Done when line of the slice: every workflow of the repo with an agent
+// step declares memory. Each workflow.json under workflows/ declares the memory recall
 // with a description under the key memory, and holds no key slots.
 func TestEveryWorkflowOfTheRepoDeclaresTheMemoryRecall(t *testing.T) {
 	// Scenario: A workflow with a declared memory starts
@@ -508,6 +508,9 @@ func TestEveryWorkflowOfTheRepoDeclaresTheMemoryRecall(t *testing.T) {
 		}
 		if m.Slots != nil {
 			t.Errorf("workflows/%s/workflow.json holds the key slots", name)
+		}
+		if !strings.Contains(string(raw), `"kind": "agent"`) {
+			continue // no model reads a lesson there
 		}
 		if strings.TrimSpace(m.Memory["recall"].Description) == "" {
 			t.Errorf("workflows/%s/workflow.json declares no memory recall with a description: %+v", name, m.Memory)

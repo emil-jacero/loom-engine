@@ -26,8 +26,9 @@ import "struct"
 	[!="" & !="deliver" & !="abandon"]: #Step
 }
 
-// #Step is one state of a workflow: an agent step or a gate.
-#Step: #AgentStep | #GateStep
+// #Step is one state of a workflow: an agent step, a process step, a workflow
+// step or a gate.
+#Step: #AgentStep | #ProcessStep | #WorkflowStep | #GateStep
 
 // #AgentStep is an LLM-backed workflow step backed by a Dagger module
 // exposing the fixed entry function "run".
@@ -44,6 +45,54 @@ import "struct"
 	grants?:        [...#Grant]
 	on?:            #AgentTransitions
 }
+
+// #ProcessStep is a workflow step that runs a program with no model. Its
+// module exposes the same entry function "run" as that of an agent step, and
+// it takes, gives and ends in the same way.
+#ProcessStep: {
+	kind:        "process"
+	module:      string & !=""
+	max_visits?: int & >0
+	config?:     {...}
+	secrets?:    {[string & !=""]: string & !=""}
+	snapshot?:   string & !=""
+	takes!:      [...#Take]
+	gives!:      [...#Give]
+	grants?:     [...#Grant]
+	on?:         #AgentTransitions
+}
+
+// #WorkflowStep starts a run inside the run, of the workflow that it names. It
+// ends when that run ends, and gives what that run delivered. The workflow is
+// one whose folder lies beside this one. The checks after the schema refuse a
+// workflow that contains itself, and what the inner workflow does not give.
+// With each, it starts one run for every item of a list, and it ends when all
+// of them have ended.
+#WorkflowStep: {
+	kind:        "workflow"
+	workflow:    string & !=""
+	max_visits?: int & >0
+	each?:       #Each
+	inputs: {
+		question!: #Binding
+		prompt?:   #Binding
+	}
+	memory?: {[string & !=""]: string & !=""}
+	gives!:  [...#Give]
+	grants?: [...#Grant]
+	on?:     #AgentTransitions
+}
+
+// #Each is the list of a workflow step that starts one run for every item, and
+// how many of those runs may be open at the same time.
+#Each: {
+	of!:    #Take
+	limit!: int & >0
+}
+
+// #Binding is what an input of an inner run gets: a source, as an entry of
+// takes names it, or the item that the run is for.
+#Binding: #Take | {item!: true}
 
 // #Grant is one leave of a step to reach the outside through the gateway: a
 // connection of the person with the acts and what they act on, or the hosts
@@ -108,12 +157,16 @@ import "struct"
 // shows nothing, a page that shows other than
 // one artifact, and a page result that maps to an undeclared answer. A gate
 // lists no methods. The title and the text say what the gate asks, for a list
-// of the gates that wait.
+// of the gates that wait. A person can switch an
+// optional gate off when a run starts, and the run then goes on with the
+// answer when_off.
 #GateStep: {
 	kind:        "gate"
 	answers:     [string & !="", ...(string & !="")]
 	max_visits?: int & >0
 	gate_kind?:  #GateKind
+	optional?:   bool
+	when_off?:   string & !=""
 	shows?:      [string & !="", ...(string & !="")]
 	page?:       #GatePage
 	fields?:     {[string & !=""]: #GateField}

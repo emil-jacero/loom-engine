@@ -22,7 +22,10 @@ type Drawing struct {
 	// the start mark, by name.
 	Memory []MemoryMark `json:"memory"`
 	Nodes  []Node       `json:"nodes"`
-	Edges  []Edge       `json:"edges"`
+	// OptionalGates are the gates that a person can switch off at the start of
+	// a run, as values of --without.
+	OptionalGates []string `json:"optional_gates,omitempty"`
+	Edges         []Edge   `json:"edges"`
 	// Width and Height are the size of the whole drawing: every shape and
 	// line lies inside it.
 	Width  int `json:"width"`
@@ -46,7 +49,7 @@ type MemoryMark struct {
 // ends of a run. X and Y are its top left corner.
 type Node struct {
 	ID   string `json:"id"`
-	Kind string `json:"kind"` // agent, gate, deliver or abandon
+	Kind string `json:"kind"` // agent, process, workflow, gate, deliver or abandon
 	X    int    `json:"x"`
 	Y    int    `json:"y"`
 	W    int    `json:"w"`
@@ -57,6 +60,14 @@ type Node struct {
 	Memory  []MemoryUse       `json:"memory,omitempty"`
 	Secrets map[string]string `json:"secrets,omitempty"`
 	Tools   []string          `json:"tools,omitempty"`
+	// Workflow is the workflow whose run a workflow step starts, and Limit how
+	// many of its runs may be open at the same time when it starts one for
+	// every item of a list, or 0 when it starts one.
+	Workflow string `json:"workflow,omitempty"`
+	Limit    int    `json:"limit,omitempty"`
+	// WhenOff is the answer of an optional gate that is switched off, and
+	// empty for any other gate.
+	WhenOff string `json:"when_off,omitempty"`
 }
 
 // MemoryUse is a memory as a step sees it: Write when the workflow
@@ -342,7 +353,7 @@ func Layout(wf kernel.LoadedWorkflow) Drawing {
 		}
 	}
 
-	out := Drawing{Entry: t.Entry, Edges: edges, Height: bottom + margin}
+	out := Drawing{Entry: t.Entry, Edges: edges, OptionalGates: t.OptionalGates(), Height: bottom + margin}
 	if n, ok := nodes[t.Entry]; ok {
 		out.Start = Point{n.X + n.W/2, startY}
 	} else {
@@ -428,16 +439,23 @@ func memorySub(write bool) string {
 // shows no memory, secrets or tools.
 func stepNode(s kernel.Step, memory []MemoryUse) *Node {
 	if s.Kind == kernel.KindGate {
-		return &Node{ID: s.ID, Kind: kernel.KindGate, W: max(gateW, textWidth(s.ID, 16)+120), H: gateH}
+		return &Node{ID: s.ID, Kind: kernel.KindGate, W: max(gateW, textWidth(s.ID, 16)+120), H: gateH, WhenOff: s.WhenOff}
 	}
 	// The steps of a stored run from before the declarations take every memory.
 	var taken []MemoryUse
 	for _, m := range memory {
-		if s.Takes == nil || slices.Contains(s.Takes, kernel.Take{Memory: m.Name}) {
+		takes := s.Takes == nil || slices.Contains(s.Takes, kernel.Take{Memory: m.Name})
+		if s.Kind == kernel.KindWorkflow {
+			takes = slices.Contains(slices.Collect(maps.Values(s.Memory)), m.Name)
+		}
+		if takes {
 			taken = append(taken, m)
 		}
 	}
-	n := &Node{ID: s.ID, Kind: kernel.KindAgent, H: agentH, Memory: taken, Tools: slices.Clone(s.BuiltinTools)}
+	n := &Node{ID: s.ID, Kind: s.Kind, H: agentH, Memory: taken, Tools: slices.Clone(s.BuiltinTools), Workflow: s.Workflow}
+	if s.Each != nil {
+		n.Limit = s.Each.Limit
+	}
 	if len(s.Secrets) > 0 {
 		n.Secrets = maps.Clone(s.Secrets)
 	}
@@ -454,6 +472,10 @@ func stepNode(s kernel.Step, memory []MemoryUse) *Node {
 		chips += chipWidth(arg) + 16
 	}
 	name := 36 + textWidth(s.ID, 16) + 34*len(memory) + 12
+	if s.Kind == kernel.KindWorkflow {
+		// Its second line names the workflow, and says how many run at once.
+		name = max(name, 36+textWidth("workflow step, "+s.Workflow+" for each item, 00 at a time", 13))
+	}
 	n.W = max(agentW, chips, name)
 	return n
 }

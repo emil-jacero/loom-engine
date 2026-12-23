@@ -139,3 +139,23 @@ _Avoid_: Idempotency key, token, run id
 **Outside call**:
 One call to a service outside Loom through the gateway. The journal keeps it, also when it was refused.
 _Avoid_: Request, egress
+
+**Process step**:
+A step that runs a program with no model. Its launch has no way to a model.
+_Avoid_: Script step, code step, tool step
+
+**Workflow step**:
+A step that starts a run of another workflow, or one run for every item of a list, and gives what those runs delivered.
+_Avoid_: Nested workflow, sub-workflow, fan-out
+
+**Inner run**:
+A run that a workflow step started. It is a run like any other, and names the outer run as its parent.
+_Avoid_: Child run, sub-run
+
+**Outer run**:
+The run whose workflow step started an inner run. Its status is inside while an inner run is open.
+_Avoid_: Parent run, main run
+
+**Optional gate**:
+A gate that a person can switch off when a run starts. The workflow names the answer that the run then goes on with, and the journal names it with the method `off`.
+_Avoid_: Skippable gate, soft gate

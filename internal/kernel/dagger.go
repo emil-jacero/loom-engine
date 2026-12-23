@@ -37,10 +37,16 @@ var _ Runner = Dagger{}
 
 // SettleBuiltinTools applies d.BuiltinTools to each agent step of t whose
 // builtin_tools list is omitted (nil), preserves explicit empty and non-empty
-// lists, leaves gate steps untouched, and refuses any entry that is not a tool
+// lists, does the same for the workflow of each workflow step, leaves gate
+// steps untouched, and refuses any entry that is not a tool
 // of Dagger's own (ADR 0007).
 func (d Dagger) SettleBuiltinTools(t *Topology) error {
 	for i, s := range t.Steps {
+		if s.Inner != nil {
+			if err := d.SettleBuiltinTools(&s.Inner.Topology); err != nil {
+				return err
+			}
+		}
 		if s.Kind != KindAgent {
 			continue
 		}
@@ -74,6 +80,9 @@ func (s Step) checkBuiltinTools() error {
 // the kernel wrote, as --<argument> <folder>, with each underscore of the
 // argument written as a hyphen (docs/snapshots.md, stage 5). The kernel owns that
 // folder: Launch reads its path and changes nothing in it.
+//
+// A process step gets no way to a model: no address of the proxy, no key of a
+// provider and no --allow-llm. A module that asks for a model fails there.
 func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte, snapshotFolder string) ([]byte, error) {
 	dir, err := os.MkdirTemp("", "loom-launch-*")
 	if err != nil {
@@ -87,7 +96,8 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 
 	targetModule := s.Module
 	fn := "run"
-	allowLLM := IsRemoteModuleRef(s.Module)
+	withModel := s.Kind != KindProcess
+	allowLLM := withModel && IsRemoteModuleRef(s.Module)
 
 	args := []string{"--bundle", path}
 	if s.Snapshot != "" && snapshotFolder != "" {
@@ -108,7 +118,11 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 		if len(s.Grants) > 0 {
 			return nil, fmt.Errorf("step %s has grants, and this runner has no gateway", s.ID)
 		}
-		return d.callModule(ctx, dir, modelEnv(os.Environ(), ""), targetModule, fn, allowLLM, args...)
+		environ := modelEnv(os.Environ(), "")
+		if !withModel {
+			environ = processEnv(os.Environ())
+		}
+		return d.callModule(ctx, dir, environ, targetModule, fn, allowLLM, args...)
 	}
 
 	// The proxy records the launch's model calls under the run and the step
@@ -124,13 +138,25 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 	if err != nil {
 		return nil, err
 	}
+	environ := outside.environ(os.Environ(), s)
+	args = append(args, outside.args...)
+	if !withModel {
+		out, err := d.callModule(ctx, dir, processEnv(environ), targetModule, fn, allowLLM, args...)
+		unrecorded := outside.close()
+		if err == nil && unrecorded != nil {
+			err = fmt.Errorf("dagger api call %s: %w", fn, unrecorded)
+		}
+		if err != nil {
+			return nil, err
+		}
+		return out, nil
+	}
 	launch, err := d.Proxy.Open(s.BuiltinTools, ids.Run, ids.Step)
 	if err != nil {
 		outside.close() //nolint:errcheck // no call has come
 		return nil, err
 	}
-	environ := outside.environ(os.Environ(), s)
-	out, err := d.callModule(ctx, dir, modelEnv(environ, launch.URL), targetModule, fn, allowLLM, append(args, outside.args...)...)
+	out, err := d.callModule(ctx, dir, modelEnv(environ, launch.URL), targetModule, fn, allowLLM, args...)
 	tool := launch.Close()
 	outsideUnrecorded := outside.close()
 	// Launch returns only after the launch's calls that still pass through
@@ -194,6 +220,18 @@ func modelEnv(environ []string, proxyURL string) []string {
 		env = append(env, "ANTHROPIC_BASE_URL="+proxyURL)
 	}
 	return env
+}
+
+// noModelURL stands in the place of the model API for a process step. The name
+// never resolves (RFC 2606), and an error that holds it says what is wrong.
+const noModelURL = "http://a-process-step-has-no-model.invalid"
+
+// processEnv returns the environment of the dagger command of a process step.
+// It holds no key and no setting of any provider. Dagger also looks for a
+// login in the files of the person, so the address of the API leads nowhere.
+func processEnv(environ []string) []string {
+	env := slices.DeleteFunc(modelEnv(environ, ""), func(kv string) bool { return strings.HasPrefix(kv, "ANTHROPIC_") })
+	return append(env, "ANTHROPIC_BASE_URL="+noModelURL)
 }
 
 // call runs `dagger api call` on one function without --allow-llm and returns

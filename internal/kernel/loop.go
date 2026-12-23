@@ -9,20 +9,24 @@ import (
 	"time"
 )
 
-// Kernel launches the steps of ready runs, one at a time.
+// Kernel launches the steps of ready runs, up to Parallel of them at the same
+// time and never two of one run.
 type Kernel struct {
 	Store     Store
 	Runner    Runner
 	Artifacts Artifacts
 	Timeout   time.Duration // the time limit of one launch; 0 means none
 	Poll      time.Duration // how often a launch reads the status of its run; 0 means no watch
+	Parallel  int           // how many launches Serve does at the same time; 0 means 1
 
 	// skipped holds the ids of the stored runs that the kernel refused to
 	// launch, so that it looks past them and goes on with the next run.
 	skipped []string
 }
 
-// Tick does one launch for one run. It returns false when no run is ready.
+// Tick does one launch for one run, or takes one run with a workflow step a
+// step further: it starts inner runs or ends the step. It returns false when
+// there is nothing to do.
 // During the launch it reads the run's status every Poll, and cancels the
 // launch when a person asked to stop the run (the run is stopping). After a
 // launch cut that way, or when the write of the launch's result finds the
@@ -36,43 +40,88 @@ type Kernel struct {
 // wraps both the write's error and the read's error.
 // Any other error of the store is returned.
 func (k *Kernel) Tick(ctx context.Context) (bool, error) {
+	launch, worked, err := k.next(ctx)
+	if launch != nil {
+		return launch()
+	}
+	return worked, err
+}
+
+// next takes the next piece of work. When that is a launch, it records the
+// start of the step and returns the rest as launch, which another goroutine
+// may do: the run is then running, so no other call of next takes it. Any
+// other work it does at once, and it reports whether there was any.
+func (k *Kernel) next(ctx context.Context) (launch func() (bool, error), worked bool, err error) {
+	if run, ok, err := k.Store.NextInside(); err != nil {
+		return nil, false, err
+	} else if ok {
+		worked, err := k.moveInside(run)
+		return nil, worked, err
+	}
 	run, ok, err := k.Store.NextReady(k.skipped...)
 	if err != nil || !ok {
-		return false, err
+		return nil, false, err
 	}
 	if !run.Topology.isManifest() {
 		// A run stored with the legacy list of steps. The kernel launches
 		// nothing for it and leaves the run as it is.
 		k.skipped = append(k.skipped, run.ID)
 		fmt.Fprintf(os.Stderr, "loom: run %s is not launched: its topology is the legacy list of steps, which Loom no longer runs\n", run.ID)
-		return true, nil
+		return nil, true, nil
 	}
 	step, ok := run.Topology.Step(run.State)
-	if !ok || step.Kind != KindAgent {
-		return false, fmt.Errorf("run %s: ready at %q, which is not an agent step", run.ID, run.State)
+	if ok && step.Kind == KindGate && step.Off {
+		worked, err := k.leaveEnded(run, k.Store.PassGate(run))
+		return nil, worked, err
+	}
+	if ok && step.Kind == KindWorkflow {
+		worked, err := k.openInside(run, step)
+		return nil, worked, err
+	}
+	if !ok || !step.launched() {
+		return nil, false, fmt.Errorf("run %s: ready at %q, which is no step that the kernel launches", run.ID, run.State)
 	}
 
-	if run.Launches >= MaxLaunches {
-		rec := Record{Outcome: Invalid, Error: fmt.Sprintf("%d launches returned no valid envelope", run.Launches)}
-		return k.leaveEnded(run, k.finish(run, rec))
+	if failed := run.Launches - run.Cut; failed >= MaxLaunches {
+		rec := Record{Outcome: Invalid, Error: fmt.Sprintf("%d launches returned no valid envelope", failed)}
+		worked, err := k.leaveEnded(run, k.finish(run, rec))
+		return nil, worked, err
 	}
 
 	bundle, err := k.Store.Bundle(run)
 	if err != nil {
-		return false, err
+		return nil, false, err
+	}
+	if changed := step.moduleChanged(); changed != nil {
+		if err := k.Store.Begin(run, bundle); err != nil {
+			worked, err := k.leaveEnded(run, err)
+			return nil, worked, err
+		}
+		worked, err := k.leaveEnded(run, k.finish(run, Record{Outcome: Invalid, Error: changed.Error()}))
+		return nil, worked, err
 	}
 	folder, remove, err := k.snapshotFolder(run, step)
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
-	defer remove()
 	if err := k.Store.Begin(run, bundle); err != nil {
+		remove()
 		if errors.Is(err, ErrRunEnded) {
-			return k.leaveEnded(run, err)
+			worked, err := k.leaveEnded(run, err)
+			return nil, worked, err
 		}
-		return false, err
+		return nil, false, err
 	}
 
+	return func() (bool, error) {
+		defer remove()
+		return k.launch(ctx, run, step, bundle, folder)
+	}, true, nil
+}
+
+// launch does the launch of a run whose start is recorded, and records its
+// result.
+func (k *Kernel) launch(ctx context.Context, run Run, step Step, bundle []byte, folder string) (bool, error) {
 	var launchCtx context.Context
 	var cancel context.CancelFunc
 	if k.Timeout > 0 {
@@ -89,7 +138,13 @@ func (k *Kernel) Tick(ctx context.Context) (bool, error) {
 		// A person asked to stop the run, and the launch was cut for it.
 		return k.leaveEnded(run, k.Store.EndStopped(run.ID))
 	}
-	worked, err := k.recordLaunch(run, out, err)
+	var worked bool
+	if err != nil && ctx.Err() != nil {
+		// The kernel stops and cut the launch, so the launch has not failed.
+		worked, err = k.leaveEnded(run, k.Store.CutLaunch(run))
+	} else {
+		worked, err = k.recordLaunch(run, out, err)
+	}
 	if readErr != nil {
 		// The write of the launch's result is done or has failed; the
 		// failed read of the watch is returned now, as any other error of
@@ -247,29 +302,64 @@ func (k *Kernel) finish(run Run, rec Record) error {
 }
 
 // Serve makes interrupted runs ready again and ends each stopping run as
-// abandoned (Requeue), then ticks until ctx ends. With drain it returns as
-// soon as no run is ready. A run that ended under it is left alone, and a
-// run that got a stop request under it is ended (Tick); any other error
-// ends it.
+// abandoned (Requeue), then works until ctx ends: it does up to Parallel
+// launches at the same time, each of another run, and everything else one
+// after the other. With drain it returns as soon as there is nothing to do
+// and no launch is at work. A run that ended under it is left alone, and a
+// run that got a stop request under it is ended (Tick). Any other error ends
+// it: it cuts the launches that are at work, waits until they are recorded,
+// and returns the error.
 func (k *Kernel) Serve(ctx context.Context, poll time.Duration, drain bool) error {
 	if err := k.Store.Requeue(); err != nil {
 		return err
 	}
-	for ctx.Err() == nil {
-		worked, err := k.Tick(ctx)
+	ctx, cut := context.WithCancel(ctx)
+	defer cut()
+	ended := make(chan error)
+	atWork := 0
+	var failed error
+	fail := func(err error) {
 		if err != nil {
-			return err
-		}
-		if worked {
-			continue
-		}
-		if drain {
-			return nil
-		}
-		select {
-		case <-ctx.Done():
-		case <-time.After(poll):
+			failed = errors.Join(failed, err)
+			cut()
 		}
 	}
-	return nil
+	for {
+		idle := false
+		for ctx.Err() == nil && !idle && atWork < max(k.Parallel, 1) {
+			launch, worked, err := k.next(ctx)
+			switch {
+			case err != nil:
+				fail(err)
+			case launch != nil:
+				atWork++
+				go func() {
+					_, err := launch()
+					ended <- err
+				}()
+			default:
+				idle = !worked
+			}
+		}
+		if atWork == 0 && (ctx.Err() != nil || idle && drain) {
+			return failed
+		}
+		// Something new can come from outside while there is room for one
+		// more launch. Otherwise only the end of a launch brings work.
+		var look <-chan time.Time
+		if idle && !drain {
+			look = time.After(poll)
+		}
+		stop := ctx.Done()
+		if atWork > 0 && ctx.Err() != nil {
+			stop = nil // the launches at work are cut, and each one still ends
+		}
+		select {
+		case err := <-ended:
+			atWork--
+			fail(err)
+		case <-look:
+		case <-stop:
+		}
+	}
 }

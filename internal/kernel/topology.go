@@ -14,9 +14,15 @@ import (
 
 // Step kinds.
 const (
-	KindAgent = "agent"
-	KindGate  = "gate"
+	KindAgent    = "agent"
+	KindProcess  = "process"
+	KindWorkflow = "workflow"
+	KindGate     = "gate"
 )
+
+// launched reports whether the kernel launches a module for the step: an
+// agent step, or a process step, which is an agent step with no model.
+func (s Step) launched() bool { return s.Kind == KindAgent || s.Kind == KindProcess }
 
 // SchemaV1 is the schema identifier of a loom.workflow/v1 manifest.
 const SchemaV1 = "loom.workflow/v1"
@@ -102,7 +108,7 @@ func checkArgumentName(name string) error {
 }
 
 // checkSnapshot refuses a snapshot argument that breaks a rule of the
-// snapshot declaration. Only an agent step names one, and only in a topology
+// snapshot declaration. Only a step with a module names one, and only in a topology
 // with a snapshot block, which declared reports. The name keeps the name
 // rule, and the function of the step uses it for nothing else: it is not the
 // bundle argument and not a secret of the step. The error names the step.
@@ -110,7 +116,7 @@ func (s Step) checkSnapshot(declared bool) error {
 	if s.Snapshot == "" {
 		return nil
 	}
-	if s.Kind != KindAgent {
+	if !s.launched() {
 		return fmt.Errorf("topology: step %q is of the kind %q and takes no snapshot argument", s.ID, s.Kind)
 	}
 	if !declared {
@@ -428,7 +434,8 @@ func checkAnnotate(m Method) error {
 // gateKinds are the gate kinds that a workflow may declare.
 var gateKinds = []string{GateChoice, GateReview, GateForm}
 
-// check refuses a list of methods on any step, and a gate whose form is not
+// check refuses a list of methods on any step, tools of a model on a process,
+// and a gate whose form is not
 // well formed: an unknown gate kind, shows or a page on a gate that is not
 // a review, a review that shows nothing, and a page that shows other than
 // one artifact, has no module, or maps a result that is unknown or an
@@ -441,11 +448,20 @@ func (s Step) check() error {
 		return fmt.Errorf("topology: gate %q lists methods, and a gate lists no methods: it declares its gate_kind (%s), "+
 			"and each method that serves that kind answers it", s.ID, strings.Join(gateKinds, " or "))
 	}
+	if s.Kind == KindProcess && s.BuiltinTools != nil {
+		return fmt.Errorf("topology: step %q is a process and names builtin_tools, which are tools of a model, and a process has none", s.ID)
+	}
 	if s.Kind != KindGate {
+		if s.Optional || s.WhenOff != "" {
+			return fmt.Errorf("topology: step %q is of the kind %q and is optional, and only a gate can be", s.ID, s.Kind)
+		}
 		return nil
 	}
 	if s.GateKind != "" && !slices.Contains(gateKinds, s.GateKind) {
 		return fmt.Errorf("topology: gate %q has the unknown gate_kind %q (gate kinds: %s)", s.ID, s.GateKind, strings.Join(gateKinds, ", "))
+	}
+	if err := s.checkOptional(); err != nil {
+		return err
 	}
 	kind := s.GateKindOf()
 	if kind != GateForm && s.Fields != nil {
@@ -561,8 +577,9 @@ type Field struct {
 	Values   []string `json:"values,omitempty"`
 }
 
-// Step is one state of a run. An agent step is launched. A gate waits for an
-// answer.
+// Step is one state of a run. An agent step is launched, and so is a process
+// step, which has every field of an agent step but BuiltinTools. A workflow
+// step starts a run inside the run. A gate waits for an answer.
 type Step struct {
 	ID        string            `json:"id"`
 	Kind      string            `json:"kind"`
@@ -616,8 +633,33 @@ type Step struct {
 	Gives []Give `json:"gives,omitzero"` // agent
 
 	// Grants names what the step may reach outside, through the gateway. It
-	// is optional, and a step without it reaches nothing there.
+	// is optional, and a step without it reaches nothing there. A workflow
+	// step reaches nothing itself: its grants are the most that the steps of
+	// its inner run may have.
 	Grants []Grant `json:"grants,omitempty"` // agent
+
+	// Optional says that a person can switch the gate off when a run starts,
+	// and WhenOff is the answer that the run then goes on with. Off is that
+	// choice: it is part of the topology of the run, and no manifest has it.
+	Optional bool   `json:"optional,omitempty"` // gate
+	WhenOff  string `json:"when_off,omitempty"` // gate
+	Off      bool   `json:"off,omitempty"`      // gate
+
+	// Workflow names the workflow whose run a workflow step starts. Inputs
+	// says what the question and the prompt of that inner run are, and Memory
+	// which memory of this workflow each memory of the inner one gets.
+	// LoadWorkflow sets Inner. inner.go holds the checks.
+	Workflow string             `json:"workflow,omitempty"` // workflow
+	Each     *Each              `json:"each,omitempty"`     // workflow step: one inner run for every item of a list
+	Inputs   map[string]Binding `json:"inputs,omitempty"`   // workflow
+	Memory   map[string]string  `json:"memory,omitempty"`   // workflow
+	Inner    *InnerWorkflow     `json:"inner,omitempty"`    // workflow
+
+	// ModuleDigest is the digest of the code of a local module, with the local
+	// packages that it uses. LoadWorkflow sets it on the steps of an inner
+	// workflow only: each inner run of a step gets the same program, or none
+	// (moduleChanged).
+	ModuleDigest string `json:"module_digest,omitempty"` // agent, process
 }
 
 // Step returns the step with the given id.

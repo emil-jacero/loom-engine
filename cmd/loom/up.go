@@ -16,7 +16,7 @@ import (
 )
 
 // upUsage is the usage line of loom up.
-const upUsage = "usage: loom up [--addr <host:port>] [--poll 1s] [--timeout 30m]"
+const upUsage = "usage: loom up [--addr <host:port>] [--poll 1s] [--timeout 30m] [--parallel 4]"
 
 // up runs the kernel loop and serves the viewer with its web API, in one
 // process and until ctx ends: loom up. It is loom serve and loom view
@@ -28,6 +28,7 @@ func up(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, artifac
 	addr := fs.String("addr", viewAddr, "the address of the viewer and its web API, as host:port")
 	poll := fs.Duration("poll", defaultPoll, "how often to look for a ready run, and to read the status of a launched run")
 	timeout := fs.Duration("timeout", defaultTimeout, "the time limit of one launch")
+	parallel := fs.Int("parallel", defaultParallel, parallelUsage)
 	if err := fs.Parse(args); err != nil {
 		return fmt.Errorf("up: %w\n%s", err, upUsage)
 	}
@@ -41,7 +42,7 @@ func up(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, artifac
 		return err
 	}
 	defer viewer.Close()
-	loop, err := openLoop(store, runner, artifacts, *poll, *timeout)
+	loop, err := openLoop(store, runner, artifacts, *poll, *timeout, *parallel)
 	if err != nil {
 		return err
 	}
@@ -61,6 +62,9 @@ func up(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, artifac
 const (
 	defaultPoll    = time.Second
 	defaultTimeout = 30 * time.Minute
+	// How many runs are at work at the same time.
+	defaultParallel = 4
+	parallelUsage   = "how many steps of different runs to launch at the same time"
 )
 
 // loop is the kernel loop with the proxy of its steps, ready to serve.
@@ -72,7 +76,10 @@ type loop struct {
 
 // openLoop makes the loop ready. It fails when another process runs the loop
 // of the same store.
-func openLoop(store *kernel.SQLite, runner kernel.Dagger, artifacts kernel.Artifacts, poll, timeout time.Duration) (*loop, error) {
+func openLoop(store *kernel.SQLite, runner kernel.Dagger, artifacts kernel.Artifacts, poll, timeout time.Duration, parallel int) (*loop, error) {
+	if parallel < 1 {
+		return nil, errors.New("--parallel is how many steps to launch at the same time, 1 or more")
+	}
 	unlock, err := lockLoop(env("LOOM_HOME", ".loom"))
 	if err != nil {
 		return nil, err
@@ -90,7 +97,7 @@ func openLoop(store *kernel.SQLite, runner kernel.Dagger, artifacts kernel.Artif
 	proxy.Serve(kernel.NewGateway(store))
 	runner.Proxy = proxy
 	return &loop{
-		Kernel: kernel.Kernel{Store: store, Runner: runner, Artifacts: artifacts, Timeout: timeout, Poll: poll},
+		Kernel: kernel.Kernel{Store: store, Runner: runner, Artifacts: artifacts, Timeout: timeout, Poll: poll, Parallel: parallel},
 		proxy:  proxy, unlock: unlock,
 	}, nil
 }
