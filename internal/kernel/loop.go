@@ -22,7 +22,9 @@ type Kernel struct {
 	skipped []string
 }
 
-// Tick does one launch for one run. It returns false when no run is ready.
+// Tick does one launch for one run, or takes one run with a workflow step a
+// step further: it starts inner runs or ends the step. It returns false when
+// there is nothing to do.
 // During the launch it reads the run's status every Poll, and cancels the
 // launch when a person asked to stop the run (the run is stopping). After a
 // launch cut that way, or when the write of the launch's result finds the
@@ -36,6 +38,11 @@ type Kernel struct {
 // wraps both the write's error and the read's error.
 // Any other error of the store is returned.
 func (k *Kernel) Tick(ctx context.Context) (bool, error) {
+	if run, ok, err := k.Store.NextInside(); err != nil {
+		return false, err
+	} else if ok {
+		return k.moveInside(run)
+	}
 	run, ok, err := k.Store.NextReady(k.skipped...)
 	if err != nil || !ok {
 		return false, err
@@ -48,6 +55,9 @@ func (k *Kernel) Tick(ctx context.Context) (bool, error) {
 		return true, nil
 	}
 	step, ok := run.Topology.Step(run.State)
+	if ok && step.Kind == KindWorkflow {
+		return k.openInside(run, step)
+	}
 	if !ok || !step.launched() {
 		return false, fmt.Errorf("run %s: ready at %q, which is no step that the kernel launches", run.ID, run.State)
 	}

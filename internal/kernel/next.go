@@ -28,6 +28,7 @@ const (
 	Ready     Status = "ready"     // a step waits for the kernel to launch it
 	Running   Status = "running"   // a launch is open
 	Waiting   Status = "waiting"   // a gate waits for an answer
+	Inside    Status = "inside"    // a workflow step waits for its inner runs, which the kernel starts and follows
 	Delivered Status = "delivered" // the run reached deliver or its last step ended as done
 	Abandoned Status = "abandoned" // a step ended with no way on, or a person ended the run
 	Stopping  Status = "stopping"  // a running run with a stop request that loom serve has not ended

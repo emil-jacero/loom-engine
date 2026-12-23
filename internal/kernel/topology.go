@@ -14,9 +14,10 @@ import (
 
 // Step kinds.
 const (
-	KindAgent   = "agent"
-	KindProcess = "process"
-	KindGate    = "gate"
+	KindAgent    = "agent"
+	KindProcess  = "process"
+	KindWorkflow = "workflow"
+	KindGate     = "gate"
 )
 
 // launched reports whether the kernel launches a module for the step: an
@@ -571,8 +572,8 @@ type Field struct {
 }
 
 // Step is one state of a run. An agent step is launched, and so is a process
-// step, which has every field of an agent step but BuiltinTools. A gate waits
-// for an answer.
+// step, which has every field of an agent step but BuiltinTools. A workflow
+// step starts a run inside the run. A gate waits for an answer.
 type Step struct {
 	ID        string            `json:"id"`
 	Kind      string            `json:"kind"`
@@ -621,8 +622,19 @@ type Step struct {
 	Gives []Give `json:"gives,omitzero"` // agent
 
 	// Grants names what the step may reach outside, through the gateway. It
-	// is optional, and a step without it reaches nothing there.
+	// is optional, and a step without it reaches nothing there. A workflow
+	// step reaches nothing itself: its grants are the most that the steps of
+	// its inner run may have.
 	Grants []Grant `json:"grants,omitempty"` // agent
+
+	// Workflow names the workflow whose run a workflow step starts. Inputs
+	// says what the question and the prompt of that inner run are, and Memory
+	// which memory of this workflow each memory of the inner one gets.
+	// LoadWorkflow sets Inner. inner.go holds the checks.
+	Workflow string             `json:"workflow,omitempty"` // workflow
+	Inputs   map[string]Binding `json:"inputs,omitempty"`   // workflow
+	Memory   map[string]string  `json:"memory,omitempty"`   // workflow
+	Inner    *InnerWorkflow     `json:"inner,omitempty"`    // workflow
 }
 
 // Step returns the step with the given id.

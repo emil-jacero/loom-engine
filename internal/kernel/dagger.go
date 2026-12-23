@@ -37,10 +37,16 @@ var _ Runner = Dagger{}
 
 // SettleBuiltinTools applies d.BuiltinTools to each agent step of t whose
 // builtin_tools list is omitted (nil), preserves explicit empty and non-empty
-// lists, leaves gate steps untouched, and refuses any entry that is not a tool
+// lists, does the same for the workflow of each workflow step, leaves gate
+// steps untouched, and refuses any entry that is not a tool
 // of Dagger's own (ADR 0007).
 func (d Dagger) SettleBuiltinTools(t *Topology) error {
 	for i, s := range t.Steps {
+		if s.Inner != nil {
+			if err := d.SettleBuiltinTools(&s.Inner.Topology); err != nil {
+				return err
+			}
+		}
 		if s.Kind != KindAgent {
 			continue
 		}

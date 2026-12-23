@@ -476,6 +476,9 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 		return err
 	}
 	fmt.Fprintf(out, "run       %s\nworkflow  %s\nstatus    %s\nstate     %s\n", r.ID, r.Workflow, r.Status, r.State)
+	if err := innerLines(store, r.ID, out); err != nil {
+		return err
+	}
 	// One line for each bound memory: the revision that every step reads. A
 	// memory with write that is bound to a name with no revision says so.
 	bound, err := kernel.ReadBoundMemory(entries)

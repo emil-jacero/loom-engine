@@ -170,6 +170,9 @@ func (s Step) giveNames() string {
 // either, and an entry that is not well formed by itself. It names the step.
 // A stored run is not checked: its steps may be from before the declarations.
 func (s Step) checkContract() error {
+	if s.Kind == KindWorkflow {
+		return s.checkInner()
+	}
 	if !s.launched() {
 		if s.Takes != nil || s.Gives != nil {
 			return fmt.Errorf("topology: step %q is of the kind %q and has no takes and no gives: a gate says what it shows and which answers and fields it gives", s.ID, s.Kind)
@@ -190,6 +193,12 @@ func (s Step) checkContract() error {
 			return fmt.Errorf("topology: step %q takes %s twice", s.ID, take)
 		}
 	}
+	return checkGiveList(s)
+}
+
+// checkGiveList refuses an entry of the gives of a step that is not well
+// formed by itself, and a name that is given twice.
+func checkGiveList(s Step) error {
 	for i, give := range s.Gives {
 		if err := give.check(); err != nil {
 			return fmt.Errorf("topology: step %q gives %q: %w", s.ID, give.Name, err)
@@ -216,7 +225,7 @@ func checkTakes(t Topology) error {
 		return before[from][to]
 	}
 	for _, s := range t.Steps {
-		for _, take := range s.Takes {
+		for _, take := range s.sources() {
 			refuse := func(format string, args ...any) error {
 				return fmt.Errorf("manifest: step %q takes %s, and "+format, append([]any{s.ID, take}, args...)...)
 			}

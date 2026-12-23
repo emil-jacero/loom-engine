@@ -135,7 +135,7 @@ func OpenSQLite(path string) (*SQLite, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema + fieldsSchema); err != nil {
+	if _, err := db.Exec(schema + fieldsSchema + innerSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("store %s: %w", path, err)
 	}
@@ -238,6 +238,12 @@ func scanRun(row scanner) (Run, error) {
 }
 
 func (s *SQLite) CreateRun(r Run) error {
+	return s.tx(func(tx *sql.Tx, now string) error { return createRun(tx, now, r) })
+}
+
+// createRun is CreateRun in the transaction tx, which the start of an inner
+// run shares with the outer run.
+func createRun(tx *sql.Tx, now string, r Run) error {
 	topology, err := json.Marshal(r.Topology)
 	if err != nil {
 		return err
@@ -246,32 +252,36 @@ func (s *SQLite) CreateRun(r Run) error {
 	if err != nil {
 		return err
 	}
-	return s.tx(func(tx *sql.Tx, now string) error {
-		_, err := tx.Exec(`INSERT INTO runs (`+runColumns+`, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			r.ID, r.Workflow, r.Module, r.ModuleDigest, string(topology), string(r.Input),
-			r.State, r.Status, string(visits), r.Launches, now, now)
-		if err != nil {
+	_, err = tx.Exec(`INSERT INTO runs (`+runColumns+`, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		r.ID, r.Workflow, r.Module, r.ModuleDigest, string(topology), string(r.Input),
+		r.State, r.Status, string(visits), r.Launches, now, now)
+	if err != nil {
+		return err
+	}
+	for _, a := range r.TookIn {
+		v := Revision{Artifact: r.ID + "/" + a.Name, Digest: a.Digest, MediaType: a.MediaType, Maker: MakerPerson, Why: a.Why}
+		if r.Parent != nil {
+			v.Maker, v.Run, v.Step = MakerRun, r.Parent.Run, r.Parent.Step
+		}
+		if _, err := insertRevision(tx, now, v, a.Facts); err != nil {
 			return err
 		}
-		for _, a := range r.TookIn {
-			v := Revision{Artifact: r.ID + "/" + a.Name, Digest: a.Digest, MediaType: a.MediaType, Maker: MakerPerson, Why: a.Why}
-			if _, err := insertRevision(tx, now, v, a.Facts); err != nil {
-				return err
-			}
-		}
-		body := map[string]any{"input": r.Input, "topology": r.Topology}
-		if len(r.Memory) > 0 {
-			body["memory"] = r.Memory
-		}
-		if len(r.Modules) > 0 {
-			body["modules"] = r.Modules
-		}
-		attrs := map[string]any{"workflow": r.Workflow, "module": r.Module, "module_digest": r.ModuleDigest, "started_by": r.Starter()}
-		if r.Snapshot != nil {
-			attrs["snapshot"] = r.Snapshot
-		}
-		return record(tx, now, r.ID, EventRunStart, r.State, attrs, body)
-	})
+	}
+	body := map[string]any{"input": r.Input, "topology": r.Topology}
+	if len(r.Memory) > 0 {
+		body["memory"] = r.Memory
+	}
+	if len(r.Modules) > 0 {
+		body["modules"] = r.Modules
+	}
+	attrs := map[string]any{"workflow": r.Workflow, "module": r.Module, "module_digest": r.ModuleDigest, "started_by": r.Starter()}
+	if r.Snapshot != nil {
+		attrs["snapshot"] = r.Snapshot
+	}
+	if r.Parent != nil {
+		attrs["parent"] = r.Parent
+	}
+	return record(tx, now, r.ID, EventRunStart, r.State, attrs, body)
 }
 
 // Requeue makes each running run ready again with a loom.retry entry, and
@@ -458,6 +468,9 @@ func (s *SQLite) Bundle(r Run) ([]byte, error) {
 	if cfg := bytes.TrimSpace(step.Config); len(cfg) > 0 && !bytes.Equal(cfg, []byte("null")) {
 		b.Config = step.Config
 	}
+	if step.Kind == KindWorkflow {
+		step.Takes = step.sources()
+	}
 	if step.Takes != nil {
 		if err := s.takeInto(&b, r, step, entries); err != nil {
 			return nil, err
@@ -503,32 +516,35 @@ func (s *SQLite) Bundle(r Run) ([]byte, error) {
 }
 
 func (s *SQLite) Begin(r Run, bundle []byte) error {
-	return s.tx(func(tx *sql.Tx, now string) error {
-		res, err := tx.Exec(`UPDATE runs SET status = ?, launches = launches + 1, updated = ? WHERE id = ? AND status = ?`,
-			Running, now, r.ID, Ready)
+	return s.tx(func(tx *sql.Tx, now string) error { return begin(tx, now, r, bundle, Running) })
+}
+
+// begin is Begin in the transaction tx, for a run whose status becomes to.
+func begin(tx *sql.Tx, now string, r Run, bundle []byte, to Status) error {
+	res, err := tx.Exec(`UPDATE runs SET status = ?, launches = launches + 1, updated = ? WHERE id = ? AND status = ?`,
+		to, now, r.ID, Ready)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		status, err := statusOf(tx, r.ID)
 		if err != nil {
 			return err
 		}
-		if n, _ := res.RowsAffected(); n != 1 {
-			status, err := statusOf(tx, r.ID)
-			if err != nil {
-				return err
-			}
-			switch {
-			case status.Final():
-				return fmt.Errorf("run %s: %w: %w as %s", r.ID, ErrNotReady, ErrRunEnded, status)
-			case status == Stopping:
-				return fmt.Errorf("run %s: %w: %w", r.ID, ErrNotReady, ErrRunStopping)
-			}
-			return fmt.Errorf("run %s: %w", r.ID, ErrNotReady)
+		switch {
+		case status.Final():
+			return fmt.Errorf("run %s: %w: %w as %s", r.ID, ErrNotReady, ErrRunEnded, status)
+		case status == Stopping:
+			return fmt.Errorf("run %s: %w: %w", r.ID, ErrNotReady, ErrRunStopping)
 		}
-		launch, err := launches(tx, r.ID)
-		if err != nil {
-			return err
-		}
-		return record(tx, now, r.ID, EventStepStart, r.State,
-			map[string]any{"launch": launch}, json.RawMessage(bundle))
-	})
+		return fmt.Errorf("run %s: %w", r.ID, ErrNotReady)
+	}
+	launch, err := launches(tx, r.ID)
+	if err != nil {
+		return err
+	}
+	return record(tx, now, r.ID, EventStepStart, r.State,
+		map[string]any{"launch": launch}, json.RawMessage(bundle))
 }
 
 func (s *SQLite) Retry(r Run, reason string) error {
@@ -575,7 +591,7 @@ func (s *SQLite) Finish(r Run, rec Record, state string, status Status, visits m
 		if err := record(tx, now, r.ID, EventStepEnd, r.State, attrs, body); err != nil {
 			return err
 		}
-		return move(tx, now, r.ID, state, status, string(v), Running, Ready)
+		return move(tx, now, r.ID, state, status, string(v), Running, Ready, Inside)
 	})
 }
 
@@ -761,7 +777,7 @@ func (s *SQLite) AddPersonRevision(v Revision) (Revision, error) {
 // TookIn returns the revisions of what a run took in at its start as
 // artifacts of its own, in the order question, prompt, snapshot, with their
 // facts. It holds no memory, which the run start record names. Only a
-// revision that a person made counts, because a run from before the names
+// revision that a person or an outer run made counts, because a run from before the names
 // belonged to Loom may hold an artifact of a step under one of them. A run
 // from before the question was an artifact gets none.
 func (s *SQLite) TookIn(runID string) ([]Revision, error) {
@@ -772,7 +788,7 @@ func (s *SQLite) TookIn(runID string) ([]Revision, error) {
 			return nil, err
 		}
 		for _, v := range revs {
-			if v.Maker == MakerPerson {
+			if v.Maker == MakerPerson || v.Run != runID {
 				took = append(took, v)
 			}
 		}
@@ -846,8 +862,8 @@ func (s *SQLite) ProjectArtifacts() ([]Revision, error) {
 	return revs, nil
 }
 
-// Abandon ends an open run for good at a person's request. A ready or
-// waiting run ends as abandoned at its state: its row and its loom.run.end
+// Abandon ends an open run for good at a person's request. A ready, waiting
+// or inside run ends as abandoned at its state: its row and its loom.run.end
 // entry, which names who asked (ByCLI or ByViewer) and the reason when there
 // is one, are written in one transaction, and it returns Abandoned. A
 // running run gets a stop request: its row becomes stopping and a
@@ -860,47 +876,59 @@ func (s *SQLite) ProjectArtifacts() ([]Revision, error) {
 func (s *SQLite) Abandon(run, by, reason string) (Status, error) {
 	var to Status
 	err := s.tx(func(tx *sql.Tx, now string) error {
-		var state string
-		var status Status
-		err := tx.QueryRow(`SELECT state, status FROM runs WHERE id = ?`, run).Scan(&state, &status)
-		if errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("run %s: %w", run, ErrRunNotFound)
-		}
-		if err != nil {
-			return err
-		}
-		if err := closedTo(run, status); err != nil {
-			return err
-		}
-		event := EventRunEnd
-		attrs := map[string]any{"by": by}
-		switch status {
-		case Ready, Waiting:
-			to = Abandoned
-			attrs["status"] = Abandoned
-		case Running:
-			to = Stopping
-			event = EventStopRequestStart
-		default:
-			return fmt.Errorf("run %s: is %s, and only a ready, waiting or running run can be abandoned", run, status)
-		}
-		if reason != "" {
-			attrs["reason"] = reason
-		}
-		res, err := tx.Exec(`UPDATE runs SET status = ?, updated = ? WHERE id = ? AND status = ?`,
-			to, now, run, status)
-		if err != nil {
-			return err
-		}
-		if n, _ := res.RowsAffected(); n != 1 {
-			return fmt.Errorf("run %s: its status changed under the abandon", run)
-		}
-		return record(tx, now, run, event, state, attrs, map[string]any{})
+		var err error
+		to, err = abandonRun(tx, now, run, by, reason)
+		return err
 	})
+	return to, err
+}
+
+// abandonRun is Abandon in the transaction tx. It ends the inner runs of a
+// run that ends.
+func abandonRun(tx *sql.Tx, now, run, by, reason string) (Status, error) {
+	var state string
+	var status Status
+	err := tx.QueryRow(`SELECT state, status FROM runs WHERE id = ?`, run).Scan(&state, &status)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", fmt.Errorf("run %s: %w", run, ErrRunNotFound)
+	}
 	if err != nil {
 		return "", err
 	}
-	return to, nil
+	if err := closedTo(run, status); err != nil {
+		return "", err
+	}
+	var to Status
+	event := EventRunEnd
+	attrs := map[string]any{"by": by}
+	switch status {
+	case Ready, Waiting, Inside:
+		to = Abandoned
+		attrs["status"] = Abandoned
+	case Running:
+		to = Stopping
+		event = EventStopRequestStart
+	default:
+		return "", fmt.Errorf("run %s: is %s, and only a ready, waiting, inside or running run can be abandoned", run, status)
+	}
+	if reason != "" {
+		attrs["reason"] = reason
+	}
+	res, err := tx.Exec(`UPDATE runs SET status = ?, updated = ? WHERE id = ? AND status = ?`,
+		to, now, run, status)
+	if err != nil {
+		return "", err
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return "", fmt.Errorf("run %s: its status changed under the abandon", run)
+	}
+	if err := record(tx, now, run, event, state, attrs, map[string]any{}); err != nil {
+		return "", err
+	}
+	if status == Inside {
+		err = abandonInner(tx, now, run, by, reason)
+	}
+	return to, err
 }
 
 // EndStopped ends a stopping run as abandoned at its state: its row and its

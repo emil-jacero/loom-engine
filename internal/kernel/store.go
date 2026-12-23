@@ -85,6 +85,11 @@ type Run struct {
 	// start record, the one person of the computer when it is not set.
 	// NextReady reads it back; any other read of a run leaves it empty.
 	StartedBy Actor
+	// Parent is the visit of a workflow step that started the run. CreateRun
+	// writes it into the run start record, and it is nil for a run that is
+	// no inner run. Any read of a run leaves it nil: the store method Parents
+	// reads it.
+	Parent *Parent
 	// Modules holds the resolved reference and digest of each module pinned
 	// when a manifest workflow run starts. It is set when the run is created,
 	// and CreateRun writes it into the run start record when non-empty.
@@ -244,6 +249,17 @@ type Store interface {
 	// Begin writes the start record, sets the status to running and counts
 	// the launch.
 	Begin(run Run, bundle []byte) error
+	// OpenInner writes the start record of a workflow step and what each of
+	// its inner runs gets, and sets the status to inside.
+	OpenInner(run Run, bundle []byte, inputs []json.RawMessage) error
+	// NextInside returns the oldest run that is inside and has something to
+	// do: an inner run to start, or the step to end.
+	NextInside() (Run, bool, error)
+	// StartInner starts the inner runs of the current visit that may start
+	// now, each exactly once, and returns every inner run of the visit.
+	StartInner(run Run) ([]InnerRun, error)
+	// Journal returns the records of a run in order.
+	Journal(run string) ([]Entry, error)
 	// Retry records why a launch failed and makes the run ready again.
 	Retry(run Run, reason string) error
 	// Finish writes the end record, adds a revision for each artifact of the
@@ -253,8 +269,9 @@ type Store interface {
 	// AnswerGate records the answer of a gate through the method that gave
 	// it, and applies Next to it. It returns the ids of the rows given.
 	AnswerGate(run string, a GateAnswer) ([]string, error)
-	// Abandon ends a ready or waiting run as abandoned at a person's
-	// request, with an end record that names who asked and the reason, and
+	// Abandon ends a ready, waiting or inside run as abandoned at a person's
+	// request, with an end record that names who asked and the reason, ends
+	// its inner runs in the same way, and
 	// gives a running run a stop request, which sets it to stopping. It
 	// returns the run's new status.
 	Abandon(run, by, reason string) (Status, error)

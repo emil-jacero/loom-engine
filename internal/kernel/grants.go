@@ -137,6 +137,11 @@ func (s Step) checkGrants() error {
 func (t Topology) CheckGrants() error {
 	var connections map[string]Connection
 	for _, s := range t.Steps {
+		if s.Inner != nil {
+			if err := s.Inner.Topology.CheckGrants(); err != nil {
+				return fmt.Errorf("step %s: %w", s.ID, err)
+			}
+		}
 		if len(grantedConnections(s.Grants)) == 0 {
 			continue
 		}
