@@ -204,7 +204,7 @@ Status: open
 
 Shows that the kernel is general.
 
-The step kinds `process` and `workflow`, the inner runs and the optional gates are built (ADR 0037, ADR 0038). The seals, the classifier deciders and the Go SDK are not.
+The step kinds `process` and `workflow`, the inner runs and the optional gates are built (`docs/milestones/6-software-workflow/`). The seals, the classifier deciders and the Go SDK are not.
 
 - The software workflow, "feature to pull request" (feature to signed PR), runs on the same kernel. Earlier texts call it "the software factory". The Software Factory is now the name of a product that is built on the engine, and this workflow is its first.
 - What both workflows need becomes a loom-engine primitive: `process` and nested `workflow` step kinds, child runs, seals and classifier deciders.
