@@ -67,6 +67,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 #runtable tbody tr.fresh td { background: var(--ip-tint); transition: background .6s; }
 td a.id { font-family: var(--font-mono); font-size: 13px; text-decoration: none; }
 td.wfcell { font-weight: 500; }
+td.wfcell .itm { max-width: 34ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--muted); font-size: 12px; }
 td.now b { font-weight: 500; }
 td.now small { display: block; color: var(--muted); font-size: 12px; }
 td.now .ask { display: block; width: fit-content; margin-top: 3px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--loop-line); background: var(--loop-tint); color: var(--loop); font-size: 12px; font-weight: 600; }
@@ -235,7 +236,7 @@ body { display: flex; flex-direction: column; }
 .tool { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--ip-tint); min-width: 0; }
 .tool .lab { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
 .tool pre { margin: 0; font-family: var(--font-mono); font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ip-ink); }
-.err { color: var(--crit); font-size: 13px; }
+.err { color: var(--crit); font-size: 13px; white-space: pre-wrap; }
 .note { color: var(--muted); font-size: 13px; padding: 12px 8px; margin: 0; }
 
 /* The detail panel. */

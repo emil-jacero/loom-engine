@@ -40,7 +40,7 @@ On a loopback address, the viewer SHALL refuse a request whose Host is not the a
 
 ### Requirement: The viewer lists the runs of the store
 
-The viewer SHALL list every run of the store, the newest first, with its id, its workflow, its status, its current step and the time it started and last changed. The list SHALL show a run that is running and a run that has ended alike, and SHALL show a run that a person started after the page was opened within a few seconds. The inner runs of a run SHALL stand right below it, indented, in the order in which they started.
+The viewer SHALL list every run of the store, the newest first, with its id, its workflow, its status, its current step and the time it started and last changed. The list SHALL show a run that is running and a run that has ended alike, and SHALL show a run that a person started after the page was opened within a few seconds. The inner runs of a run SHALL stand right below it, indented, in the order in which they started, each with the start of the text of its item.
 
 #### Scenario: Running and ended runs are listed
 - **WHEN** the store holds one delivered run, one run that waits at a gate and one running run
@@ -228,7 +228,7 @@ The body of an abandon SHALL be one JSON object of the type `application/json`, 
 
 ### Requirement: The run page abandons a run after a confirm
 
-The header of the run page SHALL offer an Abandon button for a run that is ready, running or waiting, and none for a stopping or ended run. The button SHALL open a confirm dialog that names the run and takes an optional reason. Only a confirm SHALL send the abandon; a cancel SHALL send nothing.
+The header of the run page SHALL offer an Abandon button for a run that is ready, running, waiting or inside, and none for a stopping or ended run. The button SHALL open a confirm dialog that names the run, says that runs inside it end with it, and takes an optional reason. Only a confirm SHALL send the abandon; a cancel SHALL send nothing.
 
 #### Scenario: A confirmed abandon ends the run
 - **WHEN** a person opens a waiting run, presses Abandon, types a reason and confirms
@@ -244,7 +244,7 @@ The header of the run page SHALL offer an Abandon button for a run that is ready
 
 #### Scenario: The run document says whether a run can be abandoned
 - **WHEN** the viewer gives the run document of a run
-- **THEN** it says that the run can be abandoned when the run is ready, running or waiting, and that it cannot when the run is stopping, delivered or abandoned, and the page shows the Abandon button only for a run that can be abandoned
+- **THEN** it says that the run can be abandoned when the run is ready, running, waiting or inside, and that it cannot when the run is stopping, delivered or abandoned, and the page shows the Abandon button only for a run that can be abandoned
 
 #### Scenario: In a replay the buttons follow the run as it is now
 - **WHEN** a person replays a run that waits now, at an entry where its first step was still running

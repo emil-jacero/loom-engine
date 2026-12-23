@@ -98,6 +98,9 @@ func TestTheRunListHasTheInnerRunsBelowTheirOuterRun(t *testing.T) {
 		if rows[i].Depth != depth {
 			t.Errorf("row %d has the depth %d, want %d", i, rows[i].Depth, depth)
 		}
+		if about := []string{"", "a", "b", ""}[i]; rows[i].About != about {
+			t.Errorf("row %d is about %q, want %q", i, rows[i].About, about)
+		}
 	}
 }
 
@@ -131,6 +134,17 @@ func TestTheRunDocumentShowsWhereEachInnerRunStands(t *testing.T) {
 	d = getDoc(t, h, "/api/runs/"+r.ID+"?at="+strconv.FormatInt(entries[2].Seq, 10))
 	if d.Run.Status != "inside" || !reflect.DeepEqual(d.Steps[0].Inner, []view.InnerRun{{Item: 1, About: "a", Run: in[0]}}) {
 		t.Errorf("the replay is %s with %+v, want inside with the first inner run alone", d.Run.Status, d.Steps[0].Inner)
+	}
+}
+
+func TestAnItemOfAnAbandonedRunSaysThatItNeverStarted(t *testing.T) {
+	store, r := listRun(t)
+	serveOnce(t, store)
+	if _, err := store.Abandon(r.ID, "cli", ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := getDoc(t, viewer(t, store), "/api/runs/"+r.ID).Steps[0].Inner[2]; got.Status != "never started" || got.Run != "" {
+		t.Errorf("the third item is %+v, want one that never started", got)
 	}
 }
 

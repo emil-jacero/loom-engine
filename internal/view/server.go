@@ -143,6 +143,7 @@ type RunRow struct {
 	// StartedBy is who started the run.
 	StartedBy kernel.Actor `json:"started_by"`
 	Depth     int          `json:"depth"`
+	About     string       `json:"about,omitempty"` // the start of the item that an inner run is for
 }
 
 // rowOf gives a run as a row of the run list.
@@ -262,30 +263,31 @@ func (s Server) runs(w http.ResponseWriter, r *http.Request) {
 		refuse(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	parents, err := s.Store.Parents()
+	inner, err := s.Store.AllInner()
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	inside := map[string][]kernel.Run{}
 	for _, run := range runs {
-		if p, ok := parents[run.ID]; ok {
-			inside[p.Run] = append(inside[p.Run], run)
+		if in, ok := inner[run.ID]; ok {
+			inside[in.Parent.Run] = append(inside[in.Parent.Run], run)
 		}
 	}
 	rows := make([]RunRow, 0, len(runs))
-	var add func(run kernel.Run, depth int)
-	add = func(run kernel.Run, depth int) {
+	var add func(run kernel.Run, depth int, about string)
+	add = func(run kernel.Run, depth int, about string) {
 		row := rowOf(run, starters[run.ID])
-		row.Depth = depth
+		row.Depth, row.About = depth, about
 		rows = append(rows, row)
 		for _, in := range inside[run.ID] {
-			add(in, depth+1)
+			step, _ := run.Topology.Step(inner[in.ID].Step)
+			add(in, depth+1, inner[in.ID].About(step))
 		}
 	}
 	for _, run := range slices.Backward(runs) {
-		if _, ok := parents[run.ID]; !ok {
-			add(run, 0)
+		if _, ok := inner[run.ID]; !ok {
+			add(run, 0, "")
 		}
 	}
 	writeJSON(w, rows)

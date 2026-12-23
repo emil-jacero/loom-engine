@@ -256,9 +256,11 @@ function runRow(r, fresh) {
   const updated = cell("time", day(r.updated));
   updated.title = r.updated;
   const st = el("span", "st " + r.status, r.status);
+  const wf = cell("wfcell", r.workflow);
+  if (r.about) wf.append(el("div", "itm", r.about));
   tr.append(
     cell("", id),
-    cell("wfcell", r.workflow),
+    wf,
     cell("", st),
     nowCell(r),
     started,
@@ -538,12 +540,12 @@ function innerDot(r) {
   if (r.status === "delivered") return "done";
   if (r.status === "abandoned") return "failed";
   if (r.status === "waiting") return "waiting";
-  return r.status && r.status !== "ready" ? "running" : "";
+  return r.run && r.status && r.status !== "ready" ? "running" : "";
 }
 
 // innerText says where an inner run is. A replay does not know.
 function innerText(r) {
-  if (!r.run) return "not started yet";
+  if (!r.run) return r.status || "not started yet";
   if (!r.status) return "started";
   if (r.status === "waiting") return `waits for you at ${r.state}`;
   return ended(r.status) ? r.status : `${r.status} at ${r.state}`;

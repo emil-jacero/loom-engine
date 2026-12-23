@@ -192,7 +192,7 @@
 <dialog id="abandon" class="confirm" aria-labelledby="abandon-title">
   <form id="abandonform" novalidate>
     <h2 id="abandon-title">Abandon the run <code id="abandon-run"></code>?</h2>
-    <p class="hint">The run ends for good as <code>abandoned</code>, at the step it is at. A running run is <code>stopping</code> first, until <code>loom serve</code> cuts its launch and ends it. It cannot be resumed. This is <code>loom abandon</code>.</p>
+    <p class="hint">The run ends for good as <code>abandoned</code>, at the step it is at. A running run is <code>stopping</code> first, until <code>loom serve</code> cuts its launch and ends it. Runs inside it end with it, also those that wait for your answer. It cannot be resumed. This is <code>loom abandon</code>.</p>
     <label class="lbl" for="abandon-reason">Reason <span class="opt">(optional)</span></label>
     <p class="hint">The journal keeps it with the end of the run. This is <code>--reason</code>; leave it empty for none.</p>
     <textarea id="abandon-reason"></textarea>

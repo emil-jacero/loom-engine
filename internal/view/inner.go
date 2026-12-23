@@ -19,6 +19,10 @@ type InnerRun struct {
 	State  string `json:"state,omitempty"`
 }
 
+// neverStarted is the status of an item whose outer run ended before its
+// start.
+const neverStarted = "never started"
+
 // withInner puts the inner runs of the store into the visits of the document
 // of the whole run, also those that wait for their start.
 func (s Server) withInner(d *Doc, run kernel.Run) {
@@ -33,7 +37,11 @@ func (s Server) withInner(d *Doc, run kernel.Run) {
 		for _, r := range s.innerRuns(run) {
 			if r.Step == step.ID && r.Visit == visits[step.ID] {
 				of, _ := run.Topology.Step(r.Step)
-				step.Inner = append(step.Inner, InnerRun{Item: r.Item, About: r.About(of), Run: r.Run, Status: string(r.Status), State: r.State})
+				in := InnerRun{Item: r.Item, About: r.About(of), Run: r.Run, Status: string(r.Status), State: r.State}
+				if r.Run == "" && run.Status.Final() {
+					in.Status = neverStarted
+				}
+				step.Inner = append(step.Inner, in)
 			}
 		}
 	}
