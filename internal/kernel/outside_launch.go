@@ -31,6 +31,26 @@ func connectionArgument(name string) string {
 	return "connection_" + strings.ReplaceAll(name, "-", "_")
 }
 
+// The variable and the argument that hold the address of the gateway as a web
+// proxy, for a step that may read from hosts.
+const (
+	proxyVariable = "LOOM_GATEWAY_PROXY"
+	proxyArgument = "gateway_proxy"
+)
+
+// outsideArguments returns the arguments of a step function that take the
+// addresses of its grants.
+func outsideArguments(grants []Grant) []string {
+	var arguments []string
+	for _, name := range grantedConnections(grants) {
+		arguments = append(arguments, connectionArgument(name))
+	}
+	if slices.ContainsFunc(grants, func(g Grant) bool { return len(g.Hosts) > 0 }) {
+		arguments = append(arguments, proxyArgument)
+	}
+	return arguments
+}
+
 // grantedConnections returns the connections that the grants name, sorted.
 func grantedConnections(grants []Grant) []string {
 	var names []string
@@ -73,6 +93,9 @@ func (d Dagger) openOutside(ctx context.Context, s Step, run, step string) (outs
 	for _, name := range grantedConnections(s.Grants) {
 		add(connectionArgument(name), connectionVariable(name), l.ConnectionURL(name))
 	}
+	if proxy := l.ProxyURL(); proxy != "" {
+		add(proxyArgument, proxyVariable, proxy)
+	}
 	return o, nil
 }
 
@@ -82,7 +105,7 @@ func (d Dagger) openOutside(ctx context.Context, s Step, run, step string) (outs
 func (o outsideLaunch) environ(environ []string, s Step) []string {
 	env := slices.DeleteFunc(slices.Clone(environ), func(kv string) bool {
 		name, _, _ := strings.Cut(kv, "=")
-		if strings.HasPrefix(name, "LOOM_CONNECTION_") {
+		if strings.HasPrefix(name, "LOOM_CONNECTION_") || name == proxyVariable {
 			return true
 		}
 		// The key of the model still goes the way of Dagger.

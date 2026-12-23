@@ -147,11 +147,15 @@ func (l *GatewayLaunch) notRecorded(call string, err error) {
 // handles reports whether a request on the shared listener is for the
 // gateway and not for the model proxy.
 func (g *Gateway) handles(r *http.Request) bool {
-	return strings.HasPrefix(r.URL.Path, connectionPath)
+	return isProxyRequest(r) || strings.HasPrefix(r.URL.Path, connectionPath)
 }
 
 // ServeHTTP handles one call of a launch.
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if isProxyRequest(r) {
+		g.serveRead(w, r)
+		return
+	}
 	token, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.EscapedPath(), connectionPath), "/")
 	name, path, _ := strings.Cut(rest, "/")
 	l, open := g.enter(token)

@@ -66,6 +66,9 @@ func (c OutsideCall) String() string {
 	if c.Connection != "" {
 		line += " at " + c.Connection
 	}
+	if c.Host != "" && c.Outcome == OutsidePassed {
+		line += fmt.Sprintf(", %d bytes", c.Received)
+	}
 	if c.HTTPStatus != 0 {
 		line += fmt.Sprintf(", HTTP %d", c.HTTPStatus)
 	}

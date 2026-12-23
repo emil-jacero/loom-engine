@@ -123,11 +123,7 @@ func (s Step) checkGrants() error {
 			return fmt.Errorf("topology: step %q: grant %d %w", s.ID, i+1, err)
 		}
 	}
-	arguments := []string{}
-	for _, name := range grantedConnections(s.Grants) {
-		arguments = append(arguments, connectionArgument(name))
-	}
-	for _, argument := range arguments {
+	for _, argument := range outsideArguments(s.Grants) {
 		if _, ok := s.Secrets[argument]; ok || s.Snapshot == argument {
 			return fmt.Errorf("topology: step %q: the argument %q takes the address of a grant, and is also a secret or the snapshot argument of the step", s.ID, argument)
 		}
