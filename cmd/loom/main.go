@@ -531,7 +531,15 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 		}
 	}
 	for _, e := range entries {
-		fmt.Fprintf(out, "journal   %d %s %s\n", e.Seq, e.Event, e.Step)
+		line := fmt.Sprintf("journal   %d %s %s", e.Seq, e.Event, e.Step)
+		if e.Event == kernel.EventOutsideCall {
+			c, err := kernel.ReadOutsideCall(e)
+			if err != nil {
+				return err
+			}
+			line += " " + c.String()
+		}
+		fmt.Fprintln(out, line)
 	}
 	if last != nil {
 		var attrs struct {

@@ -136,11 +136,10 @@ func outsideCalls(t *testing.T, store *SQLite, run string) []OutsideCall {
 		if e.Event != EventOutsideCall {
 			continue
 		}
-		var c OutsideCall
-		if err := json.Unmarshal(e.Attrs, &c); err != nil {
+		c, err := ReadOutsideCall(e)
+		if err != nil {
 			t.Fatal(err)
 		}
-		c.Run, c.Step = e.RunID, e.Step
 		calls = append(calls, c)
 	}
 	return calls

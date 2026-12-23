@@ -4,6 +4,9 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"strings"
 )
 
 // Journal events of a call to the outside. The entry EventOutsideCall holds
@@ -47,6 +50,38 @@ type OutsideCall struct {
 	Sent        int64         `json:"sent"`     // bytes of the body, or of a read that is passed on
 	Received    int64         `json:"received"` // the same, on the way back
 	DurationMS  int64         `json:"duration_ms"`
+}
+
+// String says in one line what became of the call, for a person.
+func (c OutsideCall) String() string {
+	what := c.Method + " " + c.Path
+	if len(c.Acts) > 0 {
+		acts := make([]string, len(c.Acts))
+		for i, a := range c.Acts {
+			acts[i] = a.String()
+		}
+		what = strings.Join(acts, ", ")
+	}
+	line := c.Outcome + ": " + what
+	if c.Connection != "" {
+		line += " at " + c.Connection
+	}
+	if c.HTTPStatus != 0 {
+		line += fmt.Sprintf(", HTTP %d", c.HTTPStatus)
+	}
+	if c.Reason != "" {
+		line += ": " + c.Reason
+	}
+	return line
+}
+
+// ReadOutsideCall reads the entry of a call that has ended or was refused.
+func ReadOutsideCall(e Entry) (OutsideCall, error) {
+	c := OutsideCall{Run: e.RunID, Step: e.Step}
+	if err := json.Unmarshal(e.Attrs, &c); err != nil {
+		return OutsideCall{}, fmt.Errorf("journal %d: %w", e.Seq, err)
+	}
+	return c, nil
 }
 
 // OutsideReply names the body of a reply by its digest. It is the body that

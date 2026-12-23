@@ -410,6 +410,12 @@ func (f *folder) add(e kernel.Entry) {
 		label = f.callStart(e)
 	case kernel.EventModelCallEnd:
 		label = f.callEnd(e)
+	case kernel.EventOutsideCallStart:
+		label = "call to the outside started"
+	case kernel.EventOutsideCall:
+		if c, err := kernel.ReadOutsideCall(e); err == nil {
+			label = "call to the outside " + c.String()
+		}
 	case kernel.EventGateAnswer:
 		label = f.gateAnswer(e, before)
 	case kernel.EventRunEnd:
