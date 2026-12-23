@@ -412,6 +412,113 @@ passes:
     make reads fail on a live viewer). Steps 1 to 7, 9, 10, 12 to 14 not rerun: round
     3 touches only the page watcher and the check of values. Lead F278 (nothing is
     saved twice) still seen, not recorded again.'
+- number: 5
+  kind: full
+  base: 71f5a7e
+  rules: openspec/verify.md
+  from: 71f5a7e7caabe015ee05c2da60765b591b86fefb
+  to: c0aba43d2ae09f13e3827b71b5eab86e150402e5
+  at: '2026-12-23T08:49:47Z'
+  ran:
+  - verify_rules
+  - decisions
+  - adr
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - openspec
+  - unasked
+  - code_review
+  - docs
+  - smell
+  notes:
+  - 'Read openspec/verify.md in full and the proposal and all seven delta specs of
+    gate-link: each of the five user stories has a covering requirement (run-viewer
+    answer route and run page, artifact route, page route with new tab, gate-kinds
+    form fields and form answer, gate-kinds declare kind and methods by kind); the
+    proposal has a User stories list; the diff 71f5a7e..HEAD does not touch i2c.yaml,
+    so the test_files patterns are unchanged; rule 3 (Dagger engine) is the mechanical
+    sub-agent''s.'
+  - 'Read decisions.md (no Changed in the build section), findings.yaml answered outcomes
+    and the decisions notes of passes 1 to 4, the fix round 4 diff f7074d7..c0aba43
+    (text only: ADR 0031, docs/reference.md, design.md, run-viewer spec, build-report.md;
+    touches no decision), and at HEAD internal/kernel/gate.go (GateKindOf default
+    choice and old methods read as a kind, Serves, AnswerGate as the one answer path),
+    the four answer callers, the bundle fields in sqlite.go, the viewer routes in
+    server.go, viewPages.Open reuse and hostOf/JoinHostPort in cmd/loom/view.go, the
+    artifact pre in app.js, the --field flag in main.go and go.mod/go.sum (unchanged);
+    every owner answer and agent choice holds'
+  - Read ADR-FORMAT.md Review, i2c.yaml repo.rules.decision_records, decisions.md
+    of gate-link, the earlier adr records and F233, F234, F270, F314 in findings.yaml,
+    ADRs 0029, 0030, 0031 in full at HEAD, the diff 71f5a7e..HEAD of 0009, 0020, 0023,
+    0009 at 71f5a7e, the round 4 diff a2e7b20, and checked that the tests and checklist
+    step named in the Confirmations exist; questions 1 to 7 pass for all six except
+    question 4 of 0031 (F319).
+  - 'sh scripts/test.sh through runner.py run test: all Go and Python suites passed,
+    no failure, so no base run'
+  - 'sh scripts/check.sh through runner.py run check: all parts passed (OpenSpec pin
+    and config, generated skills, go vet, workflow manifests)'
+  - 'test lock with B=71f5a7e over the eight test-file patterns: no OFFENCE, no UNCOMMITTED,
+    no IGNORED RECORD, no ANSWERED line; 28 commits in range'
+  - findings.py docs --change gate-link --base 71f5a7e exit 0, no line printed
+  - findings.py docs --change gate-link --base 71f5a7e exit 0, no line printed
+  - '158 Go tests added from 71f5a7e: each has a Scenario line before its first statement;
+    one label mismatch recorded as a lead'
+  - '158 Go tests added: each has a Fails when line; no two added tests share one'
+  - design.md Libraries says none; no dependency file in the diff; added imports are
+    internal packages only
+  - five committed past records in build-report.md at HEAD (dfbe28a, 53e20ba, 859530c,
+    7de2fa0, d397605), each recorded as answered
+  - 'Ran the openspec-verify-change skill on gate-link: status and apply instructions
+    (20/20 tasks done), openspec validate --strict (valid), git log 71f5a7e..c0aba43,
+    diff stat 71f5a7e..HEAD, the round 4 diff f7074d7..HEAD of the specs, design.md,
+    ADR 0031 and docs/reference.md (no code changed), the requirement list of all
+    7 delta specs, and cmd/loom/view.go lines 170-460 (viewPages Open, startPage,
+    finish, fail, waitsAt, forget, PageError, watch, unread, readable) against the
+    new run-viewer requirement and the reworded token-history requirement; earlier
+    openspec records F232, F278, F318 and lead F313 / D252 in findings.yaml and the
+    round 4 Fix round of build-report.md. Requirements unchanged since pass 4 were
+    not re-searched, as no code changed since f7074d7.'
+  - Read git log 71f5a7e..c0aba43; the full diff 71f5a7e..HEAD of cmd and internal
+    production code (kernel gate.go, topology.go, manifest.go, load_workflow.go, sqlite.go,
+    store.go, workflow.cue; cmd/loom main.go, open.go, view.go, feedback.go, review.go;
+    internal/view server.go, fold.go, stream.go, page/app.js, index.html, style.css)
+    and the test file list; all seven delta specs, tasks.md, the Slices of design.md,
+    build-report.md assumptions and answers, and the earlier unasked records of findings.yaml
+    (F207 to F305, not recorded again).
+  - 'Read git log and git diff 71f5a7e..HEAD (focus on a2e7b20 and c0aba43, the only
+    commits since pass 4; code unchanged since f7074d7), cmd/loom/view.go in full,
+    the diffs of AGENTS.md, GLOSSARY.md, README.md, docs/architecture.md, docs/program-design.md,
+    docs/reference.md, ADR 0031, design.md and specs/run-viewer, against AGENTS.md,
+    openspec/config.yaml, GLOSSARY.md, docs/principles.md, docs/test-strategy.md,
+    docs/commits.md, i2c.yaml repo.rules.commit and repo.rules.release, ADRs 0009,
+    0010, 0020, 0023, 0029, 0030, 0031; greps for dashes, @, glossary avoid words
+    and dropped errors; openspec validate --strict passes. Project rules: i2c.yaml
+    repo.rules.written_standards, repo.rules.decision_records, repo.rules.commit'
+  - Read git diff 71f5a7e HEAD of AGENTS.md, GLOSSARY.md, README.md, docs/reference.md,
+    docs/architecture.md, docs/program-design.md, docs/loom-v1/feedback-architecture.md
+    and feedback-system.html, ADRs 0009, 0020, 0023, 0029, 0030, 0031 in full, round
+    4 a2e7b20; searched the Changed and Retired names in tracked docs outside eval/
+    and .loom/; held them to cmd/loom/view.go, main.go, open.go, internal/view/server.go,
+    page/app.js, internal/kernel/topology.go, store.go, gate.go at HEAD
+  - 'Read git log 71f5a7e..c0aba43, git diff --stat 71f5a7e HEAD and git diff f7074d7
+    HEAD (round 4 text only); read in full at HEAD internal/view/server.go, internal/view/stream.go,
+    cmd/loom/view.go, internal/kernel/gate.go, internal/view/guard_test.go, cmd/loom/view_guard_test.go,
+    ADR 0031; the diffs of app.js (token, apiFetch, streamURL, gate controls, fields,
+    page button, artifacts, answer dialog), fold.go, index.html, 29bc80a and 2e5b670;
+    the leads and findings of passes 1 to 4 in findings.yaml. Token scheme judged
+    again: no cookie, header plus query (ADR 0031 point 1 endorses ?token= on /api/),
+    guard on the decoded path, constant-time compare, Referer to the page port carries
+    no token, page files hold no run data, no innerHTML; no CWE Top 25 weakness found.
+    New leads: the third copy of the JSON body reading in Server.answer (F341), and
+    the token comment that overlooks the session storage copy of window.open (F342).
+    F249, F272, F290 to F292 and F313 still hold and are not recorded again.'
 findings:
 - id: F1
   pass: 1
@@ -4609,3 +4716,377 @@ findings:
   route: docs
   outcome: fixed
   debt: null
+- id: F319
+  pass: 5
+  check: adr
+  kind: finding
+  cites: ADR-FORMAT.md Review, question 4
+  why: The sentence that round 4 added to point 4, 'The token then is in the address
+    bar and in no later history entry', says the token stays in the address bar, which
+    contradicts the first sentence of point 4, the third driver (the token stays out
+    of the address bar) and the reason the query option is rejected, so the chosen
+    option as written does not meet its own driver.
+  where: docs/adr/0031-the-viewers-token-stays-in-the-tab-of-the-run-page.md:12
+  introduced_by: a2e7b20
+  type: docs
+  route: null
+  outcome: kept
+  debt: D259
+- id: F320
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit dfbe28a: title type docs where the typing rule asks chore (owner kept
+    it, past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F321
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 53e20ba: scope gate-link not in the table of docs/commits.md (owner
+    kept it, past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F322
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 859530c: fix commit with no body on why (owner kept it, past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F323
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 7de2fa0: fix commit with no body on why (owner kept it, past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F324
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit d397605: body line not wrapped at 72 (owner kept it, past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F325
+  pass: 5
+  check: scenario_line
+  kind: lead
+  cites: null
+  why: TestAnAnswerOfOneMiBMovesTheRunOn carries the Scenario line of the refusal
+    of a non-object answer, not the scenario of a 1 MiB answer
+  where: internal/view/server_answer_test.go:410
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D254
+- id: F326
+  pass: 5
+  check: openspec
+  kind: answered
+  cites: 'owner answer of round 4 (build-report.md Fix round 4): its test stays in
+    debt (D252)'
+  why: 'Scenario not covered: "A run that the viewer cannot read is shown on the run
+    page" of the new run-viewer requirement "The viewer shows an error of reading
+    the run" has no test and no checklist step; the owner kept its test as debt D252
+    in the answer of fix round 4.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F327
+  pass: 5
+  check: openspec
+  kind: finding
+  cites: 'run-viewer delta spec, Requirement: The viewer shows an error of reading
+    the run ("SHALL drop it once the run can be read again"); see F313 / D252'
+  why: 'Implementation may diverge from the new requirement: the read error is dropped
+    only by readable(), which only watch calls, so when a page ends (result none,
+    or its ctx stops watch) while an unread entry is kept, PageError keeps giving
+    "the viewer cannot read run X" for as long as the gate waits though the store
+    reads again; and when fail() records a page error while the run cannot be read,
+    it folds the read error into a page error entry (unread false), so that read error
+    part also never drops once the run reads again. This is the behaviour of lead
+    F313, already in debt D252, now breaking a SHALL.'
+  where: cmd/loom/view.go:382
+  introduced_by: d397605
+  type: code
+  route: null
+  outcome: kept
+  debt: D261
+- id: F328
+  pass: 5
+  check: unasked
+  kind: finding
+  cites: Searched run-viewer 'The viewer keeps the error of a page' and 'The viewer
+    shows an error of reading the run', review-pages 'A page ends with its command',
+    tasks 4.1 to 4.4, S4 Done when; none names output on stderr (only the S4 code
+    writer's assumption in build-report.md does)
+  why: loom view writes the error of each page that failed, of each result that could
+    not be saved, and of a run it cannot read (logged once per text) to stderr through
+    viewPages.logf, a behaviour that no requirement, scenario, task or Done when line
+    asks for; the specs ask only that the error be kept as page_error in the run document.
+  where: cmd/loom/view.go:209
+  introduced_by: c389eea
+  type: null
+  route: null
+  outcome: kept
+  debt: D264
+- id: F329
+  pass: 5
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md ## Standards and records, Docs: plain English with short sentences'
+  why: The bullet of the review page button holds one sentence of 87 words, which
+    a2e7b20 made longer with a nested clause on when each page_error ends, where the
+    docs rule asks for short sentences.
+  where: docs/reference.md:141
+  introduced_by: a2e7b20
+  type: docs
+  route: null
+  outcome: kept
+  debt: D265
+- id: F330
+  pass: 5
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md ## Standards and records, Docs: plain English with short sentences'
+  why: The sentence of the --addr bullet on how the run page keeps the token is 82
+    words long, after a2e7b20 put a parenthesis with a semicolon on the history into
+    it, where the docs rule asks for short sentences.
+  where: docs/reference.md:150
+  introduced_by: a2e7b20
+  type: docs
+  route: null
+  outcome: kept
+  debt: D266
+- id: F331
+  pass: 5
+  check: code_review
+  kind: lead
+  cites: null
+  why: Point 4 of ADR 0031 now says 'The token then is in the address bar and in no
+    later history entry', which states the opposite of the sentence before it, that
+    the run page takes ?token= off the address bar.
+  where: docs/adr/0031-the-viewers-token-stays-in-the-tab-of-the-run-page.md:12
+  introduced_by: a2e7b20
+  type: docs
+  route: null
+  outcome: null
+  debt: D255
+- id: F332
+  pass: 5
+  check: code_review
+  kind: answered
+  cites: 'build-report.md ### Answers, 2026-12-23T07:03Z'
+  why: 'Past commit dfbe28a ''docs(openspec): add the build report of gate-link''
+    holds only the build report, where the typing rule asks ''chore(openspec): record
+    the build report of gate-link''; the owner kept it.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F333
+  pass: 5
+  check: code_review
+  kind: answered
+  cites: 'build-report.md ### Answers, 2026-12-23T07:03Z'
+  why: 'Past commit 53e20ba ''docs(gate-link): describe the gate answer path and the
+    waiting gate document'' uses the scope gate-link, which the scope table of docs/commits.md
+    does not hold; the owner kept it.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F334
+  pass: 5
+  check: code_review
+  kind: answered
+  cites: 'build-report.md ### Answers, 2026-12-23T08:23Z'
+  why: 'Past commit 859530c ''fix(view): keep the viewer token in a header and show
+    the error of a review page'' has no body though its diff does not say why; the
+    owner kept it.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F335
+  pass: 5
+  check: code_review
+  kind: answered
+  cites: 'build-report.md ### Answers, 2026-12-23T08:23Z'
+  why: 'Past commit 7de2fa0 ''fix(cli): end a page error with the wait of its gate
+    and drop the index.html route'' has no body though its diff does not say why;
+    the owner kept it.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F336
+  pass: 5
+  check: code_review
+  kind: answered
+  cites: 'build-report.md ### Answers, 2026-12-23T08:47Z'
+  why: 'Past commit d397605 ''fix(cli): show a store error of the page watcher on
+    the run page'' has its body as one line of 244 characters, where the commit rules
+    ask that body lines wrap at 72; the owner kept it.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F337
+  pass: 5
+  check: code_review
+  kind: answered
+  cites: the owner's answer to F270 ('A new ADR that supersedes point 2')
+  why: ADR 0031 was written in verify (70dfa74), not in explore as openspec/config.yaml
+    asks, which the owner asked for.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F338
+  pass: 5
+  check: docs
+  kind: finding
+  cites: internal/view/page/app.js:57-58 deletes the token from the URL and calls
+    history.replaceState; docs/reference.md:150 says the page takes ?token= off the
+    address bar (sentence added in a2e7b20)
+  why: Point 4 of ADR 0031 says 'The token then is in the address bar and in no later
+    history entry', but the run page takes ?token= off the address bar, so the sentence
+    states the opposite of what the page does and of the bold line of the same point.
+  where: docs/adr/0031-the-viewers-token-stays-in-the-tab-of-the-run-page.md:12
+  introduced_by: a2e7b20
+  type: docs
+  route: null
+  outcome: kept
+  debt: D260
+- id: F339
+  pass: 5
+  check: docs
+  kind: finding
+  cites: cmd/loom/view.go:333-346 (fail appends unreadText to the page error it keeps,
+    d397605), view.go:397 (PageError returns e.text once the run reads), view.go:446
+    (readable runs only from watch); the sentence was added in a2e7b20
+  why: The viewer section says the error of reading the run ends once the run can
+    be read again, but when a page fails while the store cannot be read, fail bakes
+    'the viewer cannot read run <id>' into the stored page error, which PageError
+    keeps giving for as long as the gate waits after the run reads again, and an unread
+    error kept when a page ends with none is never cleared, as only watch calls readable.
+  where: docs/reference.md:141
+  introduced_by: a2e7b20
+  type: docs
+  route: null
+  outcome: kept
+  debt: D262
+- id: F340
+  pass: 5
+  check: docs
+  kind: finding
+  cites: cmd/loom/view.go:337 and 346 (fail keeps the joined text as a page error,
+    d397605), view.go:389-397 (PageError), view.go:446 (readable only from watch);
+    the sentence was added in a2e7b20
+  why: The API row of GET /api/runs/<run> says the error of reading the run is there
+    until the run can be read again, but a read error that fail joined to the error
+    of a page stays in page_error while the gate waits after the run reads again,
+    and an unread error left when a page ends with none stays until a new page or
+    the end of the wait.
+  where: docs/reference.md:159
+  introduced_by: a2e7b20
+  type: docs
+  route: null
+  outcome: kept
+  debt: D263
+- id: F341
+  pass: 5
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: Server.answer copies the body reading of abandon
+    step for step, the third copy after start ("mime.ParseMediaType ... != \"application/json\"",
+    "json.NewDecoder(http.MaxBytesReader(w, r.Body, startBodyLimit))", "req is a pointer
+    so that the body null is seen and refused as no object, as in abandon", "if _,
+    err := dec.Token(); err != io.EOF"), so a change of the rule for a JSON body (its
+    limit, null, a second object) has to be made in three routes; one decodeOneObject(w,
+    r, &req, what) helper would hold it once.'
+  where: internal/view/server.go:321
+  introduced_by: a16606d
+  type: code
+  route: null
+  outcome: null
+  debt: D256
+- id: F342
+  pass: 5
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Comments smell: the comment says the token is kept in "the sessionStorage
+    of its tab, which no other tab and no other port reads", but pageButton opens
+    the review tab with window.open("", "_blank") and no noopener ("const tab = window.open(\"\",
+    \"_blank\"); if (tab) tab.opener = null;", line 2013), and a browser copies the
+    session storage of the opener into a tab opened that way, so that tab holds the
+    token too, for the viewer origin only; the review origin still cannot read it,
+    but the comment and ADR 0031 point 4 overstate the scope, and window.open with
+    "noopener" (then setting the address on the returned null is not possible) or
+    opening the tab after the answer would keep the copy out.'
+  where: internal/view/page/app.js:49
+  introduced_by: 859530c
+  type: code
+  route: null
+  outcome: null
+  debt: D257
+- id: F343
+  pass: 5
+  check: smell
+  kind: outside
+  cites: null
+  why: The viewer sends no X-Frame-Options or frame-ancestors header, so on loopback,
+    where there is no token, another site could frame the run page; a gate answer,
+    an abandon or a start sits behind two clicks (the button, then the confirm).
+  where: internal/view/server.go:131
+  introduced_by: null
+  type: security
+  route: null
+  outcome: null
+  debt: D258
