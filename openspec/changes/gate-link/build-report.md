@@ -225,3 +225,38 @@ Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text
 
 - Answer: past | dfbe28a399f661931b2cfa152e04bc547801b828 | keep | title type docs where the typing rule asks chore | 2026-12-23T07:03Z
 - Answer: past | 53e20ba6b8954eede5b2e38c784330e568465e3c | keep | scope gate-link not in the table of docs/commits.md | 2026-12-23T07:03Z
+
+## Fix round
+
+Round 2 of verify, after pass 2 (full, `71f5a7e..4e71cfd`, Base `71f5a7e`).
+
+### Findings
+
+| Findings | Route | Outcome |
+| --- | --- | --- |
+| F252 to F255: the word "surface" in `decisions.md`, which is printed from the log | docs, then owner | the owner kept it as it is (2026-12-23) |
+| F265: the route `GET /index.html` added in round 1, whose only user was a test | owner, then test-first | the owner answered "Remove it"; test in `2e5b670`, removed in `7de2fa0` |
+| F266, F267: the run page takes `?token=` off the address bar, and shows a message on a 401 | owner | the owner kept both; written into the delta spec in `2e5b670` (page only, checklist steps 10 and 14) |
+| F269: the viewer stops an open page once its gate no longer waits | owner | the owner kept it; written into the delta spec, guard tests in `2e5b670` |
+| F279 (from lead F271): a page error was kept by run, so a later gate showed it | test-first | the owner answered "Clear it when the run leaves the gate"; spec edit and tests in `2e5b670`, fix in `7de2fa0` |
+| F270: ADR 0023 was edited in place | owner, then docs | the owner answered "A new ADR that supersedes point 2"; ADR 0031 written and 0023 restored in `70dfa74` |
+| F264, F268, F274, F275: the stream row of `docs/reference.md`, the options of ADR 0029, the page sentence of `AGENTS.md` and ADR 0020, an em dash | docs | fixed in `70dfa74` |
+
+Leads of pass 2 to debt: F271 (D241, then fixed as F279), F272 (D242), F273 (D243, gone with F265), F278 (D244).
+
+The sentence of `AGENTS.md` that `70dfa74` changed, for F274: "A page that takes a person's answer is a page program in a Dagger module (ADR 0010)." now reads "The viewer's own page answers a gate, and a page that a review gate names is a page program in a Dagger module (ADR 0010, ADR 0030)."
+
+### Commits
+
+- `2e5b670` test(view): cover a page error that ends with its gate and the page stop of a gate (`Tests-For: verify`, with the spec edits of the owner's answers)
+- `7de2fa0` fix(cli): end a page error with the wait of its gate and drop the index.html route
+- `70dfa74` docs(adr): record the viewer token in ADR 0031 and correct the gate docs
+
+### Checks
+
+- Red check: 3 tests red on the missing behaviour, 3 guard tests passing.
+- Test lock against `2e5b670`: no test file changed.
+- Whole suite: passed after the fix commit and after the docs commit.
+- Check command: sh scripts/check.sh (repo.commands.check), passed at the fix commit and at the docs commit.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
