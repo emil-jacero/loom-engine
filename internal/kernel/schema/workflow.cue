@@ -107,7 +107,8 @@ import "struct"
 // pick with no values, values on a field that is not a pick, a review that
 // shows nothing, a page that shows other than
 // one artifact, and a page result that maps to an undeclared answer. A gate
-// lists no methods.
+// lists no methods. The title and the text say what the gate asks, for a list
+// of the gates that wait.
 #GateStep: {
 	kind:        "gate"
 	answers:     [string & !="", ...(string & !="")]
@@ -116,6 +117,8 @@ import "struct"
 	shows?:      [string & !="", ...(string & !="")]
 	page?:       #GatePage
 	fields?:     {[string & !=""]: #GateField}
+	title?:      string & !=""
+	text?:       string & !=""
 	on?: {
 		for a in answers {
 			(a)?: #Target
@@ -149,11 +152,16 @@ import "struct"
 }
 
 // #ArtifactMethod is one way a person can give feedback on an artifact.
-#ArtifactMethod: #CommandMethod | #ArtifactAnnotateMethod
+#ArtifactMethod: #CommandMethod | #ViewerMethod | #ArtifactAnnotateMethod
 
 // #CommandMethod gives feedback through the command line.
 #CommandMethod: {
 	kind: "command"
+}
+
+// #ViewerMethod gives feedback over the web API, as the Pane does.
+#ViewerMethod: {
+	kind: "viewer"
 }
 
 // #ArtifactAnnotateMethod serves a review page for an artifact.

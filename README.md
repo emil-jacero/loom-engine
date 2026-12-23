@@ -36,7 +36,7 @@ go build -o loom ./cmd/loom
 
 `serve` is in the list twice on purpose. With `--drain` it stops when no run is ready, and a run that waits at a gate is not ready. So the first `serve` ran the step `scope`, which wrote a plan, and stopped. No process held the run while it waited for your answer. After `approve`, the second `serve` ran the steps `research` and `write`. `loom status <run>` lists each of these events in order.
 
-Without `--drain`, `serve` keeps running and takes each run that becomes ready. Then you start it once, in a second terminal.
+Without `--drain`, `serve` keeps running and takes each run that becomes ready. Then you start it once, in a second terminal. `./loom up` does the same and also serves the viewer on `http://127.0.0.1:7420/`.
 
 The stub stands in for the research workflow, so Loom prints its name as `deep-research`. Loom keeps its store and its artifacts in `.loom/`. `./loom help` lists every command.
 
@@ -73,6 +73,7 @@ The run then goes on as in "Try it". It waits at the gate `plan` for `approve` o
 - **Nothing is overwritten.** Each result is an artifact with a list of revisions. `loom artifact` adds a file, a web page, a git commit or an OCI artifact, lists and shows revisions, and prints their facts.
 - **Every run is on record.** The journal of a run holds each step, each answer at a gate and each model call, with its request and reply.
 - **You can watch a run.** `loom view` serves a page on `http://127.0.0.1:7420/` with the runs, their steps and each model call, also while a run goes on. At a waiting gate the page shows the artifact of a review, has a button for each answer with a confirm, and for a review with a page a button that opens the page in a new tab. `--addr` serves it on another address, with a token in the URL it prints.
+- **A program can drive it.** `loom up` runs the engine and its web API with one command. Over it a program starts a run, hears that a gate opened, answers it, and reads what was written. [`examples/drive.py`](examples/drive.py) is a small program that does all of this.
 
 A page of `loom open`, `loom review` or the viewer can be reached from your whole network. Open one only on a trusted network.
 
@@ -86,6 +87,7 @@ A page of `loom open`, `loom review` or the viewer can be reached from your whol
 | `internal/kernel/` | The kernel, the core of the engine: the store, the loop that runs the steps, and the checks of a workflow. |
 | `internal/view/` | The viewer that `loom view` serves: its page, and the code that turns a journal into what the page shows. |
 | `workflows/` | One folder for each workflow. |
+| `examples/` | A small program that drives Loom over its web API. |
 | `modules/` | Code that the workflows share: the web tools, the review page, the tools that read past runs, and the Python package of the roles. |
 | `test/` | The end-to-end scripts and the helper modules of the tests. |
 | `openspec/specs/` | The exact behaviour of each feature. |

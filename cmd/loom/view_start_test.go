@@ -138,7 +138,8 @@ func mustRefuseAsLoomStart(t *testing.T, body string, args ...string) {
 	t.Helper()
 	message := loomFails(t, append([]string{"start"}, args...)...)
 	status, raw := postStart(t, body)
-	if status != http.StatusBadRequest || strings.TrimSpace(raw) != message {
+	var refused struct{ Error string }
+	if err := json.Unmarshal([]byte(raw), &refused); err != nil || status != http.StatusBadRequest || refused.Error != message {
 		t.Fatalf("POST /api/runs %s: status %d with\n%s\nwant 400 with the message of loom start\n%s", body, status, raw, message)
 	}
 }

@@ -1,6 +1,7 @@
 // Command loom checks workflow folders, starts runs, shows them, answers their
 // gates on the command line or on a page, abandons them, reads the revisions
-// of artifacts, runs the kernel loop, and serves the viewer of the runs.
+// of artifacts, runs the kernel loop, and serves the viewer of the runs and its
+// web API.
 package main
 
 import (
@@ -21,7 +22,6 @@ import (
 	"strings"
 	"syscall"
 	"text/tabwriter"
-	"time"
 	"unicode/utf8"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
@@ -115,13 +115,18 @@ const usage = `usage:
                                        and each request to the API needs it,
                                        in the header Authorization: Bearer
                                        or in ?token=
+  loom up [--addr <host:port>] [--poll 1s] [--timeout 30m]
+                                       loom serve and loom view in one
+                                       process: run the steps, and serve the
+                                       viewer and the web API that a program
+                                       drives Loom with
 
 environment:
   LOOM_HOME       where loom.db and artifacts/ are (default .loom)
   LOOM_WORKFLOWS  where workflow folders are (default workflows)
   LOOM_DAGGER     the dagger binary (default dagger)
   EDITOR          the editor that loom artifact edit starts, with arguments
-  LOOM_PROXY_ADDR  where serve listens for the engine's model calls
+  LOOM_PROXY_ADDR  where serve and up listen for the engine's model calls
                    (default: the Docker bridge address, any port)
   LOOM_CONNECTIONS  the file of your connections to outside services, which a
                    step reaches without holding a key (default
@@ -176,6 +181,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return serve(ctx, store, runner, artifacts, rest)
 	case "view":
 		return serveView(ctx, store, runner, rest, out)
+	case "up":
+		return up(ctx, store, runner, artifacts, rest, out)
 	case "feedback":
 		return feedback(store, rest, out)
 	case "artifact":
@@ -272,12 +279,20 @@ func (f *promptFlag) check() error {
 // already, becomes the artifact <run>/snapshot. The revisions are added
 // together with the run.
 func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args []string, out io.Writer) error {
-	return startWith(ctx, store, runner, args, out, workflowDir)
+	return startWith(ctx, store, runner, args, out, workflowDir, startedAs{})
+}
+
+// startedAs is what a start over the web API says and loom start does not:
+// who starts the run, and the key of the start.
+type startedAs struct {
+	by  kernel.Actor
+	key string
 }
 
 // startWith is start with the workflow folder resolved by resolve: loom
-// start takes a path or a short name, the viewer only a name of its list.
-func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args []string, out io.Writer, resolve func(string) (string, error)) error {
+// start takes a path or a short name, the viewer only a name of its list. as
+// says who starts the run, and is empty for loom start.
+func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args []string, out io.Writer, resolve func(string) (string, error), as startedAs) error {
 	fs := flag.NewFlagSet("start", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var memory memoryFlags
@@ -339,6 +354,7 @@ func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 	r := kernel.NewRun(kernel.NewRunID(), module, digest, topology, input)
 	r.Memory = bound
 	r.Modules = pinned
+	r.StartedBy, r.Key = as.by, as.key
 	if topology.Snapshot != nil {
 		name := strings.TrimSpace(pos[1])
 		frozen, found, err := store.Freeze(name, bound)
@@ -350,13 +366,17 @@ func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 		}
 		r.Snapshot = &frozen
 	}
+	giver := "person"
+	if by := r.Starter(); by.Kind != kernel.ActorPerson {
+		giver = by.Kind + " " + by.Name
+	}
 	takeIn := func(name, text string) error {
 		digest, err := store.Artifacts.Put([]byte(text))
 		if err != nil {
 			return err
 		}
 		r.TookIn = append(r.TookIn, kernel.ArtifactRef{Name: name, MediaType: "text/plain", Digest: digest,
-			Why: "The " + name + " of the run, as the person gave it."})
+			Why: "The " + name + " of the run, as the " + giver + " gave it."})
 		return nil
 	}
 	if err := takeIn(kernel.QuestionName, pos[1]); err != nil {
@@ -680,25 +700,17 @@ func readFieldFlags(store *kernel.SQLite, run string, flags []string) (map[strin
 func serve(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, artifacts kernel.Artifacts, args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	drain := fs.Bool("drain", false, "stop when no run is ready")
-	poll := fs.Duration("poll", time.Second, "how often to look for a ready run, and to read the status of a launched run")
-	timeout := fs.Duration("timeout", 30*time.Minute, "the time limit of one launch")
+	poll := fs.Duration("poll", defaultPoll, "how often to look for a ready run, and to read the status of a launched run")
+	timeout := fs.Duration("timeout", defaultTimeout, "the time limit of one launch")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	// Every model call of a step goes through the proxy, which sets the
-	// step's tool list (ADR 0007) and records the call in the store's
-	// journal (ADR 0021).
-	proxy, err := kernel.StartModelProxy(os.Getenv("LOOM_PROXY_ADDR"), os.Getenv("ANTHROPIC_BASE_URL"), store)
+	l, err := openLoop(store, runner, artifacts, *poll, *timeout)
 	if err != nil {
 		return err
 	}
-	defer proxy.Close()
-	// Every other call of a step to the outside goes through the gateway, on
-	// the same listener.
-	proxy.Serve(kernel.NewGateway(store))
-	runner.Proxy = proxy
-	k := kernel.Kernel{Store: store, Runner: runner, Artifacts: artifacts, Timeout: *timeout, Poll: *poll}
-	return k.Serve(ctx, *poll, *drain)
+	defer l.Close()
+	return l.Serve(ctx, *poll, *drain)
 }
 
 func env(name, fallback string) string {

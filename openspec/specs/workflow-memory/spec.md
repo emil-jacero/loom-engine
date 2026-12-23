@@ -88,7 +88,7 @@ The run start record SHALL hold the project artifact, the revision and the diges
 
 ### Requirement: A name with no revision means the newest revision that counts
 
-A flag with no revision SHALL bind the newest revision that counts. A revision counts when a person made it, or when the run that wrote it is delivered. A revision of a run that has not ended, or that ended in another way, SHALL NOT be bound by a flag with no revision. A flag with a revision, as `<memory>=<project artifact>@<revision>`, SHALL bind that revision, whoever made it.
+A flag with no revision SHALL bind the newest revision that counts. A revision counts when a person or a program outside of any run made it, or when the run that wrote it is delivered. A revision of a run that has not ended, or that ended in another way, SHALL NOT be bound by a flag with no revision. A flag with a revision, as `<memory>=<project artifact>@<revision>`, SHALL bind that revision, whoever made it.
 
 #### Scenario: The revision of a delivered run counts
 - **WHEN** a delivered run wrote revision 3 of a project artifact, and a person starts a run with the name and no revision
