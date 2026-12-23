@@ -36,7 +36,7 @@ A workflow manifest (`workflow.json`) SHALL declare `"schema": "loom.workflow/v1
 
 ### Requirement: Module references are resolved, checked, and pinned before a run starts
 
-A workflow folder SHALL hold `workflow.json` and resolve by path or short name under `LOOM_WORKFLOWS` (default `workflows`). Loading SHALL resolve every `agent`, `page` and `annotate` `"module"`: local paths relative to the workflow folder MUST hold `dagger-module.toml`; remote Git refs MUST carry `@ref`; OCI and unpinned refs MUST be refused. `loom start` SHALL store the combined `module_digest` and record per-step refs and digests in `loom.run.start`.
+A workflow folder SHALL hold `workflow.json` and resolve by path or short name under `LOOM_WORKFLOWS` (default `workflows`). Loading SHALL resolve every `agent`, `page` and `annotate` `"module"`: local paths relative to the workflow folder MUST hold `dagger-module.toml`; remote Git refs MUST carry a version ref (`<repo>@<ref>`); OCI and unpinned refs MUST be refused. `loom start` SHALL store the combined `module_digest` and record per-step refs and digests in `loom.run.start`.
 
 #### Scenario: Local relative module paths resolve and pin at start
 - **WHEN** a workflow folder holds `workflow.json` referencing `"./modules/scope"` and `"../../modules/plannotator"`, and both folders hold `dagger-module.toml`
@@ -51,7 +51,7 @@ A workflow folder SHALL hold `workflow.json` and resolve by path or short name u
 - **THEN** loading accepts the reference as a pinned remote module and records it in the run start record
 
 #### Scenario: An unpinned remote reference or OCI reference is refused
-- **WHEN** an `agent` step references `"github.com/acme/loom-steps/scoper"` (no `@ref`) or `"oci://ghcr.io/acme/scoper:v1"`
+- **WHEN** an `agent` step references `"github.com/acme/loom-steps/scoper"` (no `<repo>@<ref>`) or `"oci://ghcr.io/acme/scoper:v1"`
 - **THEN** `loom check` and `loom start` fail, name the step and reference, and create no run
 
 #### Scenario: Editing a referenced local module changes module_digest

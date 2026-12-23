@@ -31,7 +31,26 @@ See `proposal.md` for why. The facts this design rests on, checked in the code a
 
 ## Decisions
 
-The decisions of this change, with their reasons and the options not chosen, are in `decisions.md`.
+Each decision of this change, with its reason. The options not chosen are in `decisions.md`.
+
+- **Scope.** The viewer answers a gate, reads the artifact of a review, and opens the review page in a new tab. The other gate kinds stay much simpler than a review. The work is two changes: this one, and a later one for the kind `grant`, which waits for the gateway (owner).
+- **A gate declares its kind.** A workflow writes `gate_kind` as a flat field of the gate, and every method that can serve the kind answers it. A gate with no `gate_kind` is a choice (owner, agent).
+- **The command line answers every kind**, a review too (owner).
+- **The viewer starts the review page.** It does not leave this to `loom serve`. ADR 0030 records it (owner).
+- **One answer function.** `AnswerGate` takes the method, the answer, the comment, the fields and the records, so a new method is no new function. `Answer` and `AnswerFromPage` go (agent).
+- **The kernel holds the rule of which method serves which kind**, in one function next to the gate kinds (agent).
+- **A run in flight with the old list of methods answers.** The kernel reads the old list as a gate kind when it loads a stored topology. A new `workflow.json` with a list of methods on a gate is refused (agent).
+- **A form takes four field types:** text, number, yes or no, and one of a list. The kernel checks each. The step after a form reads the fields in the last answer of the gate in its bundle (agent).
+- **`loom answer` takes a repeated flag** `--field <name>=<value>`, read by the type of the field (agent).
+- **Three routes:** `POST /api/runs/{id}/answer`, `GET /api/runs/{id}/artifacts/{name}` and `POST /api/runs/{id}/page`. They pass the guard of every route and answer 200, 400, 404, 409 and 501 as abandon does (agent).
+- **The page's address** is the host of the viewer's request with the page's port, so a tab on another device opens (agent).
+- **The page shows an artifact as plain text**, in a block with no library, because a library is a new dependency (agent).
+- **A second press of the page button** gives the address of the open page. One page stays open for each waiting gate (agent).
+- **The run document gives a waiting gate** its kind, what it shows, its fields, whether a page can be opened and, after the fix round, its `page_error`. The page keeps its rules in Go, in the fold (agent).
+- **The tests go as the Seam map says.** The page of the viewer is proven by `verify-checklist.md` (rule).
+- **The change adds no library** (agent).
+- **Five slices,** as in the Slices section, with S1 as the tracer bullet (agent).
+- **ADR 0029 and ADR 0030** record the gate kind and the page started by the viewer. The terms Gate kind and Method go into `GLOSSARY.md` (owner).
 
 ## Risks / Trade-offs
 
@@ -75,9 +94,9 @@ Settled at Program design.
 
 ### Kernel store
 
-- `kernel.Step` gains `GateKind string` (`gate_kind`), `Shows []string` (`shows`), `Page *Page` (`page`) and `Fields map[string]Field` (`fields`). `Methods` stays on `Step` only to read stored runs.
+- `kernel.Step` gains `GateKind string` (`gate_kind`), `Shows []string` (`shows`), `Page *ReviewPage` (`page`) and `Fields map[string]Field` (`fields`). `Methods` stays on `Step` only to read stored runs.
 - `kernel.GateChoice`, `kernel.GateReview`, `kernel.GateForm`: the gate kinds. `kernel.MethodViewer = "viewer"` joins `MethodCommand` and `MethodAnnotate`.
-- `(Step).Kind()` of a gate returns its gate kind: `GateKind`, or for a stored step with `Methods` and no `GateKind`, `review` when the list holds an `annotate` method and `choice` otherwise. `(Step).GatePage()` returns the page of a review, from `Page` or from the old `annotate` method, and `(Step).GateShows()` the artifacts it shows, from `Shows` or from that method's input.
+- `(Step).GateKindOf()` returns the gate kind of a gate: `GateKind`, or for a stored step with `Methods` and no `GateKind`, `review` when the list holds an `annotate` method and `choice` otherwise. `(Step).GatePage() (ReviewPage, bool)` returns the page of a review and whether it has one, from `Page` or from the old `annotate` method, and `(Step).GateShows()` the artifacts it shows, from `Shows` or from that method's input.
 - `kernel.Serves(method, gateKind string) bool`: `command` and `viewer` serve every kind, `annotate` serves `review`.
 - `(*SQLite).AnswerGate(run string, a kernel.GateAnswer) ([]string, error)`, with `GateAnswer{Method, Answer, Comment string; Fields map[string]json.RawMessage; Rows []FeedbackRow}`. It replaces `Answer` and `AnswerFromPage`. In one transaction it checks the run waits at a gate, that the method serves the gate's kind, the answer, and the fields; writes `loom.gate.answer` with attrs `answer` and `method`, and `fields` when there are any; stores the answer as a feedback record of kind `answer` and the rows; and applies `Next`. It returns the ids of the rows given, in their order.
   - Errors, each with nothing written: an unknown run wraps `kernel.ErrRunNotFound`; a run that does not wait at a gate wraps `kernel.ErrNotWaiting`; a method that does not serve the kind, an undeclared answer, and fields that do not fit wrap `kernel.ErrAnswerRefused`. Each message names what is wrong: the methods that serve the kind, the gate's answers, the field and its type or values. A caller tells them apart with `errors.Is`.
@@ -93,13 +112,13 @@ Settled at Program design.
 
 ### Viewer server
 
-- `view.Server` gains `Answer func(ctx context.Context, run string, a kernel.GateAnswer) (status, state string, err error)` and `Page func(ctx context.Context, run, host string) (address string, err error)`. Nil means the route answers 501.
+- `view.Server` gains `Answer func(ctx context.Context, run string, a kernel.GateAnswer) (status, state string, err error)`, `Page func(ctx context.Context, run, host string) (address string, err error)` and `PageError func(run string) string`. Nil `Answer` or `Page` means the route answers 501. `PageError` gives the error of the last page that the viewer opened for the run, when that page failed or its result could not be saved, and `""` when there is none or a new page of the run has opened. Nil means no page error.
 - `POST /api/runs/{id}/answer`: body `{"answer": "<answer>", "comment": "<text>", "fields": {...}}`, one JSON object of `application/json`, at most 1 MiB, not `null`. The method is `viewer`. 200 `{"status": "...", "state": "..."}`; 404 for `ErrRunNotFound`; 409 for `ErrNotWaiting`; 400 for `ErrAnswerRefused` and any other body, with the message; 500 with the message for any other error.
-- `GET /api/runs/{id}/artifacts/{name}`: 200 with the bytes of the newest artifact of that name that a step of the run delivered, as `text/plain; charset=utf-8`; 404 for an unknown run or name.
+- `GET /api/runs/{id}/artifacts/{name}`: 200 with the bytes of the newest artifact of that name that a step of the run delivered, as `text/plain; charset=utf-8`; 404 for an unknown run or name, for content that the store no longer holds and for a digest that is no bare file name; 500 when the journal of the run holds a step end that does not decode.
 - `POST /api/runs/{id}/page`: no body is read. 200 `{"address": "<host>:<port>"}`, where `<host>` is the host of the request without its port; 404 for an unknown run; 409 when the run waits at no review gate with a page; 501 with no `Page`; 500 with the message when the page fails to start.
-- The run document gives a waiting gate step `gate_kind`, `shows` (names), `fields` (each with `type`, `required` and `values`) and `page` (true when a page can be opened), all computed in Go in `fold.go`.
+- The run document gives a waiting gate step `gate_kind`, `shows` (names), `fields` (each with `type`, `required` and `values`), `page` (true when a page can be opened) and `page_error` (the text of `PageError` for the run, left out when empty, until a new page of the run opens). `fold.go` computes the first four in Go, and the server adds `page_error`.
 - `cmd/loom/view.go` gives `viewAnswer(store)` and `viewPage(store, runner)`. `viewPage` keeps one open page per run, gives its address on a second call, saves the page's result with `AnswerGate` and the method `annotate`, and stops the page then, when the result is `none`, when the gate no longer waits, and when `loom view` stops.
-- Every route passes the Host, Origin and token guard of the server.
+- Every route passes the Host, Origin and token guard of the server. On an address that is not loopback, a request to a route under `/api/` carries the token in the header `Authorization: Bearer <token>` or in `?token=`, and the guard sets no cookie and reads none. The page files need no token. The run page keeps the token in the session storage of its tab, and puts it in the query only for the stream of a run.
 - Hides: the open pages, their listeners and their stop.
 
 ### Viewer page start
@@ -131,7 +150,7 @@ Settled at Slices and tests.
 
 ### Retired
 
-- The `methods` list of a gate.
+- The list of methods that a gate names in its step. An artifact keeps its own methods in its feedback block.
 - `AnswerFromPage`.
 
 ### Removed
@@ -146,7 +165,6 @@ Delivers: gate-kinds "A gate with no kind is a choice", "The viewer answers a ch
 Seam: Kernel store; Viewer server; Page (not proven by a test)
 Depends on: none
 Done when: a run that waits at a gate with no `gate_kind` and no `methods` moves on after `POST /api/runs/{id}/answer` with a declared answer, and its `loom.gate.answer` entry names the method `viewer`.
-Evidence: none
 
 ### S2: Declare a review gate
 
@@ -154,7 +172,6 @@ Delivers: gate-kinds "A review with a page starts a run", "An unknown kind is re
 Seam: Manifest validation; Kernel store; loom commands
 Depends on: S1
 Done when: `loom check` passes on the three workflows of the repo with their gates declared as reviews, refuses a gate with a `methods` list, and `loom open` answers a review gate of the stub workflow through the fake page with the method `annotate`.
-Evidence: none
 
 ### S3: Read a review's artifact in the viewer
 
@@ -162,7 +179,6 @@ Delivers: run-viewer "The artifact of a gate is shown", "An artifact that the ru
 Seam: Viewer server; Page (not proven by a test)
 Depends on: S2
 Done when: `GET /api/runs/{id}/artifacts/plan.md` of a run of the stub workflow that waits at `plan` answers with the bytes of its `plan.md`, and its run document gives the waiting gate the kind `review`, the artifact `plan.md` and a page.
-Evidence: none
 
 ### S4: Open the review page from the viewer
 
@@ -170,7 +186,6 @@ Delivers: run-viewer "A request from another site starts no page", "The page of 
 Seam: Viewer server; Viewer page start; Page (not proven by a test)
 Depends on: S3
 Done when: `POST /api/runs/{id}/page` on a run that waits at a review gate with the stub page answers with an address on the request's host, the page's canned result moves the run on with the method `annotate`, and the page's address no longer answers.
-Evidence: none
 
 ### S5: Answer a form gate
 
@@ -178,4 +193,3 @@ Delivers: gate-kinds "A form with fields starts a run", "Fields on a choice are 
 Seam: Manifest validation; Kernel store; loom commands; Viewer server; Page (not proven by a test)
 Depends on: S1
 Done when: a run that waits at a form with a required `number` field moves on after `loom answer <run> go --field budget=5`, the bundle of its next step holds the field `budget` with the number 5, and the same answer with no `budget` is refused with nothing written.
-Evidence: none

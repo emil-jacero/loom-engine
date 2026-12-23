@@ -7,7 +7,7 @@ Status: decided by the owner, 2026-12-21, in the Idea phase of the change `journ
 ## Decided
 
 1. **By default `loom view` listens on 127.0.0.1 only,** and refuses a request whose Host or Origin is not its own.
-2. **`--addr` opens it on another address.** Then the command prints a URL with a random token, and the server refuses every request without it.
+2. **`--addr` opens it on another address.** Then the command prints a URL with a random token, and the server refuses every request to a route under `/api/` without it, in the header `Authorization: Bearer <token>` or in `?token=`. It sets no cookie.
 
 ## Considered
 

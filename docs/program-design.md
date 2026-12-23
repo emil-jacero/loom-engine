@@ -90,7 +90,7 @@ type Store interface {
     Begin(Run, bundle []byte) error      // start record, status running, Launches+1
     Retry(Run, reason string) error      // loom.retry record, status ready
     Finish(Run, Record, state string, Status, visits map[string]int) error
-    Answer(runID, answer, comment string) error // answer record and Next(), together
+    AnswerGate(run string, a GateAnswer) ([]string, error) // answer record and Next(), together
     Abandon(run, by, reason string) (Status, error) // a person's end of an open run
     EndStopped(run string) error         // the end of a stopping run
     Get(id string) (Run, bool, error)    // one run
@@ -215,7 +215,7 @@ loom serve
    └─ store.Finish(run, endRecord(env, digests), state, status, visits)
 ```
 
-`loom answer` and the viewer call `store.AnswerGate`, which checks the gate kind, the method and the fields of the answer, and applies `Next()` to the gate's answer. The page of a review saves its result through the same call. `loom abandon` and the viewer call `store.Abandon`.
+`loom answer` and the viewer call `store.AnswerGate`, which applies `Next()` to the gate's answer. `loom abandon` and the viewer call `store.Abandon`.
 
 ## Test expectations
 

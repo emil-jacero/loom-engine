@@ -1,8 +1,8 @@
 # A gate declares its kind, and each method serves the kinds it can
 
-Status: decided by the owner, 2026-12-22, in the Idea phase of the change `gate-link`. The change `gate-link` builds it. It supersedes points 2 and 3 of ADR 0009.
+Status: decided by the owner, 2026-12-22, in the Idea phase of the change `gate-link`. The change `gate-link` builds it. It supersedes points 2, 3 and 4 of ADR 0009 for gates.
 
-**Context.** ADR 0009 lets a workflow list the methods of a gate by name, `command` and `annotate`, and refuses an answer through a method that the gate does not list. The viewer is to answer gates, and the Pane is to answer them later, and the owner wants the gate system to be modular. With methods listed by name, every new method means an edit of every workflow, and a form gate needs a method of its own too. The reason ADR 0009 gave for its list was that an author must be able to require that a person sees the artifact before a review is approved. This decision binds the gate form of `workflow.json`, its schema, the answer path of the kernel and every method. The drivers, in order, are: a new method edits no workflow, the author still decides what a person must see, and one check of every answer in the kernel.
+**Context.** ADR 0009 lets a workflow list the methods of a gate by name, `command` and `annotate`, and refuses an answer through a method that the gate does not list. The viewer is to answer gates, and the Pane is to answer them later, and the owner wants the gate system to be modular. With methods listed by name, every new method means an edit of every workflow, and a form gate needs a method of its own too. The reason ADR 0009 gave for its list was that an author must be able to require that a person sees the artifact before a review is approved. This decision binds the gate form of `workflow.json`, its schema, the answer path of the kernel and every method. The drivers, in order, are: a new method edits no workflow, the command line stays a way out of every gate, and one check of every answer in the kernel.
 
 ## Decided
 
@@ -14,7 +14,8 @@ Status: decided by the owner, 2026-12-22, in the Idea phase of the change `gate-
 ## Considered
 
 - **List methods by name, as ADR 0009 does, with a method `viewer`.** Rejected: each new method edits every workflow, and the list grows with each method and each kind.
-- **A review that only a method that shows the artifact may answer.** Rejected by the owner: one person who answers on the command line has read the artifact or chose not to, and the command line stays the simplest way out.
+- **One kind for each step, with the step kind `gate` gone.** Rejected: the drawing, the fold, the kernel and every doc that tests for a gate change, and the topology of a run in flight needs a second mapping.
+- **A nested block for the gate's kind.** Rejected: two keys named `kind` sit on one step, and `answers` and `on` stay outside the block, so the split is half done.
 
 ## Consequences
 
@@ -23,7 +24,7 @@ Status: decided by the owner, 2026-12-22, in the Idea phase of the change `gate-
 - Bad: a breaking change of the gate form of `workflow.json`. The three workflows and the schema change, and `loom check` refuses the old `methods` list in a workflow.
 - Bad: the kernel still reads the old `methods` list in the topology that a run in flight keeps.
 - Bad: an author can no longer require that a person sees the artifact of a review, because the command line answers every kind.
-- Confirmation: tests of the manifest refuse an unknown kind and the old `methods` list, and read a gate with no kind as a choice. Tests of the store refuse an answer whose fields do not fit a form, and name the method in the journal.
+- Confirmation: tests of the manifest refuse an unknown kind and the old `methods` list, and read a gate with no kind as a choice. Tests of the store refuse an answer whose fields do not fit a form, and name the method in the journal. `TestServesGivesTheMethodsOfEachGateKind` in `internal/kernel/answer_gate_test.go` proves which methods serve each kind, and `TestAnswerGateThroughAPageAtAChoiceIsRefused` in the same file proves that the kernel refuses an answer through a method that does not serve the gate's kind (point 3).
 
 ## Review when
 
