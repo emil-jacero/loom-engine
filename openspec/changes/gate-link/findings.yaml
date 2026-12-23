@@ -148,6 +148,138 @@ passes:
     page showed the address by the button (same address as the open page). 13 pass:
     second tab (its stream closed so the button stayed) shows 409 and the refusal
     by the button, the blank tab closed, no page started, one answer.'
+- number: 3
+  kind: full
+  base: 71f5a7e
+  rules: openspec/verify.md
+  from: 71f5a7e7caabe015ee05c2da60765b591b86fefb
+  to: 495834aee1f9fd11251d74e97d0ac4a978195bf8
+  at: '2026-12-23T08:11:10Z'
+  ran:
+  - verify_rules
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - decisions
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - docs
+  - adr
+  - smell
+  - unasked
+  - code_review
+  - openspec
+  notes:
+  - 'Read openspec/verify.md, proposal.md and the requirements of all seven delta
+    specs at HEAD, and the stat of fix rounds 1 and 2. Check 3: all five user stories
+    covered (viewer answer: run-viewer answer route and run page; artifact read: artifact
+    route and run page; review page in new tab: page route and run page button; typed
+    fields: gate-kinds form fields and form answer read by the next step; author declares
+    kind: gate-kinds kind and methods per kind). Rule 1: i2c.yaml not in the diff,
+    every test_files pattern holds a slash and none starts with **. Rule 2: proposal
+    has ## User stories. Rule 3: test command left to the mechanical sub-agent.'
+  - 'sh scripts/test.sh through the runner on HEAD: Go unit and integration tests
+    and all Python unit tests passed, exit 0'
+  - 'sh scripts/check.sh through the runner on HEAD: OpenSpec pin, config, generated
+    skills, go vet and workflow manifests passed, exit 0'
+  - 'test lock at verify with base origin/main (main is the working branch, so origin/main
+    is the newest default ref): 22 commits, no OFFENCE, no UNCOMMITTED, no IGNORED
+    RECORD'
+  - findings.py docs --base 71f5a7e printed no retired name line
+  - findings.py docs --base 71f5a7e printed no link to removed line
+  - Read decisions.md (no Changed in the build section), build-report.md Answers and
+    fix rounds, findings.yaml outcomes, the fix round 2 diff of cmd/loom/view.go and
+    internal/view/server.go, and at HEAD internal/kernel/gate.go, schema/workflow.cue
+    gate rules, the viewer routes, fold.go waiting gate fields, app.js artifact pre,
+    the --field parsing, hostOf/JoinHostPort, GLOSSARY.md diff and go.mod (unchanged);
+    every owner answer and agent choice holds, ADR 0031 and the page error by gate
+    visit follow the owner's answers to F270 and F279
+  - every test function the diff from 71f5a7e adds (158 Go tests, no Python test)
+    has a Scenario line in its leading comments
+  - every test the diff adds has a Fails when line, and no two added tests share one
+  - no dependency file (go.mod, go.sum, dagger, package, pyproject, requirements,
+    lock) differs from 71f5a7e; Libraries section of design.md says none
+  - read the two committed past records of build-report.md at HEAD; each recorded
+    as answered
+  - Read the whole docs diff 71f5a7e..HEAD (README.md, GLOSSARY.md, AGENTS.md, reference.md,
+    architecture.md, program-design.md, feedback-architecture.md, feedback-system.html,
+    ADRs 0009/0020/0023/0029/0030/0031) against server.go guard, cmd/loom/view.go
+    viewPages, stream.go, app.js apiFetch/streamURL and main.go help; searched all
+    tracked docs outside eval/ and .loom/ for cookie, loom_view, HttpOnly, SameSite,
+    index.html, token, every request, runs nothing, only queues, two ways only, start
+    and abandon, AnswerFromPage, store.Answer and the listed method names; ADR 0031
+    confirmation tests exist; only ADR 0030 point 2 is stale (page stop when the gate
+    no longer waits)
+  - Read git diff 71f5a7e HEAD -- docs/adr (0009, 0020, 0023 status lines; new 0029,
+    0030, 0031) and 0009, 0020, 0023, 0028 in full; ADR-FORMAT.md Review; decisions.md
+    ADR card (0029 and 0030 ticked; 0031 Q1 passed on the owner's answers to F233,
+    F234, F270); findings.yaml adr records of passes 1 and 2; checked 0023 differs
+    from 71f5a7e only in its status line and that the Confirmation tests of 0029,
+    0030, 0031 exist.
+  - 'Read in full at HEAD internal/view/server.go, internal/view/stream.go, cmd/loom/view.go,
+    internal/view/server_page_error_test.go, internal/view/guard_test.go, the token,
+    page button and answer parts of internal/view/page/app.js (lines 1-100, 895-940,
+    1900-2130), ADR 0031 and the token lines of the run-viewer delta spec; the diffs
+    of fd57ba5, 859530c, 2e5b670 and 7de2fa0 (view_page_test.go, fakepage_test.go,
+    server.go, fold.go, main.go); the earlier leads of findings.yaml. Token scheme
+    judged: header plus query on the stream, sessionStorage per tab and origin, history.replaceState,
+    tab.opener = null, no cookie, Origin and Host checks on loopback, no CORS headers;
+    no CWE Top 25 weakness found. Leads F290 to F293 recorded; F249, F259, F272, F278
+    still hold and are not new.'
+  - 'Read in full the code diff git diff 71f5a7e HEAD -- cmd internal (non-test files:
+    gate.go, topology.go, manifest.go, load_workflow.go, sqlite.go, store.go, workflow.cue,
+    main.go, open.go, feedback.go, review.go, view.go, fold.go, server.go, stream.go,
+    index.html, style.css and every added line of app.js), against the seven delta
+    specs, tasks.md, the Slices and verify-checklist.md; F207, F209, F211, F213, F215,
+    F266, F267, F269 are now in the specs and F265 is gone, so none is recorded again;
+    left out as before: nosniff, the stderr log of a page error, the ''loom view is
+    stopping'' refusal and the kept comment and field values of the gate box.'
+  - 'Read git log 71f5a7e..495834a with each commit''s files and body, git diff 71f5a7e
+    HEAD of AGENTS.md, GLOSSARY.md, README.md, docs/, internal/kernel (gate.go, topology.go,
+    sqlite.go, store.go, manifest.go, load_workflow.go, schema/workflow.cue), cmd/loom
+    (view.go, open.go, main.go, feedback.go, review.go), internal/view (server.go,
+    stream.go, fold.go, page/app.js), the change folder (design.md Slices, tasks.md,
+    proposal.md, delta specs against the main specs), and grepped all added lines
+    for dashes, mentions and glossary avoid words; checked against AGENTS.md, openspec/config.yaml,
+    GLOSSARY.md, docs/principles.md, docs/test-strategy.md, docs/commits.md, ADRs
+    0009, 0010, 0020, 0023, 0029, 0030, 0031, build-report.md ### Answers and findings.yaml.
+    Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit'
+  - 'OpenSpec comparison at 495834a: 20/20 tasks; read the round 2 diff 4e71cfd..HEAD
+    of cmd/loom/view.go, internal/view/server.go, guard_test.go, view_page_test.go,
+    the run-viewer delta spec, design.md and verify-checklist.md; the changed requirement
+    (page_error ends with the wait of its gate) and the new ones (the viewer stops
+    a page whose gate no longer waits; the run page tells a person without the token)
+    match viewPages.fail/waitsAt/forget/PageError/watch, the dropped /index.html route
+    and app.js; their scenarios are cited by tests except the two page-only token
+    scenarios, which checklist steps 10 and 14 cover; design Viewer server sheet matches;
+    no CRITICAL or WARNING. app.js unchanged since 4e71cfd. Browser: headless Chromium
+    (Playwright 1.63, headless shell 1260) on loom view --addr 172.17.0.1:7431 of
+    a temp LOOM_HOME, runs made with loom start and drained by a fixture program built
+    with go build -overlay (kernel.Serve drain, LOOM_DAGGER fake-dagger.sh, stand-in
+    key, proxy upstream a dead port, no model, no loom serve); page module test/modules/stub-page
+    on the local Dagger engine; screenshots in the scratch dir, evidence/ unwritten.
+    10 pass: both /api/runs requests carry Authorization Bearer, address bar lost
+    ?token=, no cookie, no Set-Cookie, document.cookie empty, 6 runs listed, stream
+    uses ?token=, a run answered from the terminal went waiting to ready live and
+    its controls went away. 14 pass: no token gives 401 on /api/runs and the message
+    ''open the URL with the token that loom view printed''; GET /index.html now redirects
+    to / (200). 11 pass: page result later gave page_error by the button live and
+    after reload, run still waits, a new press opened a page and cleared it. 8 pass
+    (rerun on the second page of 11): approve moved the run on, entry method annotate,
+    page address stopped. 13 pass: second tab with its stream blocked shows 409 not
+    waiting by the button, the blank tab closed, no page started, one answer (viewer).
+    15 pass: loom answer stopped the open page within about 1 s, journal holds only
+    the command answer, run page lost its controls. Extra for round 2 on two-reviews:
+    page_error at review, loom answer approve, the page at the later gate check shows
+    no page_error and the document gives none; the page of check stopped about 1 s
+    after loom abandon. Steps 1 to 7, 9 and 12 not rerun: the round 2 diff does not
+    touch the answer path, the replay or the popup code. Lead F278 (nothing is saved
+    twice) still seen, not recorded again.'
 findings:
 - id: F1
   pass: 1
@@ -3731,4 +3863,338 @@ findings:
   type: code
   route: test-first
   outcome: fixed
+  debt: null
+- id: F280
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit dfbe28a (past record, keep): title type docs where the typing rule
+    asks chore'
+  where: null
+  introduced_by: dfbe28a399f661931b2cfa152e04bc547801b828
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F281
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 53e20ba (past record, keep): scope gate-link not in the table of docs/commits.md'
+  where: null
+  introduced_by: 53e20ba6b8954eede5b2e38c784330e568465e3c
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F282
+  pass: 3
+  check: docs
+  kind: finding
+  cites: cmd/loom/view.go viewPages.watch stops the page when the run no longer waits
+    at its gate (F269 kept by the owner, written into the delta spec in 2e5b670);
+    docs/reference.md already says it
+  why: Point 2 of ADR 0030 names the only ends of a viewer page as a saved result
+    and the stop of the viewer, but the viewer also stops a page within about a second
+    once its run no longer waits at the gate the page serves (the behaviour the owner
+    kept for F269), so the decided point no longer says when a page ends.
+  where: docs/adr/0030-the-viewer-starts-the-review-page-of-a-gate.md:10
+  introduced_by: 2e5b670
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F283
+  pass: 3
+  check: adr
+  kind: finding
+  cites: ADR-FORMAT.md Review, questions 3 and 4
+  why: The option written in fix round 2, the kernel infers the kind from what a gate
+    carries, meets all three stated drivers (no workflow edit for a new method, the
+    command line serves every gate, the kernel still makes the one check), and its
+    rejection rests on concerns that no driver names (the later grant kind, the viewer
+    and loom status saying what a gate is about), so the drivers do not cover what
+    decides and the reasons do not follow from them.
+  where: docs/adr/0029-a-gate-declares-its-kind.md:17
+  introduced_by: 70dfa74
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F284
+  pass: 3
+  check: adr
+  kind: finding
+  cites: ADR-FORMAT.md Review, questions 3 and 4
+  why: The token in the query of every request meets all three stated drivers, and
+    its rejection (the token stays in the address bar, the history and the logs) follows
+    from none of them and even runs against the third driver as worded, 'the token
+    stays in the URL that the person opens', while Decided point 4 takes ?token= off
+    the address bar; the concern that decides between header and query is missing
+    from the drivers.
+  where: docs/adr/0031-the-viewers-token-stays-in-the-tab-of-the-run-page.md:17
+  introduced_by: 70dfa74
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F285
+  pass: 3
+  check: adr
+  kind: lead
+  cites: null
+  why: The status line of ADR 0020 now says that ADR 0029 changes its point 2 (the
+    viewer's own page answers a gate of every kind), but ADR 0029 names only ADR 0009
+    in its status line and nowhere says it changes ADR 0020, so the link runs one
+    way only.
+  where: docs/adr/0029-a-gate-declares-its-kind.md:3
+  introduced_by: 70dfa74
+  type: docs
+  route: null
+  outcome: null
+  debt: D245
+- id: F286
+  pass: 3
+  check: adr
+  kind: lead
+  cites: null
+  why: The Confirmation points at openspec/changes/gate-link/verify-checklist.md,
+    and the status line at line 3 at finding ids F233, F234 and F270 of the change's
+    findings.yaml; both move to the archive at Ship, so the path breaks and the ids
+    mean nothing to a later reader of the ADR.
+  where: docs/adr/0031-the-viewers-token-stays-in-the-tab-of-the-run-page.md:25
+  introduced_by: 70dfa74
+  type: docs
+  route: null
+  outcome: null
+  debt: D246
+- id: F287
+  pass: 3
+  check: unasked
+  kind: finding
+  cites: Searched gate-kinds 'A form declares its fields' (its refusal list names
+    fields on a non-form, a form with no field, an unknown type and a one_of with
+    no values) and its five scenarios, tasks 5.1 and 5.2, and the S5 Done when line;
+    none asks to refuse values on a text, number or boolean field.
+  why: The Go topology check refuses a form field that is not a one_of but declares
+    values ('only a one_of has values'), a refusal that no requirement, scenario,
+    task or Done when line asks for; only the Interface sheet of design.md names it.
+  where: internal/kernel/topology.go:510
+  introduced_by: 8bdd78b
+  type: code
+  route: test-first
+  outcome: answered
+  debt: null
+- id: F288
+  pass: 3
+  check: unasked
+  kind: finding
+  cites: Searched run-viewer 'The run page answers a waiting gate' (an input per field
+    of a form) and its scenarios, gate-kinds 'The answer of a form carries its fields'
+    (MAY carry a value for each other field), tasks 5.3 and 5.4, the S5 Done when
+    line, and verify-checklist.md steps 6 and 7; none says an untouched boolean is
+    sent as false.
+  why: The run page always sends a boolean field of a form, as false when the person
+    never ticked its checkbox, so the bundle of the next step holds false for an optional
+    boolean that the person did not give (the command line leaves it out), a behaviour
+    that no requirement, scenario, task or Done when line asks for.
+  where: internal/view/page/app.js:1983
+  introduced_by: 8bdd78b
+  type: code
+  route: owner
+  outcome: answered
+  debt: null
+- id: F289
+  pass: 3
+  check: unasked
+  kind: finding
+  cites: Searched run-viewer 'The run page answers a waiting gate' (the text of each
+    artifact a review shows), 'The page button shows a message' (which names only
+    the page button), 'The viewer shows the artifacts of a run' and its scenarios,
+    tasks 3.2 and 3.3, the S3 Done when line, and verify-checklist.md step 4; none
+    asks for a message in place of an artifact that cannot be read.
+  why: When the read of an artifact that a waiting review shows fails, the run page
+    shows the status and the message of the refusal in red in place of the text, a
+    behaviour that no requirement, scenario, task or Done when line asks for.
+  where: internal/view/page/app.js:2049
+  introduced_by: e2c2816
+  type: code
+  route: owner
+  outcome: answered
+  debt: null
+- id: F290
+  pass: 3
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: watch re-implements the test of waitsAt ("ok &&
+    r.Status == kernel.Waiting && step.ID == gate && r.Visits[gate] == visit") as
+    "!ok || r.Status != kernel.Waiting || step.ID != op.gate" without the visit, so
+    the two rules of "the wait is over" diverge: a run that leaves the gate and comes
+    back to it (revise) within one poll keeps its old page open and never reaches
+    forget, while PageError already counts it as another wait; watch could call waitsAt(run,
+    op.gate, op.visit).'
+  where: cmd/loom/view.go:394
+  introduced_by: 7de2fa0
+  type: code
+  route: null
+  outcome: null
+  debt: D247
+- id: F291
+  pass: 3
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Data Clumps: the pair gate and visit, "the wait" of a gate, travels
+    together in viewPageError{gate, visit, text}, viewPageEntry{gate, visit}, waitsAt(run,
+    gate, visit) and forget(run, gate, visit), and each call site unpacks it again
+    ("v.waitsAt(run, op.gate, op.visit)", "v.forget(run, e.gate, e.visit)"); one small
+    type for the wait, with its own waits-now check, would name it once.'
+  where: cmd/loom/view.go:176
+  introduced_by: 7de2fa0
+  type: code
+  route: null
+  outcome: null
+  debt: D248
+- id: F292
+  pass: 3
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Feature Envy / repeated read: PageError(run string) takes only the
+    run id and reads the run row again through waitsAt (store.Get), while its caller
+    pageErrorOf (internal/view/server.go:518) already holds that kernel.Run; with
+    the up to three calls of each stream tick (lead F272) a stream of a run with a
+    kept error now reads the store up to three more times every 250 ms, and the row
+    it judges can differ from the one in the doc; handing the run (status, state,
+    visits) to PageError would read it once.'
+  where: cmd/loom/view.go:371
+  introduced_by: 7de2fa0
+  type: code
+  route: null
+  outcome: null
+  debt: D249
+- id: F293
+  pass: 3
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Sleepy Test: TestTheStreamSendsTheDocumentAgainWhenAPageErrorComes
+    and TestTheStreamSendsTheDocumentAgainWhenThePageErrorIsCleared (line 244) each
+    wait "time.Sleep(settle)" (300 ms, server_live_test.go:31) before they change
+    the page error, so a slow machine can still race the first tick and a fast one
+    waits for nothing; the pattern comes from server_live_test.go, and the fix round
+    adds two more uses of it.'
+  where: internal/view/server_page_error_test.go:202
+  introduced_by: fd57ba5
+  type: test
+  route: null
+  outcome: null
+  debt: D250
+- id: F294
+  pass: 3
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.commit.body: write a body when the diff does not say
+    why: the reason, the rule that the change follows, or what the owner decided'
+  why: 'Past commit 859530c ''fix(view): keep the viewer token in a header and show
+    the error of a review page'' has no body, though its diff does not say why the
+    token moved out of the cookie: the cookie leak to a page on another port (CWE-200,
+    CWE-352) and the owner''s answers to F233 and F234.'
+  where: cmd/loom/view.go:1
+  introduced_by: 859530c
+  type: null
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F295
+  pass: 3
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.commit.body: write a body when the diff does not say
+    why: the reason, the rule that the change follows, or what the owner decided ("Decided
+    by the owner.")'
+  why: 'Past commit 7de2fa0 ''fix(cli): end a page error with the wait of its gate
+    and drop the index.html route'' has no body, though its diff does not say why:
+    both changes are the owner''s answers to F265 (''Remove it'') and F279 (''Clear
+    it when the run leaves the gate'').'
+  where: cmd/loom/view.go:1
+  introduced_by: 7de2fa0
+  type: null
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F296
+  pass: 3
+  check: code_review
+  kind: finding
+  cites: 'docs/principles.md rule 2, Violation: an error that is logged and dropped'
+  why: waitsAt drops the error of store.Get with no log and no report, and counts
+    an unreadable run as waiting, the same kind of dropped error as F258 that pass
+    1 fixed.
+  where: cmd/loom/view.go:343
+  introduced_by: 7de2fa0
+  type: null
+  route: fix
+  outcome: fixed
+  debt: null
+- id: F297
+  pass: 3
+  check: code_review
+  kind: finding
+  cites: 'docs/principles.md rule 2, Violation: an error that is logged and dropped'
+  why: watch drops each error of store.Get with continue, with no log and no report,
+    so a store that keeps failing leaves the page open with nothing told to the person,
+    the same kind of dropped error as F258 that pass 1 fixed.
+  where: cmd/loom/view.go:390
+  introduced_by: c389eea
+  type: null
+  route: fix
+  outcome: fixed
+  debt: null
+- id: F298
+  pass: 3
+  check: code_review
+  kind: answered
+  cites: i2c.yaml repo.rules.release.typing, build report title
+  why: 'Past commit dfbe28a ''docs(openspec): add the build report of gate-link''
+    holds only the build report, where the typing rule asks ''chore(openspec): record
+    the build report of gate-link''; the owner kept it (build-report.md, ### Answers,
+    2026-12-23T07:03Z).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F299
+  pass: 3
+  check: code_review
+  kind: answered
+  cites: 'docs/commits.md ## Scopes'
+  why: 'Past commit 53e20ba ''docs(gate-link): describe the gate answer path and the
+    waiting gate document'' uses the scope gate-link, which the scope table of docs/commits.md
+    does not hold; the owner kept it (build-report.md, ### Answers, 2026-12-23T07:03Z).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F300
+  pass: 3
+  check: code_review
+  kind: answered
+  cites: 'openspec/config.yaml rules.design: a record in docs/adr/ is written only
+    in explore; i2c.yaml repo.rules.decision_records: for a change, an ADR is written
+    in explore'
+  why: ADR 0031 was written in verify (70dfa74), not in explore, which the owner asked
+    for in the answer to F270 ('A new ADR that supersedes point 2').
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
   debt: null

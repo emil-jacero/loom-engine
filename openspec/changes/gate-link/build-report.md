@@ -260,3 +260,40 @@ The sentence of `AGENTS.md` that `70dfa74` changed, for F274: "A page that takes
 - Check command: sh scripts/check.sh (repo.commands.check), passed at the fix commit and at the docs commit.
 
 Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+## Fix round
+
+Round 3 of verify, after pass 3 (full, `71f5a7e..495834a`, Base `71f5a7e`).
+
+### Findings
+
+| Findings | Route | Outcome |
+| --- | --- | --- |
+| F287: the check refuses `values` on a form field that is no `one_of` | owner, then test-first | the owner kept it; spec edit and a guard test (the existing test, rewritten to the right scenario) in `29bc80a` |
+| F288: the run page sends an unticked box as `false` | owner | the owner answered "False, as the viewer does now"; written into the delta spec in `29bc80a` (page only, checklist step 16) |
+| F289: the run page shows why an artifact cannot be read | owner | the owner kept it; written into the delta spec in `29bc80a` (page only, checklist step 17) |
+| F294, F295: past commits `859530c` and `7de2fa0` with no body | past-commit | the owner kept both (Answers below) |
+| F296, F297: the page watcher dropped the error of a store read | fix | fixed in `d397605`: the error reaches the run page as the run's `page_error` |
+| F282, F283, F284: ADR 0030 point 2, and the drivers of ADR 0029 and 0031 | docs | fixed in `6d80f87`: the drivers now name the reasons on which each rejection rests |
+
+Leads of pass 3 to debt: F285 (D245), F286 (D246), F290 (D247), F291 (D248), F292 (D249), F293 (D250).
+
+### Commits
+
+- `29bc80a` test(cli): cover the refusal of values on a form field that is no pick (`Tests-For: verify`, with the spec edits of the owner's answers)
+- `d397605` fix(cli): show a store error of the page watcher on the run page
+- `6d80f87` docs(adr): ground the options of ADR 0029 and 0031 in their drivers
+
+### Checks
+
+- Red check: 1 guard test passing (F287).
+- Test lock against `29bc80a`: no test file changed.
+- Whole suite: passed after the fix commit and after the docs commit.
+- Check command: sh scripts/check.sh (repo.commands.check), passed at the fix commit and at the docs commit.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+### Answers
+
+- Answer: past | 859530c00c789395f43849aa8b8ee23cf1decf42 | keep | fix commit with no body on why | 2026-12-23T08:23Z
+- Answer: past | 7de2fa02d2971683b68b349580df7e04c3e430fa | keep | fix commit with no body on why | 2026-12-23T08:23Z
