@@ -4,6 +4,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -262,11 +263,27 @@ func TestACookieIsNoToken(t *testing.T) {
 
 func TestThePageFilesNeedNoToken(t *testing.T) {
 	// Scenario: The page files need no token
-	// Fails when: the viewer with a token refuses GET /, /index.html, /app.js or /style.css with no token, or the page it gives holds the id of a run of the store, or the answer sets a cookie
+	// Fails when: the viewer with a token refuses GET /, /app.js or /style.css with no token, or the page it gives holds the id of a run of the store, or the answer sets a cookie; or GET /index.html with no token is not the file server's redirect to /, which needs no token and sets no cookie
 	store := emptyStore(t)
 	r := created(t, store, oneStep)
 	h := view.Server{Store: store, Workflows: t.TempDir(), Addr: otherAddr, Token: theToken}.Handler()
-	for _, path := range []string{"/", "/index.html", "/app.js", "/style.css"} {
+	t.Run("/index.html", func(t *testing.T) {
+		// The file server answers /index.html with a redirect to /; the viewer
+		// adds no route of its own for it (owner at verify, F265).
+		resp := serve(h, get(otherAddr, "/index.html"))
+		if resp.StatusCode != http.StatusMovedPermanently {
+			t.Fatalf("GET /index.html with no token: status %d, want 301, the file server's redirect to /", resp.StatusCode)
+		}
+		loc, err := url.Parse(resp.Header.Get("Location"))
+		if err != nil {
+			t.Fatalf("GET /index.html with no token: the Location %q: %v", resp.Header.Get("Location"), err)
+		}
+		if got := (&url.URL{Path: "/index.html"}).ResolveReference(loc).String(); got != "/" {
+			t.Errorf("GET /index.html with no token redirects to %q, want /", got)
+		}
+		setsNoCookie(t, "GET /index.html with no token", resp)
+	})
+	for _, path := range []string{"/", "/app.js", "/style.css"} {
 		t.Run(path, func(t *testing.T) {
 			resp := serve(h, get(otherAddr, path))
 			raw, _ := io.ReadAll(resp.Body)

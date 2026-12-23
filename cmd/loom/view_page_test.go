@@ -405,3 +405,107 @@ func TestViewClearsThePageErrorWhenANewPageOfTheRunOpens(t *testing.T) {
 		t.Errorf("the waiting gate keeps the page_error %q after a new page opened: %s", *gate.PageError, raw)
 	}
 }
+
+func TestViewClearsThePageErrorWhenTheRunWaitsAtALaterGate(t *testing.T) {
+	// Scenario: A page error ends when the run leaves its gate
+	// Fails when: after the page of the waiting review gate review failed and the run, answered approve from the command line, now waits at the later review gate check, the run document gives the gate check a page_error
+	w := servedPageWorld(t, twoReviewsTopology, posts())
+	w.stillWaits(t)
+	w.failingPage(t)
+	startView(t, "--addr", pageViewAddr)
+	openedPage(t, w.run)
+	pageErrorHolds(t, w.run, "ended before it handed in a result")
+	loom(t, "answer", w.run, "approve")
+	if got := recorded(t, w.run); got.Status != "waiting" || got.State != "check" {
+		t.Fatalf("the run is %s at %s after approve, want waiting at check", got.Status, got.State)
+	}
+	gate, raw := waitingGateDoc(t, w.run)
+	if gate.ID != "check" || gate.Status != "waiting" {
+		t.Fatalf("the last step is %+v, want the gate check waiting: %s", gate, raw)
+	}
+	if gate.PageError != nil {
+		t.Errorf("the later gate check has the page_error %q of the failed page of the gate review: %s", *gate.PageError, raw)
+	}
+}
+
+func TestViewClearsThePageErrorWhenTheRunComesBackToTheSameGate(t *testing.T) {
+	// Scenario: A page error ends when the run leaves its gate
+	// Fails when: after the page of the waiting review gate review failed and the run, answered revise from the command line, ran the step write again and waits at the gate review once more, the run document gives the gate review the page_error of the page of its earlier wait
+	w := newPageWorld(t, pageGate, posts())
+	w.failingPage(t)
+	startView(t, "--addr", pageViewAddr)
+	openedPage(t, w.run)
+	pageErrorHolds(t, w.run, "ended before it handed in a result")
+	loom(t, "answer", w.run, "revise")
+	loom(t, "serve", "--drain")
+	if got := recorded(t, w.run); got.Status != "waiting" || got.State != "review" {
+		t.Fatalf("the run is %s at %s after revise and a drain, want waiting at review", got.Status, got.State)
+	}
+	gate, raw := waitingGateDoc(t, w.run)
+	if gate.ID != "review" || gate.Status != "waiting" {
+		t.Fatalf("the last step is %+v, want the gate review waiting: %s", gate, raw)
+	}
+	if gate.PageError != nil {
+		t.Errorf("the gate review, waiting again after revise, has the page_error %q of the page of its earlier wait: %s", *gate.PageError, raw)
+	}
+}
+
+func TestViewShowsThePageErrorOfTheLaterGatesOwnPage(t *testing.T) {
+	// Scenario: A page error ends when the run leaves its gate
+	// Guard: the other side of the edge; the error of a page of the gate that waits now is shown since fix round 1 (F256, F257).
+	// Fails when: after the page of the gate review failed and the run, answered approve from the command line, waits at the later gate check, whose own page then fails, the run document does not give the gate check a page_error that says its page ended before it handed in a result
+	w := servedPageWorld(t, twoReviewsTopology, posts())
+	w.stillWaits(t)
+	w.failingPage(t)
+	startView(t, "--addr", pageViewAddr)
+	openedPage(t, w.run)
+	pageErrorHolds(t, w.run, "ended before it handed in a result")
+	loom(t, "answer", w.run, "approve")
+	openedPage(t, w.run)
+	if call := w.nthCall(t, 2); call.Name != "notes.md" {
+		t.Fatalf("the second page shows %q, want notes.md, the artifact of the gate check", call.Name)
+	}
+	eventually(t, 15*time.Second, "the waiting gate check gets a page_error that says its page ended before it handed in a result", func() bool {
+		gate, _ := waitingGateDoc(t, w.run)
+		return gate.ID == "check" && gate.Status == "waiting" && gate.PageError != nil &&
+			strings.Contains(*gate.PageError, "ended before it handed in a result")
+	})
+}
+
+// --- The viewer stops a page whose gate no longer waits ---
+
+func TestViewStopsThePageWhenItsGateIsAnsweredAnotherWay(t *testing.T) {
+	// Scenario: A page stops when its gate is answered another way
+	// Guard: viewPages.watch stops a page whose gate no longer waits since S4; the owner kept it at verify (F269).
+	// Fails when: after the page that loom view opened for the gate review is open and a person answers the gate approve with loom answer, the page's address still answers after 5 seconds, or the journal holds another answer entry than the one of the command line, approve with the method command
+	w := newPageWorld(t, pageGate, posts())
+	startView(t, "--addr", pageViewAddr)
+	addr := openedPage(t, w.run)
+	if !answers(addr) {
+		t.Fatalf("the page's address %s does not answer while its gate waits", addr)
+	}
+	loom(t, "answer", w.run, "approve")
+	eventually(t, 5*time.Second, "the page's address "+addr+" no longer answers after the gate was answered with loom answer", func() bool {
+		return !answers(addr)
+	})
+	want := []any{map[string]any{"answer": "approve", "method": "command"}}
+	if got := gateAnswerAttrs(t, w.run); !reflect.DeepEqual(got, want) {
+		t.Errorf("the answer entries have the attrs %v, want only the answer of the command line %v", got, want)
+	}
+}
+
+func TestViewStopsThePageWhenItsRunIsAbandoned(t *testing.T) {
+	// Scenario: A page stops when its run is abandoned
+	// Guard: viewPages.watch stops a page whose run no longer waits since S4; the owner kept it at verify (F269).
+	// Fails when: after the page that loom view opened for the gate review is open and the run is abandoned with loom abandon, the page's address still answers after 5 seconds
+	w := newPageWorld(t, pageGate, posts())
+	startView(t, "--addr", pageViewAddr)
+	addr := openedPage(t, w.run)
+	if !answers(addr) {
+		t.Fatalf("the page's address %s does not answer while its gate waits", addr)
+	}
+	loom(t, "abandon", w.run, "--reason", "wrong question")
+	eventually(t, 5*time.Second, "the page's address "+addr+" no longer answers after the run was abandoned", func() bool {
+		return !answers(addr)
+	})
+}

@@ -178,7 +178,7 @@ When a page of a run is open and the run now waits at another gate, or at the sa
 
 ### Requirement: The viewer keeps the error of a page
 
-When a page that the viewer opened fails, or the result that it handed in cannot be saved, the viewer SHALL keep the error. The run document SHALL give it to the waiting gate as `page_error` until a new page of that run opens, and the stream of the run SHALL send the document again when it changes.
+When a page that the viewer opened fails, or the result that it handed in cannot be saved, the viewer SHALL keep the error. The run document SHALL give it to the waiting gate as `page_error` until a new page of that run opens or the run no longer waits at the gate whose page failed, and the stream of the run SHALL send the document again when it changes.
 
 #### Scenario: A result that cannot be saved is shown on the run page
 - **WHEN** the viewer opened the page of a waiting gate, and saving the result that the page handed in fails
@@ -187,6 +187,34 @@ When a page that the viewer opened fails, or the result that it handed in cannot
 #### Scenario: A page that fails is shown on the run page
 - **WHEN** the viewer opened the page of a waiting gate, and the page fails before it hands in a result
 - **THEN** the run still waits with the same journal, and the run document gives the waiting gate a `page_error` that says why
+
+#### Scenario: A page error ends when the run leaves its gate
+- **WHEN** the page of a waiting review gate failed, and the run is then answered another way and waits at a later review gate
+- **THEN** the run document gives the later gate no `page_error`
+
+### Requirement: The viewer stops a page whose gate no longer waits
+
+While a page that the viewer opened is open, the viewer SHALL stop it within a few seconds once its run no longer waits at the gate that the page serves: the gate was answered another way, the run was abandoned, or the run is gone. A result that the page hands in after that SHALL store nothing.
+
+#### Scenario: A page stops when its gate is answered another way
+- **WHEN** the viewer opened the page of a waiting review gate, and a person answers the gate with `loom answer`
+- **THEN** the page's address no longer answers within a few seconds, and the journal holds only the answer of the command line
+
+#### Scenario: A page stops when its run is abandoned
+- **WHEN** the viewer opened the page of a waiting review gate, and the run is abandoned
+- **THEN** the page's address no longer answers within a few seconds
+
+### Requirement: The run page tells a person without the token what to do
+
+Once the run page has kept the token of its URL, it SHALL take `?token=` off the address bar, so that the token stays out of the browser's history. When the viewer answers a request of the run page with 401, the page SHALL show a message that says to open the URL that `loom view` printed, with its token.
+
+#### Scenario: The address bar loses the token
+- **WHEN** a person opens the URL that `loom view --addr 100.64.0.1:7420` printed
+- **THEN** the address bar no longer holds `?token=`, and the run page still lists the runs
+
+#### Scenario: A request without the token says what to do
+- **WHEN** a person opens the viewer on `100.64.0.1:7420` with no token
+- **THEN** the run page shows a message that says to open the URL that `loom view` printed, with its token
 
 ### Requirement: The run page answers a waiting gate
 
