@@ -31,8 +31,15 @@ func innerLines(store *kernel.SQLite, run kernel.Run, entries []kernel.Entry, ou
 		if about := r.About(step); about != "" {
 			which += " (" + about + ")"
 		}
+		if r.Visit > 1 {
+			which += fmt.Sprintf(", visit %d", r.Visit)
+		}
 		if r.Run == "" {
-			fmt.Fprintf(out, "inner     %s: not started yet\n", which)
+			when := "not started yet"
+			if run.Status.Final() {
+				when = "never started"
+			}
+			fmt.Fprintf(out, "inner     %s: %s\n", which, when)
 			continue
 		}
 		fmt.Fprintf(out, "inner     %s: %s, %s at %s\n", which, r.Run, r.Status, r.State)

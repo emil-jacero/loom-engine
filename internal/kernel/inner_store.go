@@ -92,16 +92,15 @@ func ReadParent(entries []Entry) *Parent {
 	return attrs.Parent
 }
 
-// Parents returns the parent of each inner run of the store, by the id of the
-// inner run.
-func (s *SQLite) Parents() (map[string]Parent, error) {
+// AllInner returns each inner run of the store that has started, by its id.
+func (s *SQLite) AllInner() (map[string]InnerRun, error) {
 	runs, err := readInnerRuns(s.db, `WHERE i.run <> ''`)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[string]Parent, len(runs))
+	out := make(map[string]InnerRun, len(runs))
 	for _, r := range runs {
-		out[r.Run] = r.Parent
+		out[r.Run] = r
 	}
 	return out, nil
 }

@@ -80,7 +80,7 @@ An `agent` or `process` step in a workflow manifest SHALL accept an optional `"c
 
 ### Requirement: Module references are resolved, checked, and pinned before a run starts
 
-A workflow folder SHALL hold `workflow.json` and resolve by path or short name under `LOOM_WORKFLOWS` (default `workflows`). Loading SHALL resolve every `agent`, `page` and `annotate` `"module"`: local paths relative to the workflow folder MUST hold `dagger-module.toml`; remote Git refs MUST carry a version ref (`<repo>@<ref>`); OCI and unpinned refs MUST be refused. `loom start` SHALL store the combined `module_digest` and record per-step refs and digests in `loom.run.start`.
+A workflow folder SHALL hold `workflow.json` and resolve by path or short name under `LOOM_WORKFLOWS` (default `workflows`). Loading SHALL resolve every `agent`, `process`, `page` and `annotate` `"module"`: local paths relative to the workflow folder MUST hold `dagger-module.toml`; remote Git refs MUST carry a version ref (`<repo>@<ref>`); OCI and unpinned refs MUST be refused. `loom start` SHALL store the combined `module_digest` and record per-step refs and digests in `loom.run.start`.
 
 #### Scenario: Local relative module paths resolve and pin at start
 - **WHEN** a workflow folder holds `workflow.json` referencing `"./modules/scope"` and `"../../modules/plannotator"`, and both folders hold `dagger-module.toml`

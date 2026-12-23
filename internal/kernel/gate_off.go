@@ -83,16 +83,19 @@ func (t *Topology) SwitchOff(name string) error {
 		}
 		return fmt.Errorf("the gate %q cannot be switched off (optional gates of %s: %s)", name, t.Name, strings.Join(optional, ", "))
 	}
-	step, rest, inside := strings.Cut(name, "/")
+	// The id of a step may hold a slash itself.
 	for i := range t.Steps {
 		s := &t.Steps[i]
-		if s.ID != step {
+		if s.ID == name && s.Optional {
+			s.Off = true
 			continue
 		}
-		if inside {
-			return s.Inner.Topology.SwitchOff(rest)
+		rest, inside := strings.CutPrefix(name, s.ID+"/")
+		if inside && s.Inner != nil && slices.Contains(s.Inner.Topology.OptionalGates(), rest) {
+			if err := s.Inner.Topology.SwitchOff(rest); err != nil {
+				return err
+			}
 		}
-		s.Off = true
 	}
 	return nil
 }

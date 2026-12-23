@@ -217,6 +217,9 @@ func checkWorkflow(args []string, out io.Writer) error {
 		return err
 	}
 	fmt.Fprintf(out, "%s: valid\n", wf.Topology.Name)
+	for _, line := range wf.Topology.UnboundMemory() {
+		fmt.Fprintf(out, "note: %s\n", line)
+	}
 	return nil
 }
 

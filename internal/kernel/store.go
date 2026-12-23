@@ -22,8 +22,9 @@ const (
 	EventStopRequestStart = "loom.stop_request.start"
 )
 
-// MaxLaunches is how often one step is launched before the kernel ends it as
-// invalid (principle 2).
+// MaxLaunches is how often a launch of one step may fail before the kernel ends
+// the step as invalid (principle 2). A launch that a stop of the kernel cut has
+// not failed, and is done again.
 const MaxLaunches = 2
 
 // ErrNotReady means a run changed under the kernel: it was not ready when a
@@ -61,6 +62,9 @@ type Run struct {
 	Status       Status
 	Visits       map[string]int // times each step was entered
 	Launches     int            // launches of the current step: 0, 1 or 2
+	// Cut is how many of those launches a stop of the kernel cut. They did not
+	// fail, so they do not count against MaxLaunches.
+	Cut int
 	// Memory holds what each bound memory holds, by memory name. It is set
 	// when the run is created, and CreateRun writes it into the run start
 	// record. NextReady reads it back from that record, so that the kernel
@@ -87,7 +91,7 @@ type Run struct {
 	StartedBy Actor
 	// Parent is the visit of a workflow step that started the run. CreateRun
 	// writes it into the run start record, and it is nil for a run that is
-	// no inner run. Any read of a run leaves it nil: the store method Parents
+	// no inner run. Any read of a run leaves it nil: the store method AllInner
 	// reads it.
 	Parent *Parent
 	// Key is the key of the start, or empty. CreateRun refuses a second run
@@ -269,6 +273,8 @@ type Store interface {
 	Journal(run string) ([]Entry, error)
 	// Retry records why a launch failed and makes the run ready again.
 	Retry(run Run, reason string) error
+	// CutLaunch does the same for a launch that the stop of this kernel cut.
+	CutLaunch(run Run) error
 	// Finish writes the end record, adds a revision for each artifact of the
 	// step, of the run's own artifact or of the project artifact of the
 	// memory it names, and moves the run to its next state.

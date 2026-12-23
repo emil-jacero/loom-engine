@@ -96,7 +96,7 @@ type Step struct {
 }
 
 type Outcome string // done, ask, escalate, limit, invalid
-type Status  string // ready, running, waiting, delivered, abandoned, stopping
+type Status  string // ready, running, waiting, inside, delivered, abandoned, stopping
 
 type Run struct {
     ID, Workflow, Module, ModuleDigest string // Module: the workflow folder
@@ -106,7 +106,8 @@ type Run struct {
     State    string             // a step id
     Status   Status
     Visits   map[string]int     // times each step was entered
-    Launches int                // launches of the current step: 0, 1 or 2
+    Launches int                // launches of the current step
+    Cut      int                // how many of them a stop of the kernel cut (ADR 0039)
 }
 
 // Next returns where the run goes after result: an outcome of an agent step,
@@ -122,6 +123,11 @@ type Store interface {
     Bundle(Run) ([]byte, error)          // the step's input, built from the store
     Begin(Run, bundle []byte) error      // start record, status running, Launches+1
     Retry(Run, reason string) error      // loom.retry record, status ready
+    CutLaunch(Run) error                 // the same, for a launch that the stop of this kernel cut
+    OpenInner(Run, bundle []byte, inputs []json.RawMessage) error // start record, status inside, one row for each item
+    NextInside() (Run, bool, error)      // a run whose inner runs let it go on
+    StartInner(Run) ([]InnerRun, error)  // inner runs up to the limit, each with its row in one transaction
+    PassGate(Run) error                  // the answer of an optional gate that is off
     Finish(Run, Record, state string, Status, visits map[string]int) error
     AnswerGate(run string, a GateAnswer) ([]string, error) // answer record and Next(), together
     Abandon(run, by, reason string) (Status, error) // a person's end of an open run
@@ -253,12 +259,16 @@ A role's reply is its output. `scope` replies with the plan as one JSON object, 
 ```
 loom serve
 ├─ store.Requeue()                       # once, at startup
-└─ Tick()                                # repeated
+└─ next()                                # repeated, with up to --parallel launches at work, each of another run
+   ├─ if run := store.NextInside(): start its inner runs, or end its step; return      # inner_run.go
    ├─ run := store.NextReady()
-   ├─ if run.Launches == 2: store.Finish(run, invalid, …); return     # principle 2
+   ├─ if its gate is off: store.PassGate(run); return                 # gate_off.go
+   ├─ if a workflow step: store.OpenInner(run, bundle, inputs); return
+   ├─ if run.Launches - run.Cut == 2: store.Finish(run, invalid, …); return     # principle 2
    ├─ bundle := store.Bundle(run)
    ├─ store.Begin(run, bundle)
    ├─ out, err := runner.Launch(ctx, module, step, bundle)            # with a time limit
+   ├─ if the kernel stops and cut it: store.CutLaunch(run); return
    ├─ env, err2 := ParseEnvelope(out)
    ├─ things, err3 := Handed(env, step, kinds)                        # what the step gives, with kinds and fields
    ├─ if err, err2 or err3: store.Retry(run, reason); return

@@ -165,6 +165,17 @@ func loadWorkflow(dir string, outer []outerWorkflow) (LoadedWorkflow, error) {
 		}
 	}
 
+	if len(outer) > 1 {
+		for i := range top.Steps {
+			if _, local := localDigests[top.Steps[i].Module]; !local {
+				continue
+			}
+			if top.Steps[i].ModuleDigest, err = codeDigest(top.Steps[i].Module); err != nil {
+				return LoadedWorkflow{}, fmt.Errorf("workflow: step %q: %w", top.Steps[i].ID, err)
+			}
+		}
+	}
+
 	depDigests := make(map[string]string)
 	for _, modDir := range slices.Sorted(maps.Keys(localDigests)) {
 		deps, err := pyprojectLocalPathDeps(modDir)

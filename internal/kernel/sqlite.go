@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS runs (
 	status        TEXT NOT NULL,
 	visits        TEXT NOT NULL,
 	launches      INTEGER NOT NULL,
+	cut           INTEGER NOT NULL DEFAULT 0,
 	created       TEXT NOT NULL,
 	updated       TEXT NOT NULL
 );
@@ -87,9 +88,9 @@ CREATE TABLE IF NOT EXISTS bodies (
 
 const runColumns = `id, workflow, module, module_digest, topology, input, state, status, visits, launches`
 
-// runRead is what a read of a run takes from its row: runColumns, and the
-// times the store wrote, which CreateRun sets itself.
-const runRead = runColumns + `, created, updated`
+// runRead is what a read of a run takes from its row: runColumns, the number
+// of cut launches, and the times the store wrote, which CreateRun sets itself.
+const runRead = runColumns + `, cut, created, updated`
 
 // SQLite is the Store on one SQLite file.
 type SQLite struct {
@@ -138,21 +139,35 @@ func OpenSQLite(path string) (*SQLite, error) {
 		db.Close()
 		return nil, fmt.Errorf("store %s: %w", path, err)
 	}
-	if err := addFailedColumn(db); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("store %s: %w", path, err)
+	for _, c := range []struct{ table, name, column string }{
+		{"feedback", "failed", "TEXT NOT NULL DEFAULT ''"},
+		{"runs", "cut", "INTEGER NOT NULL DEFAULT 0"},
+	} {
+		if err := addColumn(db, c.table, c.name, c.column); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("store %s: %w", path, err)
+		}
 	}
 	return &SQLite{db: db, Now: time.Now, Artifacts: Artifacts{Dir: filepath.Join(filepath.Dir(abs), "artifacts")}}, nil
 }
 
-// addFailedColumn adds the column failed to a feedback table that lacks it.
-func addFailedColumn(db *sql.DB) error {
-	var n int
-	err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('feedback') WHERE name = 'failed'`).Scan(&n)
-	if err != nil || n > 0 {
+// addColumn adds a column to a table of an earlier store that lacks it.
+func addColumn(db *sql.DB, table, name, column string) error {
+	has := func() (bool, error) {
+		var n int
+		err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, table, name).Scan(&n)
+		return n > 0, err
+	}
+	if ok, err := has(); err != nil || ok {
 		return err
 	}
-	_, err = db.Exec(`ALTER TABLE feedback ADD COLUMN failed TEXT NOT NULL DEFAULT ''`)
+	_, err := db.Exec(`ALTER TABLE ` + table + ` ADD COLUMN ` + name + ` ` + column)
+	if err != nil {
+		// Another process may have opened the store at the same time.
+		if ok, _ := has(); ok {
+			return nil
+		}
+	}
 	return err
 }
 
@@ -222,7 +237,7 @@ func scanRun(row scanner) (Run, error) {
 	var r Run
 	var topology, input, visits string
 	err := row.Scan(&r.ID, &r.Workflow, &r.Module, &r.ModuleDigest, &topology, &input,
-		&r.State, &r.Status, &visits, &r.Launches, &r.Created, &r.Updated)
+		&r.State, &r.Status, &visits, &r.Launches, &r.Cut, &r.Created, &r.Updated)
 	if err != nil {
 		return Run{}, err
 	}
@@ -338,11 +353,11 @@ func (s *SQLite) Requeue() error {
 			}
 			err := record(tx, now, o.id, EventRetry, o.state,
 				map[string]any{"launch": o.launches},
-				map[string]any{"reason": "the kernel stopped during this launch"})
+				map[string]any{"reason": reasonCut})
 			if err != nil {
 				return err
 			}
-			if _, err := tx.Exec(`UPDATE runs SET status = ?, updated = ? WHERE id = ?`, Ready, now, o.id); err != nil {
+			if _, err := tx.Exec(`UPDATE runs SET status = ?, cut = cut + 1, updated = ? WHERE id = ?`, Ready, now, o.id); err != nil {
 				return err
 			}
 			if err := tellRun(tx, now, o.id); err != nil {
@@ -573,13 +588,25 @@ func begin(tx *sql.Tx, now string, r Run, bundle []byte, to Status) error {
 }
 
 func (s *SQLite) Retry(r Run, reason string) error {
+	return s.retry(r, reason, 0)
+}
+
+// reasonCut is why a launch that a stop of the kernel cut is done again.
+const reasonCut = "the kernel stopped during this launch"
+
+func (s *SQLite) CutLaunch(r Run) error {
+	return s.retry(r, reasonCut, 1)
+}
+
+// retry makes a running run ready again, and adds cut to its cut launches.
+func (s *SQLite) retry(r Run, reason string, cut int) error {
 	return s.tx(func(tx *sql.Tx, now string) error {
 		launch, err := launches(tx, r.ID)
 		if err != nil {
 			return err
 		}
-		res, err := tx.Exec(`UPDATE runs SET status = ?, updated = ? WHERE id = ? AND status = ?`,
-			Ready, now, r.ID, Running)
+		res, err := tx.Exec(`UPDATE runs SET status = ?, cut = cut + ?, updated = ? WHERE id = ? AND status = ?`,
+			Ready, cut, now, r.ID, Running)
 		if err != nil {
 			return err
 		}
@@ -1045,7 +1072,7 @@ func ended(runID string, status Status) error {
 // move sets a run's new state in the transaction that holds the record of why.
 // A run that has ended also gets its end record.
 func move(tx *sql.Tx, now, runID, state string, status Status, visits string, from ...Status) error {
-	q := `UPDATE runs SET state = ?, status = ?, visits = ?, launches = 0, updated = ? WHERE id = ? AND status IN (`
+	q := `UPDATE runs SET state = ?, status = ?, visits = ?, launches = 0, cut = 0, updated = ? WHERE id = ? AND status IN (`
 	args := []any{state, status, visits, now, runID}
 	for i, f := range from {
 		if i > 0 {

@@ -46,9 +46,17 @@ A workflow step SHALL bind the `question` of the inner run under `inputs`, and M
 
 `loom check` and `loom start` SHALL load and check the workflow of each workflow step. The start of a run SHALL store it with the run, and its digest SHALL be part of the digest of the outer workflow.
 
-#### Scenario: A change of the inner folder does not reach a run that has started
-- **WHEN** the folder of the inner workflow is changed or removed after the outer run started
+#### Scenario: A change of the inner manifest does not reach a run that has started
+- **WHEN** the `workflow.json` of the inner workflow is changed or removed after the outer run started
 - **THEN** each inner run of that outer run uses the workflow as it was at the start
+
+### Requirement: Every inner run gets the same program
+
+Before each launch in an inner run, the kernel SHALL compare the code of a local module, with the local packages that it uses, with the digest from the start. When they differ, the step MUST end as `invalid` with that reason and no launch.
+
+#### Scenario: A program that changes under a list
+- **WHEN** a person edits the module of the inner workflow while the first item of a list waits at its gate
+- **THEN** the run of the second item ends with no launch, and the outer step names that item and says that the module has changed
 
 ### Requirement: A workflow step that cannot work is refused
 
@@ -62,9 +70,21 @@ A workflow step SHALL bind the `question` of the inner run under `inputs`, and M
 - **WHEN** a step of the inner workflow may read from a host that the grants of the workflow step do not have
 - **THEN** `loom check` of the outer workflow fails and names the step and the host
 
+### Requirement: What an inner workflow would lose is said before a run
+
+With `each`, `loom check` and `loom start` MUST refuse a memory that the inner workflow writes, because only what the last run writes would count, and a plain give with a kind that has fields, because a list has none. `loom check` SHALL print a note for each memory of the inner workflow that the step does not bind.
+
+#### Scenario: Every item would write the same memory
+- **WHEN** a step with `each` binds a memory that its inner workflow writes, and a person runs `loom check`
+- **THEN** the command fails and names the step and the memory
+
+#### Scenario: A memory is not bound
+- **WHEN** a workflow step starts a workflow with the memory `recall` and binds none, and a person runs `loom check`
+- **THEN** the command prints `valid`, and a note that the runs start without `recall`
+
 ### Requirement: each starts one inner run for every item
 
-A workflow step MAY have an `each` with the list `of` and a `limit`, which is required. The list SHALL be a JSON list, or a text with one item in each line. At least one input SHALL be `{"item": true}`, the item that the run is for. At most `limit` inner runs of the step SHALL be open at the same time, and a run that waits at a gate is open.
+A workflow step MAY have an `each` with the list `of` and a `limit`, which is required. The list SHALL be a JSON list, or a text with one item in each line. At least one input SHALL be `{"item": true}`, the item that the run is for. An item that is empty SHALL end the step as `invalid`, with no run started. At most `limit` inner runs of the step SHALL be open at the same time, and a run that waits at a gate is open.
 
 #### Scenario: A limit holds the third run back
 - **WHEN** a list of three items has the limit 2, and the first two runs wait at their gates
@@ -93,6 +113,14 @@ The kernel SHALL create an inner run and record its place in the outer run in on
 #### Scenario: The kernel is killed in the middle of a list
 - **WHEN** `loom serve` is killed at any step of a list of three items, and a new one starts
 - **THEN** the outer run goes to its end, and the store holds three inner runs of it
+
+### Requirement: A stop of the kernel is no failed launch
+
+A launch that ends because `loom serve` was killed or stopped SHALL be done again by the next one, for a step of every kind. It SHALL NOT count as one of the two failed launches after which a step ends as `invalid`.
+
+#### Scenario: The kernel stops three times in one step
+- **WHEN** `loom serve` is stopped three times during the launch of one step, and a fourth one runs on
+- **THEN** the step is launched again and the run goes on, and the journal holds each cut launch with its reason
 
 ### Requirement: The end of the outer run ends its inner runs
 

@@ -1,6 +1,8 @@
 package kernel
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -187,6 +189,9 @@ func (t Topology) checkInside(s Step) error {
 		return refuse("which reads a snapshot, and such a workflow cannot run inside another one yet")
 	}
 	for _, g := range s.Gives {
+		if s.Each != nil && !strings.HasSuffix(g.Name, "/*") && len(t.Kinds[g.Kind].Fields) > 0 {
+			return refuse("and gives %q with the kind %q, which has fields: with each it is a list, and a list has no fields. A file for each run, %s/*, has them", g.Name, g.Kind, g.Name)
+		}
 		g.Name = s.innerName(g)
 		if err := givesInside(inner, g); err != nil {
 			return refuse("and %w", err)
@@ -200,6 +205,9 @@ func (t Topology) checkInside(s Step) error {
 		out, ok := t.Memory[s.Memory[name]]
 		if !ok {
 			return refuse("and binds its memory %q to %q, which this workflow does not declare (declared memory: %s)", name, s.Memory[name], namesOr(t.Memory, "none"))
+		}
+		if in.Write && s.Each != nil {
+			return refuse("which writes to its memory %q, for every item of a list: each run starts from the same revision, so only what the last one writes would count", name)
 		}
 		if in.Write && !out.Write {
 			return refuse("which writes to its memory %q, and this workflow declares %q without write", name, s.Memory[name])
@@ -276,6 +284,59 @@ func coversPattern(patterns []string, on string) bool {
 		}
 		return strings.HasPrefix(start, p+"#")
 	})
+}
+
+// codeDigest returns the digest of the code of a local module: of its folder
+// and of each local package that its pyproject.toml names.
+func codeDigest(module string) (string, error) {
+	deps, err := pyprojectLocalPathDeps(module)
+	if err != nil {
+		return "", err
+	}
+	h := sha256.New()
+	for _, dir := range append([]string{module}, deps...) {
+		digest, err := DirDigest(dir)
+		if err != nil {
+			return "", err
+		}
+		fmt.Fprintln(h, digest)
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// moduleChanged says that the module of a step of an inner run is not the one
+// that it was when the outer run started. Loom keeps no copy of a local
+// module. So without this check two items of one list could get two versions
+// of one program, and nobody would see it.
+func (s Step) moduleChanged() error {
+	if s.ModuleDigest == "" {
+		return nil
+	}
+	now, err := codeDigest(s.Module)
+	if err != nil {
+		return fmt.Errorf("the module of the step cannot be read as it was when the outer run started: %w", err)
+	}
+	if now != s.ModuleDigest {
+		return fmt.Errorf("the module %s has changed since the outer run started, and every inner run gets the same program: start the outer run again", s.Module)
+	}
+	return nil
+}
+
+// UnboundMemory returns a line for each memory of an inner workflow that its
+// workflow step does not bind: the inner runs start without it.
+func (t Topology) UnboundMemory() []string {
+	var out []string
+	for _, s := range t.Steps {
+		if s.Inner == nil {
+			continue
+		}
+		for _, name := range slices.Sorted(maps.Keys(s.Inner.Topology.Memory)) {
+			if _, ok := s.Memory[name]; !ok {
+				out = append(out, fmt.Sprintf("step %q does not bind the memory %q of the workflow %q, so its runs start without it", s.ID, name, s.Inner.Topology.Name))
+			}
+		}
+	}
+	return out
 }
 
 // findWorkflow returns the folder of the workflow with this name beside the

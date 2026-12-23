@@ -79,7 +79,10 @@ func innerInputs(step Step, raw []byte) ([]json.RawMessage, error) {
 		}
 	}
 	inputs := make([]json.RawMessage, 0, len(items))
-	for _, item := range items {
+	for i, item := range items {
+		if step.Each != nil && strings.TrimSpace(textOf(item)) == "" {
+			return nil, fmt.Errorf("the item %d of %s is empty, and no run is started for it or for the others", i+1, step.Each.Of)
+		}
 		input, err := b.innerInput(step, item)
 		if err != nil {
 			return nil, err

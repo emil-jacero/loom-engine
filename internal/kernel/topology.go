@@ -654,6 +654,12 @@ type Step struct {
 	Inputs   map[string]Binding `json:"inputs,omitempty"`   // workflow
 	Memory   map[string]string  `json:"memory,omitempty"`   // workflow
 	Inner    *InnerWorkflow     `json:"inner,omitempty"`    // workflow
+
+	// ModuleDigest is the digest of the code of a local module, with the local
+	// packages that it uses. LoadWorkflow sets it on the steps of an inner
+	// workflow only: each inner run of a step gets the same program, or none
+	// (moduleChanged).
+	ModuleDigest string `json:"module_digest,omitempty"` // agent, process
 }
 
 // Step returns the step with the given id.

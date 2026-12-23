@@ -82,8 +82,8 @@ func (k *Kernel) next(ctx context.Context) (launch func() (bool, error), worked 
 		return nil, false, fmt.Errorf("run %s: ready at %q, which is no step that the kernel launches", run.ID, run.State)
 	}
 
-	if run.Launches >= MaxLaunches {
-		rec := Record{Outcome: Invalid, Error: fmt.Sprintf("%d launches returned no valid envelope", run.Launches)}
+	if failed := run.Launches - run.Cut; failed >= MaxLaunches {
+		rec := Record{Outcome: Invalid, Error: fmt.Sprintf("%d launches returned no valid envelope", failed)}
 		worked, err := k.leaveEnded(run, k.finish(run, rec))
 		return nil, worked, err
 	}
@@ -91,6 +91,14 @@ func (k *Kernel) next(ctx context.Context) (launch func() (bool, error), worked 
 	bundle, err := k.Store.Bundle(run)
 	if err != nil {
 		return nil, false, err
+	}
+	if changed := step.moduleChanged(); changed != nil {
+		if err := k.Store.Begin(run, bundle); err != nil {
+			worked, err := k.leaveEnded(run, err)
+			return nil, worked, err
+		}
+		worked, err := k.leaveEnded(run, k.finish(run, Record{Outcome: Invalid, Error: changed.Error()}))
+		return nil, worked, err
 	}
 	folder, remove, err := k.snapshotFolder(run, step)
 	if err != nil {
@@ -130,7 +138,13 @@ func (k *Kernel) launch(ctx context.Context, run Run, step Step, bundle []byte, 
 		// A person asked to stop the run, and the launch was cut for it.
 		return k.leaveEnded(run, k.Store.EndStopped(run.ID))
 	}
-	worked, err := k.recordLaunch(run, out, err)
+	var worked bool
+	if err != nil && ctx.Err() != nil {
+		// The kernel stops and cut the launch, so the launch has not failed.
+		worked, err = k.leaveEnded(run, k.Store.CutLaunch(run))
+	} else {
+		worked, err = k.recordLaunch(run, out, err)
+	}
 	if readErr != nil {
 		// The write of the launch's result is done or has failed; the
 		// failed read of the watch is returned now, as any other error of
