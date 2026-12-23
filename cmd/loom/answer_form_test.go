@@ -88,6 +88,7 @@ func (w formWorld) refused(t *testing.T, args []string, parts ...string) {
 // --- The Done when line of the slice ---
 
 func TestAnswerWithTheRequiredFieldMovesTheFormOnAndTheNextBundleHoldsIt(t *testing.T) {
+	// Scenario: Done when of S5
 	// Done when: a run that waits at a form with a required number field moves on after loom answer <run> go --field budget=5, the bundle of its next step holds the field budget with the number 5, and the same answer with no budget is refused with nothing written
 	// Fails when: loom answer <run> go --field budget=5 at the form decide fails, does not print the run as ready at publish, or the bundle of publish holds another answer than go at decide, or other fields than exactly budget with the number 5 (as the text "5")
 	w := newFormWorld(t)
@@ -102,6 +103,21 @@ func TestAnswerWithTheRequiredFieldMovesTheFormOnAndTheNextBundleHoldsIt(t *test
 	}
 	if want := map[string]any{"budget": float64(5)}; !reflect.DeepEqual(a["fields"], want) {
 		t.Errorf("the bundle of publish holds the fields %#v, want %v", a["fields"], want)
+	}
+}
+
+func TestAnswerReadsAFieldFlagWithAnEqualsSignAlike(t *testing.T) {
+	// Scenario: A field flag with an equals sign is read alike
+	// Guard: loom answer reads --field=<name>=<value> since S5; the owner kept it at verify (F211).
+	// Fails when: loom answer <run> go --field=budget=5 at the form decide fails, does not print the run as ready at publish, or the bundle of publish holds other fields than exactly budget with the number 5, as when the flag is read as the field "budget=5" or the value "=5"
+	w := newFormWorld(t)
+	got := loom(t, "answer", w.run, "go", "--field=budget=5")
+	if want := w.run + ": ready at publish"; strings.TrimSpace(got) != want {
+		t.Errorf("loom answer printed %q, want %q", strings.TrimSpace(got), want)
+	}
+	loom(t, "serve", "--drain")
+	if want := map[string]any{"budget": float64(5)}; !reflect.DeepEqual(w.answerOfPublish(t)["fields"], want) {
+		t.Errorf("the bundle of publish holds the fields %#v, want %v", w.answerOfPublish(t)["fields"], want)
 	}
 }
 

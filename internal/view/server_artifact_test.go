@@ -1,9 +1,13 @@
 package view_test
 
 import (
+	"database/sql"
 	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
@@ -201,8 +205,8 @@ func TestAnArtifactOfAnUnknownRunIsNotFoundAndChangesNothing(t *testing.T) {
 }
 
 func TestAnArtifactOnAnotherAddressNeedsTheToken(t *testing.T) {
-	// Interface sheet, Viewer server: every route passes the Host, Origin and token guard of the server
-	// Fails when: on a viewer with a token, GET plan.md with neither the token nor its cookie answers another status than 401 or gives the artifact; or the same request with ?token= does not answer 200 with plan.md
+	// Scenario: Another address needs the token
+	// Fails when: on a viewer with a token, GET plan.md with no token answers another status than 401 or gives the artifact; or the same request with the token in the header Authorization: Bearer or in ?token= does not answer 200 with plan.md
 	store := emptyStore(t)
 	id := planWaiting(t, store)
 	h := view.Server{Store: store, Workflows: t.TempDir(), Addr: otherAddr, Token: theToken}.Handler()
@@ -210,8 +214,141 @@ func TestAnArtifactOnAnotherAddressNeedsTheToken(t *testing.T) {
 	if status, body := answer(serve(h, get(otherAddr, path))); status != http.StatusUnauthorized || body == planText {
 		t.Errorf("GET plan.md with no token: status %d, want 401 and no artifact", status)
 	}
+	if status, body := answer(serve(h, bearer(get(otherAddr, path), theToken))); status != http.StatusOK || body != planText {
+		t.Errorf("GET plan.md with the token in the header: status %d with %q, want 200 with plan.md", status, body)
+	}
 	if status, body := answer(serve(h, get(otherAddr, path+"?token="+theToken))); status != http.StatusOK || body != planText {
-		t.Errorf("GET plan.md with the token: status %d with %q, want 200 with plan.md", status, body)
+		t.Errorf("GET plan.md with the token in the query: status %d with %q, want 200 with plan.md", status, body)
+	}
+}
+
+// --- The artifact route reads only what the store holds ---
+
+// storeIn opens a new store at <temp>/a/b/loom.db, so its artifact folder
+// is <temp>/a/b/artifacts, and returns the store and the path of its file.
+// A digest ../../secret then names <temp>/a/secret, inside the temp folder.
+func storeIn(t *testing.T) (*kernel.SQLite, string) {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "a", "b")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "loom.db")
+	store, err := kernel.OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { store.Close() })
+	return store, path
+}
+
+// endedWithRefs begins the current step of the run and ends it with done and
+// the artifact refs given, as they are, with no content stored for them.
+func endedWithRefs(t *testing.T, store *kernel.SQLite, id string, refs ...kernel.ArtifactRef) kernel.Run {
+	t.Helper()
+	r := fresh(t, store, id)
+	begun(t, store, r)
+	state, status, visits := kernel.Next(r.Topology, r.State, r.Visits, string(kernel.Done))
+	rec := kernel.Record{Outcome: kernel.Done, Output: json.RawMessage(`{"step":"` + r.State + `"}`), Artifacts: refs}
+	if err := store.Finish(r, rec, state, status, visits); err != nil {
+		t.Fatal(err)
+	}
+	return fresh(t, store, id)
+}
+
+// spoiledStepEnd sets the body of the nth loom.step.end entry of the run,
+// counted from 1, in the store's file, as a journal entry that the viewer
+// cannot read.
+func spoiledStepEnd(t *testing.T, path, id string, nth int, body string) {
+	t.Helper()
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var seq int64
+	err = db.QueryRow(`SELECT seq FROM journal WHERE run_id = ? AND event = ? ORDER BY seq LIMIT 1 OFFSET ?`,
+		id, kernel.EventStepEnd, nth-1).Scan(&seq)
+	if err != nil {
+		t.Fatalf("the journal of %s holds no step end %d: %v", id, nth, err)
+	}
+	if _, err := db.Exec(`UPDATE journal SET body = ? WHERE seq = ?`, body, seq); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAnArtifactWhoseContentIsGoneIsNotFoundAndChangesNothing(t *testing.T) {
+	// Scenario: An artifact whose content is gone is not found
+	// Guard: the route answers it since S3; the owner kept it at verify (F209).
+	// Fails when: GET plan.md of a run whose step delivered it, after its content file is gone from the store's artifact folder, answers another status than 404, or changes the run's row, its journal or the run list
+	store := emptyStore(t)
+	id := planWaiting(t, store)
+	refs, err := store.Artifacts.PutAll([]kernel.Artifact{md("plan.md", planText)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(store.Artifacts.Path(refs[0].Digest)); err != nil {
+		t.Fatal(err)
+	}
+	h := viewer(t, store)
+	before := storedOf(t, store, id)
+	if status, _, body := artifactOf(t, h, id, "plan.md"); status != http.StatusNotFound {
+		t.Errorf("GET plan.md whose content is gone: status %d, want 404: %s", status, body)
+	}
+	sameStore(t, before, storedOf(t, store, id))
+}
+
+func TestADigestThatIsNoFileNameReadsNothing(t *testing.T) {
+	// Scenario: A digest that is no file name reads nothing
+	// Guard: the route answers it since S3; the owner kept it at verify (F209).
+	// Fails when: GET plan.md of a run whose journal gives plan.md the digest ../../secret answers another status than 404, or gives the content of the file that the digest names outside the store's artifact folder
+	store, path := storeIn(t)
+	secret := filepath.Join(filepath.Dir(filepath.Dir(path)), "secret")
+	if err := os.WriteFile(secret, []byte("the secret outside the store"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.Artifacts.Path("../../secret"); got != secret {
+		t.Fatalf("the digest ../../secret names %s, want %s", got, secret)
+	}
+	r := created(t, store, reviewLoop)
+	endedWithRefs(t, store, r.ID, kernel.ArtifactRef{Name: "plan.md", MediaType: "text/markdown", Digest: "../../secret"})
+	status, _, body := artifactOf(t, viewer(t, store), r.ID, "plan.md")
+	if status != http.StatusNotFound || strings.Contains(body, "the secret outside the store") {
+		t.Errorf("GET plan.md with the digest ../../secret: status %d with %q, want 404 and nothing of the file outside the store", status, body)
+	}
+}
+
+func TestAStepEndThatCannotBeReadIsAServerError(t *testing.T) {
+	// Scenario: A step end that cannot be read is a server error
+	// Fails when: GET plan.md of a run whose journal holds a loom.step.end whose body does not decode (no JSON, or artifacts that are no list), the only step end or the earlier of two that delivered plan.md, answers another status than 500, as the 404 of a skipped entry or the 200 of the later delivery, or changes the run's row, its journal or the run list
+	rows := []struct {
+		name, body string
+		nth        int
+		twice      bool
+	}{
+		{"a body that is no JSON, the only step end", `this is no JSON`, 1, false},
+		{"artifacts that are no list, the only step end", `{"outcome": "done", "artifacts": "plan.md"}`, 1, false},
+		{"a body that is no JSON, the earlier of two step ends", `this is no JSON`, 1, true},
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			store, path := storeIn(t)
+			r := created(t, store, reviewLoop)
+			deliveredBy(t, store, r.ID, md("plan.md", planFirst))
+			if row.twice {
+				if _, err := store.AnswerGate(r.ID, kernel.GateAnswer{Method: kernel.MethodCommand, Answer: "revise"}); err != nil {
+					t.Fatal(err)
+				}
+				deliveredBy(t, store, r.ID, md("plan.md", planText))
+			}
+			spoiledStepEnd(t, path, r.ID, row.nth, row.body)
+			h := viewer(t, store)
+			before := storedOf(t, store, r.ID)
+			if status, _, body := artifactOf(t, h, r.ID, "plan.md"); status != http.StatusInternalServerError {
+				t.Errorf("GET plan.md of a run with a step end that does not decode: status %d, want 500: %s", status, body)
+			}
+			sameStore(t, before, storedOf(t, store, r.ID))
+		})
 	}
 }
 
@@ -228,6 +365,7 @@ type stubGate struct {
 }
 
 func TestAStubRunAtPlanServesItsPlanAndItsDocumentGivesTheReview(t *testing.T) {
+	// Scenario: Done when of S3
 	// Done when: GET /api/runs/{id}/artifacts/plan.md of a run of the stub workflow that waits at plan answers with the bytes of its plan.md, and its run document gives the waiting gate the kind review, the artifact plan.md and a page
 	// Fails when: for a run of workflows/stub of the repo whose step scope delivered plan.md, GET plan.md does not answer 200 with its bytes, or GET /api/runs/{id} does not give the waiting gate plan the gate_kind review, shows [plan.md] and page true
 	store := emptyStore(t)

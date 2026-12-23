@@ -132,7 +132,7 @@ func TestAnAbandonFromThePagesOwnOriginEndsTheRun(t *testing.T) {
 func TestAnAbandonWithoutTheTokenIsRefusedAndChangesNothing(t *testing.T) {
 	// Scenario: Another address needs the token to abandon
 	// Guard: the guard of every route refuses it already; it holds before the route exists.
-	// Fails when: on the address 100.64.0.1:7420, a request to abandon a waiting run with neither the token nor its cookie is answered with another status than 401, reaches Abandon, or changes the run's row or journal
+	// Fails when: on the address 100.64.0.1:7420, a request to abandon a waiting run with no token is answered with another status than 401, reaches Abandon, or changes the run's row or journal
 	h, a, id := abandonWithToken(t)
 	before := storedOf(t, a.store, id)
 	r := httptest.NewRequest(http.MethodPost, "/api/runs/"+id+"/abandon", strings.NewReader(wrongMemory))
@@ -146,23 +146,35 @@ func TestAnAbandonWithoutTheTokenIsRefusedAndChangesNothing(t *testing.T) {
 	sameStore(t, before, storedOf(t, a.store, id))
 }
 
-func TestAnAbandonWithTheCookieOfTheTokenEndsTheRun(t *testing.T) {
+func TestAnAbandonWithTheTokenInTheHeaderEndsTheRun(t *testing.T) {
 	// Scenario: Another address needs the token to abandon
-	// Fails when: on the address 100.64.0.1:7420, a request to abandon a waiting run that carries the cookie loom_view of the token is not answered with 200 and the status abandoned, or does not reach Abandon once
+	// Fails when: on the address 100.64.0.1:7420, a request to abandon a waiting run that carries the header Authorization: Bearer <token> is not answered with 200 and the status abandoned, or does not reach Abandon once
 	h, a, id := abandonWithToken(t)
-	c := viewCookie(serve(h, get(otherAddr, "/?token="+theToken)))
-	if c == nil {
-		t.Fatal("GET / with the token set no cookie loom_view")
-	}
 	r := httptest.NewRequest(http.MethodPost, "/api/runs/"+id+"/abandon", strings.NewReader(wrongMemory))
 	r.Host = otherAddr
 	r.Header.Set("Origin", "http://"+otherAddr)
 	r.Header.Set("Content-Type", "application/json")
-	r.AddCookie(&http.Cookie{Name: c.Name, Value: c.Value})
-	mustBeAbandoned(t, serve(h, r))
+	mustBeAbandoned(t, serve(h, bearer(r, theToken)))
 	if len(a.calls()) != 1 {
 		t.Fatalf("Abandon was called %d times, want once", len(a.calls()))
 	}
+}
+
+func TestAnAbandonWithTheTokenOnlyInACookieIsRefusedAndChangesNothing(t *testing.T) {
+	// Scenario: Another address needs the token to abandon
+	// Fails when: on the address 100.64.0.1:7420, a request to abandon a waiting run that carries the token only in a cookie loom_view, as a page on another port of the host sends it, is answered with another status than 401, reaches Abandon, or changes the run's row or journal
+	h, a, id := abandonWithToken(t)
+	before := storedOf(t, a.store, id)
+	r := httptest.NewRequest(http.MethodPost, "/api/runs/"+id+"/abandon", strings.NewReader(wrongMemory))
+	r.Host = otherAddr
+	r.Header.Set("Origin", "http://"+otherAddr)
+	r.Header.Set("Content-Type", "application/json")
+	r.AddCookie(&http.Cookie{Name: "loom_view", Value: theToken})
+	status, raw := answer(serve(h, r))
+	if status != http.StatusUnauthorized || len(a.calls()) != 0 {
+		t.Fatalf("an abandon with the token only in a cookie: status %d and %d calls of Abandon, want 401 and none: %s", status, len(a.calls()), raw)
+	}
+	sameStore(t, before, storedOf(t, a.store, id))
 }
 
 // --- The answers ---

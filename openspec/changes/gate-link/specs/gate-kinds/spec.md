@@ -24,7 +24,7 @@ A gate step in `workflow.json` SHALL take an optional `gate_kind`: `choice`, `re
 
 ### Requirement: A review declares what it shows and its page
 
-A review SHALL declare `shows`, a list of one or more artifact names. It MAY declare a `page` with a `module`, an optional `function` (default `annotate`) and `results`, which map the page results `approve` and `feedback` to answers of the gate. A page SHALL show exactly one artifact. The kernel MUST refuse `shows` or a `page` on a gate that is not a review, a review with nothing to show, and a page with two artifacts, no module, or a result that is unknown or maps to an undeclared answer.
+A review SHALL declare `shows`, a list of one or more artifact names. It MAY declare a `page` with a `module`, an optional `function` (default `annotate`) and `results`, which map the page results `approve` and `feedback` to answers of the gate. A page SHALL show exactly one artifact. The kernel MUST refuse `shows` or a `page` on a gate that is not a review, a review with nothing to show, a page with two artifacts, no module, or a result that is unknown or maps to an undeclared answer.
 
 #### Scenario: A review with a page starts a run
 - **WHEN** a gate declares `"gate_kind": "review"`, `"shows": ["plan.md"]` and a `page` with a module, the results `approve` and `feedback` mapped to declared answers, and no function
@@ -77,6 +77,22 @@ A form SHALL declare `fields`, a map from a field name to a field with a `type` 
 #### Scenario: A pick with no values is refused
 - **WHEN** a form declares a field `model` of the type `one_of` with no values
 - **THEN** `loom start` fails, names the field, and creates no run
+
+### Requirement: A name in a gate made only of blanks is refused
+
+The kernel MUST refuse an artifact that a review shows, a page function and a form field whose name is made only of blanks, as it refuses an empty name, and the refusal SHALL name the gate.
+
+#### Scenario: An artifact name made only of blanks is refused
+- **WHEN** a review declares `"shows": ["  "]`
+- **THEN** `loom start` fails, names the gate, and creates no run
+
+#### Scenario: A page function made only of blanks is refused
+- **WHEN** a review declares a page whose function is `"  "`
+- **THEN** `loom start` fails, names the gate, and creates no run
+
+#### Scenario: A field name made only of blanks is refused
+- **WHEN** a form declares a field whose name is `"  "`
+- **THEN** `loom start` fails, names the gate, and creates no run
 
 ### Requirement: Each method serves the gate kinds it can
 

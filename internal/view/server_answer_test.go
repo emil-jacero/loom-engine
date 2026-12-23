@@ -171,7 +171,7 @@ func TestAnAnswerFromThePagesOwnOriginMovesTheRunOn(t *testing.T) {
 func TestAnAnswerWithoutTheTokenIsRefusedAndChangesNothing(t *testing.T) {
 	// Scenario: Another address needs the token to answer
 	// Guard: the guard of every route refuses it already; it holds before the route exists.
-	// Fails when: on the address 100.64.0.1:7420, a request to answer a waiting gate with neither the token nor its cookie is answered with another status than 401, reaches Answer, or changes the run's row or journal
+	// Fails when: on the address 100.64.0.1:7420, a request to answer a waiting gate with no token is answered with another status than 401, reaches Answer, or changes the run's row or journal
 	h, a, id := answerWithToken(t)
 	before := storedOf(t, a.store, id)
 	r := httptest.NewRequest(http.MethodPost, "/api/runs/"+id+"/answer", strings.NewReader(looksRight))
@@ -185,23 +185,35 @@ func TestAnAnswerWithoutTheTokenIsRefusedAndChangesNothing(t *testing.T) {
 	sameStore(t, before, storedOf(t, a.store, id))
 }
 
-func TestAnAnswerWithTheCookieOfTheTokenMovesTheRunOn(t *testing.T) {
+func TestAnAnswerWithTheTokenInTheHeaderMovesTheRunOn(t *testing.T) {
 	// Scenario: Another address needs the token to answer
-	// Fails when: on the address 100.64.0.1:7420, a request to answer a waiting gate that carries the cookie loom_view of the token is not answered with 200 and the run's new status and state, or does not reach Answer once
+	// Fails when: on the address 100.64.0.1:7420, a request to answer a waiting gate that carries the header Authorization: Bearer <token> is not answered with 200 and the run's new status and state, or does not reach Answer once
 	h, a, id := answerWithToken(t)
-	c := viewCookie(serve(h, get(otherAddr, "/?token="+theToken)))
-	if c == nil {
-		t.Fatal("GET / with the token set no cookie loom_view")
-	}
 	r := httptest.NewRequest(http.MethodPost, "/api/runs/"+id+"/answer", strings.NewReader(looksRight))
 	r.Host = otherAddr
 	r.Header.Set("Origin", "http://"+otherAddr)
 	r.Header.Set("Content-Type", "application/json")
-	r.AddCookie(&http.Cookie{Name: c.Name, Value: c.Value})
-	mustMoveOn(t, serve(h, r))
+	mustMoveOn(t, serve(h, bearer(r, theToken)))
 	if len(a.calls()) != 1 {
 		t.Fatalf("Answer was called %d times, want once", len(a.calls()))
 	}
+}
+
+func TestAnAnswerWithTheTokenOnlyInACookieIsRefusedAndChangesNothing(t *testing.T) {
+	// Scenario: Another address needs the token to answer
+	// Fails when: on the address 100.64.0.1:7420, a request to answer a waiting gate that carries the token only in a cookie loom_view, as a page on another port of the host sends it, is answered with another status than 401, reaches Answer, or changes the run's row or journal
+	h, a, id := answerWithToken(t)
+	before := storedOf(t, a.store, id)
+	r := httptest.NewRequest(http.MethodPost, "/api/runs/"+id+"/answer", strings.NewReader(looksRight))
+	r.Host = otherAddr
+	r.Header.Set("Origin", "http://"+otherAddr)
+	r.Header.Set("Content-Type", "application/json")
+	r.AddCookie(&http.Cookie{Name: "loom_view", Value: theToken})
+	status, raw := answer(serve(h, r))
+	if status != http.StatusUnauthorized || len(a.calls()) != 0 {
+		t.Fatalf("an answer with the token only in a cookie: status %d and %d calls of Answer, want 401 and none: %s", status, len(a.calls()), raw)
+	}
+	sameStore(t, before, storedOf(t, a.store, id))
 }
 
 // --- The answers ---

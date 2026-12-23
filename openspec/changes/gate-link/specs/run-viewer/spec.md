@@ -2,6 +2,34 @@
 
 ## MODIFIED Requirements
 
+### Requirement: Only the person who started the viewer can reach it
+
+On a loopback address, the viewer SHALL refuse a request whose Host is not the address it listens on, and a request that names an Origin other than its own, with the HTTP status 403. On an address that is not a loopback address, `loom view` SHALL make a random token, print the URL with it, and refuse every request to a route under `/api/` that carries the token neither in the header `Authorization: Bearer <token>` nor in the query `?token=`, with the HTTP status 401.
+
+#### Scenario: A request from another site is refused
+- **WHEN** a request to the viewer names the Origin `http://evil.example`
+- **THEN** the viewer answers 403 and changes nothing
+
+#### Scenario: A request for another host name is refused
+- **WHEN** a request to the viewer on the loopback address carries the Host `evil.example:7420`
+- **THEN** the viewer answers 403
+
+#### Scenario: Another address needs the token
+- **WHEN** a person runs `loom view --addr 100.64.0.1:7420`
+- **THEN** it prints a URL that holds a token, a request to `/api/runs` without the token gets 401, a request with the token in the header or in the query gets 200, and no answer sets a cookie
+
+### Requirement: The viewer abandons a run only for the person who started it
+
+The viewer SHALL abandon a run, as `loom abandon` does with who asked `viewer`, only on a request to `POST /api/runs/{id}/abandon` that passes the same Host, Origin and token checks as every other request. A request that fails them SHALL change nothing in the store.
+
+#### Scenario: A request from another site abandons nothing
+- **WHEN** a request to abandon a waiting run names the Origin `http://evil.example`
+- **THEN** the viewer answers 403, and the run still waits with the same journal
+
+#### Scenario: Another address needs the token to abandon
+- **WHEN** `loom view` runs with `--addr 100.64.0.1:7420`, and a request to abandon a waiting run carries no token
+- **THEN** the viewer answers 401, and the run still waits with the same journal
+
 ### Requirement: The viewer shows a run from its journal
 
 For one run, the viewer SHALL show the run's steps in the order of the journal, each with its launches, and each launch with its model calls. Each call SHALL show its thinking, its text, its tool calls, its usage, its duration and its status. The viewer SHALL show a retry, a launch that failed with no valid envelope, a gate that waits with its gate kind, the answer of a gate with its method, and the end of the run.
@@ -16,6 +44,22 @@ For one run, the viewer SHALL show the run's steps in the order of the journal, 
 
 ## ADDED Requirements
 
+### Requirement: The token stays in the tab of the run page
+
+The viewer SHALL set no cookie and SHALL take no token from a cookie. The run page SHALL keep the token of its URL in the session storage of its tab, send it in the header `Authorization: Bearer <token>` with each request, and put it in the query only for the stream of a run, which a browser opens with no header. So a page on another port of the same host, such as a review page, gets no token. The files of the page hold no run data and need no token.
+
+#### Scenario: The page files need no token
+- **WHEN** `loom view` runs with `--addr 100.64.0.1:7420`, and a request for the page carries no token
+- **THEN** the viewer answers 200 with the page, which holds no run data
+
+#### Scenario: A cookie is no token
+- **WHEN** `loom view` runs with `--addr 100.64.0.1:7420`, and a request to `/api/runs` carries the token only in a cookie `loom_view`
+- **THEN** the viewer answers 401
+
+#### Scenario: The run page sends the token in the header
+- **WHEN** a person opens the URL that `loom view --addr 100.64.0.1:7420` printed, and the run page asks for the list of runs
+- **THEN** the request carries the header `Authorization: Bearer <token>`, and the browser holds no cookie of the viewer
+
 ### Requirement: The viewer answers a gate only for the person who started it
 
 The viewer SHALL answer a gate, and start the review page of a gate, only on a request to `POST /api/runs/{id}/answer` or `POST /api/runs/{id}/page` that passes the same Host, Origin and token checks as every other request. A request that fails them SHALL change nothing in the store and start no page.
@@ -25,7 +69,7 @@ The viewer SHALL answer a gate, and start the review page of a gate, only on a r
 - **THEN** the viewer answers 403, and the run still waits with the same journal
 
 #### Scenario: Another address needs the token to answer
-- **WHEN** `loom view` runs with `--addr 100.64.0.1:7420`, and a request to answer a waiting gate carries neither the token nor its cookie
+- **WHEN** `loom view` runs with `--addr 100.64.0.1:7420`, and a request to answer a waiting gate carries no token
 - **THEN** the viewer answers 401, and the run still waits with the same journal
 
 #### Scenario: A request from another site starts no page
@@ -80,6 +124,22 @@ The body of an answer SHALL be one JSON object of the type `application/json`, a
 - **WHEN** a person's page asks for `notes.md` of a run whose steps delivered no artifact of that name
 - **THEN** the viewer answers 404, and changes nothing
 
+### Requirement: The artifact route reads only what the store holds
+
+The artifact route SHALL answer 404 for an artifact whose content the store does not hold, and for an artifact whose digest in the journal is no bare file name, so that it reads no file outside the store. It SHALL answer 500 when the journal of the run holds a step end that it cannot read.
+
+#### Scenario: An artifact whose content is gone is not found
+- **WHEN** a person's page asks for `plan.md` of a run whose step delivered it, and the store no longer holds its content
+- **THEN** the viewer answers 404, and changes nothing
+
+#### Scenario: A digest that is no file name reads nothing
+- **WHEN** a person's page asks for `plan.md` of a run whose journal gives it the digest `../../secret`
+- **THEN** the viewer answers 404, and reads no file outside the store
+
+#### Scenario: A step end that cannot be read is a server error
+- **WHEN** a person's page asks for an artifact of a run whose journal holds a step end that does not decode
+- **THEN** the viewer answers 500, and changes nothing
+
 ### Requirement: The viewer opens the review page of a gate
 
 `POST /api/runs/{id}/page` SHALL start the page of the waiting review gate, as `loom open` does, and answer 200 with its address: the request's host and the page's port. While that page is open, it SHALL give the same address and start no other. It SHALL save the page's result with the method `annotate` and stop the page; a result with no decision stores nothing. It SHALL answer 404 for an unknown run, 409 when the run waits at no review gate with a page, and 501 when it cannot start a page.
@@ -108,6 +168,26 @@ The body of an answer SHALL be one JSON object of the type `application/json`, a
 - **WHEN** a person's page sends a page request, and the page fails to start
 - **THEN** the viewer answers 500 with the error's message, and the run still waits with the same journal
 
+### Requirement: A page for another gate replaces the open page
+
+When a page of a run is open and the run now waits at another gate, or at the same gate for another artifact, a page request SHALL stop the open page and start the page of the gate as it is now.
+
+#### Scenario: A page for a new gate replaces the open page
+- **WHEN** a page of a waiting gate is open, the run now waits at another review gate, and a person's page sends a page request
+- **THEN** the viewer stops the open page, starts the page of the new gate, and answers 200 with its address
+
+### Requirement: The viewer keeps the error of a page
+
+When a page that the viewer opened fails, or the result that it handed in cannot be saved, the viewer SHALL keep the error. The run document SHALL give it to the waiting gate as `page_error` until a new page of that run opens, and the stream of the run SHALL send the document again when it changes.
+
+#### Scenario: A result that cannot be saved is shown on the run page
+- **WHEN** the viewer opened the page of a waiting gate, and saving the result that the page handed in fails
+- **THEN** the run still waits with the same journal, the page is stopped, and the run document gives the waiting gate a `page_error` that says why
+
+#### Scenario: A page that fails is shown on the run page
+- **WHEN** the viewer opened the page of a waiting gate, and the page fails before it hands in a result
+- **THEN** the run still waits with the same journal, and the run document gives the waiting gate a `page_error` that says why
+
 ### Requirement: The run page answers a waiting gate
 
 For a waiting gate, the run page SHALL show its kind, the text of each artifact a review shows, a button per answer, a comment box, and an input per field of a form. A button SHALL open a confirm that names the answer, and only a confirm SHALL send it. A review with a page SHALL get a button that opens the page in a new tab. The run document SHALL give a waiting gate its kind, what it shows, its fields and whether it has a page. In a replay the controls follow the run as it is now.
@@ -131,3 +211,19 @@ For a waiting gate, the run page SHALL show its kind, the text of each artifact 
 #### Scenario: In a replay the gate controls follow the run as it is now
 - **WHEN** a person replays a delivered run at the entry where it waited at its gate
 - **THEN** the page shows no answer buttons and no page button for that gate
+
+### Requirement: The page button shows a message
+
+By the page button, the run page SHALL show the page's address when the browser blocks the new tab, the status and message of a refused page request, and the `page_error` of the waiting gate.
+
+#### Scenario: A blocked tab shows the address
+- **WHEN** a person presses the page button, and the browser blocks the new tab
+- **THEN** the page shows the page's address by the button
+
+#### Scenario: A refused page request shows why
+- **WHEN** a person presses the page button, and the viewer refuses the page request
+- **THEN** the page shows the status and the message of the refusal by the button
+
+#### Scenario: A page error is shown by the page button
+- **WHEN** a person opens a run whose waiting review gate has a `page_error`
+- **THEN** the page shows that error by the page button

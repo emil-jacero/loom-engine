@@ -127,7 +127,7 @@ func TestAPageRequestFromThePagesOwnOriginStartsThePage(t *testing.T) {
 func TestAPageRequestWithoutTheTokenIsRefusedAndStartsNoPage(t *testing.T) {
 	// Scenario: (requirement) The viewer answers a gate only for the person who started it
 	// Guard: the guard of every route refuses it already; it holds before the route exists.
-	// Fails when: on the address 100.64.0.1:7420, a request to start the page of a waiting review gate with neither the token nor its cookie is answered with another status than 401, or reaches Page
+	// Fails when: on the address 100.64.0.1:7420, a request to start the page of a waiting review gate with no token is answered with another status than 401, or reaches Page
 	store := emptyStore(t)
 	id := planWaiting(t, store)
 	p := &pages{}
@@ -139,6 +139,44 @@ func TestAPageRequestWithoutTheTokenIsRefusedAndStartsNoPage(t *testing.T) {
 	if status != http.StatusUnauthorized || len(p.calls()) != 0 {
 		t.Fatalf("a page request with no token: status %d and %d calls of Page, want 401 and none: %s", status, len(p.calls()), raw)
 	}
+}
+
+// pageWithToken is a viewer on otherAddr with theToken and a fake Page,
+// over a store that holds one run that waits at the review gate plan, and a
+// POST /api/runs/<id>/page from the viewer's own Origin with no token.
+func pageWithToken(t *testing.T) (http.Handler, *pages, *http.Request, func() stored) {
+	t.Helper()
+	store := emptyStore(t)
+	id := planWaiting(t, store)
+	p := &pages{}
+	h := view.Server{Store: store, Workflows: t.TempDir(), Addr: otherAddr, Token: theToken, Page: p.page}.Handler()
+	r := httptest.NewRequest(http.MethodPost, "/api/runs/"+id+"/page", nil)
+	r.Host = otherAddr
+	r.Header.Set("Origin", "http://"+otherAddr)
+	return h, p, r, func() stored { return storedOf(t, store, id) }
+}
+
+func TestAPageRequestWithTheTokenInTheHeaderStartsThePage(t *testing.T) {
+	// Scenario: (requirement) The viewer answers a gate only for the person who started it
+	// Fails when: on the address 100.64.0.1:7420, a request to start the page of a waiting review gate that carries the header Authorization: Bearer <token> is not answered with 200, or does not reach Page exactly once
+	h, p, r, _ := pageWithToken(t)
+	status, raw := answer(serve(h, bearer(r, theToken)))
+	if status != http.StatusOK || len(p.calls()) != 1 {
+		t.Fatalf("a page request with the token in the header: status %d and %d calls of Page, want 200 and one: %s", status, len(p.calls()), raw)
+	}
+}
+
+func TestAPageRequestWithTheTokenOnlyInACookieIsRefusedAndStartsNoPage(t *testing.T) {
+	// Scenario: A cookie is no token
+	// Fails when: on the address 100.64.0.1:7420, a request to start the page of a waiting review gate that carries the token only in a cookie loom_view, as a form POST of a page on another port of the host sends it, is answered with another status than 401, reaches Page, or changes the run's row or journal
+	h, p, r, now := pageWithToken(t)
+	before := now()
+	r.AddCookie(&http.Cookie{Name: "loom_view", Value: theToken})
+	status, raw := answer(serve(h, r))
+	if status != http.StatusUnauthorized || len(p.calls()) != 0 {
+		t.Fatalf("a page request with the token only in a cookie: status %d and %d calls of Page, want 401 and none: %s", status, len(p.calls()), raw)
+	}
+	sameStore(t, before, now())
 }
 
 // --- The answers ---

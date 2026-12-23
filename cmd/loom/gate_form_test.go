@@ -123,3 +123,19 @@ func mustRefuseTheGate(t *testing.T, gate string, parts ...string) {
 	mustContain(t, "the error of loom start", got, parts...)
 	mustCreateNoRun(t)
 }
+
+func TestCheckAndStartRefuseAFieldNameMadeOnlyOfBlanks(t *testing.T) {
+	// Scenario: A field name made only of blanks is refused
+	// Guard: the topology check refuses it since S5; the owner kept it at verify (F213).
+	// Fails when: loom check or loom start takes a form that declares a field whose name is "  ", alone or beside a well-formed field, gives an error that does not name the gate sign-off, or loom start creates a run
+	rows := []struct{ name, gate string }{
+		{"the only field", `"gate_kind": "form", "fields": {"  ": {"type": "text"}}`},
+		{"beside a well-formed field", `"gate_kind": "form", "fields": {"budget": {"type": "number"}, "  ": {"type": "text"}}`},
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			gatesEnv(t, row.gate)
+			mustRefuseTheGate(t, row.gate, "sign-off")
+		})
+	}
+}

@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -243,5 +245,163 @@ func TestViewStopsTheOpenPageWhenItStops(t *testing.T) {
 	w.stillWaits(t)
 	if after := loom(t, "feedback", "list", w.run); after != list {
 		t.Errorf("loom view's stop changed the list:\nbefore:\n%s\nafter:\n%s", list, after)
+	}
+}
+
+// --- A page for another gate replaces the open page ---
+
+// twoReviewsTopology writes report.md and notes.md, then waits at the review
+// review, which shows report.md, and on approve at the review check, which
+// shows notes.md. Both have the page of the fake page module.
+var twoReviewsTopology = `{
+  "schema": "loom.workflow/v1",
+  "name": "two-reviews",
+  "entry": "write",
+  "steps": {
+    "write": {"kind": "agent", "module": "./modules/write", "max_visits": 3, "on": {"done": "review"}},
+    "review": {"kind": "gate", "answers": ["approve", "revise"], "on": {"approve": "check", "revise": "write"},
+      ` + reviewGateFor("./modules/fakepage", "report.md") + `},
+    "check": {"kind": "gate", "answers": ["approve", "revise"], "on": {"approve": "publish", "revise": "write"},
+      ` + reviewGateFor("./modules/fakepage", "notes.md") + `},
+    "publish": {"kind": "agent", "module": "./modules/publish", "on": {"done": "deliver"}}
+  },
+  "feedback": {
+    "scopes": {"style": "How the report is written and laid out."},
+    "artifacts": {"report.md": {}, "notes.md": {}}
+  }
+}`
+
+func TestViewReplacesTheOpenPageWithThePageOfANewGate(t *testing.T) {
+	// Scenario: A page for a new gate replaces the open page
+	// Guard: viewPages.Open replaces a page of a gate that no longer waits since S4; the owner kept it at verify (F207).
+	// Fails when: after a page of the review gate review is open and the run, answered approve from the command line, now waits at the review gate check, a page request through loom view is not answered with 200 and the address localhost:<the port of a second page>, the second page does not show notes.md, or the first page's address still answers
+	w := servedPageWorld(t, twoReviewsTopology, posts())
+	w.stillWaits(t)
+	startView(t, "--addr", pageViewAddr)
+	first := openedPage(t, w.run)
+	loom(t, "answer", w.run, "approve")
+	if got := recorded(t, w.run); got.Status != "waiting" || got.State != "check" {
+		t.Fatalf("the run is %s at %s after approve, want waiting at check", got.Status, got.State)
+	}
+	second := openedPage(t, w.run)
+	call := w.nthCall(t, 2)
+	if call.Name != "notes.md" {
+		t.Errorf("the second page shows %q, want notes.md, the artifact of the gate check", call.Name)
+	}
+	if want := "localhost:" + call.HostPort(); second != want {
+		t.Errorf("the page request at check answered the address %q, want %q: the port of the new page", second, want)
+	}
+	eventually(t, 10*time.Second, "the first page's address "+first+" no longer answers once the page of check is open", func() bool {
+		return !answers(first)
+	})
+}
+
+// --- The viewer keeps the error of a page ---
+
+// gateStep is the last step of the run document, with the keys that the
+// tests of the page error read.
+type gateStep struct {
+	ID        string  `json:"id"`
+	Status    string  `json:"status"`
+	PageError *string `json:"page_error"`
+}
+
+// waitingGateDoc gets the run document of the run from loom view on
+// pageViewAddr, and returns its last step.
+func waitingGateDoc(t *testing.T, id string) (gateStep, string) {
+	t.Helper()
+	client := http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Get("http://" + pageViewAddr + "/api/runs/" + id)
+	if err != nil {
+		t.Fatalf("GET /api/runs/%s: %v", id, err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/runs/%s: status %d: %s", id, resp.StatusCode, raw)
+	}
+	var d struct {
+		Steps []gateStep `json:"steps"`
+	}
+	if err := json.Unmarshal(raw, &d); err != nil || len(d.Steps) == 0 {
+		t.Fatalf("the run document %s: %v", raw, err)
+	}
+	return d.Steps[len(d.Steps)-1], string(raw)
+}
+
+// pageErrorHolds waits until the waiting gate review of the run document has
+// a page_error that holds each part, and fails the test when it does not
+// within 15 seconds.
+func pageErrorHolds(t *testing.T, id string, parts ...string) {
+	t.Helper()
+	eventually(t, 15*time.Second, "the waiting gate review gets a page_error that holds "+strings.Join(parts, ", "), func() bool {
+		gate, _ := waitingGateDoc(t, id)
+		if gate.ID != "review" || gate.Status != "waiting" || gate.PageError == nil {
+			return false
+		}
+		for _, p := range parts {
+			if !strings.Contains(*gate.PageError, p) {
+				return false
+			}
+		}
+		return true
+	})
+}
+
+// failingPage makes the fake page of the world end on its own with the
+// status 4 once it has started, and send no result.
+func (w pageWorld) failingPage(t *testing.T) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(w.page, "page.json"), []byte(`{"posts": [], "exit": 4}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestViewShowsAResultThatCannotBeSavedOnTheRunPage(t *testing.T) {
+	// Scenario: A result that cannot be saved is shown on the run page
+	// Fails when: after the page that loom view opened hands in a feedback whose comment repeats f-999, a record that the store does not hold, so that AnswerGate refuses it, the run document does not give the waiting gate review a page_error that names f-999, the run's row or journal changes, or the page's address still answers
+	w := newPageWorld(t, pageGate, posts(result("feedback", "one remark",
+		repairComment("report.md", "gamma three", "again", "f-999"))))
+	before := recorded(t, w.run)
+	startView(t, "--addr", pageViewAddr)
+	addr := openedPage(t, w.run)
+	pageErrorHolds(t, w.run, "f-999")
+	if got := recorded(t, w.run); !reflect.DeepEqual(got, before) {
+		t.Errorf("a result that cannot be saved changed the run:\nbefore %+v\nafter  %+v", before, got)
+	}
+	w.stillWaits(t)
+	eventually(t, 10*time.Second, "the page's address "+addr+" no longer answers after its result was refused", func() bool {
+		return !answers(addr)
+	})
+}
+
+func TestViewShowsAPageThatFailsOnTheRunPage(t *testing.T) {
+	// Scenario: A page that fails is shown on the run page
+	// Fails when: after the page that loom view opened ends on its own before it hands in a result, the run document does not give the waiting gate review a page_error that says the page ended before it handed in a result, or the run's row or journal changes
+	w := newPageWorld(t, pageGate, posts())
+	w.failingPage(t)
+	before := recorded(t, w.run)
+	startView(t, "--addr", pageViewAddr)
+	openedPage(t, w.run)
+	pageErrorHolds(t, w.run, "ended before it handed in a result")
+	if got := recorded(t, w.run); !reflect.DeepEqual(got, before) {
+		t.Errorf("a page that fails changed the run:\nbefore %+v\nafter  %+v", before, got)
+	}
+	w.stillWaits(t)
+}
+
+func TestViewClearsThePageErrorWhenANewPageOfTheRunOpens(t *testing.T) {
+	// Scenario: A page that fails is shown on the run page
+	// Fails when: the page_error of the waiting gate review, kept after its page failed, is still in the run document once a new page of the run has opened through a second page request, or the second request does not start a second page
+	w := newPageWorld(t, pageGate, posts())
+	w.failingPage(t)
+	startView(t, "--addr", pageViewAddr)
+	openedPage(t, w.run)
+	pageErrorHolds(t, w.run, "ended before it handed in a result")
+	w.nextPosts(t, posts())
+	openedPage(t, w.run)
+	w.nthCall(t, 2)
+	if gate, raw := waitingGateDoc(t, w.run); gate.PageError != nil {
+		t.Errorf("the waiting gate keeps the page_error %q after a new page opened: %s", *gate.PageError, raw)
 	}
 }

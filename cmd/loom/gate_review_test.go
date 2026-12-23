@@ -338,3 +338,31 @@ func TestAnswerAtAnOldGateThatListsOnlyAPageMovesTheRunOn(t *testing.T) {
 	mustHaveLines(t, "loom status", loom(t, "status", w.run), "gate      review", "methods   command, viewer, annotate")
 	mustContain(t, "the output of loom answer", loom(t, "answer", w.run, "approve"), w.run+": ready at publish")
 }
+
+// --- A name in a gate made only of blanks is refused ---
+
+func TestCheckAndStartRefuseAnArtifactNameMadeOnlyOfBlanks(t *testing.T) {
+	// Scenario: An artifact name made only of blanks is refused
+	// Guard: the topology check refuses it since S2; the owner kept it at verify (F213).
+	// Fails when: loom check or loom start takes a review that declares "shows": ["  "], with or without a page, gives an error that does not name the gate sign-off, or loom start creates a run
+	rows := []struct{ name, gate string }{
+		{"a review with no page", `"gate_kind": "review", "shows": ["  "]`},
+		{"a review with a page", `"gate_kind": "review", "shows": ["  "], ` + plannotatorPage},
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			gatesEnv(t, row.gate)
+			mustRefuseTheGate(t, row.gate, "sign-off")
+		})
+	}
+}
+
+func TestCheckAndStartRefuseAPageFunctionMadeOnlyOfBlanks(t *testing.T) {
+	// Scenario: A page function made only of blanks is refused
+	// Guard: the topology check refuses it since S2; the owner kept it at verify (F213).
+	// Fails when: loom check or loom start takes a review whose page declares the function "  ", gives an error that does not name the gate sign-off, or loom start creates a run
+	gate := `"gate_kind": "review", "shows": ["plan.md"],
+		"page": {"module": "./modules/plannotator", "function": "  ", "results": {"approve": "approve", "feedback": "revise"}}`
+	gatesEnv(t, gate)
+	mustRefuseTheGate(t, gate, "sign-off")
+}

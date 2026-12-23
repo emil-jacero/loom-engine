@@ -71,6 +71,11 @@ type Server struct {
 	// review gate with a page. It answers the error of the start when the
 	// page does not start.
 	Page func(ctx context.Context, run, host string) (address string, err error)
+	// PageError answers the error of the last page that the viewer opened
+	// for the run, when that page failed or its result could not be saved,
+	// and "" otherwise. cmd/loom gives it. The run document gives it to the
+	// waiting gate as page_error. Nil means no page error.
+	PageError func(run string) string
 }
 
 // StartRequest is the JSON object of POST /api/runs: the arguments of loom
