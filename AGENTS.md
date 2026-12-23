@@ -2,6 +2,18 @@
 
 The Loom kernel, a Go program, its workflow folders under `workflows/`, and its Dagger modules in Python. Start with `README.md` and `docs/README.md`.
 
+## The branch next, until January 2027
+
+The owner wants most of the roadmap built by several agents at once, and decided these rules on 2026-12-23. They hold for work that goes into the branch `next`. Where they differ from a rule below or from a rule of the flow, they win. This section is removed when `next` goes into `main`.
+
+- **The seams come first.** The document `docs/seams.md` in `loom-design` says what each thread builds, where two threads meet, and who owns which file. Read it before anything else.
+- **No approval by the owner.** The plan gate and the result gate are off, and no pull request into `next` waits for the owner, a breaking one included. A breaking change still says in its pull request what it breaks.
+- **The agent starts its own steps.** It runs idea, build, verify and ship one after the other. It answers the questions of the Idea phase itself, by the seams, the roadmap and the principles, and records each answer as its own.
+- **The agent merges.** It works on a branch in a git worktree of its own, and opens a pull request into `next`. It merges when the tests and the checks pass, and a fresh session has verified the change.
+- **Nobody but the owner merges into `main`.** No agent pushes to it.
+- **Small test runs that call a model are allowed.** Scored experiments, such as the recall tests of milestone 8, still need the word of the owner. The automatic tests still call no model.
+- **What still goes to the owner** is listed at the end of `docs/seams.md`.
+
 ## How work is done here
 
 Loom uses the [Idea to Code](https://github.com/emil-jacero/idea-to-code) flow. Feature work goes through an OpenSpec change, in five steps. The owner starts each of the first four, with its command or in words:

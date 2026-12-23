@@ -9,9 +9,10 @@ repo:
   side_steps: on
   glossary: "GLOSSARY.md"
   adr_folder: "docs/adr/"
+  # Off on the branch next only (owner, 2026-12-23). Turn both on again when next goes into main.
   gates:
-    plan: on
-    result: on
+    plan: off
+    result: off
   commands:
     check: "sh scripts/check.sh"
     test: "sh scripts/test.sh"
@@ -30,7 +31,7 @@ repo:
       body: "write a body when the diff does not say why: the reason, the rule that the change follows, what was tried and rejected, or what the owner decided (\"Decided by the owner.\"). Wrap lines at 72 characters. Use plain sentences or a short list, and do not restate the diff. A small, obvious change needs no body."
       added:
         - "Code that `dagger generate -y` writes goes into the same commit as the source change that made it."
-        - "Work commits directly on `main` (owner, 2026-12-13). Never force-push `main`."
+        - "Work goes into the branch `next` through a pull request (owner, 2026-12-23). Never push to `main`, and never force-push `next`."
         - "Add files by path. Never use `git add -A` or `git add .`."
         - "Outside a change built through the flow, commit only when the owner asks. For a docs change, the ask for the change is that ask (`## How work is done here` in `AGENTS.md`)."
       read:
@@ -54,7 +55,7 @@ repo:
         - "A decision that is no architectural decision is no ADR. A change writes it into its `design.md`, and its behaviour into a spec. The `decisions.md` of a milestone folder holds such a decision that was an ADR until 2026-12-04, and one that no change holds (owner, 2026-12-04)."
         - "For a change, an ADR is written in explore, never in propose."
         - "The rules of a milestone's test are one document with numbered points, in the folder of that milestone. It is no ADR, and `docs/adr/` never holds it. Its status line names which points are the owner's. The specs of the change that builds the test check the code against the document, so the document needs no part of its own for that (owner, 2026-12-02, and its place 2026-12-04)."
-    merge: "Work commits directly on `main` (owner, 2026-12-13). When a pull request is used, the owner merges it and the agent merges none."
+    merge: "On the branch `next` the agent merges its own pull request into `next`, a breaking one included, when the tests and the checks pass and a fresh session has verified the change (owner, 2026-12-23). Only the owner merges into `main`."
     written_standards:
       - "docs/principles.md"
       - "docs/test-strategy.md"
