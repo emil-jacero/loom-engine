@@ -64,7 +64,8 @@ class Outside:
         gateway_proxy: Secret | None = None,
     ) -> str:
         """Run the script and return what it printed and what was found."""
-        config = json.loads(await bundle.contents())["config"]
+        given = json.loads(await bundle.contents())
+        config = given["config"]
         box: Container = core().container().from_(IMAGE).with_exec(["apk", "add", "--no-cache", "git", "curl"])
         for name, secret in (
             ("LOOM_CONNECTION_SERVICE", connection_service),
@@ -76,6 +77,7 @@ class Outside:
         ):
             if secret:
                 box = box.with_secret_variable(name, secret)
+        box = box.with_env_variable("RUN", given["run"])
         box = box.with_exec(["sh", "-c", config["script"]], expect=ReturnType.ANY)
         printed = await box.stdout() + await box.stderr()
 
