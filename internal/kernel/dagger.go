@@ -97,17 +97,19 @@ func (d Dagger) Prepare(ctx context.Context, run Run, s Step) error {
 	if d.Engines == nil || len(s.Grants) > 0 {
 		return nil
 	}
-	// The steps of a run are copied when it starts. One that started before
-	// the network was closed has no grant for what its step reads by now.
-	before, err := d.Engines.BeganBeforeEngines(run.ID)
-	if err != nil || !before {
-		return err
-	}
+	// The steps of a run are copied when it starts, and the code of their
+	// modules is not. So a run that started before its step got a grant, such
+	// as one from before the network was closed, would be refused everything.
 	now, err := LoadWorkflow(run.Module)
-	if step, ok := now.Topology.Step(s.ID); err == nil && (!ok || len(step.Grants) == 0) {
+	if err != nil {
+		// Nobody can tell. A run from before the closed engine rather waits.
+		if before, err := d.Engines.BeganBeforeEngines(run.ID); err != nil || !before {
+			return err
+		}
+	} else if step, ok := now.Topology.Step(s.ID); !ok || len(step.Grants) == 0 {
 		return nil
 	}
-	return fmt.Errorf("%w: it began before Loom closed the network of its steps, and its step %s may have no grant for what it reads. "+
+	return fmt.Errorf("%w: it began before its step %s got a grant for what it reads. "+
 		"It waits. Finish it with LOOM_ENGINE=open loom serve, or give it up with loom abandon %s", ErrSkipRun, s.ID, run.ID)
 }
 
@@ -195,6 +197,7 @@ func (d Dagger) settle(ctx context.Context, dir string, leave *engineLeave) {
 	if leave == nil || ctx.Err() != nil {
 		return
 	}
+	d.Closed.forgetBuilds() // the engine may have dropped one
 	asked, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	if d.construct(asked, dir, leave, nil) == nil { // a session that does nothing

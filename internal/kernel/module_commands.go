@@ -41,6 +41,12 @@ type language struct {
 	filled *regexp.Regexp
 }
 
+func init() {
+	for _, ending := range []string{".tsx", ".mts", ".js", ".mjs"} {
+		commandCalls[ending] = commandCalls[".ts"]
+	}
+}
+
 // notSource are the folders of a module that Dagger generates, and its tests.
 var notSource = []string{"sdk", "clients", "tests", filepath.Join("internal", "dagger"), "node_modules", "__pycache__"}
 
@@ -78,8 +84,11 @@ func checkCommands(step, module string) error {
 			return err
 		}
 		rule, ok := commandCalls[filepath.Ext(path)]
-		if !ok || !e.Type().IsRegular() {
+		if !ok {
 			return nil
+		}
+		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() { // a link counts as what it leads to
+			return err
 		}
 		raw, err := os.ReadFile(path)
 		if err != nil {
@@ -138,6 +147,12 @@ next:
 					to++
 				}
 				to++
+			}
+			// Only the long quotes go over the end of a line. A single one that
+			// does is no quote, such as one in a regular expression.
+			if end := bytes.IndexByte(source[i:], '\n'); len(quote) == 1 && quote != "`" && end >= 0 && to > i+end && !bytes.Contains(source[i:to], []byte("\\\n")) {
+				i += end
+				continue next
 			}
 			to = min(to+len(quote), len(source))
 			var keep *regexp.Regexp

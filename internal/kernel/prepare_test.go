@@ -84,12 +84,6 @@ func TestARunFromBeforeTheClosedEngineIsNotLost(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	if err := d.Prepare(ctx, run, research); err != nil {
-		t.Errorf("a run with no step behind it: %v", err)
-	}
-	if _, err := store.db.Exec(`INSERT INTO journal (run_id, time, event, step, attrs, body) VALUES (?, '', ?, 'scope', '{}', '{}')`, run.ID, EventStepEnd); err != nil {
-		t.Fatal(err)
-	}
 	if err := d.Prepare(ctx, run, research); !errors.Is(err, ErrSkipRun) {
 		t.Errorf("the step that lacks its grant: %v", err)
 	}
@@ -98,8 +92,14 @@ func TestARunFromBeforeTheClosedEngineIsNotLost(t *testing.T) {
 	}
 	moved := run
 	moved.Module = t.TempDir() // nobody can tell what the step needs
+	if err := d.Prepare(ctx, moved, scope); err != nil {
+		t.Errorf("a new run whose folder is gone: %v", err)
+	}
+	if _, err := store.db.Exec(`INSERT INTO journal (run_id, time, event, step, attrs, body) VALUES (?, '', ?, 'scope', '{}', '{}')`, run.ID, EventStepEnd); err != nil {
+		t.Fatal(err)
+	}
 	if err := d.Prepare(ctx, moved, scope); !errors.Is(err, ErrSkipRun) {
-		t.Errorf("a run whose folder is gone: %v", err)
+		t.Errorf("an old run whose folder is gone: %v", err)
 	}
 	granted, _ := wf.Topology.Step("research")
 	if err := d.Prepare(ctx, run, granted); err != nil {

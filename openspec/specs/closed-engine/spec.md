@@ -26,9 +26,9 @@ When the engine stops while a `loom` process uses it, a launch under way SHALL f
 - **WHEN** the container of the engine stops while a step runs
 - **THEN** one launch fails, and the second one goes through on the engine that was started again
 
-### Requirement: A run from before the closed engine is not lost
+### Requirement: A run from before its grant is not lost
 
-The kernel SHALL NOT launch a step with no grant on the closed engine when its run began before Loom recorded the engine of a run and the workflow folder has a grant for that step now. It SHALL leave the run as it is, go on with the next run, and say on standard error how a person finishes it.
+The kernel SHALL NOT launch a step with no grant on the closed engine when the workflow folder has a grant for that step now, or when the folder cannot be read and the run began before Loom recorded the engine of a run. It SHALL leave the run as it is, go on with the next run, and say on standard error how a person finishes it.
 
 #### Scenario: A run that waited at its gate during the update
 - **WHEN** a person approves a run of `deep-research` that began before the update, and runs `loom serve`
@@ -72,7 +72,7 @@ A try to reach an address or a name past the gateway SHALL be in the journal as 
 
 ### Requirement: A command cannot reach the API of Dagger
 
-`loom check` and `loom start` SHALL refuse a step module that runs a command without turning Dagger's own API off for it, and one that calls such a module through a generated client. A module that is not on this computer is not checked. The builtin tool `DangEval` SHALL be refused, because a model reaches that API through it.
+`loom check` and `loom start` SHALL refuse a step module that runs a command without turning Dagger's own API off for it, and one that calls such a module through a generated client. It SHALL read Python, Go, TypeScript and JavaScript, and follow only the generated clients of Python. A module that is not on this computer is not checked. The builtin tool `DangEval` SHALL be refused, because a model reaches that API through it.
 
 #### Scenario: A module that forgets it
 - **WHEN** a Python step module calls `with_exec` without `disable_dagger_in_dagger=True`
@@ -86,6 +86,10 @@ The engine SHALL read only through the gateway. It SHALL read images from the ho
 - **WHEN** the code of a step module has the engine read a page of `github.com`, and no module is being built
 - **THEN** the read fails, and the journal holds it as refused
 
+#### Scenario: Another loom process was killed
+- **WHEN** a `loom` process was killed while it built a module, and the engine reads an image for another one
+- **THEN** the read goes through the process that still runs
+
 ### Requirement: Packages come in only for the build of a module
 
 The kernel SHALL build the module of a step, and each module that its clients name, before the function of the step runs. The containers of that build SHALL read packages only from `pypi.org` and `files.pythonhosted.org`. No other container SHALL read there without a grant. Each read SHALL be in the journal, with the engine as its actor.
@@ -97,6 +101,10 @@ The kernel SHALL build the module of a step, and each module that its clients na
 #### Scenario: A step while another module is built
 - **WHEN** a step with no grant asks `pypi.org` for a page while the kernel builds the module of another step
 - **THEN** the step gets no page, and the build reads its packages
+
+#### Scenario: The engine dropped a module from its cache
+- **WHEN** the engine dropped what it built, to make room, while `loom serve` runs
+- **THEN** the next step still goes through, because its module is built again
 
 ### Requirement: A person can choose the open engine
 

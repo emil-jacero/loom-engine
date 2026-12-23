@@ -34,7 +34,7 @@ Status: that the network of a step has one way out was decided by the owner, 202
 - Bad: when two `loom` processes build the same module at the same moment and the first is stopped, the build of the second can fail and has to be started again.
 - Bad: the steps of runs at the same moment share the network inside the engine, as they do on any Dagger engine. A step that opens a port there can be reached by a step of another run.
 - Bad: Loom depends on where Dagger keeps the description of a container. When a new version moves it, no build gets its packages, and the tests show it.
-- Bad: the check of the commands reads the source, so a module that hides its call gets past it. A person writes the module, and a model chooses only what a command does. The source of a remote module is not read at all.
+- Bad: the check of the commands reads the source, so a module that hides its call gets past it. A person writes the module, and a model chooses only what a command does. It reads Python, Go, TypeScript and JavaScript, and follows only the clients of Python. The source of a remote module is not read at all.
 - Confirmation: `internal/kernel/engine_integration_test.go` tries 13 ways out, on the closed engine and, as the control, on an open one. It also runs a step beside a build.
 
 ## Review when

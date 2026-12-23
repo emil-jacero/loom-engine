@@ -86,11 +86,17 @@ func (d Dagger) OpenPage(ctx context.Context, req PageRequest) (*Page, error) {
 		p.Close()
 		return nil, err
 	}
-	p.leave.fetch() // the module of a page may fetch the program of its page
 	ctx = p.leave.context(ctx)
-	err = p.start(ctx, d, req, artifact)
+	// The module of a page may fetch the program of its page.
+	err = p.leave.fetch(true)
+	if err == nil {
+		err = p.start(ctx, d, req, artifact)
+	}
 	if err == nil {
 		err = p.waitForPort(ctx)
+	}
+	if err == nil {
+		err = p.leave.fetch(false)
 	}
 	if err != nil {
 		err = p.leave.why(err)

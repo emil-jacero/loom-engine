@@ -43,7 +43,7 @@ const (
 	// RelayCommand is the hidden command of loom that runs the relay.
 	RelayCommand = "engine-relay"
 	doorsInside  = "/loom/door"
-	relayVersion = "4" // a new one makes the container anew
+	relayVersion = "5" // a new one makes the container anew
 
 	// engineConfig is the engine.json of the engine.
 	//

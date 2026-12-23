@@ -49,8 +49,8 @@ type ClosedEngine struct {
 	traces  map[string]*engineLeave
 	guarded context.Context // it ends with the door
 	unguard context.CancelFunc
-	down    bool            // the engine stopped, and nothing has started it again
-	built   map[string]bool // the modules that build has built, by folder and digest
+	down    bool                 // the engine stopped, and nothing has started it again
+	built   map[string]time.Time // when build last built modules, by folder and digest
 }
 
 // EngineHosts are the hosts that the engine itself reads images from. The code
@@ -245,6 +245,9 @@ func (c *ClosedEngine) begin(ctx context.Context, caller LaunchCaller) (*engineL
 	if c.door == nil {
 		return nil, errors.New("the engine of Loom is closing")
 	}
+	if c.down { // since Open, a moment ago
+		return nil, errEngineStopped
+	}
 	start := caller.Actor.startOf()
 	byEngine := caller
 	byEngine.Actor = Actor{Kind: ActorProgram, Name: "engine", For: &start}
@@ -318,14 +321,25 @@ func (l *engineLeave) environ(environ []string, build bool) []string {
 	}), engine.Traceparent(trace))
 }
 
-// fetch lets the engine read modules and programs after the build too.
-func (l *engineLeave) fetch() {
+// fetch says whether the engine may read modules and programs after the build
+// too.
+func (l *engineLeave) fetch(on bool) error {
 	if l == nil {
-		return
+		return nil
 	}
 	l.of.mu.Lock()
 	defer l.of.mu.Unlock()
-	l.fetches = true
+	l.fetches = on
+	return l.of.order()
+}
+
+// order tells the relay whether the engine's own reads should come to this
+// door first. The caller holds the lock.
+func (c *ClosedEngine) order() error {
+	if c.door == nil {
+		return errors.New("the engine of Loom is closing")
+	}
+	return c.door.Building(slices.ContainsFunc(c.leaves, func(l *engineLeave) bool { return l.building || l.fetches }))
 }
 
 // forget drops the trace ids of a leave that ended a while ago.
@@ -359,8 +373,11 @@ func (l *engineLeave) end() error {
 	l.build.let()
 	c.past = append(c.past, l.images, l.sources)
 	time.AfterFunc(afterLaunch, l.forget)
-	if len(c.leaves) == 0 && c.door != nil {
-		c.door.Busy(false) //nolint:errcheck // it only orders the doors
+	if c.door != nil {
+		c.order() //nolint:errcheck // it only orders the doors
+		if len(c.leaves) == 0 {
+			c.door.Busy(false) //nolint:errcheck // the same
+		}
 	}
 	c.mu.Unlock()
 	// Outside the lock: a call that ends here may still ask for its leave.
@@ -383,10 +400,7 @@ func (l *engineLeave) setBuilding(on bool) error {
 		}
 		c.past, c.builds = append(c.past, c.builds...), nil
 	}
-	if c.door == nil {
-		return errors.New("the engine of Loom is closing")
-	}
-	return c.door.Building(building)
+	return c.order()
 }
 
 // packageConn is the key of the connection in the context of a request.
@@ -427,12 +441,15 @@ func (c *ClosedEngine) engineRead(*http.Request) (*GatewayLaunch, string) {
 }
 
 // current is the leave that a call at this moment is counted to when it does
-// not say whose it is: one that builds, and otherwise the newest. The caller
-// holds the lock.
+// not say whose it is: one that builds, then one that fetches, and otherwise
+// the newest. The caller holds the lock.
 func (c *ClosedEngine) current() *engineLeave {
-	for _, l := range c.leaves {
-		if l.building {
-			return l
+	for _, first := range []func(*engineLeave) bool{
+		func(l *engineLeave) bool { return l.building },
+		func(l *engineLeave) bool { return l.fetches },
+	} {
+		if i := slices.IndexFunc(c.leaves, first); i >= 0 {
+			return c.leaves[i]
 		}
 	}
 	if len(c.leaves) > 0 {

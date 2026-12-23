@@ -109,7 +109,7 @@ func (e Engine) reach(ctx context.Context, d *Door, limit time.Duration) error {
 		return ctx.Err()
 	case <-time.After(limit):
 	}
-	err := fmt.Errorf("the relay in the engine %s does not answer; `docker logs %s` says more", e.name(), e.name())
+	err := fmt.Errorf("the relay in the engine %s does not answer. `docker logs %s` says more, and `docker restart %s` starts it again", e.name(), e.name(), e.name())
 	if needsLibraries(filepath.Join(e.Dir, "bin", "loom")) {
 		err = fmt.Errorf("%w. This loom needs libraries of the computer that it was built on. Build it with CGO_ENABLED=0, run `loom engine remove`, and try again", err)
 	}
@@ -205,7 +205,8 @@ func (d *Door) Gone() <-chan struct{} { return d.gone }
 // one that does.
 func (d *Door) Busy(on bool) error { return d.mark(busyFile, on) }
 
-// Building says whether this process builds a module on the engine.
+// Building says whether this process builds a module on the engine, or has it
+// fetch one.
 func (d *Door) Building(on bool) error { return d.mark(buildingFile, on) }
 
 // Claim says that the containers with a trace id run for this process. The

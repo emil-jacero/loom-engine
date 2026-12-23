@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -40,7 +41,7 @@ func Relay(ctx context.Context, dir string) error {
 	if err != nil {
 		return err
 	}
-	go r.serve(reads, func(net.Conn) (string, string) { return r.choose(engineSocket), "" })
+	go r.serve(reads, func(net.Conn) ([]string, string) { return r.choose(engineSocket), "" })
 	packages, err := net.Listen("tcp", ":"+packagesPort)
 	if err != nil {
 		return err
@@ -86,7 +87,7 @@ func (r *relay) look() {
 			continue
 		}
 		r.open[port] = l
-		go r.serve(l, func(net.Conn) (string, string) { return r.socket(port, stepsSocket), "" })
+		go r.serve(l, func(net.Conn) ([]string, string) { return []string{r.socket(port, stepsSocket)}, "" })
 		go r.stay(port)
 		r.greet(port)
 	}
@@ -116,13 +117,13 @@ func (r *relay) socket(port int, name string) string {
 // packages leads a container that was given no address to the door of the
 // process that it runs for, and tells the door whose container it is. When
 // that is not known, some door refuses it and says so in its journal.
-func (r *relay) packages(from net.Conn) (socket, preface string) {
+func (r *relay) packages(from net.Conn) (sockets []string, preface string) {
 	trace := ""
 	if at, err := netip.ParseAddrPort(from.RemoteAddr().String()); err == nil {
 		trace = traceAt(containersDir, "/proc", at.Addr().Unmap())
 	}
 	if port, ok := r.owner(trace); ok {
-		return r.socket(port, packagesSocket), trace + "\n"
+		return []string{r.socket(port, packagesSocket)}, trace + "\n"
 	}
 	return r.choose(packagesSocket), "\n"
 }
@@ -140,9 +141,10 @@ func (r *relay) owner(trace string) (int, bool) {
 	return 0, false
 }
 
-// choose picks the door for a connection that says nothing of its process:
-// one that builds a module, then one that launches something, then the newest.
-func (r *relay) choose(socket string) string {
+// choose orders the doors for a connection that says nothing of its process:
+// one that builds a module or fetches one, then one that launches something,
+// then the newest.
+func (r *relay) choose(socket string) []string {
 	type door struct {
 		port, rank int
 		made       time.Time
@@ -166,16 +168,18 @@ func (r *relay) choose(socket string) string {
 		}
 		doors = append(doors, d)
 	}
-	if len(doors) == 0 {
-		return ""
+	slices.SortFunc(doors, func(a, b door) int { return cmp.Or(cmp.Compare(b.rank, a.rank), b.made.Compare(a.made)) })
+	sockets := make([]string, len(doors))
+	for i, d := range doors {
+		sockets[i] = r.socket(d.port, socket)
 	}
-	best := slices.MaxFunc(doors, func(a, b door) int { return cmp.Or(cmp.Compare(a.rank, b.rank), a.made.Compare(b.made)) })
-	return r.socket(best.port, socket)
+	return sockets
 }
 
-// serve leads each connection to the socket that to names. The preface goes
-// there before what the connection says.
-func (r *relay) serve(l net.Listener, to func(net.Conn) (socket, preface string)) {
+// serve leads each connection to the first of the sockets that to names behind
+// which a process answers. The folder of a process that was killed stays for a
+// while. The preface goes there before what the connection says.
+func (r *relay) serve(l net.Listener, to func(net.Conn) (sockets []string, preface string)) {
 	for {
 		c, err := l.Accept()
 		if err != nil {
@@ -186,17 +190,22 @@ func (r *relay) serve(l net.Listener, to func(net.Conn) (socket, preface string)
 }
 
 // lead copies both ways between a connection and a socket of a door.
-func lead(from net.Conn, choose func(net.Conn) (socket, preface string)) {
+func lead(from net.Conn, choose func(net.Conn) (sockets []string, preface string)) {
 	defer from.Close()
 	dial := func() (net.Conn, error) {
-		socket, preface := choose(from)
-		to, err := net.Dial("unix", socket)
-		if err == nil && preface != "" {
-			if _, err = io.WriteString(to, preface); err != nil {
-				to.Close()
+		sockets, preface := choose(from)
+		for _, socket := range sockets {
+			to, err := net.Dial("unix", socket)
+			if err != nil {
+				continue
 			}
+			if _, err := io.WriteString(to, preface); err != nil {
+				to.Close()
+				continue
+			}
+			return to, nil
 		}
-		return to, err
+		return nil, errors.New("no process answers")
 	}
 	to, err := dial()
 	for range 5 {

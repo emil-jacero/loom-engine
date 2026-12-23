@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"time"
 )
 
 // build builds the module of a step, and the modules that it calls, before
@@ -33,7 +34,9 @@ func (d Dagger) build(ctx context.Context, dir string, leave *engineLeave, modul
 		return fmt.Errorf("the build of the module: %w", err)
 	}
 	if slices.ContainsFunc(modules, IsRemoteModuleRef) {
-		leave.fetch()
+		if err := leave.fetch(true); err != nil {
+			return err
+		}
 	}
 	key := ""
 	if !IsRemoteModuleRef(module) {
@@ -46,7 +49,7 @@ func (d Dagger) build(ctx context.Context, dir string, leave *engineLeave, modul
 			}
 			key += m + "\n" + digest + "\n"
 		}
-		if leave.of.isBuilt(key, false) {
+		if leave.of.isBuilt(key) {
 			return nil
 		}
 	}
@@ -60,24 +63,36 @@ func (d Dagger) build(ctx context.Context, dir string, leave *engineLeave, modul
 	if err != nil {
 		return fmt.Errorf("the build of the module: %w", err)
 	}
-	if key != "" {
-		leave.of.isBuilt(key, true)
-	}
+	leave.of.nowBuilt(key)
 	return nil
 }
 
-// isBuilt says whether these modules were built by this process, and notes
-// that they are when built is true.
-func (c *ClosedEngine) isBuilt(key string, built bool) bool {
+// stillBuilt is how long a build counts. The engine may drop what it built, to
+// make room, and what was used last goes last. With all in its cache a build
+// takes under a second.
+const stillBuilt = time.Minute
+
+// isBuilt says whether this process built these modules a moment ago.
+func (c *ClosedEngine) isBuilt(key string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if built {
-		if c.built == nil {
-			c.built = map[string]bool{}
-		}
-		c.built[key] = true
+	return time.Since(c.built[key]) < stillBuilt
+}
+
+func (c *ClosedEngine) nowBuilt(key string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.built == nil {
+		c.built = map[string]time.Time{}
 	}
-	return c.built[key]
+	c.built[key] = time.Now()
+}
+
+// forgetBuilds has the next launch build its modules again.
+func (c *ClosedEngine) forgetBuilds() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.built = nil
 }
 
 // clientTarget is the line of a generated Python client that names the module
