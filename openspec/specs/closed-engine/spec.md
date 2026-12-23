@@ -14,6 +14,26 @@ The kernel SHALL run each step and each page on a Dagger engine that Loom starte
 - **WHEN** a run has ended and another one starts
 - **THEN** the second run uses the same container, and the container was not started again
 
+### Requirement: An engine that stopped is started again
+
+When the engine stops while a `loom` process uses it, a launch under way SHALL fail without waiting for its time limit, and the next launch SHALL start the engine again. The kernel SHALL get the engine ready before it counts a launch. When the engine cannot start, the kernel SHALL end with the reason and leave the run as it is.
+
+#### Scenario: The engine stops while nothing runs
+- **WHEN** a person stops the container of the engine under a running `loom serve`, and then starts a run
+- **THEN** the run goes through, and none of its launches failed
+
+#### Scenario: The engine stops during a launch
+- **WHEN** the container of the engine stops while a step runs
+- **THEN** one launch fails, and the second one goes through on the engine that was started again
+
+### Requirement: A run from before the closed engine is not lost
+
+The kernel SHALL NOT launch a step with no grant on the closed engine when its run began before Loom recorded the engine of a run and the workflow folder has a grant for that step now. It SHALL leave the run as it is, go on with the next run, and say on standard error how a person finishes it.
+
+#### Scenario: A run that waited at its gate during the update
+- **WHEN** a person approves a run of `deep-research` that began before the update, and runs `loom serve`
+- **THEN** the run is not launched and no launch is counted, and a line names the run and `LOOM_ENGINE=open`
+
 ### Requirement: Loom touches no engine that it did not start
 
 Loom SHALL start, stop, change or remove only a container and a volume that carry its label. When a container or a volume of the same name has no such label, the command SHALL fail and leave it as it is.

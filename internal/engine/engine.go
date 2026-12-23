@@ -42,6 +42,7 @@ const (
 
 	// RelayCommand is the hidden command of loom that runs the relay.
 	RelayCommand = "engine-relay"
+	doorsInside  = "/loom/door"
 	relayVersion = "3" // a new one makes the container anew
 
 	// engineConfig is the engine.json of the engine.
@@ -128,6 +129,7 @@ type Status struct {
 	Users     int // the loom processes that have their door open
 
 	setup string
+	doors string // the folder that the container has its doors in
 }
 
 // ErrNotOurs is the error for a container or a volume that has the name of the
@@ -155,6 +157,7 @@ func (e Engine) Status(ctx context.Context) (Status, error) {
 				Running   bool
 				StartedAt time.Time
 			}
+			Mounts []struct{ Source, Destination string }
 		}
 		if err := json.Unmarshal([]byte(out), &found); err != nil || len(found) != 1 {
 			return s, fmt.Errorf("docker container inspect %s: the answer cannot be read", e.name())
@@ -164,6 +167,11 @@ func (e Engine) Status(ctx context.Context) (Status, error) {
 			return s, fmt.Errorf("there is a container %s: %w", e.name(), ErrNotOurs)
 		}
 		s.Container, s.Running, s.Image, s.Since, s.setup = true, c.State.Running, c.Config.Image, c.State.StartedAt, c.Config.Labels[setupLabel]
+		for _, m := range c.Mounts {
+			if m.Destination == doorsInside {
+				s.doors = m.Source
+			}
+		}
 	}
 	out, err = e.docker(ctx, "volume", "ls", "--filter", "name=^"+e.name()+"$", "--format", "{{.Name}}")
 	if err != nil {
@@ -180,7 +188,19 @@ func (e Engine) Status(ctx context.Context) (Status, error) {
 		s.Volume = true
 	}
 	s.Users = len(liveDoors(e.doors()))
+	if s.doors != "" && !sameFolder(s.doors, e.doors()) {
+		s.Users += len(liveDoors(s.doors)) // of a loom with another folder for its state
+	}
 	return s, nil
+}
+
+func sameFolder(a, b string) bool {
+	one, err := os.Stat(a)
+	if err != nil {
+		return a == b
+	}
+	other, err := os.Stat(b)
+	return err == nil && os.SameFile(one, other)
 }
 
 func (e Engine) doors() string { return filepath.Join(e.Dir, "door") }
@@ -266,7 +286,7 @@ func (e Engine) runArgs(version string) []string {
 		"--privileged", // the engine starts containers of its own
 		"--volume", e.name() + ":/var/lib/dagger",
 		"--volume", filepath.Join(e.Dir, "bin") + ":/loom/bin:ro",
-		"--volume", e.doors() + ":/loom/door",
+		"--volume", e.doors() + ":" + doorsInside,
 		"--volume", filepath.Join(e.Dir, "engine.json") + ":/etc/dagger/engine.json:ro",
 		"--volume", filepath.Join(e.Dir, "resolv.conf") + ":/etc/resolv.conf:ro",
 		"--env", "DO_NOT_TRACK=1",
@@ -284,7 +304,7 @@ func (e Engine) runArgs(version string) []string {
 		"--env", "LOOM_RELAY=" + relayVersion,
 		"--entrypoint", "/bin/sh",
 		image + version,
-		"-c", `/loom/bin/loom ` + RelayCommand + ` /loom/door & exec dagger-entrypoint.sh "$@"`, "loom",
+		"-c", `/loom/bin/loom ` + RelayCommand + ` ` + doorsInside + ` & exec dagger-entrypoint.sh "$@"`, "loom",
 		"--network-cidr", containerNet,
 	}
 }
@@ -391,6 +411,25 @@ func (e Engine) wait(ctx context.Context) error {
 		case <-ctx.Done():
 			return fmt.Errorf("the engine %s did not start within %s; `docker logs %s` says more", e.name(), startTime, e.name())
 		case <-time.After(200 * time.Millisecond):
+		}
+	}
+}
+
+// Ended waits until the engine stops, or until ctx ends.
+func (e Engine) Ended(ctx context.Context) error {
+	for {
+		_, waited := e.docker(ctx, "container", "wait", e.name())
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		// When docker itself stopped answering, the engine may still run.
+		if s, err := e.Status(ctx); waited == nil || err == nil && !s.Running {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(2 * time.Second):
 		}
 	}
 }

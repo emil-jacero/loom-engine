@@ -37,6 +37,9 @@ func (u EngineUse) String() string {
 // implements it.
 type EngineJournal interface {
 	EngineUsed(run, step string, u EngineUse) error
+	// BeganBeforeEngines says whether a step of the run ended before Loom
+	// recorded the engine of a run.
+	BeganBeforeEngines(run string) (bool, error)
 }
 
 var _ EngineJournal = (*SQLite)(nil)
@@ -56,6 +59,15 @@ func (s *SQLite) EngineUsed(run, step string, u EngineUse) error {
 		}
 		return record(tx, now, run, EventEngine, step, u, map[string]any{})
 	})
+}
+
+// BeganBeforeEngines looks for a step that ended before the first entry of an
+// engine.
+func (s *SQLite) BeganBeforeEngines(run string) (bool, error) {
+	var before bool
+	err := s.db.QueryRow(`SELECT EXISTS (SELECT 1 FROM journal WHERE run_id = ?1 AND event = ?2
+		AND seq < COALESCE((SELECT MIN(seq) FROM journal WHERE run_id = ?1 AND event = ?3), seq + 1))`, run, EventStepEnd, EventEngine).Scan(&before)
+	return before, err
 }
 
 // ReadEngineUse reads the entry of an engine.

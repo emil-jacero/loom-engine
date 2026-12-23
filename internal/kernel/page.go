@@ -87,11 +87,13 @@ func (d Dagger) OpenPage(ctx context.Context, req PageRequest) (*Page, error) {
 		return nil, err
 	}
 	p.leave.fetch() // the module of a page may fetch the program of its page
-	if err := p.start(ctx, d, req, artifact); err != nil {
-		p.Close()
-		return nil, err
+	ctx = p.leave.context(ctx)
+	err = p.start(ctx, d, req, artifact)
+	if err == nil {
+		err = p.waitForPort(ctx)
 	}
-	if err := p.waitForPort(ctx); err != nil {
+	if err != nil {
+		err = p.leave.why(err)
 		p.Close()
 		return nil, err
 	}
@@ -179,6 +181,10 @@ func (p *Page) waitForPort(ctx context.Context) error {
 
 // ended is the error of a page whose Dagger command ended on its own.
 func (p *Page) ended() error {
+	return p.leave.why(p.endedWith())
+}
+
+func (p *Page) endedWith() error {
 	return fmt.Errorf("dagger api call %s: the page ended before it handed in a result: %v: %s",
 		p.function, p.err, strings.TrimSpace(p.stderr.String()))
 }

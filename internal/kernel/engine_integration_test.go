@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -48,8 +49,12 @@ func testClosed(t *testing.T, store *SQLite) *ClosedEngine {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { c.Close() })
+	afterOpen(c)
 	return c
 }
+
+// afterOpen is what a test does with the engine once its door is open.
+var afterOpen = func(*ClosedEngine) {}
 
 // noJournal is for a test that does not look at the calls to the outside.
 type noJournal struct{}
@@ -284,6 +289,68 @@ func TestOnlyTheContainersOfABuildReachThePackages(t *testing.T) {
 			t.Errorf("a container of the build %v: the journal says %q", build, got)
 		}
 	}
+}
+
+// An engine that stops costs a run no more than the launch that was under way.
+func TestARunGoesOnWhenItsEngineStops(t *testing.T) {
+	if !onClosedEngine() {
+		t.Skip("Loom looks after its own engine only")
+	}
+	holdEngineAlone(t)
+	stop := func() {
+		if out, err := exec.Command("docker", "stop", enginetest.Name()).CombinedOutput(); err != nil {
+			t.Errorf("docker stop: %v: %s", err, out)
+		}
+	}
+	store := callStore(t)
+	// It stops before the first launch, and again during it.
+	began := make(chan struct{})
+	afterOpen = func(c *ClosedEngine) {
+		stop() // while nothing runs on it
+		for known := false; !known; time.Sleep(10 * time.Millisecond) {
+			c.mu.Lock()
+			known = c.down
+			c.mu.Unlock()
+		}
+		go func() {
+			defer close(began)
+			for until := time.Now().Add(2 * time.Minute); time.Now().Before(until); time.Sleep(100 * time.Millisecond) {
+				if looked(store) {
+					stop()
+					return
+				}
+			}
+			t.Error("the step did not begin")
+		}()
+	}
+	defer func() { afterOpen = func(*ClosedEngine) {} }()
+	started := time.Now()
+	run, out := runOutside(t, store, `{}`, "curl -s -m 3 http://begun.example.org; sleep 5; echo done")
+	<-began
+	if !strings.Contains(out.Printed, "done") {
+		t.Errorf("printed: %s", out.Printed)
+	}
+	entries, err := store.Journal(run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	retries := 0
+	for _, e := range entries {
+		if e.Event == EventRetry {
+			retries++
+		}
+	}
+	if retries != 1 {
+		t.Errorf("%d launches failed, want only the one under way when the engine stopped", retries)
+	}
+	t.Logf("took %s", time.Since(started))
+}
+
+// looked says whether a step on record asked for the name begun.example.org.
+func looked(store *SQLite) bool {
+	var n int
+	err := store.db.QueryRow(`SELECT COUNT(*) FROM journal WHERE event = ? AND attrs LIKE '%begun.example.org%'`, EventOutsideCall).Scan(&n)
+	return err == nil && n > 0
 }
 
 // The engine reads images for the code of a module, and no page of the host

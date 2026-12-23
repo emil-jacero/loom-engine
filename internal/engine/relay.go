@@ -77,6 +77,7 @@ func (r *relay) look() {
 	}
 	for _, port := range ports {
 		if r.open[port] != nil {
+			r.greet(port)
 			continue
 		}
 		l, err := net.Listen("tcp", ":"+strconv.Itoa(port))
@@ -86,6 +87,13 @@ func (r *relay) look() {
 		}
 		r.open[port] = l
 		go r.serve(l, func(net.Conn) (string, string) { return r.socket(port, stepsSocket), "" })
+		r.greet(port)
+	}
+}
+
+// greet tells a door that asks for it that its port is open.
+func (r *relay) greet(port int) {
+	if _, err := os.Stat(r.socket(port, askFile)); err == nil {
 		go r.post(port, "/hello", nil)
 	}
 }

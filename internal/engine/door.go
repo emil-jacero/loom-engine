@@ -16,18 +16,23 @@ import (
 	"time"
 )
 
-// The files of one door. Each is a socket but the last three. Two are there
-// while the process launches something, or builds a module. The last begins
-// the name of a file for each trace id that the process gave out.
+// The files of one door. Each is a socket but the last four. They are there
+// while the process waits for the relay, launches something, or builds a
+// module. The last begins the name of a file for each trace id that the
+// process gave out.
 const (
 	stepsSocket    = "steps.sock"
 	engineSocket   = "engine.sock"
 	packagesSocket = "packages.sock"
 	noticeSocket   = "notice.sock"
+	askFile        = "ask"
 	busyFile       = "busy"
 	buildingFile   = "building"
 	tracePrefix    = "trace-"
 )
+
+// maxSocketPath is how long the path of a socket can be on Linux.
+const maxSocketPath = 107
 
 // Door is the way out of the engine to this process, as long as it is open.
 type Door struct {
@@ -43,6 +48,7 @@ type Door struct {
 
 	dir     string
 	notices *http.Server
+	hello   chan struct{} // the relay says that the port of the door is open
 }
 
 // Try is a try of a container to reach the outside past the door. It got no
@@ -59,31 +65,55 @@ func (e Engine) OpenDoor(ctx context.Context) (*Door, error) {
 	if err := e.Start(ctx); err != nil {
 		return nil, err
 	}
-	d, hello, err := e.newDoor()
+	d, err := e.newDoor()
 	if err != nil {
 		return nil, err
 	}
-	select {
-	case <-hello:
-		return d, nil
-	case <-ctx.Done():
-		err = ctx.Err()
-	case <-time.After(15 * time.Second):
-		err = fmt.Errorf("the relay in the engine %s does not answer; `docker logs %s` says more", e.name(), e.name())
-		if needsLibraries(filepath.Join(e.Dir, "bin", "loom")) {
-			err = fmt.Errorf("%w. This loom needs libraries of the computer that it was built on. Build it with CGO_ENABLED=0, run `loom engine remove`, and try again", err)
-		}
+	if err := e.reach(ctx, d); err != nil {
+		d.Close()
+		return nil, err
 	}
-	d.Close()
-	return nil, err
+	return d, nil
+}
+
+// Reopen starts the engine again after it stopped, with the same door.
+func (e Engine) Reopen(ctx context.Context, d *Door) error {
+	if err := e.Start(ctx); err != nil {
+		return err
+	}
+	return e.reach(ctx, d)
+}
+
+// reach waits until the relay has opened the port of the door.
+func (e Engine) reach(ctx context.Context, d *Door) error {
+	select {
+	case <-d.hello: // of an earlier time
+	default:
+	}
+	if err := d.mark(askFile, true); err != nil {
+		return err
+	}
+	defer d.mark(askFile, false) //nolint:errcheck // the relay only says hello again
+	select {
+	case <-d.hello:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(15 * time.Second):
+	}
+	err := fmt.Errorf("the relay in the engine %s does not answer; `docker logs %s` says more", e.name(), e.name())
+	if needsLibraries(filepath.Join(e.Dir, "bin", "loom")) {
+		err = fmt.Errorf("%w. This loom needs libraries of the computer that it was built on. Build it with CGO_ENABLED=0, run `loom engine remove`, and try again", err)
+	}
+	return err
 }
 
 // newDoor makes the sockets of a door. The relay finds them by their folder,
 // whose name is the port that it opens for them.
-func (e Engine) newDoor() (*Door, <-chan struct{}, error) {
+func (e Engine) newDoor() (*Door, error) {
 	unlock, err := e.lock()
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	defer unlock()
 	live := liveDoors(e.doors())
@@ -95,19 +125,22 @@ func (e Engine) newDoor() (*Door, <-chan struct{}, error) {
 	name := strconv.Itoa(port)
 	// The relay looks only at names that are a number, so it never sees a door that is half made.
 	fresh := filepath.Join(e.doors(), "new-"+name)
+	if longest := filepath.Join(fresh, packagesSocket); len(longest) > maxSocketPath {
+		return nil, fmt.Errorf("the path %s is %d letters long, and Linux takes at most %d for a socket. Set XDG_STATE_HOME to a shorter folder", longest, len(longest), maxSocketPath)
+	}
 	if err := os.RemoveAll(fresh); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if err := os.Mkdir(fresh, 0o700); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	var opened []net.Listener
-	fail := func(err error) (*Door, <-chan struct{}, error) {
+	fail := func(err error) (*Door, error) {
 		for _, l := range opened {
 			l.Close()
 		}
 		os.RemoveAll(fresh)
-		return nil, nil, err
+		return nil, err
 	}
 	for _, socket := range []string{stepsSocket, engineSocket, packagesSocket, noticeSocket} {
 		l, err := net.Listen("unix", filepath.Join(fresh, socket))
@@ -123,7 +156,7 @@ func (e Engine) newDoor() (*Door, <-chan struct{}, error) {
 	}
 	tries := make(chan Try, 256)
 	hello := make(chan struct{}, 1)
-	d := &Door{Address: net.JoinHostPort(bridgeAddr, name), Steps: opened[0], Engine: opened[1], Packages: packageListener{opened[2]}, Tries: tries, dir: dir}
+	d := &Door{Address: net.JoinHostPort(bridgeAddr, name), Steps: opened[0], Engine: opened[1], Packages: packageListener{opened[2]}, Tries: tries, dir: dir, hello: hello}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /hello", func(http.ResponseWriter, *http.Request) {
 		select {
@@ -144,7 +177,7 @@ func (e Engine) newDoor() (*Door, <-chan struct{}, error) {
 	})
 	d.notices = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	go d.notices.Serve(opened[3]) //nolint:errcheck // it returns when Close is called
-	return d, hello, nil
+	return d, nil
 }
 
 // Socket is the file at which this computer reaches Steps.

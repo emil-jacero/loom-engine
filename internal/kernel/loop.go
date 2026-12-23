@@ -57,6 +57,18 @@ func (k *Kernel) Tick(ctx context.Context) (bool, error) {
 		return k.leaveEnded(run, k.finish(run, rec))
 	}
 
+	if p, ok := k.Runner.(Preparer); ok {
+		err := p.Prepare(ctx, run, step)
+		if errors.Is(err, ErrSkipRun) {
+			k.skipped = append(k.skipped, run.ID)
+			fmt.Fprintf(os.Stderr, "loom: run %s: %v\n", run.ID, err)
+			return true, nil
+		}
+		if err != nil {
+			return false, err
+		}
+	}
+
 	bundle, err := k.Store.Bundle(run)
 	if err != nil {
 		return false, err

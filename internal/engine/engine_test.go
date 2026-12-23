@@ -131,7 +131,7 @@ func TestAnEngineInUseIsNotRemovedOrMadeAnew(t *testing.T) {
 		t.Fatal(err)
 	}
 	did()
-	door, _, err := e.newDoor()
+	door, err := e.newDoor()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func TestAnEngineInUseIsNotRemovedOrMadeAnew(t *testing.T) {
 // A process that was killed leaves its sockets behind.
 func TestTheDoorOfAKilledProcessIsCleared(t *testing.T) {
 	e, _, _ := tryEngine(t)
-	dead, _, err := e.newDoor()
+	dead, err := e.newDoor()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestTheDoorOfAKilledProcessIsCleared(t *testing.T) {
 	for len(liveDoors(e.doors())) > 0 { // its server may only just have begun
 		time.Sleep(time.Millisecond)
 	}
-	next, _, err := e.newDoor()
+	next, err := e.newDoor()
 	if err != nil {
 		t.Fatal(err)
 	}

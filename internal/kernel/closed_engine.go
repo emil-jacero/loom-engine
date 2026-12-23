@@ -47,6 +47,9 @@ type ClosedEngine struct {
 	past    []*GatewayLaunch // the reads of the engine for launches that ended
 	builds  []*GatewayLaunch // the reads of builds, while one goes on
 	traces  map[string]*engineLeave
+	guarded context.Context // it ends with the door
+	unguard context.CancelFunc
+	down    bool            // the engine stopped, and nothing has started it again
 	built   map[string]bool // the modules that build has built, by folder and digest
 }
 
@@ -83,8 +86,25 @@ func (c *ClosedEngine) environ(environ []string) []string {
 	return append(env, engineVariables[0]+"="+c.Engine.Host())
 }
 
-// Open starts the engine when it has to, and opens the door. A second call
-// does nothing.
+// errEngineStopped ends a launch and a page when their engine stops. Dagger
+// itself would wait for an answer until the time limit of the launch.
+var errEngineStopped = errors.New("the engine of Loom stopped during the launch")
+
+// guard waits until the engine stops, and then ends what ran on it.
+func (c *ClosedEngine) guard(ctx context.Context) {
+	if c.Engine.Ended(ctx) != nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.down = true
+	for _, l := range c.leaves {
+		l.cancel(errEngineStopped)
+	}
+}
+
+// Open starts the engine when it has to, and opens the door. With the door
+// open it does nothing, unless the engine has stopped since.
 func (c *ClosedEngine) Open(ctx context.Context) error {
 	if c == nil {
 		return nil
@@ -92,12 +112,22 @@ func (c *ClosedEngine) Open(ctx context.Context) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.door != nil {
+		if !c.down {
+			return nil
+		}
+		if err := c.Engine.Reopen(ctx, c.door); err != nil {
+			return err
+		}
+		c.down, c.built = false, nil
+		go c.guard(c.guarded)
 		return nil
 	}
 	door, err := c.Engine.OpenDoor(ctx)
 	if err != nil {
 		return err
 	}
+	c.guarded, c.unguard = context.WithCancel(context.Background())
+	go c.guard(c.guarded)
 	c.door, c.gateway, c.traces = door, NewGateway(c.Journal), map[string]*engineLeave{}
 	c.gateway.address = door.Address
 	engineReads := &http.Server{Handler: c.reads(c.engineRead), ReadHeaderTimeout: 30 * time.Second}
@@ -139,6 +169,7 @@ func (c *ClosedEngine) Close() error {
 	if door == nil {
 		return nil
 	}
+	c.unguard()
 	err := door.Retire()
 	// Two processes that need the same image share one read of it, and it goes
 	// through the door of the first. So a read that is under way for another
@@ -185,6 +216,9 @@ type engineLeave struct {
 	step    *GatewayLaunch // the reads of a container with no address, which have no grant
 
 	trace, buildTrace string // the trace ids of the launch and of its build
+
+	ctx    context.Context // it ends when the engine stops
+	cancel context.CancelCauseFunc
 
 	// Under the lock of the closed engine:
 	building bool
@@ -238,8 +272,25 @@ func (c *ClosedEngine) begin(ctx context.Context, caller LaunchCaller) (*engineL
 	if err := c.door.Busy(true); err != nil {
 		return nil, err
 	}
+	l.ctx, l.cancel = context.WithCancelCause(ctx)
 	c.leaves = append(c.leaves, l)
 	return l, nil
+}
+
+// context is ctx, and it ends as well when the engine stops.
+func (l *engineLeave) context(ctx context.Context) context.Context {
+	if l == nil {
+		return ctx
+	}
+	return l.ctx
+}
+
+// why returns err, or the reason that is behind it when the engine stopped.
+func (l *engineLeave) why(err error) error {
+	if l != nil && err != nil && errors.Is(context.Cause(l.ctx), errEngineStopped) {
+		return errEngineStopped
+	}
+	return err
 }
 
 // newTrace returns a trace id that nobody can guess.
@@ -294,6 +345,7 @@ func (l *engineLeave) end() error {
 	if l == nil {
 		return nil
 	}
+	l.cancel(nil)
 	c := l.of
 	c.mu.Lock()
 	c.leaves = slices.DeleteFunc(c.leaves, func(other *engineLeave) bool { return other == l })

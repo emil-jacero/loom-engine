@@ -579,6 +579,9 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 			if err != nil {
 				return err
 			}
+			if c.Actor.Kind == kernel.ActorProgram { // not the step, but the engine for it
+				line += " (" + c.Actor.Name + ")"
+			}
 			line += " " + c.String()
 		}
 		if e.Event == kernel.EventEngine {

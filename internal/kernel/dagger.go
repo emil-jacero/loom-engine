@@ -79,6 +79,37 @@ func (s Step) checkBuiltinTools() error {
 	return nil
 }
 
+// Prepare gets the engine ready before the kernel counts a launch. So an
+// engine that cannot start costs no run its launches.
+func (d Dagger) Prepare(ctx context.Context, run Run, s Step) error {
+	if d.Closed == nil {
+		return nil
+	}
+	if err := d.Closed.Open(ctx); err != nil {
+		return fmt.Errorf("the engine of Loom: %w", err)
+	}
+	if d.Engines == nil || len(s.Grants) > 0 {
+		return nil
+	}
+	// The steps of a run are copied when it starts. One that started before
+	// the network was closed has no grant for what its step reads by now.
+	before, err := d.Engines.BeganBeforeEngines(run.ID)
+	if err != nil || !before {
+		return err
+	}
+	now, err := LoadWorkflow(run.Module)
+	if err != nil {
+		return nil //nolint:nilerr // the launch says what is wrong with the folder
+	}
+	if step, ok := now.Topology.Step(s.ID); ok && len(step.Grants) > 0 {
+		return fmt.Errorf("%w: it began before Loom closed the network of its steps, and its step %s has no grant for what it reads. "+
+			"It waits. Finish it with LOOM_ENGINE=open loom serve, or give it up with loom abandon %s", ErrSkipRun, s.ID, run.ID)
+	}
+	return nil
+}
+
+var _ Preparer = Dagger{}
+
 // Launch writes the bundle to a file and passes it to the step's function. A
 // file has no size limit. One command-line argument holds at most 128 KB.
 // Launch invokes the fixed entry function "run" on s.Module and passes
@@ -135,14 +166,37 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 	if err != nil {
 		return nil, err
 	}
+	ctx = leave.context(ctx)
 	if err := d.build(ctx, dir, leave, targetModule); err != nil {
-		return nil, errors.Join(err, leave.end())
+		return nil, errors.Join(leave.why(err), leave.end())
 	}
 	out, err := d.launch(ctx, dir, s, leave, ids.Run, ids.Step, targetModule, fn, allowLLM, args)
+	if err != nil {
+		d.settle(ctx, dir, leave)
+		err = leave.why(err)
+	}
 	if unrecorded := leave.end(); err == nil && unrecorded != nil {
 		return nil, fmt.Errorf("dagger api call %s: %w", fn, unrecorded)
 	}
 	return out, err
+}
+
+// settle waits after a failed launch until it is known whether the engine
+// still works. An engine that was told to stop ends its launches first and
+// goes some seconds later, and the next launch must not run into that.
+func (d Dagger) settle(ctx context.Context, dir string, leave *engineLeave) {
+	if leave == nil || ctx.Err() != nil {
+		return
+	}
+	asked, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	if d.construct(asked, dir, leave, nil) == nil { // a session that does nothing
+		return
+	}
+	select {
+	case <-ctx.Done(): // it ends when the engine is gone
+	case <-time.After(30 * time.Second):
+	}
 }
 
 // launch calls the function of the step, with its model calls and its calls

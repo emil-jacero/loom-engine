@@ -611,12 +611,14 @@ Loom runs each step and each page on a Dagger engine of its own, a container nam
 
 - `loom engine remove` removes the container, its volume and its files under `~/.local/state/loom/engine/`. Loom touches no container and no volume without its own label.
 - What a step tries past the gateway gets no answer. The journal names it as a refused `loom.outside_call`, up to 100 for a launch. It is in the journal of the run whose step tried it.
-- The engine reads images through the gateway, from Docker Hub, `ghcr.io`, `registry.dagger.io` and `mirror.gcr.io`. `LOOM_ENGINE_HOSTS` adds hosts, with commas, such as `quay.io`. It reads from GitHub too while it builds a module, for a page, and for a step whose module is not on this computer.
+- The engine reads images through the gateway, from Docker Hub, `ghcr.io`, `registry.dagger.io` and `mirror.gcr.io`. `LOOM_ENGINE_HOSTS` adds hosts, with commas, such as `quay.io,*.quay.io`. A registry often serves the content of an image from another host, and the journal names the one that was refused. It reads from GitHub too while it builds a module, for a page, and for a step whose module is not on this computer.
 - The code of a step module can have the engine read from those hosts with no grant, such as an image. A command in a container cannot. So take a module only from somebody you trust.
 - Steps that run at the same moment, also of different runs, share a network inside the engine and can reach each other there.
 - Loom builds the module of a step before the step runs, and only the containers of that build can read from `pypi.org` and `files.pythonhosted.org`. A step that installs a package itself needs a grant for its hosts. The reads are in the journal, with the engine as the actor.
 - A command in a step module has to turn Dagger's own API off: `with_exec([...], disable_dagger_in_dagger=True)` in Python. `loom check` refuses a local module that does not, and one that calls such a module. It does not read a module that is not on this computer. The builtin tool `DangEval` is refused.
 - The constructor of a module that a step uses runs while it is built, with empty values for the arguments that have no default. It takes only texts, secrets, files and folders there, and should do no work.
+- When the engine stops, such as with the Docker service, the launch under way fails and the next one starts the engine again. When it cannot start, `loom serve` ends with the reason, and the runs wait.
+- A run that began before Loom closed the network has no grant for what its steps read. `loom serve` passes it by, says so and leaves it waiting. `LOOM_ENGINE=open loom serve` finishes it, with every other run that is ready.
 - The cache takes 20 GB at most, and shrinks when the disk has less than 10 GB free.
 - `LOOM_ENGINE=open` runs the steps on the engine that Dagger uses, which `DAGGER_ENGINE` may name. Its network is open. `loom status` then shows `network   open`, and the journal holds the entry `loom.engine`. `DAGGER_ENGINE` alone changes nothing.
 - `LOOM_ENGINE_NAME` gives the engine another name, such as for a test.
