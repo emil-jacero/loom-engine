@@ -582,6 +582,11 @@ type Step struct {
 	Page     *ReviewPage      `json:"page,omitempty"`      // gate: review
 	Fields   map[string]Field `json:"fields,omitempty"`    // gate: form
 
+	// Title and Text are what the gate asks, in the words of the workflow.
+	// Both are optional: WaitingGates says what stands in their place.
+	Title string `json:"title,omitempty"` // gate
+	Text  string `json:"text,omitempty"`  // gate
+
 	// Methods lists the methods of a gate in the old form, as a run stored
 	// before gate kinds holds it. A workflow manifest may not declare it.
 	// GateKindOf reads it as a gate kind: a list that holds a method

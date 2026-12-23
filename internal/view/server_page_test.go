@@ -264,7 +264,7 @@ func TestAPageThatFailsToStartAnswers500WithItsMessage(t *testing.T) {
 	p.fail = errors.New("dagger api call annotate: the page ended before it handed in a result: exit status 1")
 	before := now()
 	status, raw := answer(serve(h, postPageOf(id)))
-	if want := p.fail.Error(); status != http.StatusInternalServerError || strings.TrimSpace(raw) != want {
+	if want := p.fail.Error(); status != http.StatusInternalServerError || sentence(raw) != want {
 		t.Fatalf("a page that fails to start: status %d with %q, want 500 with %q", status, strings.TrimSpace(raw), want)
 	}
 	sameStore(t, before, now())

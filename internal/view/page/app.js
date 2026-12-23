@@ -85,9 +85,20 @@ function el(tag, cls, text) {
   return e;
 }
 
+// refusal gives the sentence of an answer that is an error: the API answers
+// {"error": <sentence>}, and anything else is shown as it is.
+async function refusal(resp) {
+  const text = (await resp.text()).trim();
+  try {
+    return JSON.parse(text).error || text;
+  } catch {
+    return text;
+  }
+}
+
 async function getJSON(path) {
   const resp = await apiFetch(path, { headers: { Accept: "application/json" } });
-  if (!resp.ok) throw new Error(`${path}: ${resp.status} ${(await resp.text()).trim()}`);
+  if (!resp.ok) throw new Error(`${path}: ${resp.status} ${await refusal(resp)}`);
   return resp.json();
 }
 
@@ -734,7 +745,7 @@ function drawStepDetail(body, doc) {
 function loadBody(digest) {
   if (!view.bodies.has(digest)) {
     const p = apiFetch("api/bodies/" + encodeURIComponent(digest)).then(async (resp) => {
-      if (!resp.ok) throw new Error(`${resp.status} ${(await resp.text()).trim()}`);
+      if (!resp.ok) throw new Error(`${resp.status} ${await refusal(resp)}`);
       return resp.text();
     });
     view.bodies.set(digest, p);
@@ -1777,7 +1788,7 @@ async function sendStart(ev) {
       location.hash = "#run=" + encodeURIComponent(id);
       return;
     }
-    const text = (await resp.text()).trim();
+    const text = await refusal(resp);
     $("start-msg").textContent = resp.status === 400 ? text : `${resp.status}: ${text}`;
     $("start-refused").hidden = false;
   } catch (err) {
@@ -1873,7 +1884,7 @@ async function sendAbandon(ev) {
       if (selected() === id) await route();
       return;
     }
-    $("abandon-msg").textContent = `${resp.status}: ${(await resp.text()).trim()}`;
+    $("abandon-msg").textContent = `${resp.status}: ${await refusal(resp)}`;
     $("abandon-refused").hidden = false;
   } catch (err) {
     $("abandon-msg").textContent = String(err.message || err);
@@ -2014,9 +2025,8 @@ function pageButton(run, gate, pageError) {
     if (tab) tab.opener = null;
     try {
       const resp = await apiFetch("api/runs/" + encodeURIComponent(run) + "/page", { method: "POST", headers: { Accept: "application/json" } });
-      const text = await resp.text();
-      if (!resp.ok) throw new Error(`${resp.status}: ${text.trim()}`);
-      const address = JSON.parse(text).address;
+      if (!resp.ok) throw new Error(`${resp.status}: ${await refusal(resp)}`);
+      const address = (await resp.json()).address;
       if (!address) throw new Error("the viewer answered no address");
       if (tab) tab.location.href = "http://" + address + "/";
       else {
@@ -2045,8 +2055,7 @@ function artifactText(run, name) {
   wrap.append(pre);
   apiFetch("api/runs/" + encodeURIComponent(run) + "/artifacts/" + encodeURIComponent(name))
     .then(async (resp) => {
-      const text = await resp.text();
-      pre.textContent = resp.ok ? text : `${resp.status}: ${text.trim()}`;
+      pre.textContent = resp.ok ? await resp.text() : `${resp.status}: ${await refusal(resp)}`;
       if (!resp.ok) pre.classList.add("err");
     })
     .catch((err) => {
@@ -2093,7 +2102,7 @@ async function sendAnswer(ev) {
       if (selected() === id) await route();
       return;
     }
-    $("answer-msg").textContent = `${resp.status}: ${(await resp.text()).trim()}`;
+    $("answer-msg").textContent = `${resp.status}: ${await refusal(resp)}`;
     $("answer-refused").hidden = false;
   } catch (err) {
     $("answer-msg").textContent = String(err.message || err);

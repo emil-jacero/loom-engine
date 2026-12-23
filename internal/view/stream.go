@@ -21,16 +21,16 @@ func (s Server) stream(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	run, ok, err := s.Store.Get(id)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		refuse(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	if !ok {
-		http.Error(w, "no run "+id, http.StatusNotFound)
+		refuse(w, "no run "+id, http.StatusNotFound)
 		return
 	}
 	entries, err := s.Store.Journal(id)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		refuse(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 

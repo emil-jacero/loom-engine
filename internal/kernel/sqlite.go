@@ -135,7 +135,7 @@ func OpenSQLite(path string) (*SQLite, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema + fieldsSchema); err != nil {
+	if _, err := db.Exec(schema + fieldsSchema + authorsSchema + targetsSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("store %s: %w", path, err)
 	}
@@ -611,6 +611,9 @@ func addRevisions(tx *sql.Tx, now string, r Run, arts []ArtifactRef) ([]Artifact
 			return nil, err
 		}
 		if err := insertFields(tx, name, a.Revision, a.Fields); err != nil {
+			return nil, err
+		}
+		if err := insertAuthor(tx, name, a.Revision, nextLaunch(r).Actor); err != nil {
 			return nil, err
 		}
 		refs = append(refs, a)

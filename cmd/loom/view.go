@@ -65,6 +65,9 @@ func serveView(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, 
 		Handler: view.Server{
 			Store: store, Workflows: env("LOOM_WORKFLOWS", "workflows"), Addr: *addr, Token: token,
 			Start: viewStart(store, runner), Abandon: viewAbandon(store), Answer: viewAnswer(store), Page: pages.Open, PageError: pages.PageError,
+			Pointer: func(ctx context.Context, v kernel.Revision) ([]byte, error) {
+				return storageKinds[v.StorageKind].Read(ctx, v.Place, v.Digest)
+			},
 		}.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		// Each request lives in ctx, so that the stream of a live run ends

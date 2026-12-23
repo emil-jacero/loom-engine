@@ -22,6 +22,11 @@ type FeedbackRow struct {
 	Reason   string
 	Repeats  string
 	Author   Author
+	// Artifact and Revision name the revision that a record with a digest is
+	// about. A caller that knows them sets both. Of the reads, only
+	// FeedbackOn fills them in.
+	Artifact string
+	Revision int
 	// Failed is the mark of a comment from a page whose quote the kernel
 	// did not find, with the reason. It is empty for every other record.
 	Failed string
@@ -86,6 +91,9 @@ func insertFeedback(tx *sql.Tx, now string, rows []FeedbackRow, after func() err
 			last, id, now, r.Run, r.Step, r.Digest, jsonOrNull(r.Selector), r.Kind, r.Scope,
 			jsonOrNull(r.Value), r.Reason, r.Repeats, string(author), r.Failed)
 		if err != nil {
+			return nil, err
+		}
+		if _, _, err := insertTarget(tx, id, r); err != nil {
 			return nil, err
 		}
 		ids = append(ids, id)
