@@ -1,0 +1,90 @@
+{
+  "name": "harrow",
+  "line": "Harrow is a large European group that builds, supplies and runs things for public bodies: building work, IT, equipment, upkeep and advice.",
+  "rules": [
+    {
+      "text": "The work is computers, software or telecoms: skip. Harrow has just sold its IT arm.",
+      "answer": "skip",
+      "when": [
+        {
+          "field": "category",
+          "is": [
+            "72",
+            "48",
+            "32",
+            "30"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "The buyer works in health: watch. A framework with the hospitals is about to replace these calls.",
+      "answer": "watch",
+      "when": [
+        {
+          "field": "activity",
+          "is": [
+            "health"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Building work, or design and engineering for buildings, for more than 1.5 million euros: partner. Harrow is short of site managers.",
+      "answer": "partner",
+      "when": [
+        {
+          "field": "category",
+          "is": [
+            "45",
+            "71",
+            "44",
+            "70"
+          ]
+        },
+        {
+          "field": "value-eur",
+          "over": 1500000
+        }
+      ]
+    },
+    {
+      "text": "The buyer is in a Nordic country, that is Norway, Sweden, Denmark, Finland or Iceland: bid. A new office there needs work.",
+      "answer": "bid",
+      "when": [
+        {
+          "field": "country",
+          "is": [
+            "NOR",
+            "SWE",
+            "DNK",
+            "FIN",
+            "ISL"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Goods are bought, and not work or a service: partner. Harrow buys goods through a dealer.",
+      "answer": "partner",
+      "when": [
+        {
+          "field": "contract",
+          "is": [
+            "supplies"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Everything else: skip.",
+      "answer": "skip",
+      "when": []
+    }
+  ],
+  "change": {
+    "rule": 4,
+    "answer": "watch",
+    "text": "The buyer is in a Nordic country, that is Norway, Sweden, Denmark, Finland or Iceland: watch. The new office there is full."
+  }
+}
