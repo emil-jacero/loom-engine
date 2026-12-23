@@ -41,11 +41,17 @@ loom-engine/
 │   ├── connector_github.go # the connector github: git and the REST API
 │   ├── gateway.go          # Gateway: calls through a connection (ADR 0033)
 │   ├── gateway_reads.go    # Gateway: reads by host (ADR 0034)
+│   ├── closed_engine.go    # ClosedEngine: what leaves the engine of Loom, and for whom (ADR 0035)
+│   ├── module_build.go     # builds the modules of a step before it runs
+│   ├── module_commands.go  # refuses a step module whose commands keep Dagger's API
+│   ├── engine_use.go       # the entry that says which engine a run used
 │   ├── scrub.go            # takes the key out of a reply
 │   ├── outside_calls.go    # the entries of a call to the outside
 │   ├── outside_launch.go   # the addresses that a launch gets as arguments
 │   ├── fake_test.go        # fake Runner, with kill points
 │   └── testdata/           # a stand-in for the dagger CLI, for tests without an engine
+├── internal/engine/        # the engine of Loom: start, find, remove, the door and the relay (ADR 0035)
+├── internal/enginetest/    # the engine that the integration tests share
 ├── internal/view/          # the viewer that loom view serves (ADR 0020)
 │   ├── fold.go             # Doc: FoldWhole folds a run's journal as it is now, Fold as it stood after one entry
 │   ├── layout.go           # Drawing: the layout of a workflow drawing

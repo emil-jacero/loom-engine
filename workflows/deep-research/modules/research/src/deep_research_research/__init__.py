@@ -100,14 +100,24 @@ async def source_record(desk, tool: str, key: str) -> dict:
 @object_type
 class DeepResearchResearch:
     @function(cache="never")
-    async def run(self, bundle: File, search_key: Secret, search_url: str = "", private_hosts: bool = False) -> str:
+    async def run(
+        self,
+        bundle: File,
+        search_key: Secret,
+        search_url: str = "",
+        private_hosts: bool = False,
+        gateway_proxy: Secret | None = None,
+    ) -> str:
         """Research the approved plan: one researcher for each angle, all at once.
+
+        gateway_proxy is the way to the web that the grant of the step opens.
 
         search_url and private_hosts are for tests, which have a search
         service and pages of their own on a local address.
         """
         b = await read(bundle)
-        desk = tools(search_key, search_url=search_url, private_hosts=private_hosts) if search_url else tools(search_key)
+        given = {"search_url": search_url, "private_hosts": private_hosts} if search_url else {}
+        desk = tools(search_key, gateway_proxy=gateway_proxy, **given)
         today = datetime.date.today().isoformat()
         angles = b["outputs"]["scope"]["angles"]
         done = await asyncio.gather(*[research_angle(desk, b, n, angle, today) for n, angle in enumerate(angles, 1)])

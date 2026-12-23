@@ -531,17 +531,21 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 		fmt.Fprintf(out, "methods   %s\n", strings.Join(step.GateMethods(), ", "))
 	}
 
-	// The engine of the last launch, and whether its network was closed.
-	for _, e := range slices.Backward(entries) {
-		if e.Event != kernel.EventEngine {
+	// Whether the network of the steps was closed. One launch on an open
+	// engine is enough to say that it was not.
+	var used *kernel.EngineUse
+	for _, e := range entries {
+		if e.Event != kernel.EventEngine || used != nil && used.Network == kernel.NetworkOpen {
 			continue
 		}
-		used, err := kernel.ReadEngineUse(e)
+		u, err := kernel.ReadEngineUse(e)
 		if err != nil {
 			return err
 		}
+		used = &u
+	}
+	if used != nil {
 		fmt.Fprintf(out, "network   %s\n", used)
-		break
 	}
 
 	// The last step that ended shows what a gate asks about, or why a run

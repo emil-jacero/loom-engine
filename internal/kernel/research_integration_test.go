@@ -248,26 +248,41 @@ func researchOneAngle(t *testing.T, web *localWeb, replies ...standInReply) (*mo
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
 	t.Setenv("LOOM_TEST_SEARCH_KEY", "a-search-key")
 	model := newModelStandIn(t, replies...)
-	proxy, err := StartModelProxy("", model.URL, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer proxy.Close()
-	launch, err := proxy.Open(nil, "", "")
+	runner := testRunner(t, model.URL, nil)
+	launch, err := runner.Proxy.Open(nil, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer launch.Close()
+	// The grant of the manifest is for the public web. The web of the test is
+	// at an address inside, which only a grant that names it reaches.
+	if len(step.Grants) != 1 || !slices.Equal(step.Grants[0].Hosts, []string{"*"}) {
+		t.Errorf("the step research has the grants %+v, want one for every host", step.Grants)
+	}
+	step.Grants = []Grant{{Hosts: []string{strings.TrimPrefix(web.URL, "http://")}}}
+	outside, err := runner.openOutside(ctx, step, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer outside.close() //nolint:errcheck
 
 	dir := t.TempDir()
+	leave, err := runner.Closed.begin(ctx, pageCaller)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer leave.end() //nolint:errcheck
+	if err := runner.build(ctx, dir, leave, step.Module); err != nil {
+		t.Fatal(err)
+	}
 	bundle := filepath.Join(dir, "bundle.json")
 	plan := `{"input": {"question": "How fast does it start?"},
 		"outputs": {"scope": {"angles": [{"question": "How fast does the sandbox start?", "why": "It is the request."}]}}}`
 	if err := os.WriteFile(bundle, []byte(plan), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	out, err := Dagger{}.call(ctx, dir, modelEnv(os.Environ(), launch.URL), step.Module, "run", "--bundle", bundle,
-		"--search-key", "env://LOOM_TEST_SEARCH_KEY", "--search-url", web.URL+"/search", "--private-hosts")
+	args := append([]string{"--bundle", bundle, "--search-key", "env://LOOM_TEST_SEARCH_KEY", "--search-url", web.URL + "/search", "--private-hosts"}, outside.args...)
+	out, err := runner.call(ctx, dir, modelEnv(outside.environ(os.Environ(), step), launch.URL), step.Module, "run", args...)
 	if err != nil {
 		t.Fatalf("the call of run of the step module research failed: %v", err)
 	}

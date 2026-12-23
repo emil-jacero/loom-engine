@@ -3,6 +3,7 @@
 # gate, the kernel and the Dagger engine stop, both start again, and the run
 # is delivered with one unbroken journal. It runs the workflow folder
 # workflows/stub, whose steps call no model. It needs go, dagger and docker.
+# The engine is one of its own, which it takes away at the end.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -16,20 +17,21 @@ fail() {
 [ ! -e modules/stub ] || fail "modules/stub still exists; the test runs on workflows/stub only"
 
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
-go build -o "$work/loom" ./cmd/loom
 loom="$work/loom"
-export LOOM_HOME="$work/home" DAGGER_NO_NAG=1
+export LOOM_HOME="$work/home" LOOM_ENGINE_NAME=loom-restart-test DAGGER_NO_NAG=1
+unset LOOM_ENGINE
+trap '"$loom" engine remove > /dev/null || true; rm -rf "$work"' EXIT
+CGO_ENABLED=0 go build -o "$loom" ./cmd/loom
 
 id=$("$loom" start workflows/stub "Does a run survive a restart?")
 "$loom" serve --drain # the kernel runs scope, finds nothing ready and stops
 "$loom" status "$id" | grep -q '^status    waiting$' || fail "the run does not wait at the gate"
 
 # The engine stops while the run waits. Nothing holds the run.
-engine=$(docker ps -q --filter name=dagger-engine)
-[ -n "$engine" ] || fail "no Dagger engine is running"
-docker stop $engine > /dev/null
-[ -z "$(docker ps -q --filter name=dagger-engine)" ] || fail "the Dagger engine did not stop"
+running() { docker ps -q --filter "name=^$LOOM_ENGINE_NAME\$"; }
+[ -n "$(running)" ] || fail "the engine of Loom is not running"
+docker stop "$LOOM_ENGINE_NAME" > /dev/null
+[ -z "$(running)" ] || fail "the engine of Loom did not stop"
 
 # A new kernel process and a new engine take the run from the store.
 "$loom" answer "$id" approve > /dev/null
@@ -45,7 +47,8 @@ want="1 loom.run.start scope
 7 loom.step.start write
 8 loom.step.end write
 9 loom.run.end write"
-got=$("$loom" status "$id" | sed -n 's/^journal   //p')
+# What the engine did is on record too, and it differs with what it has built.
+got=$("$loom" status "$id" | sed -n 's/^journal   [0-9]* //p' | grep -v '^loom\.\(engine\|outside_call\)' | cat -n | awk '{ print $1, $2, $3 }')
 [ "$got" = "$want" ] || fail "the journal is not one unbroken history:
 $got"
 

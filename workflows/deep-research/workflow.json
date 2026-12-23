@@ -62,7 +62,10 @@
       },
       "secrets": {
         "search_key": "BRAVE_API_KEY"
-      }
+      },
+      "grants": [
+        {"hosts": ["*"]}
+      ]
     },
     "write": {
       "kind": "agent",

@@ -104,6 +104,10 @@ _Avoid_: Hash, version, ref
 The one door of Loom to the outside. A step calls a service through it, and the gateway checks the call, adds the credential, passes it on and records it.
 _Avoid_: Proxy (the model proxy is another part), broker, firewall
 
+**Closed engine**:
+The Dagger engine that Loom starts for its steps. It has no network, and its one way out is the gateway.
+_Avoid_: Sandbox, isolated engine, private engine
+
 **Connection**:
 One account at an outside service that a person has connected on this computer. It says where the credential is found and what it allows at most.
 _Avoid_: Integration, account, secret

@@ -174,7 +174,7 @@ Status: started on 2026-12-23 (`docs/milestones/5-gateway-and-secrets/`)
 
 Shows that a step reaches the outside without holding a key, and that every outside call is on record. It comes before the second workflow, because a pull request is the first thing that a workflow writes to the outside.
 
-The first half is built: the gateway, the grants and the record of each call (ADR 0033, ADR 0034). The second half closes the network of a step. The research note [Secrets and the gateway](https://github.com/emil-jacero/loom-design/blob/main/research/secrets-and-gateway.md) in `loom-design` lists what was to find out and try first.
+The first half is built: the gateway, the grants and the record of each call (ADR 0033, ADR 0034). The second half is built too: Loom runs its steps on an engine of its own with no network, so the gateway is the one way out (ADR 0035). The research note [Secrets and the gateway](https://github.com/emil-jacero/loom-design/blob/main/research/secrets-and-gateway.md) in `loom-design` lists what was to find out and try first.
 
 - Secrets are a part of the engine, and they start from what Dagger gives (owner, 2026-12-20). Dagger reads a secret from a provider at the moment of a call, and keeps the value out of its logs and its cache. Today a step names a secret in its manifest as an argument and an environment variable, and the kernel passes it to the module as a Dagger secret.
 - Dagger delivers a secret and does not manage it. It has no rule for who may use which secret and no record of use. A module that gets a secret can read its plain text. The engine adds what is missing.

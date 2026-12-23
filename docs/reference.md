@@ -11,6 +11,7 @@ The exact behaviour of each feature, with its scenarios, is in `openspec/specs/`
 - `loom status` lists the runs. `loom status <run>` shows one run: its status, the step it is at, the answers, the gate kind and the methods of the gate at which it waits, the file of each artifact that a step returned, the journal, and the output of the last step.
 - `loom answer <run> <answer>` answers the gate at which a run waits, at a gate of every kind. `--comment "<text>"` adds a comment to the answer. `--field <name>=<value>` gives one field of a form gate, and can repeat. A step that takes the answer of the gate receives the comment and the fields with it. When no step takes it, they stay in the journal and reach no step (see "Gates, methods and pages").
 - `loom abandon <run> [--reason "<text>"]` ends a ready or waiting run for good as `abandoned`, at the step it is at. It prints `<run>: abandoned at <state>`. The flag may come before or after the run, and `--reason=<text>` works too. The end entry `loom.run.end` of the run holds the status, who asked (`cli`) and the reason. It holds no reason when none is given. A running run gets a stop request instead. Its status becomes `stopping`, and the entry `loom.stop_request.start` holds who asked and the reason. The command then prints `<run>: stopping, loom serve ends it`. The command exits with 0. It refuses an unknown run with `run <run>: not found`. It refuses a run that has ended with `run <run>: has ended as <status>`, and a stopping run with `run <run>: is already stopping`. It refuses no run, more than one run and an unknown flag with its usage line. `-reason` with one dash is an unknown flag. A refusal exits with 1, writes its one line on standard error and changes nothing. A run that is abandoned is never launched, and takes no answer. `loom serve` leaves a run that was abandoned under it alone, and goes on with the next run.
+- `loom engine` shows the engine that Loom runs the steps on, `loom engine start` starts it, and `loom engine remove` takes it away with its volume. "The engine" says more.
 - `loom view` serves the viewer of the runs in the store, until it is stopped. "The viewer" says more.
 - `loom help` prints every command and every environment variable.
 
@@ -599,9 +600,25 @@ curl "$LOOM_CONNECTION_FORGE/api/v3/repos/acme/shop/pulls" -d '{"title": "...", 
 - A step that wants its plain `http` reads on record sets `http_proxy` as well, such as for `apt`. Calls to its connections still work then.
 - The gateway follows no redirect, and drops the cookies of a reply. It replaces the key in a reply with asterisks, also when the service sends it as base64 or escaped for a URL, for JSON or for HTML. To do so it holds back the last bytes of a reply, as many as the key in its longest form, until more arrives or the reply ends. It does not send a `Range` header on, so a step always gets a whole reply. It also replaces the keys that GitHub puts into a reply of its API, so a link to a file of a private repo does not work: read the file through the API or with git.
 - A read from a named host stays encrypted, so the journal holds its host and its sizes. A name that leads to this computer or into a private network is refused, unless `hosts` names that address itself (ADR 0034). A read for another site than the host that the connection names is refused.
-- The network of a step is still open: a step can reach a page without the gateway, with no key.
+- `hosts` may hold `*`, which is every public host, and `*.example.org`, which is every host under that name. The step `research` of `deep-research` has `*`, because its model chooses the pages.
+- The network of a step is closed, so a step that does not use its addresses reaches nothing ("The engine").
 - Each call is in the journal, as `loom.outside_call.start` before it goes out and `loom.outside_call` after. `loom status <run>` shows each on a line. The reply is kept in `loom.db` by its digest, up to 64 MiB.
 - `secrets` in a manifest works as before, and gives the step the key itself.
+
+## The engine
+
+Loom runs each step and each page on a Dagger engine of its own, a container named `loom-engine` with no network (ADR 0035). The first launch starts it, which takes some seconds, and it stays for the next run. The gateway of a running `loom` is its one way out. The spec `closed-engine` holds the exact behaviour.
+
+- `loom engine remove` removes the container, its volume and its files under `~/.local/state/loom/engine/`. Loom touches no container and no volume without its own label.
+- What a step tries past the gateway gets no answer. The journal names it as a refused `loom.outside_call`, up to 100 for a launch. When several launches run at that moment, the entry says that it may have been another one.
+- The engine reads images and modules through the gateway, from Docker Hub, `ghcr.io`, `registry.dagger.io`, `mirror.gcr.io` and GitHub. `LOOM_ENGINE_HOSTS` adds hosts, with commas, such as `quay.io`.
+- Loom builds the module of a step before the step runs, and only then can a container read from `pypi.org` and `files.pythonhosted.org`. A step that installs a package itself needs a grant for its hosts. The reads are in the journal, with the engine as the actor.
+- A command in a step module has to turn Dagger's own API off: `with_exec([...], disable_dagger_in_dagger=True)` in Python. `loom check` refuses a local module that does not. The builtin tool `DangEval` is refused.
+- The constructor of a module that a step uses runs while it is built, with empty values for the arguments that have no default. It takes only texts, secrets, files and folders there, and should do no work.
+- The cache takes 20 GB at most, and shrinks when the disk has less than 10 GB free.
+- `LOOM_ENGINE=open` runs the steps on the engine that Dagger uses, which `DAGGER_ENGINE` may name. Its network is open. `loom status` then shows `network   open`, and the journal holds the entry `loom.engine`. `DAGGER_ENGINE` alone changes nothing.
+- `LOOM_ENGINE_NAME` gives the engine another name, such as for a test.
+- The `loom` program also runs inside the container, so build it with `CGO_ENABLED=0`.
 
 ## Model calls
 
@@ -620,14 +637,14 @@ curl "$LOOM_CONNECTION_FORGE/api/v3/repos/acme/shop/pulls" -d '{"title": "...", 
 - The end record of a step still holds its conversations inline.
 
 - The model key is `ANTHROPIC_API_KEY` in the environment of `loom serve`. A `.env` file is not read.
-- The proxy listens on the Docker bridge address. `LOOM_PROXY_ADDR` sets another address that the engine can reach.
+- The proxy listens at the door of the engine. With `LOOM_ENGINE=open` it listens on the Docker bridge address, and `LOOM_PROXY_ADDR` sets another address that the engine can reach.
 - `ANTHROPIC_BASE_URL` in the environment of `loom serve` is where the proxy sends the calls. The default is the Anthropic API.
 - The `research` step searches with Brave Search. Its key is `BRAVE_API_KEY` in the environment of `loom serve`.
 - `LOOM_DAGGER` names the `dagger` binary that Loom calls. The default is `dagger` on the PATH.
 
 ## Tests
 
-`sh scripts/test.sh` runs the unit tests and the integration tests in one go. It needs a running Dagger engine and git, and calls no model. `sh scripts/check.sh` runs the static checks: the OpenSpec pin, the OpenSpec config, the generated skills, `go vet ./...` and `loom check` over every folder under `workflows/`. It runs no test. The levels, one by one:
+`sh scripts/test.sh` runs the unit tests and the integration tests in one go. It needs Docker and git, and calls no model. The integration tests start an engine of Loom named `loom-test-engine` and leave it for the next time. `LOOM_ENGINE_NAME=loom-test-engine loom engine remove` takes it away, and `LOOM_ENGINE=open` runs the tests on the engine that Dagger uses. `sh scripts/check.sh` runs the static checks: the OpenSpec pin, the OpenSpec config, the generated skills, `go vet ./...` and `loom check` over every folder under `workflows/`. It runs no test. The levels, one by one:
 
 | Level | Command | Needs |
 |---|---|---|

@@ -74,8 +74,12 @@ func testRunner(t *testing.T, upstream string, store *SQLite) Dagger {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { runner.Proxy.Close() })
-	if store != nil && runner.Closed == nil {
-		runner.Proxy.Serve(NewGateway(store))
+	if runner.Closed == nil {
+		var outside OutsideJournal = noJournal{}
+		if store != nil {
+			outside = store
+		}
+		runner.Proxy.Serve(NewGateway(outside))
 	}
 	lastRunner = runner
 	return runner

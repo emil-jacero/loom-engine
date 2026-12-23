@@ -14,7 +14,7 @@ Loom is early and experimental. Today it runs on one machine, for one person. Ve
 
 - Go 1.26.5 or newer.
 - Dagger v1.0.0-beta.28, both the CLI and the engine. Loom is pinned to this version.
-- Docker, which runs the Dagger engine.
+- Docker on Linux, which runs the Dagger engine. Loom starts an engine of its own with no network, so a step reaches only what its workflow names. `loom engine remove` takes it away.
 - Python 3, for the unit tests only.
 - git, to add or show a git commit as an artifact, and for the integration tests. No other command needs it.
 
@@ -23,7 +23,7 @@ Loom is early and experimental. Today it runs on one machine, for one person. Ve
 The workflow `stub` has canned steps. It calls no model, so it costs nothing.
 
 ```
-go build -o loom ./cmd/loom
+CGO_ENABLED=0 go build -o loom ./cmd/loom
 ./loom check stub                           # checks the workflow and runs nothing
 ./loom start stub "Why is the sky blue?"    # creates a run and prints its id
 ./loom serve --drain                        # runs the step before the gate, then stops
@@ -103,7 +103,7 @@ A page of `loom open`, `loom review` or the viewer can be reached from your whol
 ## Work on the code
 
 ```
-sh scripts/test.sh     # the unit and integration tests: needs a running Dagger engine and git, calls no model
+sh scripts/test.sh     # the unit and integration tests: needs Docker and git, calls no model
 sh scripts/check.sh    # the static checks: needs Node and the pinned OpenSpec
 ```
 
