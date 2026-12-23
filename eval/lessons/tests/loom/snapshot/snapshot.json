@@ -1,0 +1,94 @@
+{
+  "workflow": "tender-sort",
+  "runs": [
+    {
+      "id": "r-aa045b",
+      "status": "delivered",
+      "module_digest": "cf72c522924bfeda7ddfad2e8e7d9b1eb253a9e796baaf750fd68cbc1eb086ec",
+      "input": {
+        "question": "{\"id\": \"781736-2026\", \"title\": \"The centre of Tjøme - stage 3\", \"text\": \"Background and purpose Færder municipality plans to separate the old AF system to waste water and surface water as well as lay new water pipelines in the centre of Tjøme, stage 3. The work will include excavation work, rock drilling and renovation of the hose. The contract work is divided into two phases; an interaction phase first and then the execution phase. This contract includes all works with new water and sewage installations as shown on the attached drawings, as well as the re-establishment of affected roads. There shall be continual operation of the existing pipeline installations all days throughout the entire construction period. The pipeline route and manhole placement are in the plans that have been prepared. It is anticipated that the ditches will consist of both uncompacted trenches and rock trenches. The trench depth varies from 2.0 to 3.0 metres, with specific locations up to 5.5 metres. The works mainly comprise: approx. 2,170 m complete main trenches of varying width and height. delivery/laying of approx. 1,730 m surface water pipelines delivery/laying of approx. 1,750 m sewage sewage delivery/laying of approx. 2,170 m water pipelines salvage drilling for surface water of approx. 95 m renovating the hose of approx. 480 m 28 complete wastewater manholes 27 complete surface water manholes 23 complete water manholes re-establishment of roads facilitating space for temporary stores. The work will be carried out as a general contract/main contract. Building form 8405 A \\\"Form for contract for the execution of building and construction work\\\" shall be used.\", \"fields\": {\"country\": \"NOR\", \"contract\": \"works\", \"procedure\": \"neg-w-call\", \"category\": \"45\", \"buyer\": \"body-pl-la\", \"activity\": \"gen-pub\", \"framework\": \"none\", \"eu-funds\": \"no-eu-funds\", \"value-eur\": 5643000, \"days-to-deadline\": null}}"
+      },
+      "created": "2026-12-23T19:30:19.408970977Z",
+      "memory": {},
+      "journal_end": 8
+    },
+    {
+      "id": "r-051aad",
+      "status": "delivered",
+      "module_digest": "cf72c522924bfeda7ddfad2e8e7d9b1eb253a9e796baaf750fd68cbc1eb086ec",
+      "input": {
+        "question": "{\"id\": \"781736-2026\", \"title\": \"The centre of Tjøme - stage 3\", \"text\": \"Background and purpose Færder municipality plans to separate the old AF system to waste water and surface water as well as lay new water pipelines in the centre of Tjøme, stage 3. The work will include excavation work, rock drilling and renovation of the hose. The contract work is divided into two phases; an interaction phase first and then the execution phase. This contract includes all works with new water and sewage installations as shown on the attached drawings, as well as the re-establishment of affected roads. There shall be continual operation of the existing pipeline installations all days throughout the entire construction period. The pipeline route and manhole placement are in the plans that have been prepared. It is anticipated that the ditches will consist of both uncompacted trenches and rock trenches. The trench depth varies from 2.0 to 3.0 metres, with specific locations up to 5.5 metres. The works mainly comprise: approx. 2,170 m complete main trenches of varying width and height. delivery/laying of approx. 1,730 m surface water pipelines delivery/laying of approx. 1,750 m sewage sewage delivery/laying of approx. 2,170 m water pipelines salvage drilling for surface water of approx. 95 m renovating the hose of approx. 480 m 28 complete wastewater manholes 27 complete surface water manholes 23 complete water manholes re-establishment of roads facilitating space for temporary stores. The work will be carried out as a general contract/main contract. Building form 8405 A \\\"Form for contract for the execution of building and construction work\\\" shall be used.\", \"fields\": {\"country\": \"NOR\", \"contract\": \"works\", \"procedure\": \"neg-w-call\", \"category\": \"45\", \"buyer\": \"body-pl-la\", \"activity\": \"gen-pub\", \"framework\": \"none\", \"eu-funds\": \"no-eu-funds\", \"value-eur\": 5643000, \"days-to-deadline\": null}}"
+      },
+      "created": "2026-12-23T19:30:19.454927995Z",
+      "memory": {},
+      "journal_end": 13
+    },
+    {
+      "id": "r-54547b",
+      "status": "delivered",
+      "module_digest": "cf72c522924bfeda7ddfad2e8e7d9b1eb253a9e796baaf750fd68cbc1eb086ec",
+      "input": {
+        "question": "{\"id\": \"781736-2026\", \"title\": \"The centre of Tjøme - stage 3\", \"text\": \"Background and purpose Færder municipality plans to separate the old AF system to waste water and surface water as well as lay new water pipelines in the centre of Tjøme, stage 3. The work will include excavation work, rock drilling and renovation of the hose. The contract work is divided into two phases; an interaction phase first and then the execution phase. This contract includes all works with new water and sewage installations as shown on the attached drawings, as well as the re-establishment of affected roads. There shall be continual operation of the existing pipeline installations all days throughout the entire construction period. The pipeline route and manhole placement are in the plans that have been prepared. It is anticipated that the ditches will consist of both uncompacted trenches and rock trenches. The trench depth varies from 2.0 to 3.0 metres, with specific locations up to 5.5 metres. The works mainly comprise: approx. 2,170 m complete main trenches of varying width and height. delivery/laying of approx. 1,730 m surface water pipelines delivery/laying of approx. 1,750 m sewage sewage delivery/laying of approx. 2,170 m water pipelines salvage drilling for surface water of approx. 95 m renovating the hose of approx. 480 m 28 complete wastewater manholes 27 complete surface water manholes 23 complete water manholes re-establishment of roads facilitating space for temporary stores. The work will be carried out as a general contract/main contract. Building form 8405 A \\\"Form for contract for the execution of building and construction work\\\" shall be used.\", \"fields\": {\"country\": \"NOR\", \"contract\": \"works\", \"procedure\": \"neg-w-call\", \"category\": \"45\", \"buyer\": \"body-pl-la\", \"activity\": \"gen-pub\", \"framework\": \"none\", \"eu-funds\": \"no-eu-funds\", \"value-eur\": 5643000, \"days-to-deadline\": null}}"
+      },
+      "created": "2026-12-23T19:30:19.517282395Z",
+      "memory": {},
+      "journal_end": 18
+    }
+  ],
+  "feedback": [
+    {
+      "id": "f-1",
+      "time": "2026-12-23T19:30:40.719054002Z",
+      "run": "r-aa045b",
+      "step": "sort",
+      "target": {
+        "artifact": "sha256:15b180b62706ada370dbc365bbee9e694f44d9e5e9f89eebca82ef3d1a7200c2"
+      },
+      "kind": "accept",
+      "author": {
+        "kind": "person"
+      }
+    },
+    {
+      "id": "f-2",
+      "time": "2026-12-23T19:30:40.737348213Z",
+      "run": "r-051aad",
+      "step": "sort",
+      "target": {
+        "artifact": "sha256:15b180b62706ada370dbc365bbee9e694f44d9e5e9f89eebca82ef3d1a7200c2",
+        "selector": {
+          "item": "bin",
+          "field": "bin"
+        }
+      },
+      "kind": "correction",
+      "value": "alder",
+      "reason": "The buyer is in Norway.",
+      "author": {
+        "kind": "person"
+      }
+    },
+    {
+      "id": "f-3",
+      "time": "2026-12-23T19:30:40.749016914Z",
+      "run": "r-54547b",
+      "step": "sort",
+      "target": {
+        "artifact": "sha256:15b180b62706ada370dbc365bbee9e694f44d9e5e9f89eebca82ef3d1a7200c2",
+        "selector": {
+          "item": "bin",
+          "field": "bin"
+        }
+      },
+      "kind": "correction",
+      "value": "alder",
+      "reason": "The buyer is in Norway.",
+      "author": {
+        "kind": "person"
+      }
+    }
+  ],
+  "revisions": {
+    "tl2": []
+  }
+}

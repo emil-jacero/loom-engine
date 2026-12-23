@@ -16,7 +16,7 @@ Example: the agent is told that Harrow does building work, IT, equipment, upkeep
 
 ## The feedback
 
-Code plays the person. A correction gives the right answer and at most one fact of that notice, for example: "The right answer is bid. The buyer is in Norway." The rule is about all Nordic countries, and nobody says so. One correction in three says only "No reason given."
+Code plays the person. A correction gives the right answer and at most one fact of that notice, for example: "The right answer is bid. The buyer is in Norway." The rule is about all Nordic countries, and nobody says so. Five of the 20 rules with a condition look at one fact only, so there a reason can name all of it. About half of the corrections say only "No reason given."
 
 | Kind of feedback | What the person does |
 | --- | --- |
@@ -44,7 +44,7 @@ There are 4 companies. A company with one kind of feedback is a **learner**, so 
 
 Twenty learners are few. In a simulation, mark 2 below is met in 90 of 100 tests when the lessons truly lead by 8 percentage points, in 53 when they lead by 5, and in 2 when they do not lead. So a small lead can stay unseen.
 
-The answers come from `claude-haiku-5-5`, as in the policy test, and the lessons from Loom's distiller as it is, on `claude-opus-5-5`. That is about 28,000 answers and 72 distiller runs: 20 learners with 4 rounds, less the 8 that Changing shares with Full before the change.
+The answers come from `claude-haiku-5-5`, as in the policy test, and the lessons from Loom's distiller as it is, on `claude-opus-5-5`. That is 28,600 answers and 72 distiller runs: 20 learners with 4 rounds, less the 8 that Changing shares with Full before the change.
 
 ## The questions and the proposed marks
 

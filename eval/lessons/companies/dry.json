@@ -1,0 +1,41 @@
+{
+  "name": "dry",
+  "line": "Pell is a small firm that prints and delivers paper goods for public offices.",
+  "rules": [
+    {
+      "text": "The buyer is in Norway or Sweden: bid.",
+      "answer": "bid",
+      "when": [
+        {
+          "field": "country",
+          "is": [
+            "NOR",
+            "SWE"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "A service, and not goods or building work: watch.",
+      "answer": "watch",
+      "when": [
+        {
+          "field": "contract",
+          "is": [
+            "services"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Everything else: partner.",
+      "answer": "partner",
+      "when": []
+    }
+  ],
+  "change": {
+    "rule": 1,
+    "answer": "skip",
+    "text": "The buyer is in Norway or Sweden: skip."
+  }
+}
