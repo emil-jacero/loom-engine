@@ -48,11 +48,15 @@ For each connection that a step has a grant for, the kernel SHALL open an addres
 
 ### Requirement: The credential is nowhere that a step or a reader looks
 
-The credential SHALL be in no bundle, variable, file or output that the step can read, and in no journal entry, stored body or error text. When a reply holds the credential, in plain form, as base64, or escaped for a URL or for JSON, the gateway SHALL replace it before the step and the store get the reply.
+The credential SHALL be in no bundle, variable, file or output that the step can read, and in no journal entry, stored body or error text. When a reply holds the credential, in plain form or as base64, and each also escaped for a URL, for JSON or for HTML, the gateway SHALL replace it before the step and the store get the reply.
 
 #### Scenario: A service that repeats the credential
 - **WHEN** a service answers with the headers that it got
 - **THEN** the reply that the step gets, and the kept reply, hold asterisks in place of the credential
+
+#### Scenario: A service that spells the credential in another way
+- **WHEN** a service repeats the credential as base64 with no padding, or as JSON with a backslash before each slash
+- **THEN** the step and the kept reply hold asterisks in its place
 
 #### Scenario: A step asks for a reply in parts
 - **WHEN** a step sends a `Range` header to a service that repeats the credential
