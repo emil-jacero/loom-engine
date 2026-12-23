@@ -1,0 +1,10 @@
+# How Towpath behaves in this repo until January 2027 (owner, 2026-12-23).
+# Finished work goes into the branch next with no review. Only the owner merges next into main.
+[default.ship]
+review = "automated"
+shipped_by = "agent"
+way = "pull-request"
+
+[design]
+decisions = "docs/adr/"
+words = "GLOSSARY.md"
