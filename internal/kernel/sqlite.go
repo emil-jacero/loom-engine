@@ -259,8 +259,17 @@ func (s *SQLite) CreateRun(r Run) error {
 		}
 		for _, a := range r.TookIn {
 			v := Revision{Artifact: r.ID + "/" + a.Name, Digest: a.Digest, MediaType: a.MediaType, Maker: MakerPerson, Why: a.Why}
-			if _, err := insertRevision(tx, now, v, a.Facts); err != nil {
+			if r.Starter().Kind != ActorPerson {
+				v.Maker = MakerProgram
+			}
+			number, err := insertRevision(tx, now, v, a.Facts)
+			if err != nil {
 				return err
+			}
+			if r.Starter() != LocalPerson {
+				if err := insertAuthor(tx, v.Artifact, number, r.Starter()); err != nil {
+					return err
+				}
 			}
 		}
 		body := map[string]any{"input": r.Input, "topology": r.Topology}

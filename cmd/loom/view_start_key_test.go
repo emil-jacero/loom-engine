@@ -3,7 +3,11 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/emil-jacero/loom-engine/internal/kernel"
 )
 
 // The Start that loom view gives the viewer passes on who starts the run and
@@ -26,4 +30,19 @@ func TestViewStartsOnceForOneKeyAndKeepsWhoStarted(t *testing.T) {
 		t.Fatalf("the second start: %d %s, want 200 and the run %s", status, raw, first.ID)
 	}
 	mustListNoMoreRuns(t, 1)
+
+	// The question comes from the program too, and not from the person.
+	store, err := kernel.OpenSQLite(filepath.Join(os.Getenv("LOOM_HOME"), "loom.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	revs, err := store.Revisions(first.ID + "/question")
+	if err != nil || len(revs) != 1 {
+		t.Fatalf("the question: %+v, %v", revs, err)
+	}
+	by, err := store.AuthorOf(revs[0])
+	if err != nil || by != (kernel.Actor{Kind: kernel.ActorProgram, Name: "demo"}) || revs[0].Maker != kernel.MakerProgram || revs[0].Why != "The question of the run, as the program demo gave it." {
+		t.Errorf("the question is by %+v (%s: %s), %v", by, revs[0].Maker, revs[0].Why, err)
+	}
 }

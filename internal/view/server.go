@@ -127,7 +127,7 @@ func (r *StartRequest) settle() error {
 			return fmt.Errorf("started_by: %w", err)
 		}
 	}
-	return kernel.CheckStartKey(r.Key)
+	return nil
 }
 
 // RunRow is one run of the run list.
@@ -287,6 +287,8 @@ func (s Server) start(w http.ResponseWriter, r *http.Request) {
 	}
 	var req StartRequest
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, startBodyLimit))
+	// A key that is written wrong would start a second run without a word.
+	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
 		refuse(w, "the body of a start is not a JSON object of workflow, question, prompt and a list memory: "+err.Error(), http.StatusBadRequest)
 		return
@@ -295,14 +297,7 @@ func (s Server) start(w http.ResponseWriter, r *http.Request) {
 		refuse(w, "the body of a start holds more than one JSON object", http.StatusBadRequest)
 		return
 	}
-	if req.Workflow != "" && !IsWorkflowName(req.Workflow) {
-		// Only a name of the workflow list, never a path to a folder
-		// elsewhere. An unknown name goes on to Start, which refuses it
-		// with the message of loom start.
-		refuse(w, fmt.Sprintf("the workflow %q is a path: give the name of a workflow of the list, a folder under %s", req.Workflow, s.Workflows), http.StatusBadRequest)
-		return
-	}
-	if err := req.settle(); err != nil {
+	if err := kernel.CheckStartKey(req.Key); err != nil {
 		refuse(w, err.Error(), http.StatusBadRequest)
 		return
 	}
@@ -316,6 +311,17 @@ func (s Server) start(w http.ResponseWriter, r *http.Request) {
 			s.started(w, http.StatusOK, first.ID)
 			return
 		}
+	}
+	if req.Workflow != "" && !IsWorkflowName(req.Workflow) {
+		// Only a name of the workflow list, never a path to a folder
+		// elsewhere. An unknown name goes on to Start, which refuses it
+		// with the message of loom start.
+		refuse(w, fmt.Sprintf("the workflow %q is a path: give the name of a workflow of the list, a folder under %s", req.Workflow, s.Workflows), http.StatusBadRequest)
+		return
+	}
+	if err := req.settle(); err != nil {
+		refuse(w, err.Error(), http.StatusBadRequest)
+		return
 	}
 	id, err := s.Start(r.Context(), req)
 	var taken *kernel.KeyTakenError
@@ -408,6 +414,10 @@ type answerRequest struct {
 	Answer  string                     `json:"answer"`
 	Comment string                     `json:"comment"`
 	Fields  map[string]json.RawMessage `json:"fields"`
+	// Opened is the time that the list of gates gives for the gate that this
+	// answers. With it, the answer never lands on another gate, or on the same
+	// one after a loop.
+	Opened string `json:"opened"`
 }
 
 // answer answers the gate at which a run waits, at the request of the page:
@@ -446,7 +456,7 @@ func (s Server) answer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	status, state, err := s.Answer(r.Context(), r.PathValue("id"), kernel.GateAnswer{
-		Method: kernel.MethodViewer, Answer: req.Answer, Comment: req.Comment, Fields: req.Fields,
+		Method: kernel.MethodViewer, Answer: req.Answer, Comment: req.Comment, Fields: req.Fields, Opened: req.Opened,
 	})
 	switch {
 	case errors.Is(err, kernel.ErrRunNotFound):

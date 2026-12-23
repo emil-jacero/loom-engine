@@ -12,7 +12,7 @@ A small program starts a run, is told when its gate opens, answers the gate, and
 
 - **Decisions that are no ADRs:** `decisions.md`.
 - **ADR,** in `docs/adr/`: 0035, "News is told by entries of the journal that belong to no run".
-- **Specs:** `web-api` is new. `run-viewer`, `gate-kinds`, `artifact-revisions` and `workflow-memory` are changed.
+- **Specs:** `web-api` is new. `gate-kinds`, `gate-methods`, `feedback-records`, `artifact-revisions` and `workflow-memory` are changed.
 - **Glossary:** News, Rule and Key of a start are in `GLOSSARY.md`.
 - **The seams** that this milestone builds are 1, 2, 4 and 5 of `docs/seams.md` in `loom-design`.
 

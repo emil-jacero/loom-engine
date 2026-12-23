@@ -307,6 +307,7 @@ func TestAStartThatIsNotWellFormedIsRefusedAndKeepsNoKey(t *testing.T) {
 		`{"workflow":"scoring","key":"k","started_by":{"kind":"program","name":""}}`,
 		`{"workflow":"scoring","key":"k","started_by":{"kind":"program","name":"a","for":{"kind":"person","name":"local","for":{"kind":"person","name":"b"}}}}`,
 		`{"workflow":"scoring","key":"` + strings.Repeat("k", 201) + `"}`,
+		`{"workflow":"scoring","keys":"k"}`,
 	} {
 		t.Log(a.refuses(a.do("POST", "/api/runs", body, "Content-Type", asJSON), 400))
 	}
@@ -314,4 +315,70 @@ func TestAStartThatIsNotWellFormedIsRefusedAndKeepsNoKey(t *testing.T) {
 		t.Fatalf("a refused start left %d runs", len(runs))
 	}
 	a.want(a.do("POST", "/api/runs", `{"workflow":"scoring","key":"k"}`, "Content-Type", asJSON), 201, nil)
+}
+
+func TestAKnownKeyGivesItsRunWhateverTheStartAsksFor(t *testing.T) {
+	a, _ := starter(t, loopbackAddr, "")
+	a.want(a.do("POST", "/api/runs", `{"workflow":"scoring","key":"k"}`, "Content-Type", asJSON), 201, nil)
+	for _, body := range []string{
+		`{"workflow":"../elsewhere","key":"k"}`,
+		`{"workflow":"scoring","key":"k","inputs":{"color":"red"}}`,
+		`{"workflow":"scoring","key":"k","started_by":{"kind":"launch","name":"x"}}`,
+	} {
+		a.want(a.do("POST", "/api/runs", body, "Content-Type", asJSON), 200, nil)
+	}
+	if runs, _ := a.store.List(); len(runs) != 1 {
+		t.Errorf("the store holds %d runs", len(runs))
+	}
+}
+
+func TestTheKindStaysAlsoAfterARevisionWithNone(t *testing.T) {
+	a := newAPI(t)
+	a.want(a.do("POST", "/api/artifacts/mine", "x", "Content-Type", "text/plain"), 201, nil)
+	a.want(a.do("POST", "/api/artifacts/mine?kind=note", "y", "Content-Type", "text/plain"), 201, nil)
+	digest, err := a.store.Artifacts.Put([]byte("z"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// As loom artifact add writes it.
+	v, err := a.store.AddPersonRevision(kernel.Revision{Artifact: "mine", Digest: digest, MediaType: "text/plain", Why: "z"})
+	if err != nil || v.Kind != "note" {
+		t.Errorf("the added revision is %+v, %v", v, err)
+	}
+	a.refuses(a.do("POST", "/api/artifacts/mine?kind=report", "w", "Content-Type", "text/plain"), 409)
+}
+
+func TestFeedbackKeepsToTheMethodsThatTheWorkflowLists(t *testing.T) {
+	// ADR 0009, point 6: the workflow declares how a person gives feedback.
+	a := newAPI(t)
+	for methods, status := range map[string]int{
+		`[{"kind":"command"}]`:                   400,
+		`[{"kind":"command"},{"kind":"viewer"}]`: 201,
+	} {
+		listed := strings.Replace(scoring, `"kinds":`, `"feedback": {"artifacts": {"score.json": {"methods": `+methods+`}}}, "kinds":`, 1)
+		r := a.scoredBy(listed, `{"severity":"low"}`)
+		a.want(a.do("POST", "/api/feedback", record("loom:"+r.ID+"/score.json", 1, `},"kind":"comment","value":"x"`), "Content-Type", asJSON), status, nil)
+		if rows, _ := a.store.Feedback(r.ID); (len(rows) == 1) != (status == 201) {
+			t.Errorf("%s: the run has %d records", methods, len(rows))
+		}
+	}
+}
+
+func TestAnAnswerThatNamesItsGateNeverLandsOnAnother(t *testing.T) {
+	h, a, run := answerOnLoopback(t)
+	gates := httptest.NewRequest("GET", "/api/gates", nil)
+	gates.Host = loopbackAddr
+	_, raw := answer(serve(h, gates))
+	var waiting struct{ Gates []struct{ Opened string } }
+	if err := json.Unmarshal([]byte(raw), &waiting); err != nil || len(waiting.Gates) != 1 {
+		t.Fatalf("the gates that wait: %s, %v", raw, err)
+	}
+	late := serve(h, postAnswerOf(run, `{"answer":"approve","opened":"2026-01-01T00:00:00Z"}`))
+	if status, raw := answer(late); status != http.StatusConflict {
+		t.Errorf("an answer to a gate that has closed gives %d: %s", status, raw)
+	}
+	if r := storedOf(t, a.store, run).run; r.Status != kernel.Waiting {
+		t.Errorf("the refused answer moved the run: it is %s", r.Status)
+	}
+	mustMoveOn(t, serve(h, postAnswerOf(run, `{"answer":"approve","opened":"`+waiting.Gates[0].Opened+`"}`)))
 }

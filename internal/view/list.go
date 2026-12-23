@@ -75,7 +75,7 @@ func (s Server) list(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		for _, c := range row.Corrections {
-			f, err := feedbackOf(c)
+			f, err := s.feedbackOf(c)
 			if err != nil {
 				refuse(w, "feedback "+c.ID+": "+err.Error(), http.StatusInternalServerError)
 				return

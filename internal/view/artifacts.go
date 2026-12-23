@@ -165,7 +165,7 @@ func (s Server) content(w http.ResponseWriter, r *http.Request) {
 	h.Set("Content-Security-Policy", "sandbox; default-src 'none'")
 	h.Set("Cache-Control", "no-cache")
 	h.Set("ETag", `"`+v.Digest+`"`)
-	http.ServeContent(w, r, "", created, body)
+	http.ServeContent(&refusals{ResponseWriter: w}, r, "", created, body)
 }
 
 // contentLimit is the largest content of a revision that a call may carry.

@@ -50,6 +50,14 @@ Each request to a route under `/api/` SHALL pass the checks of the viewer for th
 - **WHEN** a program sends two starts with one key, also at the same moment
 - **THEN** the store holds one run, one answer has the status 201 and the other 200, and both name that run
 
+### Requirement: The key is looked at first
+
+A later start with a known key SHALL get its run before the rest of that start is checked. A start with a field that Loom does not know SHALL be answered with 400, so that a misspelled `key` starts no second run.
+
+#### Scenario: A misspelled key starts nothing
+- **WHEN** a start holds `keys` in place of `key`
+- **THEN** it is answered with 400, and the store holds no new run
+
 ### Requirement: A run says who started it
 
 A start SHALL take `started_by`, an actor of the kind `person`, `automation`, `live-data` or `program` with a name and an optional `for`, and record it with the run. Without it the person of the computer starts the run. The run list and the document of a run SHALL say who started it.
@@ -69,6 +77,14 @@ A start SHALL take `started_by`, an actor of the kind `person`, `automation`, `l
 #### Scenario: An answered gate leaves the list
 - **WHEN** two runs wait at a gate, and a person answers one
 - **THEN** the list held both, and now holds the other
+
+### Requirement: An answer can name the gate that it is for
+
+`POST /api/runs/{id}/answer` SHALL take an optional `opened`, the time at which the gate opened, as `GET /api/gates` gives it. When the run waits at no gate that opened at that time, the answer SHALL be refused with 409 and change nothing.
+
+#### Scenario: A late answer lands on no later gate
+- **WHEN** a person has answered a gate, the run waits at its next gate, and a program answers with the `opened` of the first
+- **THEN** it is answered with 409, and the run still waits at the next gate
 
 ### Requirement: A program reads artifacts and their content
 
@@ -104,11 +120,19 @@ Each `where=<field>:<value>` SHALL keep the rows with that value. `sort` SHALL o
 
 ### Requirement: A rule asks only for what the kind declares
 
-A field that the kind does not declare, and a value that does not fit its field, SHALL be answered with 400. A row with no value for a declared field SHALL match no `where` on that field, and stand last in either direction.
+A field that the kind does not declare, and a value that does not fit its field, SHALL be answered with 400. A kind that no run has declared and no artifact has SHALL give an empty list. A row with no value for a declared field SHALL match no `where` on that field, and stand last in either direction.
 
 #### Scenario: An unknown field is refused
 - **WHEN** a program asks with `sort=color`, and the kind declares no field `color`
 - **THEN** it is answered with 400 and an error that names the declared fields
+
+### Requirement: A value counts from the day its field is declared
+
+A revision that was written before any run declared the fields of its kind SHALL be listed with the values that its content holds for them. Content that does not fit the declaration SHALL give no value.
+
+#### Scenario: A score comes before the first run
+- **WHEN** a program writes a score of the severity `critical` into a new store, and then a run declares the field `severity` for that kind
+- **THEN** `where=severity:critical` lists the score
 
 ### Requirement: A rule goes by the value that a person sees
 
@@ -128,7 +152,7 @@ A row SHALL be filtered and sorted by the last correction of the field on its ne
 
 ### Requirement: A written revision fits its artifact
 
-The first revision of an artifact SHALL set its kind. A write that names another kind, and a write to an artifact of a run, SHALL be answered with 409. The fields of the kind SHALL be read by the declaration of the newest run that declares it, and content that does not fit SHALL be answered with 400. A refused write SHALL add no revision.
+The first revision of an artifact that names a kind SHALL set the kind of the artifact. A write that names another kind, and a write to an artifact of a run, SHALL be answered with 409. The fields of the kind SHALL be read by the declaration of the newest run that declares it, and content that does not fit SHALL be answered with 400. A refused write SHALL add no revision.
 
 #### Scenario: An artifact of a run is refused
 - **WHEN** a program writes to `loom:<run>/score.json`
@@ -142,6 +166,14 @@ The first revision of an artifact SHALL set its kind. A write that names another
 - **WHEN** a person corrects a field of a revision
 - **THEN** the artifact has the revisions that it had, and `loom feedback list <run>` shows the correction
 
+### Requirement: Feedback over the web API is a method that a workflow allows
+
+Feedback over the web API SHALL count as the method `viewer`. A record on an artifact of a run whose workflow lists methods for it, and not `viewer`, SHALL be refused with 400 and an error that names the listed methods.
+
+#### Scenario: A workflow asks for the command line
+- **WHEN** a workflow lists only the method `command` for `score.json`, and a program sends a comment on it
+- **THEN** it is answered with 400, and the run has no new record
+
 ### Requirement: The feedback on an artifact is read over the web API
 
 `GET /api/feedback?artifact=<address>` SHALL answer the records on every revision of the artifact, the oldest first, those of `loom feedback` included. A record on an artifact of a run SHALL be a record of that run.
@@ -152,7 +184,7 @@ The first revision of an artifact SHALL set its kind. A write that names another
 
 ### Requirement: The news tells of every change once and in order
 
-`GET /api/news` SHALL be a stream of server-sent events over all runs. The events SHALL be `run`, when a run begins, moves or ends; `gate`, when a gate opens or closes; `revision`, when an artifact gets a revision; and `feedback`, when a record is stored. Each event SHALL be an entry of the journal, written in the transaction of the change, and its id the number of that entry. The entry SHALL belong to no run.
+`GET /api/news` SHALL be a stream of server-sent events over all runs. The events SHALL be `run`, when a run begins, moves or ends; `gate`, when a gate opens or closes; `revision`, when an artifact gets a revision; and `feedback`, when a record on an artifact is stored. Each event SHALL be an entry of the journal, written in the transaction of the change, and its id the number of that entry. The entry SHALL belong to no run.
 
 #### Scenario: The journal of a run stays as it was
 - **WHEN** a run is delivered

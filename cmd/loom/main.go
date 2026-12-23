@@ -366,13 +366,17 @@ func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 		}
 		r.Snapshot = &frozen
 	}
+	giver := "person"
+	if by := r.Starter(); by.Kind != kernel.ActorPerson {
+		giver = by.Kind + " " + by.Name
+	}
 	takeIn := func(name, text string) error {
 		digest, err := store.Artifacts.Put([]byte(text))
 		if err != nil {
 			return err
 		}
 		r.TookIn = append(r.TookIn, kernel.ArtifactRef{Name: name, MediaType: "text/plain", Digest: digest,
-			Why: "The " + name + " of the run, as the person gave it."})
+			Why: "The " + name + " of the run, as the " + giver + " gave it."})
 		return nil
 	}
 	if err := takeIn(kernel.QuestionName, pos[1]); err != nil {

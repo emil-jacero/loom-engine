@@ -43,11 +43,11 @@ func (s *SQLite) AddPersonRevision(v Revision) (Revision, error) {
 
 // WriteRevision adds the next revision of a project artifact, written by a
 // person or a program outside of any run, with the digest of content already
-// stored. The first revision sets the kind of the artifact. A later one with
-// no kind keeps it, and one with another kind is refused with an error that
-// wraps ErrWriteConflict, as is a write to the artifact of a run, which only
-// its run writes. Anything else that is not well formed is an error that wraps
-// ErrWriteRefused.
+// stored. The first revision that names a kind sets that of the artifact. A
+// later one with no kind keeps it, and one with another kind is refused with
+// an error that wraps ErrWriteConflict, as is a write to the artifact of a
+// run, which only its run writes. Anything else that is not well formed is an
+// error that wraps ErrWriteRefused.
 func (s *SQLite) WriteRevision(v Revision, by Actor) (Revision, error) {
 	err := s.tx(func(tx *sql.Tx, now string) error {
 		if run, _, ok := strings.Cut(v.Artifact, "/"); ok {
@@ -67,16 +67,12 @@ func (s *SQLite) WriteRevision(v Revision, by Actor) (Revision, error) {
 				return fmt.Errorf("%w: the kind %q %w", ErrWriteRefused, v.Kind, err)
 			}
 		}
-		revs, err := revisions(tx, v.Artifact)
+		kind, err := kindOf(tx, v.Artifact)
 		if err != nil {
 			return err
 		}
-		if len(revs) > 0 {
-			kind := revs[len(revs)-1].Kind
-			if v.Kind != "" && kind != "" && v.Kind != kind {
-				return fmt.Errorf("%w: %s is of the kind %s, and a new revision does not change that", ErrWriteConflict, Address(v.Artifact), kind)
-			}
-			v.Kind = cmp.Or(v.Kind, kind)
+		if v.Kind != "" && kind != "" && v.Kind != kind {
+			return fmt.Errorf("%w: %s is of the kind %s, and a new revision does not change that", ErrWriteConflict, Address(v.Artifact), kind)
 		}
 		v, err = s.addRevision(tx, now, v, by)
 		return err
@@ -87,13 +83,30 @@ func (s *SQLite) WriteRevision(v Revision, by Actor) (Revision, error) {
 	return v, nil
 }
 
+// kindOf returns the kind that the artifact got last, and no kind for one that
+// has none.
+func kindOf(tx *sql.Tx, artifact string) (kind string, err error) {
+	err = tx.QueryRow(`SELECT value FROM facts WHERE artifact = ? AND name = ? ORDER BY number DESC LIMIT 1`, artifact, factKind).Scan(&kind)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return kind, err
+}
+
 // addRevision writes a revision that no step of a run made, with its facts,
-// the values of the fields of its kind and its author.
+// the values of the fields of its kind and its author. One that names no kind
+// keeps the kind of its artifact.
 func (s *SQLite) addRevision(tx *sql.Tx, now string, v Revision, by Actor) (Revision, error) {
 	v = Revision{Artifact: v.Artifact, Digest: v.Digest, MediaType: v.MediaType, Maker: MakerProgram, Why: v.Why, Kind: v.Kind,
 		Facts: v.Facts, StorageKind: cmp.Or(v.StorageKind, StorageFile), Place: v.Place, Source: v.Source}
 	if by.Kind == ActorPerson {
 		v.Maker = MakerPerson
+	}
+	if v.Kind == "" {
+		var err error
+		if v.Kind, err = kindOf(tx, v.Artifact); err != nil {
+			return v, err
+		}
 	}
 	var fields []FieldValue
 	if v.Kind != "" && v.StorageKind == StorageFile {
@@ -203,6 +216,16 @@ func (s *SQLite) GiveFeedback(at ArtifactAt, rec FeedbackRecord) (FeedbackRow, e
 		return FeedbackRow{}, fmt.Errorf("%w: %s has no revision %d (the newest is %d)", ErrNoRevision, Address(at.Artifact), at.Revision, len(revs))
 	}
 	v := revs[at.Revision-1]
+	if run, name, ok := strings.Cut(at.Artifact, "/"); ok {
+		r, _, err := s.Get(run)
+		if err != nil {
+			return FeedbackRow{}, err
+		}
+		// The workflow says how a person gives feedback on it (ADR 0009).
+		if methods := r.Topology.Feedback.Artifacts[name].Methods; !AllowsMethod(methods, MethodViewer) {
+			return refuse("artifact %s does not allow the web API, which is %s (methods: %s)", name, MethodName(MethodViewer), strings.Join(MethodKinds(methods), ", "))
+		}
+	}
 	sel := rec.Target.Selector
 	if sel != nil && *sel == (Selector{}) {
 		sel = nil

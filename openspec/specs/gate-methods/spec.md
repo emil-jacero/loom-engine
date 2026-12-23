@@ -8,7 +8,7 @@ How a workflow declares the methods through which a person answers a gate or giv
 
 ### Requirement: A workflow declares the methods of an artifact
 
-The `feedback` block of the topology SHALL take, for each artifact name, an optional list of methods through which a person gives feedback on that artifact. A method of the kind `annotate` on an artifact names a module and an optional function (defaulting to `annotate`). It MUST NOT name an input or a result, because the artifact is the input and no gate is answered.
+The `feedback` block of the topology SHALL take, for each artifact name, an optional list of methods through which a person gives feedback on that artifact. A method of the kind `annotate` on an artifact names a module and an optional function (defaulting to `annotate`). It MUST NOT name an input or a result, because the artifact is the input and no gate is answered. The method `command` is the command line, and the method `viewer` is the web API of the viewer.
 
 #### Scenario: An artifact with a well-formed list starts a run
 - **WHEN** the `feedback` block lists, for `report.md`, the method `command` and a method `annotate` with a module and a function
@@ -52,7 +52,7 @@ The journal record of a gate answer SHALL name the method that gave the answer: 
 
 ### Requirement: The deep-research workflow declares its methods
 
-The deep-research workflow and the stub workflow SHALL declare the gate `plan` as a review that shows `plan.md`, with the page of `modules/plannotator` that maps `approve` to `approve` and `feedback` to `revise`. For `report.md` they SHALL list the method `command` and a method `annotate`.
+The deep-research workflow and the stub workflow SHALL declare the gate `plan` as a review that shows `plan.md`, with the page of `modules/plannotator` that maps `approve` to `approve` and `feedback` to `revise`. For `report.md` they SHALL list the methods `command` and `viewer` and a method `annotate`.
 
 #### Scenario: A run of the stub workflow shows the methods of its plan gate
 - **WHEN** a run of the stub workflow waits at the gate `plan`, and a person runs `loom status <run>`
@@ -60,11 +60,11 @@ The deep-research workflow and the stub workflow SHALL declare the gate `plan` a
 
 #### Scenario: A run of the stub workflow shows the methods of its report
 - **WHEN** a person starts a run of the stub workflow and runs `loom feedback fields <run>`
-- **THEN** the output names the methods `command` and `annotate` under `report.md`
+- **THEN** the output names the methods `command`, `viewer` and `annotate` under `report.md`
 
 #### Scenario: A run of the deep-research workflow shows the methods of its report
 - **WHEN** a person starts a run of the deep-research workflow and runs `loom feedback fields <run>`
-- **THEN** the output names the methods `command` and `annotate` under `report.md`
+- **THEN** the output names the methods `command`, `viewer` and `annotate` under `report.md`
 
 ### Requirement: The deep-research workflow delivers its plan as an artifact
 
@@ -80,7 +80,7 @@ The step before the gate `plan` SHALL deliver the plan as the artifact `plan.md`
 
 ### Requirement: An artifact allows only the methods it lists
 
-An artifact with no list of methods in the `feedback` block SHALL allow the command line only. An artifact with a list SHALL allow exactly the methods on it. The kernel MUST refuse a record that comes through a method that its artifact does not list, and MUST say which methods the artifact allows.
+An artifact with no list of methods in the `feedback` block SHALL allow the command line and the web API. An artifact with a list SHALL allow exactly the methods on it. The kernel MUST refuse a record that comes through a method that its artifact does not list, and MUST say which methods the artifact allows.
 
 #### Scenario: An artifact that lists only a page refuses a comment from the command line
 - **WHEN** the `feedback` block lists only a method `annotate` for `report.md`, and a person runs `loom feedback comment <run> report.md "<remark>"`

@@ -35,14 +35,19 @@ type Target struct {
 }
 
 // feedbackOf gives a record of the store, which FeedbackOn read, in the form
-// of the API. A person has the name local, and a model is a launch.
-func feedbackOf(row kernel.FeedbackRow) (Feedback, error) {
+// of the API. A person has the name local, and a model is a launch, for who
+// started its run.
+func (s Server) feedbackOf(row kernel.FeedbackRow) (Feedback, error) {
 	f := Feedback{
 		ID: row.ID, Kind: row.Kind, Reason: row.Reason, Scope: row.Scope, Repeats: row.Repeats, Created: row.Time, Failed: row.Failed,
 		Target: Target{Artifact: kernel.Address(row.Artifact), Revision: row.Revision}, Author: kernel.LocalPerson,
 	}
 	if row.Author.Kind == kernel.AuthorModel {
-		start := kernel.LocalPerson
+		entries, err := s.Store.Journal(row.Author.Run)
+		if err != nil {
+			return Feedback{}, err
+		}
+		start := kernel.StarterOf(entries)
 		f.Author = kernel.Actor{Kind: kernel.ActorLaunch, Name: "run/" + row.Author.Run + "/role/" + row.Author.Role, For: &start}
 	}
 	if string(row.Value) != "null" {
@@ -74,7 +79,7 @@ func (s Server) feedback(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]Feedback, 0, len(rows))
 	for _, row := range rows {
-		f, err := feedbackOf(row)
+		f, err := s.feedbackOf(row)
 		if err != nil {
 			refuse(w, "feedback "+row.ID+": "+err.Error(), http.StatusInternalServerError)
 			return
@@ -133,7 +138,7 @@ func (s Server) give(w http.ResponseWriter, r *http.Request) {
 		refuse(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	f, err := feedbackOf(row)
+	f, err := s.feedbackOf(row)
 	if err != nil {
 		refuse(w, err.Error(), http.StatusInternalServerError)
 		return

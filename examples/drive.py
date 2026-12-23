@@ -94,8 +94,14 @@ def answer_gates(loom, run, answer):
             print(f"--- {shown['address']}@{shown['revision']}")
             print(loom.text(shown["address"], shown["revision"]).rstrip())
             print("---")
-        loom.call(f"/api/runs/{run}/answer", {"answer": answer})
-        print(f"answered: {answer}")
+        try:
+            # The time says which gate this answers, should it have closed by now.
+            loom.call(f"/api/runs/{run}/answer", {"answer": answer, "opened": gate["opened"]})
+            print(f"answered: {answer}")
+        except urllib.error.HTTPError as refused:
+            if refused.code != 409:
+                raise
+            print("somebody else answered it first")
 
 
 def drive(loom, workflow, question, key, answer):
@@ -137,6 +143,8 @@ def drive(loom, workflow, question, key, answer):
         print("---")
 
     again = loom.call("/api/runs", start)
+    if status == "abandoned":
+        print(f"loom status {name} says why it was abandoned")
     print(f"the same start again gives {again['id']}, which is {again['status']}")
     return again["id"] == name and status == "delivered"
 
@@ -154,6 +162,8 @@ def main():
     except urllib.error.HTTPError as refused:
         # An error of the web API is a JSON object with one sentence.
         sys.exit(f"{refused.url}: {refused.code}: {json.load(refused)['error']}")
+    except KeyboardInterrupt:
+        sys.exit(f"stopped: go on with --key {args.key}")
     except OSError as error:
         sys.exit(f"Loom does not answer at {args.url}: {error}. Is loom up running?")
     sys.exit(0 if done else 1)

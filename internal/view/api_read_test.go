@@ -113,6 +113,8 @@ func TestTheContentOfARevisionIsAnsweredByteForByte(t *testing.T) {
 	if resp, raw := read("/api/artifacts/loom:page/content", "Range", "bytes=3-5"); resp.StatusCode != http.StatusPartialContent || raw != "two" {
 		t.Errorf("a part: %d %q", resp.StatusCode, raw)
 	}
+	a.refuses(a.do("GET", "/api/artifacts/loom:page/content", "", "Range", "bytes=900-"), http.StatusRequestedRangeNotSatisfiable)
+	a.refuses(a.do("GET", "/api/artifacts/loom:page/content", "", "If-Match", `"other"`), http.StatusPreconditionFailed)
 	for _, n := range []string{"0", "3", "-1"} {
 		a.refuses(a.do("GET", "/api/artifacts/loom:page/content?revision="+n, ""), http.StatusNotFound)
 	}

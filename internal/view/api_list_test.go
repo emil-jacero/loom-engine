@@ -151,3 +151,21 @@ func TestARuleThatAsksForWhatTheKindDoesNotHaveIsRefused(t *testing.T) {
 	}
 	t.Log(a.refuses(a.do("GET", "/api/artifacts?where="+url.QueryEscape("severity:low"), ""), 400))
 }
+
+func TestAScoreFromBeforeAnyRunDeclaredItsKindIsListedByItsFields(t *testing.T) {
+	a := newAPI(t)
+	if l := a.list("kind=advisory-score&where=severity:low&sort=-severity,-time"); l.Artifacts == nil || len(l.Artifacts) != 0 {
+		t.Fatalf("a new store lists %+v, want an empty list", l.Artifacts)
+	}
+	for name, score := range map[string]string{"early": `{"package":"early","severity":"critical"}`, "broken": "no JSON"} {
+		a.want(a.do("POST", "/api/artifacts/"+name+"?kind=advisory-score", score, "Content-Type", asJSON), 201, nil)
+	}
+	a.scored(`{"package":"later","severity":"low"}`)
+	l := a.list("kind=advisory-score&sort=-severity")
+	if l.packages() != "early later " || l.Artifacts[0].Fields["severity"] != "critical" || l.Artifacts[2].Name != "broken" {
+		t.Errorf("the list is %+v", l.Artifacts)
+	}
+	if got := a.list("kind=advisory-score&where=severity:critical").packages(); got != "early" {
+		t.Errorf("by severity: %s", got)
+	}
+}

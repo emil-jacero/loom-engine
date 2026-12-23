@@ -96,7 +96,13 @@ func (a api) refuses(resp *http.Response, status int) string {
 // step hands over.
 func (a api) scored(score string) kernel.Run {
 	a.t.Helper()
-	r := created(a.t, a.store, scoring)
+	return a.scoredBy(scoring, score)
+}
+
+// scoredBy is scored for another manifest with the step score.
+func (a api) scoredBy(manifest, score string) kernel.Run {
+	a.t.Helper()
+	r := created(a.t, a.store, manifest)
 	r.StartedBy = kernel.Actor{Kind: kernel.ActorAutomation, Name: "nightly"}
 	begun(a.t, a.store, r)
 	digest, err := a.store.Artifacts.Put([]byte(score))

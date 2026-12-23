@@ -3,6 +3,7 @@ package view
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 )
 
 // refuse answers an error of the API: the status, and {"error": <sentence>}
@@ -21,4 +22,28 @@ func refuse(w http.ResponseWriter, message string, status int) {
 // noCall answers a path under /api/ that names no call.
 func noCall(w http.ResponseWriter, r *http.Request) {
 	refuse(w, "there is no call "+r.Method+" "+r.URL.Path, http.StatusNotFound)
+}
+
+// refusals turns an error that net/http writes as plain text, such as that of
+// a range outside of the content, into one of the API.
+type refusals struct {
+	http.ResponseWriter
+	refused bool
+}
+
+func (w *refusals) WriteHeader(status int) {
+	if status < http.StatusBadRequest {
+		w.ResponseWriter.WriteHeader(status)
+		return
+	}
+	w.refused = true
+	w.Header().Del("Content-Length")
+	refuse(w.ResponseWriter, "the content is not given: "+strings.ToLower(http.StatusText(status)), status)
+}
+
+func (w *refusals) Write(b []byte) (int, error) {
+	if w.refused {
+		return len(b), nil
+	}
+	return w.ResponseWriter.Write(b)
 }

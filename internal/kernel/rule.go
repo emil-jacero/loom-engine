@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -81,6 +82,14 @@ func (s *SQLite) ListByRule(rule Rule) ([]Listed, KindDecl, error) {
 			return nil, KindDecl{}, err
 		}
 	}
+	list, err := newestRows(tx, rule.Kind)
+	if err != nil {
+		return nil, KindDecl{}, err
+	}
+	if rule.Kind != "" && len(list) == 0 && len(decl.Fields) == 0 {
+		// Nobody has declared or written the kind yet, as in a new store.
+		return nil, decl, nil
+	}
 	wants := make([]FieldValue, len(rule.Where))
 	for i, w := range rule.Where {
 		f, ok := decl.Fields[w.Field]
@@ -96,11 +105,8 @@ func (s *SQLite) ListByRule(rule Rule) ([]Listed, KindDecl, error) {
 			return refuse("the kind %q has no field %q to sort by (fields: %s, and time)", rule.Kind, by.Field, listOrNone(sortedKeys(decl.Fields)))
 		}
 	}
-	list, err := newestRows(tx, rule.Kind)
-	if err != nil {
-		return nil, KindDecl{}, err
-	}
 	for i := range list {
+		s.readMissing(&list[i], decl)
 		list[i].show(decl)
 	}
 	list = slices.DeleteFunc(list, func(l Listed) bool {
@@ -120,6 +126,29 @@ func (s *SQLite) ListByRule(rule Rule) ([]Listed, KindDecl, error) {
 		return cmp.Compare(a.Revision.Artifact, b.Revision.Artifact)
 	})
 	return list, decl, nil
+}
+
+// readMissing reads the fields that were not read when the revision was
+// written, because no run had declared them then. Content that does not fit
+// the declaration gives none.
+func (s *SQLite) readMissing(l *Listed, decl KindDecl) {
+	if len(l.Fields) >= len(decl.Fields) || l.Revision.IsPointer() {
+		return
+	}
+	content, err := os.ReadFile(s.Artifacts.Path(l.Revision.Digest))
+	if err != nil {
+		return
+	}
+	values, err := decl.ReadFields(content)
+	if err != nil {
+		return
+	}
+	for _, v := range values {
+		if !slices.ContainsFunc(l.Fields, func(f FieldValue) bool { return f.Name == v.Name }) {
+			l.Fields = append(l.Fields, v)
+		}
+	}
+	slices.SortFunc(l.Fields, func(a, b FieldValue) int { return cmp.Compare(a.Name, b.Name) })
 }
 
 // show finds the value of each field that a person sees, read by the

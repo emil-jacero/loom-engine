@@ -352,10 +352,11 @@ type Method struct {
 }
 
 // MethodKinds returns the kinds of a list of methods, in the order of the
-// list. A target with no list allows the command line only.
+// list. A target with no list allows the command line and the web API, whose
+// method is that of the viewer.
 func MethodKinds(methods []Method) []string {
 	if methods == nil {
-		return []string{MethodCommand}
+		return []string{MethodCommand, MethodViewer}
 	}
 	kinds := make([]string, len(methods))
 	for i, m := range methods {
@@ -372,8 +373,8 @@ func MethodName(kind string) string {
 	return fmt.Sprintf("the method %q", kind)
 }
 
-// AllowsMethod reports whether a list of methods allows the kind. A target
-// with no list allows the command line only.
+// AllowsMethod reports whether a list of methods allows the kind. MethodKinds
+// says what a target with no list allows.
 func AllowsMethod(methods []Method, kind string) bool {
 	return slices.Contains(MethodKinds(methods), kind)
 }
@@ -387,23 +388,23 @@ func checkMethods(methods []Method) error {
 	if len(methods) == 0 {
 		return errors.New("the list of methods is empty")
 	}
-	commands := 0
+	seen := map[string]bool{}
 	for i, m := range methods {
 		switch m.Kind {
-		case MethodCommand:
-			commands++
-			if commands > 1 {
-				return fmt.Errorf("lists the method %q more than once", MethodCommand)
+		case MethodCommand, MethodViewer:
+			if seen[m.Kind] {
+				return fmt.Errorf("lists the method %q more than once", m.Kind)
 			}
+			seen[m.Kind] = true
 			if m.Module != "" || m.Function != "" || m.Inputs != nil || m.Results != nil {
-				return fmt.Errorf("method %d: the method %q names no module, function, input or result", i+1, MethodCommand)
+				return fmt.Errorf("method %d: the method %q names no module, function, input or result", i+1, m.Kind)
 			}
 		case MethodAnnotate:
 			if err := checkAnnotate(m); err != nil {
 				return fmt.Errorf("method %d: %w", i+1, err)
 			}
 		default:
-			return fmt.Errorf("method %d: unknown kind %q, want %q or %q", i+1, m.Kind, MethodCommand, MethodAnnotate)
+			return fmt.Errorf("method %d: unknown kind %q, want %q, %q or %q", i+1, m.Kind, MethodCommand, MethodViewer, MethodAnnotate)
 		}
 	}
 	return nil

@@ -152,11 +152,16 @@ import "struct"
 }
 
 // #ArtifactMethod is one way a person can give feedback on an artifact.
-#ArtifactMethod: #CommandMethod | #ArtifactAnnotateMethod
+#ArtifactMethod: #CommandMethod | #ViewerMethod | #ArtifactAnnotateMethod
 
 // #CommandMethod gives feedback through the command line.
 #CommandMethod: {
 	kind: "command"
+}
+
+// #ViewerMethod gives feedback over the web API, as the Pane does.
+#ViewerMethod: {
+	kind: "viewer"
 }
 
 // #ArtifactAnnotateMethod serves a review page for an artifact.
