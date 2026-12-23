@@ -78,6 +78,14 @@ A form SHALL declare `fields`, a map from a field name to a field with a `type` 
 - **WHEN** a form declares a field `model` of the type `one_of` with no values
 - **THEN** `loom start` fails, names the field, and creates no run
 
+### Requirement: Only a pick declares values
+
+The kernel MUST refuse a form field that declares `values` and is not of the type `one_of`, and the refusal SHALL name the gate and the field and say that only a `one_of` has values.
+
+#### Scenario: Values on a number field are refused
+- **WHEN** a form declares the field `budget` of the type `number` with the values `1` and `2`
+- **THEN** `loom start` fails, names the gate and the field `budget`, says that only a `one_of` has values, and creates no run
+
 ### Requirement: A name in a gate made only of blanks is refused
 
 The kernel MUST refuse an artifact that a review shows, a page function and a form field whose name is made only of blanks, as it refuses an empty name, and the refusal SHALL name the gate.

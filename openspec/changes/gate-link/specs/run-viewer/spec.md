@@ -240,6 +240,22 @@ For a waiting gate, the run page SHALL show its kind, the text of each artifact 
 - **WHEN** a person replays a delivered run at the entry where it waited at its gate
 - **THEN** the page shows no answer buttons and no page button for that gate
 
+### Requirement: The run page reads an unticked box as no
+
+The run page SHALL send each `boolean` field of a form, as `false` when the person left its box unticked. So the bundle of the next step holds `false` for such a field, where `loom answer` with no `--field` for it gives no field.
+
+#### Scenario: An unticked box is sent as false
+- **WHEN** a person answers a form with an optional `boolean` field `urgent` from the run page and leaves its box unticked
+- **THEN** the bundle of the next step holds the field `urgent` with `false`
+
+### Requirement: The run page says why an artifact is missing
+
+When the run page cannot read an artifact that a waiting review shows, it SHALL show the status and the message of the refusal where the text of the artifact would be.
+
+#### Scenario: An artifact that cannot be read shows why
+- **WHEN** a person opens a run that waits at a review whose artifact the viewer answers with 404
+- **THEN** the page shows the status 404 and its message where the text of the artifact would be
+
 ### Requirement: The page button shows a message
 
 By the page button, the run page SHALL show the page's address when the browser blocks the new tab, the status and message of a refused page request, and the `page_error` of the waiting gate.

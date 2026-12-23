@@ -102,11 +102,25 @@ func TestCheckAndStartRefuseAPickWithNoValues(t *testing.T) {
 }
 
 func TestCheckAndStartRefuseValuesOnAFieldThatIsNoPick(t *testing.T) {
-	// Scenario: A pick with no values is refused
-	// Fails when: loom check or loom start takes values on a field budget of the type number, which design.md (Interface sheet, Manifest validation) refuses on any type but one_of, gives an error that does not name the gate sign-off, the field budget and its values, or loom start creates a run
-	gate := `"gate_kind": "form", "fields": {"budget": {"type": "number", "values": ["5", "10"]}}`
-	gatesEnv(t, gate)
-	mustRefuseTheGate(t, gate, "sign-off", "budget", "values")
+	// Scenario: Values on a number field are refused
+	// Guard: the topology check refuses it since S5; the owner kept it at verify (F287).
+	// Fails when: loom check or loom start takes values on a field that is not a one_of (the scenario's number budget with the values 1 and 2, a text, a boolean, or a number with an empty list of values), gives an error that does not name the gate sign-off and the field or does not say "only a one_of has values", or loom start creates a run
+	// The other side of the rule, a one_of with values and a field of each
+	// other type with no values, is taken in TestCheckAndStartTakeAFormWithFields.
+	rows := []struct{ name, gate, field string }{
+		{"the number budget of the scenario", `"gate_kind": "form", "fields": {"budget": {"type": "number", "values": ["1", "2"]}}`, "budget"},
+		{"a text", `"gate_kind": "form", "fields": {"note": {"type": "text", "values": ["1", "2"]}}`, "note"},
+		{"a boolean", `"gate_kind": "form", "fields": {"rush": {"type": "boolean", "values": ["1", "2"]}}`, "rush"},
+		{"a number with an empty list of values", `"gate_kind": "form", "fields": {"budget": {"type": "number", "values": []}}`, "budget"},
+		{"beside a well-formed pick", `"gate_kind": "form", "fields": {"budget": {"type": "number", "values": ["1", "2"]},
+			"model": {"type": "one_of", "values": ["small", "large"]}}`, "budget"},
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			gatesEnv(t, row.gate)
+			mustRefuseTheGate(t, row.gate, "sign-off", row.field, "only a one_of has values")
+		})
+	}
 }
 
 // mustRefuseTheGate checks that loom check and loom start refuse the
