@@ -11,9 +11,9 @@ python3 eval/lessons/run.py look 1 --limit 100    # the scored run
 python3 -m unittest discover -s eval/lessons/tests
 ```
 
-`dry` and `look` cost money and need the word of the owner. They read `ANTHROPIC_BASE_URL` and `ANTHROPIC_API_KEY`, and `--limit` is the most dollars that a run may cost at the list price. `look` refuses to start until `marks.json` says `"status": "set"`, by whom and when. That change is committed before the first scored run.
+`dry` and `look` cost money and need the word of the owner. They read `ANTHROPIC_BASE_URL` and `ANTHROPIC_API_KEY`, and without the first they go to the API of Anthropic itself. The first line that they print names the address. `--limit` is the most dollars that a run may cost at the list price. `look` refuses to start until `marks.json` says `"status": "set"`, by whom and when. That change is committed before the first scored run. A scored run keeps a copy of the marks, and after that the program takes no other ones.
 
-A run keeps every answer under `.loom/lessons/`, so a run that stopped goes on with the same command. When the API refuses the key, the run stops, and no notice counts as wrong for it. The programs need Python 3.14 or newer and nothing else.
+A run keeps every answer under `.loom/lessons/`, so a run that stopped goes on with the same command. The first Ctrl-C or `kill` lets the calls under way end and stops the run. A second process on the same folder is refused. When the API refuses the key, the run stops, and no notice counts as wrong for it. The programs need Python 3.14 or newer and nothing else.
 
 | File | What it holds |
 | --- | --- |

@@ -14,11 +14,14 @@ ANTHROPIC_API_KEY. A run keeps its files under .loom/lessons/.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import shutil
+import signal
 import sys
 import time
 from collections import Counter
+from contextlib import contextmanager
 from pathlib import Path
 
 import cases
@@ -31,7 +34,34 @@ KEEP = cases.HERE.parents[1] / ".loom" / "lessons"
 
 
 def marks() -> dict:
-    return json.loads(report.MARKS.read_text())
+    given = json.loads(report.MARKS.read_text())
+    for name, mark in given["marks"].items():
+        whole = name in ("2 learners won at least", "4 lost on other notices at most, points")
+        good = type(mark) is int if whole else isinstance(mark, list) and len(mark) == 2 and all(type(p) is int and p > 0 for p in mark)
+        if not good:
+            sys.exit(f"refused: the mark {name!r} in {report.MARKS} is {mark}. A share is two whole numbers, such as [1, 3], and any other mark is one.")
+    return given
+
+
+def fixed_marks(folder: Path) -> dict:
+    """The marks that a scored run began with, or those of today when the folder is of no scored run."""
+    kept = folder / "marks.json"
+    return json.loads(kept.read_text()) if kept.exists() else marks()
+
+
+def scored(number: int, limit: float, at_once: int) -> None:
+    """A scored run. Its marks are the ones that stood when it began, and nobody can move them after that."""
+    if number < 1:
+        sys.exit("the looks are counted from 1")
+    given, folder = marks(), KEEP / f"look-{number}"
+    if given["status"] != "set" or not given["set_by"] or not given["set_on"]:
+        sys.exit(f"refused: the marks in {report.MARKS} are {given['status']}. A scored run needs the word of the owner first.")
+    for begun in sorted(KEEP.glob("look-*/marks.json")):
+        if json.loads(begun.read_text()) != given:
+            sys.exit(f"refused: {report.MARKS} is not what it was when {begun.parent.name} began. The marks cannot move after the first scored run.")
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "marks.json").write_text(json.dumps(given, indent=2) + "\n")
+    begin(folder, cases.LOOK, number, limit, at_once)
 
 
 def check() -> None:
@@ -52,11 +82,39 @@ def check() -> None:
     print(f"the marks are {marks()['status']}")
 
 
+@contextmanager
+def alone(folder: Path):
+    """Hold the folder of a run, so that no second process pays for the same answers."""
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / "lock").open("w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            sys.exit(f"refused: another process is at work on {folder}")
+        yield
+
+
+@contextmanager
+def stops_on_a_signal(client: model.Model):
+    """After Ctrl-C or a kill no further call starts. The calls that are under way end and are kept. A second one ends at once."""
+    def stop(number, _frame):
+        client.stopped = client.stopped or model.Stop(f"by {signal.Signals(number).name}")
+        for name in before:
+            signal.signal(name, signal.SIG_DFL)
+
+    before = {name: signal.signal(name, stop) for name in (signal.SIGINT, signal.SIGTERM)}
+    try:
+        yield
+    finally:
+        for name, was in before.items():
+            signal.signal(name, was)
+
+
 def finish(look: Look, folder: Path) -> dict:
-    given = marks()
+    given = fixed_marks(folder)
     numbers = report.numbers(look, given["marks"])
     (folder / "report.json").write_text(json.dumps(numbers, indent=1, ensure_ascii=False) + "\n")
-    page = report.text(numbers, given)
+    page = report.text(numbers, given, folder.name)
     (folder / "report.md").write_text(page)
     print("\n" + page)
     print(f"written to {folder}/report.md and report.json")
@@ -64,14 +122,18 @@ def finish(look: Look, folder: Path) -> dict:
 
 
 def begin(folder: Path, shape: cases.Shape, number: int, limit: float, at_once: int, **where) -> dict:
-    look = Look(folder, shape, number)
-    bill = model.Bill(limit, look.spent())
-    client = model.Model(bill, **where)
-    begun = time.monotonic()
-    try:
-        look.run(client.call, answers_at_once=at_once)
-    except model.Stop as stop:
-        sys.exit(f"stopped: {stop}\n${bill.spent:.2f} spent. What is done is kept in {folder}. The same command goes on from there.")
+    with alone(folder):
+        look = Look(folder, shape, number)
+        bill = model.Bill(limit, look.spent())
+        client = model.Model(bill, **where)
+        print(f"the model API is {client.base}, ${bill.spent:.2f} of ${limit:.2f} are spent, and the run is kept in {folder}")
+        begun = time.monotonic()
+        try:
+            with stops_on_a_signal(client):
+                look.run(client.call, answers_at_once=at_once)
+        except model.Stop as stop:
+            on = "The same command with a higher --limit" if isinstance(stop, model.Budget) else "The same command"
+            sys.exit(f"stopped: {stop}\n${bill.spent:.2f} spent. What is done is kept in {folder}. {on} goes on from there.")
     print(f"{(time.monotonic() - begun) / 60:.1f} minutes, ${bill.spent:.2f}")
     return finish(look, folder)
 
@@ -105,6 +167,7 @@ def main() -> None:
         sub.add_argument("--at-once", type=int, default=8, help="answers asked for at the same time")
     commands.add_parser("report").add_argument("folder", type=Path)
     given = parser.parse_args()
+    sys.stdout.reconfigure(line_buffering=True)  # so that a log file shows how far a run is
 
     if given.command == "check":
         check()
@@ -113,14 +176,16 @@ def main() -> None:
     elif given.command == "dry":
         begin(KEEP / "dry", cases.DRY, 1, given.limit, given.at_once)
     elif given.command == "look":
-        set_by = marks()
-        if set_by["status"] != "set" or not set_by["set_by"] or not set_by["set_on"]:
-            sys.exit(f"refused: the marks in {report.MARKS} are {set_by['status']}. A scored run needs the word of the owner first.")
-        begin(KEEP / f"look-{given.number}", cases.LOOK, given.number, given.limit, given.at_once)
+        scored(given.number, given.limit, given.at_once)
     else:
-        shape = cases.DRY if given.folder.name == "dry" else cases.LOOK
+        if not (given.folder / "answers").is_dir():
+            sys.exit(f"there is no run in {given.folder}")
+        shape = cases.DRY if (given.folder / "answers" / "dry").is_dir() else cases.LOOK
         number = int(given.folder.name.removeprefix("look-")) if given.folder.name.startswith("look-") else 1
-        finish(Look(given.folder, shape, number), given.folder)
+        try:
+            finish(Look(given.folder, shape, number), given.folder)
+        except report.Unfinished as err:
+            sys.exit(str(err))
 
 
 if __name__ == "__main__":

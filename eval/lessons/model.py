@@ -17,7 +17,7 @@ from pathlib import Path
 
 PRICES = Path(__file__).resolve().parents[2] / "internal" / "kernel" / "prices.json"
 AGAIN = {408, 409, 429, 500, 502, 503, 504, 529}  # a later try can go through
-TRIES = 7
+TRIES = 9  # with the waits between them more than eight minutes, so that a short fault does not end a run
 
 
 class Stop(Exception):
@@ -87,7 +87,9 @@ class Model:
                 if not left:
                     self.stopped = Stop(f"the model API did not answer after {TRIES} tries: {err}")
                     raise self.stopped from None
-                time.sleep(self.wait * 2 ** (TRIES - 1 - left))
+                until = time.monotonic() + self.wait * 2 ** (TRIES - 1 - left)
+                while not self.stopped and (rest := until - time.monotonic()) > 0:
+                    time.sleep(min(rest, 0.5))
                 continue
             reply["seconds"] = round(time.monotonic() - begun, 2)
             reply["cost"] = self.bill.cost(model, reply["usage"])

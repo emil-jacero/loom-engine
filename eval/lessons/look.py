@@ -1,7 +1,7 @@
 """One run of the lesson test from start to end, and what it keeps on disk.
 
 A run is a folder. Each answer is one line of a file under answers/, and each revision of the
-lessons is one file under lessons/. A run that stopped goes on from there: what is on disk is
+lessons is one file under lessons/, with the price of each call beside it. A run that stopped goes on from there: what is on disk is
 never asked again. The rounds go in step for all learners.
 """
 
@@ -103,6 +103,11 @@ class Look:
             total += sum(b["cost"] for a in self.answers(path.relative_to(self.folder / "answers").as_posix()[:-6]).values() for b in a["bills"])
         for path in self.folder.glob("lessons/**/*.json"):
             total += sum(b["cost"] for b in json.loads(path.read_text(encoding="utf-8"))["bills"])
+        # The calls of a distiller run that was stopped were paid too. The run was then made again.
+        for path in self.folder.glob("lessons/**/*.calls"):
+            costs = [float(line) for line in path.read_text(encoding="utf-8").splitlines()]
+            made = path.with_suffix(".json")
+            total += sum(costs) - (sum(b["cost"] for b in json.loads(made.read_text(encoding="utf-8"))["bills"]) if made.exists() else 0)
         return total
 
     # --- what a learner has seen --------------------------------------------------------
@@ -184,8 +189,14 @@ class Look:
                 jobs += [(key, self.companies[company], notice, beside) for notice in missing]
         say(f"{what}: {len(jobs)} answers to get, in {len(passes)} passes")
 
+        done = iter(range(1, len(jobs) + 1))
+
         def one(key, company, notice, beside):
             self._keep(key, ways.ask(call, company, notice, beside(notice)))
+            with self.lock:
+                got = next(done)
+            if got % 500 == 0:
+                say(f"  {got} of {len(jobs)}")
 
         _all(at_once, one, jobs)
 
@@ -195,10 +206,17 @@ class Look:
 
         def one(company, kind):
             earlier = self.revisions(company, kind, n - 1)
-            made = distiller.distill(call, self.snapshot(company, kind, n), earlier[-1] if earlier else None)
             path = self._lessons_path(company, kind, n)
+            path.parent.mkdir(parents=True, exist_ok=True)
+
+            def paid(**given):
+                reply = call(**given)
+                with path.with_suffix(".calls").open("a", encoding="utf-8") as out:
+                    out.write(f"{reply['cost']!r}\n")
+                return reply
+
+            made = distiller.distill(paid, self.snapshot(company, kind, n), earlier[-1] if earlier else None)
             with self.lock:
-                path.parent.mkdir(parents=True, exist_ok=True)
                 part = path.with_suffix(".part")
                 part.write_text(json.dumps(made, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
                 part.replace(path)
@@ -212,9 +230,11 @@ def _all(at_once: int, work, jobs: list[tuple]) -> None:
     """Do every job. After the first error no further job starts, and the error is raised."""
     with ThreadPoolExecutor(at_once) as pool:
         futures = [pool.submit(work, *job) for job in jobs]
-        done, waiting = wait(futures, return_when=FIRST_EXCEPTION)
-        for future in waiting:
-            future.cancel()
+        try:
+            wait(futures, return_when=FIRST_EXCEPTION)
+        finally:  # also when the wait itself is broken off
+            for future in futures:
+                future.cancel()
     for future in futures:
         if not future.cancelled():
             future.result()

@@ -12,11 +12,15 @@ from look import Look
 MARKS = cases.HERE / "marks.json"
 
 
+class Unfinished(ValueError):
+    """The run lacks answers, so it has no numbers yet."""
+
+
 def numbers(look: Look, marks: dict) -> dict:
     test, companies = look.test, look.companies
     missing = [k for c in companies for k in look.test_keys(c) if any(n["id"] not in look.answers(k) for n in test)]
     if missing:
-        raise ValueError(f"the run is not finished: {len(missing)} test passes lack answers, such as {missing[0]}")
+        raise Unfinished(f"the run is not finished: {len(missing)} test passes lack answers, such as {missing[0]}")
 
     def right(company: str, key: str, changed: bool, keep=lambda n: True) -> int:
         """How many of the kept test notices a pass has right."""
@@ -104,7 +108,7 @@ def numbers(look: Look, marks: dict) -> dict:
     differ = sum(look.answers(f"{c}/{first}")[n["id"]]["answer"] != look.answers(f"{c}/{second}")[n["id"]]["answer"] for c in companies for n in test)
     return {
         "counts": look.shape.counts, "look": look.look, "asked": asked, "by kind": by_kind, "learners": learners, "rules": rules,
-        "marks": {"1": one, "2": two, "3": three, "4": four, "5": five}, "met": met, "passed": all(met),
+        "marks": {"1": one, "2": two, "3": three, "4": four, "5": five}, "marks asked": marks, "met": met, "passed": all(met),
         "equal passes differ on": differ, "once": once(look), "lessons": sizes(look), "no answer": no_answer(look),
         "cost": costs(look), "spent": round(look.spent(), 4),
     }
@@ -126,13 +130,17 @@ def once(look: Look) -> dict:
 
 
 def sizes(look: Look) -> list[dict]:
-    """The lessons of each learner at the end: how many, how many words, and the rounds that gave no new ones."""
+    """The lessons of each learner at the end: how many, how many words, and the rounds that gave no new ones.
+
+    A round gives none when no correction was new, and then the distiller makes no call. When it made calls, it failed.
+    """
     rows = []
     for company, kind in look.learners:
         revisions = look.revisions(company, kind, look.shape.rounds)
         texts = [x["text"] for x in json.loads(revisions[-1]["text"])["lessons"]] if revisions else []
-        failed = [n for n in range(1, look.shape.rounds + 1) if look.distilled(company, kind, n)["outcome"] != "done"]
-        rows.append({"company": company, "kind": kind, "revisions": len(revisions), "lessons": len(texts), "words": sum(len(t.split()) for t in texts), "rounds with none": failed})
+        none = [n for n in range(1, look.shape.rounds + 1) if look.distilled(company, kind, n)["outcome"] != "done"]
+        failed = [n for n in none if look.distilled(company, kind, n)["bills"] and look._source(kind, n) == kind]
+        rows.append({"company": company, "kind": kind, "revisions": len(revisions), "lessons": len(texts), "words": sum(len(t.split()) for t in texts), "rounds with none": none, "rounds that failed": failed})
     return rows
 
 
@@ -183,13 +191,18 @@ def costs(look: Look) -> dict:
 # --- words -----------------------------------------------------------------------
 
 
-def text(r: dict, marks: dict) -> str:
-    """The result as a page in Markdown."""
+def text(r: dict, marks: dict, name: str) -> str:
+    """The result as a page in Markdown. name is that of the folder, which says what kind of run it was."""
     asked = r["asked"]
     share = lambda n: f"{100 * n / asked:.1f}%"  # noqa: E731
     yes = lambda met: "met" if met else "not met"  # noqa: E731
-    out = []
-    if not r["counts"]:
+    real = r["counts"] and not name.startswith("stand-in")
+    out = [f"# The lesson test: {name}", ""]
+    if real:
+        out += [f"Scored run {r['look']}. The answers are from `{ways.MODEL}`, and the lessons from Loom's distiller on `{distiller.step.MODEL}`.", ""]
+    if r["counts"] and not real:
+        out += ["**A run on the stand-in. No model answered, so this says nothing about lessons.**", ""]
+    elif not r["counts"]:
         out += ["**A dry run. Its cases never count, and no mark is judged by it.**", ""]
     elif marks["status"] != "set":
         out += ["**The marks below are proposed and not set, so this is no result of the test.**", ""]
@@ -207,7 +220,14 @@ def text(r: dict, marks: dict) -> str:
         four = m["4"]
         out.append(f"| 4. After a change? | {four['lessons on them']} of {four['changed notices']} changed notices, Rules {four['rules on them']}. The others: {four['before on the others']} before, {four['after on the others']} after, of {four['other notices']} | {yes(r['met'][3])} |")
         out.append(f"| 5. Errors kept out? | Gain {m['5']['gain with noisy']} with noisy, {m['5']['gain with full']} with full | {yes(r['met'][4])} |")
+        asked_for = "; ".join(f"{k} {v if isinstance(v, int) else f'{v[0]}/{v[1]}'}" for k, v in r["marks asked"].items())
+        out += ["", f"The marks: {asked_for}. " + (f"Set by {marks['set_by']} on {marks['set_on']}." if real and marks["status"] == "set" else "They judge nothing here." if not real else "Nobody has set them.")]
         out += ["", f"**The test {'passes' if r['passed'] else 'does not pass'}.**", ""]
+    broke = [f"{x['company']} {x['kind']} round {n}" for x in r["lessons"] for n in x["rounds that failed"]]
+    if broke:
+        out += [f"**{len(broke)} runs of the distiller failed** and gave no lessons: {', '.join(broke)}. The lessons were worse for it, and the numbers above count that.", ""]
+    else:
+        out += ["No run of the distiller failed.", ""]
     o = r["once"]
     out += [f"Of {o['said']} reviews that said \"just this once\", {o['in a lesson']} ended up in a lesson and {o['set aside']} were set aside.", ""]
     out += ["| Way | Answers | Distiller runs | Tokens in | Tokens out | Cost | Of it the distiller |", "| --- | --- | --- | --- | --- | --- | --- |"]
