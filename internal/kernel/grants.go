@@ -2,7 +2,11 @@ package kernel
 
 import (
 	"errors"
+	"fmt"
+	"net"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -45,6 +49,116 @@ func checkPattern(pattern string) error {
 	}
 	if i := strings.IndexByte(pattern, '*'); i >= 0 && i != len(pattern)-1 {
 		return errors.New("has a * before its end, and a * stands for the rest of a name")
+	}
+	return nil
+}
+
+// check refuses a grant that is neither for a connection nor for hosts, or
+// that leaves open which acts it allows or on what.
+func (g Grant) check() error {
+	switch {
+	case g.Connection == "" && len(g.Hosts) == 0:
+		return errors.New("names neither a connection nor hosts")
+	case g.Connection != "" && len(g.Hosts) > 0:
+		return errors.New("names a connection and hosts, and a grant is for one of the two")
+	case g.Connection == "":
+		if len(g.Acts) > 0 || len(g.On) > 0 {
+			return errors.New("is for hosts and has acts or on, and a step only reads from a host")
+		}
+		for _, host := range g.Hosts {
+			if err := checkHost(host); err != nil {
+				return fmt.Errorf("names the host %q, which %w", host, err)
+			}
+		}
+		return nil
+	}
+	if err := checkName(g.Connection); err != nil {
+		return fmt.Errorf("names the connection %q, which %w", g.Connection, err)
+	}
+	if len(g.Acts) == 0 {
+		return fmt.Errorf("for the connection %q lists no acts", g.Connection)
+	}
+	if len(g.On) == 0 {
+		return fmt.Errorf("for the connection %q does not say in on what the acts may act on (\"*\" is everything that the connection allows)", g.Connection)
+	}
+	for _, on := range g.On {
+		if err := checkPattern(on); err != nil {
+			return fmt.Errorf("for the connection %q has the entry %q in on, which %w", g.Connection, on, err)
+		}
+	}
+	return nil
+}
+
+// checkHost refuses what is no plain name of a host, with a port or without.
+func checkHost(host string) error {
+	name := host
+	if h, port, err := net.SplitHostPort(host); err == nil && !strings.Contains(host, "/") {
+		if n, err := strconv.ParseUint(port, 10, 16); err != nil || n == 0 {
+			return errors.New("has no port that can be read")
+		}
+		name = h
+	}
+	if net.ParseIP(name) != nil {
+		return nil
+	}
+	if !hostPattern.MatchString(name) {
+		return errors.New("is no name of a host in lowercase, such as pypi.org, with no scheme, no path and no *")
+	}
+	return nil
+}
+
+var hostPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$`)
+
+// checkGrants refuses grants on a gate, a grant that is not well formed, and
+// a connection whose argument is already one of the function of the step.
+func (s Step) checkGrants() error {
+	if s.Grants == nil {
+		return nil
+	}
+	if s.Kind == KindGate {
+		return fmt.Errorf("topology: gate %q has grants, and a gate reaches nothing outside", s.ID)
+	}
+	for i, g := range s.Grants {
+		if err := g.check(); err != nil {
+			return fmt.Errorf("topology: step %q: grant %d %w", s.ID, i+1, err)
+		}
+	}
+	arguments := []string{}
+	for _, name := range grantedConnections(s.Grants) {
+		arguments = append(arguments, connectionArgument(name))
+	}
+	for _, argument := range arguments {
+		if _, ok := s.Secrets[argument]; ok || s.Snapshot == argument {
+			return fmt.Errorf("topology: step %q: the argument %q takes the address of a grant, and is also a secret or the snapshot argument of the step", s.ID, argument)
+		}
+	}
+	return nil
+}
+
+// CheckGrants checks the grants of every step of a workflow against the
+// person's file of connections, before a run starts. A workflow that needs no
+// connection does not read the file.
+func (t Topology) CheckGrants() error {
+	var connections map[string]Connection
+	for _, s := range t.Steps {
+		if len(grantedConnections(s.Grants)) == 0 {
+			continue
+		}
+		if connections == nil {
+			path, err := ConnectionsFile()
+			if err != nil {
+				return err
+			}
+			if connections, err = ReadConnections(path); err != nil {
+				return err
+			}
+			if len(connections) == 0 {
+				return fmt.Errorf("step %s needs the connection %q, and the file of connections %s holds none", s.ID, grantedConnections(s.Grants)[0], path)
+			}
+		}
+		if err := CheckConnections(t.Name, s.ID, s.Grants, connections); err != nil {
+			return err
+		}
 	}
 	return nil
 }

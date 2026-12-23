@@ -41,7 +41,19 @@ import "struct"
 	snapshot?:      string & !=""
 	takes!:         [...#Take]
 	gives!:         [...#Give]
+	grants?:        [...#Grant]
 	on?:            #AgentTransitions
+}
+
+// #Grant is one leave of a step to reach the outside through the gateway: a
+// connection of the person with the acts and what they act on, or the hosts
+// that the step may read from with no credential. The Go checks after the
+// schema refuse an entry that is neither or both.
+#Grant: {
+	connection?: string & !=""
+	acts?:       [...(string & !="")]
+	on?:         [...(string & !="")]
+	hosts?:      [...(string & !="")]
 }
 
 // #Take names one thing that a step gets: an input of the run, a memory, the

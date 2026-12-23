@@ -319,6 +319,9 @@ func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 			}
 		}
 	}
+	if err := wf.Topology.CheckGrants(); err != nil {
+		return fmt.Errorf("start: %w", err)
+	}
 	module, digest, topology, pinned := wf.Dir, wf.Digest, wf.Topology, wf.Modules
 	artifacts := kernel.Artifacts{Dir: filepath.Join(env("LOOM_HOME", ".loom"), "artifacts")}
 	bound, err := bindMemory(store, artifacts, topology, memory)
