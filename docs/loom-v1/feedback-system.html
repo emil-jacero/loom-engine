@@ -1365,7 +1365,7 @@ footer li { margin-bottom: 4px; }
         <path d="M 710 220 L 728 220 L 728 310 L 736 310" class="lnd"/>
       </svg>
     </div>
-    <figcaption><strong>Figure 6 — Feedback validation and transactional persistence pipeline.</strong> CLI entries use strict <code>CheckRecord</code>; browser pages use <code>CheckPageRecord</code> so an unmatched quote is marked instead of discarded. Notice how <code>store.AnswerGate()</code> commits the journal event, the synthetic <code>FeedbackAnswer</code> row, every attached feedback row, and the run state transition inside one atomic SQLite transaction.</figcaption>
+    <figcaption><strong>Figure 6: Feedback validation and transactional persistence pipeline.</strong> CLI entries use strict <code>CheckRecord</code>; browser pages use <code>CheckPageRecord</code> so an unmatched quote is marked instead of discarded. Notice how <code>store.AnswerGate()</code> commits the journal event, the synthetic <code>FeedbackAnswer</code> row, every attached feedback row, and the run state transition inside one atomic SQLite transaction.</figcaption>
   </figure>
 
   <div class="tbl">

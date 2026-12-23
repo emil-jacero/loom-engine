@@ -13,9 +13,9 @@ Status: decided by the owner, 2026-12-22, in the Idea phase of the change `gate-
 
 ## Considered
 
-- **List methods by name, as ADR 0009 does, with a method `viewer`.** Rejected: each new method edits every workflow, and the list grows with each method and each kind.
-- **One kind for each step, with the step kind `gate` gone.** Rejected: the drawing, the fold, the kernel and every doc that tests for a gate change, and the topology of a run in flight needs a second mapping.
-- **A nested block for the gate's kind.** Rejected: two keys named `kind` sit on one step, and `answers` and `on` stay outside the block, so the split is half done.
+- **List methods by name, as ADR 0009 does, with a method `viewer`.** Rejected: each new method edits every workflow, and the list grows with each method and each kind. This fails the first driver.
+- **The kernel infers the kind from what a gate carries:** artifacts mean a review, fields mean a form, nothing means a choice. Rejected: the later `grant` kind has no mark to infer from and cannot be told from a choice, so the viewer and `loom status` could not say what a gate is about, and the kernel would check an answer against a guess.
+- **Each method checks the answers that it takes.** Rejected: the rules of a gate are then written once for each method, a new method can skip them, and the kernel no longer holds the one check of every answer.
 
 ## Consequences
 

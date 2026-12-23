@@ -8,7 +8,7 @@ Status: approved by the owner, 2026-11-22. MVP step 2 in `docs/mvp.md`. Signatur
 loom-engine/
 ├── go.mod                  # one dependency: modernc.org/sqlite (ADR 0006)
 ├── cmd/loom/main.go        # start, status, answer, serve and the other commands
-├── cmd/loom/view.go        # view: serves the viewer (ADR 0020, ADR 0023)
+├── cmd/loom/view.go        # view: serves the viewer (ADR 0020, ADR 0023, ADR 0031)
 ├── internal/kernel/
 │   ├── topology.go         # Topology, Step
 │   ├── next.go             # Next(): no I/O
