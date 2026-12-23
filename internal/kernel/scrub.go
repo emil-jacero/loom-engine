@@ -15,7 +15,7 @@ import (
 // text becomes an asterisk, so the length of a reply stays as it was.
 type scrubber struct {
 	secrets [][]byte // longest first
-	held    []byte   // the end of the stream so far, which may begin a secret
+	held    []byte   // the last bytes of the stream so far
 }
 
 // newScrubber looks for the given texts, and for each of them also in base64,
@@ -62,19 +62,16 @@ func (s *scrubber) text(v string) string {
 }
 
 // next takes the next bytes of a stream and returns what can be passed on.
-// It holds back only an end that may be the beginning of a secret text, so a
-// stream of events is not delayed.
+// It always holds back the same number of bytes, one fewer than the longest
+// secret text. If it held back only an end that begins a secret text, the
+// place where the reply is cut, or its delay, would tell the caller which text
+// does, and a caller that chooses the text could work out the secret from it.
 func (s *scrubber) next(p []byte) []byte {
 	b := append(s.held, p...)
 	s.mask(b)
 	keep := 0
-	for _, secret := range s.secrets {
-		for n := min(len(secret)-1, len(b)); n > keep; n-- {
-			if bytes.HasPrefix(secret, b[len(b)-n:]) {
-				keep = n
-				break
-			}
-		}
+	if len(s.secrets) > 0 {
+		keep = min(len(s.secrets[0])-1, len(b))
 	}
 	out := b[:len(b)-keep]
 	s.held = slices.Clone(b[len(b)-keep:])

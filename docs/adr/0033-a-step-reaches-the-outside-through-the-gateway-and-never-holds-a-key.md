@@ -11,7 +11,7 @@ Status: that a step holds no key and that the gateway records every call was dec
 3. **A workflow declares `grants`, and a person connects an account in a file of their own.** A call passes only when both allow it. The file names the place of the key and never holds it.
 4. **A connector in Go says which act a call is.** What it cannot read is refused. There are two: `http`, where the method is the act and the path is the thing, and `github`.
 5. **Each call has two entries in the journal,** one before it goes out and one after, for the reason of ADR 0021: a kernel that dies in the middle of a merge leaves a trace of it.
-6. **The key is taken out of every reply,** because some services answer with what they got.
+6. **The key is taken out of every reply,** because some services answer with what they got. The gateway holds back a fixed number of bytes of a reply until more arrives or it ends. If it held back only what could begin the key, a step could work out the key from where a reply is cut. A step cannot ask for a part of a reply, because half a key is not found.
 
 ## Considered
 
@@ -27,6 +27,7 @@ Status: that a step holds no key and that the gateway records every call was dec
 - Bad: a client with a fixed address does not work through a connection. The program `gh` is one, because it works over GraphQL.
 - Bad: each service whose addresses do not say what happens needs a connector in Go.
 - Bad: the network of a step is still open. A step can go round the gateway, with no key. The thread `closed-engine` closes that.
+- Bad: the last bytes of a stream of events, as many as the key is long, reach the step only with the next event.
 - Bad: a key that a service puts into a longer text and then encodes is not found in the reply.
 - Confirmation: `internal/kernel/gateway_test.go` and `connector_github_test.go` at the HTTP interface, and `gateway_integration_test.go`, where a real step searches for the key.
 

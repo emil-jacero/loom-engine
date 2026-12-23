@@ -1,6 +1,7 @@
 package kernel
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -70,5 +71,35 @@ func TestAPatternCoversAThingAndItsParts(t *testing.T) {
 		if got := patternCovers(c.pattern, c.on); got != c.want {
 			t.Errorf("%q covers %q: %v", c.pattern, c.on, got)
 		}
+	}
+}
+
+func TestAConnectionAllowsWhatAGrantActsOn(t *testing.T) {
+	// Fails when: a run starts whose grant reaches past what the connection allows, or a grant inside it is refused
+	for _, c := range []struct {
+		allowed, asked string
+		want           bool
+	}{
+		{"acme/shop", "acme/shop", true}, {"acme/shop", "acme/shop#main", true}, {"acme/shop", "acme/shop#loom/*", true},
+		{"acme/shop", "acme/shop*", false}, {"acme/shop", "acme/shopping", false}, {"acme/shop", "acme/*", false},
+		{"acme/*", "acme/shop#loom/{run}", true}, {"acme/*", "acme/s*", true}, {"acme/*", "ac*", false},
+		{"acme/shop#loom/r-*", "acme/shop#loom/{run}", true}, {"acme/shop#loom/*", "acme/shop", false},
+		{"/other", "/items", false}, {"/other", "*", true},
+	} {
+		if got := (Connection{On: []string{c.allowed}}).allowsOn(c.asked); got != c.want {
+			t.Errorf("a connection for %s and a grant on %s: got %v", c.allowed, c.asked, got)
+		}
+	}
+	if !(Connection{}).allowsOn("anything") {
+		t.Error("a connection with no limit refuses")
+	}
+}
+
+func TestACommandThatRunsNoStepGetsNoCredential(t *testing.T) {
+	// Fails when: the dagger command of a review page keeps a variable that holds the credential of a connection
+	t.Setenv("LOOM_CONNECTIONS", writeConnections(t, serviceConnection("http://127.0.0.1:1", "")))
+	got := withoutCredentials([]string{"HOME=/home/x", "STANDIN_KEY=" + standInKey, "ANTHROPIC_API_KEY=k"})
+	if want := []string{"HOME=/home/x", "ANTHROPIC_API_KEY=k"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

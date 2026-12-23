@@ -570,7 +570,7 @@ A step reaches a service outside Loom through the gateway of `loom serve`, and n
 - `credential` says where the key is found, and is never the key: `env://NAME` in the environment of `loom serve`, `file://PATH`, or `cmd://COMMAND`. It is read at each call and has at least 8 characters.
 - `acts` is the most that any workflow may do through the connection. `on` and `workflows` limit it further, and may be left out.
 - `url` is the address of the service. It is `https`, except on this computer.
-- `loom start` refuses a workflow with a grant that the file does not cover. `loom check` does not read the file.
+- `loom start` refuses a workflow with a grant that the file does not cover. An entry `*` in `on` of a grant means everything that the connection allows. `loom check` does not read the file.
 
 | Connector | Acts | On |
 |---|---|---|
@@ -596,8 +596,8 @@ curl "$LOOM_CONNECTION_FORGE/api/v3/repos/acme/shop/pulls" -d '{"title": "...", 
 
 - The address ends with the launch. A step that writes it into a file that it hands over gives away nothing that still works.
 - A refused call gets the status 403 and the reason as its text. `git push` prints only the status, and the reason is in the journal.
-- The gateway follows no redirect, and drops the cookies of a reply. It replaces the key in a reply with asterisks.
-- A read from a named host stays encrypted, so the journal holds its host and its sizes. A name that leads to this computer or into a private network is refused, unless `hosts` names that address itself (ADR 0034).
+- The gateway follows no redirect, and drops the cookies of a reply. It replaces the key in a reply with asterisks. To do so it holds back the last bytes of a reply, as many as the key in its longest form, until more arrives or the reply ends. It does not send a `Range` header on, so a step always gets a whole reply.
+- A read from a named host stays encrypted, so the journal holds its host and its sizes. A name that leads to this computer or into a private network is refused, unless `hosts` names that address itself (ADR 0034). A read for another site than the host that the connection names is refused.
 - The network of a step is still open: a step can reach a page without the gateway, with no key.
 - Each call is in the journal, as `loom.outside_call.start` before it goes out and `loom.outside_call` after. `loom status <run>` shows each on a line. The reply is kept in `loom.db` by its digest, up to 64 MiB.
 - `secrets` in a manifest works as before, and gives the step the key itself.

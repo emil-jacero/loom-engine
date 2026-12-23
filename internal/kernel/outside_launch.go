@@ -122,6 +122,22 @@ func (o outsideLaunch) environ(environ []string, s Step) []string {
 	return append(env, o.vars...)
 }
 
+// withoutCredentials is the environment of a dagger command that runs no
+// step, such as that of a review page, without the credentials of the
+// connections. With a file of connections that cannot be read nothing is
+// known of them, and the command gets what it got before.
+func withoutCredentials(environ []string) []string {
+	path, err := ConnectionsFile()
+	if err != nil {
+		return environ
+	}
+	connections, err := ReadConnections(path)
+	if err != nil {
+		return environ
+	}
+	return outsideLaunch{hidden: envOfCredentials(connections)}.environ(environ, Step{})
+}
+
 // close ends the addresses, and returns an error when a call of the launch
 // is not on record.
 func (o outsideLaunch) close() error {

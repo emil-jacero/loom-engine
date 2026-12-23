@@ -27,7 +27,7 @@ An entry of `on` SHALL cover the thing that it names with every part of it after
 The kernel SHALL read the connections from the file that `LOOM_CONNECTIONS` names, or from `loom/connections.json` in the folder for the settings of the person. An entry SHALL name its connector, where the credential is found (`env://`, `file://` or `cmd://`) and the acts that it allows at most. It MAY limit what the acts act on and which workflows use it.
 
 #### Scenario: A run that could not work does not start
-- **WHEN** a step has a grant for a connection that the file does not have, or for an act that the connection does not allow
+- **WHEN** a step has a grant for a connection that the file does not have, for an act that the connection does not allow, or on a thing that it does not allow
 - **THEN** `loom start` fails, names the step and the connection, and starts no run
 
 ### Requirement: A connection that is not safe is refused
@@ -53,6 +53,18 @@ The credential SHALL be in no bundle, variable, file or output that the step can
 #### Scenario: A service that repeats the credential
 - **WHEN** a service answers with the headers that it got
 - **THEN** the reply that the step gets, and the kept reply, hold asterisks in place of the credential
+
+#### Scenario: A step asks for a reply in parts
+- **WHEN** a step sends a `Range` header to a service that repeats the credential
+- **THEN** the header does not go out, and the step gets the whole reply with asterisks in place of the credential
+
+### Requirement: The way a reply arrives says nothing of the credential
+
+The sizes of the pieces in which a step gets a reply, and their delay, SHALL NOT depend on whether the text of the reply is a part of the credential.
+
+#### Scenario: A step guesses the credential one character at a time
+- **WHEN** a step reads back texts that it chose, and some of them end with the first characters of the credential
+- **THEN** each reply arrives in the same pieces as one of the same length with any other text
 
 ### Requirement: The address ends with the launch
 
@@ -84,15 +96,31 @@ The connector `github` SHALL know the acts `read`, `push`, `push-tag`, `delete-b
 
 ### Requirement: A read without a credential passes by its host
 
-A step with a grant for `hosts` SHALL get the gateway as a web proxy, in the argument `gateway_proxy`. The gateway SHALL pass on an encrypted connection, and a plain `GET` or `HEAD`, to a host that a grant names, and SHALL refuse any other host. An encrypted read SHALL stay encrypted from end to end. A name that leads to this computer or into a private network SHALL be refused, unless the grant names that address itself.
+A step with a grant for `hosts` SHALL get the gateway as a web proxy, in the argument `gateway_proxy`. The gateway SHALL pass on an encrypted connection, and a plain `GET` or `HEAD`, to a host that a grant names, and SHALL refuse any other host. A name that leads to this computer or into a private network SHALL be refused, unless the grant names that address itself.
 
 #### Scenario: A package from a named host
 - **WHEN** a step with a grant for `dl-cdn.alpinelinux.org` installs a package from there and then reads from `github.com`
 - **THEN** the package is installed, the read from `github.com` is refused, and the journal holds both with their hosts
 
+### Requirement: An encrypted read is for the host that a grant names
+
+An encrypted read SHALL stay encrypted from end to end. The gateway SHALL refuse one whose greeting names another site than the host, and a connection that does not begin as an encrypted read.
+
+#### Scenario: Another site behind a named host
+- **WHEN** a step opens a connection to a host that a grant names, and begins an encrypted read for another site there
+- **THEN** the read is refused, nothing of it reaches the host, and the journal names the site
+
+### Requirement: A caller that is no step uses the same gateway
+
+A part of the kernel that is no step, such as a trigger, SHALL reach the outside through one function of the gateway, with its actor and its grants: through a connection, or as a `GET` or `HEAD` from a host with no credential. The same rules and the same entries of the journal SHALL hold, with no run in them. The entry of such a read from a host SHALL also hold its path and its reply.
+
+#### Scenario: A trigger reads a page
+- **WHEN** a trigger with a grant for one host reads a page there, and then a page of another host
+- **THEN** it gets the first page, the second read is refused, and the journal holds both with the actor
+
 ### Requirement: Each call to the outside is in the journal
 
-Before a call goes out, the kernel SHALL write the entry `loom.outside_call.start`, and when it has ended, or was refused, the entry `loom.outside_call`. The second entry SHALL hold the actor, the connection, the acts with what they act on, the grant that allowed it, the outcome (`passed`, `refused`, `failed` or `cut`), the reason, the HTTP status, the sizes, the duration, and the digest of the kept reply. `loom status` and the viewer SHALL show each entry.
+Before a call goes out, the kernel SHALL write the entry `loom.outside_call.start`, and when it has ended, or was refused, the entry `loom.outside_call`. The second entry SHALL hold the actor, the connection, the acts with what they act on, each grant that allowed it, the outcome (`passed`, `refused`, `failed` or `cut`), the reason, the HTTP status, the sizes, the duration, and the digest of the kept reply. `loom status` and the viewer SHALL show each entry.
 
 #### Scenario: A reply can be read again
 - **WHEN** a step reads from a service

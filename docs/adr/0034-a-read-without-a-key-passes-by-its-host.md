@@ -7,7 +7,7 @@ Status: decided by the agent, 2026-12-23, in the Towpath thread `gateway`, which
 ## Decided
 
 1. **The gateway is the web proxy of the step for these reads,** the way that nearly every such program knows.
-2. **An encrypted read stays encrypted from end to end.** The journal holds the host and the sizes, and not the path or the reply.
+2. **An encrypted read stays encrypted from end to end.** The journal holds the host and the sizes, and not the path or the reply. The greeting of the read names its site in plain text, and the gateway refuses one for another site than the host, because many sites can stand behind one host.
 3. **A name that leads to this computer or into a private network is refused.** Its owner outside decides where it leads. A grant may name such an address itself.
 
 ## Considered
@@ -19,6 +19,7 @@ Status: decided by the agent, 2026-12-23, in the Towpath thread `gateway`, which
 
 - Good: a program that knows the usual proxy variables works with no change. `apk` and `pip` were tried.
 - Bad: a replay cannot give such a read back, because its reply is not kept.
+- Bad: a read can name one site in its greeting and ask for another one inside the encryption. The gateway cannot see that.
 - Bad: a host can hold more than the thing that was meant. A grant for a host allows all that it serves, and data can leave with a request to it.
 - Confirmation: `internal/kernel/gateway_reads_test.go`.
 

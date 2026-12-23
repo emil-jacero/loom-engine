@@ -1,7 +1,10 @@
 package kernel
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"crypto/tls"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -100,7 +103,7 @@ func (g *Gateway) serveRead(w http.ResponseWriter, r *http.Request) {
 		refuse(fmt.Sprintf("there is no grant to read from the host %s", c.Host))
 		return
 	}
-	c.Grant = grant
+	c.Grants = []Grant{*grant}
 	if err := g.Journal.OutsideStart(c); err != nil {
 		l.notRecorded(c.Call, err)
 		http.Error(w, "loom: the read could not be recorded, so it did not go out", http.StatusInternalServerError)
@@ -128,13 +131,66 @@ func (g *Gateway) serveRead(w http.ResponseWriter, r *http.Request) {
 		finish(OutsideFailed, "the connection of the step could not be taken over")
 		return
 	}
-	if _, err := io.WriteString(caller, "HTTP/1.1 200 Connection Established\r\n\r\n"); err == nil {
-		c.Sent, c.Received = tunnel(ctx, caller, buffered, conn)
+	defer conn.Close()
+	defer caller.Close()
+	defer context.AfterFunc(ctx, func() {
+		caller.Close()
+		conn.Close()
+	})()
+	if _, err := io.WriteString(caller, "HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
+		finish(OutsideCut, "the caller went away before the read began")
+		return
 	}
-	caller.Close()
-	conn.Close()
+	// Many sites can stand behind one host, and the greeting of an encrypted
+	// read says which one is meant. Nothing has gone to the host yet.
+	caller.SetReadDeadline(time.Now().Add(greetingTime)) //nolint:errcheck // the read tells
+	greeting, reason := checkGreeting(buffered, host)
+	if reason != "" {
+		finish(OutsideRefused, reason)
+		return
+	}
+	caller.SetReadDeadline(time.Time{}) //nolint:errcheck
+	c.Sent, c.Received = tunnel(caller, io.MultiReader(bytes.NewReader(greeting), buffered), conn)
 	finish(OutsidePassed, "")
 }
+
+// greetingTime is how long a caller has to begin an encrypted read.
+const greetingTime = 30 * time.Second
+
+// checkGreeting reads the first message of an encrypted read, which names the
+// site in plain text. It returns the bytes that it read, and why the read is
+// refused when it is not encrypted or names another site than the host.
+func checkGreeting(from io.Reader, host string) ([]byte, string) {
+	var read bytes.Buffer
+	var site string
+	greeted := false
+	// The TLS of Go reads the greeting, and stops there.
+	tls.Server(greetingConn{from: io.TeeReader(from, &read)}, &tls.Config{ //nolint:errcheck // it always stops
+		GetConfigForClient: func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+			greeted, site = true, strings.TrimSuffix(strings.ToLower(hello.ServerName), ".")
+			return nil, errors.New("enough")
+		},
+	}).Handshake()
+	switch {
+	case !greeted:
+		return nil, "a connection to a host is for an encrypted read, and this one did not begin as one"
+	case site == host, site == "" && net.ParseIP(host) != nil:
+		return read.Bytes(), ""
+	case site == "":
+		return nil, fmt.Sprintf("the encrypted read does not say that it is for %s", host)
+	}
+	return nil, fmt.Sprintf("the encrypted read through the host %s is for the site %s", host, site)
+}
+
+// greetingConn gives the greeting to the TLS of Go, and drops its answer.
+type greetingConn struct {
+	net.Conn // nil: only Read, Write and Close are used
+	from     io.Reader
+}
+
+func (c greetingConn) Read(b []byte) (int, error)  { return c.from.Read(b) }
+func (c greetingConn) Write(b []byte) (int, error) { return len(b), nil }
+func (c greetingConn) Close() error                { return nil }
 
 // hostOfRead is the host and the port that a proxy request names.
 func hostOfRead(r *http.Request) (host, port string) {
@@ -223,13 +279,9 @@ func (g *Gateway) passRead(ctx context.Context, w http.ResponseWriter, r *http.R
 	return OutsidePassed, ""
 }
 
-// tunnel copies bytes both ways until both sides are done or ctx ends, and
+// tunnel copies bytes both ways until both sides are done or closed, and
 // returns how many went out and came back.
-func tunnel(ctx context.Context, caller net.Conn, buffered io.Reader, host net.Conn) (sent, received int64) {
-	defer context.AfterFunc(ctx, func() {
-		caller.Close()
-		host.Close()
-	})()
+func tunnel(caller net.Conn, buffered io.Reader, host net.Conn) (sent, received int64) {
 	var both sync.WaitGroup
 	both.Go(func() {
 		sent, _ = io.Copy(host, buffered)
@@ -250,4 +302,68 @@ func closeWrite(c net.Conn) {
 			tcp.Close()
 		}
 	}
+}
+
+// readFor reads from a host for a caller that is no step. The gateway makes
+// the read itself, so the journal also holds its path and its reply.
+func (g *Gateway) readFor(ctx context.Context, by Actor, grants []Grant, req CallRequest) (CallReply, error) {
+	u, err := url.Parse(req.URL)
+	if err != nil || u.Host == "" || u.User != nil || u.Scheme != "https" && u.Scheme != "http" {
+		return CallReply{}, errors.New("the address of the read is no plain web address")
+	}
+	if req.Connection != "" || req.Path != "" {
+		return CallReply{}, errors.New("a call has a connection and a path, or a URL, and not both")
+	}
+	encrypted := u.Scheme == "https"
+	host, port := strings.TrimSuffix(strings.ToLower(u.Hostname()), "."), u.Port()
+	if port == "" && encrypted {
+		port = "443"
+	} else if port == "" {
+		port = "80"
+	}
+	c := OutsideCall{Actor: by, Call: newOutsideCallID(), Host: net.JoinHostPort(host, port), Method: req.Method,
+		Acts: []Act{{Name: ActRead, On: host}}, Path: pathAndQuery(strings.TrimPrefix(u.EscapedPath(), "/"), u.RawQuery)}
+	started := time.Now()
+	finish := func(outcome, reason string, reply CallReply) (CallReply, error) {
+		c.Outcome, c.Reason, c.DurationMS = outcome, short(reason), time.Since(started).Milliseconds()
+		return replyOf(c, g.Journal.OutsideEnd(c, reply.Body), reply)
+	}
+	if req.Method != http.MethodGet && req.Method != http.MethodHead {
+		return finish(OutsideRefused, fmt.Sprintf("only a read goes to a host, and %s is no read", req.Method), CallReply{})
+	}
+	grant, named := grantForHost(grants, host, port, encrypted)
+	if grant == nil {
+		return finish(OutsideRefused, fmt.Sprintf("there is no grant to read from the host %s", c.Host), CallReply{})
+	}
+	c.Grants = []Grant{*grant}
+	out, err := http.NewRequestWithContext(ctx, req.Method, u.String(), nil)
+	if err != nil {
+		return CallReply{}, errors.New("the address of the read cannot be read")
+	}
+	copyHeader(out.Header, req.Header)
+	out.Header.Del("Authorization") // a read with a credential goes through a connection
+	out.Header.Del("Cookie")
+	if err := g.Journal.OutsideStart(c); err != nil {
+		return CallReply{Call: c.Call}, fmt.Errorf("the outside call %s could not be recorded, so it did not go out: %w", c.Call, err)
+	}
+	resp, err := (&http.Transport{DialContext: dialRead(named), DisableKeepAlives: true}).RoundTrip(out)
+	if err != nil {
+		return finish(OutsideFailed, "the host gave no answer: "+withoutURL(err), CallReply{})
+	}
+	defer resp.Body.Close()
+	c.HTTPStatus, c.ContentType = resp.StatusCode, resp.Header.Get("Content-Type")
+	reply := CallReply{Status: resp.StatusCode, Header: resp.Header}
+	// The reply is in memory, so it has the limit of a kept one.
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxKeptReply+1))
+	c.Received = int64(len(body))
+	if err != nil {
+		return finish(OutsideCut, "the reply broke off: "+err.Error(), reply)
+	}
+	if c.Received > maxKeptReply {
+		return finish(OutsideCut, fmt.Sprintf("the reply is longer than %d bytes", maxKeptReply), reply)
+	}
+	kept := &keptReply{sum: sha256.New()}
+	kept.add(body)
+	c.Reply, reply.Body = kept.ref(), kept.body()
+	return finish(OutsidePassed, "", reply)
 }

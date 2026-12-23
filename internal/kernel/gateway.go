@@ -322,12 +322,13 @@ func (p *passing) pass(w http.ResponseWriter, r *http.Request) (OutsideCall, err
 
 // allow checks each act of the call against the grants of the caller and
 // against what the connection allows. It returns why the call is refused, or
-// "", and sets the grant of the call. A call with several acts, such as a
+// "", and sets the grants of the call. A call with several acts, such as a
 // push of two branches, needs leave for each.
 func (p *passing) allow(conn Connection) string {
 	if len(conn.Workflows) > 0 && !slices.Contains(conn.Workflows, p.workflow) {
 		return fmt.Sprintf("the connection %s is not for the workflow %q", p.call.Connection, p.workflow)
 	}
+	var used []int
 	for _, act := range p.call.Acts {
 		i := slices.IndexFunc(p.grants, func(g Grant) bool { return g.Connection == p.call.Connection && g.covers(act) })
 		if i < 0 {
@@ -336,9 +337,12 @@ func (p *passing) allow(conn Connection) string {
 		if !slices.Contains(conn.Acts, act.Name) || len(conn.On) > 0 && !coversThing(conn.On, act.On) {
 			return fmt.Sprintf("the connection %s does not allow to %s", p.call.Connection, act)
 		}
-		if p.call.Grant == nil {
-			p.call.Grant = &p.grants[i]
+		if !slices.Contains(used, i) {
+			used = append(used, i)
 		}
+	}
+	for _, i := range used {
+		p.call.Grants = append(p.call.Grants, p.grants[i])
 	}
 	return ""
 }
@@ -390,10 +394,12 @@ func readStart(body io.Reader) ([]byte, bool, error) {
 }
 
 // droppedOnTheWayOut are the headers of a caller that do not go out: what
-// could be a credential, what names Loom's own address, and what could make
-// the service take the call for another one than the connector judged.
+// could be a credential, what names Loom's own address, what could make the
+// service take the call for another one than the connector judged, and what
+// asks for a part of a reply: the gateway finds a credential only when it is
+// whole.
 var droppedOnTheWayOut = []string{
-	"Authorization", "Cookie", "Referer", "Origin", "Accept-Encoding", "Expect",
+	"Authorization", "Cookie", "Referer", "Origin", "Accept-Encoding", "Expect", "Range", "If-Range",
 	"Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto",
 	"X-Http-Method-Override", "X-Http-Method", "X-Method-Override", "X-Original-Url", "X-Rewrite-Url",
 }
@@ -547,8 +553,11 @@ type CallRequest struct {
 	Connection string
 	Method     string
 	Path       string // after the address of the service, with its query
-	Header     http.Header
-	Body       []byte
+	// URL is the whole address of a read that needs no credential, in place
+	// of Connection and Path. The grant names its host.
+	URL    string
+	Header http.Header
+	Body   []byte
 }
 
 // CallReply is the reply of the service, with no credential in it.
@@ -564,6 +573,9 @@ type CallReply struct {
 // connector, the grants, the credential and the journal, whose entry then
 // names no run. A refused call gives a *RefusedCall.
 func (g *Gateway) Call(ctx context.Context, by Actor, grants []Grant, req CallRequest) (CallReply, error) {
+	if req.URL != "" {
+		return g.readFor(ctx, by, grants, req)
+	}
 	connections, err := g.Connections()
 	if err != nil {
 		return CallReply{}, err
@@ -583,7 +595,12 @@ func (g *Gateway) Call(ctx context.Context, by Actor, grants []Grant, req CallRe
 			Path: pathAndQuery(path, u.RawQuery)}}
 	w := &memoryReply{header: http.Header{}}
 	end, err := p.pass(w, r)
-	reply := CallReply{Call: end.Call, Status: w.status, Header: w.header, Body: w.body.Bytes()}
+	return replyOf(end, err, CallReply{Status: w.status, Header: w.header, Body: w.body.Bytes()})
+}
+
+// replyOf is what a caller that is no step gets for a call that has ended.
+func replyOf(end OutsideCall, err error, reply CallReply) (CallReply, error) {
+	reply.Call = end.Call
 	switch {
 	case err != nil:
 		return CallReply{Call: end.Call}, fmt.Errorf("the outside call %s could not be recorded: %w", end.Call, err)

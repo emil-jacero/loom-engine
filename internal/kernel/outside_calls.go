@@ -12,7 +12,7 @@ import (
 // Journal events of a call to the outside. The entry EventOutsideCall holds
 // the whole call. The entry EventOutsideCallStart is written before a call
 // goes out, so that a kernel that stops in the middle of an act leaves a
-// trace of it. A refused call has no start entry, because it never goes out.
+// trace of it. A call that is refused before it goes out has no start entry.
 const (
 	EventOutsideCallStart = "loom.outside_call.start"
 	EventOutsideCall      = "loom.outside_call"
@@ -32,15 +32,15 @@ type OutsideCall struct {
 	Run  string `json:"-"` // empty for a caller that is no step
 	Step string `json:"-"`
 
-	Call       string `json:"call"` // a random id, such as o-3fa91c22b071
-	Actor      Actor  `json:"actor"`
-	Connection string `json:"connection,omitempty"`
-	Connector  string `json:"connector,omitempty"`
-	Host       string `json:"host,omitempty"` // of a read that is passed on by its host
-	Acts       []Act  `json:"acts,omitempty"` // empty when the gateway could not tell
-	Method     string `json:"method"`
-	Path       string `json:"path,omitempty"`  // with its query, as the step sent it
-	Grant      *Grant `json:"grant,omitempty"` // the line of the workflow that allowed it
+	Call       string  `json:"call"` // a random id, such as o-3fa91c22b071
+	Actor      Actor   `json:"actor"`
+	Connection string  `json:"connection,omitempty"`
+	Connector  string  `json:"connector,omitempty"`
+	Host       string  `json:"host,omitempty"` // of a read that is passed on by its host
+	Acts       []Act   `json:"acts,omitempty"` // empty when the gateway could not tell
+	Method     string  `json:"method"`
+	Path       string  `json:"path,omitempty"`   // with its query, as the step sent it
+	Grants     []Grant `json:"grants,omitempty"` // the lines of the workflow that allowed it
 
 	Outcome     string        `json:"outcome,omitempty"`
 	Reason      string        `json:"reason,omitempty"` // why it was refused, failed or cut
@@ -109,7 +109,7 @@ var _ OutsideJournal = (*SQLite)(nil)
 // OutsideStart writes the entry of a call that is about to go out.
 func (s *SQLite) OutsideStart(c OutsideCall) error {
 	return s.tx(func(tx *sql.Tx, now string) error {
-		attrs := map[string]any{"call": c.Call, "actor": c.Actor, "method": c.Method, "grant": c.Grant, "acts": c.Acts}
+		attrs := map[string]any{"call": c.Call, "actor": c.Actor, "method": c.Method, "grants": c.Grants, "acts": c.Acts}
 		for name, value := range map[string]string{"connection": c.Connection, "connector": c.Connector, "host": c.Host, "path": c.Path} {
 			if value != "" {
 				attrs[name] = value

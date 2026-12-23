@@ -250,7 +250,7 @@ func TestACallIsInTheJournalWithItsReply(t *testing.T) {
 	c := calls[0]
 	if c.Step != callStep || c.Actor.Kind != ActorLaunch || c.Actor.For == nil || *c.Actor.For != LocalPerson ||
 		c.Connection != "service" || !slices.Equal(c.Acts, []Act{{"POST", "/items"}}) || c.Outcome != OutsidePassed ||
-		c.HTTPStatus != 201 || c.Grant == nil || c.Grant.On[0] != "/items*" || c.Sent != 3 || c.Received != 4 {
+		c.HTTPStatus != 201 || len(c.Grants) != 1 || c.Grants[0].On[0] != "/items*" || c.Sent != 3 || c.Received != 4 {
 		t.Fatalf("got the entry %+v", c)
 	}
 	if c.Reply == nil || !c.Reply.Kept {
@@ -266,13 +266,12 @@ func TestACallWithNoGrantDoesNotReachTheService(t *testing.T) {
 	service := newOutsideService(t, nil)
 	store := callStore(t)
 	_, l := openGateway(t, store, serviceConnection(service.URL, `, "on": ["/items*"]`),
-		Grant{Connection: "service", Acts: []string{"GET"}, On: []string{"/items", "/other", "/items/a*"}})
+		Grant{Connection: "service", Acts: []string{"GET"}, On: []string{"/items", "/items/a*"}})
 	base := l.ConnectionURL("service")
 	refused := []struct{ method, address, reason string }{
 		{"POST", base + "/items", "no grant to POST on /items"},
 		{"DELETE", base + "/items", "no grant to DELETE on /items"},
 		{"GET", base + "/itemsmore", "no grant to GET on /itemsmore"},
-		{"GET", base + "/other", "does not allow to GET on /other"},
 		{"GET", base + "/items/%2E%2E/secret", "not a plain one"},
 		{"GET", base + "/items/a..%2F..%2Fsecret", "not a plain one"},
 		{"GET", base + "//items", "not a plain one"},
@@ -285,6 +284,11 @@ func TestACallWithNoGrantDoesNotReachTheService(t *testing.T) {
 			t.Errorf("%s %s: got %d %q, want the reason %q", c.method, c.address, status, body, c.reason)
 		}
 	}
+	// A grant on everything reaches no further than the connection.
+	_, all := openGateway(t, callStore(t), serviceConnection(service.URL, `, "on": ["/items*"]`), Grant{Connection: "service", Acts: []string{"GET"}, On: []string{"*"}})
+	if status, body, _ := callOut(t, "GET", all.ConnectionURL("service")+"/other", "", nil); status != 403 || !strings.Contains(body, "does not allow to GET on /other") {
+		t.Errorf("a grant on everything: got %d %q", status, body)
+	}
 	if service.calls() != 0 {
 		t.Fatalf("%d refused calls reached the service", service.calls())
 	}
@@ -293,7 +297,7 @@ func TestACallWithNoGrantDoesNotReachTheService(t *testing.T) {
 		t.Fatalf("the journal holds %d refusals, want %d", len(calls), len(refused))
 	}
 	for i, c := range calls {
-		if c.Outcome != OutsideRefused || !strings.Contains(c.Reason, refused[i].reason) || c.Grant != nil {
+		if c.Outcome != OutsideRefused || !strings.Contains(c.Reason, refused[i].reason) || c.Grants != nil {
 			t.Errorf("entry %d: %+v", i, c)
 		}
 	}
@@ -457,9 +461,54 @@ func TestTheScrubberFindsAKeyThatIsCutInTwo(t *testing.T) {
 			t.Fatalf("in parts of %d: got %q", size, out.String())
 		}
 	}
-	// A stream of events is not held back.
-	if s := newScrubber(standInKey); string(s.next([]byte("data: 1\n\n"))) != "data: 1\n\n" {
-		t.Fatal("an event was held back")
+}
+
+func TestTheCutOfAReplySaysNothingOfTheKey(t *testing.T) {
+	// Fails when: what the scrubber holds back depends on whether the text could begin the key, so that a step that chooses the text works out the key one character at a time
+	for size := 1; size < 60; size++ {
+		text := strings.Repeat("x", size)
+		for known := 0; known <= min(size, len(standInKey)-1); known++ {
+			guess := text[known:] + standInKey[:known]
+			if got, want := len(newScrubber(standInKey).next([]byte(guess))), len(newScrubber(standInKey).next([]byte(text))); got != want {
+				t.Fatalf("of %d bytes that end with %d of the key %d pass, and of others %d", size, known, got, want)
+			}
+		}
+	}
+}
+
+func TestAPartOfAReplyIsNotAskedFor(t *testing.T) {
+	// Fails when: a step asks for a reply in two parts and gets the key in two halves, which the gateway does not find
+	t.Setenv("STANDIN_KEY", standInKey)
+	service := newOutsideService(t, func(w http.ResponseWriter, r *http.Request) {
+		http.ServeContent(w, r, "seen.txt", time.Time{}, strings.NewReader("got "+r.Header.Get("Authorization")))
+	})
+	_, l := openGateway(t, callStore(t), serviceConnection(service.URL, ""), Grant{Connection: "service", Acts: []string{"GET"}, On: []string{"/items"}})
+	for _, part := range []string{"bytes=0-19", "bytes=20-"} {
+		status, body, _ := callOut(t, "GET", l.ConnectionURL("service")+"/items", "", map[string]string{"Range": part, "If-Range": `"x"`})
+		if status != 200 || body != "got Bearer "+strings.Repeat("*", len(standInKey)) {
+			t.Errorf("%s: got %d %q", part, status, body)
+		}
+	}
+}
+
+func TestTheEntryNamesEachGrantOfACall(t *testing.T) {
+	// Fails when: a push of a branch and a tag that needs two grants names only one of them
+	t.Setenv("STANDIN_KEY", standInKey)
+	service := newOutsideService(t, nil)
+	store := callStore(t)
+	_, l := openGateway(t, store, `{"connections": {"forge": {"connector": "github", "url": "`+service.URL+`", "credential": "env://STANDIN_KEY", "acts": ["push", "push-tag"]}}}`,
+		Grant{Connection: "forge", Acts: []string{"push"}, On: []string{"a/b#x", "a/b#y"}},
+		Grant{Connection: "forge", Acts: []string{"push-tag"}, On: []string{"a/b#tag/v1"}})
+	none, some := strings.Repeat("0", 40), strings.Repeat("1", 40)
+	body := pkt(none+" "+some+" refs/heads/x\x00report-status") + pkt(none+" "+some+" refs/heads/y") + pkt(none+" "+some+" refs/tags/v1") + "0000PACK"
+	if status, text, _ := callOut(t, "POST", l.ConnectionURL("forge")+"/a/b.git/git-receive-pack", body, nil); status != 200 {
+		t.Fatalf("got %d %q", status, text)
+	}
+	if err := l.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if c := outsideCalls(t, store, callRun)[0]; len(c.Acts) != 3 || len(c.Grants) != 2 || c.Grants[1].Acts[0] != "push-tag" {
+		t.Errorf("the entry holds the acts %v and the grants %+v", c.Acts, c.Grants)
 	}
 }
 

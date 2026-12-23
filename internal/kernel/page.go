@@ -121,7 +121,7 @@ func (p *Page) start(ctx context.Context, d Dagger, req PageRequest, artifact st
 	args = append(args, "up", "--ports", fmt.Sprintf("%d:%d", host, pagePort))
 	cmdCtx, cancel := context.WithCancel(ctx)
 	p.cancel = cancel
-	cmd, err := d.command(cmdCtx, p.dir, modelEnv(os.Environ(), ""), req.Module, req.Function, args...)
+	cmd, err := d.command(cmdCtx, p.dir, modelEnv(withoutCredentials(os.Environ()), ""), req.Module, req.Function, args...)
 	if err != nil {
 		return err
 	}

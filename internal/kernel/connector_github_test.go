@@ -92,7 +92,7 @@ func TestAConnectionToGitHubServesGitAndTheAPI(t *testing.T) {
 	store := callStore(t)
 	file := `{"connections": {"forge": {"connector": "github", "url": "` + git.URL + `", "api_url": "` + api.URL + `", "credential": "env://STANDIN_KEY",
 		"acts": ["read", "push", "open-pull-request", "merge"], "on": ["me/shop"]}}}`
-	_, l := openGateway(t, store, file, Grant{Connection: "forge", Acts: []string{"read", "push", "open-pull-request"}, On: []string{"me/shop#loom/{run}", "me/shop", "you/shop"}},
+	_, l := openGateway(t, store, file, Grant{Connection: "forge", Acts: []string{"read", "push", "open-pull-request"}, On: []string{"me/shop#loom/{run}", "*"}},
 		Grant{Connection: "forge", Acts: []string{"read"}, On: []string{"me/shop"}})
 	_, narrow := openGateway(t, store, file, Grant{Connection: "forge", Acts: []string{"push"}, On: []string{"me/shop#loom/{run}"}})
 	base := l.ConnectionURL("forge")

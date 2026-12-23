@@ -1,7 +1,14 @@
 package kernel
 
 import (
+	"bufio"
+	"context"
+	"crypto/tls"
+	"encoding/base64"
+	"errors"
+	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -94,7 +101,7 @@ func TestAReadPassesOnlyForAHostThatTheStepNames(t *testing.T) {
 	// what was read.
 	first, second := calls[0], calls[1]
 	if first.Outcome != OutsidePassed || first.Host != hostOf(secure) || first.Method != "CONNECT" || first.Path != "" ||
-		first.Sent == 0 || first.Received == 0 || first.Reply != nil || first.Grant == nil || first.Acts[0].Name != ActRead {
+		first.Sent == 0 || first.Received == 0 || first.Reply != nil || len(first.Grants) != 1 || first.Acts[0].Name != ActRead {
 		t.Errorf("the encrypted read: %+v", first)
 	}
 	if second.Outcome != OutsidePassed || second.HTTPStatus != 200 || second.Received != 9 || second.Path != "/p.tar.gz" {
@@ -121,5 +128,85 @@ func TestAHostWithNoPortIsItsUsualOne(t *testing.T) {
 		if g, _ := grantForHost(grants, c.host, c.port, c.encrypted); (g != nil) != c.want {
 			t.Errorf("%+v: got %v", c, g)
 		}
+	}
+}
+
+// Many sites stand behind one host of a delivery network. The greeting of an
+// encrypted read names the site.
+func TestAnEncryptedReadIsForTheHostThatTheStepNames(t *testing.T) {
+	// Fails when: a step reaches another site through a host that it may read from, a connection that is not encrypted passes, or the journal calls one of them passed
+	served := 0
+	host := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { served++ }))
+	host.StartTLS()
+	defer host.Close()
+	at := host.Listener.Addr().String()
+	store := callStore(t)
+	_, l := openGateway(t, store, `{}`, Grant{Hosts: []string{at}})
+	through := func() net.Conn {
+		conn, err := net.Dial("tcp", l.gateway.address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		login := base64.StdEncoding.EncodeToString([]byte("loom:" + l.token))
+		fmt.Fprintf(conn, "CONNECT %s HTTP/1.1\r\nHost: %s\r\nProxy-Authorization: Basic %s\r\n\r\n", at, at, login)
+		resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+		if err != nil || resp.StatusCode != 200 {
+			t.Fatalf("the connection: %v %v", resp, err)
+		}
+		return conn
+	}
+	other := tls.Client(through(), &tls.Config{ServerName: "another.example", InsecureSkipVerify: true})
+	if err := other.Handshake(); err == nil {
+		t.Error("a read for another site passed")
+	}
+	other.Close()
+	plain := through()
+	io.WriteString(plain, "GET / HTTP/1.1\r\nHost: another.example\r\n\r\n") //nolint:errcheck
+	if got, _ := io.ReadAll(plain); len(got) != 0 {
+		t.Errorf("a read that is not encrypted got %q", got)
+	}
+	plain.Close()
+	if err := l.Close(); err != nil {
+		t.Fatal(err)
+	}
+	calls := outsideCalls(t, store, callRun)
+	if len(calls) != 2 || served != 0 {
+		t.Fatalf("got %d entries, and the host served %d reads", len(calls), served)
+	}
+	for i, reason := range []string{"is for the site another.example", "did not begin as one"} {
+		if calls[i].Outcome != OutsideRefused || !strings.Contains(calls[i].Reason, reason) {
+			t.Errorf("entry %d: %+v", i, calls[i])
+		}
+	}
+}
+
+func TestACallerThatIsNoStepReadsFromAHost(t *testing.T) {
+	// Fails when: a trigger or live data cannot read a page that needs no credential, reads one that no grant names, or the entry lacks the reply
+	served := 0
+	host := newHTTPServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		served++
+		fmt.Fprint(w, "news ", r.Header.Get("Authorization"))
+	}))
+	store := callStore(t)
+	g, _ := openGateway(t, store, `{}`)
+	by := Actor{Kind: ActorLiveData, Name: "news", For: &LocalPerson}
+	grants := []Grant{{Hosts: []string{host.Listener.Addr().String()}}}
+	header := http.Header{"Authorization": {"Bearer its-own-key"}}
+	reply, err := g.Call(context.Background(), by, grants, CallRequest{Method: "GET", URL: host.URL + "/feed?a=1", Header: header})
+	if err != nil || reply.Status != 200 || string(reply.Body) != "news " {
+		t.Fatalf("got %+v %v", reply, err)
+	}
+	for _, req := range []CallRequest{{Method: "POST", URL: host.URL + "/feed"}, {Method: "GET", URL: "https://elsewhere.example/"}} {
+		var refused *RefusedCall
+		if _, err := g.Call(context.Background(), by, grants, req); !errors.As(err, &refused) {
+			t.Errorf("%+v: got %v, want a refusal", req, err)
+		}
+	}
+	calls := outsideCalls(t, store, "")
+	if len(calls) != 3 || served != 1 {
+		t.Fatalf("got %d entries, and the host served %d reads", len(calls), served)
+	}
+	if c := calls[0]; c.Outcome != OutsidePassed || c.Path != "/feed?a=1" || c.Actor.Name != "news" || c.Reply == nil || !c.Reply.Kept {
+		t.Errorf("the entry of the read: %+v", c)
 	}
 }

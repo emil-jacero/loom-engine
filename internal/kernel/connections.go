@@ -140,7 +140,7 @@ func (c *Connection) settle() error {
 
 // CheckConnections checks the grants of a step against the connections of the
 // person: each connection is there, is for the workflow, and allows each act
-// that the step asks for. The gateway checks each call again.
+// that the step asks for and all that it wants to act on. The gateway checks each call again.
 func CheckConnections(workflow, step string, grants []Grant, connections map[string]Connection) error {
 	for _, g := range grants {
 		if g.Connection == "" {
@@ -161,8 +161,33 @@ func CheckConnections(workflow, step string, grants []Grant, connections map[str
 				return fmt.Errorf("step %s asks for the act %s at the connection %q, which does not allow it", step, act, g.Connection)
 			}
 		}
+		for _, on := range g.On {
+			if !c.allowsOn(on) {
+				return fmt.Errorf("step %s asks for %q at the connection %q, which allows only %s", step, on, g.Connection, strings.Join(c.On, ", "))
+			}
+		}
 	}
 	return nil
+}
+
+// allowsOn reports whether the connection allows everything that an entry of
+// a grant covers. The entry * asks for no more than the connection allows.
+func (c Connection) allowsOn(on string) bool {
+	if len(c.On) == 0 || on == "*" {
+		return true
+	}
+	// Any run will do for {run}: the ids have one form.
+	start, open := strings.CutSuffix(strings.ReplaceAll(on, runPlaceholder, "r-000000"), "*")
+	return slices.ContainsFunc(c.On, func(allowed string) bool {
+		if !open {
+			return patternCovers(allowed, start)
+		}
+		// Everything that begins with start has to be covered.
+		if limit, ok := strings.CutSuffix(allowed, "*"); ok {
+			return strings.HasPrefix(start, limit)
+		}
+		return strings.HasPrefix(start, allowed+"#")
+	})
 }
 
 func isLoopback(host string) bool {

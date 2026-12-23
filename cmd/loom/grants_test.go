@@ -27,6 +27,7 @@ func TestStartRefusesAGrantThatNoConnectionCovers(t *testing.T) {
 		{`{"connections": {"other": {"connector": "http", "url": "https://a.example", "credential": "env://K", "acts": ["GET"]}}}`, `needs the connection "forge", which the file of connections does not have`},
 		{`{"connections": {"forge": {"connector": "http", "url": "https://a.example", "credential": "env://K", "acts": ["POST"]}}}`, "asks for the act GET"},
 		{`{"connections": {"forge": {"connector": "http", "url": "https://a.example", "credential": "env://K", "acts": ["GET"], "workflows": ["else"]}}}`, "not for the workflow granted"},
+		{`{"connections": {"forge": {"connector": "http", "url": "https://a.example", "credential": "env://K", "acts": ["GET"], "on": ["/other"]}}}`, `asks for "/items" at the connection "forge", which allows only /other`},
 	} {
 		if c.file != "" {
 			writeTestFile(t, path, c.file)
