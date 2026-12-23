@@ -12,10 +12,10 @@
     "outcome": "reviewed",
     "source": "criteria",
     "criteria": ["fix-round", "open-finding"],
-    "reason": "Verify needed four fix rounds before it passed at pass 5, and leads and findings kept by the owner stand in the debt log (D228 to D266).",
+    "reason": "Verify needed four fix rounds before pass 5, then a merge round with origin/main and a text round before pass 7; leads and findings kept by the owner stand in the debt log (D228 to D270). The owner approved the whole change at 967bd72 and the later commits at 018b7a3.",
     "result": "approve",
     "comments": [],
-    "commit": "967bd72a27d059d4467a2e9bffcc81a04d9101c1",
-    "datetime": "2026-12-23T10:27:52Z"
+    "commit": "018b7a3805a54a6b439c3595cbcd424beffa4411",
+    "datetime": "2026-12-23T10:47:12Z"
   }
 }
