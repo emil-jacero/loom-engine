@@ -2,12 +2,15 @@ package view
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
@@ -159,4 +162,86 @@ func (s Server) content(w http.ResponseWriter, r *http.Request) {
 	h.Set("Cache-Control", "no-cache")
 	h.Set("ETag", `"`+v.Digest+`"`)
 	http.ServeContent(w, r, "", created, body)
+}
+
+// contentLimit is the largest content of a revision that a call may carry.
+const contentLimit = 32 << 20
+
+// authorHeader names who writes a revision, as the JSON of an actor. The body
+// of that call is the content, so the author has no place in it.
+const authorHeader = "Loom-Author"
+
+// write adds the next revision of a project artifact: POST
+// /api/artifacts/{address}?kind=K&why=W. The body is the content, and
+// Content-Type is its media type. The answer is 201 with the address and the
+// revision. With no header Loom-Author the person of this computer writes it.
+func (s Server) write(w http.ResponseWriter, r *http.Request) {
+	name, number, err := kernel.ParseArtifactRef(r.PathValue("address"))
+	if err != nil {
+		refuse(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if number != 0 {
+		refuse(w, "a new revision gets its number from Loom: leave out @"+strconv.Itoa(number), http.StatusBadRequest)
+		return
+	}
+	mediaType := r.Header.Get("Content-Type")
+	if _, _, err := mime.ParseMediaType(mediaType); err != nil {
+		refuse(w, "a new revision says its media type in Content-Type", http.StatusBadRequest)
+		return
+	}
+	by := kernel.LocalPerson
+	if text := r.Header.Get(authorHeader); text != "" {
+		by = kernel.Actor{}
+		err := json.Unmarshal([]byte(text), &by)
+		if err == nil {
+			err = by.CheckOutside()
+		}
+		if err != nil {
+			refuse(w, authorHeader+": "+err.Error(), http.StatusBadRequest)
+			return
+		}
+	}
+	content, err := io.ReadAll(http.MaxBytesReader(w, r.Body, contentLimit))
+	var large *http.MaxBytesError
+	if errors.As(err, &large) {
+		refuse(w, fmt.Sprintf("the content is larger than %d MiB", contentLimit>>20), http.StatusRequestEntityTooLarge)
+		return
+	}
+	if err != nil {
+		refuse(w, "the content cannot be read: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	if len(content) == 0 {
+		refuse(w, "the content is empty", http.StatusBadRequest)
+		return
+	}
+	digest, err := s.Store.Artifacts.Put(content)
+	if err != nil {
+		refuse(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	q := r.URL.Query()
+	why := strings.TrimSpace(q.Get("why"))
+	if why == "" {
+		why = "Written over the web API by the " + by.Kind + " " + by.Name + "."
+	}
+	v, err := s.Store.WriteRevision(kernel.Revision{Artifact: name, Digest: digest, MediaType: mediaType, Kind: q.Get("kind"), Why: why}, by)
+	switch {
+	case errors.Is(err, kernel.ErrWriteRefused):
+		refuse(w, err.Error(), http.StatusBadRequest)
+		return
+	case errors.Is(err, kernel.ErrWriteConflict):
+		refuse(w, err.Error(), http.StatusConflict)
+		return
+	case err != nil:
+		refuse(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	rev, err := s.revisionOf(v)
+	if err != nil {
+		refuse(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeStatus(w, http.StatusCreated, map[string]any{"address": kernel.Address(name), "revision": rev})
 }

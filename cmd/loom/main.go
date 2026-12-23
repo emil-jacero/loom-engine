@@ -272,12 +272,20 @@ func (f *promptFlag) check() error {
 // already, becomes the artifact <run>/snapshot. The revisions are added
 // together with the run.
 func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args []string, out io.Writer) error {
-	return startWith(ctx, store, runner, args, out, workflowDir)
+	return startWith(ctx, store, runner, args, out, workflowDir, startedAs{})
+}
+
+// startedAs is what a start over the web API says and loom start does not:
+// who starts the run, and the key of the start.
+type startedAs struct {
+	by  kernel.Actor
+	key string
 }
 
 // startWith is start with the workflow folder resolved by resolve: loom
-// start takes a path or a short name, the viewer only a name of its list.
-func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args []string, out io.Writer, resolve func(string) (string, error)) error {
+// start takes a path or a short name, the viewer only a name of its list. as
+// says who starts the run, and is empty for loom start.
+func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args []string, out io.Writer, resolve func(string) (string, error), as startedAs) error {
 	fs := flag.NewFlagSet("start", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var memory memoryFlags
@@ -339,6 +347,7 @@ func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 	r := kernel.NewRun(kernel.NewRunID(), module, digest, topology, input)
 	r.Memory = bound
 	r.Modules = pinned
+	r.StartedBy, r.Key = as.by, as.key
 	if topology.Snapshot != nil {
 		name := strings.TrimSpace(pos[1])
 		frozen, found, err := store.Freeze(name, bound)

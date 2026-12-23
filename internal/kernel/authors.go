@@ -45,8 +45,8 @@ func (s *SQLite) AuthorOf(v Revision) (Actor, error) {
 	if err != nil {
 		return Actor{}, err
 	}
-	var by Actor
-	if err := json.Unmarshal([]byte(author), &by); err != nil {
+	by, err := readActor(author)
+	if err != nil {
 		return Actor{}, fmt.Errorf("artifact %s@%d: author: %w", v.Artifact, v.Number, err)
 	}
 	return by, nil

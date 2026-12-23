@@ -278,7 +278,7 @@ func editArtifact(store *kernel.SQLite, artifacts kernel.Artifacts, args []strin
 		keep = true
 		return fmt.Errorf("artifact edit %s: %w; the saved file is kept at %s", name, err, path)
 	}
-	rev, err := store.AddPersonRevision(kernel.Revision{Artifact: name, Digest: digest, MediaType: editMediaType, Why: *why})
+	rev, err := store.AddPersonRevision(kernel.Revision{Artifact: name, Digest: digest, MediaType: editMediaType, Why: *why, Kind: newest.Kind})
 	if err != nil {
 		keep = true
 		return fmt.Errorf("artifact edit %s: %w; the saved file is kept at %s", name, err, path)

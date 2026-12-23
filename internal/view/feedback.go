@@ -2,6 +2,9 @@ package view
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
+	"mime"
 	"net/http"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
@@ -79,4 +82,61 @@ func (s Server) feedback(w http.ResponseWriter, r *http.Request) {
 		out = append(out, f)
 	}
 	writeJSON(w, map[string]any{"feedback": out})
+}
+
+// giveRequest is the JSON object of POST /api/feedback.
+type giveRequest struct {
+	Target Target          `json:"target"`
+	Kind   string          `json:"kind"`
+	Value  json.RawMessage `json:"value"`
+	Reason string          `json:"reason"`
+}
+
+// give stores a comment or a correction on one revision: POST /api/feedback.
+// The author is the person of this computer, whatever the body says. The
+// answer is 201 with the record: 404 for an artifact or a revision that the
+// store does not hold, and 400 for a record that is not well formed.
+func (s Server) give(w http.ResponseWriter, r *http.Request) {
+	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
+		refuse(w, "the body of a record is a JSON object, sent as application/json", http.StatusBadRequest)
+		return
+	}
+	var req *giveRequest
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, startBodyLimit))
+	if err := dec.Decode(&req); err != nil || req == nil {
+		refuse(w, "the body of a record is not a JSON object of a target, a kind, a value and a reason", http.StatusBadRequest)
+		return
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		refuse(w, "the body of a record holds more than one JSON object", http.StatusBadRequest)
+		return
+	}
+	name, number, err := kernel.ParseArtifactRef(req.Target.Artifact)
+	if err != nil {
+		refuse(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if number == 0 || req.Target.Revision != 0 {
+		number = req.Target.Revision
+	}
+	row, err := s.Store.GiveFeedback(kernel.ArtifactAt{Artifact: name, Revision: number}, kernel.FeedbackRecord{
+		Target: kernel.Target{Selector: req.Target.Selector}, Kind: req.Kind, Value: req.Value, Reason: req.Reason,
+	})
+	switch {
+	case errors.Is(err, kernel.ErrNoRevision):
+		refuse(w, err.Error(), http.StatusNotFound)
+		return
+	case errors.Is(err, kernel.ErrFeedbackRefused):
+		refuse(w, err.Error(), http.StatusBadRequest)
+		return
+	case err != nil:
+		refuse(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	f, err := feedbackOf(row)
+	if err != nil {
+		refuse(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeStatus(w, http.StatusCreated, f)
 }

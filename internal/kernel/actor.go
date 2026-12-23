@@ -86,6 +86,22 @@ func launchCaller(ctx context.Context, run, step string) LaunchCaller {
 	return LaunchCaller{Actor: Actor{Kind: ActorLaunch, Name: "run/" + run + "/step/" + step, For: &start}, Run: run, Step: step}
 }
 
+// readActor reads an actor from its JSON.
+func readActor(raw string) (Actor, error) {
+	var a Actor
+	err := json.Unmarshal([]byte(raw), &a)
+	return a, err
+}
+
+// StarterOf returns who started a run, from its journal.
+func StarterOf(entries []Entry) Actor {
+	by, err := readStarter(entries)
+	if err != nil {
+		by = Actor{}
+	}
+	return Run{StartedBy: by}.Starter()
+}
+
 // readStarter returns who started a run, from its start record. It is the
 // empty actor for a run that was stored before runs kept that.
 func readStarter(entries []Entry) (Actor, error) {

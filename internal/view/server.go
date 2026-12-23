@@ -25,8 +25,9 @@ import (
 var pageFiles embed.FS
 
 // Server serves the page and its HTTP API from the store and the workflow
-// folders. It only reads them, but for three writes, each through a
-// function that cmd/loom gives, and it starts a page: POST /api/runs goes
+// folders. A program writes a new revision and a record of feedback straight
+// into the store. Three more writes each go through a function that cmd/loom
+// gives, and it starts a page: POST /api/runs goes
 // through Start, which queues a run as loom start does, POST /api/runs/{id}/abandon goes through
 // Abandon, which ends a run as loom abandon does, and POST
 // /api/runs/{id}/answer goes through Answer, which answers the gate at
@@ -90,6 +91,43 @@ type StartRequest struct {
 	Question string   `json:"question"`
 	Prompt   string   `json:"prompt"`
 	Memory   []string `json:"memory"`
+	// Inputs gives the question and the prompt by the names of the inputs of
+	// a run, as a program does. The server moves them into Question and
+	// Prompt.
+	Inputs map[string]string `json:"inputs"`
+	// StartedBy is who starts the run, and nil for the person of the
+	// computer.
+	StartedBy *kernel.Actor `json:"started_by"`
+	// Key makes a start safe to send again: a second start with the same key
+	// starts nothing, and answers the first run.
+	Key string `json:"key"`
+}
+
+// settle moves the inputs into the question and the prompt, and refuses what
+// is not well formed.
+func (r *StartRequest) settle() error {
+	for name, text := range r.Inputs {
+		var into *string
+		switch name {
+		case kernel.QuestionName:
+			into = &r.Question
+		case kernel.PromptName:
+			into = &r.Prompt
+		default:
+			return fmt.Errorf("a run has no input %q: its inputs are %s and %s", name, kernel.QuestionName, kernel.PromptName)
+		}
+		if *into != "" && *into != text {
+			return fmt.Errorf("the %s is given twice, beside inputs and in it", name)
+		}
+		*into = text
+	}
+	r.Inputs = nil
+	if r.StartedBy != nil {
+		if err := r.StartedBy.CheckOutside(); err != nil {
+			return fmt.Errorf("started_by: %w", err)
+		}
+	}
+	return kernel.CheckStartKey(r.Key)
 }
 
 // RunRow is one run of the run list.
@@ -100,6 +138,16 @@ type RunRow struct {
 	State    string `json:"state"`
 	Started  string `json:"started"` // RFC 3339: when the run was created
 	Updated  string `json:"updated"` // RFC 3339: when its runs row last changed
+	// StartedBy is who started the run.
+	StartedBy kernel.Actor `json:"started_by"`
+}
+
+// rowOf gives a run as a row of the run list.
+func rowOf(run kernel.Run, by kernel.Actor) RunRow {
+	return RunRow{
+		ID: run.ID, Workflow: run.Workflow, Status: string(run.Status), State: run.State,
+		Started: run.Created, Updated: run.Updated, StartedBy: by,
+	}
 }
 
 // Handler returns the handler of the page and its API.
@@ -122,7 +170,9 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/gates", s.gates)
 	mux.HandleFunc("GET /api/artifacts/{address}", s.artifactFacts)
 	mux.HandleFunc("GET /api/artifacts/{address}/content", s.content)
+	mux.HandleFunc("POST /api/artifacts/{address}", s.write)
 	mux.HandleFunc("GET /api/feedback", s.feedback)
+	mux.HandleFunc("POST /api/feedback", s.give)
 	mux.HandleFunc("GET /api/news", s.news)
 	mux.HandleFunc("GET /api/bodies/{digest}", s.body)
 	mux.HandleFunc("GET /api/workflows", s.workflows)
@@ -202,12 +252,14 @@ func (s Server) runs(w http.ResponseWriter, r *http.Request) {
 		refuse(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	starters, err := s.Store.Starters()
+	if err != nil {
+		refuse(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 	rows := make([]RunRow, 0, len(runs))
 	for _, run := range slices.Backward(runs) {
-		rows = append(rows, RunRow{
-			ID: run.ID, Workflow: run.Workflow, Status: string(run.Status), State: run.State,
-			Started: run.Created, Updated: run.Updated,
-		})
+		rows = append(rows, rowOf(run, starters[run.ID]))
 	}
 	writeJSON(w, rows)
 }
@@ -219,7 +271,10 @@ const startBodyLimit = 1 << 20
 // StartRequest, sent as application/json; any other body is answered with
 // 400 and reaches no Start. Start is called once, and its error is answered
 // with 400 and its message alone. A queued run is answered with 201 and
-// {id}. The route only queues: it never begins or launches the run.
+// the run, as the run list shows it. A start with the key of an earlier one
+// calls no Start, and is answered with 200 and the run of that one, also when
+// it asks for something else. The route only queues: it never begins or
+// launches the run.
 func (s Server) start(w http.ResponseWriter, r *http.Request) {
 	if s.Start == nil {
 		refuse(w, "this viewer queues no run", http.StatusNotImplemented)
@@ -246,15 +301,50 @@ func (s Server) start(w http.ResponseWriter, r *http.Request) {
 		refuse(w, fmt.Sprintf("the workflow %q is a path: give the name of a workflow of the list, a folder under %s", req.Workflow, s.Workflows), http.StatusBadRequest)
 		return
 	}
+	if err := req.settle(); err != nil {
+		refuse(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if req.Key != "" {
+		first, ok, err := s.Store.RunOfKey(req.Key)
+		if err != nil {
+			refuse(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if ok {
+			s.started(w, http.StatusOK, first.ID)
+			return
+		}
+	}
 	id, err := s.Start(r.Context(), req)
+	var taken *kernel.KeyTakenError
+	if errors.As(err, &taken) {
+		// Another start with the key came between the look and the write.
+		s.started(w, http.StatusOK, taken.Run)
+		return
+	}
 	if err != nil {
 		refuse(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]string{"id": id}) //nolint:errcheck // the page has gone away
+	s.started(w, http.StatusCreated, id)
+}
+
+// started answers a start with the run, as the run list shows it.
+func (s Server) started(w http.ResponseWriter, status int, id string) {
+	run, ok, err := s.Store.Get(id)
+	if err == nil && !ok {
+		err = fmt.Errorf("the run %s was started, and the store does not hold it", id)
+	}
+	var entries []kernel.Entry
+	if err == nil {
+		entries, err = s.Store.Journal(id)
+	}
+	if err != nil {
+		refuse(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeStatus(w, status, rowOf(run, kernel.StarterOf(entries)))
 }
 
 // abandonRequest is the JSON object of POST /api/runs/{id}/abandon: the
@@ -661,8 +751,11 @@ func (s Server) workflowFolder(name string) (string, bool) {
 	return dir, true
 }
 
-func writeJSON(w http.ResponseWriter, v any) {
+func writeJSON(w http.ResponseWriter, v any) { writeStatus(w, http.StatusOK, v) }
+
+func writeStatus(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(v) //nolint:errcheck // the page has gone away
 }

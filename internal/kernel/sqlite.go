@@ -2,7 +2,6 @@ package kernel
 
 import (
 	"bytes"
-	"cmp"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -135,7 +134,7 @@ func OpenSQLite(path string) (*SQLite, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema + fieldsSchema + authorsSchema + targetsSchema); err != nil {
+	if _, err := db.Exec(schema + fieldsSchema + authorsSchema + targetsSchema + keysSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("store %s: %w", path, err)
 	}
@@ -247,6 +246,11 @@ func (s *SQLite) CreateRun(r Run) error {
 		return err
 	}
 	return s.tx(func(tx *sql.Tx, now string) error {
+		if r.Key != "" {
+			if err := takeKey(tx, r.Key, r.ID); err != nil {
+				return err
+			}
+		}
 		_, err := tx.Exec(`INSERT INTO runs (`+runColumns+`, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			r.ID, r.Workflow, r.Module, r.ModuleDigest, string(topology), string(r.Input),
 			r.State, r.Status, string(visits), r.Launches, now, now)
@@ -731,46 +735,6 @@ func readRevisionFacts(q interface {
 		}
 	}
 	return rows.Err()
-}
-
-// AddPersonRevision adds the next revision of a project artifact, made by a
-// person, with the digest of content already stored, or for a pointer with
-// its content id. It takes the artifact, the digest, the media type, the why,
-// the facts, the storage kind, the place and the source of v, and returns the
-// revision. A name with no revision gets revision 1. The facts are the ones
-// that the person set. They, the storage kind, the place and the source are
-// written with the revision in one transaction.
-func (s *SQLite) AddPersonRevision(v Revision) (Revision, error) {
-	artifact, digest, mediaType, why, facts := v.Artifact, v.Digest, v.MediaType, v.Why, v.Facts
-	v = Revision{Artifact: artifact, Digest: digest, MediaType: mediaType, Maker: MakerPerson, Why: why,
-		StorageKind: cmp.Or(v.StorageKind, StorageFile), Place: v.Place, Source: v.Source}
-	// A file has no row for its storage kind, as a revision of an earlier
-	// store has none.
-	rows := maps.Clone(facts)
-	if rows == nil {
-		rows = map[string]string{}
-	}
-	if v.StorageKind != StorageFile {
-		rows[factStorageKind] = v.StorageKind
-	}
-	if v.Place != "" {
-		rows[factPlace] = v.Place
-	}
-	if v.Source != "" {
-		rows[factSource] = v.Source
-	}
-	err := s.tx(func(tx *sql.Tx, now string) error {
-		number, err := insertRevision(tx, now, v, rows)
-		v.Number, v.Time = number, now
-		return err
-	})
-	if err != nil {
-		return Revision{}, err
-	}
-	if len(facts) > 0 {
-		v.Facts = maps.Clone(facts)
-	}
-	return v, nil
 }
 
 // TookIn returns the revisions of what a run took in at its start as

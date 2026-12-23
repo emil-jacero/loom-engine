@@ -113,8 +113,12 @@ func viewStart(store *kernel.SQLite, runner kernel.Runner) func(context.Context,
 			args = append(args, "--prompt="+req.Prompt)
 		}
 		args = append(args, "--", req.Workflow, req.Question)
+		as := startedAs{key: req.Key}
+		if req.StartedBy != nil {
+			as.by = *req.StartedBy
+		}
 		var out bytes.Buffer
-		if err := startWith(ctx, store, runner, args, &out, listedWorkflowDir); err != nil {
+		if err := startWith(ctx, store, runner, args, &out, listedWorkflowDir, as); err != nil {
 			return "", err
 		}
 		return strings.TrimSpace(out.String()), nil

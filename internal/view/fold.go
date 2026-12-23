@@ -43,6 +43,8 @@ type RunInfo struct {
 	End     *RunEnd `json:"end,omitempty"`
 	Started string  `json:"started,omitempty"` // the time of the first entry
 	Updated string  `json:"updated,omitempty"` // the time of the last entry
+	// StartedBy is who started the run.
+	StartedBy kernel.Actor `json:"started_by"`
 }
 
 // RunInput is the input of a run: the question and the prompt of its row,
@@ -212,7 +214,7 @@ func fold(run kernel.Run, entries []kernel.Entry, replay bool) Doc {
 	f := folder{doc: Doc{
 		Run: RunInfo{
 			ID: run.ID, Workflow: run.Workflow, Status: string(run.Status), State: run.State,
-			Input: inputOf(run, entries),
+			Input: inputOf(run, entries), StartedBy: kernel.StarterOf(entries),
 		},
 		Steps:  []Step{},
 		Events: []Event{},

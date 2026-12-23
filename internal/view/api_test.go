@@ -1,7 +1,9 @@
 package view_test
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -118,3 +120,24 @@ func (a api) scored(score string) kernel.Run {
 func scorePath(r kernel.Run) string { return pathOf("loom:" + r.ID + "/score.json") }
 
 func pathOf(address string) string { return "/api/artifacts/" + url.PathEscape(address) }
+
+// startOver is a Start that creates a run of the workflow scoring, with who
+// starts it and the key that the request gives, as the one of cmd/loom does.
+func startOver(t *testing.T, store *kernel.SQLite) func(context.Context, view.StartRequest) (string, error) {
+	top, err := kernel.ParseManifest([]byte(scoring))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func(_ context.Context, req view.StartRequest) (string, error) {
+		if req.Workflow != "scoring" {
+			return "", errors.New("no workflow " + req.Workflow)
+		}
+		input, _ := json.Marshal(map[string]string{"question": req.Question})
+		r := kernel.NewRun(kernel.NewRunID(), "workflows/scoring", "digest", top, input)
+		r.Key = req.Key
+		if req.StartedBy != nil {
+			r.StartedBy = *req.StartedBy
+		}
+		return r.ID, store.CreateRun(r)
+	}
+}
