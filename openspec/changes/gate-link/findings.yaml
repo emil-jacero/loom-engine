@@ -519,6 +519,128 @@ passes:
     New leads: the third copy of the JSON body reading in Server.answer (F341), and
     the token comment that overlooks the session storage copy of window.open (F342).
     F249, F272, F290 to F292 and F313 still hold and are not recorded again.'
+- number: 6
+  kind: full
+  base: origin/main
+  rules: openspec/verify.md
+  from: 05346111a4c4d89202f3cf202a9e4e09cf2779e6
+  to: 93a094d8fea72bdfba0e56f01605771bcfa68617
+  at: '2026-12-23T10:33:20Z'
+  ran:
+  - verify_rules
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - past_commits
+  - adr
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - docs
+  - decisions
+  - unasked
+  - openspec
+  - code_review
+  - smell
+  notes:
+  - 'Read openspec/verify.md in full, proposal.md, the requirement headings of all
+    seven delta specs and the run-viewer and gate-kinds requirements in full, the
+    proposal rule of openspec/config.yaml, and repo.commands.test_files of i2c.yaml;
+    check 3: each of the five stories has a requirement (viewer answer, artifact route,
+    page route plus new-tab button, form fields read by the next step, gate_kind and
+    method-per-kind), also after the merge a2b35cd; rule 1: git diff 0534611 HEAD
+    leaves i2c.yaml untouched and every test_files pattern has a slash and no leading
+    **; rule 2: the proposal has its User stories list; rule 3 concerns the test run
+    of the mechanical sub-agent, no test run here'
+  - 'ran repo.commands.test through the runner on HEAD: Go unit and integration tests,
+    Python unit tests all pass; no finding'
+  - 'ran repo.commands.check through the runner on HEAD: OpenSpec pin, config, generated
+    skills, go vet and workflow manifests all pass; no finding'
+  - 'test lock at verify against origin/main (05346111) with the repo''s test_files
+    patterns: no OFFENCE, no UNCOMMITTED, no ANSWERED, no IGNORED RECORD'
+  - findings.py docs --base origin/main printed no retired name line (exit 0)
+  - findings.py docs --base origin/main printed no link to removed line (exit 0)
+  - read the five committed past records in build-report.md HEAD (dfbe28a, 53e20ba,
+    859530c, 7de2fa0, d397605); recorded each as answered
+  - Read git diff 0534611 HEAD -- docs/adr (0009, 0020, 0023 status lines; 0029, 0030,
+    0031 in full), git diff c0aba43 HEAD -- docs/adr (the merge brought only the 0025
+    line of outside-kinds), decisions.md, the adr records of findings.yaml, build-report.md
+    Answers and merge round; checked the routes of internal/view/server.go (all under
+    /api/), the page path of cmd/loom/view.go and open.go, and that the tests named
+    in the Confirmations of 0029 and 0031 exist at HEAD. Review questions 1 to 7 pass
+    except F319 (kept); leads F230, F285, F286, F306 are in debt and not new.
+  - 'ran the added-test audit on git diff 05346111..HEAD of *_test.go and *test_*.py:
+    158 added tests, each with a Scenario line and a Fails when line before its first
+    statement, no duplicate Fails when line'
+  - 'ran the added-test audit on git diff 05346111..HEAD of *_test.go and *test_*.py:
+    158 added tests, each with a Scenario line and a Fails when line before its first
+    statement, no duplicate Fails when line'
+  - 'ran the added-test audit on git diff 05346111..HEAD of *_test.go and *test_*.py:
+    158 added tests, each with a Scenario line and a Fails when line before its first
+    statement, no duplicate Fails when line'
+  - no dependency file (go.mod, go.sum, toml, requirements, pyproject, dagger.json)
+    differs in git diff 05346111..HEAD; design.md Libraries says none; no library
+    added
+  - Read git diff 0534611 HEAD of README.md, GLOSSARY.md, AGENTS.md, docs/reference.md,
+    docs/architecture.md, docs/program-design.md, docs/adr/0009, 0020, 0023, 0029,
+    0030, 0031, docs/loom-v1/feedback-architecture.md and feedback-system.html; read
+    docs/reference.md sections Gates, methods and pages, The viewer, Feedback and
+    Artifacts and revisions at HEAD; searched docs, README, GLOSSARY and AGENTS for
+    methods, annotate, kind command, allowed methods, runs nothing, only queues, AnswerFromPage,
+    store.Answer, loom open, loom status, artifacts of a run and took in; checked
+    the docs against cmd/loom/open.go, feedback.go, view.go, main.go status, internal/view/server.go
+    artifact route and fold.go, internal/kernel/topology.go, and the run-inputs proposal
+  - Read decisions.md in full (no Changed in the build section) and the diff 0534611..HEAD
+    of internal/kernel/gate.go, sqlite.go, store.go, topology.go, manifest.go, load_workflow.go,
+    schema/workflow.cue, cmd/loom/main.go, open.go, view.go, feedback.go, review.go,
+    internal/view/server.go, fold.go, stream.go, the artifact and page parts of page/app.js
+    and index.html, GLOSSARY.md, the three workflow.json gates and ADR files 0029-0031;
+    each owner answer and agent choice still holds at HEAD after the merge a2b35cd
+    (bundle fields, AnswerGate as the one entry, Serves next to the gate kinds, old
+    methods read as a kind, the three routes, request host with page port, plain text
+    in pre, repeated --field, run document fields, open page reused, no gate_kind
+    is a choice, no library).
+  - Read git log 0534611..93a094d, the merge a2b35cd (--cc), and the full diff 0534611..HEAD
+    of cmd, internal and workflows production code against proposal, tasks, design
+    Slices and Interface sheet, and all seven delta specs; code diff identical before
+    and after the merge; artifact route, loom open and viewer page read only loom.step.end
+    artifacts, so run-inputs artifacts add no behaviour; F207 to F305 now asked or
+    fixed; F328 (kept) recorded as answered (F352).
+  - 'openspec-verify-change on gate-link: status and apply instructions (20/20 tasks
+    done), proposal, design (Decisions, Interface sheet, Slices), all seven delta
+    specs; git diff 0534611 HEAD with the files that the merge a2b35cd shared with
+    run-inputs and outside-kinds (cmd/loom/main.go status and answer, internal/kernel/sqlite.go
+    Bundle, store.go, gate.go AnswerGate, internal/view/server.go artifact route,
+    cmd/loom/feedback.go and open.go artifact lookup, docs/reference.md route and
+    status lines); base changes add no journal event and no viewer code; step-delivered
+    artifacts stay local content (pointers from a step are out of scope of outside-kinds);
+    question/prompt/snapshot inputs are outside the step-end route as the spec says.
+    No new CRITICAL or WARNING; F327 (kept, D261) and F326 (answered, D252) still
+    hold and are recorded as answered.'
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit. Read AGENTS.md, openspec/config.yaml, GLOSSARY.md, docs/principles.md,
+    docs/test-strategy.md, docs/commits.md, i2c.yaml repo.rules.commit and repo.rules.release,
+    ADR 0009, 0010 status, 0020, 0023, 0029, 0030, 0031; git log 0534611..93a094d
+    (titles, bodies, wrap, body traps, files of each record and fix commit); git diff
+    0534611 HEAD of internal/kernel/gate.go, sqlite.go, store.go, cmd/loom/main.go,
+    internal/view/server.go (answer, page and artifact routes), docs/reference.md,
+    README.md, AGENTS.md, GLOSSARY.md, docs/architecture.md, docs/program-design.md,
+    docs/loom-v1/feedback-architecture.md; the --cc of merge a2b35cd; added lines
+    searched for dashes, at signs, v0 references, glossary Avoid words and workflow
+    names in the kernel; build-report.md Answers and findings.yaml outcomes.'
+  - Read git log 0534611..93a094d, git show --stat a2b35cd and the run-inputs proposal
+    and feedback-records spec; read in full internal/kernel/gate.go, cmd/loom/open.go,
+    cmd/loom/view.go, cmd/loom/feedback.go (find, loadFeedbackRun), cmd/loom/review.go
+    head, the diffs of internal/view/server.go, internal/kernel/sqlite.go, store.go,
+    cmd/loom/main.go, fold.go, stream.go, manifest.go, load_workflow.go, workflow.cue
+    and app.js, sqlite.go TookIn/RunRevisions, topology.go Step.check, the guard and
+    the artifact route, ADR 0031, cmd/loom/view_artifact_test.go, view_page_test.go
+    head, view_guard_test.go diff, server_artifact_test.go; checked the token scheme
+    (header, stream query answered by ADR 0031, textContent only in app.js, nosniff
+    on artifacts, /api/ prefix after mux cleaning); go vet clean; earlier leads F245-F343
+    not recorded again
 findings:
 - id: F1
   pass: 1
@@ -5102,3 +5224,327 @@ findings:
   route: merge
   outcome: fixed
   debt: null
+- id: F345
+  pass: 6
+  check: adr
+  kind: answered
+  cites: findings.yaml F319, outcome kept; ADR-FORMAT.md Review, question 4
+  why: 'F319 still holds at HEAD: point 4 of ADR 0031 still says the token then is
+    in the address bar, against its own third driver; the owner kept it in pass 5
+    (outcome kept, debt D259).'
+  where: null
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: null
+- id: F346
+  pass: 6
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'past commit dfbe28a: title type docs where the typing rule asks chore; the
+    owner kept it (past record, 2026-12-23)'
+  where: null
+  introduced_by: dfbe28a399f661931b2cfa152e04bc547801b828
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F347
+  pass: 6
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'past commit 53e20ba: scope gate-link not in the table of docs/commits.md;
+    the owner kept it (past record, 2026-12-23)'
+  where: null
+  introduced_by: 53e20ba6b8954eede5b2e38c784330e568465e3c
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F348
+  pass: 6
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'past commit 859530c: fix commit with no body on why; the owner kept it (past
+    record, 2026-12-23)'
+  where: null
+  introduced_by: 859530c00c789395f43849aa8b8ee23cf1decf42
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F349
+  pass: 6
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'past commit 7de2fa0: fix commit with no body on why; the owner kept it (past
+    record, 2026-12-23)'
+  where: null
+  introduced_by: 7de2fa02d2971683b68b349580df7e04c3e430fa
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F350
+  pass: 6
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'past commit d397605: body line of 244 characters not wrapped at 72; the owner
+    kept it (past record, 2026-12-23)'
+  where: null
+  introduced_by: d397605fba6bab1180ccf5d344c93c965389d73f
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F351
+  pass: 6
+  check: docs
+  kind: finding
+  cites: cmd/loom/open.go reviewTargetOf and cmd/loom/feedback.go find read only the
+    artifacts of loom.step.end entries; internal/view/server.go artifact (GET /api/runs/<run>/artifacts/<name>)
+    reads only loom.step.end entries; internal/kernel/topology.go checks shows names
+    only for blanks; run-inputs (a2846a4, merged in a2b35cd) made the question, the
+    prompt and the snapshot artifacts of the run
+  why: 'Since the merge of run-inputs the artifacts of a run include <run>/question,
+    <run>/prompt and <run>/snapshot (docs/reference.md line 190, GLOSSARY Artifact),
+    but a review that shows one of them passes loom check and then loom open fails
+    with "no step delivered an artifact" and the viewer route answers 404, so "shows
+    lists the names of one or more artifacts of the run" is false: a review shows
+    only artifacts that a step of the run delivered.'
+  where: docs/reference.md:43
+  introduced_by: 0d49a05
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F352
+  pass: 6
+  check: unasked
+  kind: answered
+  cites: F328, outcome kept
+  why: loom view still writes the error of a failed page, of a result it cannot save
+    and of a run it cannot read to stderr through viewPages.logf (cmd/loom/view.go:209),
+    which no requirement asks for; the owner kept it as F328 (findings.yaml outcome
+    kept).
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F353
+  pass: 6
+  check: openspec
+  kind: answered
+  cites: findings.yaml F327, outcome kept, debt D261
+  why: 'Implementation may diverge from run-viewer "The viewer shows an error of reading
+    the run" (SHALL drop it once the run can be read again): at HEAD the read error
+    is still dropped only by readable(), which only watch calls (cmd/loom/view.go
+    unchanged since d397605), so the breach of F327 still holds; findings.yaml gives
+    F327 the outcome kept (debt D261).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F354
+  pass: 6
+  check: openspec
+  kind: answered
+  cites: build-report.md Fix round 4 answer; findings.yaml F326; debt D252
+  why: 'Scenario not covered: "A run that the viewer cannot read is shown on the run
+    page" still has no test and no step of verify-checklist.md at HEAD; the owner
+    kept its test as debt D252 in fix round 4 (F326).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F355
+  pass: 6
+  check: code_review
+  kind: finding
+  cites: 'docs/commits.md, Scopes and Examples (''feat: updates'' is bad: no scope);
+    i2c.yaml repo.rules.commit.read'
+  why: 'Past commit a2b35cd ''chore: merge origin/main into gate-link'' has no scope,
+    where docs/commits.md gives a scope to every title and marks a title with no scope
+    as bad; the earlier merge 9acea74 took ''chore(merge)''.'
+  where: docs/reference.md:11
+  introduced_by: a2b35cd
+  type: docs
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F356
+  pass: 6
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit dfbe28a ''docs(openspec): add the build report of gate-link''
+    holds only the build report, where the typing rule asks ''chore(openspec): record
+    the build report of gate-link''; the owner kept it (build-report.md, ### Answers).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F357
+  pass: 6
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit 53e20ba ''docs(gate-link): describe the gate answer path and the
+    waiting gate document'' uses the scope gate-link, which the scope table of docs/commits.md
+    does not hold; the owner kept it (build-report.md, ### Answers).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F358
+  pass: 6
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit 859530c ''fix(view): keep the viewer token in a header and show
+    the error of a review page'' has no body though its diff does not say why; the
+    owner kept it (build-report.md, ### Answers).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F359
+  pass: 6
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit 7de2fa0 ''fix(cli): end a page error with the wait of its gate
+    and drop the index.html route'' has no body though its diff does not say why;
+    the owner kept it (build-report.md, ### Answers).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F360
+  pass: 6
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit d397605 ''fix(cli): show a store error of the page watcher on
+    the run page'' has its body as one line of 244 characters, where the commit rules
+    ask that body lines wrap at 72; the owner kept it (build-report.md, ### Answers).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F361
+  pass: 6
+  check: code_review
+  kind: answered
+  cites: null
+  why: The bullet of the review page button in docs/reference.md:141 still holds one
+    sentence of 87 words, against the short sentences of the docs rule in AGENTS.md;
+    findings.yaml gives F329 the outcome kept.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F362
+  pass: 6
+  check: code_review
+  kind: answered
+  cites: null
+  why: The --addr bullet in docs/reference.md:150 still holds a sentence of about
+    82 words on how the run page keeps the token, against the short sentences of the
+    docs rule in AGENTS.md; findings.yaml gives F330 the outcome kept.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F363
+  pass: 6
+  check: code_review
+  kind: answered
+  cites: null
+  why: ADR 0031 was written in verify (70dfa74), not in explore as openspec/config.yaml
+    asks, which the owner asked for in the answer to F270.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F364
+  pass: 6
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: the artifact route scans the loom.step.end entries
+    of the run and keeps the newest digest of the name ("if e.Event != kernel.EventStepEnd
+    { continue }" ... "digest = a.Digest // the later delivery wins"), the rule that
+    loadFeedbackRun and find already hold in cmd/loom/feedback.go:68-108, and since
+    the merge with run-inputs the store answers the same question a third way with
+    RunRevisions (internal/kernel/sqlite.go:780); so the rule "an artifact of a run
+    is what a step returned, never the question, prompt or snapshot it took in" lives
+    in two copies of the journal scan, and the two copies also take the artifact folder
+    from different places (s.Store.Artifacts here, env LOOM_HOME in loadFeedbackRun).'
+  where: internal/view/server.go:429
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D267
+- id: F365
+  pass: 6
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code: Step.oldPage ("for _, m := range s.Methods { if
+    m.Kind == MethodAnnotate { return m, true } }") repeats line for line firstPage
+    of cmd/loom/open.go:99, which the change keeps for loom review alone, so the "first
+    method annotate of a list" lives in two packages; review.go could call one exported
+    helper of the kernel.'
+  where: internal/kernel/gate.go:124
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D268
+- id: F366
+  pass: 6
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Mysterious Name: methodsError is renamed formError ("runs the Go
+    checks of the gate forms and of the methods of feedback artifacts"), where form
+    means the shape of every gate, while the same change adds the gate kind form (GateForm
+    = "form"), so a reader looking for the check of a form gate finds a function that
+    checks all gates and the methods of artifacts; a name such as manifestRuleError
+    would not collide with the gate kind.'
+  where: internal/kernel/manifest.go:121
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D269

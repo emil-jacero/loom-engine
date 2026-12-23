@@ -341,3 +341,19 @@ The merge round of Ship. origin/main (0534611) brought outside-kinds and run-inp
 - Commit: a2b35cd, chore: merge origin/main into gate-link.
 - The whole suite passed on the merged tree (`sh scripts/test.sh`), and so did the check command.
 - No question went to the owner in this round. No lead.
+
+## Fix round
+
+Round 5, text only, after verify pass 6 on the merged change. The owner answered both open findings on 2026-12-23.
+
+| Finding | Route | Outcome |
+| --- | --- | --- |
+| F351: docs/reference.md:43 said a review shows artifacts of the run, but it shows only what a step delivered | docs | fixed in fcaec48 |
+| F355: merge commit a2b35cd has no scope | past-commit | answered: keep |
+
+- Commit: fcaec48, docs(kernel): say that a review shows only what a step delivered.
+- Leads of pass 6: F364, F365, F366 (debt D267, D268, D269).
+
+### Answers
+
+- Answer: past | a2b35cd3106806e4db6262bed4f630032150861f | keep | merge title has no scope | 2026-12-23T10:41Z
