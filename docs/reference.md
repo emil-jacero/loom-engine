@@ -91,7 +91,7 @@ A run that was started before steps declared anything goes on as it was: its ste
 A gate declares its gate kind in `workflow.json` (ADR 0029). The gate kind says what the gate asks of a person. A gate lists no methods: each method answers the kinds it can.
 
 - `choice`: the gate takes one of its answers and a comment. A gate with no `gate_kind` is a choice.
-- `review`: the gate also shows artifacts. `shows` lists the names of one or more artifacts of the run. A review may name a `page`, a module function that shows the artifact in the browser and takes comments on its passages.
+- `review`: the gate also shows artifacts. `shows` lists the names of one or more artifacts that a step of the run delivers. The inputs of a run (the question, the prompt and the snapshot) are not shown. A review may name a `page`, a module function that shows the artifact in the browser and takes comments on its passages.
 
 - `form`: the gate also takes fields, values that the next step reads. `fields` is a map from a field name to its declaration. A form needs at least one field.
 

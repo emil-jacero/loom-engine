@@ -16,7 +16,7 @@ The workflow folder `workflows/recall/` SHALL hold `workflow.json` (`loom.workfl
 
 ### Requirement: A person reviews the draft at a gate
 
-`workflows/recall/workflow.json` SHALL route `distill` `"done"` to gate `review` with answers `approve` and `revise`, mapping `"approve"` to `"deliver"` and `"revise"` to `"distill"`. Gate `review` SHALL list `command` and an `annotate` method pointing to `../../modules/plannotator` with input `review.md` mapping `approve` to `approve` and `feedback` to `revise`.
+`workflows/recall/workflow.json` SHALL route `distill` `"done"` to gate `review` with answers `approve` and `revise`, mapping `"approve"` to `"deliver"` and `"revise"` to `"distill"`. Gate `review` SHALL be a review that shows `review.md`, with a page of `../../modules/plannotator` that maps `approve` to `approve` and `feedback` to `revise`.
 
 #### Scenario: The gate has the answers approve and revise
 - **WHEN** `workflows/recall/workflow.json` is validated
@@ -32,7 +32,7 @@ The workflow folder `workflows/recall/` SHALL hold `workflow.json` (`loom.workfl
 
 #### Scenario: The gate lists the command line and a page that shows the review text
 - **WHEN** `workflows/recall/workflow.json` is validated
-- **THEN** gate `review` lists `command` and an `annotate` method pointing to `../../modules/plannotator` with input `review.md` mapping `approve` to `approve` and `feedback` to `revise`
+- **THEN** gate `review` declares the gate kind `review`, shows `review.md`, and names a page of `../../modules/plannotator` that maps `approve` to `approve` and `feedback` to `revise`
 
 ### Requirement: A run writes at most three drafts
 
@@ -188,7 +188,7 @@ A step that ends with the outcome `done` SHALL return two artifacts. `lessons.js
 
 #### Scenario: The page of the gate finds the review text
 - **WHEN** a step ends with the outcome `done`
-- **THEN** the envelope holds an artifact with the name that the method `annotate` of the gate `review` names as its input
+- **THEN** the envelope holds an artifact with the name that the gate `review` shows
 
 #### Scenario: The envelope holds the conversation
 - **WHEN** a step ends after one reply of the model
