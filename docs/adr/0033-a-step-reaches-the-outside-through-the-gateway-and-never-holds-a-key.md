@@ -1,6 +1,6 @@
 # A step reaches the outside through the gateway and never holds a key
 
-Status: that a step holds no key and that the gateway records every call was decided by the owner, 2026-12-20, in the roadmap. The form was decided by the agent, 2026-12-23, in the Towpath thread `gateway`, which builds it. ADR 0041 adds the calls of a program that is no step.
+Status: that a step holds no key and that the gateway records every call was decided by the owner, 2026-12-20, in the roadmap. The form was decided by the agent, 2026-12-23, in the Towpath thread `gateway`, which builds it. ADR 0045 adds the calls of a program that is no step.
 
 **Context.** A step that needs a service gets its key as a Dagger secret. The module can read the plain text, and nothing says what it did with it. The next workflows push code and open pull requests, so a step must be able to act outside without being trusted with an account. The kernel already runs a proxy for the model calls that knows which launch is calling (ADR 0007). The decision binds the manifest, the journal, the arguments of a step function and a file on the computer of the person. The drivers, in order, are: the key never reaches a step, an act that nobody allowed does not happen, every call is on record, and a step can keep using git and curl.
 

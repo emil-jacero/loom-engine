@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
@@ -45,6 +46,16 @@ func (req outsideRequest) call() (kernel.CallRequest, error) {
 	}
 	if kind := req.Actor.Kind; req.Actor.For == nil && (kind == kernel.ActorAutomation || kind == kernel.ActorLiveData) {
 		return none, fmt.Errorf("actor: one of the kind %s names in for the person that it acts for", kind)
+	}
+	names := req.Actor.Name
+	if by := req.Actor.For; by != nil {
+		if by.Kind != kernel.ActorPerson {
+			return none, fmt.Errorf("actor: it acts for a person, and in for stands one of the kind %s", by.Kind)
+		}
+		names += by.Name
+	}
+	if strings.ContainsFunc(names, func(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) }) {
+		return none, errors.New("actor: a name holds a line break or another control character")
 	}
 	out := kernel.CallRequest{Connection: req.Connection, Method: req.Method, Path: req.Path, URL: req.URL, Header: http.Header{},
 		DropReply: req.KeepReply != nil && !*req.KeepReply}

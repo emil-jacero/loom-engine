@@ -745,7 +745,7 @@ curl "$LOOM_CONNECTION_FORGE/api/v3/repos/acme/shop/pulls" -d '{"title": "...", 
 
 ### A call of a program
 
-A program that is no step, such as the check of an automation, asks the engine to make the call (ADR 0041). It needs no key, and the rules are those of a step:
+A program that is no step, such as the check of an automation, asks the engine to make the call (ADR 0045). It needs no key, and the rules are those of a step:
 
 ```sh
 curl http://127.0.0.1:7420/api/outside-calls -H 'Content-Type: application/json' -d '{
@@ -757,7 +757,7 @@ curl http://127.0.0.1:7420/api/outside-calls -H 'Content-Type: application/json'
 It answers `{"call": "o-3fa91c22b071", "outcome": "passed", "status": 200, "headers": {...}, "body": "..."}`. `status` is that of the service, so a page that the service does not have is a 200 with `"status": 404`.
 
 - For a read with no key, `url` takes the place of `connection` and `path`, and a grant names `hosts`. Only `GET` and `HEAD` go to a host.
-- `headers` is an object of texts. The body is `body` for text or `body_base64` for bytes, in the request and in the answer.
+- `headers` is an object of texts. The body is `body` for text or `body_base64` for bytes, in the request and in the answer. A request has at most 32 MiB. A read by `url` sends no body, no `Authorization` and no `Cookie`.
 - `keep_reply` set to `false` keeps the reply out of `loom.db`, such as for live data. The journal then holds its digest and its size.
 - The program says who it is and what it may do, and Loom believes it. The file of connections still limits it, and a connection with `workflows` is closed to it. The key is read in the process of `loom up` or `loom view`.
 - The gateway follows no redirect. The program gets the `Location`, and asks again.
@@ -768,9 +768,9 @@ It answers `{"call": "o-3fa91c22b071", "outcome": "passed", "status": 200, "head
 | 400 | The request is not well formed | no |
 | 403 with a `call` | No grant or no connection covers the call, and nothing went out | yes |
 | 403 with no `call` | A web page sent the request, which has an `Origin` or a `Sec-Fetch-Site` | no |
-| 502 with a `call` | The service gave no answer, the key could not be read, or the reply broke off, had more than 64 MiB or took more than two minutes. `outcome` is `failed` or `cut`. | yes |
+| 502 with a `call` | The service gave no answer, the key or the file of connections could not be read, or the reply broke off, had more than 64 MiB or took more than two minutes. `outcome` is `failed` or `cut`. | yes |
 
-`loom calls` lists these calls, because they belong to no run.
+`loom calls` lists these calls, because they belong to no run. One with `no end` was under way when you asked, or Loom stopped in the middle of it. It may have reached the service.
 
 ## What a run costs
 
@@ -788,7 +788,8 @@ curl -G http://127.0.0.1:7420/api/costs --data-urlencode 'started_by=automation:
 ```
 
 - **`cost` is `null` when the cost of one call is not known,** and never 0 for that reason. `known_cost` is the sum of the others, and `unknown` says why. A program that holds a budget decides what it does then.
-- **While a run works,** the cost is that of the calls that have ended. `open_calls` are the others.
+- **While a run works,** the cost is that of the calls that have ended. `open_calls` are the others. When Loom stopped in the middle of a call, its cost is not known.
+- **A run from before Loom recorded model calls has no known cost.** Each conversation of it counts as one call, and `model` is empty.
 - **`since` goes by the start of a run.** So a run counts whole, on the day on which it was started.
 - **The cost of a run holds that of its inner runs.** `started_by` finds the outer one. `started_by=automation` finds the runs of every automation.
 - **These are list prices,** from `internal/kernel/prices.json` as it was on the day of the call. The bill can differ: by a discount, by a price that changed after the date of the list, and by what a reply that broke off had taken. An error reply counts as free. Costs outside the model, such as a search service, are not in it.

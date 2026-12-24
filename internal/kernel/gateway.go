@@ -14,11 +14,13 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 )
 
 // Gateway is the one door for the calls of a step to the outside, beside the
@@ -259,12 +261,12 @@ func (p *passing) pass(w http.ResponseWriter, r *http.Request) (OutsideCall, err
 		return end, err
 	}
 
-	conn, granted := p.connections[p.call.Connection]
-	if granted {
-		granted = slices.ContainsFunc(p.grants, func(g Grant) bool { return g.Connection == p.call.Connection })
-	}
-	if !granted {
+	if !slices.ContainsFunc(p.grants, func(g Grant) bool { return g.Connection == p.call.Connection }) {
 		return refuse(fmt.Sprintf("there is no grant for a connection %q", p.call.Connection))
+	}
+	conn, there := p.connections[p.call.Connection]
+	if !there {
+		return refuse(fmt.Sprintf("the file of connections has no connection %q", p.call.Connection))
 	}
 	p.call.Connector = conn.Connector
 	k := connectors[conn.Connector]
@@ -628,9 +630,27 @@ func (req CallRequest) check(grants []Grant) error {
 		return fmt.Errorf("%w: a call has a connection and a path, or a URL, and not both", ErrBadCall)
 	case req.URL == "" && req.Connection == "":
 		return fmt.Errorf("%w: it names no connection and no URL", ErrBadCall)
+	case req.URL != "" && len(req.Body) > 0 && (req.Method == http.MethodGet || req.Method == http.MethodHead):
+		return fmt.Errorf("%w: a read from a host sends no body", ErrBadCall)
+	}
+	if _, query, _ := strings.Cut(req.URL+req.Path, "?"); strings.Contains(query, " ") {
+		return fmt.Errorf("%w: its query holds a space, which is written %%20", ErrBadCall)
+	}
+	for name, values := range req.Header {
+		if !headerName.MatchString(name) {
+			return fmt.Errorf("%w: %q is no name of a header", ErrBadCall, name)
+		}
+		for _, value := range values {
+			if strings.ContainsFunc(value, func(r rune) bool { return unicode.IsControl(r) && r != '\t' }) {
+				return fmt.Errorf("%w: the header %s holds a line break or another control character", ErrBadCall, name)
+			}
+		}
 	}
 	return nil
 }
+
+// headerName is what HTTP allows as the name of a header.
+var headerName = regexp.MustCompile("^[A-Za-z0-9!#$%&'*+.^_`|~-]+$")
 
 // CallReply is the reply of the service, with no credential in it.
 type CallReply struct {

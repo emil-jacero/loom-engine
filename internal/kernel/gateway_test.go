@@ -263,6 +263,18 @@ func TestACallIsInTheJournalWithItsReply(t *testing.T) {
 	}
 }
 
+func TestAConnectionThatIsNotInTheFileIsNoMissingGrant(t *testing.T) {
+	// Fails when: the author of a program looks for a missing grant, and the connection is what is missing
+	store := callStore(t)
+	g := &Gateway{Journal: store, Connections: func() (map[string]Connection, error) { return nil, nil }}
+	_, err := g.Call(t.Context(), LocalPerson, []Grant{{Connection: "gone", Acts: []string{"GET"}, On: []string{"*"}}},
+		CallRequest{Method: "GET", Connection: "gone", Path: "/items"})
+	var refused *RefusedCall
+	if !errors.As(err, &refused) || !strings.Contains(err.Error(), `the file of connections has no connection "gone"`) {
+		t.Errorf("got %v", err)
+	}
+}
+
 func TestACallWithNoGrantDoesNotReachTheService(t *testing.T) {
 	t.Setenv("STANDIN_KEY", standInKey)
 	service := newOutsideService(t, nil)
@@ -539,7 +551,7 @@ func TestAFileOfConnectionsIsChecked(t *testing.T) {
 		_, err := ReadConnections(writeConnections(t, text))
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: got %v, want %q", text, err, want)
-		} else if strings.Contains(err.Error(), "ghp_plainkey") {
+		} else if strings.Contains(err.Error(), "ghp_plainkey") || strings.Contains(err.Error(), "a:b") {
 			t.Errorf("the error holds the key: %v", err)
 		}
 	}

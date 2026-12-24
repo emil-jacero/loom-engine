@@ -7,7 +7,7 @@ Status: that such a program uses the gateway, and that the engine believes it ab
 ## Decided
 
 1. **`POST /api/outside-calls` makes one call through the same gateway,** with the same connectors, the same check of the grants and the same entries in the journal.
-2. **The program names the actor and the grants, and Loom takes its word for both.** The person's file of connections still holds: a call passes only when the connection allows it as well. An automation and a live data source must name the person that they act for.
+2. **The program names the actor and the grants, and Loom takes its word for both.** The person's file of connections still holds: a call passes only when the connection allows it as well. An automation and a live data source must name the person that they act for, and nobody but a person stands there.
 3. **A request that a browser sent is refused, also from a page of Loom itself.** A browser sends an `Origin` or a `Sec-Fetch-Site`, and a program sends neither. The other calls of the web API let the page of the viewer through, and this one does not.
 4. **On the loopback address the call needs no token,** as every other call (ADR 0023). On another address it needs the token.
 5. **A connection that names `workflows` is closed to such a program,** because it is no workflow.

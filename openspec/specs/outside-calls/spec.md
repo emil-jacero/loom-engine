@@ -144,7 +144,7 @@ A part of the kernel that is no step, such as a trigger, SHALL reach the outside
 
 ### Requirement: A program outside the kernel calls the outside over the web API
 
-`POST /api/outside-calls` SHALL make one call as a caller that is no step. The request SHALL name the actor, of a kind that may start a run, the grants, the method, and either a `url` or a `connection` with a `path`. An actor of the kind `automation` or `live-data` SHALL name in `for` whom it acts for. A request that is not well formed SHALL be answered with 400, and SHALL be no call.
+`POST /api/outside-calls` SHALL make one call as a caller that is no step. The request SHALL name the actor, of a kind that may start a run, the grants, the method, and either a `url` or a `connection` with a `path`. An actor of the kind `automation` or `live-data` SHALL name in `for` the person that it acts for. A request that is not well formed SHALL be answered with 400, and SHALL be no call.
 
 #### Scenario: An automation reads a feed
 - **WHEN** a program calls a connection for the automation `new advisories` of the person `local`, with a grant that covers the call
@@ -188,15 +188,19 @@ With `keep_reply` set to `false`, the store SHALL NOT keep the body of the reply
 
 ### Requirement: A person sees the calls that belong to no run
 
-`loom calls` SHALL list the newest calls of callers that are no step, each with its time, its actor, whom it acts for, and what came of it.
+`loom calls` SHALL list the newest calls of callers that are no step, each with its time, its actor, whom it acts for, and what came of it. A call that went out and has no end in the journal SHALL be listed as such.
 
 #### Scenario: What happened this night
 - **WHEN** an automation made two calls and a step made one, and a person runs `loom calls`
 - **THEN** the two calls of the automation are listed, and that of the step is not
 
+#### Scenario: Loom was killed in the middle of a call
+- **WHEN** the journal holds the start of a call and no end
+- **THEN** `loom calls` lists it, and says that it may have gone out
+
 ### Requirement: Each call to the outside is in the journal
 
-Before a call goes out, the kernel SHALL write the entry `loom.outside_call.start`, and when it has ended, or was refused, the entry `loom.outside_call`. The second entry SHALL hold the actor, the connection, the acts with what they act on, each grant that allowed it, the outcome (`passed`, `refused`, `failed` or `cut`), the reason, the HTTP status, the sizes, the duration, and the digest of the kept reply. `loom status` and the viewer SHALL show each entry.
+Before a call goes out, the kernel SHALL write the entry `loom.outside_call.start`, and when it has ended, or was refused, the entry `loom.outside_call`. The second entry SHALL hold the actor, the connection, the acts with what they act on, each grant that allowed it, the outcome (`passed`, `refused`, `failed` or `cut`), the reason, the HTTP status, the sizes, the duration, and the digest of the kept reply. `loom status` and the viewer SHALL show each entry of a run.
 
 #### Scenario: A reply can be read again
 - **WHEN** a step reads from a service
