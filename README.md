@@ -61,6 +61,7 @@ The run then goes on as in "Try it". It waits at the gate `plan` for `approve` o
 | `workflows/recall` | Reads the feedback on the runs of another workflow and writes lessons from it. You approve the lessons at a gate. |
 | `workflows/cve` | Rates one security flaw (a CVE) by severity. It was built to test whether lessons help. |
 | `workflows/fix-bug` | Goes from the text of a bug to a change of a repo that passes its tests. It pushes nothing. |
+| `workflows/advisories` | Scores one published security advisory against a list of what a project runs. It asks you about a critical score. |
 | `workflows/tender` | Sorts one public procurement notice into one of four bins. It was built for a second test of lessons. |
 | `workflows/stub` | The research workflow with canned steps. It is for the tests, and for a first try of Loom. |
 

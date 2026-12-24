@@ -46,6 +46,15 @@ name = "stub-write"
 is-module = true
 name = "stub-program"
 
+[sdks.python.scopes."workflows/advisories/modules/program"]
+is-module = true
+name = "advisories-program"
+
+[sdks.python.scopes."workflows/advisories/modules/score"]
+is-module = true
+name = "advisories-score"
+clients = ["./workflows/advisories/modules/score"]
+
 [sdks.python.scopes."workflows/stub-files/modules/draw"]
 is-module = true
 name = "stub-draw"

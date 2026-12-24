@@ -62,6 +62,30 @@ A gate of any kind MAY declare a `title` and a `text`, both not empty, which say
 - **WHEN** a gate declares `"title": "Is this score right?"`, and a run waits at it
 - **THEN** `GET /api/gates` gives that title
 
+### Requirement: A gate may ask with the words of a step
+
+A gate of any kind MAY declare `asks`, which names a step and a thing that the step gives: a JSON object with a `title` and a `text`. They SHALL come before the words of the workflow, each for itself, from the last visit of that step, whatever its outcome was. A thing that is missing, or that is no such object, SHALL leave the words of the workflow. `loom check` SHALL refuse `asks` that names a thing that no step gives before the gate, and `asks` on a step that is no gate.
+
+#### Scenario: The question names what the run found
+- **WHEN** a gate declares `"asks": {"step": "file", "name": "asks"}`, and that step ended as `ask` with the title `openssl: is "critical" right?`
+- **THEN** `GET /api/gates` gives that title
+
+#### Scenario: The next visit asks anew
+- **WHEN** the run comes to the gate a second time, and the step gave another text in between
+- **THEN** the list gives the new text
+
+#### Scenario: A thing that nobody gives is refused
+- **WHEN** `asks` names the thing `words`, and the step does not give it
+- **THEN** `loom check` fails, and names the gate and the thing
+
+### Requirement: The status of a run says what its gate asks
+
+When a run waits at a gate that declares a `title`, a `text` or `asks`, `loom status <run>` SHALL print the title and the text, as `GET /api/gates` gives them.
+
+#### Scenario: A person at the command line reads the question
+- **WHEN** a run waits at a gate that asks with the words of a step
+- **THEN** `loom status <run>` prints a line `title` and a line `text` with these words
+
 ### Requirement: A form declares its fields
 
 A form SHALL declare `fields`, a map from a field name to a field with a `type` of `text`, `number`, `boolean` or `one_of`, an optional `required`, and for `one_of` a non-empty list of `values`. The kernel MUST refuse `fields` on a gate that is not a form, a form with no field, a field of an unknown type, and a `one_of` with no values, and each refusal SHALL name the gate and the field.
