@@ -2,7 +2,7 @@
 
 It is the module of its process steps. The config of the step says which one
 runs: match compares an advisory with what the project runs, and file writes
-the score. The steps themselves are in files of their own, so that their tests run without Dagger.
+the score or asks a person first. The steps themselves are in files of their own, so that their tests run without Dagger.
 After a change here, run `dagger generate -y`.
 """
 

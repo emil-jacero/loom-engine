@@ -20,10 +20,10 @@ import re
 
 # The tests import this file on its own, with no package around it.
 if __package__:
-    from .envelope import envelope
+    from .envelope import envelope, plain
     from .versions import NO, ORDERS, UNKNOWN, affected
 else:
-    from envelope import envelope
+    from envelope import envelope, plain
     from versions import NO, ORDERS, UNKNOWN, affected
 
 _GHSA = re.compile(r"GHSA(-[0-9a-z]{4}){3}", re.IGNORECASE)
@@ -40,8 +40,7 @@ def _object(text: object, what: str) -> dict:
     return value
 
 
-def _text(value: object) -> str:
-    return value.strip() if isinstance(value, str) else ""
+_text = plain  # each text is one line with no control characters
 
 
 def read_advisory(question: object) -> dict:

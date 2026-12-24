@@ -1,13 +1,16 @@
 {
   "nodes": [
     {"id": "abandon", "kind": "abandon"},
+    {"id": "check", "kind": "gate"},
     {"id": "deliver", "kind": "deliver"},
     {"id": "file", "kind": "process"},
     {"id": "match", "kind": "process", "memory": [{"name": "inventory"}, {"name": "score", "write": true}]},
     {"id": "score", "kind": "agent", "memory": [{"name": "recall"}]}
   ],
   "edges": [
-    {"from": "file", "to": "abandon", "label": "ask"},
+    {"from": "check", "to": "file", "label": "approve", "back": true, "max_visits": 12},
+    {"from": "check", "to": "score", "label": "send back", "back": true, "max_visits": 6},
+    {"from": "file", "to": "check", "label": "ask"},
     {"from": "file", "to": "deliver", "label": "done"},
     {"from": "file", "to": "abandon", "label": "escalate"},
     {"from": "file", "to": "abandon", "label": "invalid"},

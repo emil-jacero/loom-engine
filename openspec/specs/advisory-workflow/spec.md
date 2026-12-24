@@ -113,3 +113,35 @@ The step `file` SHALL write the score as `score.json` through the memory `score`
 #### Scenario: A changed advisory gives the next revision
 - **WHEN** the publisher changes an advisory that has a score, and a second run scores it
 - **THEN** the score is revision 2 of the same artifact, and the list shows that one
+
+### Requirement: A critical score and an unsure one wait for a person
+
+When the severity is `critical`, or the model gave a doubt, the step `file` SHALL end as `ask`, and the run SHALL wait at the gate `check`. Every other score SHALL be written with no question. The answer `approve` SHALL lead to the step `file`, which writes the score. A score SHALL be written only when it is settled, so the list shows none that waits.
+
+#### Scenario: A score that is neither goes through
+- **WHEN** the model scores an advisory `important` and has no doubt
+- **THEN** the run is delivered with the score, and nobody was asked
+
+#### Scenario: A critical score waits
+- **WHEN** the model scores an advisory `critical`
+- **THEN** the run waits at `check`, and the list of scores does not hold it until a person answers `approve`
+
+#### Scenario: A doubt waits
+- **WHEN** the model scores an advisory `low` and says what it would have to know to be sure
+- **THEN** the run waits at `check`
+
+### Requirement: The question can be answered without opening anything else
+
+The title of the question SHALL name the package and the severity, and SHALL say so when the model is not sure. The text SHALL name the advisory and the project, and give the reason, each affected service with its version and the version that fixes it, the doubt, the publisher's own summary as a quote, and what each answer does. It SHALL be one line with no control characters. The gate SHALL show the same words as `question.txt`.
+
+#### Scenario: The question names what is affected
+- **WHEN** a critical score of `golang.org/x/net` in the service `gateway` waits
+- **THEN** `GET /api/gates` gives the title `golang.org/x/net: is "critical" right?`, and its text names `gateway`, the version that it runs and the reason
+
+### Requirement: Send back leads to a new score that has read the comment
+
+The answer `send back` SHALL lead to the step `score`. Its prompt SHALL then hold the earlier score and the comment of the person. The new score SHALL be checked and asked about as the first one was. A run SHALL score an advisory at most six times.
+
+#### Scenario: A comment settles a doubt
+- **WHEN** a person sends a score with a doubt back with a comment, and the new score is `low` with no doubt
+- **THEN** the prompt of the new score held the comment, the run is delivered, and the score has one new revision

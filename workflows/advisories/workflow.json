@@ -27,11 +27,14 @@
       "takes": [
         {"input": "question"},
         {"memory": "recall"},
-        {"step": "match", "name": "match"}
+        {"step": "match", "name": "match"},
+        {"step": "score", "name": "score"},
+        {"answer": "check"}
       ],
       "gives": [
         {"name": "score", "media_type": "application/json"}
       ],
+      "max_visits": 6,
       "on": {
         "done": "file"
       }
@@ -41,15 +44,33 @@
       "module": "./modules/program",
       "config": {"do": "file"},
       "takes": [
+        {"input": "question"},
         {"step": "match", "name": "match"},
-        {"step": "score", "name": "score"}
+        {"step": "score", "name": "score"},
+        {"answer": "check"}
       ],
       "gives": [
         {"name": "says", "media_type": "application/json"},
+        {"name": "asks", "media_type": "application/json"},
+        {"name": "question.txt", "media_type": "text/plain"},
         {"name": "score.json", "kind": "advisory-score", "media_type": "application/json"}
       ],
+      "max_visits": 12,
       "on": {
-        "done": "deliver"
+        "done": "deliver",
+        "ask": "check"
+      }
+    },
+    "check": {
+      "kind": "gate",
+      "answers": ["approve", "send back"],
+      "gate_kind": "review",
+      "shows": ["question.txt"],
+      "title": "Is this score of an advisory right?",
+      "asks": {"step": "file", "name": "asks"},
+      "on": {
+        "approve": "file",
+        "send back": "score"
       }
     }
   },
