@@ -75,6 +75,8 @@ func (githubConnector) checkThing(on string) error {
 	return fmt.Errorf("is on %q, and a repo is written owner/name", on)
 }
 
+func (githubConnector) reads(act string) bool { return act == githubRead }
+
 func (githubConnector) route(c Connection, path string) (string, string) {
 	if rest, ok := strings.CutPrefix(path, githubAPI); ok {
 		return c.APIURL, rest

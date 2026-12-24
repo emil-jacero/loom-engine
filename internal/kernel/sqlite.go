@@ -135,7 +135,7 @@ func OpenSQLite(path string) (*SQLite, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema + fieldsSchema + authorsSchema + targetsSchema + keysSchema + kindIndex + innerSchema); err != nil {
+	if _, err := db.Exec(schema + fieldsSchema + authorsSchema + targetsSchema + keysSchema + kindIndex + innerSchema + takenSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("store %s: %w", path, err)
 	}
@@ -309,10 +309,19 @@ func createRun(tx *sql.Tx, now string, r Run) error {
 	if r.Parent != nil {
 		attrs["parent"] = r.Parent
 	}
+	if r.From != nil {
+		attrs["goes_on_from"] = r.From
+	}
 	if off := r.Topology.GatesOff(); off != nil {
 		attrs["gates_off"] = off
 	}
 	if err := record(tx, now, r.ID, EventRunStart, r.State, attrs, body); err != nil {
+		return err
+	}
+	if err := insertTaken(tx, r.ID, r.taken); err != nil {
+		return err
+	}
+	if err := insertChanges(tx, now, r); err != nil {
 		return err
 	}
 	return tellRun(tx, now, r.ID)
@@ -395,6 +404,10 @@ func (s *SQLite) NextReady(skip ...string) (Run, bool, error) {
 	if r.StartedBy, err = readStarter(entries); err != nil {
 		return Run{}, false, fmt.Errorf("run %s: %w", r.ID, err)
 	}
+	r.From, r.own = ReadFrom(entries), entries
+	if r.repeats, err = s.repeats(entries); err != nil {
+		return Run{}, false, fmt.Errorf("run %s: %w", r.ID, err)
+	}
 	return r, true, nil
 }
 
@@ -435,7 +448,12 @@ func (s *SQLite) Journal(runID string) ([]Entry, error) {
 // order: the records written since a reader last read up to after. The
 // viewer tails the journal of a live run with it.
 func (s *SQLite) JournalAfter(runID string, after int64) ([]Entry, error) {
-	rows, err := s.db.Query(`SELECT seq, run_id, time, event, step, attrs, body FROM journal WHERE run_id = ? AND seq > ? ORDER BY seq`, runID, after)
+	return s.entries(`WHERE run_id = ? AND seq > ? ORDER BY seq`, runID, after)
+}
+
+// entries returns the records of the journal that where selects.
+func (s *SQLite) entries(where string, args ...any) ([]Entry, error) {
+	rows, err := s.db.Query(`SELECT seq, run_id, time, event, step, attrs, body FROM journal `+where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -502,7 +520,7 @@ type bundleAnswer struct {
 // them. It gets the run's input, the last output of each step that ended as
 // done, the last answer at a gate, and the content of each bound memory.
 func (s *SQLite) Bundle(r Run) ([]byte, error) {
-	entries, err := s.Journal(r.ID)
+	entries, err := s.History(r.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -559,11 +577,19 @@ func (s *SQLite) Bundle(r Run) ([]byte, error) {
 }
 
 func (s *SQLite) Begin(r Run, bundle []byte) error {
-	return s.tx(func(tx *sql.Tx, now string) error { return begin(tx, now, r, bundle, Running) })
+	made, err := s.madeFrom(r, bundle)
+	if err != nil {
+		return err
+	}
+	return s.tx(func(tx *sql.Tx, now string) error { return begin(tx, now, r, bundle, made, Running) })
 }
 
 // begin is Begin in the transaction tx, for a run whose status becomes to.
-func begin(tx *sql.Tx, now string, r Run, bundle []byte, to Status) error {
+func begin(tx *sql.Tx, now string, r Run, bundle []byte, made MadeFrom, to Status) error {
+	digest, err := made.Digest()
+	if err != nil {
+		return err
+	}
 	res, err := tx.Exec(`UPDATE runs SET status = ?, launches = launches + 1, updated = ? WHERE id = ? AND status = ?`,
 		to, now, r.ID, Ready)
 	if err != nil {
@@ -586,8 +612,11 @@ func begin(tx *sql.Tx, now string, r Run, bundle []byte, to Status) error {
 	if err != nil {
 		return err
 	}
-	if err := record(tx, now, r.ID, EventStepStart, r.State,
-		map[string]any{"launch": launch}, json.RawMessage(bundle)); err != nil {
+	attrs := map[string]any{"launch": launch, "made_from": made}
+	if digest != "" {
+		attrs["digest"] = digest
+	}
+	if err := record(tx, now, r.ID, EventStepStart, r.State, attrs, json.RawMessage(bundle)); err != nil {
 		return err
 	}
 	return tellRun(tx, now, r.ID)

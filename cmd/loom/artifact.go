@@ -422,6 +422,14 @@ func listRunArtifacts(store *kernel.SQLite, args []string, out io.Writer) error 
 		}
 		lines = append(lines, line{kernel.Address(m.Artifact), strconv.Itoa(m.Revision), "in", "-", revs[m.Revision-1].MediaType})
 	}
+	// What a run that goes on from an earlier one took over from its steps.
+	taken, err := store.TakenThings(r.ID)
+	if err != nil {
+		return err
+	}
+	for _, v := range taken {
+		lines = append(lines, line{kernel.Address(v.Artifact), strconv.Itoa(v.Revision), "in", v.Step, v.MediaType})
+	}
 	wrote, err := store.RunRevisions(r.ID)
 	if err != nil {
 		return err

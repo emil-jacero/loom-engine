@@ -40,6 +40,8 @@
     <h1 id="run-id"></h1>
     <span id="run-workflow" class="wf"></span>
     <a id="run-parent" class="parent" hidden></a>
+    <a id="run-from" class="parent" hidden title="The run whose steps this one took over"></a>
+    <span id="run-changed" class="endmark" hidden title="What a person changed before this run went on"></span>
     <span id="run-status" class="st"></span>
     <span id="run-wait" class="waitmark" hidden title="A ready run is queued. loom serve runs it; until then nothing runs and nothing is spent.">waits for <code>loom serve</code></span>
     <span id="run-stop" class="stopmark" hidden title="A person asked to stop this run. loom serve cuts its launch and ends it as abandoned; with no loom serve running, it ends when loom serve starts.">stopping, <code>loom serve</code> ends it</span>
@@ -134,10 +136,17 @@
 <main id="startview" class="layout" hidden>
   <div class="head">
     <h1 id="start-title">Start a run</h1>
-    <p>Pick a workflow, ask the question, choose its memory. The run is queued, and <code>loom serve</code> runs it.</p>
+    <p><span id="start-about">Pick a workflow, ask the question, choose its memory.</span> The run is queued, and <code>loom serve</code> runs it.</p>
   </div>
   <div class="startgrid">
     <form id="startform" class="startcol" novalidate aria-labelledby="start-title">
+      <section id="start-goon" class="panel">
+        <header><h2>What the step takes in</h2></header>
+        <p id="start-from" class="hint"></p>
+        <p class="hint">Change what you want to be different. What you leave as it is stays as it was, the day too.</p>
+        <div id="start-things"></div>
+        <p id="start-nothings" class="hint" hidden>This step takes nothing in that a person can change.</p>
+      </section>
       <section class="panel">
         <fieldset>
           <legend class="lbl">Workflow</legend>
@@ -181,8 +190,9 @@
           <span class="meta">The run is created as <code>ready</code>. Nothing runs yet.</span>
         </div>
         <div id="start-refused" class="refused" role="alert" hidden>
-          <b>loom start refused the run</b>
+          <b id="start-refused-by">loom start refused the run</b>
           <pre id="start-msg"></pre>
+          <label id="start-withchanges" class="check" hidden><input id="start-changes" type="checkbox"> Go on with the workflow as it is now</label>
         </div>
       </section>
     </div>
@@ -208,8 +218,8 @@
 </dialog>
 <dialog id="answer" class="confirm" aria-labelledby="answer-title">
   <form id="answerform" novalidate>
-    <h2 id="answer-title">Answer <code id="answer-name"></code> at the gate <code id="answer-gate"></code>?</h2>
-    <p class="hint">The run moves on as its workflow says for this answer. This is <code>loom answer</code>, and the journal names the method <code>viewer</code>.</p>
+    <h2 id="answer-title">Answer <code id="answer-name"></code> <span id="answer-at">at the gate</span> <code id="answer-gate"></code>?</h2>
+    <p class="hint"><span id="answer-then">The run moves on as its workflow says for this answer.</span> This is <code>loom answer</code>, and the journal names the method <code>viewer</code>.</p>
     <label class="lbl" for="answer-comment">Comment <span class="opt">(optional)</span></label>
     <p class="hint">It is stored with the answer. This is <code>--comment</code>; leave it empty for none.</p>
     <textarea id="answer-comment"></textarea>

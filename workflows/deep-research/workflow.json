@@ -8,6 +8,7 @@
       "module": "./modules/scope",
       "takes": [
         {"input": "question"},
+        {"input": "today"},
         {"memory": "recall"},
         {"answer": "plan"},
         {"step": "scope", "name": "angles"}
@@ -48,6 +49,7 @@
       "module": "./modules/research",
       "takes": [
         {"input": "question"},
+        {"input": "today"},
         {"memory": "recall"},
         {"step": "scope", "name": "angles"}
       ],
@@ -72,6 +74,7 @@
       "module": "./modules/write",
       "takes": [
         {"input": "question"},
+        {"input": "today"},
         {"memory": "recall"},
         {"step": "scope", "name": "angles"},
         {"step": "research", "name": "findings"},

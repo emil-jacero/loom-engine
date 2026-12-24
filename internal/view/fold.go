@@ -14,9 +14,26 @@ import (
 // Doc is the view document of one run: what the page draws. It holds no
 // body of a model call, only the digests of its bodies.
 type Doc struct {
-	Run    RunInfo `json:"run"`
-	Steps  []Step  `json:"steps"`
+	Run RunInfo `json:"run"`
+	// Taken are the visits that the run took over from earlier runs, in their
+	// order. The server sets them, and the fold leaves them out.
+	Taken []Taken `json:"taken,omitempty"`
+	Steps []Step  `json:"steps"`
+	// Asked is the last question whether a step may change something outside,
+	// when no launch of the step followed it yet.
+	Asked  *Asked  `json:"asked,omitempty"`
 	Events []Event `json:"events"`
+}
+
+// Asked is the question whether a step may change something outside, and what
+// a person said. Answer is empty while nobody has answered, and when the run
+// ended at the question.
+type Asked struct {
+	Step    string `json:"step"`
+	Time    string `json:"time"` // of the answer, and else of the question
+	Answer  string `json:"answer,omitempty"`
+	Method  string `json:"method,omitempty"`
+	Comment string `json:"comment,omitempty"`
 }
 
 // RunInfo is the run of a view document.
@@ -34,6 +51,10 @@ type RunInfo struct {
 	// Parent is the visit of a workflow step that started the run, for an
 	// inner run.
 	Parent *kernel.Parent `json:"parent,omitempty"`
+	// GoesOnFrom is the visit of an earlier run from which the run goes on,
+	// and Changed what a person changed before, by its source.
+	GoesOnFrom *GoesOnFrom `json:"goes_on_from,omitempty"`
+	Changed    []string    `json:"changed,omitempty"`
 	// Abandonable is whether a person can abandon the run: true for a
 	// ready, running, waiting or inside run, and false for a stopping run, which
 	// has its stop request already, and for a delivered or abandoned run,
@@ -98,7 +119,10 @@ type RunEnd struct {
 // the entry before it to its loom.gate.answer entry, and a gate that the
 // run waits at has no answer yet.
 type Step struct {
-	ID      string `json:"id"`
+	ID string `json:"id"`
+	// Visit is the number of the visit. In a run that goes on from an earlier
+	// one it counts on from there.
+	Visit   int    `json:"visit"`
 	Kind    string `json:"kind"`
 	Outcome string `json:"outcome,omitempty"` // of its end entry
 	Error   string `json:"error,omitempty"`
@@ -110,6 +134,9 @@ type Step struct {
 	// GateKind is the gate kind of the gate that the run waits at
 	// (kernel.Step.GateKindOf), and empty otherwise.
 	GateKind string `json:"gate_kind,omitempty"`
+	// Text says what a person allows, when the run waits before a step that may
+	// change something outside (kernel.Run.WaitsAt).
+	Text string `json:"text,omitempty"`
 	// Shows are the names of the artifacts that the waiting review shows
 	// (kernel.Step.GateShows), and Page is whether it has a page that can
 	// be opened (kernel.Step.GatePage). Both are left out for any other gate.
@@ -147,7 +174,10 @@ type Launch struct {
 	Reason  string `json:"reason,omitempty"` // why it failed
 	Started string `json:"started,omitempty"`
 	Ended   string `json:"ended,omitempty"`
-	Calls   []Call `json:"calls"`
+	// Asked is what a person said before the launch, when the run asked whether
+	// the step may change something outside.
+	Asked *Asked `json:"asked,omitempty"`
+	Calls []Call `json:"calls"`
 }
 
 // Call is one model call of a launch, from its start and its end entry.
@@ -223,10 +253,11 @@ func fold(run kernel.Run, entries []kernel.Entry, replay bool) Doc {
 		Run: RunInfo{
 			ID: run.ID, Workflow: run.Workflow, Status: string(run.Status), State: run.State,
 			Input: inputOf(run, entries), Parent: kernel.ReadParent(entries), StartedBy: kernel.StarterOf(entries),
+			GoesOnFrom: goesOnFrom(entries), Changed: changed(run.ID, entries),
 		},
 		Steps:  []Step{},
 		Events: []Event{},
-	}, run: run, calls: map[string]callAt{}, replay: replay}
+	}, run: run, calls: map[string]callAt{}, replay: replay, entered: enteredBefore(entries)}
 	for _, e := range entries {
 		f.add(e)
 		f.transit(e)
@@ -326,11 +357,16 @@ func (f *folder) waitingGate() {
 	if f.doc.Run.Status != string(kernel.Waiting) {
 		return
 	}
-	step, ok := f.run.Topology.Step(f.doc.Run.State)
-	if !ok || step.Kind != kernel.KindGate {
+	run := f.run
+	run.State, run.Status = f.doc.Run.State, kernel.Waiting
+	step, ok := run.WaitsAt()
+	if !ok {
 		return
 	}
-	if n := len(f.doc.Steps); n > 0 && f.doc.Steps[n-1].Ended == "" {
+	own, _ := run.Topology.Step(run.State)
+	hold := own.Kind != kernel.KindGate
+	open := f.openVisit(step.ID) // a launch of a held step broke off, and the visit is still open
+	if n := len(f.doc.Steps); n > 0 && f.doc.Steps[n-1].Ended == "" && !(hold && open != nil) {
 		return
 	}
 	_, page := step.GatePage()
@@ -341,8 +377,15 @@ func (f *folder) waitingGate() {
 			fields[name] = Field{Type: fd.Type, Required: fd.Required, Values: fd.Values}
 		}
 	}
-	f.doc.Steps = append(f.doc.Steps, Step{
-		ID: step.ID, Kind: kernel.KindGate, Status: string(kernel.Waiting), Answers: step.Answers,
+	text := ""
+	if hold {
+		text = step.Text
+	}
+	if open != nil {
+		f.entered[step.ID]-- // the wait is in the same visit
+	}
+	f.addVisit(Step{
+		ID: step.ID, Kind: kernel.KindGate, Status: string(kernel.Waiting), Answers: step.Answers, Text: text,
 		GateKind: step.GateKindOf(), Shows: step.GateShows(), Page: page, Fields: fields, Started: f.doc.Run.Updated, Launches: []Launch{},
 	})
 }
@@ -356,6 +399,15 @@ type folder struct {
 	// step that the replay counts, as the kernel counts them in the row.
 	replay bool
 	visits map[string]int
+	// entered is how often each step has been entered so far.
+	entered map[string]int
+}
+
+// addVisit adds a visit of a step to the document, with its number.
+func (f *folder) addVisit(s Step) {
+	f.entered[s.ID]++
+	s.Visit = f.entered[s.ID]
+	f.doc.Steps = append(f.doc.Steps, s)
 }
 
 // transit moves the status and the current step of the document as the
@@ -374,13 +426,17 @@ func (f *folder) transit(e kernel.Entry) {
 	state, status := e.Step, kernel.Status(f.doc.Run.Status)
 	switch e.Event {
 	case kernel.EventRunStart:
-		state, status, f.visits = kernel.Next(f.run.Topology, "", nil, "")
+		state, status, f.visits = kernel.StartOf(f.run.Topology, e)
 	case kernel.EventStepStart:
 		status = kernel.Running
 		if step, _ := f.run.Topology.Step(e.Step); step.Kind == kernel.KindWorkflow {
 			status = kernel.Inside
 		}
 	case kernel.EventRetry:
+		status = kernel.Ready
+	case kernel.EventHold:
+		status = kernel.Waiting
+	case kernel.EventAllow:
 		status = kernel.Ready
 	case kernel.EventStopRequestStart:
 		status = kernel.Stopping
@@ -415,6 +471,17 @@ func (f *folder) add(e kernel.Entry) {
 	switch e.Event {
 	case kernel.EventRunStart:
 		label = "run started"
+		if from := f.doc.Run.GoesOnFrom; from != nil {
+			label = fmt.Sprintf("run goes on from %s of the run %s", from.Step, from.Run)
+		}
+	case kernel.EventChange:
+		label = "changed " + changeOf(e)
+	case kernel.EventHold:
+		label = fmt.Sprintf("waits before %s, which may change something outside", e.Step)
+		f.doc.Asked = &Asked{Step: e.Step, Time: e.Time}
+	case kernel.EventAllow:
+		label = e.Step + " allowed to change something outside"
+		f.doc.Asked = allowed(e)
 	case kernel.EventStepStart:
 		label = f.stepStart(e)
 	case kernel.EventRetry:
@@ -475,11 +542,25 @@ func (f *folder) stepStart(e kernel.Entry) string {
 		if step, ok := f.run.Topology.Step(e.Step); ok {
 			kind = step.Kind
 		}
-		f.doc.Steps = append(f.doc.Steps, Step{ID: e.Step, Kind: kind, Started: e.Time, Launches: []Launch{}})
+		f.addVisit(Step{ID: e.Step, Kind: kind, Started: e.Time, Launches: []Launch{}})
 		s = &f.doc.Steps[len(f.doc.Steps)-1]
 	}
-	s.Launches = append(s.Launches, Launch{Launch: a.Launch, Started: e.Time, Calls: []Call{}})
+	s.Launches = append(s.Launches, Launch{Launch: a.Launch, Started: e.Time, Asked: f.doc.Asked, Calls: []Call{}})
+	f.doc.Asked = nil
 	return fmt.Sprintf("%s started, launch %d", e.Step, a.Launch)
+}
+
+// allowed reads the yes of a person from its entry.
+func allowed(e kernel.Entry) *Asked {
+	var a struct {
+		Method string `json:"method"`
+	}
+	var said struct {
+		Comment string `json:"comment"`
+	}
+	json.Unmarshal(e.Attrs, &a)   //nolint:errcheck // the page then names no method
+	json.Unmarshal(e.Body, &said) //nolint:errcheck // and no comment
+	return &Asked{Step: e.Step, Time: e.Time, Answer: kernel.AnswerAllow, Method: a.Method, Comment: said.Comment}
 }
 
 // innerStart adds an inner run to the open visit of the step that started it.
@@ -554,7 +635,7 @@ func (f *folder) gateAnswer(e kernel.Entry, before string) string {
 	if s.Started == "" {
 		s.Started = e.Time
 	}
-	f.doc.Steps = append(f.doc.Steps, s)
+	f.addVisit(s)
 	if a.Method == "" {
 		return fmt.Sprintf("%s answered %s", e.Step, a.Answer)
 	}

@@ -8,11 +8,21 @@ without it (ADR 0015, point 4).
 
 from __future__ import annotations
 
+import datetime
 import inspect
 import json
 from collections.abc import Callable
 
 Read = Callable[[str], object]  # a reply -> (its value, the errors in it), or a coroutine that gives them
+
+
+def today(bundle: dict) -> str:
+    """Return the day that the role tells its model, such as 2027-01-31.
+
+    It is the input `today` of the run, so every step of the run names the same
+    day. A run from before that input has none, and gets the day of this launch.
+    """
+    return bundle.get("input", {}).get("today") or datetime.date.today().isoformat()
 
 
 def parse_json(reply: str) -> object:

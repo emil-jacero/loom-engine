@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 )
 
 // The contract of a step: what it takes in and what it gives out. A step gets
@@ -16,9 +17,20 @@ import (
 const (
 	InputQuestion = "question"
 	InputPrompt   = "prompt"
+	// InputToday is the day on which the run started, as 2027-01-31. Loom
+	// writes it, so every step of a run sees one day, and a run that goes on
+	// can keep it.
+	InputToday = "today"
 )
 
-var runInputs = []string{InputQuestion, InputPrompt}
+var runInputs = []string{InputQuestion, InputPrompt, InputToday}
+
+// boundInputs are the inputs that a workflow step binds for its inner run. An
+// inner run gets the day of its outer run by itself.
+var boundInputs = []string{InputQuestion, InputPrompt}
+
+// Today returns the day of a time as the input today holds it.
+func Today(t time.Time) string { return t.Local().Format(time.DateOnly) }
 
 // Take is one entry of the takes of a step. It names one source: an input of
 // the run, a memory, the answer of a gate, or a thing that a step gives, by

@@ -7,7 +7,6 @@ run takes the bundle and returns the envelope as a JSON string
 
 from __future__ import annotations
 
-import datetime
 import json
 
 from dagger import function, object_type
@@ -54,7 +53,7 @@ class DeepResearchWrite:
         # A figure that no finding of its page holds goes back once, like an
         # address. A second report with such a figure is kept, and the output
         # lists the figures, because the rest of the report may serve.
-        prompt = prompts.write(b, datetime.date.today().isoformat())
+        prompt = prompts.write(b, role.today(b))
         outcome, report, error = await role.checked(chat, prompt, read_report_and_figures, read_report)
         if outcome != "done":
             return role.envelope(outcome, conversations=[await chat.conversation()], error=error)

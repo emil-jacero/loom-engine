@@ -339,15 +339,11 @@ function stepState(s) {
 }
 
 // visitNames gives each step visit its name in the lanes: the step id, and
-// its visit number when the step ran more than once.
+// its visit number when the step ran more than once. A run that goes on from
+// an earlier one counts on from there.
 function visitNames(steps) {
-  const total = {};
-  for (const s of steps) total[s.id] = (total[s.id] || 0) + 1;
-  const seen = {};
-  return steps.map((s) => {
-    seen[s.id] = (seen[s.id] || 0) + 1;
-    return { name: total[s.id] > 1 ? `${s.id} ${seen[s.id]}` : s.id, visit: seen[s.id] };
-  });
+  const more = new Set(steps.filter((s) => s.visit > 1).map((s) => s.id));
+  return steps.map((s) => ({ name: more.has(s.id) ? `${s.id} ${s.visit}` : s.id, visit: s.visit }));
 }
 
 function findCall(at) {
@@ -377,6 +373,7 @@ function drawHead(doc) {
     parent.textContent = `inside ${r.parent.run}, step ${r.parent.step}`;
     parent.href = "#run=" + encodeURIComponent(r.parent.run);
   }
+  drawGoesOn(r);
   $("run-question").textContent = (r.input && r.input.question) || "";
   $("run-duration").textContent = duration(ms(r.updated) - ms(r.started)) || "0 ms";
   let tokens = 0;
@@ -674,6 +671,7 @@ function drawCall(doc, s, l, c, at) {
 function drawFeed(doc) {
   const feed = $("feed");
   feed.replaceChildren();
+  for (const t of doc.taken || []) feed.append(takenRow(t));
   const names = visitNames(doc.steps);
   doc.steps.forEach((s, i) => {
     const sec = el("section", "visit");
@@ -689,6 +687,7 @@ function drawFeed(doc) {
         hd.append(el("span", "ans waiting", "waiting"));
         hd.append(el("span", "pth", `answers: ${(s.answers || []).join(", ")}`));
       }
+      if (s.ended) hd.append(...goOnButton(s.id, s.visit));
       r.append(hd);
       r.addEventListener("click", () => pickVisit(i, false));
       sec.append(r);
@@ -698,6 +697,7 @@ function drawFeed(doc) {
       return;
     }
     s.launches.forEach((l, li) => {
+      if (l.asked) sec.append(askedRow(doc, l.asked));
       const at = { visit: i };
       const head = row("flow", l.started, doc);
       head.id = `launch-${i}-${li}`;
@@ -720,24 +720,43 @@ function drawFeed(doc) {
     if (s.ended) {
       const r = row(s.outcome === "done" ? "flow" : "retry", s.ended, doc);
       const hd = el("div", "hd");
-      hd.append(el("b", "", names[i].name), el("span", "pth", `ended ${s.outcome || ""}`));
+      hd.append(el("b", "", names[i].name), el("span", "pth", `ended ${s.outcome || ""}`), ...goOnButton(s.id, s.visit));
       r.append(hd);
       if (s.error) r.append(el("div", "blk err", s.error));
       sec.append(r);
     }
     feed.append(sec);
   });
+  if (doc.asked && doc.run.status !== "waiting") feed.append(askedRow(doc, doc.asked));
   const end = doc.events.length > 0 ? doc.events[doc.events.length - 1] : null;
   if (end && end.event === "loom.run.end") {
     const r = row(doc.run.status === "delivered" ? "flow" : "retry", end.time, doc);
     const hd = el("div", "hd");
     hd.append(el("b", "", end.label));
+    // The visit in which a person ended the run has no end of its own to press.
+    const last = doc.steps[doc.steps.length - 1];
+    if (doc.run.state && (!last || !last.ended || last.id !== doc.run.state)) {
+      hd.append(el("span", "pth", `at ${doc.run.state}`), ...goOnButton(doc.run.state, 0));
+    }
     r.append(hd);
     feed.append(r);
   }
   if (doc.steps.length === 0 && doc.run.status === "ready") {
     feed.append(el("p", "note queued", "The run is queued: it waits for loom serve, which runs it. Nothing runs and nothing is spent until then."));
-  } else if (doc.steps.length === 0) feed.append(el("p", "note", "The journal holds no step yet."));
+  } else if (doc.steps.length === 0 && !doc.asked && !doc.taken) feed.append(el("p", "note", "The journal holds no step yet."));
+}
+
+// askedRow is the question whether a step may change something outside, with
+// what a person said.
+function askedRow(doc, a) {
+  const r = row("gate", a.time, doc);
+  const hd = el("div", "hd");
+  hd.append(el("b", "", a.step), el("span", "pth", "may it change something outside?"));
+  if (a.answer) hd.append(el("span", "ans", a.answer), el("span", "pth", a.method ? `answered by ${a.method}` : "answered"));
+  else hd.append(el("span", "pth", "nobody allowed it"));
+  r.append(hd);
+  if (a.comment) r.append(el("p", "blk txt", a.comment));
+  return r;
 }
 
 // --- The detail panel ---
@@ -1715,7 +1734,9 @@ applyLayout();
 // startForm is what the Start screen holds: the picked workflow, the memory it
 // declares, and whether a start is on its way. fill is the start that Start
 // again asked the Start screen to show, until the screen opens.
-const startForm = { pick: "", declared: [], sending: false, ask: 0, fill: null, off: [] };
+// goOn is the run and the visit that the screen goes on from, with a row for
+// each thing to change, and null for a start from the beginning.
+const startForm = { pick: "", declared: [], sending: false, ask: 0, fill: null, off: [], goOn: null };
 
 // shellWord quotes a word for the command line, when it needs it.
 function shellWord(w) {
@@ -1760,6 +1781,10 @@ function drawGates(gates) {
 
 // drawCommand shows the loom start line that the form stands for.
 function drawCommand() {
+  if (startForm.goOn) {
+    $("start-cmd").textContent = goOnCommand();
+    return;
+  }
   const r = startRequest();
   const lines = [`loom start ${shellWord(r.workflow || "<workflow>")} ${r.question === "" ? '""' : shellWord(r.question)}`];
   for (const m of r.memory) lines.push(`  --memory ${shellWord(m)}`);
@@ -1865,6 +1890,12 @@ async function openStart() {
   $("start-refused").hidden = true;
   const fill = startForm.fill;
   startForm.fill = null;
+  startForm.goOn = fill && fill.goOn ? fill.goOn : null;
+  drawStartKind();
+  if (startForm.goOn) {
+    await openGoOn(startForm.goOn);
+    return;
+  }
   startForm.off = fill ? fill.without : [];
   if (fill) startForm.pick = fill.workflow;
   await drawPick();
@@ -1885,10 +1916,11 @@ async function sendStart(ev) {
   $("start-go").disabled = true;
   $("start-refused").hidden = true;
   try {
-    const resp = await apiFetch("api/runs", {
+    const from = startForm.goOn;
+    const resp = await apiFetch(from ? `api/runs/${encodeURIComponent(from.run)}/go-on` : "api/runs", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify(startRequest()),
+      body: JSON.stringify(from ? goOnRequest() : startRequest()),
     });
     if (resp.status === 201) {
       const { id } = await resp.json();
@@ -1896,7 +1928,8 @@ async function sendStart(ev) {
       return;
     }
     const text = await refusal(resp);
-    $("start-msg").textContent = resp.status === 400 ? text : `${resp.status}: ${text}`;
+    $("start-msg").textContent = resp.status === 400 || (from && resp.status === 409) ? text : `${resp.status}: ${text}`;
+    if (from && resp.status === 409) $("start-withchanges").hidden = false;
     $("start-refused").hidden = false;
   } catch (err) {
     showError(err);
@@ -1906,6 +1939,179 @@ async function sendStart(ev) {
   }
 }
 
+// --- Going on from a step ---
+
+// drawGoesOn shows in the header the run that this one goes on from, and what
+// a person changed.
+function drawGoesOn(r) {
+  const from = $("run-from");
+  from.hidden = !r.goes_on_from;
+  $("run-changed").hidden = !(r.changed || []).length;
+  if (!r.goes_on_from) return;
+  from.textContent = `goes on from ${r.goes_on_from.run}, step ${r.goes_on_from.step}${r.goes_on_from.with_changes ? ", with a changed workflow" : ""}`;
+  from.href = "#run=" + encodeURIComponent(r.goes_on_from.run);
+  $("run-changed").replaceChildren("changed ", el("b", "", (r.changed || []).map(changeName).join(", ")));
+}
+
+// changeName says a source, such as step/scope/angles, in words.
+function changeName(what) {
+  const [kind, name, ...thing] = what.split("/");
+  if (kind === "step") return `${thing.join("/")} of ${name}`;
+  if (kind === "answer") return `what was said at ${name}`;
+  return kind === "memory" ? `the memory ${name}` : name;
+}
+
+// goOnButton gives the button that goes on from a visit, for a run that has
+// ended. The visit 0 is the last one. A run that still goes on offers none.
+function goOnButton(step, visit) {
+  const run = view.whole && view.whole.run;
+  if (!run || (run.status !== "delivered" && run.status !== "abandoned")) return [];
+  const b = el("button", "btn small", "Go on from here");
+  b.type = "button";
+  b.title = `Open the Start screen to run ${step} and what follows again in a new run, with something changed. What came before is not run again. Nothing is queued until you press Go on there.`;
+  b.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    startForm.fill = { goOn: { run: run.id, step, visit, rows: [] } };
+    location.hash = "#start";
+  });
+  return [b];
+}
+
+// takenRow is a visit that the run took over from an earlier one.
+function takenRow(t) {
+  const r = el("div", "row taken");
+  r.append(el("span", "tm", ""));
+  const hd = el("div", "hd");
+  const link = el("a", "pth", t.run);
+  link.href = "#run=" + encodeURIComponent(t.run);
+  hd.append(el("b", "", t.visit > 1 ? `${t.step} ${t.visit}` : t.step), el("span", "ans", t.result), el("span", "pth", "not run again, taken from"), link, ...goOnButton(t.step, t.visit));
+  r.append(hd);
+  return r;
+}
+
+// drawStartKind sets the words of the Start screen for a start from the
+// beginning or for going on from a step.
+function drawStartKind() {
+  const from = startForm.goOn;
+  $("startview").classList.toggle("goon", !!from);
+  $("start-title").textContent = from ? `Go on from ${from.step}` : "Start a run";
+  $("start-about").textContent = from ? "This makes a new run, which begins at this step." : "Pick a workflow, ask the question, choose its memory.";
+  $("start-go").textContent = from ? "Go on" : "Start the run";
+  $("start-refused-by").textContent = from ? "loom go-on refused the run" : "loom start refused the run";
+  $("start-withchanges").hidden = true;
+  $("start-changes").checked = false;
+}
+
+// openGoOn asks what the step took in and gives an input for each thing. What
+// is left as it is counts as unchanged and is not sent.
+async function openGoOn(from) {
+  const link = el("a", "", from.run);
+  link.href = "#run=" + encodeURIComponent(from.run);
+  const about = () => $("start-from").replaceChildren(from.visit ? `Visit ${from.visit} of ${from.step} in the run ` : `The last visit of ${from.step} in the run `, link,
+    ". What came before it is not run again and costs nothing. The run stays as it is.");
+  about();
+  $("start-things").replaceChildren();
+  $("start-nothings").hidden = true;
+  $("start-go").disabled = true;
+  drawCommand();
+  const resp = await apiFetch(`api/runs/${encodeURIComponent(from.run)}/go-on?step=${encodeURIComponent(from.step)}&visit=${from.visit}`, { headers: { Accept: "application/json" } });
+  if (startForm.goOn !== from) return;
+  if (!resp.ok) {
+    $("start-msg").textContent = await refusal(resp);
+    $("start-refused").hidden = false;
+    return;
+  }
+  const { takes, visit } = await resp.json();
+  if (startForm.goOn !== from) return;
+  from.visit = visit;
+  about();
+  for (const t of takes) $("start-things").append(...thingRows(from, t));
+  $("start-nothings").hidden = takes.length > 0;
+  $("start-go").disabled = false;
+  drawCommand();
+}
+
+// thingRows gives the inputs for one thing that the step took in, and keeps
+// them in from.rows with the text that each had at first.
+function thingRows(from, t) {
+  const [kind, name, ...rest] = t.what.split("/");
+  const out = [];
+  const add = (label, note, text, lines, put) => {
+    const id = "goon-" + from.rows.length;
+    const lbl = el("label", "lbl gap", label + " ");
+    lbl.append(el("span", "opt", note));
+    lbl.htmlFor = id;
+    const input = el(lines ? "textarea" : "input");
+    if (lines) input.rows = Math.min(16, Math.max(2, text.split("\n").length));
+    else input.type = "text";
+    input.id = id;
+    input.spellcheck = false;
+    input.value = text;
+    // Read back, because an input keeps no carriage return.
+    const line = { input, was: input.value, put };
+    input.addEventListener("input", () => {
+      input.classList.toggle("changed", input.value !== line.was);
+      drawCommand();
+    });
+    from.rows.push(line);
+    out.push(lbl, input);
+  };
+  if (kind === "input") {
+    add(name, name === "today" ? "(the day that every step sees)" : "(an input of the run)", t.text, name !== "today", (r, v) => { r.inputs[name] = v; });
+  } else if (kind === "memory") {
+    add(name, "(a memory, as <artifact>[@<revision>])", t.text, false, (r, v) => { r.memory.push(`${name}=${v}`); });
+  } else if (kind === "answer") {
+    if (t.answer) add(`Comment at ${name}`, `(the answer was ${t.answer}; go on from ${name} to give another one)`, t.text, true, (r, v) => { r.comments[name] = v; });
+    for (const [field, value] of Object.entries(t.fields || {})) {
+      const isText = typeof value === "string";
+      add(`${field} at ${name}`, "(a field of the answer)", isText ? value : JSON.stringify(value), false, (r, v) => {
+        (r.fields[name] = r.fields[name] || {})[field] = isText ? v : jsonOr(v);
+      });
+    }
+  } else if (t.file) {
+    out.push(el("p", "hint", `${rest.join("/")} of ${name} is no text. loom go-on --thing puts another file in its place.`));
+  } else {
+    add(rest.join("/"), `(from ${name}${t.data ? ", as JSON" : ""})`, t.text, true, (r, v) => { r.things[`${name}/${rest.join("/")}`] = v; });
+  }
+  if (t.note) out.push(el("p", "hint", t.note));
+  return out;
+}
+
+// jsonOr reads a value as JSON, and takes it as a text when it is none. The
+// server refuses a value that does not fit the field.
+function jsonOr(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+// goOnRequest gives the JSON object of POST api/runs/<run>/go-on, with what a
+// person changed and nothing else.
+function goOnRequest() {
+  const from = startForm.goOn;
+  const r = { step: from.step, visit: from.visit, inputs: {}, memory: [], things: {}, comments: {}, fields: {}, with_changes: $("start-changes").checked };
+  for (const row of from.rows) if (row.input.value !== row.was) row.put(r, row.input.value);
+  return r;
+}
+
+// goOnCommand is the loom go-on line that the form stands for.
+function goOnCommand() {
+  const r = goOnRequest();
+  const lines = [`loom go-on ${shellWord(startForm.goOn.run)} ${shellWord(r.step)} --visit ${r.visit}`];
+  for (const [k, v] of Object.entries(r.inputs)) lines.push(`  --input ${shellWord(`${k}=${v}`)}`);
+  for (const m of r.memory) lines.push(`  --memory ${shellWord(m)}`);
+  for (const k of Object.keys(r.things)) lines.push(`  --thing ${shellWord(`${k}=`)}<file>`);
+  for (const [k, v] of Object.entries(r.comments)) lines.push(`  --comment ${shellWord(`${k}=${v}`)}`);
+  for (const [gate, fields] of Object.entries(r.fields)) {
+    for (const [k, v] of Object.entries(fields)) lines.push(`  --field ${shellWord(`${gate}/${k}=${typeof v === "string" ? v : JSON.stringify(v)}`)}`);
+  }
+  if (r.with_changes) lines.push("  --with-changes");
+  return lines.join(" \\\n");
+}
+
+$("start-changes").addEventListener("change", drawCommand);
 $("startform").addEventListener("submit", sendStart);
 $("start-q").addEventListener("input", drawCommand);
 $("start-p").addEventListener("input", drawCommand);
@@ -2026,7 +2232,7 @@ function gateControls(doc, s) {
   const key = `${now.id}/${s.id}`;
   if (gateForm.key !== key) Object.assign(gateForm, { key, comment: "", values: {} });
   const box = el("div", "gatectl");
-  box.append(el("p", "hint", `The run waits at the ${s.gate_kind || "choice"} gate ${s.id}. Pick an answer; a confirm names it before it is sent.`));
+  box.append(el("p", "hint", s.text || `The run waits at the ${s.gate_kind || "choice"} gate ${s.id}. Pick an answer; a confirm names it before it is sent.`));
   const lbl = el("label", "lbl", "Comment ");
   lbl.append(el("span", "opt", "(optional)"));
   const ta = el("textarea");
@@ -2038,8 +2244,8 @@ function gateControls(doc, s) {
   for (const a of s.answers || []) {
     const b = el("button", "btn", a);
     b.type = "button";
-    b.title = `Answer ${a} at the gate ${s.id}`;
-    b.addEventListener("click", () => openAnswer(now.id, s.id, a, s.fields || {}));
+    b.title = `Answer ${a} ${s.text ? "before the step" : "at the gate"} ${s.id}`;
+    b.addEventListener("click", () => openAnswer(now.id, s.id, a, s.fields || {}, !!s.text));
     go.append(b);
   }
   for (const name of s.shows || []) box.append(artifactText(now.id, name));
@@ -2175,11 +2381,15 @@ function artifactText(run, name) {
 
 // openAnswer opens the confirm dialog of an answer, with the comment of the
 // gate's box and the fields of the form, if there are any. Nothing is sent
-// until the person confirms.
-function openAnswer(run, gate, answer, fields) {
+// until the person confirms. before says that the run waits before a step that
+// may change something outside.
+function openAnswer(run, gate, answer, fields, before) {
   Object.assign(answerForm, { run, gate, answer, fields });
   $("answer-name").textContent = answer;
   $("answer-gate").textContent = gate;
+  $("answer-at").textContent = before ? "before the step" : "at the gate";
+  $("answer-then").textContent = !before ? "The run moves on as its workflow says for this answer."
+    : answer === "allow" ? "The step starts, and may do what the question names." : "The run ends for good as abandoned.";
   $("answer-go-name").textContent = answer;
   $("answer-comment").value = gateForm.key === `${run}/${gate}` ? gateForm.comment : "";
   $("answer-refused").hidden = true;

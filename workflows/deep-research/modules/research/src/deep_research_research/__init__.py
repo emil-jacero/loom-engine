@@ -8,7 +8,6 @@ string (docs/program-design.md). After a change of the function list, run
 from __future__ import annotations
 
 import asyncio
-import datetime
 import json
 
 from dagger import function, object_type
@@ -118,7 +117,7 @@ class DeepResearchResearch:
         b = await read(bundle)
         given = {"search_url": search_url, "private_hosts": private_hosts} if search_url else {}
         desk = tools(search_key, gateway_proxy=gateway_proxy, **given)
-        today = datetime.date.today().isoformat()
+        today = role.today(b)
         angles = b["outputs"]["scope"]["angles"]
         done = await asyncio.gather(*[research_angle(desk, b, n, angle, today) for n, angle in enumerate(angles, 1)])
 

@@ -22,6 +22,10 @@ loom-engine/
 │   ├── loop.go             # Tick(): one launch for one run
 │   ├── store.go            # Store, Run, Record
 │   ├── sqlite.go           # Store on SQLite
+│   ├── visit_digest.go     # what a visit of a step was made from, as one digest
+│   ├── history.go          # the journal of a run, with the visits that it took over
+│   ├── go_on.go            # a new run that goes on from a step of a finished one
+│   ├── hold.go             # such a run waits before a step that may change something outside
 │   ├── artifacts.go        # files named by digest
 │   ├── source.go           # ParseSource: what a source of loom artifact add names
 │   ├── storage_kind.go     # StorageKind, Pointer and the limits of a record

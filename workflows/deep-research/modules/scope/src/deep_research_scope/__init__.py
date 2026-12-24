@@ -7,7 +7,6 @@ run takes the bundle and returns the envelope as a JSON string
 
 from __future__ import annotations
 
-import datetime
 import json
 
 from dagger import function, object_type
@@ -35,7 +34,7 @@ class DeepResearchScope:
         b = await read(bundle)
         # One model call for the plan, and one more if its check fails.
         chat = Chat(MODEL, prompts.SCOPE_SYSTEM, effort=EFFORT, max_steps=2, max_tokens=16000)
-        prompt = prompts.scope(b, datetime.date.today().isoformat())
+        prompt = prompts.scope(b, role.today(b))
         outcome, plan, error = await role.checked(chat, prompt, role.json_reader(checks.check_plan))
         output, artifacts = None, []
         if outcome == "done":

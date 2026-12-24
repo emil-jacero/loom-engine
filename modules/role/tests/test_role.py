@@ -38,6 +38,15 @@ def read():
     return role.json_reader(must_have_x)
 
 
+class Today(unittest.TestCase):
+    def test_the_day_is_the_input_of_the_run(self):
+        self.assertEqual(role.today({"input": {"question": "why?", "today": "2001-02-03"}}), "2001-02-03")
+
+    def test_a_run_from_before_the_input_gets_the_day_of_the_launch(self):
+        for bundle in ({"input": {"question": "why?"}}, {}):
+            self.assertRegex(role.today(bundle), r"^20\d\d-\d\d-\d\d$")
+
+
 class Checked(unittest.IsolatedAsyncioTestCase):
     # Scenario: A reply that passes gives done.
     async def test_a_reply_that_passes_ends_the_step_as_done(self):

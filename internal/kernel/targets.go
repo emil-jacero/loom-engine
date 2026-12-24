@@ -25,7 +25,8 @@ type ArtifactAt struct {
 
 // insertTarget writes the revision that a record is about, and returns it. A
 // row that names no artifact gets the newest revision with its digest that
-// its step wrote. A record on a gate, or one whose revision the store does
+// its step wrote. In a run that goes on from an earlier one, that can be what
+// the earlier run gave, or what a person put in its place. A record on a gate, or one whose revision the store does
 // not hold, has none.
 func insertTarget(tx *sql.Tx, id string, r FeedbackRow) (ArtifactAt, bool, error) {
 	if r.Digest == "" {
@@ -33,7 +34,9 @@ func insertTarget(tx *sql.Tx, id string, r FeedbackRow) (ArtifactAt, bool, error
 	}
 	at := ArtifactAt{r.Artifact, r.Revision}
 	if at.Artifact == "" {
-		err := tx.QueryRow(`SELECT artifact, number FROM revisions WHERE digest = ? AND run = ? AND step = ? ORDER BY seq DESC LIMIT 1`,
+		err := tx.QueryRow(`SELECT artifact, number FROM revisions WHERE digest = ?1 AND step = ?3
+			AND (run = ?2 OR run IN (SELECT from_run FROM taken_visits WHERE run = ?2))
+			OR digest = ?1 AND run = '' AND substr(artifact, 1, length(?2) + 1) = ?2 || '/' ORDER BY run = ?2 DESC, seq DESC LIMIT 1`,
 			r.Digest, r.Run, r.Step).Scan(&at.Artifact, &at.Revision)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ArtifactAt{}, false, nil

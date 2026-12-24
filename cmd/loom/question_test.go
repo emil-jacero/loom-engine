@@ -41,3 +41,29 @@ func TestStatusPrintsWhatAGateAsks(t *testing.T) {
 		}
 	}
 }
+
+// A run that goes on asks before a step that may push, and loom status prints
+// that question as it does the one of a gate.
+func TestStatusPrintsWhatAStepMayDo(t *testing.T) {
+	store, err := kernel.OpenSQLite(filepath.Join(t.TempDir(), "loom.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { store.Close() })
+	push := kernel.Step{ID: "push", Kind: kernel.KindAgent, Grants: []kernel.Grant{{Connection: "git", Acts: []string{"push"}, On: []string{"o/shop#main"}}}}
+	err = store.CreateRun(kernel.Run{ID: "one", Workflow: "shop", State: "push", Status: kernel.Waiting,
+		Topology: kernel.Topology{Schema: kernel.SchemaV1, Name: "shop", Entry: "push", Steps: []kernel.Step{push}},
+		Input:    json.RawMessage(`{"question": "why?"}`), Visits: map[string]int{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	if err := status(store, store.Artifacts, []string{"one"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"title     May push change something outside?\n", "push on o/shop#main, through the connection git", "answers   allow, abandon\n"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("status prints %q, want %q in it", out.String(), want)
+		}
+	}
+}

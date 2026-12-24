@@ -222,7 +222,7 @@ One measurement is taken as well. It does not have to come out one way, but it h
 
 ## 7. Playback
 
-Status: open
+Status: started on 2026-12-24 (`docs/milestones/7-playback/`)
 
 **Shows:** A run can be started again from any point, with a changed input, and without acting on the outside world a second time.
 
