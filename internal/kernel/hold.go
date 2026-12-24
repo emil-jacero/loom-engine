@@ -162,7 +162,11 @@ func (r Run) gateAt(s Step) Step {
 		return s
 	}
 	var may []string
-	for _, g := range r.mayDo {
+	do := r.mayDo
+	if do == nil { // no store gave this run
+		do = r.mayChange(s)
+	}
+	for _, g := range do {
 		on := strings.Join(g.On, ", ")
 		if strings.Contains(on, runPlaceholder) {
 			on += " (" + runPlaceholder + " is the id of each run that the step starts)"
