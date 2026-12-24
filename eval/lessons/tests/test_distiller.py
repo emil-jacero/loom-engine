@@ -42,6 +42,12 @@ class SameAsLoom(unittest.TestCase):
         for ours, looms in zip(sent, REQUESTS["distill"]):
             self.assertEqual(ours, looms)
 
+    def test_a_round_with_nothing_new_says_so_and_asks_no_model(self):
+        frozen = json.loads(FILES["snapshot.json"]) | {"feedback": []}
+        result = distiller.distill(self.fail, FILES | {"snapshot.json": json.dumps(frozen)}, None, workflow="tender-sort", artifact="tl2")
+        self.assertEqual((result["outcome"], result["text"], result["bills"]), ("escalate", None, []))
+        self.assertIn("No comment and no correction of the workflow tender-sort is new", result["error"])
+
     def test_a_request_of_the_bid_desk_has_the_form_of_a_step_of_loom(self):
         looms = REQUESTS["decide"][0]
         company, notice = cases.company("dry"), cases.notices()[805]

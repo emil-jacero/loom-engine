@@ -8,6 +8,7 @@ Status: decided by the owner, 2026-11-28. Milestone 2 in `docs/roadmap.md`. The 
 
 1. **Recall is written by a distillation workflow.** It is a workflow like any other, in a module of its own. A model analyses the feedback: what was observed, why, and what to tell later runs.
 2. **It runs on a person's command, and only then.** No schedule rebuilds recall. The run writes the next revision of the recall artifact through a slot. That revision counts for later runs once the run is delivered (the spec `workflow-slots`).
+   **Changed on 2026-12-24 by ADR 0050:** an automation that a person wrote may start it too. A person still approves the lessons at the gate before they count.
 3. **One recall artifact serves all runs of one workflow in the project.**
 
 ## Considered

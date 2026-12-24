@@ -713,7 +713,7 @@ The limits of one call: `files` lists at most 300 files, `read` returns at most 
 
 ## The recall workflow
 
-`workflows/recall` holds the workflow `recall` (ADR 0012): its manifest `workflow.json` and its step module `modules/distill`. A run distills the feedback on the runs of one workflow into lessons, which the roles of that workflow read through their memory `recall`. A person starts a run on command:
+`workflows/recall` holds the workflow `recall` (ADR 0012): its manifest `workflow.json` and its step module `modules/distill`. A run distills the feedback on the runs of one workflow into lessons, which the roles of that workflow read through their memory `recall`. A person starts a run on command, or through an automation of `loom-platform` that this person wrote (ADR 0050):
 
 ```
 ./loom start recall <workflow> --memory recall=<project artifact> --prompt "<text>"
@@ -737,7 +737,9 @@ A new record is a comment or a correction of the frozen file that no lesson, no 
 
 The count of a lesson is two numbers: of the reviewed runs that had the lesson, in how many a linked record still came. Code computes it from the frozen file each time, and no file stores it. The prompt and the review text show it.
 
-A run ends as `invalid` before any model call when it bound no memory, when the earlier lessons are not a recall artifact that the step can read, or when no comment and no correction is new. Such a run is abandoned. `loom status <run>` shows the error.
+A run ends as `invalid` before any model call when it bound no memory, or when the step cannot read the snapshot or the earlier lessons. Such a run is abandoned. `loom status <run>` shows the error.
+
+When no comment and no correction is new, there is nothing to learn, and that is no fault. The step ends as `escalate` before any model call, and the run is delivered. The lessons stay as they are, and nobody is asked. `loom status <run>` shows the sentence `says`, which tells so. So an automation can start the workflow also on a day with no correction.
 
 ## The CVE workflow
 

@@ -118,7 +118,7 @@ func TestRecallWorkflowPassesLoomCheck(t *testing.T) {
 // workflows/recall/workflow.json is a loom.workflow/v1 manifest named recall,
 // that declares a snapshot, the memory recall with write, the entry distill,
 // and the agent step distill on ./modules/distill with the snapshot argument
-// folder, which goes on done to the gate review.
+// folder, which goes on done to the gate review, and on escalate to the end.
 func TestRecallWorkflowManifestDeclaresTheSnapshotTheMemoryAndTheStepDistill(t *testing.T) {
 	// Scenario: A run starts with a new name for its lessons
 	// Fails when: workflows/recall/workflow.json declares no memory recall
@@ -146,7 +146,7 @@ func TestRecallWorkflowManifestDeclaresTheSnapshotTheMemoryAndTheStepDistill(t *
 	if distill.Kind != "agent" || distill.Module != "./modules/distill" || distill.Snapshot != "folder" {
 		t.Errorf("the step distill has kind %q, module %q and snapshot %q, want agent, ./modules/distill and folder", distill.Kind, distill.Module, distill.Snapshot)
 	}
-	if want := map[string]string{"done": "review"}; !maps.Equal(distill.On, want) {
+	if want := map[string]string{"done": "review", "escalate": "deliver"}; !maps.Equal(distill.On, want) {
 		t.Errorf("the step distill goes on %v, want %v", distill.On, want)
 	}
 }

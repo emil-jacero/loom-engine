@@ -624,7 +624,7 @@ footer li { margin-bottom: 4px; }
   <p>Loom's feedback system solves one core problem: <strong>what a person says about a run's output changes future runs, without anyone rewriting the workflow.</strong> Loom calls this the <strong>in loop</strong>. It separates three concerns cleanly across code and models:</p>
   <ul class="t">
     <li><strong>Feedback</strong> is raw human (or future model) testimony attached to an immutable artifact passage, JSON item field, or gate. The Go kernel validates every record against the run's topology and appends it to SQLite.</li>
-    <li><strong>Distill</strong> is an ordinary Loom workflow (<code>workflows/recall</code>) that a person starts on command. The kernel freezes a read-only <strong>snapshot</strong> of the target workflow's runs, journals, and feedback, and hands it as a folder to the <code>distill</code> agent step. The model reads the evidence and submits structured lesson decisions; deterministic Python builds the next revision of <code>lessons.json</code> and waits at a human review gate.</li>
+    <li><strong>Distill</strong> is an ordinary Loom workflow (<code>workflows/recall</code>) that a person starts, with a command or through an automation that this person wrote (ADR 0050). The kernel freezes a read-only <strong>snapshot</strong> of the target workflow's runs, journals, and feedback, and hands it as a folder to the <code>distill</code> agent step. The model reads the evidence and submits structured lesson decisions; deterministic Python builds the next revision of <code>lessons.json</code> and waits at a human review gate.</li>
     <li><strong>Recall</strong> is the mechanism that feeds approved lessons back into later runs. Once the distiller run is approved and <code>delivered</code>, its new revision of the project artifact counts as current. Future runs of the target workflow bind it via <code>--slot recall=&lt;name&gt;</code>, and each role injects only the clean lesson texts into its prompt.</li>
   </ul>
 
@@ -764,7 +764,7 @@ footer li { margin-bottom: 4px; }
     </div>
     <div class="card accent-hm">
       <h4>2. Human in the driver's seat</h4>
-      <p>No background cron rebuilds lessons in silence (ADR 0012). A person explicitly runs <code>loom start recall</code>, reviews <code>review.md</code> at a gate, and approves before the new revision counts for future runs.</p>
+      <p>Nothing rebuilds lessons in silence (ADR 0012, ADR 0050). A person runs <code>loom start recall</code>, or wrote the automation that starts it. In both cases a person reviews <code>review.md</code> at a gate, and approves before the new revision counts for future runs.</p>
     </div>
     <div class="card accent-dg">
       <h4>3. Code owns mutation &amp; math</h4>
@@ -1182,7 +1182,7 @@ footer li { margin-bottom: 4px; }
   </figure>
 
   <span class="phase-tag b-dg">Phase 3 — Distill Execution &amp; Structured Reply Tools</span>
-  <p>Inside Dagger, <code>workflows/recall/modules/distill</code> runs <code>step.distill()</code>. Before paying for any LLM call, Python checks three pre-flight guards: (1) the <code>recall</code> slot is bound, (2) <code>snapshot.json</code> and any earlier <code>lessons.json</code> parse cleanly, and (3) at least one <code>comment</code> or <code>correction</code> in <code>snapshot.json</code> is <strong>new</strong> (not yet named in any earlier lesson's <code>records</code>, in <code>links</code>, or in <code>set_aside</code>). If nothing is new, the step exits <code>invalid</code> immediately at zero token cost.</p>
+  <p>Inside Dagger, <code>workflows/recall/modules/distill</code> runs <code>step.distill()</code>. Before paying for any LLM call, Python checks three pre-flight guards: (1) the <code>recall</code> slot is bound, (2) <code>snapshot.json</code> and any earlier <code>lessons.json</code> parse cleanly, and (3) at least one <code>comment</code> or <code>correction</code> in <code>snapshot.json</code> is <strong>new</strong> (not yet named in any earlier lesson's <code>records</code>, in <code>links</code>, or in <code>set_aside</code>). If nothing is new, the step ends as <code>escalate</code> at zero token cost, and the run is delivered with the lessons as they were. The other two guards end it as <code>invalid</code>.</p>
   <p>When new records exist, the distiller builds a structured prompt containing:</p>
   <ul class="t">
     <li>The target workflow name and optional <code>--prompt</code> text inside <code>&lt;words_of_the_person&gt;</code></li>
@@ -1669,11 +1669,13 @@ footer li { margin-bottom: 4px; }
         <path d="M 380 65 L 438 65" class="ln-dg"/>
         <text x="392" y="59" class="m">done</text>
         <path d="M 650 65 L 718 65" class="ln-ok"/>
-        <text x="662" y="59" class="m hok">approve</text>
+        <text x="662" y="78" class="m hok">approve</text>
         <path d="M 545 85 L 545 94 L 290 94 L 290 87" class="ln-hm"/>
         <text x="392" y="92" class="m hh">revise</text>
         <path d="M 290 45 L 290 36 L 900 36 L 900 43" class="lnd"/>
         <text x="580" y="33" class="m hw">invalid / limit (or visit &gt; 3)</text>
+        <path d="M 340 45 L 340 41 L 772 41 L 772 43" class="ln-ok"/>
+        <text x="655" y="53" class="m hok">escalate</text>
 
         <!-- Bottom: Internal pipeline of recall_distill -->
         <rect x="14" y="114" width="952" height="292" rx="8" class="box-alt"/>
@@ -1686,7 +1688,8 @@ footer li { margin-bottom: 4px; }
         <text x="40" y="204" class="sub">• Slot recall bound?</text>
         <text x="40" y="219" class="sub">• snapshot.json valid?</text>
         <text x="40" y="234" class="sub">• new_records() non-empty?</text>
-        <text x="40" y="252" class="m hw">Fail → invalid ($0 cost)</text>
+        <text x="40" y="247" class="m">Nothing new → escalate</text>
+        <text x="40" y="260" class="m hw">Fail → invalid (both $0)</text>
 
         <!-- Stage 2 -->
         <rect x="224" y="150" width="176" height="114" rx="6" class="box"/>

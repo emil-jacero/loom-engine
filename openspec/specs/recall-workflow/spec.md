@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How a person starts a run of the recall workflow, what its step `distill` takes and returns, when the step ends before any model call, and how a person reviews the draft of the lessons at the gate `review`.
+How a person starts a run of the recall workflow, what its step `distill` takes and returns, when the step ends before any model call, how a run ends that has nothing to learn, and how a person reviews the draft of the lessons at the gate `review`.
 
 ## Requirements
 
@@ -13,6 +13,14 @@ The workflow folder `workflows/recall/` SHALL hold `workflow.json` (`loom.workfl
 #### Scenario: A run starts with a new name for its lessons
 - **WHEN** a person runs `loom start recall <workflow> --memory recall=<name>` (or `loom start workflows/recall ...`), a run of that workflow exists, and no project artifact has that name
 - **THEN** the run is created, and `loom status <run>` shows the workflow `recall`, the state `distill`, the memory `recall` with that name and no revision, and the snapshot line with that workflow
+
+### Requirement: A run that an automation started goes the same way
+
+An automation that a person wrote may start a run in place of that person (ADR 0050). Such a run SHALL go the same way as one that a person started, so its lessons count only after the answer `approve` of a person.
+
+#### Scenario: The lessons of a morning run wait
+- **WHEN** an automation starts a run, and a correction is new
+- **THEN** the run waits at the gate `review`, and a later run still reads the earlier lessons until a person approves
 
 ### Requirement: A person reviews the draft at a gate
 
@@ -74,17 +82,29 @@ A call of a reply tool SHALL change nothing: the step reads the arguments from t
 - **WHEN** the reply holds a call of `drop` for `lesson-3` that Dagger refused, and then a call of `drop` for `lesson-3` with a reason
 - **THEN** the reply holds one decision for `lesson-3`, and it passes the check
 
-### Requirement: The step ends before a model call when no record is new
+### Requirement: A run with no new record ends well, before a model call
 
-When the snapshot holds no new comment and no new correction, the step `distill` SHALL end with the outcome `invalid`, and with an error that says so and names the workflow. It SHALL then call no model and return no artifact.
+When the snapshot holds no new comment and no new correction, the step `distill` SHALL end with the outcome `escalate`, and with a sentence `says` that tells so and names the workflow and the project artifact of the lessons. It SHALL then call no model and return no artifact. `workflows/recall/workflow.json` SHALL route `distill` `"escalate"` to `"deliver"`, so that such a run counts as no failure.
 
-#### Scenario: A snapshot with no new record ends the step as invalid
+#### Scenario: A run with nothing new is delivered
+- **WHEN** a run binds lessons that name every comment and every correction of the workflow to learn from
+- **THEN** the run is delivered, nobody was asked, no model was asked, and the lessons have no new revision
+
+#### Scenario: A snapshot with no new record ends the step as escalate
 - **WHEN** every comment and every correction of the frozen file is named by the earlier lessons
-- **THEN** the step ends with the outcome `invalid`, the error says that no comment and no correction is new and names the workflow, and no model is asked
+- **THEN** the step ends with the outcome `escalate`, `says` tells that no comment and no correction is new and names the workflow and the lessons, and no model is asked
 
-#### Scenario: A snapshot with accepts only ends the step as invalid
+#### Scenario: A snapshot with accepts only ends the step as escalate
 - **WHEN** the frozen file holds accepts and ratings, and no comment and no correction
-- **THEN** the step ends with the outcome `invalid`, and no model is asked
+- **THEN** the step ends with the outcome `escalate`, and no model is asked
+
+### Requirement: The step ends before a model call when it cannot read the snapshot
+
+When `snapshot.json` is no JSON object with a list `feedback`, the step `distill` SHALL end with the outcome `invalid`, and with an error that names the file. It SHALL then call no model and return no artifact.
+
+#### Scenario: A snapshot that cannot be read ends the step as invalid
+- **WHEN** `snapshot.json` is no JSON, or holds no list `feedback`
+- **THEN** the step ends with the outcome `invalid`, the error names `snapshot.json`, and no model is asked
 
 ### Requirement: The step ends before a model call when it cannot read the earlier lessons
 

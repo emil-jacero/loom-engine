@@ -548,6 +548,14 @@ When the run page cannot read an artifact that a waiting review shows, it SHALL 
 - **WHEN** a person opens a run that waits at a review whose artifact the viewer answers with 404
 - **THEN** the page shows the status 404 and its message where the text of the artifact would be
 
+### Requirement: The run page shows how a step ended
+
+When the output of a step holds a text `says`, the run document SHALL give it with the step, and the run page SHALL show it where the step ends and in the details of the step. The page SHALL mark the end of a step as a fault only when the step ended with an error, as `limit` or as `invalid`.
+
+#### Scenario: A step that ended with a sentence shows it
+- **WHEN** a person opens a delivered run whose step ended as `escalate` with the output `{"says": "Nothing is new."}`
+- **THEN** the page shows `Nothing is new.` below the end of the step and in its details, and shows that end in the colour of a step that did its work
+
 ### Requirement: The page button shows a message
 
 By the page button, the run page SHALL show the page's address when the browser blocks the new tab, the status and message of a refused page request, and the `page_error` of the waiting gate.

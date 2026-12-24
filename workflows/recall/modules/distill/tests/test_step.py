@@ -625,35 +625,48 @@ class NoMemoryEndsTheStep(StepCase):
 
 
 class NoNewRecordEndsTheStep(StepCase):
-    """Requirement: The step ends before a model call when no record is new."""
+    """Requirement: With no new record the run ends well, before a model call."""
 
-    # Scenario: A snapshot with no new record ends the step as invalid.
-    # Done when: the step ends as invalid with no model call for a snapshot with no new record.
-    async def test_a_snapshot_whose_records_are_all_named_ends_as_invalid(self):
-        bundle = first_bundle(with_set_aside(REVISION_2_TEXT, ["f-5", "f-7", "f-12", "f-15", "f-16"]))
-        envelope, chats = await run(bundle, GOOD)
-        self.assertEqual(envelope["outcome"], "invalid")
+    ALL_NAMED = ["f-5", "f-7", "f-12", "f-15", "f-16"]
+
+    # Scenario: A snapshot with no new record ends the step as escalate.
+    async def test_a_snapshot_whose_records_are_all_named_ends_as_escalate(self):
+        envelope, chats = await run(first_bundle(with_set_aside(REVISION_2_TEXT, self.ALL_NAMED)), GOOD)
+        self.assertEqual((envelope["outcome"], envelope["error"]), ("escalate", ""))
         self.assertNoModelCall(chats)
         self.assertEqual(envelope["artifacts"], [])
 
-    async def test_the_error_says_that_nothing_is_new_and_names_the_workflow(self):
-        bundle = first_bundle(with_set_aside(REVISION_2_TEXT, ["f-5", "f-7", "f-12", "f-15", "f-16"]))
-        envelope, _ = await run(bundle, GOOD)
-        error = envelope["error"]
-        self.assertEqual(envelope["outcome"], "invalid")
-        for word in ("comment", "correction", "new", WORKFLOW):
-            with self.subTest(word=word):
-                self.assertIn(word, error)
+    async def test_the_step_says_that_nothing_is_new_and_names_the_workflow_and_the_lessons(self):
+        envelope, _ = await run(first_bundle(with_set_aside(REVISION_2_TEXT, self.ALL_NAMED)), GOOD)
+        self.assertEqual(
+            envelope["output"],
+            {"says": f"No comment and no correction of the workflow {WORKFLOW} is new, so {ARTIFACT} stays as it is."},
+        )
 
-    # Scenario: A snapshot with accepts only ends the step as invalid.
-    async def test_a_snapshot_with_accepts_and_ratings_only_ends_as_invalid(self):
+    # Scenario: A snapshot with accepts only ends the step as escalate.
+    async def test_a_snapshot_with_accepts_and_ratings_only_ends_as_escalate(self):
         frozen = copy.deepcopy(FROZEN)
         frozen["feedback"] = [f for f in frozen["feedback"] if f["kind"] in ("accept", "rating")]
         envelope, chats = await run(first_bundle(), GOOD, changed={"snapshot.json": json.dumps(frozen)})
-        self.assertEqual(envelope["outcome"], "invalid")
-        self.assertIn(WORKFLOW, envelope["error"])
+        self.assertEqual(envelope["outcome"], "escalate")
+        self.assertIn(WORKFLOW, envelope["output"]["says"])
         self.assertNoModelCall(chats)
         self.assertEqual(envelope["artifacts"], [])
+
+
+class UnreadableSnapshotEndsTheStep(StepCase):
+    """Requirement: The step ends before a model call when it cannot read the snapshot."""
+
+    async def test_a_snapshot_with_no_list_of_feedback_ends_as_invalid_and_not_as_nothing_new(self):
+        # Scenario: A snapshot that cannot be read ends the step as invalid
+        no_list = [{k: v for k, v in FROZEN.items() if k != "feedback"}] + [{**FROZEN, "feedback": f} for f in (None, {}, "f-1")]
+        for text in ["no JSON", "[]", "{}", *map(json.dumps, no_list)]:
+            with self.subTest(snapshot=text[-60:]):
+                envelope, chats = await run(first_bundle(), GOOD, changed={"snapshot.json": text})
+                self.assertEqual(envelope["outcome"], "invalid")
+                self.assertIn("snapshot.json", envelope["error"])
+                self.assertNoModelCall(chats)
+                self.assertEqual(envelope["artifacts"], [])
 
 
 class UnreadableLessonsEndTheStep(StepCase):

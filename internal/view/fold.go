@@ -126,6 +126,9 @@ type Step struct {
 	Kind    string `json:"kind"`
 	Outcome string `json:"outcome,omitempty"` // of its end entry
 	Error   string `json:"error,omitempty"`
+	// Says is the text says of its output, with which a step tells in one
+	// sentence how it ended.
+	Says string `json:"says,omitempty"`
 	// Status is waiting for the gate that the run waits at, and empty
 	// otherwise.
 	Status string `json:"status,omitempty"`
@@ -650,13 +653,20 @@ func (f *folder) stepEnd(e kernel.Entry) string {
 		Outcome string `json:"outcome"`
 		Error   string `json:"error"`
 	}
+	var b struct {
+		Output struct {
+			Says any `json:"says"`
+		} `json:"output"`
+	}
 	json.Unmarshal(e.Attrs, &a) //nolint:errcheck // the step then shows no outcome
+	json.Unmarshal(e.Body, &b)  //nolint:errcheck // the step then says nothing
+	says, _ := b.Output.Says.(string)
 	f.launchEnded(e.Step)
 	if l := f.openLaunch(e.Step); l != nil && l.Status != "failed" {
 		l.Status, l.Ended = a.Outcome, e.Time
 	}
 	if s := f.openVisit(e.Step); s != nil {
-		s.Outcome, s.Error, s.Ended = a.Outcome, a.Error, e.Time
+		s.Outcome, s.Error, s.Says, s.Ended = a.Outcome, a.Error, says, e.Time
 	}
 	return e.Step + " ended " + a.Outcome
 }
