@@ -41,3 +41,4 @@ What the thread `closed-engine` saw and left alone:
 - **`loom status` shows each read of the engine on a line.** A first run that builds everything adds some fifty lines.
 - **The page reader of the research step finds no text on some pages,** such as `https://go.dev/doc/devel/release`. It skips all that follows a `<nav>` tag that is not closed (`modules/tools/src/tools/web.py`).
 - **Never tried:** a Docker without root, and another Linux than Fedora.
+- **The test `TestTheRelayPassesOverTheDoorOfAKilledProcess` fails now and then,** in 4 of 20 runs alone. It can stop `sh scripts/test.sh`.

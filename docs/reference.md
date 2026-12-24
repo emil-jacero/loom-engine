@@ -107,7 +107,7 @@ Each entry of `takes` names one source:
 | `{"answer": "<gate>"}` | The last answer of that gate |
 | `{"step": "<step>", "name": "<name>"}` | A thing that the step gave, from its last visit that ended as `done` |
 
-Each entry of `gives` has a `name` and a `media_type`, and may have a `kind`. A thing is either data, a member of the `output` of the envelope with the media type `application/json`, or a file, an entry of its `artifacts`. A name may end in `/*`, such as `sources/*`, and then stands for every name below that folder. A media type may be `text/*` or `*/*`.
+Each entry of `gives` has a `name` and a `media_type`, and may have a `kind`. A thing is either data, a member of the `output` of the envelope with the media type `application/json`, or a file, an entry of its `artifacts`. A name may end in `/*`, such as `sources/*`, and then stands for every name below that folder. A media type may be `text/*` or `*/*`. A thing that is no text, such as a picture, travels as a file ("Files that are no text").
 
 `loom check` refuses a name in `takes` that nothing gives, and a step or a gate that never runs before the step that takes from it. The error names the step and the name. It also refuses a step that gives `question`, `prompt` or `snapshot`, which belong to Loom, unless the workflow has a memory with `write`. To take files of a folder, take the entry as it is declared, such as `sources/*`. A gate has no `takes` and no `gives`: it says what it shows, and which answers and fields it gives. The secrets, the config and the snapshot argument of a step have their own keys.
 
@@ -126,6 +126,51 @@ The bundle of the step holds what `takes` names, and nothing else:
 - A thing that is not there yet is left out. `scope` can take its own earlier plan and the answer of the gate after it: at its first visit it gets neither.
 
 A step that hands over a thing that its `gives` do not declare, or with another media type, has failed its launch. The record `loom.retry` in the store says why and names the thing. No command prints it yet. An `output` that is no JSON object fails the launch too. Leaving out a thing that is declared is no failure. Each thing that a step gives is an artifact of the run, its data too: `loom artifact show <run>/findings` prints the findings.
+
+### Files that are no text
+
+A picture, a video, a sound or a PDF travels as a file, and never inside the JSON (ADR 0040). The media type in `gives` says it: `text/*`, `*/*`, JSON, YAML, XML and their like, SVG too, are text, and everything else is a file. `workflows/stub-files` is a small example of all of this.
+
+**A step that gives a file** returns a folder and not a text. The folder holds the envelope as `envelope.json`, and each file under its name. The artifact in the envelope has a `why` as always, and no `content`:
+
+```python
+OUT = Path("/scratch/out")  # Dagger hands over what a module wrote below /scratch
+
+async def run(self, bundle: File) -> Directory:
+    OUT.mkdir(parents=True)
+    (OUT / "chart.png").write_bytes(png)
+    (OUT / "envelope.json").write_text(json.dumps({"outcome": "done", "output": {}, "artifacts": [
+        {"name": "chart.png", "media_type": "image/png", "why": "The chart of the results."}]}))
+    return core().current_module().workdir("out")
+```
+
+A step that ends in another way, such as `limit`, returns the folder with its envelope too. A link in the folder is refused.
+
+**A step that takes a file** gets a second argument, `files`, a folder. The bundle names the place of each file in it, and its digest:
+
+```python
+async def run(self, bundle: File, files: Directory) -> str:
+```
+
+```json
+"files":  {"draw": {"chart.png": {"media_type": "image/png", "path": "steps/draw/chart.png", "digest": "…"}}},
+"memory": {"paper": {"artifact": "my-paper", "revision": 1, "digest": "…", "media_type": "application/pdf", "path": "memory/paper"}}
+```
+
+**A run starts on a file** when a memory of the workflow says what it takes. The `media_type` may be a pattern such as `image/*`, and `*/*` takes a file of any kind. A memory with none takes text only.
+
+```json
+"memory": {"paper": {"description": "The paper to read.", "media_type": "application/pdf"}}
+```
+
+```
+./loom artifact add my-paper paper.pdf -m "The paper."
+./loom start stub-files "draw a chart" --memory paper=my-paper
+```
+
+A `workflow` step gives a file of its inner run like any other thing. A file cannot be the question of an inner run.
+
+A file may have at most 100 MB. `LOOM_MAX_FILE_MB=500` allows 500 MB, for `loom start` and for `loom serve`. A step whose file is larger ends as `invalid` after one launch, and `loom status` names the file and the limit. A file that came in stays in its run, also when `loom serve` starts later with a lower limit. A step with a file of 100 MB took 3 to 4 seconds, and with a tiny one 1 to 2. During a launch the file also lies in the temporary folder, which is in memory on many computers. The web API takes at most 32 MB for a new revision, so add a larger file with `loom artifact add`.
 
 ### Kinds and their fields
 
@@ -394,12 +439,12 @@ A person reads and edits revisions with `loom artifact`:
 - `loom artifact show <name>[@<revision>]` prints the content of a revision, the newest by default, and nothing else. It takes a project artifact and a run's own artifact. For a pointer it prints the record that its place holds, the commit object or the manifest.
 - `loom artifact list <name>` lists the revisions of an artifact, oldest first, each with its number, maker, time, why and digest. The digest of a pointer is its content id.
 - `loom artifact list` with no name lists the project artifacts, each with the number of its newest revision.
-- `loom artifact add <name> <source> -m "<why>" [--fact <name>=<value>]... [--media-type <type>]` adds the next revision of a project artifact, made by `person`. The source is a local file, a web page, a git commit or an OCI artifact ("Sources outside Loom"). The command prints the address with the number, such as `loom:notes@1`. It takes any file, text or not, and stores a copy under its digest, so a later change of the file changes no revision. `--fact` sets a fact and may be given more than once. Without `--media-type`, the type of a file comes from the ending of its name: `md`, `txt`, `json`, `html`, `csv`, `yaml`, `yml`, `pdf`, `png`, `jpg` and `jpeg` have a type, and any other ending gives `application/octet-stream`. The command fails, and adds no revision, for a missing why, a name that is no project artifact, a missing, empty or folder path, a source that cannot be read, and a fact that breaks a rule or is given twice. When the digest, the media type, the facts, the storage kind, the place and the source equal those of the newest revision, it says that nothing changed.
+- `loom artifact add <name> <source> -m "<why>" [--fact <name>=<value>]... [--media-type <type>]` adds the next revision of a project artifact, made by `person`. The source is a local file, a web page, a git commit or an OCI artifact ("Sources outside Loom"). The command prints the address with the number, such as `loom:notes@1`. It takes any file, text or not, and stores a copy under its digest, so a later change of the file changes no revision. `--fact` sets a fact and may be given more than once. Without `--media-type`, the type of a file comes from the ending of its name: `md`, `txt`, `json`, `html`, `csv`, `yaml`, `yml`, `pdf`, `png`, `jpg`, `jpeg`, `gif`, `webp`, `svg`, `mp4`, `webm`, `mov`, `mp3`, `m4a`, `wav`, `ogg` and `flac` have a type, and any other ending gives `application/octet-stream`. The command fails, and adds no revision, for a missing why, a name that is no project artifact, a missing, empty or folder path, a source that cannot be read, and a fact that breaks a rule or is given twice. When the digest, the media type, the facts, the storage kind, the place and the source equal those of the newest revision, it says that nothing changed.
 - `loom artifact facts <name|address>[@<revision>]` prints the address, the number of the revision, and each fact with its name and value, one on a line, sorted by name. With no revision it prints the newest.
 - `loom artifact list --run <run>` first prints one line for each revision that the run took in when it started. Then it prints one line for each revision that a step of the run wrote, in the order of the writes. What the run took in stands in this order: the question, the prompt, the snapshot, and then the revision of each bound memory. A line holds the address, the number, `in` or `out`, the step (a hyphen for `in`) and the media type. It takes no name beside `--run`.
 - `loom artifact edit <name> -m "<why>"` opens the newest revision that counts of a project artifact in `EDITOR`. A changed file that is not empty becomes the next revision, made by `person`, with the given why. A new name starts with an empty file. The command refuses a run's own artifact: only the start and the steps of that run write it. It also refuses a newest revision that counts and is a pointer, before the editor starts.
 
-A person can add any of these, but a run takes in only text in UTF-8 from a project artifact for now, and no pointer. A `loom start` that binds a pointer, or a revision that is not text, fails, names the artifact and the revision, and creates no run. `loom artifact edit` refuses such a revision too. A capture that is text works as a local file does.
+A person can add any of these, but a run takes in no pointer, and a file that is not text in UTF-8 only for a memory that declares its `media_type` ("Files that are no text"). A `loom start` that binds a pointer, or a revision that the memory does not take, fails, names the artifact and the revision, and creates no run. `loom artifact edit` refuses such a revision too. A capture that is text works as a local file does.
 
 ### Sources outside Loom
 
@@ -496,8 +541,8 @@ A workflow declares its memory in the `memory` block of its manifest. Each memor
 ```
 
 - `--memory <memory>=<name>` binds the newest revision that counts. A revision counts when a person made it, or when the run that wrote it is delivered. `--memory <memory>=<name>@<revision>` binds that revision, whoever made it.
-- The run keeps that revision to its end. Every step that takes the memory receives its content in the field `memory` of the bundle, also when a newer revision is added meanwhile.
-- Loom refuses a memory that the workflow does not declare, a memory named twice, a run's own artifact, and a name or a revision that does not exist. It also refuses a revision that is a pointer or is not text ("Artifacts and revisions"). A memory with `write` also takes a name with no revision yet.
+- The run keeps that revision to its end. Every step that takes the memory receives its content in the field `memory` of the bundle, or the place of its file, also when a newer revision is added meanwhile.
+- Loom refuses a memory that the workflow does not declare, a memory named twice, a run's own artifact, and a name or a revision that does not exist. It also refuses a revision that is a pointer, and one that the memory does not take ("Files that are no text"). A memory with `write` also takes a name with no revision yet.
 - A step writes the next revision of the bound project artifact when an artifact in its envelope names the memory in its field `memory`. The end record of the step names the memory in the field `memory` of that artifact.
 - The run start record lists the bound memory under the key `memory`, with the `artifact`, the `revision` and the `digest` of each.
 - The old names are refused, each with an error that names the new word: the manifest key `slots`, the flag `--slot` and the envelope field `slot`.

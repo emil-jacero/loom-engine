@@ -37,7 +37,7 @@ type stopRunner struct {
 	launches int
 }
 
-func (r *stopRunner) Launch(ctx context.Context, module string, s Step, bundle []byte, folder string) ([]byte, error) {
+func (r *stopRunner) Launch(ctx context.Context, module string, s Step, bundle []byte, folder Folders) ([]byte, error) {
 	r.mu.Lock()
 	r.launches++
 	n := r.launches

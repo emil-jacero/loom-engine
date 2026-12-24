@@ -42,6 +42,14 @@ is-module = true
 name = "advisories-score"
 clients = ["./workflows/advisories/modules/score"]
 
+[sdks.python.scopes."workflows/stub-files/modules/draw"]
+is-module = true
+name = "stub-draw"
+
+[sdks.python.scopes."workflows/stub-files/modules/look"]
+is-module = true
+name = "stub-look"
+
 [sdks.python.scopes."workflows/cve/modules/rate"]
 is-module = true
 name = "cve-rate"

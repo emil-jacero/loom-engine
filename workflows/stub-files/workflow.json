@@ -1,0 +1,41 @@
+{
+  "schema": "loom.workflow/v1",
+  "name": "stub-files",
+  "entry": "draw",
+  "steps": {
+    "draw": {
+      "kind": "process",
+      "module": "./modules/draw",
+      "takes": [
+        {"input": "question"}
+      ],
+      "gives": [
+        {"name": "drawn", "media_type": "application/json"},
+        {"name": "chart.png", "kind": "chart", "media_type": "image/png"}
+      ],
+      "on": {
+        "done": "look"
+      }
+    },
+    "look": {
+      "kind": "process",
+      "module": "./modules/look",
+      "takes": [
+        {"memory": "paper"},
+        {"step": "draw", "name": "chart.png"}
+      ],
+      "gives": [
+        {"name": "seen", "media_type": "application/json"}
+      ],
+      "on": {
+        "done": "deliver"
+      }
+    }
+  },
+  "memory": {
+    "paper": {
+      "description": "A PDF that the step look reads beside the chart.",
+      "media_type": "application/pdf"
+    }
+  }
+}

@@ -95,7 +95,7 @@ func TestDaggerLaunchLocalManifestStepRunsFixedEntryWithoutAllowLLM(t *testing.T
 	}
 
 	d, argsFile, bundleFile := recordingDagger(t, `{"outcome": "done", "output": {"ok": true}}`)
-	out, err := d.Launch(context.Background(), wfDir, step, bundle, snapDir)
+	out, err := d.Launch(context.Background(), wfDir, step, bundle, Folders{Snapshot: snapDir})
 	if err != nil {
 		t.Fatalf("Launch(local manifest step) failed: %v", err)
 	}
@@ -126,7 +126,7 @@ func TestDaggerLaunchLocalManifestStepRunsFixedEntryWithoutAllowLLM(t *testing.T
 	t.Setenv("ANTHROPIC_API_KEY", "stand-in-key")
 	dProxy, proxyArgsFile, _ := recordingDagger(t, `{"outcome": "done", "output": {}}`)
 	dProxy.Proxy = startProxy(t, "http://127.0.0.1:1")
-	if _, err := dProxy.Launch(context.Background(), wfDir, Step{ID: "scope", Kind: KindAgent, Module: scopeDir}, bundle, ""); err != nil {
+	if _, err := dProxy.Launch(context.Background(), wfDir, Step{ID: "scope", Kind: KindAgent, Module: scopeDir}, bundle, Folders{}); err != nil {
 		t.Fatalf("Launch(local manifest step with proxy) failed: %v", err)
 	}
 	proxyArgv := readRecordedArgs(t, proxyArgsFile)
@@ -146,7 +146,7 @@ func TestDaggerLaunchLocalManifestStepRunsFixedEntryWithoutAllowLLM(t *testing.T
 	if err := os.WriteFile(filepath.Join(scopeDir, "run.json"), []byte(`{"outcome": "done", "output": {"from": "scope"}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	fakeOut, err := (Dagger{Bin: fakeBin}).Launch(context.Background(), wfDir, Step{ID: "scope", Kind: KindAgent, Module: scopeDir}, bundle, "")
+	fakeOut, err := (Dagger{Bin: fakeBin}).Launch(context.Background(), wfDir, Step{ID: "scope", Kind: KindAgent, Module: scopeDir}, bundle, Folders{})
 	if err != nil {
 		t.Fatalf("fake-dagger.sh Launch(local manifest step) failed: %v", err)
 	}
@@ -175,7 +175,7 @@ func TestDaggerLaunchRemoteManifestStepPassesAllowLLM(t *testing.T) {
 	}
 
 	d, argsFile, bundleFile := recordingDagger(t, `{"outcome": "done", "output": {}}`)
-	out, err := d.Launch(context.Background(), wfDir, step, bundle, "")
+	out, err := d.Launch(context.Background(), wfDir, step, bundle, Folders{})
 	if err != nil {
 		t.Fatalf("Launch(remote manifest step) failed: %v", err)
 	}
@@ -208,7 +208,7 @@ func TestDaggerLaunchRemoteManifestStepPassesAllowLLM(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "stand-in-key")
 	dProxy, proxyArgsFile, _ := recordingDagger(t, `{"outcome": "done", "output": {}}`)
 	dProxy.Proxy = startProxy(t, "http://127.0.0.1:1")
-	if _, err := dProxy.Launch(context.Background(), wfDir, Step{ID: "scope", Kind: KindAgent, Module: remoteRef}, bundle, ""); err != nil {
+	if _, err := dProxy.Launch(context.Background(), wfDir, Step{ID: "scope", Kind: KindAgent, Module: remoteRef}, bundle, Folders{}); err != nil {
 		t.Fatalf("Launch(remote manifest step with proxy) failed: %v", err)
 	}
 	proxyArgv := readRecordedArgs(t, proxyArgsFile)

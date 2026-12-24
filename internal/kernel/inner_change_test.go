@@ -12,7 +12,7 @@ import (
 // stoppedLaunch is a runner whose launch lasts until the kernel stops.
 type stoppedLaunch struct{ begun chan struct{} }
 
-func (r stoppedLaunch) Launch(ctx context.Context, _ string, _ Step, _ []byte, _ string) ([]byte, error) {
+func (r stoppedLaunch) Launch(ctx context.Context, _ string, _ Step, _ []byte, _ Folders) ([]byte, error) {
 	r.begun <- struct{}{}
 	<-ctx.Done()
 	return nil, ctx.Err()

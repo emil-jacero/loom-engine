@@ -163,6 +163,9 @@ func (b bundle) valueOf(t Take) (json.RawMessage, bool, error) {
 		return value, true, err
 	}
 	if file, ok := b.Files[t.Step][t.Name]; ok {
+		if file.Content == nil {
+			return nil, false, fmt.Errorf("%s is a file and no text", t)
+		}
 		value, err := json.Marshal(file.Content)
 		return value, true, err
 	}
@@ -225,6 +228,12 @@ func (k *Kernel) innerResult(step Step, runs []InnerRun) (Envelope, error) {
 				continue
 			}
 			ref := things[name]
+			art := Artifact{Name: name, MediaType: ref.MediaType, Facts: ref.Facts, Why: fmt.Sprintf("The run %s inside this run delivered it: %s", runs[i].Run, ref.Why)}
+			if g, _ := step.give(name); !ref.Data && travelsAsFile(g.MediaType) {
+				art.path = k.Artifacts.Path(ref.Digest)
+				env.Artifacts = append(env.Artifacts, art)
+				continue
+			}
 			content, err := os.ReadFile(k.Artifacts.Path(ref.Digest))
 			if err != nil {
 				return Envelope{}, fmt.Errorf("run %s: %s: %w", runs[i].Run, name, err)
@@ -233,8 +242,8 @@ func (k *Kernel) innerResult(step Step, runs []InnerRun) (Envelope, error) {
 				output[name] = content
 				continue
 			}
-			env.Artifacts = append(env.Artifacts, Artifact{Name: name, MediaType: ref.MediaType, Content: string(content),
-				Facts: ref.Facts, Why: fmt.Sprintf("The run %s inside this run delivered it: %s", runs[i].Run, ref.Why)})
+			art.Content = string(content)
+			env.Artifacts = append(env.Artifacts, art)
 		}
 	}
 	var err error
@@ -259,13 +268,20 @@ func (k *Kernel) innerLists(step Step, runs []InnerRun, delivered []map[string]A
 			if !ok {
 				continue
 			}
+			art := Artifact{Name: fmt.Sprintf("%s/%d", name, r.Item), MediaType: ref.MediaType, Facts: ref.Facts,
+				Why: fmt.Sprintf("The run %s for the item %d delivered it: %s", r.Run, r.Item, ref.Why)}
+			if name != g.Name && travelsAsFile(g.MediaType) {
+				art.path = k.Artifacts.Path(ref.Digest)
+				env.Artifacts = append(env.Artifacts, art)
+				continue
+			}
 			content, err := os.ReadFile(k.Artifacts.Path(ref.Digest))
 			if err != nil {
 				return Envelope{}, fmt.Errorf("run %s: %s: %w", r.Run, name, err)
 			}
 			if name != g.Name {
-				env.Artifacts = append(env.Artifacts, Artifact{Name: fmt.Sprintf("%s/%d", name, r.Item), MediaType: ref.MediaType, Content: string(content),
-					Facts: ref.Facts, Why: fmt.Sprintf("The run %s for the item %d delivered it: %s", r.Run, r.Item, ref.Why)})
+				art.Content = string(content)
+				env.Artifacts = append(env.Artifacts, art)
 				continue
 			}
 			if !json.Valid(content) {

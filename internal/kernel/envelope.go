@@ -21,7 +21,9 @@ type Envelope struct {
 	Error         string            `json:"error"`
 }
 
-// Artifact is a file a step hands over, inline. Each one adds a revision.
+// Artifact is a file a step hands over. Each one adds a revision. A text
+// stands in Content. A file that is no text lies in the folder that the step
+// returned, and its artifact has no content (readFolder).
 // Why says why this revision was written, and it is required. Memory names
 // the memory that the artifact is written through: the revision is then one
 // of the project artifact that the run bound to that memory, and not one of
@@ -37,6 +39,9 @@ type Artifact struct {
 	Data      bool              `json:"-"` // a member of the output, set by Handed
 	Kind      string            `json:"-"` // the kind that the gives of the step declare, set by Handed
 	Fields    []FieldValue      `json:"-"` // the values of the fields of the kind, set by Handed
+
+	noContent bool   // the envelope has no key content for it, set by ParseEnvelope
+	path      string // where the file lies that holds its content, for one that is no text
 }
 
 // ParseEnvelope checks what a launch printed. An error means the launch
@@ -71,7 +76,27 @@ func ParseEnvelope(data []byte) (Envelope, error) {
 	if err := readFacts(data, e.Artifacts); err != nil {
 		return Envelope{}, err
 	}
+	markNoContent(data, e.Artifacts)
 	return e, nil
+}
+
+// markNoContent marks each artifact that has no key content. It is called on
+// data that decoded as an Envelope, and arts is the artifacts of that decoding.
+func markNoContent(data []byte, arts []Artifact) {
+	var raw struct {
+		Artifacts []map[string]json.RawMessage `json:"artifacts"`
+	}
+	if json.Unmarshal(data, &raw) != nil || len(raw.Artifacts) != len(arts) {
+		return
+	}
+	for i, fields := range raw.Artifacts {
+		arts[i].noContent = true
+		for key, value := range fields {
+			if strings.EqualFold(key, "content") && hasValue(value) {
+				arts[i].noContent = false
+			}
+		}
+	}
 }
 
 // readFacts reads the key facts of each artifact into its field Facts and

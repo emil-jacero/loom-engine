@@ -184,11 +184,11 @@ The kernel SHALL refuse a topology whose `steps` is a list. `loom serve` SHALL r
 
 ### Requirement: Every workflow of the repo is a workflow folder
 
-Each workflow of the repo SHALL be a folder under `workflows/`: `stub`, `stub-item`, `stub-list`, `cve`, `tender`, `recall` and `deep-research`. `sh scripts/check.sh` SHALL run `loom check` on each of them. The root `modules/` folder SHALL hold only the shared modules `tools`, `snapshot` and `plannotator`, and the Python package `role`. The test helper modules SHALL stand under `test/modules/`.
+Each workflow of the repo SHALL be a folder under `workflows/`: `stub`, `stub-files`, `stub-item`, `stub-list`, `cve`, `tender`, `recall` and `deep-research`. `sh scripts/check.sh` SHALL run `loom check` on each of them. The root `modules/` folder SHALL hold only the shared modules `tools`, `snapshot` and `plannotator`, and the Python package `role`. The test helper modules SHALL stand under `test/modules/`.
 
 #### Scenario: Every workflow folder passes loom check
 - **WHEN** `sh scripts/check.sh` runs
-- **THEN** `loom check` passes on `stub`, `stub-item`, `stub-list`, `cve`, `tender`, `recall` and `deep-research`
+- **THEN** `loom check` passes on `stub`, `stub-files`, `stub-item`, `stub-list`, `cve`, `tender`, `recall` and `deep-research`
 
 #### Scenario: The root modules folder holds only shared modules
 - **WHEN** a person lists `modules/`

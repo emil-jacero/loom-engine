@@ -94,7 +94,7 @@ func TestDaggerReportsAFailedCall(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	step := Step{ID: "page", Kind: KindAgent, Module: repoPath(t, "test/modules/stub-page")}
-	_, err := testRunner(t, "", nil).Launch(ctx, step.Module, step, []byte(`{}`), "")
+	_, err := testRunner(t, "", nil).Launch(ctx, step.Module, step, []byte(`{}`), Folders{})
 	if err == nil {
 		t.Fatal("a call to a missing function returned no error")
 	}
@@ -111,7 +111,7 @@ func probe(t *testing.T, builtin []string, replies ...standInReply) (*modelStand
 	model := newModelStandIn(t, replies...)
 
 	step := Step{ID: "probe", Kind: KindAgent, Module: repoPath(t, "test/modules/probe"), BuiltinTools: builtin}
-	out, err := testRunner(t, model.URL, nil).Launch(ctx, step.Module, step, []byte(`{"input": {"question": "hi"}}`), "")
+	out, err := testRunner(t, model.URL, nil).Launch(ctx, step.Module, step, []byte(`{"input": {"question": "hi"}}`), Folders{})
 	if err != nil {
 		return model, Envelope{}, err
 	}

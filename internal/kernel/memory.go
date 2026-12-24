@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 )
@@ -19,6 +20,8 @@ type BoundMemory struct {
 	Artifact string `json:"artifact"`
 	Revision int    `json:"revision"`
 	Digest   string `json:"digest"`
+	// MediaType is that of the revision, for a memory that declares one.
+	MediaType string `json:"media_type,omitempty"`
 }
 
 // Empty reports whether the memory names a project artifact and holds no
@@ -61,7 +64,7 @@ func (s *SQLite) BindMemory(t Topology, memory, artifact string, revision int) (
 		if revision < 1 || revision > len(revs) {
 			return BoundMemory{}, fmt.Errorf("memory %s: the project artifact %s has no revision %d (the newest is %d)", memory, artifact, revision, len(revs))
 		}
-		return bindRevision(memory, revs[revision-1])
+		return s.bindRevision(memory, decl, revs[revision-1])
 	}
 	rev, found, err := s.NewestThatCounts(artifact)
 	if err != nil {
@@ -69,7 +72,7 @@ func (s *SQLite) BindMemory(t Topology, memory, artifact string, revision int) (
 	}
 	switch {
 	case found:
-		return bindRevision(memory, rev)
+		return s.bindRevision(memory, decl, rev)
 	case decl.Write:
 		return BoundMemory{Artifact: artifact}, nil
 	}
@@ -84,13 +87,34 @@ func (s *SQLite) BindMemory(t Topology, memory, artifact string, revision int) (
 }
 
 // bindRevision binds a memory to one revision. It refuses a pointer: Loom
-// keeps no content of it, so a step has nothing to read.
-func bindRevision(memory string, rev Revision) (BoundMemory, error) {
+// keeps no content of it, so a step has nothing to read. It also refuses a
+// revision with another media type than the memory declares, and a file over
+// the limit.
+func (s *SQLite) bindRevision(memory string, decl MemoryDecl, rev Revision) (BoundMemory, error) {
 	if rev.IsPointer() {
 		return BoundMemory{}, fmt.Errorf("memory %s: revision %d of the project artifact %s is a pointer (storage kind %s), which a step cannot read for now; name a revision that is a file with %s@<revision>",
 			memory, rev.Number, rev.Artifact, rev.StorageKind, rev.Artifact)
 	}
-	return BoundMemory{Artifact: rev.Artifact, Revision: rev.Number, Digest: rev.Digest}, nil
+	bound := BoundMemory{Artifact: rev.Artifact, Revision: rev.Number, Digest: rev.Digest}
+	if decl.MediaType == "" {
+		return bound, nil
+	}
+	if !(Give{MediaType: decl.MediaType}).allows(rev.MediaType) {
+		return BoundMemory{}, fmt.Errorf("memory %s: revision %d of the project artifact %s has the media type %q, and the memory takes %q",
+			memory, rev.Number, rev.Artifact, rev.MediaType, decl.MediaType)
+	}
+	bound.MediaType = rev.MediaType
+	if !decl.TravelsAsFile() {
+		return bound, nil
+	}
+	info, err := os.Stat(s.Artifacts.Path(rev.Digest))
+	if err != nil {
+		return BoundMemory{}, fmt.Errorf("memory %s: the project artifact %s@%d: %w", memory, rev.Artifact, rev.Number, err)
+	}
+	if limit := s.Artifacts.limit(); info.Size() > limit {
+		return BoundMemory{}, fmt.Errorf("memory %s: %w", memory, &FileTooLarge{Name: fmt.Sprintf("%s@%d", rev.Artifact, rev.Number), Size: info.Size(), Limit: limit})
+	}
+	return bound, nil
 }
 
 // NewestThatCounts returns the newest revision of an artifact that counts:
@@ -131,6 +155,12 @@ func CheckMemoryWrites(arts []Artifact, t Topology, bound map[string]BoundMemory
 			return fmt.Errorf("envelope: artifact %q names the memory %q, which the workflow %s does not declare", a.Name, a.Memory, t.Name)
 		case !decl.Write:
 			return fmt.Errorf("envelope: artifact %q names the memory %s, which the workflow %s declares without write", a.Name, a.Memory, t.Name)
+		}
+		if decl.MediaType == "" && a.path != "" {
+			return fmt.Errorf("envelope: artifact %q is a file and names the memory %s, which the workflow %s declares with no media_type, so it takes text only", a.Name, a.Memory, t.Name)
+		}
+		if decl.MediaType != "" && !(Give{MediaType: decl.MediaType}).allows(a.MediaType) {
+			return fmt.Errorf("envelope: artifact %q has the media type %q and names the memory %s, which takes %q", a.Name, a.MediaType, a.Memory, decl.MediaType)
 		}
 		if _, ok := bound[a.Memory]; !ok {
 			return fmt.Errorf("envelope: artifact %q names the memory %s, which the run did not bind", a.Name, a.Memory)

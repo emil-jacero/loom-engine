@@ -18,7 +18,7 @@ type preparedRunner struct {
 
 func (r *preparedRunner) Prepare(_ context.Context, run Run, _ Step) error { return r.refuse[run.ID] }
 
-func (r *preparedRunner) Launch(_ context.Context, _ string, s Step, _ []byte, _ string) ([]byte, error) {
+func (r *preparedRunner) Launch(_ context.Context, _ string, s Step, _ []byte, _ Folders) ([]byte, error) {
 	r.launched = append(r.launched, s.ID)
 	return nil, errors.New("no more is needed")
 }

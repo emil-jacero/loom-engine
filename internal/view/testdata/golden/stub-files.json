@@ -1,0 +1,20 @@
+{
+  "nodes": [
+    {"id": "abandon", "kind": "abandon"},
+    {"id": "deliver", "kind": "deliver"},
+    {"id": "draw", "kind": "process"},
+    {"id": "look", "kind": "process", "memory": [{"name": "paper"}]}
+  ],
+  "edges": [
+    {"from": "draw", "to": "abandon", "label": "ask"},
+    {"from": "draw", "to": "look", "label": "done"},
+    {"from": "draw", "to": "abandon", "label": "escalate"},
+    {"from": "draw", "to": "abandon", "label": "invalid"},
+    {"from": "draw", "to": "abandon", "label": "limit"},
+    {"from": "look", "to": "abandon", "label": "ask"},
+    {"from": "look", "to": "deliver", "label": "done"},
+    {"from": "look", "to": "abandon", "label": "escalate"},
+    {"from": "look", "to": "abandon", "label": "invalid"},
+    {"from": "look", "to": "abandon", "label": "limit"}
+  ]
+}

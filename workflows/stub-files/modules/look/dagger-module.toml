@@ -1,0 +1,5 @@
+name = "stub-look"
+
+[entrypoint]
+kind = "dang"
+source = "./sdk/entrypoint"

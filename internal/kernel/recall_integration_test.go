@@ -289,7 +289,7 @@ func TestDistillReadsTheSnapshotFolderThatTheKernelWrote(t *testing.T) {
 		t.Fatalf("the frozen file that the kernel wrote holds no line %s:\n%s", frozenLine, frozenFile)
 	}
 
-	out, err := runner.Launch(ctx, module, step, bundle, folder)
+	out, err := runner.Launch(ctx, module, step, bundle, Folders{Snapshot: folder})
 	if err != nil {
 		t.Fatal(err)
 	}

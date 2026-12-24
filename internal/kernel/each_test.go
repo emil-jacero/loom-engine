@@ -48,7 +48,7 @@ type itemRunner struct {
 	withoutNote bool
 }
 
-func (r *itemRunner) Launch(ctx context.Context, _ string, s Step, raw []byte, _ string) ([]byte, error) {
+func (r *itemRunner) Launch(ctx context.Context, _ string, s Step, raw []byte, _ Folders) ([]byte, error) {
 	module := filepath.Base(s.Module)
 	var b struct {
 		Input struct{ Question string }
@@ -276,7 +276,7 @@ func TestServeEndsItsOtherLaunchesWhenOneBreaksTheStore(t *testing.T) {
 		}
 	}
 	quick := runner
-	h.kernel.Runner = runnerFunc(func(ctx context.Context, m string, s Step, b []byte, f string) ([]byte, error) {
+	h.kernel.Runner = runnerFunc(func(ctx context.Context, m string, s Step, b []byte, f Folders) ([]byte, error) {
 		if strings.Contains(string(b), "quick") {
 			both <- struct{}{}
 			for len(both) < 2 {
@@ -299,8 +299,8 @@ func TestServeEndsItsOtherLaunchesWhenOneBreaksTheStore(t *testing.T) {
 	}
 }
 
-type runnerFunc func(ctx context.Context, module string, s Step, bundle []byte, folder string) ([]byte, error)
+type runnerFunc func(ctx context.Context, module string, s Step, bundle []byte, folder Folders) ([]byte, error)
 
-func (f runnerFunc) Launch(ctx context.Context, module string, s Step, bundle []byte, folder string) ([]byte, error) {
+func (f runnerFunc) Launch(ctx context.Context, module string, s Step, bundle []byte, folder Folders) ([]byte, error) {
 	return f(ctx, module, s, bundle, folder)
 }
