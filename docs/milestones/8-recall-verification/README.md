@@ -2,9 +2,10 @@
 
 The roadmap describes this milestone in "6. Recall verification" (`docs/roadmap.md`).
 
-**Status:** the first experiment is designed, 2026-12-23. Its programs work, and the owner set its pass marks on the same day, as they were proposed. The first scored run comes next.
+**Status:** the first experiment met all five of its pass marks on 2026-12-24 (`lesson-look-1/result.md`). The owner had set them the day before. The weak spot is one-sided feedback. The owner has not closed the milestone, and tests with feedback from people are still open.
 
 - **The first experiment:** `lesson-test.md`, the question to the owner in `for-the-owner.md`, and the try on the real model in `dry-run.md`. It tests the lessons under five kinds of poor feedback, against simpler ways.
+- **Its result:** `lesson-look-1/result.md`, with all numbers in `lesson-look-1/numbers.json`.
 - **Decisions:** `decisions.md`, the choices behind the first experiment that a later test should know.
 - **Verification methods and experiment proposal:** `verification-methods.md`. Summarises why the two milestone 2 tests left the claim unproven, lists standard ML verification methods for feedback-and-recall systems, and proposes a counter-prior contextual triage experiment.
 - **Open points carried from milestone 2:** `docs/milestones/2-feedback/README.md`, under "Left open at the close".
@@ -14,5 +15,5 @@ The roadmap describes this milestone in "6. Recall verification" (`docs/roadmap.
 
 ## Seen while the first experiment was built, and left open
 
-- **A record that is set aside does not come back.** The distiller sees a correction whole only in the round in which it is new. Three single corrections of the same kind, one in each round, may never become a lesson. The row Sparse of the first experiment will show how much that costs.
+- **A record that is set aside does not come back.** The distiller sees a correction whole only in the round in which it is new. Three single corrections of the same kind, one in each round, may never become a lesson. With Sparse feedback the lessons still closed 93% of the gap, so it cost little there. One-sided feedback gives fewer corrections still, and there it was not measured apart.
 - **The distiller names its own examples in the texts of lessons,** such as "Reviewers corrected three such answers". Every later run then reads that.
