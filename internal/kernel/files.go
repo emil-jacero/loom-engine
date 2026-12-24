@@ -65,6 +65,20 @@ func (m MemoryDecl) takesWhat() string {
 	return m.MediaType
 }
 
+// reads reports whether m takes everything that the memory other may hold, and
+// in the same way.
+func (m MemoryDecl) reads(other MemoryDecl) bool {
+	switch {
+	case m.MediaType == other.MediaType:
+		return true
+	case m.MediaType == "":
+		return !other.TravelsAsFile()
+	case other.MediaType == "":
+		return false
+	}
+	return Give{MediaType: m.MediaType}.allows(other.MediaType)
+}
+
 // returnsFolder reports whether the function of the step returns a folder, and
 // not a text: one of its gives is a file.
 func (s Step) returnsFolder() bool {
@@ -145,7 +159,11 @@ type FileTooLarge struct {
 }
 
 func (e *FileTooLarge) Error() string {
-	return fmt.Sprintf("the file %q has %s, and a file may have at most %s (LOOM_MAX_FILE_MB changes that)", e.Name, megabytes(e.Size), megabytes(e.Limit))
+	size, limit := megabytes(e.Size), megabytes(e.Limit)
+	if size == limit { // it is over the limit by less than what is shown
+		size = fmt.Sprintf("%d bytes", e.Size)
+	}
+	return fmt.Sprintf("the file %q has %s, and a file may have at most %s (LOOM_MAX_FILE_MB changes that)", e.Name, size, limit)
 }
 
 func megabytes(n int64) string {
@@ -216,16 +234,24 @@ func inFolder(dir, name string, limit int64, read bool) ([]byte, error) {
 			return nil, &FileTooLarge{Name: name, Size: info.Size(), Limit: limit}
 		}
 	}
-	if !read {
-		return nil, nil
+	if read {
+		return root.ReadFile(name)
 	}
-	return root.ReadFile(name)
+	// The file is opened here, so that one with a mode that keeps the kernel
+	// out is a fault of the step, and does not stop the loop when it is stored.
+	f, err := root.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	return nil, f.Close()
 }
 
 // filesFolder writes the folder with the files that a step takes, from its
 // bundle, which names the digest and the place of each. The path is empty for
 // a step that takes no file. The files are copies, because a step module runs
-// in a container, which gets the folder and not what a link points at.
+// in a container, which gets the folder and not what a link points at. The
+// limit is not looked at again: it held when the file came in, and a run that
+// waited for a person must not end because the limit is another one today.
 func (k *Kernel) filesFolder(t Topology, step Step, raw []byte) (string, func(), error) {
 	if !t.takesFiles(step) {
 		return "", func() {}, nil
@@ -251,11 +277,8 @@ func (k *Kernel) filesFolder(t Topology, step Step, raw []byte) (string, func(),
 	remove := func() { os.RemoveAll(dir) }
 	for _, place := range slices.Sorted(maps.Keys(digests)) {
 		to := filepath.Join(dir, filepath.FromSlash(place))
-		from := k.Artifacts.Path(digests[place])
-		if info, statErr := os.Stat(from); statErr == nil && info.Size() > k.Artifacts.limit() {
-			err = &FileTooLarge{Name: place, Size: info.Size(), Limit: k.Artifacts.limit()}
-		} else if err = os.MkdirAll(filepath.Dir(to), 0o700); err == nil {
-			err = copyFile(from, to)
+		if err = os.MkdirAll(filepath.Dir(to), 0o700); err == nil {
+			err = copyFile(k.Artifacts.Path(digests[place]), to)
 		}
 		if err != nil {
 			remove()
@@ -281,6 +304,10 @@ func returnFolder(step Step) (string, func(), error) {
 // readEnvelopeFile returns the envelope in the folder that a step returned.
 func readEnvelopeFile(dir string) ([]byte, error) {
 	out, err := inFolder(dir, envelopeFile, maxEnvelope, true)
+	var large *FileTooLarge
+	if errors.As(err, &large) {
+		return nil, fmt.Errorf("%s has %s, and an envelope may have at most %s: put a long text into a file beside it", envelopeFile, megabytes(large.Size), megabytes(large.Limit))
+	}
 	if err != nil {
 		return nil, fmt.Errorf("the step gives a file, so its function returns a folder with %s: %w", envelopeFile, err)
 	}

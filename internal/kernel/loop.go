@@ -114,17 +114,8 @@ func (k *Kernel) next(ctx context.Context) (launch func() (bool, error), worked 
 		return nil, worked, err
 	}
 	folders, remove, err := k.folders(run, step, bundle)
-	var large *FileTooLarge
-	if errors.As(err, &large) {
-		if err := k.Store.Begin(run, bundle); err != nil {
-			worked, err := k.leaveEnded(run, err)
-			return nil, worked, err
-		}
-		worked, err := k.leaveEnded(run, k.finish(run, Record{Outcome: Invalid, Error: fmt.Sprintf("the step takes a file that is too large: %v", large)}))
-		return nil, worked, err
-	}
 	if err != nil {
-		return nil, false, err
+		return nil, false, fmt.Errorf("run %s: the folders of the step %q: %w", run.ID, step.ID, err)
 	}
 	if err := k.Store.Begin(run, bundle); err != nil {
 		remove()
@@ -219,7 +210,7 @@ func (k *Kernel) recordLaunch(run Run, out []byte, returned string, err error) (
 
 	refs, err := k.Artifacts.PutAll(things)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("run %s: store what the step %q handed over: %w", run.ID, run.State, err)
 	}
 	return k.leaveEnded(run, k.finish(run, Record{
 		Outcome:       env.Outcome,
@@ -305,7 +296,7 @@ func (k *Kernel) leaveEnded(run Run, err error) (bool, error) {
 
 // folders makes the folders of one launch, and returns them with a function
 // that removes them. As for the snapshot folder, an error is one of the kernel
-// and no failed launch, but for a file that is too large (FileTooLarge).
+// and no failed launch.
 func (k *Kernel) folders(run Run, step Step, bundle []byte) (Folders, func(), error) {
 	var made Folders
 	var removes []func()

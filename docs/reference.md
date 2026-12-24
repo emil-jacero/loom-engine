@@ -170,7 +170,7 @@ async def run(self, bundle: File, files: Directory) -> str:
 
 A `workflow` step gives a file of its inner run like any other thing. A file cannot be the question of an inner run.
 
-A file may have at most 100 MB. `LOOM_MAX_FILE_MB=500` allows 500 MB, for `loom start` and for `loom serve`. A step whose file is larger ends as `invalid` after one launch, and `loom status` names the file and the limit. A step with a file of 100 MB took 3 to 4 seconds, and with a tiny one 1 to 2. During a launch the file also lies in the temporary folder, which is in memory on many computers. The web API takes at most 32 MB for a new revision, so add a larger file with `loom artifact add`.
+A file may have at most 100 MB. `LOOM_MAX_FILE_MB=500` allows 500 MB, for `loom start` and for `loom serve`. A step whose file is larger ends as `invalid` after one launch, and `loom status` names the file and the limit. A file that came in stays in its run, also when `loom serve` starts later with a lower limit. A step with a file of 100 MB took 3 to 4 seconds, and with a tiny one 1 to 2. During a launch the file also lies in the temporary folder, which is in memory on many computers. The web API takes at most 32 MB for a new revision, so add a larger file with `loom artifact add`.
 
 ### Kinds and their fields
 

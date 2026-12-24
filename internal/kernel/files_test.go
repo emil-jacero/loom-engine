@@ -168,9 +168,14 @@ func TestWhatAStepReturnsInItsFolderIsChecked(t *testing.T) {
 		put      func(string)
 		want     []string
 	}{
-		"no such file":           {chart, puts(t, nil), []string{`"draw"`, `"chart.png"`, "no such file"}},
-		"a link to the outside":  {chart, link("chart.png", outside), []string{`"chart.png"`, "link"}},
-		"a folder that is one":   {filesEnvelope(entryOf("clips/secret", "video/mp4")), link("clips", filepath.Dir(outside)), []string{`"clips/secret"`, "no such file"}},
+		"no such file":          {chart, puts(t, nil), []string{`"draw"`, `"chart.png"`, "no such file"}},
+		"a link to the outside": {chart, link("chart.png", outside), []string{`"chart.png"`, "link"}},
+		"a folder that is one":  {filesEnvelope(entryOf("clips/secret", "video/mp4")), link("clips", filepath.Dir(outside)), []string{`"clips/secret"`, "no such file"}},
+		"a file with no access": {chart, func(dir string) {
+			if err := os.WriteFile(filepath.Join(dir, "chart.png"), []byte("secret-pixels"), 0); err != nil {
+				t.Fatal(err)
+			}
+		}, []string{`"chart.png"`, "permission denied"}},
 		"a folder":               {chart, puts(t, map[string]string{"chart.png/a": "x"}), []string{`"chart.png"`, "folder"}},
 		"a way out":              {filesEnvelope(entryOf("clips/../../secret", "video/mp4")), puts(t, nil), []string{"clips/../../secret", "no place in a folder"}},
 		"content in the JSON":    {filesEnvelope(`{"name": "chart.png", "media_type": "image/png", "content": "secret-pixels", "why": "w"}`), puts(t, nil), []string{`"chart.png"`, "leave out content"}},
@@ -207,7 +212,7 @@ func TestAFileOverTheLimitEndsTheStepAtOnce(t *testing.T) {
 	h.drain()
 	h.expect(run.ID, Abandoned, "draw")
 	text := h.journalText(run.ID)
-	for _, want := range []string{"chart.png", "at most 2.5 MB"} {
+	for _, want := range []string{"chart.png", "has 2500001 bytes", "at most 2.5 MB"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the reason does not name %q", want)
 		}
@@ -224,7 +229,7 @@ func TestAFileOverTheLimitEndsTheStepAtOnce(t *testing.T) {
 	h.drain()
 	h.expect(run.ID, Delivered, "look")
 
-	// A limit that is lower when the next step starts stops that one.
+	// A file that came in stays: a lower limit later ends no run.
 	r = &folderRunner{envelope: r.envelope, put: r.put}
 	h = filesHarness(t, filesManifest, r)
 	run = h.start()
@@ -233,10 +238,7 @@ func TestAFileOverTheLimitEndsTheStepAtOnce(t *testing.T) {
 	}
 	h.kernel.Artifacts.MaxFile = 10
 	h.drain()
-	h.expect(run.ID, Abandoned, "look")
-	if text := h.journalText(run.ID); !strings.Contains(text, "steps/draw/chart.png") || !strings.Contains(text, "at most 10 bytes") {
-		t.Error("the reason does not name the file and the limit")
-	}
+	h.expect(run.ID, Delivered, "look")
 }
 
 func TestAManifestWithFilesIsChecked(t *testing.T) {
@@ -394,17 +396,22 @@ func TestAWorkflowStepIsCheckedForFiles(t *testing.T) {
 		return strings.TrimSuffix(strings.TrimSpace(src), "}") + `, "memory": {"paper": {"description": "d"` + mediaType + `}}}`
 	}
 	bound := strings.Replace(listWorkflow, `"inputs": {`, `"memory": {"paper": "paper"}, "inputs": {`, 1)
+	writes := `, "write": true`
 	pdf, anyFile := `, "media_type": "application/pdf"`, `, "media_type": "*/*"`
 	for name, c := range map[string]struct{ list, item, want string }{
 		"a file as any text": {strings.ReplaceAll(pictures.Replace(listWorkflow), "image/png", "*/*"), pictures.Replace(openItem), "the same media type"},
 		"a file as a question": {strings.NewReplacer(`"entry": "score"`, `"entry": "first"`, `"steps": {`, `"steps": {"first": {"kind": "process", "module": "../modules/rate", "takes": [], "gives": [{"name": "a.png", "media_type": "image/png"}], "on": {"done": "score"}},`,
 			`{"input": "question"}`, `{"step": "first", "name": "a.png"}`).Replace(listWorkflow), openItem, "a file and no text"},
-		"a PDF for a text":          {withMemory(bound, pdf), withMemory(openItem, ""), "takes text"},
-		"a text for a PDF":          {withMemory(bound, ""), withMemory(openItem, pdf), "for text"},
-		"any file for a PDF":        {withMemory(bound, anyFile), withMemory(openItem, pdf), "takes application/pdf"},
-		"a PDF for any file":        {withMemory(bound, pdf), withMemory(openItem, anyFile), ""},
-		"the same for the two":      {withMemory(bound, pdf), withMemory(openItem, pdf), ""},
-		"text for the two, as ever": {withMemory(bound, ""), withMemory(openItem, ""), ""},
+		"a PDF for a text":              {withMemory(bound, pdf), withMemory(openItem, ""), "takes text"},
+		"a text for a PDF":              {withMemory(bound, ""), withMemory(openItem, pdf), "for text"},
+		"any file for a PDF":            {withMemory(bound, anyFile), withMemory(openItem, pdf), "takes application/pdf"},
+		"a PDF for any file":            {withMemory(bound, pdf), withMemory(openItem, anyFile), ""},
+		"the same for the two":          {withMemory(bound, pdf), withMemory(openItem, pdf), ""},
+		"any text for markdown":         {withMemory(bound, `, "media_type": "text/markdown"`), withMemory(openItem, ""), ""},
+		"any file written for PDFs":     {withMemory(bound, pdf+writes), withMemory(openItem, anyFile+writes), "writes */*"},
+		"any text written for markdown": {withMemory(bound, `, "media_type": "text/markdown"`+writes), withMemory(openItem, writes), "writes text"},
+		"a PDF written for PDFs":        {withMemory(bound, pdf+writes), withMemory(openItem, pdf+writes), ""},
+		"text for the two, as ever":     {withMemory(bound, ""), withMemory(openItem, ""), ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := loadList(t, c.list, c.item)
@@ -448,6 +455,13 @@ echo "the path of the folder, which is no envelope"
 	}
 	if _, err := readEnvelopeFile(back); err == nil || !strings.Contains(err.Error(), envelopeFile) {
 		t.Errorf("an envelope that is a link gives %v", err)
+	}
+	large := t.TempDir()
+	if err := errors.Join(os.WriteFile(filepath.Join(large, envelopeFile), nil, 0o600), os.Truncate(filepath.Join(large, envelopeFile), maxEnvelope+1)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readEnvelopeFile(large); err == nil || strings.Contains(err.Error(), "LOOM_MAX_FILE_MB") || !strings.Contains(err.Error(), "67.1 MB") {
+		t.Errorf("an envelope that is too large gives %v", err)
 	}
 	if _, err := readEnvelopeFile(t.TempDir()); err == nil || !strings.Contains(err.Error(), "returns a folder with envelope.json") {
 		t.Errorf("a folder without an envelope gives %v", err)

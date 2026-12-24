@@ -206,8 +206,11 @@ func (t Topology) checkInside(s Step) error {
 		if !ok {
 			return refuse("and binds its memory %q to %q, which this workflow does not declare (declared memory: %s)", name, s.Memory[name], namesOr(t.Memory, "none"))
 		}
-		if in.MediaType != out.MediaType && (out.MediaType == "" || !(Give{MediaType: in.MediaType}).allows(out.MediaType)) {
+		if !in.reads(out) {
 			return refuse("whose memory %q takes %s, and this workflow declares %q for %s", name, in.takesWhat(), s.Memory[name], out.takesWhat())
+		}
+		if in.Write && !out.reads(in) {
+			return refuse("which writes %s to its memory %q, and this workflow declares %q for %s", in.takesWhat(), name, s.Memory[name], out.takesWhat())
 		}
 		if in.Write && s.Each != nil {
 			return refuse("which writes to its memory %q, for every item of a list: each run starts from the same revision, so only what the last one writes would count", name)

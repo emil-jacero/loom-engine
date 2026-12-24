@@ -14,13 +14,14 @@ import (
 // written once and never changed (principle 9).
 type Artifacts struct {
 	Dir string
-	// MaxFile is how many bytes a file may have that a step takes or gives.
+	// MaxFile is how many bytes a file may have that a step hands over, or
+	// that a run starts on.
 	// 0 means DefaultMaxFile.
 	MaxFile int64
 }
 
-// DefaultMaxFile is the limit of a file that a step takes or gives. ADR 0040
-// has the measurement that it rests on.
+// DefaultMaxFile is the limit when none is set. ADR 0040 has the measurement
+// that it rests on.
 const DefaultMaxFile = 100_000_000
 
 func (a Artifacts) limit() int64 {

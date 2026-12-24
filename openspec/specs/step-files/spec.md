@@ -64,15 +64,19 @@ A memory of a workflow MAY declare a `media_type`, which MAY be a pattern. A sta
 
 ### Requirement: A file passes through every kind of step
 
-A `workflow` step SHALL hand over a file that its inner run delivered, and with `each` one file for each item. A memory of the inner workflow SHALL take no more kinds than the memory of the outer one that it is bound to may hold. `loom check` SHALL refuse a workflow step that uses a file as the question, the prompt or the list of its inner runs, and one that gives a thing as text which the inner workflow gives as a file.
+A `workflow` step SHALL hand over a file that its inner run delivered, and with `each` one file for each item. A memory of the inner workflow SHALL take everything that the memory of the outer one, which it is bound to, may hold. One with `write` SHALL also write nothing that the outer one does not take. `loom check` SHALL refuse a workflow step that uses a file as the question, the prompt or the list of its inner runs, and one that gives a thing as text which the inner workflow gives as a file.
 
 #### Scenario: A picture comes out of an inner run
 - **WHEN** a workflow step gives `chart.png/*` with `each`, and each inner run delivers a `chart.png`
 - **THEN** a later step gets one file for each item, with the bytes of its run
 
+#### Scenario: An inner workflow could write another kind
+- **WHEN** the outer memory takes `application/pdf`, and the inner memory that is bound to it takes `*/*` and has `write`
+- **THEN** `loom check` exits non-zero, and names the step and the memory
+
 ### Requirement: A file has a limit
 
-A file that a step takes or gives SHALL have at most 100 MB (100,000,000 bytes), or as many megabytes as `LOOM_MAX_FILE_MB` says. A file over the limit SHALL end the step as `invalid` at once, with no second launch, and nothing of the launch SHALL be stored. A start on such a file SHALL be refused. The reason SHALL name the file and the limit.
+A file that a step hands over, or that a run starts on, SHALL have at most 100 MB (100,000,000 bytes), or as many megabytes as `LOOM_MAX_FILE_MB` says. A larger one that is handed over SHALL end the step as `invalid` at once, with no second launch, and nothing of the launch SHALL be stored. A start on a larger one SHALL be refused. The reason SHALL name the file and the limit. A file that came in SHALL stay in the run, whatever the limit is later.
 
 #### Scenario: A step hands over a file that is too large
 - **WHEN** a step hands over `chart.png` with 100,000,001 bytes
@@ -81,6 +85,10 @@ A file that a step takes or gives SHALL have at most 100 MB (100,000,000 bytes),
 #### Scenario: A person allows larger files
 - **WHEN** `LOOM_MAX_FILE_MB` is 150, and a step hands over the same file
 - **THEN** the run goes on
+
+#### Scenario: The limit is lower when the run goes on
+- **WHEN** a run with a file of 120 MB waits at a gate, and `loom serve` starts again without `LOOM_MAX_FILE_MB`
+- **THEN** the next step gets the file
 
 ### Requirement: No content of a file stands in a text
 

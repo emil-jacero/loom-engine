@@ -11,7 +11,7 @@ Status: that such a thing travels as a file was decided by the owner, 2026-12-23
 3. **A step that takes a file gets a folder,** as the argument `files`. The bundle names the place of each file and its digest.
 4. **A memory declares what it takes,** with `media_type`. One that declares nothing takes text only.
 5. **The kernel follows no link in a folder that a step returned.** It would read a file of the person for the step.
-6. **A file has at most 100 MB,** and `LOOM_MAX_FILE_MB` changes that. A file over the limit ends the step at once: a second launch would make the same file and cost the same again.
+6. **A file has at most 100 MB,** and `LOOM_MAX_FILE_MB` changes that. A file over the limit ends the step at once: a second launch would make the same file and cost the same again. The limit holds when a file comes in, and not again when a step takes it.
 
 The limit rests on this measurement, on a busy computer with 16 processors, with the engine of Loom. The time is that of a whole step, in seconds:
 
