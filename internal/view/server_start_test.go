@@ -117,6 +117,16 @@ func answer(resp *http.Response) (int, string) {
 	return resp.StatusCode, string(raw)
 }
 
+// sentence reads the error of an answer of the API, {"error": <sentence>}, and
+// gives the whole answer when it has another form.
+func sentence(raw string) string {
+	var refused struct{ Error string }
+	if json.Unmarshal([]byte(raw), &refused) != nil || refused.Error == "" {
+		return raw
+	}
+	return refused.Error
+}
+
 // queuedID reads the id of the answer to a POST /api/runs, which must be 201.
 func queuedID(t *testing.T, resp *http.Response) string {
 	t.Helper()
@@ -149,16 +159,17 @@ func TestAPostOfAStartAnswers201WithTheIDOfTheQueuedRun(t *testing.T) {
 
 func TestAPostOfAStartHandsStartEveryFieldOfTheRequest(t *testing.T) {
 	// Scenario: A run is queued
-	// Fails when: the route drops or swaps a field of the JSON object (workflow, question, prompt or each memory value) on its way to Start
+	// Fails when: the route drops or swaps a field of the JSON object (workflow, question, prompt, each memory value or each gate that is off) on its way to Start
 	h, s := startOnLoopback(t)
 	body := `{"workflow": "stub", "question": "why is the sky blue?", "prompt": "Keep it short.",
-		"memory": ["recall=team-lessons@2", "lessons=fresh-lessons"]}`
+		"memory": ["recall=team-lessons@2", "lessons=fresh-lessons"], "without": ["check"]}`
 	queuedID(t, serve(h, postRuns(body)))
 	want := []view.StartRequest{{
 		Workflow: "stub",
 		Question: "why is the sky blue?",
 		Prompt:   "Keep it short.",
 		Memory:   []string{"recall=team-lessons@2", "lessons=fresh-lessons"},
+		Without:  []string{"check"},
 	}}
 	if got := s.calls(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("Start got %+v, want %+v", got, want)
@@ -221,7 +232,7 @@ func TestARefusedStartShowsTheMessageOfLoomStart(t *testing.T) {
 	h, s := startOnLoopback(t)
 	s.refuse = errors.New(noWorkflowRefusal)
 	_, raw := answer(serve(h, postRuns(`{"workflow": "recall", "question": "what did people say?"}`)))
-	if strings.TrimSpace(raw) != noWorkflowRefusal {
+	if sentence(raw) != noWorkflowRefusal {
 		t.Fatalf("the answer to a refused start is\n%s\nwant the message of loom start\n%s", raw, noWorkflowRefusal)
 	}
 }

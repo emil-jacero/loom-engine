@@ -1,6 +1,7 @@
 // Command loom checks workflow folders, starts runs, shows them, answers their
 // gates on the command line or on a page, abandons them, reads the revisions
-// of artifacts, runs the kernel loop, and serves the viewer of the runs.
+// of artifacts, runs the kernel loop, and serves the viewer of the runs and its
+// web API.
 package main
 
 import (
@@ -21,9 +22,9 @@ import (
 	"strings"
 	"syscall"
 	"text/tabwriter"
-	"time"
 	"unicode/utf8"
 
+	"github.com/emil-jacero/loom-engine/internal/engine"
 	"github.com/emil-jacero/loom-engine/internal/kernel"
 )
 
@@ -31,7 +32,7 @@ const usage = `usage:
   loom check <workflow>                validate a workflow folder without
                                        starting a run or touching LOOM_HOME
   loom start <workflow> "<question>" [--memory <memory>=<name>[@<revision>]]...
-                                     [--prompt "<text>"]
+                                     [--prompt "<text>"] [--without <gate>]...
                                        start a run and print its id. A
                                        workflow is a folder holding
                                        workflow.json (by path or under
@@ -49,6 +50,11 @@ const usage = `usage:
                                        question is the name of the workflow
                                        to learn from, as loom status lists it,
                                        and a run of that workflow has to exist
+                                       Each --without switches an optional
+                                       gate of the workflow off for this run,
+                                       which then goes on with the answer
+                                       that the workflow names for it. A gate
+                                       of an inner run is <step>/<gate>
   loom status [run]                    list the runs, or show one
   loom answer <run> <answer> [--comment "..."] [--feedback <file>]
                [--field <name>=<value>]...
@@ -99,10 +105,12 @@ const usage = `usage:
                                        loom:<name>, where they take a name
   loom artifact list --run <run>       list what a run took in when it
                                        started and each revision it wrote
-  loom serve [--drain] [--poll 1s] [--timeout 30m]
-                                       launch the steps of ready runs. Every
+  loom serve [--drain] [--poll 1s] [--timeout 30m] [--parallel 4]
+                                       launch the steps of ready runs, up to
+                                       --parallel at the same time, each of
+                                       another run. Every
                                        --poll it looks for a ready run, and
-                                       reads the status of the run whose step
+                                       reads the status of each run whose step
                                        is launched: it cuts the launch of a
                                        stopping run and ends the run as
                                        abandoned. At its start it ends each
@@ -115,14 +123,32 @@ const usage = `usage:
                                        and each request to the API needs it,
                                        in the header Authorization: Bearer
                                        or in ?token=
+  loom up [--addr <host:port>] [--poll 1s] [--timeout 30m] [--parallel 4]
+                                       loom serve and loom view in one
+                                       process: run the steps, and serve the
+                                       viewer and the web API that a program
+                                       drives Loom with
+
+  loom engine [start|remove]           show the Dagger engine that Loom starts
+                                       for itself, start it, or take it away
+                                       with its volume. It has no network, and
+                                       its one way out is the gateway of a
+                                       running loom
 
 environment:
   LOOM_HOME       where loom.db and artifacts/ are (default .loom)
   LOOM_WORKFLOWS  where workflow folders are (default workflows)
   LOOM_DAGGER     the dagger binary (default dagger)
   EDITOR          the editor that loom artifact edit starts, with arguments
-  LOOM_PROXY_ADDR  where serve listens for the engine's model calls
-                   (default: the Docker bridge address, any port)
+  LOOM_ENGINE     closed (default): run the steps on Loom's own engine, which
+                  has no network. open: run them on the engine that Dagger
+                  uses, with an open network; each run then says so
+  LOOM_ENGINE_NAME  the name of Loom's own engine (default loom-engine)
+  LOOM_ENGINE_HOSTS  more hosts that the engine may read images and modules
+                  from, with commas, such as quay.io,*.quay.io
+  LOOM_PROXY_ADDR  with the open engine, where serve and up listen for the
+                  engine's model calls
+                  (default: the Docker bridge address, any port)
   LOOM_CONNECTIONS  the file of your connections to outside services, which a
                    step reaches without holding a key (default
                    loom/connections.json in your folder for settings)
@@ -144,8 +170,16 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return errors.New("no command\n" + usage)
 	}
 	cmd, rest := args[0], args[1:]
-	if cmd == "check" {
+	switch cmd {
+	case "check":
 		return checkWorkflow(rest, out)
+	case "engine":
+		return engineCommand(ctx, rest, out)
+	case engine.RelayCommand: // Loom runs it in the container of its engine
+		if len(rest) != 1 {
+			return errors.New("the relay takes the folder of the doors")
+		}
+		return engine.Relay(ctx, rest[0])
 	}
 	home := env("LOOM_HOME", ".loom")
 	if err := os.MkdirAll(home, 0o755); err != nil {
@@ -157,7 +191,11 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	}
 	defer store.Close()
 	artifacts := kernel.Artifacts{Dir: filepath.Join(home, "artifacts")}
-	runner := kernel.Dagger{Bin: env("LOOM_DAGGER", "dagger")}
+	runner, err := newRunner(store)
+	if err != nil {
+		return err
+	}
+	defer runner.Closed.Close()
 
 	switch cmd {
 	case "start":
@@ -176,6 +214,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return serve(ctx, store, runner, artifacts, rest)
 	case "view":
 		return serveView(ctx, store, runner, rest, out)
+	case "up":
+		return up(ctx, store, runner, artifacts, rest, out)
 	case "feedback":
 		return feedback(store, rest, out)
 	case "artifact":
@@ -203,16 +243,25 @@ func checkWorkflow(args []string, out io.Writer) error {
 		return err
 	}
 	fmt.Fprintf(out, "%s: valid\n", wf.Topology.Name)
+	for _, line := range wf.Topology.UnboundMemory() {
+		fmt.Fprintf(out, "note: %s\n", line)
+	}
 	return nil
 }
 
-const startUsage = `usage: loom start <workflow> "<question>" [--memory <memory>=<name>[@<revision>]]... [--prompt "<text>"]`
+const startUsage = `usage: loom start <workflow> "<question>" [--memory <memory>=<name>[@<revision>]]... [--prompt "<text>"] [--without <gate>]...`
 
 // memoryFlags collects the values of --memory, once for each flag.
 type memoryFlags []string
 
 func (f *memoryFlags) String() string     { return strings.Join(*f, " ") }
 func (f *memoryFlags) Set(v string) error { *f = append(*f, v); return nil }
+
+// gateFlags collects the values of --without, once for each flag.
+type gateFlags []string
+
+func (f *gateFlags) String() string     { return strings.Join(*f, " ") }
+func (f *gateFlags) Set(v string) error { *f = append(*f, v); return nil }
 
 // oldSlotFlag notes --slot, the old name of --memory, so that start refuses
 // it with the new name. It reads as a boolean flag, so that --slot with a
@@ -272,18 +321,28 @@ func (f *promptFlag) check() error {
 // already, becomes the artifact <run>/snapshot. The revisions are added
 // together with the run.
 func start(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args []string, out io.Writer) error {
-	return startWith(ctx, store, runner, args, out, workflowDir)
+	return startWith(ctx, store, runner, args, out, workflowDir, startedAs{})
+}
+
+// startedAs is what a start over the web API says and loom start does not:
+// who starts the run, and the key of the start.
+type startedAs struct {
+	by  kernel.Actor
+	key string
 }
 
 // startWith is start with the workflow folder resolved by resolve: loom
-// start takes a path or a short name, the viewer only a name of its list.
-func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args []string, out io.Writer, resolve func(string) (string, error)) error {
+// start takes a path or a short name, the viewer only a name of its list. as
+// says who starts the run, and is empty for loom start.
+func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, args []string, out io.Writer, resolve func(string) (string, error), as startedAs) error {
 	fs := flag.NewFlagSet("start", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var memory memoryFlags
 	fs.Var(&memory, "memory", "")
 	var prompt promptFlag
 	fs.Var(&prompt, "prompt", "")
+	var without gateFlags
+	fs.Var(&without, "without", "")
 	var slot oldSlotFlag
 	fs.Var(&slot, "slot", "")
 	pos, err := parseInterspersed(fs, args)
@@ -319,6 +378,11 @@ func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 			}
 		}
 	}
+	for _, gate := range without {
+		if err := wf.Topology.SwitchOff(gate); err != nil {
+			return fmt.Errorf("start: --without: %w", err)
+		}
+	}
 	if err := wf.Topology.CheckGrants(); err != nil {
 		return fmt.Errorf("start: %w", err)
 	}
@@ -339,6 +403,7 @@ func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 	r := kernel.NewRun(kernel.NewRunID(), module, digest, topology, input)
 	r.Memory = bound
 	r.Modules = pinned
+	r.StartedBy, r.Key = as.by, as.key
 	if topology.Snapshot != nil {
 		name := strings.TrimSpace(pos[1])
 		frozen, found, err := store.Freeze(name, bound)
@@ -350,13 +415,17 @@ func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 		}
 		r.Snapshot = &frozen
 	}
+	giver := "person"
+	if by := r.Starter(); by.Kind != kernel.ActorPerson {
+		giver = by.Kind + " " + by.Name
+	}
 	takeIn := func(name, text string) error {
 		digest, err := store.Artifacts.Put([]byte(text))
 		if err != nil {
 			return err
 		}
 		r.TookIn = append(r.TookIn, kernel.ArtifactRef{Name: name, MediaType: "text/plain", Digest: digest,
-			Why: "The " + name + " of the run, as the person gave it."})
+			Why: "The " + name + " of the run, as the " + giver + " gave it."})
 		return nil
 	}
 	if err := takeIn(kernel.QuestionName, pos[1]); err != nil {
@@ -476,6 +545,10 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 		return err
 	}
 	fmt.Fprintf(out, "run       %s\nworkflow  %s\nstatus    %s\nstate     %s\n", r.ID, r.Workflow, r.Status, r.State)
+	gateLines(r.Topology, out)
+	if err := innerLines(store, r, entries, out); err != nil {
+		return err
+	}
 	// One line for each bound memory: the revision that every step reads. A
 	// memory with write that is bound to a name with no revision says so.
 	bound, err := kernel.ReadBoundMemory(entries)
@@ -504,6 +577,23 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 		fmt.Fprintf(out, "answers   %s\n", strings.Join(step.Answers, ", "))
 		fmt.Fprintf(out, "gate      %s\n", step.GateKindOf())
 		fmt.Fprintf(out, "methods   %s\n", strings.Join(step.GateMethods(), ", "))
+	}
+
+	// Whether the network of the steps was closed. One launch on an open
+	// engine is enough to say that it was not.
+	var used *kernel.EngineUse
+	for _, e := range entries {
+		if e.Event != kernel.EventEngine || used != nil && used.Network == kernel.NetworkOpen {
+			continue
+		}
+		u, err := kernel.ReadEngineUse(e)
+		if err != nil {
+			return err
+		}
+		used = &u
+	}
+	if used != nil {
+		fmt.Fprintf(out, "network   %s\n", used)
 	}
 
 	// The last step that ended shows what a gate asks about, or why a run
@@ -537,7 +627,17 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 			if err != nil {
 				return err
 			}
+			if c.Actor.Kind == kernel.ActorProgram { // not the step, but the engine for it
+				line += " (" + c.Actor.Name + ")"
+			}
 			line += " " + c.String()
+		}
+		if e.Event == kernel.EventEngine {
+			used, err := kernel.ReadEngineUse(e)
+			if err != nil {
+				return err
+			}
+			line += " " + used.String()
 		}
 		fmt.Fprintln(out, line)
 	}
@@ -680,25 +780,18 @@ func readFieldFlags(store *kernel.SQLite, run string, flags []string) (map[strin
 func serve(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, artifacts kernel.Artifacts, args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	drain := fs.Bool("drain", false, "stop when no run is ready")
-	poll := fs.Duration("poll", time.Second, "how often to look for a ready run, and to read the status of a launched run")
-	timeout := fs.Duration("timeout", 30*time.Minute, "the time limit of one launch")
+	poll := fs.Duration("poll", defaultPoll, "how often to look for a ready run, and to read the status of a launched run")
+	timeout := fs.Duration("timeout", defaultTimeout, "the time limit of one launch")
+	parallel := fs.Int("parallel", defaultParallel, parallelUsage)
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	// Every model call of a step goes through the proxy, which sets the
-	// step's tool list (ADR 0007) and records the call in the store's
-	// journal (ADR 0021).
-	proxy, err := kernel.StartModelProxy(os.Getenv("LOOM_PROXY_ADDR"), os.Getenv("ANTHROPIC_BASE_URL"), store)
+	l, err := openLoop(ctx, store, runner, artifacts, *poll, *timeout, *parallel)
 	if err != nil {
 		return err
 	}
-	defer proxy.Close()
-	// Every other call of a step to the outside goes through the gateway, on
-	// the same listener.
-	proxy.Serve(kernel.NewGateway(store))
-	runner.Proxy = proxy
-	k := kernel.Kernel{Store: store, Runner: runner, Artifacts: artifacts, Timeout: *timeout, Poll: *poll}
-	return k.Serve(ctx, *poll, *drain)
+	defer l.Close()
+	return l.Serve(ctx, *poll, *drain)
 }
 
 func env(name, fallback string) string {

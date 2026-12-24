@@ -28,6 +28,10 @@ loom-engine/
 │   ├── git_memory.go       # the memory of git and the programs that it starts, on Linux
 │   ├── oci_kind.go         # OCIKind: a manifest of a registry, with oras-go (ADR 0027)
 │   ├── web.go              # WebReader: a web page for a capture
+│   ├── inner.go            # what a manifest says about a workflow step, and its checks (ADR 0037)
+│   ├── inner_store.go      # the table of the inner runs, and their start
+│   ├── inner_run.go        # what the kernel does with inner runs
+│   ├── gate_off.go         # optional gates that are switched off
 │   ├── runner.go           # Runner
 │   ├── dagger.go           # Runner: dagger api call
 │   ├── proxy.go            # ModelProxy: sets the tool list of every model call (ADR 0007) and records it (ADR 0021)
@@ -41,15 +45,22 @@ loom-engine/
 │   ├── connector_github.go # the connector github: git and the REST API
 │   ├── gateway.go          # Gateway: calls through a connection (ADR 0033)
 │   ├── gateway_reads.go    # Gateway: reads by host (ADR 0034)
+│   ├── closed_engine.go    # ClosedEngine: what leaves the engine of Loom, and for whom (ADR 0036)
+│   ├── module_build.go     # builds the modules of a step before it runs
+│   ├── module_commands.go  # refuses a step module whose commands keep Dagger's API
+│   ├── engine_use.go       # the entry that says which engine a run used
 │   ├── scrub.go            # takes the key out of a reply
 │   ├── outside_calls.go    # the entries of a call to the outside
 │   ├── outside_launch.go   # the addresses that a launch gets as arguments
 │   ├── fake_test.go        # fake Runner, with kill points
 │   └── testdata/           # a stand-in for the dagger CLI, for tests without an engine
+├── internal/engine/        # the engine of Loom: start, find, remove, the door and the relay (ADR 0036)
+├── internal/enginetest/    # the engine that the integration tests share
 ├── internal/view/          # the viewer that loom view serves (ADR 0020)
 │   ├── fold.go             # Doc: FoldWhole folds a run's journal as it is now, Fold as it stood after one entry
 │   ├── layout.go           # Drawing: the layout of a workflow drawing
 │   ├── server.go           # Server: the HTTP API, the page and the Host, Origin and token guard
+│   ├── inner.go            # the inner runs in the document of a run
 │   ├── stream.go           # the live stream of a run, as server-sent events
 │   ├── page/               # index.html, app.js, style.css, built into the binary
 │   └── testdata/golden/    # the expected drawing of each workflow
@@ -59,7 +70,9 @@ loom-engine/
 │   │   └── tests/          # role.py and lessons.py, without Dagger
 │   └── tools/              # search, fetch
 ├── workflows/              # one folder for each workflow: workflow.json and modules/<step>/
-│   └── deep-research/      # steps scope, research, write
+│   ├── deep-research/      # steps scope, research, write
+│   ├── stub-item/          # a process step and an optional gate, with no model
+│   └── stub-list/          # a workflow step over a list, and a process step
 ├── test/modules/           # helper modules of tests: stub-page, read-snapshot, probe, outside
 ├── test/restart.sh         # end-to-end restart test
 └── docs/
@@ -70,7 +83,7 @@ loom-engine/
 ```go
 type Topology struct { Schema, Name, Entry string; Steps []Step /* , Feedback, Memory, Snapshot, Kinds */ }
 type Step struct {
-    ID, Kind   string            // Kind: "agent" or "gate"
+    ID, Kind   string            // Kind: "agent", "process", "workflow" or "gate"
     Module     string            // agent: the Dagger module (a local path or a pinned Git reference); it runs the function run
     Takes      []Take            // agent: what the step gets; nil only in a stored run from before the declarations
     Gives      []Give            // agent: what the step hands over; nil as above
@@ -89,7 +102,7 @@ type Step struct {
 }
 
 type Outcome string // done, ask, escalate, limit, invalid
-type Status  string // ready, running, waiting, delivered, abandoned, stopping
+type Status  string // ready, running, waiting, inside, delivered, abandoned, stopping
 
 type Run struct {
     ID, Workflow, Module, ModuleDigest string // Module: the workflow folder
@@ -99,7 +112,8 @@ type Run struct {
     State    string             // a step id
     Status   Status
     Visits   map[string]int     // times each step was entered
-    Launches int                // launches of the current step: 0, 1 or 2
+    Launches int                // launches of the current step
+    Cut      int                // how many of them a stop of the kernel cut (ADR 0039)
 }
 
 // Next returns where the run goes after result: an outcome of an agent step,
@@ -115,6 +129,11 @@ type Store interface {
     Bundle(Run) ([]byte, error)          // the step's input, built from the store
     Begin(Run, bundle []byte) error      // start record, status running, Launches+1
     Retry(Run, reason string) error      // loom.retry record, status ready
+    CutLaunch(Run) error                 // the same, for a launch that the stop of this kernel cut
+    OpenInner(Run, bundle []byte, inputs []json.RawMessage) error // start record, status inside, one row for each item
+    NextInside() (Run, bool, error)      // a run whose inner runs let it go on
+    StartInner(Run) ([]InnerRun, error)  // inner runs up to the limit, each with its row in one transaction
+    PassGate(Run) error                  // the answer of an optional gate that is off
     Finish(Run, Record, state string, Status, visits map[string]int) error
     AnswerGate(run string, a GateAnswer) ([]string, error) // answer record and Next(), together
     Abandon(run, by, reason string) (Status, error) // a person's end of an open run
@@ -246,12 +265,16 @@ A role's reply is its output. `scope` replies with the plan as one JSON object, 
 ```
 loom serve
 ├─ store.Requeue()                       # once, at startup
-└─ Tick()                                # repeated
+└─ next()                                # repeated, with up to --parallel launches at work, each of another run
+   ├─ if run := store.NextInside(): start its inner runs, or end its step; return      # inner_run.go
    ├─ run := store.NextReady()
-   ├─ if run.Launches == 2: store.Finish(run, invalid, …); return     # principle 2
+   ├─ if its gate is off: store.PassGate(run); return                 # gate_off.go
+   ├─ if a workflow step: store.OpenInner(run, bundle, inputs); return
+   ├─ if run.Launches - run.Cut == 2: store.Finish(run, invalid, …); return     # principle 2
    ├─ bundle := store.Bundle(run)
    ├─ store.Begin(run, bundle)
    ├─ out, err := runner.Launch(ctx, module, step, bundle)            # with a time limit
+   ├─ if the kernel stops and cut it: store.CutLaunch(run); return
    ├─ env, err2 := ParseEnvelope(out)
    ├─ things, err3 := Handed(env, step, kinds)                        # what the step gives, with kinds and fields
    ├─ if err, err2 or err3: store.Retry(run, reason); return

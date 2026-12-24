@@ -1,0 +1,20 @@
+{
+  "nodes": [
+    {"id": "abandon", "kind": "abandon"},
+    {"id": "deliver", "kind": "deliver"},
+    {"id": "score", "kind": "workflow"},
+    {"id": "sort", "kind": "process"}
+  ],
+  "edges": [
+    {"from": "score", "to": "abandon", "label": "ask"},
+    {"from": "score", "to": "sort", "label": "done"},
+    {"from": "score", "to": "abandon", "label": "escalate"},
+    {"from": "score", "to": "abandon", "label": "invalid"},
+    {"from": "score", "to": "abandon", "label": "limit"},
+    {"from": "sort", "to": "abandon", "label": "ask"},
+    {"from": "sort", "to": "deliver", "label": "done"},
+    {"from": "sort", "to": "abandon", "label": "escalate"},
+    {"from": "sort", "to": "abandon", "label": "invalid"},
+    {"from": "sort", "to": "abandon", "label": "limit"}
+  ]
+}

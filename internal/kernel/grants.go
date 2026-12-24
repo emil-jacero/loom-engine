@@ -66,7 +66,7 @@ func (g Grant) check() error {
 			return errors.New("is for hosts and has acts or on, and a step only reads from a host")
 		}
 		for _, host := range g.Hosts {
-			if err := checkHost(host); err != nil {
+			if err := CheckHost(host); err != nil {
 				return fmt.Errorf("names the host %q, which %w", host, err)
 			}
 		}
@@ -89,9 +89,19 @@ func (g Grant) check() error {
 	return nil
 }
 
-// checkHost refuses what is no plain name of a host, with a port or without.
-func checkHost(host string) error {
+// CheckHost refuses what is no plain name of a host, with a port or without.
+func CheckHost(host string) error {
+	if host == anyHost {
+		return nil
+	}
 	name := host
+	if under, ok := strings.CutPrefix(host, "*."); ok {
+		// With a port, or for an address, a * would say more than it seems to.
+		if !hostPattern.MatchString(under) || !strings.Contains(under, ".") || addressEnd.MatchString(under) {
+			return errors.New("has a * before something that is no name with a dot, such as *.example.org")
+		}
+		return nil
+	}
 	if h, port, err := net.SplitHostPort(host); err == nil && !strings.Contains(host, "/") {
 		if n, err := strconv.ParseUint(port, 10, 16); err != nil || n == 0 {
 			return errors.New("has no port that can be read")
@@ -102,10 +112,13 @@ func checkHost(host string) error {
 		return nil
 	}
 	if !hostPattern.MatchString(name) {
-		return errors.New("is no name of a host in lowercase, such as pypi.org, with no scheme, no path and no *")
+		return errors.New("is no name of a host in lowercase, such as pypi.org, with no scheme and no path (*.example.org is every name under example.org, and * every public host)")
 	}
 	return nil
 }
+
+// addressEnd is the end of an address, because no name ends in a number.
+var addressEnd = regexp.MustCompile(`(^|\.)[0-9]+$`)
 
 var hostPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$`)
 
@@ -137,6 +150,11 @@ func (s Step) checkGrants() error {
 func (t Topology) CheckGrants() error {
 	var connections map[string]Connection
 	for _, s := range t.Steps {
+		if s.Inner != nil {
+			if err := s.Inner.Topology.CheckGrants(); err != nil {
+				return fmt.Errorf("step %s: %w", s.ID, err)
+			}
+		}
 		if len(grantedConnections(s.Grants)) == 0 {
 			continue
 		}

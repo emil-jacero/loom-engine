@@ -30,7 +30,7 @@ func Declare(manifest string, envelopes map[string][]string) string {
 	var open []object // the steps that get their takes here
 	for _, id := range sorted(steps) {
 		s, ok := steps[id].(object)
-		if !ok || s["kind"] != "agent" {
+		if !ok || (s["kind"] != "agent" && s["kind"] != "process") {
 			continue
 		}
 		if _, ok := s["gives"]; !ok {

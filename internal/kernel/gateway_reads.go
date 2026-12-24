@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -70,6 +71,12 @@ func (g *Gateway) serveRead(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "loom: this address belongs to no step", http.StatusProxyAuthRequired)
 		return
 	}
+	g.serveReadOf(l, open, "", w, r)
+}
+
+// serveReadOf passes on or refuses one read of a caller that enter has found.
+// The note is added to the reason of a refusal.
+func (g *Gateway) serveReadOf(l *GatewayLaunch, open bool, note string, w http.ResponseWriter, r *http.Request) {
 	if open {
 		defer l.calls.Done()
 	}
@@ -84,7 +91,7 @@ func (g *Gateway) serveRead(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	refuse := func(reason string) {
-		finish(OutsideRefused, reason)
+		finish(OutsideRefused, reason+note)
 		http.Error(w, "loom: refused: "+reason, http.StatusForbidden)
 	}
 
@@ -119,6 +126,7 @@ func (g *Gateway) serveRead(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	defer context.AfterFunc(l.ctx, cancel)()
 	dial := dialRead(named)
+	l.moved.Store(time.Now().UnixNano())
 	if r.Method != http.MethodConnect {
 		finish(g.passRead(ctx, w, r, dial, &c))
 		return
@@ -155,7 +163,7 @@ func (g *Gateway) serveRead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	caller.SetReadDeadline(time.Time{}) //nolint:errcheck
-	c.Sent, c.Received = tunnel(caller, io.MultiReader(bytes.NewReader(greeting), buffered), conn)
+	c.Sent, c.Received = tunnel(caller, io.MultiReader(bytes.NewReader(greeting), buffered), conn, &l.moved)
 	finish(OutsidePassed, "")
 }
 
@@ -223,10 +231,27 @@ func grantForHost(grants []Grant, host, port string, encrypted bool) (*Grant, bo
 			if h == host && port == usual || h == net.JoinHostPort(host, port) {
 				return &grants[i], net.ParseIP(host) != nil
 			}
+			// A * stands for names only, so it never leads to an address inside.
+			if port == usual && net.ParseIP(host) == nil && hostUnder(h, host) {
+				return &grants[i], false
+			}
 		}
 	}
 	return nil, false
 }
+
+// hostUnder reports whether a host of a grant with a * covers a name: * every
+// name, and *.example.org each name that ends in .example.org.
+func hostUnder(granted, name string) bool {
+	if granted == anyHost {
+		return true
+	}
+	under, ok := strings.CutPrefix(granted, "*.")
+	return ok && strings.HasSuffix(name, "."+under)
+}
+
+// anyHost is the host of a grant to read from the whole public web.
+const anyHost = "*"
 
 // sharedAddresses is the range 100.64.0.0/10, which providers and private
 // overlay networks use inside.
@@ -286,18 +311,30 @@ func (g *Gateway) passRead(ctx context.Context, w http.ResponseWriter, r *http.R
 
 // tunnel copies bytes both ways until both sides are done or closed, and
 // returns how many went out and came back.
-func tunnel(caller net.Conn, buffered io.Reader, host net.Conn) (sent, received int64) {
+func tunnel(caller net.Conn, buffered io.Reader, host net.Conn, moved *atomic.Int64) (sent, received int64) {
 	var both sync.WaitGroup
 	both.Go(func() {
 		sent, _ = io.Copy(host, buffered)
 		closeWrite(host)
 	})
 	both.Go(func() {
-		received, _ = io.Copy(caller, host)
+		received, _ = io.Copy(caller, movingReader{host, moved})
 		closeWrite(caller)
 	})
 	both.Wait()
 	return sent, received
+}
+
+// movingReader notes when it was last read.
+type movingReader struct {
+	io.Reader
+	moved *atomic.Int64
+}
+
+func (r movingReader) Read(b []byte) (int, error) {
+	n, err := r.Reader.Read(b)
+	r.moved.Store(time.Now().UnixNano())
+	return n, err
 }
 
 // closeWrite tells the other side that nothing more comes.

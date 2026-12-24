@@ -37,6 +37,7 @@ RUN_PARAMETERS = [
     ("search_key", "Secret", False),
     ("search_url", "str", True),
     ("private_hosts", "bool", True),
+    ("gateway_proxy", "Secret | None", True),
 ]
 
 

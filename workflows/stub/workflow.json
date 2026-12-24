@@ -83,6 +83,7 @@
         },
         "methods": [
           {"kind": "command"},
+          {"kind": "viewer"},
           {"kind": "annotate", "module": "../../modules/plannotator"}
         ]
       }

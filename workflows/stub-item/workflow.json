@@ -1,0 +1,33 @@
+{
+  "schema": "loom.workflow/v1",
+  "name": "stub-item",
+  "entry": "rate",
+  "steps": {
+    "rate": {
+      "kind": "process",
+      "module": "./modules/program",
+      "config": {"do": "rate"},
+      "takes": [
+        {"input": "question"}
+      ],
+      "gives": [
+        {"name": "score", "media_type": "application/json"},
+        {"name": "note.md", "kind": "note", "media_type": "text/markdown"}
+      ],
+      "on": {
+        "done": "check"
+      }
+    },
+    "check": {
+      "kind": "gate",
+      "answers": ["approve", "reject"],
+      "gate_kind": "review",
+      "optional": true,
+      "when_off": "approve",
+      "shows": ["note.md"],
+      "on": {
+        "approve": "deliver"
+      }
+    }
+  }
+}

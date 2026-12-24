@@ -8,7 +8,7 @@ How a workflow declares that it reads a snapshot, how the question of its run na
 
 ### Requirement: A workflow declares that it reads a snapshot
 
-The topology SHALL take an optional `snapshot` block with a description. An agent step that reads the snapshot SHALL name, in its field `snapshot`, the argument of its function that takes the folder. An argument name holds lowercase letters, digits and underscores, starts with a letter, and has at most 64 characters. The kernel SHALL check the block and the field when a run is started, and SHALL refuse a topology that breaks a rule.
+The topology SHALL take an optional `snapshot` block with a description. An agent or process step that reads the snapshot SHALL name, in its field `snapshot`, the argument of its function that takes the folder. An argument name holds lowercase letters, digits and underscores, starts with a letter, and has at most 64 characters. The kernel SHALL check the block and the field when a run is started, and SHALL refuse a topology that breaks a rule.
 
 #### Scenario: A workflow with a snapshot block starts
 - **WHEN** a workflow manifest declares a `snapshot` block that has a description, and a step that names the argument `records`, and the question names a workflow that has a run

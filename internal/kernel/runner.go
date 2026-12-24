@@ -1,6 +1,19 @@
 package kernel
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+// ErrSkipRun is the error for a run that a runner should not launch.
+var ErrSkipRun = errors.New("the run is not launched")
+
+// Preparer is a runner that has something to do before a launch counts. With
+// ErrSkipRun the kernel leaves the run as it is and goes on with the next one.
+// Any other error ends the kernel. Neither takes a launch from the run.
+type Preparer interface {
+	Prepare(ctx context.Context, run Run, s Step) error
+}
 
 // Runner is the kernel's only way to reach the step modules of a workflow folder (ADR 0001).
 type Runner interface {

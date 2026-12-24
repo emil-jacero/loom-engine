@@ -53,6 +53,7 @@ func workflowFoldersEnv(t *testing.T) {
 	t.Setenv("LOOM_HOME", t.TempDir())
 	t.Setenv("LOOM_WORKFLOWS", filepath.Join(root, "workflows"))
 	t.Setenv("LOOM_DAGGER", "dagger")
+	onTestEngine(t)
 	t.Setenv("LOOM_PROXY_ADDR", "127.0.0.1:0")
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
 }

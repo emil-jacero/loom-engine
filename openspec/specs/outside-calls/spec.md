@@ -8,11 +8,19 @@ How a step reaches a service outside Loom through the gateway of the kernel: wha
 
 ### Requirement: A step declares what it may reach
 
-An `agent` step MAY declare a list `grants`. Each grant SHALL be one of two: a `connection` with `acts` and `on`, or a list `hosts`. The kernel SHALL refuse a manifest with a grant that is neither or both, a grant for a connection with no `acts` or no `on`, a host with a scheme, a path or a `*`, and grants on a gate.
+An `agent` or `process` step MAY declare a list `grants`. A `workflow` step MAY declare one too, as the most that a step of its inner run may have. Each grant SHALL be one of two: a `connection` with `acts` and `on`, or a list `hosts`. The kernel SHALL refuse a manifest with a grant that is neither or both, a grant for a connection with no `acts` or no `on`, a host with a scheme or a path, and grants on a gate.
 
 #### Scenario: A grant that leaves the acts open is refused
 - **WHEN** a step declares a grant with a `connection` and no `acts`
 - **THEN** `loom check` fails and names the step, the grant and the connection
+
+### Requirement: A star names many hosts
+
+In a grant, the host `*` SHALL stand for every public host, and `*.example.org` for each host whose name ends in `.example.org`. Neither SHALL lead to an address in a private network or on this computer. The kernel SHALL refuse a manifest with a `*` at any other place of a host.
+
+#### Scenario: A step reads the whole web
+- **WHEN** a step has a grant for the host `*`, and opens a public page and then a page at an address inside
+- **THEN** the first read passes, the second is refused, and the journal holds both
 
 ### Requirement: An entry of a grant covers a thing and its parts
 

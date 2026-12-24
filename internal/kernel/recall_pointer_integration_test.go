@@ -82,11 +82,6 @@ func TestDistillSkipsAPointerInTheFolderThatTheKernelWrote(t *testing.T) {
 			"text": "Give each claim a link to its primary source.", "expects": "Each claim has a link to its primary source."}`, records[0])},
 		standInReply{Text: "I gave my decisions with the reply tools."},
 	)
-	proxy, err := StartModelProxy("", model.URL, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer proxy.Close()
 	wfDir, err := filepath.Abs("../../workflows/recall")
 	if err != nil {
 		t.Fatal(err)
@@ -95,7 +90,7 @@ func TestDistillSkipsAPointerInTheFolderThatTheKernelWrote(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	runner := Dagger{Proxy: proxy}
+	runner := testRunner(t, model.URL, nil)
 	if err := runner.SettleBuiltinTools(&wf.Topology); err != nil {
 		t.Fatal(err)
 	}

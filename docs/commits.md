@@ -7,6 +7,7 @@ The commit rules of loom-engine are the keys `repo.rules.commit`, `repo.rules.re
 | Scope | Path |
 |---|---|
 | `kernel` | `internal/kernel/` |
+| `engine` | `internal/engine/`: the Dagger engine that Loom starts for itself |
 | `view` | `internal/view/`: the run viewer that `loom view` serves |
 | `cli` | `cmd/loom/` |
 | `research` | `workflows/deep-research/` |

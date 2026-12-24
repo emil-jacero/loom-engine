@@ -62,7 +62,7 @@ The topology gets a `snapshot` block with a description. Each step that reads th
 }
 ```
 
-Loom checks the declaration when a run starts. Only an agent step names an argument. A workflow with no `snapshot` block works as before.
+Loom checks the declaration when a run starts. Only an agent or process step names an argument. A workflow with no `snapshot` block works as before.
 
 ### 2. The question names the workflow to learn from
 

@@ -32,7 +32,7 @@ func repoPath(t *testing.T, rel string) string {
 func TestDaggerRunsTheStubToDelivered(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	runner := Dagger{}
+	runner := testRunner(t, "", nil)
 	wf, err := LoadWorkflow(repoPath(t, "workflows/stub"))
 	if err != nil {
 		t.Fatal(err)
@@ -94,7 +94,7 @@ func TestDaggerReportsAFailedCall(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	step := Step{ID: "page", Kind: KindAgent, Module: repoPath(t, "test/modules/stub-page")}
-	_, err := Dagger{}.Launch(ctx, step.Module, step, []byte(`{}`), "")
+	_, err := testRunner(t, "", nil).Launch(ctx, step.Module, step, []byte(`{}`), "")
 	if err == nil {
 		t.Fatal("a call to a missing function returned no error")
 	}
@@ -102,21 +102,16 @@ func TestDaggerReportsAFailedCall(t *testing.T) {
 
 // probe launches the function run of the test module test/modules/probe,
 // which asks the model one question. The model is a stand-in, and the engine
-// reaches it only through the proxy on the Docker bridge.
+// reaches it only through the proxy.
 func probe(t *testing.T, builtin []string, replies ...standInReply) (*modelStandIn, Envelope, error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
 	model := newModelStandIn(t, replies...)
-	proxy, err := StartModelProxy("", model.URL, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer proxy.Close()
 
 	step := Step{ID: "probe", Kind: KindAgent, Module: repoPath(t, "test/modules/probe"), BuiltinTools: builtin}
-	out, err := Dagger{Proxy: proxy}.Launch(ctx, step.Module, step, []byte(`{"input": {"question": "hi"}}`), "")
+	out, err := testRunner(t, model.URL, nil).Launch(ctx, step.Module, step, []byte(`{"input": {"question": "hi"}}`), "")
 	if err != nil {
 		return model, Envelope{}, err
 	}

@@ -30,6 +30,7 @@
   "feedback": {
     "artifacts": {
       "rating.json": {
+        "methods": [{"kind": "command"}, {"kind": "viewer"}],
         "items": {
           "path": "ratings",
           "key": "id",

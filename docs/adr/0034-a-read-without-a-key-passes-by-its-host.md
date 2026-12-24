@@ -9,6 +9,7 @@ Status: decided by the agent, 2026-12-23, in the Towpath thread `gateway`, which
 1. **The gateway is the web proxy of the step for these reads,** the way that nearly every such program knows.
 2. **An encrypted read stays encrypted from end to end.** The journal holds the host and the sizes, and not the path or the reply. The greeting of the read names its site in plain text, and the gateway refuses one for another site than the host, because many sites can stand behind one host.
 3. **A name that leads to this computer or into a private network is refused.** Its owner outside decides where it leads. A grant may name such an address itself.
+4. **A grant may hold `*`, which is every public host, or `*.example.org`** (decided by the agent, 2026-12-23, in the Towpath thread `closed-engine`). A step whose model chooses the pages cannot name them before. The journal still holds each host.
 
 ## Considered
 

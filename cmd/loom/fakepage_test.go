@@ -21,12 +21,25 @@ import (
 // calls it as it calls dagger, `<bin> api call --silent -m MODULE FUNCTION
 // ...`, and TestMain sends such a call to the stand-in below. Every other
 // run of the binary runs the tests.
+//
+// The stand-in needs no engine, so the tests run with LOOM_ENGINE=open, and
+// start none. A test that runs a real module calls onTestEngine.
 func TestMain(m *testing.M) {
-	if len(os.Args) > 1 && os.Args[1] == "api" {
-		os.Exit(fakeDagger(os.Args[1:]))
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "api":
+			os.Exit(fakeDagger(os.Args[1:]))
+		case "session", "version": // the build of a real module, and its engine
+			os.Exit(realDagger(os.Args[1:]))
+		}
 	}
+	engineOfTheTests = os.Getenv("LOOM_ENGINE")
+	os.Setenv("LOOM_ENGINE", "open") //nolint:errcheck
 	os.Exit(m.Run())
 }
+
+// engineOfTheTests is LOOM_ENGINE as the test command was given it.
+var engineOfTheTests string
 
 // fakeScriptEnv names the file of the stand-in for dagger that answers a
 // workflow module from files (internal/kernel/testdata/fake-dagger.sh).

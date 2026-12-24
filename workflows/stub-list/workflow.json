@@ -1,0 +1,36 @@
+{
+  "schema": "loom.workflow/v1",
+  "name": "stub-list",
+  "entry": "score",
+  "steps": {
+    "score": {
+      "kind": "workflow",
+      "workflow": "stub-item",
+      "each": {"of": {"input": "question"}, "limit": 2},
+      "inputs": {
+        "question": {"item": true}
+      },
+      "gives": [
+        {"name": "score", "media_type": "application/json"},
+        {"name": "note.md/*", "kind": "note", "media_type": "text/markdown"}
+      ],
+      "on": {
+        "done": "sort"
+      }
+    },
+    "sort": {
+      "kind": "process",
+      "module": "../stub-item/modules/program",
+      "config": {"do": "sort"},
+      "takes": [
+        {"step": "score", "name": "score"}
+      ],
+      "gives": [
+        {"name": "sorted", "media_type": "application/json"}
+      ],
+      "on": {
+        "done": "deliver"
+      }
+    }
+  }
+}

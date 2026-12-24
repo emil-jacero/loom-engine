@@ -41,15 +41,16 @@ func runOutsideLooking(t *testing.T, store *SQLite, connections, script, lookFor
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	proxy, err := StartModelProxy("", "", store)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { proxy.Close() })
 	t.Setenv("LOOM_CONNECTIONS", writeConnections(t, connections))
-	proxy.Serve(NewGateway(store))
+	runner := testRunner(t, "", store)
+	first, _, _ := strings.Cut(script, "\n")
+	address, asked := strings.CutPrefix(first, moduleReads)
+	if !asked {
+		address = ""
+	}
 	config, err := json.Marshal(map[string]any{
-		"script": script, "look_for": []string{lookFor[:9], lookFor[9:]},
+		"module_reads": address,
+		"script":       script, "dagger_api": strings.HasPrefix(script, withDaggerAPI), "look_for": []string{lookFor[:9], lookFor[9:]},
 		"ask_for": []string{"env://STANDIN_KEY", "file:///proc/self/environ", "cmd://printenv STANDIN_KEY"}})
 	if err != nil {
 		t.Fatal(err)
@@ -62,7 +63,7 @@ func runOutsideLooking(t *testing.T, store *SQLite, connections, script, lookFor
 	if err := store.CreateRun(r); err != nil {
 		t.Fatal(err)
 	}
-	k := &Kernel{Store: store, Runner: Dagger{Proxy: proxy}, Artifacts: store.Artifacts, Timeout: 4 * time.Minute}
+	k := &Kernel{Store: store, Runner: runner, Artifacts: store.Artifacts, Timeout: 4 * time.Minute}
 	if err := k.Serve(ctx, 0, true); err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +184,7 @@ func TestAStepUsesAServiceWithoutTheKey(t *testing.T) {
 	address := []byte(line)
 	slices.Reverse(address)
 	before := service.calls()
-	resp, err := http.Get(string(address) + "/items")
+	resp, err := lastClient(t).Get(string(address) + "/items")
 	if err != nil {
 		t.Fatal(err)
 	}

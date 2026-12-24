@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -31,16 +32,28 @@ type Dagger struct {
 	// BuiltinTools is the default for a step whose topology has no
 	// builtin_tools list. The MVP's default is empty.
 	BuiltinTools []string
+
+	// Closed is the engine of Loom, whose network is closed. Nil means the
+	// engine that the dagger command finds by itself, with an open network.
+	Closed *ClosedEngine
+	// Engines records on which engine a run was launched. Nil records nothing.
+	Engines EngineJournal
 }
 
 var _ Runner = Dagger{}
 
 // SettleBuiltinTools applies d.BuiltinTools to each agent step of t whose
 // builtin_tools list is omitted (nil), preserves explicit empty and non-empty
-// lists, leaves gate steps untouched, and refuses any entry that is not a tool
+// lists, does the same for the workflow of each workflow step, leaves gate
+// steps untouched, and refuses any entry that is not a tool
 // of Dagger's own (ADR 0007).
 func (d Dagger) SettleBuiltinTools(t *Topology) error {
 	for i, s := range t.Steps {
+		if s.Inner != nil {
+			if err := d.SettleBuiltinTools(&s.Inner.Topology); err != nil {
+				return err
+			}
+		}
 		if s.Kind != KindAgent {
 			continue
 		}
@@ -54,6 +67,9 @@ func (d Dagger) SettleBuiltinTools(t *Topology) error {
 	return nil
 }
 
+// dangEval is the tool of Dagger that runs code which the model writes.
+const dangEval = "DangEval"
+
 func (s Step) checkBuiltinTools() error {
 	if s.Kind != KindAgent {
 		return nil
@@ -62,9 +78,42 @@ func (s Step) checkBuiltinTools() error {
 		if !isBuiltinTool(name) {
 			return fmt.Errorf("topology: step %s: builtin_tools names %q, which is not a tool of Dagger's own", s.ID, name)
 		}
+		if name == dangEval {
+			return fmt.Errorf("topology: step %s: builtin_tools names %s, with which a model runs code of its own on Dagger's API, past the gateway", s.ID, name)
+		}
 	}
 	return nil
 }
+
+// Prepare gets the engine ready before the kernel counts a launch. So an
+// engine that cannot start costs no run its launches.
+func (d Dagger) Prepare(ctx context.Context, run Run, s Step) error {
+	if d.Closed == nil {
+		return nil
+	}
+	if err := d.Closed.Open(ctx); err != nil {
+		return fmt.Errorf("the engine of Loom: %w", err)
+	}
+	if d.Engines == nil || len(s.Grants) > 0 {
+		return nil
+	}
+	// The steps of a run are copied when it starts, and the code of their
+	// modules is not. So a run that started before its step got a grant, such
+	// as one from before the network was closed, would be refused everything.
+	now, err := LoadWorkflow(run.Module)
+	if err != nil {
+		// Nobody can tell. A run from before the closed engine rather waits.
+		if before, err := d.Engines.BeganBeforeEngines(run.ID); err != nil || !before {
+			return err
+		}
+	} else if step, ok := now.Topology.Step(s.ID); !ok || len(step.Grants) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%w: it began before its step %s got a grant for what it reads. "+
+		"It waits. Finish it with LOOM_ENGINE=open loom serve, or give it up with loom abandon %s", ErrSkipRun, s.ID, run.ID)
+}
+
+var _ Preparer = Dagger{}
 
 // Launch writes the bundle to a file and passes it to the step's function. A
 // file has no size limit. One command-line argument holds at most 128 KB.
@@ -74,6 +123,9 @@ func (s Step) checkBuiltinTools() error {
 // the kernel wrote, as --<argument> <folder>, with each underscore of the
 // argument written as a hyphen (docs/snapshots.md, stage 5). The kernel owns that
 // folder: Launch reads its path and changes nothing in it.
+//
+// A process step gets no way to a model: no address of the proxy, no key of a
+// provider and no --allow-llm. A module that asks for a model fails there.
 func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte, snapshotFolder string) ([]byte, error) {
 	dir, err := os.MkdirTemp("", "loom-launch-*")
 	if err != nil {
@@ -87,7 +139,8 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 
 	targetModule := s.Module
 	fn := "run"
-	allowLLM := IsRemoteModuleRef(s.Module)
+	withModel := s.Kind != KindProcess
+	allowLLM := withModel && IsRemoteModuleRef(s.Module)
 
 	args := []string{"--bundle", path}
 	if s.Snapshot != "" && snapshotFolder != "" {
@@ -104,33 +157,95 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 		// and hands it to the function as a secret.
 		args = append(args, "--"+strings.ReplaceAll(arg, "_", "-"), "env://"+s.Secrets[arg])
 	}
-	if d.Proxy == nil {
-		if len(s.Grants) > 0 {
-			return nil, fmt.Errorf("step %s has grants, and this runner has no gateway", s.ID)
-		}
-		return d.callModule(ctx, dir, modelEnv(os.Environ(), ""), targetModule, fn, allowLLM, args...)
-	}
-
-	// The proxy records the launch's model calls under the run and the step
-	// of its bundle.
+	// The proxy and the gateway record the calls of the launch under the run
+	// and the step of its bundle.
 	var ids struct {
 		Run  string `json:"run"`
 		Step string `json:"step"`
 	}
-	if err := json.Unmarshal(bundle, &ids); err != nil {
+	if err := json.Unmarshal(bundle, &ids); err != nil && (d.Proxy != nil || d.Closed != nil) {
 		return nil, fmt.Errorf("bundle: %w", err)
 	}
-	outside, err := d.openOutside(ctx, s, ids.Run, ids.Step)
+	if d.Engines != nil {
+		if err := d.Engines.EngineUsed(ids.Run, ids.Step, d.engineUse()); err != nil {
+			return nil, err
+		}
+	}
+	leave, err := d.Closed.begin(ctx, launchCaller(ctx, ids.Run, ids.Step))
 	if err != nil {
 		return nil, err
 	}
-	launch, err := d.Proxy.Open(s.BuiltinTools, ids.Run, ids.Step)
+	ctx = leave.context(ctx)
+	if err := d.build(ctx, dir, leave, targetModule); err != nil {
+		return nil, errors.Join(leave.why(err), leave.end())
+	}
+	out, err := d.launch(ctx, dir, s, leave, ids.Run, ids.Step, targetModule, fn, allowLLM, args)
+	if err != nil {
+		d.settle(ctx, dir, leave)
+		err = leave.why(err)
+	}
+	if unrecorded := leave.end(); err == nil && unrecorded != nil {
+		return nil, fmt.Errorf("dagger api call %s: %w", fn, unrecorded)
+	}
+	return out, err
+}
+
+// settle waits after a failed launch until it is known whether the engine
+// still works. An engine that was told to stop ends its launches first and
+// goes some seconds later, and the next launch must not run into that.
+func (d Dagger) settle(ctx context.Context, dir string, leave *engineLeave) {
+	if leave == nil || ctx.Err() != nil {
+		return
+	}
+	d.Closed.forgetBuilds() // the engine may have dropped one
+	asked, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	if d.construct(asked, dir, leave, nil) == nil { // a session that does nothing
+		return
+	}
+	select {
+	case <-ctx.Done(): // it ends when the engine is gone
+	case <-time.After(30 * time.Second):
+	}
+}
+
+// launch calls the function of the step, with its model calls and its calls
+// to the outside behind the proxy.
+func (d Dagger) launch(ctx context.Context, dir string, s Step, leave *engineLeave, run, step, targetModule, fn string, allowLLM bool, args []string) ([]byte, error) {
+	withModel := s.Kind != KindProcess
+	if d.Proxy == nil {
+		if len(s.Grants) > 0 {
+			return nil, fmt.Errorf("step %s has grants, and this runner has no gateway", s.ID)
+		}
+		environ := modelEnv(os.Environ(), "")
+		if !withModel {
+			environ = processEnv(os.Environ())
+		}
+		return d.callModule(ctx, dir, leave.environ(environ, false), targetModule, fn, allowLLM, args...)
+	}
+	outside, err := d.openOutside(ctx, s, run, step)
+	if err != nil {
+		return nil, err
+	}
+	environ := outside.environ(os.Environ(), s)
+	args = append(args, outside.args...)
+	if !withModel {
+		out, err := d.callModule(ctx, dir, leave.environ(processEnv(environ), false), targetModule, fn, allowLLM, args...)
+		unrecorded := outside.close()
+		if err == nil && unrecorded != nil {
+			err = fmt.Errorf("dagger api call %s: %w", fn, unrecorded)
+		}
+		if err != nil {
+			return nil, err
+		}
+		return out, nil
+	}
+	launch, err := d.Proxy.Open(s.BuiltinTools, run, step)
 	if err != nil {
 		outside.close() //nolint:errcheck // no call has come
 		return nil, err
 	}
-	environ := outside.environ(os.Environ(), s)
-	out, err := d.callModule(ctx, dir, modelEnv(environ, launch.URL), targetModule, fn, allowLLM, append(args, outside.args...)...)
+	out, err := d.callModule(ctx, dir, leave.environ(modelEnv(environ, launch.URL), false), targetModule, fn, allowLLM, args...)
 	tool := launch.Close()
 	outsideUnrecorded := outside.close()
 	// Launch returns only after the launch's calls that still pass through
@@ -196,6 +311,18 @@ func modelEnv(environ []string, proxyURL string) []string {
 	return env
 }
 
+// noModelURL stands in the place of the model API for a process step. The name
+// never resolves (RFC 2606), and an error that holds it says what is wrong.
+const noModelURL = "http://a-process-step-has-no-model.invalid"
+
+// processEnv returns the environment of the dagger command of a process step.
+// It holds no key and no setting of any provider. Dagger also looks for a
+// login in the files of the person, so the address of the API leads nowhere.
+func processEnv(environ []string) []string {
+	env := slices.DeleteFunc(modelEnv(environ, ""), func(kv string) bool { return strings.HasPrefix(kv, "ANTHROPIC_") })
+	return append(env, "ANTHROPIC_BASE_URL="+noModelURL)
+}
+
 // call runs `dagger api call` on one function without --allow-llm and returns
 // its standard output.
 func (d Dagger) call(ctx context.Context, dir string, env []string, module, function string, args ...string) ([]byte, error) {
@@ -240,16 +367,7 @@ func (d Dagger) command(ctx context.Context, dir string, env []string, module, f
 // are resolved to absolute paths; remote module references are passed
 // verbatim.
 func (d Dagger) commandModule(ctx context.Context, dir string, env []string, module, function string, allowLLM bool, args ...string) (*exec.Cmd, error) {
-	bin := d.Bin
-	if bin == "" {
-		bin = "dagger"
-	}
 	var err error
-	if strings.ContainsRune(bin, filepath.Separator) {
-		if bin, err = filepath.Abs(bin); err != nil {
-			return nil, err
-		}
-	}
 	if !IsRemoteModuleRef(module) {
 		if module, err = filepath.Abs(module); err != nil {
 			return nil, err
@@ -261,8 +379,24 @@ func (d Dagger) commandModule(ctx context.Context, dir string, env []string, mod
 	}
 	argv = append(argv, "-m", module, strings.ReplaceAll(function, "_", "-"))
 	argv = append(argv, args...)
+	return d.process(ctx, dir, env, argv...)
+}
+
+// process builds a dagger command in its own process group, against the
+// engine that this runner uses.
+func (d Dagger) process(ctx context.Context, dir string, env []string, argv ...string) (*exec.Cmd, error) {
+	bin := d.Bin
+	if bin == "" {
+		bin = "dagger"
+	}
+	if strings.ContainsRune(bin, filepath.Separator) {
+		var err error
+		if bin, err = filepath.Abs(bin); err != nil {
+			return nil, err
+		}
+	}
 	cmd := exec.CommandContext(ctx, bin, argv...)
-	cmd.Dir, cmd.Env = dir, env
+	cmd.Dir, cmd.Env = dir, d.Closed.environ(env)
 
 	// The subprocess gets its own process group, so the kernel can end the
 	// CLI and everything it started. It is also killed if the kernel dies

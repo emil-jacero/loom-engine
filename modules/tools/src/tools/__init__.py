@@ -53,10 +53,21 @@ class Tools:
     search_key: Secret
     search_url: str = BRAVE
     private_hosts: bool = False  # a test fetches from a local server
+    gateway_proxy: Secret | None = None  # the address of Loom's gateway, for every request
 
     def me(self):
         """This object through the Dagger API, so that a call lands in the session's cache."""
-        return tools(self.search_key, search_url=self.search_url, private_hosts=self.private_hosts)
+        return tools(
+            self.search_key,
+            search_url=self.search_url,
+            private_hosts=self.private_hosts,
+            gateway_proxy=self.gateway_proxy,
+        )
+
+    async def get(self, url: str, headers: dict[str, str] | None = None) -> tuple[int, str, str, bytes]:
+        """GET url through the gateway, or directly when the step was given none."""
+        proxy = await self.gateway_proxy.plaintext() if self.gateway_proxy else ""
+        return await asyncio.to_thread(web.get, url, headers, private=self.private_hosts, proxy=proxy)
 
     @function(cache="session")
     async def search(self, query: str) -> str:
@@ -92,10 +103,10 @@ class Tools:
         url = f"{self.search_url}?{urllib.parse.urlencode({'q': query, 'count': RESULTS})}"
         headers = {"X-Subscription-Token": key, "Accept": "application/json"}
         try:
-            status, _, _, body = await asyncio.to_thread(web.get, url, headers, private=self.private_hosts)
+            status, _, _, body = await self.get(url, headers)
             if status == 429:  # Brave allows a number of searches per second
                 await asyncio.sleep(1.1)
-                status, _, _, body = await asyncio.to_thread(web.get, url, headers, private=self.private_hosts)
+                status, _, _, body = await self.get(url, headers)
         except (OSError, ValueError, http.client.HTTPException) as err:
             return json.dumps({"query": query, "error": f"the search failed: {err}"})
         raw = body.decode("utf-8", errors="replace")
@@ -158,7 +169,7 @@ class Tools:
     async def fetch_record(self, url: str) -> str:
         """Not a tool. One page in full: as it came ("raw") and as text."""
         try:
-            status, final_url, content_type, body = await asyncio.to_thread(web.get, url, private=self.private_hosts)
+            status, final_url, content_type, body = await self.get(url)
         except (OSError, ValueError, http.client.HTTPException) as err:
             return json.dumps({"url": url, "error": f"the page could not be fetched: {err}"})
         media_type = content_type.split(";")[0].strip().lower()

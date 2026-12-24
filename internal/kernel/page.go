@@ -64,6 +64,7 @@ type Page struct {
 	exited   chan struct{}
 	err      error // why the Dagger command ended; set before exited is closed
 	stderr   *tail
+	leave    *engineLeave
 	once     sync.Once
 }
 
@@ -81,11 +82,24 @@ func (d Dagger) OpenPage(ctx context.Context, req PageRequest) (*Page, error) {
 		return nil, err
 	}
 	p := &Page{function: req.Function, listener: l, exited: make(chan struct{}), stderr: &tail{max: 4096}}
-	if err := p.start(ctx, d, req, artifact); err != nil {
+	if p.leave, err = d.Closed.begin(ctx, pageCaller); err != nil {
 		p.Close()
 		return nil, err
 	}
-	if err := p.waitForPort(ctx); err != nil {
+	ctx = p.leave.context(ctx)
+	// The module of a page may fetch the program of its page.
+	err = p.leave.fetch(true)
+	if err == nil {
+		err = p.start(ctx, d, req, artifact)
+	}
+	if err == nil {
+		err = p.waitForPort(ctx)
+	}
+	if err == nil {
+		err = p.leave.fetch(false)
+	}
+	if err != nil {
+		err = p.leave.why(err)
 		p.Close()
 		return nil, err
 	}
@@ -101,6 +115,9 @@ func (p *Page) start(ctx context.Context, d Dagger, req PageRequest, artifact st
 	// The command runs in a folder of its own with no .env file, as a step
 	// does (see call).
 	if p.dir, err = os.MkdirTemp("", "loom-page-*"); err != nil {
+		return err
+	}
+	if err := d.build(ctx, p.dir, p.leave, req.Module); err != nil {
 		return err
 	}
 	callback := strconv.Itoa(p.listener.port)
@@ -121,7 +138,7 @@ func (p *Page) start(ctx context.Context, d Dagger, req PageRequest, artifact st
 	args = append(args, "up", "--ports", fmt.Sprintf("%d:%d", host, pagePort))
 	cmdCtx, cancel := context.WithCancel(ctx)
 	p.cancel = cancel
-	cmd, err := d.command(cmdCtx, p.dir, modelEnv(withoutCredentials(os.Environ()), ""), req.Module, req.Function, args...)
+	cmd, err := d.command(cmdCtx, p.dir, p.leave.environ(modelEnv(withoutCredentials(os.Environ()), ""), false), req.Module, req.Function, args...)
 	if err != nil {
 		return err
 	}
@@ -170,6 +187,10 @@ func (p *Page) waitForPort(ctx context.Context) error {
 
 // ended is the error of a page whose Dagger command ended on its own.
 func (p *Page) ended() error {
+	return p.leave.why(p.endedWith())
+}
+
+func (p *Page) endedWith() error {
 	return fmt.Errorf("dagger api call %s: the page ended before it handed in a result: %v: %s",
 		p.function, p.err, strings.TrimSpace(p.stderr.String()))
 }
@@ -201,6 +222,7 @@ func (p *Page) Close() {
 			p.cancel()
 			<-p.exited
 		}
+		p.leave.end() //nolint:errcheck // a page is not worth less for it
 		p.listener.close()
 		if p.dir != "" {
 			os.RemoveAll(p.dir)

@@ -31,6 +31,7 @@ func TestOpenAPageFunctionOfAModuleReturnsItsResult(t *testing.T) {
 	// Scenario: A page function of a module returns its result
 	// Fails when: loom start refuses a review gate whose page names test/modules/stub-page, or the canned result of the stand-in page does not move the run on, store its answer and comment, or the page's address still answers after loom open ends
 	root := pageWorkflowsEnv(t)
+	onTestEngine(t)
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
 	stubPage, err := filepath.Abs("../../test/modules/stub-page")
 	if err != nil {
