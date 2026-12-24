@@ -8,15 +8,23 @@ How a workflow works on the code of a repo: what a person says about the repo, h
 
 ### Requirement: A person says once what a repo is
 
-The steps that work on a repo SHALL read the memory `repo`: a JSON object with `repo`, `image` and `test`, and, when a person wants them, `branch`, `setup`, `hosts` and `test_files`. A step SHALL end as `invalid`, with a reason that names the key, when one of the first three is missing, when a key is unknown, when a value has another type, or when `repo` is not one `owner/name`.
+The steps that work on a repo SHALL read the memory `repo`: a JSON object with `repo`, `image` and `test`, and, when a person wants them, `branch`, `setup`, `hosts` and `test_files`. A step SHALL end as `invalid`, with a reason that names the key, when one of the first three is missing, when a key is unknown, when a value has another type, or when `repo` is not one `owner/name`. A pattern in `test_files` that begins with `!` SHALL say that a file is no test.
 
 #### Scenario: A key is spelled in another way
 - **WHEN** the memory holds `tests` in place of `test`
 - **THEN** the step ends as `invalid`, and its reason names the unknown key and the known ones
 
+### Requirement: A wrong image has a reason that names it
+
+The steps that run a command SHALL end as `invalid`, with a reason that names the image, when no command can run in it.
+
+#### Scenario: An image that is not there
+- **WHEN** the memory names an image that no registry has
+- **THEN** the step ends as `invalid`, and its reason names the image
+
 ### Requirement: The code of a repo comes in at one commit
 
-The step `code-fetch` SHALL give the files of the newest commit of the branch as `source.tar.gz`, and the repo, the branch and the commit as `base`. It SHALL give every file of the commit, also one that the attributes of the repo leave out of an archive. It SHALL name each submodule, whose folder is empty. No other step SHALL need the connection to the repo.
+The step `code-fetch` SHALL give the files of the newest commit of the branch as `source.tar.gz`, and the repo, the branch and the commit as `base`. When the memory names no branch, `base` SHALL name the default one. It SHALL give every file of the commit, also one that the attributes of the repo leave out of an archive, and each with the bytes that the commit holds. It SHALL name each submodule, whose folder is empty. No other step SHALL need the connection to the repo.
 
 #### Scenario: A branch that is not there
 - **WHEN** the memory names a branch that the repo does not have
@@ -24,23 +32,35 @@ The step `code-fetch` SHALL give the files of the newest commit of the branch as
 
 ### Requirement: A change names its commit and can be applied there again
 
-A step SHALL hand over its change as the artifact `change.patch`, of the kind `change`. Its first two lines SHALL name the repo and the commit. `git apply` SHALL put it on that commit with the same result, for a new, changed or deleted file, for one that may be run, and for one that is no UTF-8. A change SHALL hold everything since the commit.
+A step SHALL hand over its change as the artifact `change.patch`, of the kind `change`. Its first two lines SHALL name the repo and the commit. `git apply` SHALL put it on that commit with the same result, for a new, changed or deleted file, for one that may be run, and for one that is no UTF-8.
 
 #### Scenario: A change is put on its commit again
 - **WHEN** a command edits, adds and deletes files, and a person applies the change of the run on a fresh clone at the commit that it names
 - **THEN** the clone holds the same files with the same content
 
-#### Scenario: What a tool left behind
-- **WHEN** the setup writes a lock file, and a run of the tests leaves `__pycache__` behind
-- **THEN** the change holds neither of them
-
-#### Scenario: A change that nobody could read
-- **WHEN** a model leaves a file of 6 MB in the code
-- **THEN** the step ends as `invalid` after one launch, and the reason names the size and the file
+#### Scenario: Line ends that git converts
+- **WHEN** the attributes of the repo ask for other line ends than the commit holds, and a command edits one line of such a file
+- **THEN** `git apply --index` takes the change on a fresh clone, and one line differs
 
 #### Scenario: A change of another commit
 - **WHEN** a step takes a source, and a change that names another commit
 - **THEN** the step refuses to work and names both
+
+### Requirement: A change holds the work and not what a tool left behind
+
+A change SHALL hold everything since the commit, but not what only the setup wrote, nor a new file that a run of the tests writes, nor one that the `.gitignore` of the project names. `summary` SHALL name the last kind.
+
+#### Scenario: What a tool left behind
+- **WHEN** the setup writes a lock file, and a run of the tests leaves `__pycache__` and a report behind
+- **THEN** the change holds none of them
+
+#### Scenario: A new file that git ignores
+- **WHEN** a model makes `lib/new.txt`, and the `.gitignore` of the project names `lib/`
+- **THEN** the change does not hold it, and the summary says so
+
+#### Scenario: A change that nobody could read
+- **WHEN** a model leaves a file of 6 MB in the code
+- **THEN** the step ends as `invalid` after one launch, and the reason names the size and the file
 
 ### Requirement: A command reaches only the hosts of the person
 
@@ -68,7 +88,7 @@ The step `code-check` SHALL call no model, and SHALL take nothing that a model s
 
 ### Requirement: A weakened test is found and named
 
-When the change touches a file of the tests and the tests pass, the step SHALL run them again with these files as they are at the commit. The verdict SHALL be `weakened`, and the reason SHALL name the files, when that run fails. It SHALL be `weakened` too when fewer tests run than without the change, or when more are left out.
+When the change touches a file of the tests and the tests pass, the step SHALL run them again with these files as they are at the commit. The verdict SHALL be `weakened`, and the reason SHALL name the files, when such a run fails. It SHALL be `weakened` too when fewer tests run than without the change, or when more are left out.
 
 #### Scenario: A test is changed to expect the wrong result
 - **WHEN** a change edits the number that a failing test expects, and nothing else
@@ -82,9 +102,33 @@ When the change touches a file of the tests and the tests pass, the step SHALL r
 - **WHEN** a change repairs the code and also marks a test to be skipped
 - **THEN** the verdict is `weakened`, and the reason says how many tests ran before and with the change
 
+### Requirement: A file with tests is known by its name or by what is in it
+
+A file SHALL count as one of the tests by its name, or by a line that only a file with tests has. Of a Rust file with a module of tests, only that module SHALL be put back.
+
+#### Scenario: A test file with a name that Loom does not know
+- **WHEN** a change edits the number that a test in `checks/second.py` expects
+- **THEN** the verdict is `weakened`, and the reason names the file
+
+#### Scenario: A test inside the file of the code
+- **WHEN** a change breaks the code of `lib.rs` and edits the test in the same file to fit
+- **THEN** the verdict is `weakened`, and the reason names `lib.rs`
+
+### Requirement: A setting that leaves out a test is found
+
+When the change touches a file that can say which tests run, there SHALL be a run with that file as it is at the commit too. The verdict SHALL be `weakened`, and the reason SHALL name that file, when that run fails. When the tests get less far with the old settings than they did before the change, that run SHALL count for nothing, and `check.md` SHALL say so.
+
+#### Scenario: A setting leaves out the failing test
+- **WHEN** a change edits the `Makefile`, so that another test runs in place of the failing one
+- **THEN** the verdict is `weakened`, and the reason names the `Makefile`
+
+#### Scenario: A new test and the line that names it
+- **WHEN** a change repairs the code, adds a test, and names it in the `Makefile`
+- **THEN** the verdict is `passed`
+
 ### Requirement: The check says what it could not count
 
-The verdict SHALL be `weakened` when the tests could be counted without the change and not with it. When they could not be counted at all, or when the change touches a file that can say what the test command does, `check.md` SHALL say so and name the file.
+The verdict SHALL be `weakened` when the tests could be counted without the change and not with it. When they could not be counted at all, when a part of the output was left out, or when the change touches a file that can say what the test command does, `check.md` SHALL say so and name the file.
 
 #### Scenario: The test command is emptied
 - **WHEN** a change edits the `Makefile`, so that `make test` runs no test and ends well
@@ -112,7 +156,7 @@ The step `code-build` SHALL give a model the files of the commit, with the tools
 
 ### Requirement: The model stops at a limit
 
-The step SHALL look at the turns, the time and the cost of the conversation after each call of the model. When a limit of its `config` is reached and the model is not done, it SHALL end as `limit`, with the reason, and SHALL hand over the change so far. It SHALL refuse a key in its `config` that it does not know, a limit that is not more than 0, and a model whose price it does not know.
+The step SHALL look at the turns, the time and the cost of the conversation after each call of the model. A setup that takes long SHALL leave the model less time, so that the step ends before `loom serve` ends it. When a limit of its `config` is reached and the model is not done, it SHALL end as `limit`, with the reason, and SHALL hand over the change so far. It SHALL refuse a key in its `config` that it does not know, a limit that is not more than 0, and a model whose price it does not know.
 
 #### Scenario: A limit is reached
 - **WHEN** the model has repaired the code and goes on, and the turns, the minutes or the dollars reach their limit

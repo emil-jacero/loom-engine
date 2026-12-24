@@ -29,6 +29,7 @@ class EditCode:
             shop = (await box.ran(shop, repo.setup, seconds=60, keep=4000)).box
         history = box.ready(history, shop.directory(box.CODE))
         done = await box.ran(shop, given["input"]["question"], seconds=60, keep=4000)
-        diff, changed = await box.difference(history, done.box.directory(box.CODE))
+        tested = await box.ran(shop, repo.test, seconds=60, keep=4000)
+        diff, changed, _ = await box.difference(history, done.box.directory(box.CODE), tested.box.directory(box.CODE))
         output = {"printed": done.said, "exit": done.code, "changed": changed}
         return role.envelope("done", output, artifacts=[change.artifact(base, diff, "The command changed the code.")])

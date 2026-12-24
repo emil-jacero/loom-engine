@@ -826,10 +826,10 @@ loom artifact show <run>/change.patch > change.patch
 | `branch` | The branch to begin from. Left out, it is the default branch of the repo. |
 | `setup` | A command that runs once before the tests, such as an install. What only it changed is no part of a change. |
 | `hosts` | The package servers that a command may reach. Left out, a command reaches nothing. |
-| `test_files` | More patterns of files that belong to the tests. The usual names are known, such as `tests/`, `test_*.py`, `*_test.go` and `*.spec.*`. |
+| `test_files` | More patterns of files that belong to the tests. The usual names are known, such as `tests/`, `test_*.py`, `*_test.go` and `*.spec.*`, and so is a file with another name that holds tests of a usual framework. A pattern with `!` before it says that a file is no test: `"!shop/spec"` for a folder with code of the product. |
 
 - `modules/code-fetch` is a process step. It reads the newest commit of the branch through the connection `forge`, and gives `base` (the repo, the branch and the commit) and `source.tar.gz` (the files). Only this step has a way to the repo. The folder of a submodule is empty, and `base.submodules` names it. A file that git LFS holds is its short pointer.
-- A **change** is the artifact `change.patch`, of the kind `change`. Its first two lines name the repo and the commit, and the rest is what `git diff --binary` prints. `git apply change.patch` puts it on that commit. It is always the whole change since the commit. What the setup or a run of the tests left behind is not in it. It has 5 MB at most: a larger one ends the step as `invalid`, and the reason names the largest files.
+- A **change** is the artifact `change.patch`, of the kind `change`. Its first two lines name the repo and the commit, and the rest is what `git diff --binary` prints. `git apply change.patch` puts it on that commit. It is always the whole change since the commit. What the setup wrote is not in it, and neither is a new file that a run of the tests writes, such as a report. A new file that the `.gitignore` of the project names is not in it either, and `summary` names it. It has 5 MB at most: a larger one ends the step as `invalid`, and the reason names the largest files.
 - `modules/code-build` is an agent step: a model changes the code (ADR 0049). It has the tools `read`, `search`, `edit` and `command`. Each text that the step takes goes into the prompt, marked as data: the question, a plan, a comment of a person. It reads lessons from the memory `recall`. When the step takes a `change.patch`, the model goes on from it. The step gives `change.patch`, `summary` (what the model says that it did), `changed` (the files) and `spent` (turns and dollars). The `config` of the step may set these:
 
 | Key | Default | What it says |
@@ -837,12 +837,12 @@ loom artifact show <run>/change.patch > change.patch
 | `model` | `claude-sonnet-5-6` | One of the models in `modules/code-build/src/code_build/work.py`, because the limit in dollars needs a price. |
 | `effort` | `medium` | How much the model thinks. |
 | `turns` | 80 | The most calls of the model. |
-| `minutes` | 20 | The most time with the model. The setup before it has 10 minutes of its own. `loom serve` ends a launch after 30 minutes. |
+| `minutes` | 20 | The most time with the model, and 25 at most. The setup before it has 10 minutes. The two together have 25, so a slow setup leaves the model less: `loom serve` ends a launch after 30 minutes, and then nothing of it is kept. |
 | `dollars` | 2 | The most that the model may cost, by the list prices. |
 | `instructions` | none | More rules of the workflow, after those of the step. |
 
   A step that reaches a limit ends as `limit`. `loom status` says which one, and `change.patch` holds the work so far. In `fix-bug` the run then ends, and nothing proves that change.
-- `modules/code-check` is a process step that proves a change (ADR 0048). It takes the memory, `base`, `source.tar.gz` and `change.patch`, and believes no model. It runs the setup and the tests on clean copies: without the change, with it, and, when the change passes and touches a file of the tests, with these files as they are at the commit. The setup and each run of the tests have 6 minutes. It gives `result` for a program and `check.md` for a person, with the output of each run.
+- `modules/code-check` is a process step that proves a change (ADR 0048). It takes the memory, `base`, `source.tar.gz` and `change.patch`, and believes no model. It runs the setup and the tests on clean copies: without the change, and with it. When the change passes and touches a file of the tests, they run again with these files as they are at the commit. When it touches a file that can say which tests run, such as a `Makefile` or a `package.json`, they run once more with that one as it is at the commit too. In a Rust file only the module with `cfg(test)` is put back. The setup and each run of the tests have 6 minutes. It gives `result` for a program and `check.md` for a person, with the output of each run.
 
 | Verdict | What it means | The step ends as |
 |---|---|---|
@@ -852,7 +852,7 @@ loom artifact show <run>/change.patch > change.patch
 | `does-not-apply` | The change does not fit on its commit. | `invalid` |
 | `empty` | The change holds nothing. | `invalid` |
 
-  It counts the tests of pytest, unittest, `go test -v`, cargo, jest, vitest, mocha, rspec and `node --test`. With another output it says that nobody counted them. A script that the test command names, such as `scripts/test.sh`, belongs to the tests. The check names a changed `Makefile`, `package.json`, `pyproject.toml` or another such file, and does not judge it. A feature that changes what an old test asks for is `weakened` too: a person decides that.
+  It counts the tests of pytest, unittest, `go test -v`, cargo, jest, vitest, mocha, rspec and `node --test`. With another output it says that nobody counted them. A script that the test command names, such as `scripts/test.sh`, belongs to the tests. The check names a changed `Makefile`, `package.json`, `pyproject.toml` or another such file, and asks the person to read it. A feature that changes what an old test asks for is `weakened` too: a person decides that.
 - `modules/code` is the plain Python package `loom_code`, for the steps that work on such code. `about.py` reads the memory, `change.py` reads and writes a change, `proof.py` counts the tests and finds the verdict, and `box.py` holds the containers. All but the last import nothing of the Dagger SDK. The commands of the project run on a plain folder, with no `.git` in it.
 
 ## Calls to the outside

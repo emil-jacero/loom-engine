@@ -4,6 +4,7 @@ What a person writes about a repo, and which files belong to its tests.
 """
 
 import json
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -62,12 +63,35 @@ class TestFilesTest(unittest.TestCase):
         repo = about.read(bundle(test_files=["checks", "*.golden"]))
         for path in (
             "tests/a.py", "src/tests/data/x.json", "test_a.py", "a/b_test.go", "conftest.py",
-            "web/a.spec.ts", "tox.ini", "checks/one.sh", "a.golden",
+            "web/a.spec.ts", "tox.ini", "checks/one.sh", "a.golden", "shop/tests.py", "src/shop_tests.py", "t/price.t",
+            "Shop.Tests/Price.cs", "Tests/ShopTests/Price.swift", "src/PriceTest.php", "e2e/shop.py",
         ):  # fmt: skip
             self.assertTrue(repo.is_test(path), path)
         self.assertTrue(about.read(bundle(test="sh ./scripts/test.sh -q")).is_test("scripts/test.sh"))
-        for path in ("src/shop.py", "latest/a.py", "contest.py", "mytests.py", "src/checks/one.sh", "a/b.golden", "README.md"):
+        for path in ("src/shop.py", "latest/a.py", "contest.py", "mytests.py", "src/Latest.java", "src/checks/one.sh", "a/b.golden", "README.md"):
             self.assertFalse(repo.is_test(path), path)
+
+
+    def test_a_person_says_that_a_file_is_no_test(self):
+        repo = about.read(bundle(test_files=["!shop/spec", "checks"], test="sh shop/spec/run.sh"))
+        self.assertFalse(repo.is_test("shop/spec/a.py"))
+        self.assertFalse(repo.is_test("shop/spec/a.py", holds_tests=True))
+        self.assertTrue(repo.is_test("other/spec/a.py"))
+        self.assertTrue(repo.is_test("shop/spec/run.sh"))  # the test command names it
+        self.assertTrue(repo.is_test("shop.py", holds_tests=True))
+
+    def test_a_file_is_known_by_what_is_in_it(self):
+        def holds(line):
+            return subprocess.run(["grep", "-qE", about.TEST_CODE], input=f"x\n{line}\n", text=True).returncode == 0
+
+        for line in (
+            "import unittest", "from pytest import raises", "#[cfg(test)]", "    #[tokio::test]", "  @Test", "    [Fact]",
+            "func TestTotal(t *testing.T) {", "describe('total', () => {", '  it.only("adds", () => {', "RSpec.describe Shop do",
+            "class PriceTest extends TestCase", "use Test::More;", "TEST(Shop, Total) {",
+        ):  # fmt: skip
+            self.assertTrue(holds(line), line)
+        for line in ("import shop", "def test(x):", "const a = it.next()", "split('x')", "@Tested", "#[derive(Debug)]", "assert total == 3", "test (1)"):
+            self.assertFalse(holds(line), line)
 
 
 if __name__ == "__main__":

@@ -10,11 +10,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from loom_code.about import Repo  # noqa: E402
 from loom_code.proof import FAILED, PASSED, WEAKENED, Run, Tests, count, judge, notes  # noqa: E402
 
-REPO = Repo("me/shop", "python", "sh scripts/test.sh")
 SOURCE, TEST = {"shop.py": "M"}, {"shop.py": "M", "tests/test_shop.py": "M"}
+MAKE = {"shop.py": "M", "Makefile": "M"}
+
+
+def of_tests(files):
+    return {path: how for path, how in files.items() if path.startswith(("tests/", "scripts/"))}
 
 
 def pytest(passed, failed=0, skipped=0):
@@ -47,8 +50,8 @@ class CountTest(unittest.TestCase):
 
 
 class JudgeTest(unittest.TestCase):
-    def verdict(self, want, files, before, after, original=None, reason=""):
-        verdict, said = judge(REPO, files, before, after, original)
+    def verdict(self, want, files, before, after, original=None, reason="", settings=None):
+        verdict, said = judge(files, of_tests(files), before, after, original, settings)
         self.assertEqual(verdict, want, said)
         self.assertIn(reason, said)
 
@@ -58,6 +61,8 @@ class JudgeTest(unittest.TestCase):
 
     def test_a_change_that_fails(self):
         self.verdict(FAILED, SOURCE, pytest(5), pytest(4, 1), reason="with the code 1")
+        self.verdict(FAILED, SOURCE, pytest(3, 2), pytest(4, 1), reason="(5 ran, 1 failed, 0 left out). Without the change, 2 failed")
+        self.verdict(FAILED, SOURCE, pytest(5), Run(124, "...", stopped=360), reason="did not end within 360 seconds")
         self.verdict(FAILED, SOURCE, pytest(5), Run(2, "no such package", setup_failed=True), reason="the setup")
         self.verdict(FAILED, SOURCE, Run(5, "Ran 0 tests in 0.0s\n\nOK"), Run(0, "Ran 0 tests in 0.0s\n\nOK"), reason="no test ran")
 
@@ -72,12 +77,40 @@ class JudgeTest(unittest.TestCase):
     def test_the_script_of_the_test_command_belongs_to_the_tests(self):
         self.verdict(WEAKENED, {"scripts/test.sh": "M"}, Run(1, "bad"), Run(0, "good"), Run(1, "bad"), "scripts/test.sh")
 
+    def test_a_setting_that_leaves_out_a_failing_test(self):
+        # Another test runs in its place, so the number is the same.
+        self.verdict(WEAKENED, MAKE, pytest(4, 1), pytest(5), settings=pytest(4, 1), reason="the change did to Makefile,")
+        self.verdict(WEAKENED, {"Makefile": "M"}, Run(1, "bad"), Run(0, "good"), settings=Run(1, "bad"), reason="Makefile")
+        new = {**MAKE, "tests/test_new.py": "A"}
+        self.verdict(WEAKENED, new, pytest(4, 1), pytest(5), pytest(4), "only 4 run with it when the files of the tests are as they were", Run(2, "make: no rule"))
+        self.verdict(WEAKENED, new, pytest(5), pytest(5), pytest(4), "Makefile", pytest(5))
+
+    def test_a_setting_that_a_change_needs(self):
+        # The old file names no such package, or names a file that is gone.
+        for old in (Run(2, "== 1 error in 0.1s =="), Run(1, "no such package", setup_failed=True), Run(2, "make: no rule")):
+            self.verdict(PASSED, MAKE, pytest(4, 1), pytest(5), settings=old)
+            self.assertIn("no program can tell", " ".join(notes(MAKE, {}, pytest(4, 1), pytest(5), old)))
+        self.verdict(PASSED, MAKE, Run(2, "make: no rule"), pytest(5), settings=Run(2, "make: no rule"))
+        # A new test and the line that names it: the line fails alone.
+        new = {**MAKE, "tests/test_new.py": "A"}
+        self.verdict(PASSED, new, pytest(4, 1), pytest(6), Run(2, "no such file"), settings=pytest(5))
+        self.verdict(PASSED, new, pytest(4, 1), pytest(6), Run(2, "no such file"), settings=Run(2, "undefined symbol"))
+        self.verdict(WEAKENED, new, pytest(4, 1), pytest(6), pytest(4, 1), "tests/test_new.py", settings=Run(2, "undefined symbol"))
+
+    def test_an_output_with_a_hole_is_not_counted(self):
+        before, after = (Run(0, pytest(n).said, cut=True) for n in (5, 4))
+        self.verdict(PASSED, SOURCE, before, after)
+        self.assertIn("left out", " ".join(notes(SOURCE, {}, before, after)))
+
     def test_what_a_person_should_know(self):
-        self.assertIn("Makefile", " ".join(notes(REPO, {"Makefile": "M"}, pytest(4, 1), pytest(5))))
-        self.assertIn("no test shows", " ".join(notes(REPO, SOURCE, pytest(5), pytest(5))))
-        self.assertIn("nobody counted", " ".join(notes(REPO, SOURCE, Run(1, ""), Run(0, ""))))
-        self.assertIn("works at all", " ".join(notes(REPO, SOURCE, Run(127, "sh: pytest: not found"), Run(127, "sh: pytest: not found"))))
-        self.assertEqual(notes(REPO, SOURCE, pytest(4, 1), pytest(5)), [])
+        def said(files, before, after):
+            return " ".join(notes(files, of_tests(files), before, after))
+
+        self.assertIn("Makefile", said({"Makefile": "M"}, pytest(4, 1), pytest(5)))
+        self.assertIn("no test shows", said(SOURCE, pytest(5), pytest(5)))
+        self.assertIn("nobody counted", said(SOURCE, Run(1, ""), Run(0, "")))
+        self.assertIn("works at all", said(SOURCE, Run(127, "sh: pytest: not found"), Run(127, "sh: pytest: not found")))
+        self.assertEqual(said(SOURCE, pytest(4, 1), pytest(5)), "")
 
 
 if __name__ == "__main__":

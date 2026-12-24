@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 
 from dagger import QueryError, field, function, object_type
 from dagger_clients.code_build import code_build as this_module
@@ -124,6 +125,7 @@ class CodeBuild:
     @function(cache="never")
     async def run(self, bundle: File, files: Directory, gateway_proxy: Secret | None = None) -> str:
         """Let the model work on the task, and hand over the change."""
+        begun = time.monotonic()
         given = json.loads(await bundle.contents())
         try:
             repo, chosen = about.read(given), work.settings(given)
@@ -131,6 +133,7 @@ class CodeBuild:
             learned = lessons.lessons_section(given)
             if not work.texts(given):
                 raise ValueError("the step takes no text that says what to do")
+            await box.usable(repo)
             history = await box.unpacked(files.file(source["path"]), base["commit"])
             history = await box.applied(history, so_far)
         except box.DoesNotApply as err:
@@ -145,6 +148,8 @@ class CodeBuild:
             shop = ready.box
         before = shop.directory(box.CODE)
         history = box.ready(history, before)
+        # Beside the model, on a copy: which files a run of the tests writes.
+        tested = asyncio.create_task(box.ran(shop, repo.test, seconds=300, keep=4000))
 
         meter = work.Meter(chosen)
 
@@ -160,8 +165,9 @@ class CodeBuild:
             tools=this_module().begin(shop), hide=NOT_TOOLS, tool_names=TOOLS, stop=stop,
         )  # fmt: skip
         summary, outcome, error = "", "done", ""
+        minutes = work.time_left(chosen, (time.monotonic() - begun) / 60)
         try:
-            async with asyncio.timeout(chosen.minutes * 60):
+            async with asyncio.timeout(minutes * 60):
                 said = await chat.send(work.prompt(given, repo, await box.names(history), begun=bool(so_far)) + learned)
             if said is None:
                 outcome, error = "limit", f"{chat.stopped}, so the work is not finished"
@@ -169,16 +175,19 @@ class CodeBuild:
                 summary = said
         except TimeoutError:
             outcome, error = "limit", f"the limit of {chosen.minutes:g} minutes was reached, so the work is not finished"
+            if minutes < chosen.minutes:
+                error += f". The setup was slow and left {minutes:.0f} of them"
         except QueryError as err:
             if meter.turns == 0:
+                tested.cancel()
                 raise  # nothing is lost, and the kernel launches the step once more
             outcome, error = "invalid", f"the conversation with the model broke off, so the work is not finished: {err}"
 
         try:
-            diff, changed = await box.difference(history, await now(chat, before))
+            diff, changed, ignored = await box.difference(history, await now(chat, before), (await tested).box.directory(box.CODE))
         except box.TooLarge as err:  # the conversation is kept, and no second launch pays for the same again
-            diff, changed, outcome, error = "", {}, "invalid", str(err)
-        output = {"summary": summary, "changed": changed, "spent": {"turns": meter.turns, "dollars": round(meter.dollars, 4)}}
+            diff, changed, ignored, outcome, error = "", {}, [], "invalid", str(err)
+        output = {"summary": summary + work.left_out(ignored), "changed": changed, "spent": {"turns": meter.turns, "dollars": round(meter.dollars, 4)}}
         calls: dict[str, int] = {}
         for name, _ in await chat.tool_calls():
             calls[name] = calls.get(name, 0) + 1

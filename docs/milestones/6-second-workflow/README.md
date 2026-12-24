@@ -29,7 +29,7 @@ The run has a gate for each item. `--without score/check` switches them off.
   - 0039, "A stop of the kernel is no failed launch".
   - 0046, "A grant reads what a person wrote".
   - 0047, "A step works on files, and hands over a diff".
-  - 0048, "A program proves a change, by up to three runs of the tests".
+  - 0048, "A program proves a change, by up to four runs of the tests".
   - 0049, "A model works on code through four tools, in Dagger's own loop".
 - **Specs:** `step-kinds` and `repo-code` are new. `gate-kinds`, `run-abandon`, `run-viewer`, `snapshots`, `step-contract`, `outside-calls` and `workflow-manifests` are changed.
 - **Glossary:** Process step, Workflow step, Inner run, Outer run and Optional gate are in `GLOSSARY.md`.

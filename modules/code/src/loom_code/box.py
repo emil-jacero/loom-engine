@@ -12,31 +12,40 @@ imports the generated core client of the module that imports the package.
 from __future__ import annotations
 
 import base64
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 
+from dagger import QueryError
 from dagger_clients.core import Container, Directory, File, ReturnType, Secret, core
 
 from . import change
-from .about import Repo
+from .about import PROSE, TEST_CODE, Repo
 
 GIT_IMAGE = "docker.io/library/buildpack-deps:trixie-scm"
 CODE = "/code"
+
+# The attributes of a repo can make git convert a file, such as its line ends.
+# With these set, a file has the bytes that the commit holds, so a change
+# fits on that commit in every clone.
+AS_STORED = "-text -eol -ident -filter -working-tree-encoding"
 
 # What running the tests of a project leaves behind, for a project whose
 # .gitignore does not name it. It never belongs to a change.
 LEFTOVERS = "__pycache__/\n*.py[cod]\n.pytest_cache/\n.mypy_cache/\n.ruff_cache/\n*.egg-info/\n.venv/\nnode_modules/\n.coverage\n.DS_Store\n"
 
-GIT_SETUP = """
+GIT_SETUP = f"""
 set -eu
 gzip -dc /in/source.tar.gz > /tmp/source.tar
-[ "$(git get-tar-commit-id < /tmp/source.tar)" = "$1" ] || { echo "the source is not that of the commit $1" >&2; exit 1; }
+[ "$(git get-tar-commit-id < /tmp/source.tar)" = "$1" ] || {{ echo "the source is not that of the commit $1" >&2; exit 1; }}
 mkdir -p "$GIT_WORK_TREE"
 tar -xf /tmp/source.tar -C "$GIT_WORK_TREE" --no-same-owner
 git init -q -b work
 git config core.autocrlf false
 git config core.fileMode true
 cat > "$GIT_DIR/info/exclude" < /in/leftovers
+echo '* {AS_STORED}' > "$GIT_DIR/info/attributes"
 git add -A -f .
 git commit -q --allow-empty -m base
 git tag base
@@ -55,12 +64,36 @@ git commit -q --allow-empty -m earlier
 
 GIT_TOUCHED = "mkdir -p /out && git diff --name-status --no-renames -z base HEAD > /out/files"
 
-# Puts each file that is named back as it is at the commit, and takes away one that is not there.
-GIT_ORIGINAL = """
+# The files that the change touches and that held tests at the commit, or hold
+# them now when they are new, by a line that only such a file has.
+GIT_TESTED = """
+mkdir -p /out
+git diff --name-only --no-renames -z base HEAD | while IFS= read -r -d '' path; do
+	at=base
+	git cat-file -e "base:$path" 2> /dev/null || at=HEAD
+	if git show "$at:$path" | grep -qIE "$1"; then printf '%s\\0' "$path"; fi
+done > /out/tested
+"""
+
+# Puts each file that is named back as it is at the commit, and takes away one
+# that is not there. Rust keeps the tests of a file at its end, in a module
+# with the attribute cfg(test). Of such a file only that part is put back,
+# because the whole one would take the repair away too.
+GIT_ORIGINAL = r"""
 set -eu
 cd "$GIT_WORK_TREE"
+part() { # head: what is before the module of the tests, tail: the rest
+	awk -v want="$1" '
+		{ line[NR] = $0 }
+		/^#\[cfg\(test\)\]/ { at = NR }
+		!cut && at && /^(pub(\([a-z]+\))? )?mod [A-Za-z0-9_]+ *\{/ { cut = at }
+		END { if (!cut) cut = NR + 1; for (i = 1; i <= NR; i++) if ((i < cut) == (want == "head")) print line[i] }'
+}
 while IFS= read -r -d '' path; do
-	if git cat-file -e "base:$path" 2> /dev/null; then
+	if [ "${path%.rs}" != "$path" ] && [ -f "$path" ] && [ -n "$(git show "base:$path" 2> /dev/null | part tail)" ]; then
+		{ part head < "$path"; git show "base:$path" | part tail; } > /tmp/original
+		cat /tmp/original > "$path"
+	elif git cat-file -e "base:$path" 2> /dev/null; then
 		git checkout -q base -- ":(literal)$path"
 	else
 		git rm -q -f -- ":(literal)$path"
@@ -77,11 +110,18 @@ git tag begun
 git add -A .
 git commit -q --allow-empty -m ready
 git tag ready
+git ls-files -z --others --ignored --exclude-per-directory=.gitignore --directory | sort -z > /tmp/ignored
 """
 
 GIT_DIFF = """
 set -eu
+# The new files that a run of the tests writes, such as a report. They are no part of a change.
+: > /tmp/left
+if [ -d /in/tested ]; then (cd /in/tested && GIT_WORK_TREE=/in/tested git ls-files -z --others --exclude-standard > /tmp/left); fi
 git add -A .
+while IFS= read -r -d '' path; do
+	if ! git cat-file -e "base:$path" 2> /dev/null; then git rm -q --cached --ignore-unmatch -- ":(literal)$path"; fi
+done < /tmp/left
 git diff --name-only --no-renames -z begun ready > /tmp/written
 while IFS= read -r -d '' path; do
 	if git diff --cached --quiet ready -- ":(literal)$path"; then git reset -q begun -- ":(literal)$path"; fi
@@ -91,10 +131,12 @@ show() { git diff --cached --no-renames --no-ext-diff --no-textconv --src-prefix
 show --binary --full-index > /out/diff
 # A file in another encoding than UTF-8 cannot stand in a text, so it goes in as git writes a binary file.
 if ! iconv -f UTF-8 -t UTF-8 /out/diff > /dev/null 2>&1; then
-	echo '* -diff' > "$GIT_DIR/info/attributes"
+	echo '* -diff' >> "$GIT_DIR/info/attributes"
 	show --binary --full-index > /out/diff
 fi
 show --name-status -z > /out/files
+# What the .gitignore of the project leaves out and was not there before the work.
+git ls-files -z --others --ignored --exclude-per-directory=.gitignore --directory | sort -z | comm -z -13 /tmp/ignored - > /out/ignored
 """
 
 GIT_LARGEST = """
@@ -129,6 +171,12 @@ class Ran:
     box: Container
     code: int
     said: str
+    seconds: int = 0  # after which it was stopped, or 0
+    cut: bool = False  # said has a hole
+
+
+class NoImage(ValueError):
+    """The image that the person named cannot run a command."""
 
 
 class TooLarge(ValueError):
@@ -180,8 +228,14 @@ async def touched(history: Container) -> dict[str, str]:
     return change.files(await box.file("/out/files").contents())
 
 
+async def with_tests(history: Container) -> set[str]:
+    """The files that the change touches and that hold tests, whatever their names are."""
+    box = history.with_exec(["bash", "-c", GIT_TESTED, "tested", TEST_CODE], disable_dagger_in_dagger=True)
+    return {path for path in (await box.file("/out/tested").contents()).split("\0") if path and not path.endswith(PROSE)}
+
+
 def with_original(history: Container, paths: Iterable[str]) -> Container:
-    """The git container with these files as they are at the commit."""
+    """The git container with these files as they are at the commit, and of a Rust file with its tests only these."""
     box = history.with_new_file("/in/original", "".join(f"{path}\0" for path in paths))
     return box.with_exec(["bash", "-c", GIT_ORIGINAL], disable_dagger_in_dagger=True)
 
@@ -195,18 +249,39 @@ def with_tree(history: Container, tree: Directory) -> Container:
     return history.without_directory(CODE).with_directory(CODE, tree)
 
 
-async def difference(history: Container, tree: Directory) -> tuple[str, dict[str, str]]:
-    """What changed from the commit to the tree: the diff, and each file with how it changed.
+async def difference(history: Container, tree: Directory, tested: Directory | None = None) -> tuple[str, dict[str, str], list[str]]:
+    """What changed from the commit to the tree: the diff, each file with how it changed, and what .gitignore left out.
 
-    The history comes from ready. What only the setup changed is left out.
+    The history comes from ready. What only the setup changed is left out, and
+    so is a new file that a run of the tests writes. tested is the code after
+    such a run, before the work began.
     A change that nobody could read is a TooLarge.
     """
-    box = with_tree(history, tree).with_exec(["bash", "-c", GIT_DIFF], disable_dagger_in_dagger=True)
+    box = with_tree(history, tree)
+    if tested:
+        box = box.with_directory("/in/tested", tested)
+    box = box.with_exec(["bash", "-c", GIT_DIFF], disable_dagger_in_dagger=True)
     diff = box.file("/out/diff")
     if (size := await diff.size()) > LARGEST:
         listed = await box.with_exec(["bash", "-c", GIT_LARGEST], disable_dagger_in_dagger=True).stdout()
         raise TooLarge(f"the change has {size} bytes, and {LARGEST} is the most. Its largest files are {', '.join(listed.splitlines())}")
-    return await diff.contents(), change.files(await box.file("/out/files").contents())
+    ignored = [name for name in (await box.file("/out/ignored").contents()).split("\0") if name and not is_leftover(name)]
+    return await diff.contents(), change.files(await box.file("/out/files").contents()), ignored
+
+
+def is_leftover(path: str) -> bool:
+    """Whether a tool left this behind, by its name or that of a folder above it."""
+    patterns = [pattern.rstrip("/") for pattern in LEFTOVERS.split()]
+    return any(fnmatchcase(part, pattern) for part in path.strip("/").split("/") for pattern in patterns)
+
+
+async def usable(repo: Repo) -> None:
+    """Try the image that the person named, so that a wrong one has a reason that names it. That is a NoImage."""
+    try:
+        await core().container().from_(repo.image).with_exec(["sh", "-c", "command -v timeout base64"], disable_dagger_in_dagger=True).sync()
+    except QueryError as err:
+        why = (str(err).strip().splitlines() or ["no reason"])[-1][:300]
+        raise NoImage(f"the image {repo.image!r} could not be used: it has to be there, and to have sh, timeout and base64 ({why})") from None
 
 
 def workshop(repo: Repo, tree: Directory, proxy: Secret | None, run: str) -> Container:
@@ -229,6 +304,8 @@ async def ran(box: Container, command: str, *, seconds: int, keep: int) -> Ran:
     )
     code = await box.exit_code()
     said = base64.b64decode(await box.file("/tmp/.loom-said").contents()).decode("utf-8", "replace")
-    if code in (124, 137):
+    cut = re.search(r"^\[\.\.\. \d+ bytes are left out here \.\.\.\]$", said, re.M) is not None
+    stopped = code in (124, 137)
+    if stopped:
         said += f"\n[the command was stopped after {seconds} seconds]"
-    return Ran(box, code, said)
+    return Ran(box, code, said, seconds if stopped else 0, cut)

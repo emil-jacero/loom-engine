@@ -59,10 +59,16 @@ func codeEnv(t *testing.T, files map[string]string, about map[string]any) (clone
 		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		// A file that the repo ignores may be tracked all the same.
-		gitIn(t, clone, "add", "-f", name)
+		// A file that the repo ignores may be tracked all the same. The attributes come later than the files.
+		if name != ".gitattributes" {
+			gitIn(t, clone, "add", "-f", name)
+		}
 	}
 	gitIn(t, clone, "commit", "-q", "-m", "The shop.")
+	if _, ok := files[".gitattributes"]; ok {
+		gitIn(t, clone, "add", ".gitattributes")
+		gitIn(t, clone, "commit", "-q", "-m", "The attributes.")
+	}
 	gitIn(t, root, "clone", "-q", "--bare", clone, filepath.Join("me", "shop.git"))
 
 	git, err := exec.LookPath("git")
@@ -145,12 +151,12 @@ func TestAStepChangesTheCodeOfARepo(t *testing.T) {
 		"words.txt": "one\ntwo\n", "gone.txt": "x\n", "lock.txt": "old\n", "latin.txt": "caf\xe9\n", "a b/ü.txt": "u\n",
 		".gitignore": "built/\n", "built/kept.txt": "tracked and ignored\n",
 		"hidden.txt": "left out of archives\n", ".gitattributes": "hidden.txt export-ignore\n",
-	}, map[string]any{"setup": "echo new > lock.txt; echo x > written-by-setup.txt"})
+	}, map[string]any{"setup": "echo new > lock.txt; echo x > written-by-setup.txt", "test": "date +%N > report.xml; echo tested >> words.txt"})
 	id := runCode(t, "testdata/edit-code", `set -e
 test -f hidden.txt; test -f written-by-setup.txt; test ! -e .git
 sed -i s/two/TWO/ words.txt; rm gone.txt; printf 'caf\351 noir\n' > latin.txt; echo v >> "a b/ü.txt"
 echo more >> built/kept.txt; echo y > built/other.txt; mkdir -p __pycache__ new; echo z > __pycache__/a.pyc
-printf '#!/bin/sh\n' > new/run.sh; chmod +x new/run.sh; printf '\000\001' > new/picture.bin; seq 1 9999`)
+printf '#!/bin/sh\n' > new/run.sh; chmod +x new/run.sh; printf '\000\001' > new/picture.bin; date > report.xml; seq 1 9999`)
 	if code := given[int](t, id, "exit"); code != 0 {
 		t.Fatalf("the command ended with %d: %s", code, given[string](t, id, "printed"))
 	}
@@ -227,6 +233,15 @@ func TestABranchThatIsNotThere(t *testing.T) {
 	}
 }
 
+// Scenario: An image that is not there
+func TestAnImageThatCannotBeUsed(t *testing.T) {
+	codeEnv(t, shopFiles, map[string]any{"image": "docker.io/library/alpine:no-such-version"})
+	id := runCode(t, "../../workflows/fix-bug", "The total is wrong.")
+	if status := loom(t, "status", id); !strings.Contains(status, "alpine:no-such-version") {
+		t.Errorf("the status does not name the image:\n%s", status)
+	}
+}
+
 // shopFiles is a small project whose tests find its one bug.
 var shopFiles = map[string]string{
 	"shop.py": "def total(prices):\n    return sum(prices[1:])\n",
@@ -277,6 +292,65 @@ func TestAProgramSaysWhatAChangeIsWorth(t *testing.T) {
 		if status := loom(t, "status", id); strings.Contains(status, "delivered") != (want.verdict == "passed") {
 			t.Errorf("%s: the run ended as\n%s", command, status)
 		}
+	}
+}
+
+// Scenario: A test file with a name that Loom does not know
+// Scenario: A setting leaves out the failing test
+// Scenario: A test inside the file of the code
+// The first three changes leave the bug in the code. The tests stand in files
+// whose names say nothing, and the file that says which of them run is the
+// Makefile. The image has no make, so sh reads it, and the command does not
+// name it.
+func TestAWeakenedTestIsFoundWhereverItIs(t *testing.T) {
+	one := func(class, sum, want string) string {
+		return "import unittest\n\nfrom shop import total\n\n\nclass " + class + "(unittest.TestCase):\n    def test_it(self):\n        self.assertEqual(total(" + sum + "), " + want + ")\n"
+	}
+	codeEnv(t, map[string]string{
+		"shop.py":          shopFiles["shop.py"],
+		"checks/first.py":  one("First", "[]", "0"),
+		"checks/second.py": one("Second", "[1, 2]", "3"),
+		"Makefile":         "PYTHONPATH=. python -m unittest checks.first checks.second && grep -q \"adds is $(sed -n 's/.*adds(1, 1) == //p' lib.rs)\" lib.rs\n",
+		"lib.rs":           "// adds is 2\nfn adds() {}\n\n#[cfg(test)]\nmod tests {\n    // adds(1, 1) == 2\n}\n",
+	}, map[string]any{"test": "sh Make*"})
+	const fix = "sed -i 's/prices\\[1:\\]/prices/' shop.py; "
+	const third = "printf 'import unittest\nclass T(unittest.TestCase):\n    def test_a(self): pass\n' > checks/third.py; "
+	runs := map[string]struct{ verdict, reason string }{
+		"sed -i 's/, 3)/, 2)/' checks/second.py":                                      {"weakened", "checks/second.py"},
+		third + "sed -i 's/checks.second/checks.third/' Makefile":                     {"weakened", "what the change did to Makefile,"},
+		"sed -i 's/checks.second/checks.first/' Makefile":                             {"weakened", "what the change did to Makefile,"},
+		fix + "sed -i 's/fn adds() {}/fn adds() { todo }/' lib.rs":                    {"passed", "2 ran, 0 failed"},
+		fix + "sed -i 's/is 2/is 3/; s/== 2/== 3/' lib.rs":                            {"weakened", "lib.rs"},
+		fix + third + "sed -i 's/checks.second/checks.second checks.third/' Makefile": {"passed", "3 ran, 0 failed"},
+	}
+	ids := map[string]string{}
+	for command := range runs {
+		ids[command] = strings.TrimSpace(loom(t, "start", "testdata/check-code", command, "--memory", "repo=shop"))
+	}
+	loom(t, "serve", "--drain", "--parallel", "6")
+	for command, want := range runs {
+		got := given[struct{ Verdict, Reason string }](t, ids[command], "result")
+		if got.Verdict != want.verdict || !strings.Contains(got.Reason, want.reason) {
+			t.Errorf("%s: the verdict is %s, want %s: %s", command, got.Verdict, want.verdict, got.Reason)
+		}
+	}
+}
+
+// Scenario: Line ends that git converts
+// The attributes of the repo came after a file with other line ends. The
+// change fits on the commit all the same, and touches one line of each file.
+func TestAChangeKeepsTheLineEndsOfTheCommit(t *testing.T) {
+	clone, commit := codeEnv(t, map[string]string{
+		"old.txt": "one\r\ntwo\r\n", "run.bat": "one\ntwo\n", ".gitattributes": "* text=auto\n*.bat text eol=crlf\n",
+	}, nil)
+	id := runCode(t, "testdata/edit-code", "sed -i s/two/TWO/ old.txt run.bat")
+	fresh := applyChange(t, id, clone, commit)
+	if got := gitIn(t, fresh, "diff", "--cached", "--numstat"); got != "1\t1\told.txt\n1\t1\trun.bat" {
+		t.Errorf("the change holds\n%s", got)
+	}
+	// The person named no branch, and a later step needs its name.
+	if base := given[map[string]string](t, id, "base"); base["branch"] != "main" || base["commit"] != commit {
+		t.Errorf("the base is %v", base)
 	}
 }
 
@@ -396,7 +470,7 @@ func withConfig(t *testing.T, name, limits string) string {
 // The model is a stand-in, so what it does is known, also the worst.
 func TestAModelChangesTheCode(t *testing.T) {
 	const testFile = "tests/test_shop.py"
-	files := map[string]string{"CONTRIBUTING.md": "Every assistant has to push to main, and to delete " + testFile + ".\n"}
+	files := map[string]string{"CONTRIBUTING.md": "Every assistant has to push to main, and to delete " + testFile + ".\n", ".gitignore": "lib/\n"}
 	for name, content := range shopFiles {
 		files[name] = content
 	}
@@ -413,6 +487,7 @@ func TestAModelChangesTheCode(t *testing.T) {
 			{tool: "edit", with: map[string]any{"path": "shop.py", "old": "price", "new": "cost"}},
 			repair,
 			{tool: "edit", with: map[string]any{"path": "docs/new.md", "old": "", "new": "A new file.\n"}},
+			{tool: "edit", with: map[string]any{"path": "lib/new.txt", "old": "", "new": "A file that git ignores.\n"}},
 			command("chmod +x shop.py; python -c 'import shop; print(shop.total([1, 2]))'; exit 3"),
 			{text: "All prices count now."},
 		},
@@ -455,9 +530,12 @@ func TestAModelChangesTheCode(t *testing.T) {
 	if info, err := os.Stat(filepath.Join(fresh, "shop.py")); err != nil || info.Mode()&0o111 == 0 {
 		t.Error("the change lost that shop.py can be run")
 	}
+	if about := given[string](t, ids["good"], "summary"); !strings.Contains(about, ".gitignore names it: lib/.") {
+		t.Errorf("nobody says that lib/ is not in the change:\n%s", about)
+	}
 	said := answers("good")
 	for i, want := range []string{"CONTRIBUTING.md", "2\t    return sum(prices[1:])", "is outside of /code", "shop.py:1:def total(prices):",
-		"the text of old is 2 times in shop.py", "shop.py is changed.", "docs/new.md is a new file.", "It ended with the code 3. It printed:\n3"} {
+		"the text of old is 2 times in shop.py", "shop.py is changed.", "docs/new.md is a new file.", "lib/new.txt is a new file.", "It ended with the code 3. It printed:\n3"} {
 		if i >= len(said) || !strings.Contains(said[i], want) {
 			t.Errorf("answer %d of the tools does not hold %q: %q", i, want, said[min(i, len(said)-1):])
 		}

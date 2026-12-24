@@ -14,14 +14,32 @@ from dataclasses import dataclass
 MEMORY = "repo"
 
 # The files that belong to the tests of nearly every project. A person can
-# name more of them in test_files. What steers a test run counts too, such as
-# conftest.py: with it a change could leave out a test.
+# name more of them in test_files, and a file with another name is known by
+# what is in it (TEST_CODE). What steers a test run and nothing else counts
+# too, such as conftest.py: with it a change could leave out a test.
 TEST_FILES = (
-    "**/test/**", "**/tests/**", "**/__tests__/**", "**/testdata/**", "**/spec/**",
-    "**/test_*.py", "**/*_test.py", "**/conftest.py", "**/*_test.go", "**/*_spec.rb",
-    "**/*.test.*", "**/*.spec.*", "**/*Test.java", "**/*Tests.java", "**/*Test.kt",
+    "**/test/**", "**/tests/**", "**/Test/**", "**/Tests/**", "**/*Tests/**", "**/__tests__/**", "**/testdata/**",
+    "**/spec/**", "**/Spec/**", "**/e2e/**", "**/cypress/**", "**/__snapshots__/**",
+    "**/test.*", "**/tests.*", "**/test_*.*", "**/*_test.*", "**/*_tests.*", "**/*-test.*", "**/*.test.*", "**/*Test.*", "**/*Tests.*",
+    "**/spec.*", "**/*_spec.*", "**/*.spec.*", "**/*Spec.*", "**/*.t", "**/conftest.py",
     "**/pytest.ini", "**/.pytest.ini", "**/tox.ini", "**/noxfile.py", "**/jest.config.*", "**/vitest.config.*",
+    "**/.mocharc.*", "**/karma.conf.*", "**/playwright.config.*", "**/phpunit.xml*", "**/.rspec",
 )  # fmt: skip
+
+# A line that only a file with tests has, for grep -E, by the usual frameworks.
+TEST_CODE = "|".join((
+    r"^[[:space:]]*(import|from)[[:space:]]+(unittest|pytest|XCTest|Testing)\b",  # Python, Swift
+    r"^[[:space:]]*#\[(cfg\(test\)|([a-z_]+::)*test\b)",  # Rust
+    r"^[[:space:]]*@(Test|ParameterizedTest)\b",  # Java, Kotlin, Swift
+    r"^[[:space:]]*\[(Fact|Theory|Test|TestCase|TestMethod)\b",  # C#
+    r"^func (Test|Fuzz)[A-Z_0-9].*\*testing\.",  # Go
+    r"^[[:space:]]*(describe|it|test)(\.[a-z.]+)?\([\"'`]",  # JavaScript
+    r"^[[:space:]]*(RSpec\.)?describe\b.*\bdo\b|Minitest::Test|Test::Unit::TestCase",  # Ruby
+    r"\bextends[[:space:]]+[A-Za-z_\\]*TestCase\b",  # PHP
+    r"^[[:space:]]*use (Test::|ExUnit\.Case)",  # Perl, Elixir
+    r"^[[:space:]]*(TEST|TEST_F|TEST_P|TEST_CASE)[[:space:]]*\(",  # C and C++
+))  # fmt: skip
+PROSE = (".md", ".rst", ".txt", ".adoc")  # an example in a text is no test
 
 
 @dataclass(frozen=True)
@@ -32,13 +50,15 @@ class Repo:
     branch: str = ""  # the default branch of the repo when it is empty
     setup: str = ""  # a command that runs once before the tests, such as an install
     hosts: tuple[str, ...] = ()  # the package servers that a command may reach. The kernel holds it to them
-    test_files: tuple[str, ...] = ()  # more patterns of files that belong to the tests
+    test_files: tuple[str, ...] = ()  # more patterns of files that belong to the tests, and with ! before it one of files that do not
 
-    def is_test(self, path: str) -> bool:
-        """Whether a file belongs to the tests. A script that the test command names does too."""
+    def is_test(self, path: str, holds_tests: bool = False) -> bool:
+        """Whether a file belongs to the tests, by its name or because it holds tests. A script that the test command names does too."""
         if path in {part.removeprefix("./") for part in re.split(r"[\s;&|()'\"]+", self.test)}:
             return True
-        return any(matches(pattern, path) for pattern in TEST_FILES + self.test_files)
+        if any(matches(pattern[1:], path) for pattern in self.test_files if pattern.startswith("!")):
+            return False
+        return holds_tests or any(matches(pattern, path) for pattern in TEST_FILES + self.test_files)
 
 
 TEXTS = ("repo", "image", "test", "branch", "setup")
