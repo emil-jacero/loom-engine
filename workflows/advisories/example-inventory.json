@@ -1,0 +1,228 @@
+{
+  "project": "Harbour and Finch",
+  "about": "A made-up shop on the internet with about 200 people. It sells things for boats. Customers pay by card.",
+  "services": [
+    {
+      "name": "web-shop",
+      "about": "The shop that customers use. Open to the internet. Renders on the server.",
+      "packages": [
+        {"ecosystem": "npm", "name": "next", "version": "14.2.3"},
+        {"ecosystem": "npm", "name": "react", "version": "18.3.1"},
+        {"ecosystem": "npm", "name": "axios", "version": "1.6.8"},
+        {"ecosystem": "npm", "name": "sharp", "version": "0.33.3"},
+        {"ecosystem": "npm", "name": "zod", "version": "3.23.4"}
+      ]
+    },
+    {
+      "name": "gateway",
+      "about": "The way in for every request from the internet. Ends TLS and checks sign-ins.",
+      "packages": [
+        {"ecosystem": "go", "name": "golang.org/x/net", "version": "0.23.0"},
+        {"ecosystem": "go", "name": "golang.org/x/crypto", "version": "0.21.0"},
+        {"ecosystem": "go", "name": "google.golang.org/grpc", "version": "1.62.1"},
+        {"ecosystem": "go", "name": "github.com/golang-jwt/jwt/v5", "version": "5.2.0"},
+        {"ecosystem": "go", "name": "github.com/quic-go/quic-go", "version": "0.42.0"}
+      ]
+    },
+    {
+      "name": "accounts",
+      "about": "Sign-in and customer data. Reached through the gateway only. Holds names, addresses and password hashes.",
+      "packages": [
+        {"ecosystem": "maven", "name": "org.springframework.security:spring-security-web", "version": "6.2.3"},
+        {"ecosystem": "maven", "name": "org.springframework:spring-web", "version": "6.1.5"},
+        {"ecosystem": "maven", "name": "org.springframework.boot:spring-boot", "version": "3.2.4"},
+        {"ecosystem": "maven", "name": "org.apache.tomcat.embed:tomcat-embed-core", "version": "10.1.19"},
+        {"ecosystem": "maven", "name": "com.fasterxml.jackson.core:jackson-databind", "version": "2.15.4"}
+      ]
+    },
+    {
+      "name": "billing",
+      "about": "Invoices and card payments. Reached from inside only. Talks to the payment provider.",
+      "packages": [
+        {"ecosystem": "maven", "name": "io.netty:netty-codec-http", "version": "4.1.107.Final"},
+        {"ecosystem": "maven", "name": "io.netty:netty-handler", "version": "4.1.107.Final"},
+        {"ecosystem": "maven", "name": "org.postgresql:postgresql", "version": "42.7.2"},
+        {"ecosystem": "maven", "name": "org.apache.logging.log4j:log4j-core", "version": "2.23.1"},
+        {"ecosystem": "maven", "name": "com.google.protobuf:protobuf-java", "version": "3.25.3"}
+      ]
+    },
+    {
+      "name": "search",
+      "about": "Finds products. Reached through the gateway. Its data is public.",
+      "packages": [
+        {"ecosystem": "pip", "name": "fastapi", "version": "0.110.0"},
+        {"ecosystem": "pip", "name": "starlette", "version": "0.36.3"},
+        {"ecosystem": "pip", "name": "h11", "version": "0.14.0"},
+        {"ecosystem": "pip", "name": "orjson", "version": "3.9.15"},
+        {"ecosystem": "pip", "name": "urllib3", "version": "2.2.1"}
+      ]
+    },
+    {
+      "name": "importer",
+      "about": "Reads product files that suppliers upload: spreadsheets, pictures and XML.",
+      "packages": [
+        {"ecosystem": "pip", "name": "pillow", "version": "10.2.0"},
+        {"ecosystem": "pip", "name": "lxml", "version": "5.1.0"},
+        {"ecosystem": "pip", "name": "openpyxl", "version": "3.1.2"},
+        {"ecosystem": "pip", "name": "requests", "version": "2.31.0"},
+        {"ecosystem": "pip", "name": "python-multipart", "version": "0.0.9"}
+      ]
+    },
+    {
+      "name": "back-office",
+      "about": "Where the staff handles orders. Reached over the VPN only.",
+      "packages": [
+        {"ecosystem": "pip", "name": "django", "version": "5.0.3"},
+        {"ecosystem": "pip", "name": "djangorestframework", "version": "3.15.0"},
+        {"ecosystem": "pip", "name": "gunicorn", "version": "21.2.0"},
+        {"ecosystem": "pip", "name": "jinja2", "version": "3.1.3"},
+        {"ecosystem": "pip", "name": "sqlparse", "version": "0.4.4"}
+      ]
+    },
+    {
+      "name": "assistant",
+      "about": "Answers questions of customers with a language model. Reached from the web shop.",
+      "packages": [
+        {"ecosystem": "pip", "name": "langchain-core", "version": "0.1.33"},
+        {"ecosystem": "pip", "name": "langchain-community", "version": "0.0.29"},
+        {"ecosystem": "pip", "name": "aiohttp", "version": "3.9.3"},
+        {"ecosystem": "pip", "name": "transformers", "version": "4.39.1"},
+        {"ecosystem": "pip", "name": "litellm", "version": "1.34.0"}
+      ]
+    },
+    {
+      "name": "partner-portal",
+      "about": "Where suppliers see their orders. Open to the internet, with a sign-in.",
+      "packages": [
+        {"ecosystem": "rubygems", "name": "rails", "version": "7.1.3.2"},
+        {"ecosystem": "rubygems", "name": "rack", "version": "3.0.9.1"},
+        {"ecosystem": "rubygems", "name": "nokogiri", "version": "1.16.3"},
+        {"ecosystem": "rubygems", "name": "puma", "version": "6.4.2"},
+        {"ecosystem": "rubygems", "name": "devise", "version": "4.9.3"}
+      ]
+    },
+    {
+      "name": "magazine",
+      "about": "The articles beside the shop. Open to the internet. Holds no customer data.",
+      "packages": [
+        {"ecosystem": "composer", "name": "symfony/http-foundation", "version": "6.4.4"},
+        {"ecosystem": "composer", "name": "symfony/runtime", "version": "6.4.3"},
+        {"ecosystem": "composer", "name": "twig/twig", "version": "3.8.0"},
+        {"ecosystem": "composer", "name": "laravel/framework", "version": "10.48.4"},
+        {"ecosystem": "composer", "name": "league/commonmark", "version": "2.4.2"}
+      ]
+    },
+    {
+      "name": "newsletter",
+      "about": "Writes and sends the mails to customers. Reached from inside only.",
+      "packages": [
+        {"ecosystem": "npm", "name": "nodemailer", "version": "6.9.12"},
+        {"ecosystem": "npm", "name": "handlebars", "version": "4.7.8"},
+        {"ecosystem": "npm", "name": "express", "version": "4.19.1"},
+        {"ecosystem": "npm", "name": "body-parser", "version": "1.20.2"},
+        {"ecosystem": "npm", "name": "path-to-regexp", "version": "0.1.7"}
+      ]
+    },
+    {
+      "name": "chat",
+      "about": "Live chat between customers and staff. Open to the internet.",
+      "packages": [
+        {"ecosystem": "npm", "name": "ws", "version": "8.16.0"},
+        {"ecosystem": "npm", "name": "socket.io", "version": "4.7.5"},
+        {"ecosystem": "npm", "name": "undici", "version": "6.10.1"},
+        {"ecosystem": "npm", "name": "dompurify", "version": "3.0.9"},
+        {"ecosystem": "npm", "name": "jsonwebtoken", "version": "9.0.2"}
+      ]
+    },
+    {
+      "name": "warehouse",
+      "about": "Stock and parcels. Runs in the two warehouses. Reached from inside only.",
+      "packages": [
+        {"ecosystem": "nuget", "name": "Newtonsoft.Json", "version": "13.0.3"},
+        {"ecosystem": "nuget", "name": "System.Text.Json", "version": "8.0.3"},
+        {"ecosystem": "nuget", "name": "Microsoft.Data.SqlClient", "version": "5.1.5"},
+        {"ecosystem": "nuget", "name": "Microsoft.AspNetCore.App.Runtime.linux-x64", "version": "8.0.3"}
+      ]
+    },
+    {
+      "name": "image-resizer",
+      "about": "Makes the small pictures of products. Reached from inside, but its input comes from suppliers.",
+      "packages": [
+        {"ecosystem": "rust", "name": "hyper", "version": "1.2.0"},
+        {"ecosystem": "rust", "name": "tokio", "version": "1.36.0"},
+        {"ecosystem": "rust", "name": "rustls", "version": "0.22.2"},
+        {"ecosystem": "rust", "name": "image", "version": "0.24.9"},
+        {"ecosystem": "rust", "name": "openssl", "version": "0.10.64"}
+      ]
+    },
+    {
+      "name": "events",
+      "about": "Passes events between the services. Reached from inside only.",
+      "packages": [
+        {"ecosystem": "go", "name": "github.com/nats-io/nats-server/v2", "version": "2.10.12"},
+        {"ecosystem": "go", "name": "github.com/klauspost/compress", "version": "1.17.7"},
+        {"ecosystem": "go", "name": "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp", "version": "0.49.0"}
+      ]
+    },
+    {
+      "name": "dashboards",
+      "about": "Charts of the health of the services. Reached over the VPN only.",
+      "packages": [
+        {"ecosystem": "go", "name": "github.com/grafana/grafana", "version": "10.4.1"},
+        {"ecosystem": "go", "name": "github.com/prometheus/prometheus", "version": "0.51.0"}
+      ]
+    },
+    {
+      "name": "clusters",
+      "about": "The Kubernetes clusters on which every service runs.",
+      "packages": [
+        {"ecosystem": "go", "name": "k8s.io/kubernetes", "version": "1.29.3"},
+        {"ecosystem": "go", "name": "github.com/containerd/containerd", "version": "1.7.14"},
+        {"ecosystem": "go", "name": "github.com/opencontainers/runc", "version": "1.1.12"},
+        {"ecosystem": "go", "name": "helm.sh/helm/v3", "version": "3.14.3"},
+        {"ecosystem": "go", "name": "github.com/argoproj/argo-cd/v2", "version": "2.10.4"}
+      ]
+    },
+    {
+      "name": "reports",
+      "about": "Works out the numbers of each night. Reached from nowhere: it only reads and writes files.",
+      "packages": [
+        {"ecosystem": "pip", "name": "pandas", "version": "2.2.1"},
+        {"ecosystem": "pip", "name": "numpy", "version": "1.26.4"},
+        {"ecosystem": "pip", "name": "pyarrow", "version": "15.0.2"},
+        {"ecosystem": "pip", "name": "apache-airflow", "version": "2.8.3"},
+        {"ecosystem": "pip", "name": "cryptography", "version": "42.0.5"}
+      ]
+    },
+    {
+      "name": "app-builds",
+      "about": "Builds the apps for phones, on a computer of its own. It is no running service.",
+      "packages": [
+        {"ecosystem": "npm", "name": "vite", "version": "5.2.2"},
+        {"ecosystem": "npm", "name": "webpack", "version": "5.91.0"},
+        {"ecosystem": "npm", "name": "rollup", "version": "4.13.0"},
+        {"ecosystem": "npm", "name": "tar", "version": "6.2.0"},
+        {"ecosystem": "npm", "name": "semver", "version": "7.6.0"}
+      ]
+    },
+    {
+      "name": "deploys",
+      "about": "The GitHub workflows that build and release every service. They hold the keys for a release.",
+      "packages": [
+        {"ecosystem": "actions", "name": "actions/checkout", "version": "4.1.2"},
+        {"ecosystem": "actions", "name": "tj-actions/changed-files", "version": "43.0.1"},
+        {"ecosystem": "actions", "name": "docker/build-push-action", "version": "5.3.0"},
+        {"ecosystem": "actions", "name": "actions/download-artifact", "version": "v4"}
+      ]
+    },
+    {
+      "name": "old-intranet",
+      "about": "Pages of the time before 2019. Reached over the VPN only. Nobody has written down which versions it runs.",
+      "packages": [
+        {"ecosystem": "npm", "name": "jquery"},
+        {"ecosystem": "npm", "name": "lodash"},
+        {"ecosystem": "composer", "name": "phpmailer/phpmailer"}
+      ]
+    }
+  ]
+}

@@ -33,6 +33,10 @@ name = "stub-write"
 is-module = true
 name = "stub-program"
 
+[sdks.python.scopes."workflows/advisories/modules/program"]
+is-module = true
+name = "advisories-program"
+
 [sdks.python.scopes."workflows/cve/modules/rate"]
 is-module = true
 name = "cve-rate"

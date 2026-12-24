@@ -102,7 +102,7 @@ func TestTheWorkflowListShowsEveryWorkflowOfTheRepo(t *testing.T) {
 	// Scenario: Every workflow of the repo is listed
 	// Fails when: GET /api/workflows with Workflows set to the repo's workflows folder does not answer 200, leaves out one of cve, deep-research, recall, stub and tender, lists one twice, names a workflow by the name in its manifest and not by its folder (stub's manifest is named deep-research), or gives one of them an error
 	rows, raw := workflowList(t, onWorkflows(t, repoWorkflows))
-	want := []string{"cve", "deep-research", "recall", "stub", "stub-item", "stub-list", "tender"}
+	want := []string{"advisories", "cve", "deep-research", "recall", "stub", "stub-item", "stub-list", "tender"}
 	if got := rowNames(rows); !slices.Equal(got, want) {
 		t.Errorf("the workflow list names %v, want %v: %s", got, want, raw)
 	}

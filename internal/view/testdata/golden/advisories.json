@@ -1,0 +1,14 @@
+{
+  "nodes": [
+    {"id": "abandon", "kind": "abandon"},
+    {"id": "deliver", "kind": "deliver"},
+    {"id": "match", "kind": "process", "memory": [{"name": "inventory"}, {"name": "score", "write": true}]}
+  ],
+  "edges": [
+    {"from": "match", "to": "abandon", "label": "ask"},
+    {"from": "match", "to": "deliver", "label": "done"},
+    {"from": "match", "to": "deliver", "label": "escalate"},
+    {"from": "match", "to": "abandon", "label": "invalid"},
+    {"from": "match", "to": "abandon", "label": "limit"}
+  ]
+}

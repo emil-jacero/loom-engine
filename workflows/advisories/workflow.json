@@ -1,0 +1,34 @@
+{
+  "schema": "loom.workflow/v1",
+  "name": "advisories",
+  "entry": "match",
+  "steps": {
+    "match": {
+      "kind": "process",
+      "module": "./modules/program",
+      "config": {"do": "match"},
+      "takes": [
+        {"input": "question"},
+        {"memory": "inventory"},
+        {"memory": "score"}
+      ],
+      "gives": [
+        {"name": "match", "media_type": "application/json"},
+        {"name": "says", "media_type": "application/json"}
+      ],
+      "on": {
+        "done": "deliver",
+        "escalate": "deliver"
+      }
+    }
+  },
+  "memory": {
+    "inventory": {
+      "description": "What the project runs, as a person wrote it: a JSON object with the project, a text about it, and a list services. Each service has a name, a text about it, and its packages, each with an ecosystem, a name and a version. example-inventory.json is one."
+    },
+    "score": {
+      "description": "The scores of the advisory of this run. Bind it to score- and the GHSA id in lowercase, so that a later score of the same advisory is the next revision.",
+      "write": true
+    }
+  }
+}
