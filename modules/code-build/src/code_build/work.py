@@ -157,12 +157,12 @@ def texts(bundle: dict) -> list[tuple[str, str]]:
     return found
 
 
-def left_out(ignored: list[str]) -> str:
-    """Say what the work made and .gitignore keeps out of the change, for who reads the summary."""
-    if not ignored:
+def left_out(names: list[str]) -> str:
+    """Say which new files and folders are not in the change, for who reads the summary."""
+    if not names:
         return ""
-    more = f" and {len(ignored) - 10} more" if len(ignored) > 10 else ""
-    return f"\n\nNot in the change, because .gitignore names it: {', '.join(ignored[:10])}{more}."
+    more = f" and {len(names) - 10} more" if len(names) > 10 else ""
+    return f"\n\nNot in the change, because .gitignore names it or a run of the tests writes it: {', '.join(names[:10])}{more}."
 
 
 def as_text(value: object) -> str:

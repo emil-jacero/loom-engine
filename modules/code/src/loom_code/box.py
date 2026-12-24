@@ -115,18 +115,21 @@ git ls-files -z --others --ignored --exclude-per-directory=.gitignore --director
 
 GIT_DIFF = """
 set -eu
-# The new files that a run of the tests writes, such as a report. They are no part of a change.
+mkdir -p /out
+# The new files and the new folders that a run of the tests writes, such as a report or target/. They are no part of a change.
 : > /tmp/left
-if [ -d /in/tested ]; then (cd /in/tested && GIT_WORK_TREE=/in/tested git ls-files -z --others --exclude-standard > /tmp/left); fi
+if [ -d /in/tested ]; then (cd /in/tested && GIT_WORK_TREE=/in/tested git ls-files -z --others --exclude-standard --directory --no-empty-directory > /tmp/left); fi
 git add -A .
 while IFS= read -r -d '' path; do
-	if ! git cat-file -e "base:$path" 2> /dev/null; then git rm -q -f --cached --ignore-unmatch -- ":(literal)$path"; fi
+	git diff --cached --name-only --no-renames --diff-filter=A -z base -- ":(literal)$path" > /tmp/new
+	[ -s /tmp/new ] || continue
+	git update-index -z --force-remove --stdin < /tmp/new
+	printf '%s\\0' "$path" >> /tmp/left-out
 done < /tmp/left
 git diff --name-only --no-renames -z begun ready > /tmp/written
 while IFS= read -r -d '' path; do
 	if git diff --cached --quiet ready -- ":(literal)$path"; then git reset -q begun -- ":(literal)$path"; fi
 done < /tmp/written
-mkdir -p /out
 show() { git diff --cached --no-renames --no-ext-diff --no-textconv --src-prefix=a/ --dst-prefix=b/ "$@" base; }
 show --binary --full-index > /out/diff
 # A file in another encoding than UTF-8 cannot stand in a text, so it goes in as git writes a binary file.
@@ -135,8 +138,9 @@ if ! iconv -f UTF-8 -t UTF-8 /out/diff > /dev/null 2>&1; then
 	show --binary --full-index > /out/diff
 fi
 show --name-status -z > /out/files
-# What the .gitignore of the project leaves out and was not there before the work.
-git ls-files -z --others --ignored --exclude-per-directory=.gitignore --directory | sort -z | comm -z -13 /tmp/ignored - > /out/ignored
+# And what the .gitignore of the project leaves out and was not there before the work.
+git ls-files -z --others --ignored --exclude-per-directory=.gitignore --directory | sort -z | comm -z -13 /tmp/ignored - >> /tmp/left-out
+cp /tmp/left-out /out/left-out
 """
 
 GIT_LARGEST = """
@@ -250,11 +254,12 @@ def with_tree(history: Container, tree: Directory) -> Container:
 
 
 async def difference(history: Container, tree: Directory, tested: Directory | None = None) -> tuple[str, dict[str, str], list[str]]:
-    """What changed from the commit to the tree: the diff, each file with how it changed, and what .gitignore left out.
+    """What changed from the commit to the tree: the diff, each file with how it changed, and which new files are left out.
 
     The history comes from ready. What only the setup changed is left out, and
-    so is a new file that a run of the tests writes. tested is the code after
-    such a run, before the work began.
+    so is a new file or folder that a run of the tests writes, and one that
+    .gitignore names. tested is the code after such a run, before the work
+    began.
     A change that nobody could read is a TooLarge.
     """
     box = with_tree(history, tree)
@@ -265,8 +270,8 @@ async def difference(history: Container, tree: Directory, tested: Directory | No
     if (size := await diff.size()) > LARGEST:
         listed = await box.with_exec(["bash", "-c", GIT_LARGEST], disable_dagger_in_dagger=True).stdout()
         raise TooLarge(f"the change has {size} bytes, and {LARGEST} is the most. Its largest files are {', '.join(listed.splitlines())}")
-    ignored = [name for name in (await box.file("/out/ignored").contents()).split("\0") if name and not is_leftover(name)]
-    return await diff.contents(), change.files(await box.file("/out/files").contents()), ignored
+    left_out = [name for name in (await box.file("/out/left-out").contents()).split("\0") if name and not is_leftover(name)]
+    return await diff.contents(), change.files(await box.file("/out/files").contents()), left_out
 
 
 def is_leftover(path: str) -> bool:

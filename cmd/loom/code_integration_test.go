@@ -151,12 +151,12 @@ func TestAStepChangesTheCodeOfARepo(t *testing.T) {
 		"words.txt": "one\ntwo\n", "gone.txt": "x\n", "lock.txt": "old\n", "latin.txt": "caf\xe9\n", "a b/ü.txt": "u\n",
 		".gitignore": "built/\n", "built/kept.txt": "tracked and ignored\n",
 		"hidden.txt": "left out of archives\n", ".gitattributes": "hidden.txt export-ignore\n",
-	}, map[string]any{"setup": "echo new > lock.txt; echo x > written-by-setup.txt", "test": "date +%N > report.xml; echo tested >> words.txt"})
+	}, map[string]any{"setup": "echo new > lock.txt; echo x > written-by-setup.txt", "test": "date +%N > report.xml; echo tested >> words.txt; mkdir -p target/deep; touch target/deep/$(date +%N)"})
 	id := runCode(t, "testdata/edit-code", `set -e
 test -f hidden.txt; test -f written-by-setup.txt; test ! -e .git
 sed -i s/two/TWO/ words.txt; rm gone.txt; printf 'caf\351 noir\n' > latin.txt; echo v >> "a b/ü.txt"
 echo more >> built/kept.txt; echo y > built/other.txt; mkdir -p __pycache__ new; echo z > __pycache__/a.pyc
-printf '#!/bin/sh\n' > new/run.sh; chmod +x new/run.sh; printf '\000\001' > new/picture.bin; date > report.xml; seq 1 9999`)
+printf '#!/bin/sh\n' > new/run.sh; chmod +x new/run.sh; printf '\000\001' > new/picture.bin; date > report.xml; mkdir -p target/deep; touch target/deep/other; seq 1 9999`)
 	if code := given[int](t, id, "exit"); code != 0 {
 		t.Fatalf("the command ended with %d: %s", code, given[string](t, id, "printed"))
 	}
@@ -530,7 +530,7 @@ func TestAModelChangesTheCode(t *testing.T) {
 	if info, err := os.Stat(filepath.Join(fresh, "shop.py")); err != nil || info.Mode()&0o111 == 0 {
 		t.Error("the change lost that shop.py can be run")
 	}
-	if about := given[string](t, ids["good"], "summary"); !strings.Contains(about, ".gitignore names it: lib/.") {
+	if about := given[string](t, ids["good"], "summary"); !strings.Contains(about, "a run of the tests writes it: lib/.") {
 		t.Errorf("nobody says that lib/ is not in the change:\n%s", about)
 	}
 	said := answers("good")

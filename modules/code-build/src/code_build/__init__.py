@@ -184,10 +184,10 @@ class CodeBuild:
             outcome, error = "invalid", f"the conversation with the model broke off, so the work is not finished: {err}"
 
         try:
-            diff, changed, ignored = await box.difference(history, await now(chat, before), await tested)
+            diff, changed, left_out = await box.difference(history, await now(chat, before), await tested)
         except box.TooLarge as err:  # the conversation is kept, and no second launch pays for the same again
-            diff, changed, ignored, outcome, error = "", {}, [], "invalid", str(err)
-        output = {"summary": summary + work.left_out(ignored), "changed": changed, "spent": {"turns": meter.turns, "dollars": round(meter.dollars, 4)}}
+            diff, changed, left_out, outcome, error = "", {}, [], "invalid", str(err)
+        output = {"summary": summary + work.left_out(left_out), "changed": changed, "spent": {"turns": meter.turns, "dollars": round(meter.dollars, 4)}}
         calls: dict[str, int] = {}
         for name, _ in await chat.tool_calls():
             calls[name] = calls.get(name, 0) + 1

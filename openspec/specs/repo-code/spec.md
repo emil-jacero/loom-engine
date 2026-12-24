@@ -48,7 +48,7 @@ A step SHALL hand over its change as the artifact `change.patch`, of the kind `c
 
 ### Requirement: A change holds the work and not what a tool left behind
 
-A change SHALL hold everything since the commit, but not what only the setup wrote, nor a new file that a run of the tests writes, nor one that the `.gitignore` of the project names. `summary` SHALL name the last kind.
+A change SHALL hold everything since the commit, but not what only the setup wrote, nor a new file or folder that a run of the tests writes, nor one that the `.gitignore` of the project names. `summary` of `code-build` SHALL name the last two.
 
 #### Scenario: What a tool left behind
 - **WHEN** the setup writes a lock file, and a run of the tests leaves `__pycache__` and a report behind
