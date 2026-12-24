@@ -11,6 +11,8 @@ Status: decided by the agent, 2026-12-24, in the Towpath thread `repo-work`, whi
 3. **A value in `on` names one thing.** A `*` or a `#` in it is refused, because it would widen the grant or name a part.
 4. **The file of connections still holds.** The value can only narrow what the person allowed there.
 5. **`loom start` checks it all,** and the kernel checks the form again at each launch.
+6. **A run that goes on from an earlier one works the values out anew,** from the memory that it is bound to, by the same rule. When it waits before a step that changes something outside, the person reads the value.
+7. **The digest of a visit counts a grant with its value** (ADR 0041). The name of its form stays, because no visit from before had such a grant.
 
 ## Considered
 

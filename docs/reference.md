@@ -179,6 +179,7 @@ The record `loom.step.start` of each launch says what the visit was made from, s
 - `step` is the digest of what `workflow.json` says about the step, without `on` and `max_visits`. `module` is that of its code, with each local package and each module that it calls. `visit` is the number of the visit in its run.
 - `took` holds a digest for each thing that the step got: `input/<name>`, `memory/<name>`, `answer/<gate>`, `step/<step>/<name>` and `snapshot`. The answer of a person counts with its time. `answer` is there when the step takes an answer, and stands for which gate was answered last.
 - `digest` is the SHA-256 of `made_from` as JSON, with no spaces and with the members of `took` in the order of their names. It is left out when the code of the step cannot be read, and so is `module`.
+- `step` counts a grant that reads a memory with the value that was put in. So a visit for another repo has another `step`.
 
 Two visits with one digest had the same start. They need not give the same result: the model, what an outside service answers and the version of Dagger are not part of it (ADR 0041).
 
@@ -869,7 +870,7 @@ A step reaches a service outside Loom through the gateway of `loom serve`, and n
 ```
 
 - An entry of `on` covers the thing that it names and every part of it after a `#`: `acme/shop` covers `acme/shop#main`. An entry that ends in `*` covers all that begins with the text before it. `{run}` stands for the id of the run.
-- An entry of `on` or `hosts` may read a value of a memory: `{memory:repo/repo}` is the value at `/repo` in the memory `repo` (ADR 0046). So a person says once, in the artifact that they bind, which repo a step may read and which hosts it may reach. The step takes that memory. In `on` the value is one plain name, with no space and none of `*`, `#`, `{` and `}`. In `hosts` the entry is the value and nothing else, and the value is a list. A list that is empty or not there gives no way out. `loom start` refuses a memory that is bound to nothing, and a revision that a run or a program made. `loom check` refuses a memory with `write`.
+- An entry of `on` or `hosts` may read a value of a memory: `{memory:repo/repo}` is the value at `/repo` in the memory `repo` (ADR 0046). So a person says once, in the artifact that they bind, which repo a step may read and which hosts it may reach. The step takes that memory. In `on` the value is one plain name, with no space and none of `*`, `#`, `{` and `}`. In `hosts` the entry is the value and nothing else, and the value is a list. A list that is empty or not there gives no way out. `loom start` refuses a memory that is bound to nothing, and a revision that a run or a program made. `loom go-on` checks the same for the memory that the new run is bound to. `loom check` refuses a memory with `write`.
 - `hosts` is for reads with no key, such as packages. An entry is a plain name with no scheme and no `*`, and may have a port.
 
 **On the computer,** a person writes `~/.config/loom/connections.json`, or the file that `LOOM_CONNECTIONS` names:

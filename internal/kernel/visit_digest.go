@@ -62,8 +62,14 @@ func digestOf(v any) (string, error) {
 func (s *SQLite) madeFrom(r Run, raw []byte) (MadeFrom, error) {
 	step, _ := r.Topology.Step(r.State)
 	made := MadeFrom{Form: visitForm, Visit: r.Visits[r.State]}
-	var err error
-	if made.Step, err = digestOf(step.declared()); err != nil {
+	// The grants count with the values that the memory of the run puts in, as
+	// the step is launched with them. When that fails, so does the launch, and
+	// says why.
+	granted, err := step.grantsFromBundle(raw)
+	if err != nil {
+		granted = step
+	}
+	if made.Step, err = digestOf(granted.declared()); err != nil {
 		return MadeFrom{}, err
 	}
 	// Code that cannot be read is no fault of the record: the launch fails for

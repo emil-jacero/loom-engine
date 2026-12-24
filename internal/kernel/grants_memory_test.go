@@ -142,3 +142,37 @@ func TestAnInnerWorkflowReadsTheMemoryThatItsStepBinds(t *testing.T) {
 		}
 	}
 }
+
+// The digest of a visit counts a grant with the value that was put in: another
+// repo is another step, and a revision that says the same about the repo is not.
+func TestTheDigestOfAVisitHoldsTheValueOfAGrant(t *testing.T) {
+	top, err := ParseManifest(manifestOf(repoStep, repoMemory))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newHarness(t, withCodeIn(top, codeFolder(t)), nil)
+	h.kernel.Runner = &grantsRunner{}
+	h.store.Artifacts = h.kernel.Artifacts
+	made := func(content string) MadeFrom {
+		t.Helper()
+		digest, err := h.kernel.Artifacts.Put([]byte(content))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := NewRun(NewRunID(), "module", "digest", top, []byte(`{}`))
+		r.Memory = map[string]BoundMemory{"repo": {Artifact: "shop", Revision: 1, Digest: digest}}
+		if err := h.store.CreateRun(r); err != nil {
+			t.Fatal(err)
+		}
+		h.drain()
+		return h.visits(r.ID)[0].Made
+	}
+	first := made(`{"repo": "me/shop"}`)
+	other, same := made(`{"repo": "me/other"}`), made(`{"repo": "me/shop", "test": "make test"}`)
+	if other.Step == first.Step {
+		t.Error("a grant on another repo gives the same digest of the step")
+	}
+	if same.Step != first.Step || same.Took["memory/repo"] == first.Took["memory/repo"] {
+		t.Errorf("another text about the same repo: got %+v, first %+v", same, first)
+	}
+}

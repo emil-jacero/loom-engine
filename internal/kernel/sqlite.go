@@ -90,7 +90,9 @@ const runColumns = `id, workflow, module, module_digest, topology, input, state,
 
 // runRead is what a read of a run takes from its row: runColumns, the number
 // of cut launches, and the times the store wrote, which CreateRun sets itself.
-const runRead = runColumns + `, cut, created, updated`
+// Of a run that waits before a step it takes what the entry of that says.
+const runRead = runColumns + `, cut, created, updated, CASE status WHEN '` + string(Waiting) + `' THEN
+	(SELECT attrs FROM journal WHERE run_id = runs.id AND event = '` + EventHold + `' AND step = runs.state ORDER BY seq DESC LIMIT 1) END`
 
 // SQLite is the Store on one SQLite file.
 type SQLite struct {
@@ -236,10 +238,20 @@ func readStoredTopology(data []byte) (Topology, error) {
 func scanRun(row scanner) (Run, error) {
 	var r Run
 	var topology, input, visits string
+	var hold sql.NullString
 	err := row.Scan(&r.ID, &r.Workflow, &r.Module, &r.ModuleDigest, &topology, &input,
-		&r.State, &r.Status, &visits, &r.Launches, &r.Cut, &r.Created, &r.Updated)
+		&r.State, &r.Status, &visits, &r.Launches, &r.Cut, &r.Created, &r.Updated, &hold)
 	if err != nil {
 		return Run{}, err
+	}
+	if hold.Valid {
+		var attrs struct {
+			Grants []Grant `json:"grants"`
+		}
+		if err := json.Unmarshal([]byte(hold.String), &attrs); err != nil {
+			return Run{}, fmt.Errorf("run %s: %s: %w", r.ID, EventHold, err)
+		}
+		r.mayDo = attrs.Grants
 	}
 	if r.Topology, err = readStoredTopology([]byte(topology)); err != nil {
 		return Run{}, fmt.Errorf("run %s: topology: %w", r.ID, err)

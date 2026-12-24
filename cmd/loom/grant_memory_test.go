@@ -91,3 +91,47 @@ func TestAGrantReadsOnlyWhatAPersonWrote(t *testing.T) {
 		}
 	}
 }
+
+// A run that goes on works the grants out anew from the memory that it is
+// bound to, by the rule of a start.
+func TestARunThatGoesOnChecksAGrantThatReadsAMemory(t *testing.T) {
+	workDir(t)
+	module, _ := moduleEnv(t, memoryGrantTopology, map[string]string{"ship.json": done})
+	path := filepath.Join(t.TempDir(), "connections.json")
+	t.Setenv("LOOM_CONNECTIONS", path)
+	allow := func(on string) {
+		writeTestFile(t, path, `{"connections": {"forge": {"connector": "github", "credential": "env://K", "acts": ["read"], "on": ["`+on+`"]}}}`)
+	}
+	allow("me/*")
+	for name, repo := range map[string]string{"mine": "me/shop", "other": "me/other", "theirs": "you/shop", "all": "me/*"} {
+		loom(t, "artifact", "add", name, workFile(t, name+".json", []byte(`{"repo": "`+repo+`"}`)), "-m", "A repo.")
+	}
+	home := os.Getenv("LOOM_HOME")
+	store, err := kernel.OpenSQLite(filepath.Join(home, "loom.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	digest, err := store.Artifacts.Put([]byte(`{"repo": "me/shop"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.WriteRevision(kernel.Revision{Artifact: "synced", Digest: digest, MediaType: "application/json", Why: "Synced."}, kernel.Actor{Kind: kernel.ActorProgram, Name: "sync"}); err != nil {
+		t.Fatal(err)
+	}
+	store.Close()
+
+	old := strings.TrimSpace(loom(t, "start", module, "?", "--memory", "repo=mine"))
+	loom(t, "abandon", old)
+	runs := runCount(t)
+	goOnFails(t, `asks for "you/shop" at the connection "forge"`, "go-on", old, "ship", "--memory", "repo=theirs")
+	goOnFails(t, "/repo", "go-on", old, "ship", "--memory", "repo=all")
+	goOnFails(t, "no person made synced@1", "go-on", old, "ship", "--memory", "repo=synced")
+	allow("me/other") // since the old run started, the person has taken me/shop away
+	goOnFails(t, `asks for "me/shop" at the connection "forge"`, "go-on", old, "ship")
+	if got := runCount(t); got != runs {
+		t.Errorf("the store holds %d runs, want %d as before", got, runs)
+	}
+	loom(t, "go-on", old, "ship", "--memory", "repo=other")
+	allow("me/*")
+	loom(t, "go-on", old, "ship")
+}

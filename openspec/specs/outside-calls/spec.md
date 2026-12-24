@@ -248,7 +248,7 @@ An entry of `on` MAY hold `{memory:<name>/<pointer>}`, and an entry of `hosts` M
 
 ### Requirement: Only a person writes what a grant reads
 
-A memory that a grant reads SHALL be declared and taken by the step, SHALL be JSON, and SHALL NOT have `write`. `loom start` SHALL refuse a run when that memory is bound to nothing, or to a revision that a run or a program made.
+A memory that a grant reads SHALL be declared and taken by the step, SHALL be JSON, and SHALL NOT have `write`. `loom start` SHALL refuse a run when that memory is bound to nothing, or to a revision that a run or a program made. `loom go-on` SHALL refuse the same for the memory that the new run is bound to, whether the earlier run was bound to it or the person binds it now.
 
 #### Scenario: A step could choose what it may reach
 - **WHEN** a workflow has a grant that reads a memory with `write`
@@ -257,3 +257,7 @@ A memory that a grant reads SHALL be declared and taken by the step, SHALL be JS
 #### Scenario: A run wrote the revision
 - **WHEN** a person binds a revision to that memory that a run made, or one that a program made
 - **THEN** `loom start` fails, says that no person made it, and starts no run
+
+#### Scenario: A run that goes on with what a program wrote
+- **WHEN** a person goes on from a run and binds the memory that a grant reads to a revision that a program made
+- **THEN** the command fails, says that no person made it, and starts no run

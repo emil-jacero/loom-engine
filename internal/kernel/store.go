@@ -107,6 +107,9 @@ type Run struct {
 	// kernel can hold the run before a step (held).
 	repeats bool
 	own     []Entry
+	// mayDo holds the grants that the entry of a hold names, while the run waits
+	// before that step. Every read of a run sets it.
+	mayDo []Grant
 	// Key is the key of the start, or empty. CreateRun refuses a second run
 	// with the same key (KeyTakenError). Any read of a run leaves it empty.
 	Key string

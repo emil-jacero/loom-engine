@@ -388,3 +388,43 @@ func TestAFirstRunIsNotHeld(t *testing.T) {
 		t.Fatal("a first run waits before a push")
 	}
 }
+
+// A person who is asked reads which thing the step would change, also when a
+// memory names it, for a step and for one inside a workflow step.
+func TestTheQuestionNamesTheValueOfAMemory(t *testing.T) {
+	p := newPushed(t)
+	digest, err := p.store.Artifacts.Put([]byte(`{"name": "shop"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	top := p.wf.Topology
+	top.Memory = map[string]MemoryDecl{"repo": {}}
+	top.Steps = slices.Clone(top.Steps[:2])
+	push := &top.Steps[1]
+	push.Takes = append(slices.Clone(push.Takes), Take{Memory: "repo"})
+	push.Grants = []Grant{{Connection: "service", Acts: []string{"POST"}, On: []string{"/{memory:repo/name}/{run}"}}}
+	push.On = map[string]string{"done": TerminalDeliver}
+	outer := Topology{Schema: SchemaV1, Name: "outer", Entry: "push", Memory: map[string]MemoryDecl{"mine": {}}, Steps: []Step{{ID: "push", Kind: KindWorkflow, Workflow: "shop",
+		Inputs: map[string]Binding{"question": {Take: Take{Input: "question"}}}, Memory: map[string]string{"repo": "mine"},
+		Inner: &InnerWorkflow{Topology: top, Dir: p.wf.Dir}, On: map[string]string{"done": TerminalDeliver}}}}
+	for memory, w := range map[string]Topology{"repo": top, "mine": outer} {
+		p.wf.Topology = w
+		first := NewRun(NewRunID(), p.wf.Dir, "", w, []byte(`{"question": "why?", "today": "2027-01-31"}`))
+		first.Memory = map[string]BoundMemory{memory: {Artifact: "shop", Revision: 1, Digest: digest}}
+		if err := p.store.CreateRun(first); err != nil {
+			t.Fatal(err)
+		}
+		p.drain()
+		p.expect(first.ID, Delivered, "push")
+		id := p.goOn(GoOn{Run: first.ID, Step: "push"})
+		p.drain()
+		p.expect(id, Waiting, "push")
+		gates, err := p.store.WaitingGates()
+		if err != nil || len(gates) != 1 || !strings.Contains(gates[0].Text, "POST on /shop/") || strings.Contains(gates[0].Text, "{memory") {
+			t.Fatalf("%s: the person reads %+v, %v", w.Name, gates, err)
+		}
+		p.say(id, AnswerAllow)
+		p.drain()
+		p.expect(id, Delivered, "push")
+	}
+}
