@@ -59,7 +59,7 @@ Loom refuses, and says why:
 
 **Nothing goes out twice without a yes.** The new run waits before each step whose grants let it change something outside, such as a push. `loom status` names the acts, and the list of waiting gates shows the question. `loom answer <run> allow` lets the step start, and `loom answer <run> abandon` ends the run. The yes counts for that step in that run. `GET` of the connector `http` and `read` of `github` change nothing, so a step that only reads is not held. A grant for `hosts` counts as a read too, because the gateway sees only the name of the host. With `LOOM_ENGINE=open` a step can reach everything without a grant, and nothing holds it (ADR 0044).
 
-The journal of the new run holds only what it did itself. Its start record names the old run under `goes_on_from`, and each change is an entry `loom.change` (ADR 0043).
+The journal of the new run holds only what it did itself. So its cost is what it cost beyond the earlier run. Its start record names the old run under `goes_on_from`, and each change is an entry `loom.change` (ADR 0043).
 
 ## Workflow manifests
 
