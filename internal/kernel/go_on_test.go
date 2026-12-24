@@ -727,3 +727,25 @@ func TestAGateAsksWithWhatTheRunTookOver(t *testing.T) {
 		}
 	}
 }
+
+// Nothing takes plan.md of the stub, so a better plan written there changes no
+// report. The person is told so, and where to change the plan.
+func TestAThingThatIsOnlyShownSaysSo(t *testing.T) {
+	h := newStub(t, stubDir(t))
+	_, things, err := h.store.CanChange(h.old, "plan", 0)
+	if err != nil || len(things) != 1 || things[0].What != "step/scope/plan.md" {
+		t.Fatalf("a person can change %+v, %v", things, err)
+	}
+	if note := things[0].Note; !strings.Contains(note, "No later step takes this in") || !strings.Contains(note, "go on from research") || !strings.Contains(note, "angles of scope") {
+		t.Errorf("the note says %q", note)
+	}
+	_, things, err = h.store.CanChange(h.old, "research", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range things {
+		if x.Note != "" {
+			t.Errorf("%s is taken in, and its note says %q", x.What, x.Note)
+		}
+	}
+}

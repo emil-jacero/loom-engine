@@ -697,6 +697,7 @@ function drawFeed(doc) {
       return;
     }
     s.launches.forEach((l, li) => {
+      if (l.asked) sec.append(askedRow(doc, l.asked));
       const at = { visit: i };
       const head = row("flow", l.started, doc);
       head.id = `launch-${i}-${li}`;
@@ -726,17 +727,36 @@ function drawFeed(doc) {
     }
     feed.append(sec);
   });
+  if (doc.asked && doc.run.status !== "waiting") feed.append(askedRow(doc, doc.asked));
   const end = doc.events.length > 0 ? doc.events[doc.events.length - 1] : null;
   if (end && end.event === "loom.run.end") {
     const r = row(doc.run.status === "delivered" ? "flow" : "retry", end.time, doc);
     const hd = el("div", "hd");
     hd.append(el("b", "", end.label));
+    // The visit in which a person ended the run has no end of its own to press.
+    const last = doc.steps[doc.steps.length - 1];
+    if (doc.run.state && (!last || !last.ended || last.id !== doc.run.state)) {
+      hd.append(el("span", "pth", `at ${doc.run.state}`), ...goOnButton(doc.run.state, 0));
+    }
     r.append(hd);
     feed.append(r);
   }
   if (doc.steps.length === 0 && doc.run.status === "ready") {
     feed.append(el("p", "note queued", "The run is queued: it waits for loom serve, which runs it. Nothing runs and nothing is spent until then."));
-  } else if (doc.steps.length === 0) feed.append(el("p", "note", "The journal holds no step yet."));
+  } else if (doc.steps.length === 0 && !doc.asked && !doc.taken) feed.append(el("p", "note", "The journal holds no step yet."));
+}
+
+// askedRow is the question whether a step may change something outside, with
+// what a person said.
+function askedRow(doc, a) {
+  const r = row("gate", a.time, doc);
+  const hd = el("div", "hd");
+  hd.append(el("b", "", a.step), el("span", "pth", "may it change something outside?"));
+  if (a.answer) hd.append(el("span", "ans", a.answer), el("span", "pth", a.method ? `answered by ${a.method}` : "answered"));
+  else hd.append(el("span", "pth", "nobody allowed it"));
+  r.append(hd);
+  if (a.comment) r.append(el("p", "blk txt", a.comment));
+  return r;
 }
 
 // --- The detail panel ---
@@ -1942,7 +1962,7 @@ function changeName(what) {
 }
 
 // goOnButton gives the button that goes on from a visit, for a run that has
-// ended. A run that still goes on offers none.
+// ended. The visit 0 is the last one. A run that still goes on offers none.
 function goOnButton(step, visit) {
   const run = view.whole && view.whole.run;
   if (!run || (run.status !== "delivered" && run.status !== "abandoned")) return [];
@@ -1985,10 +2005,11 @@ function drawStartKind() {
 // openGoOn asks what the step took in and gives an input for each thing. What
 // is left as it is counts as unchanged and is not sent.
 async function openGoOn(from) {
-  $("start-from").replaceChildren("Visit " + from.visit + " of " + from.step + " in the run ");
   const link = el("a", "", from.run);
   link.href = "#run=" + encodeURIComponent(from.run);
-  $("start-from").append(link, ". What came before it is not run again and costs nothing. The run stays as it is.");
+  const about = () => $("start-from").replaceChildren(from.visit ? `Visit ${from.visit} of ${from.step} in the run ` : `The last visit of ${from.step} in the run `, link,
+    ". What came before it is not run again and costs nothing. The run stays as it is.");
+  about();
   $("start-things").replaceChildren();
   $("start-nothings").hidden = true;
   $("start-go").disabled = true;
@@ -2000,8 +2021,10 @@ async function openGoOn(from) {
     $("start-refused").hidden = false;
     return;
   }
-  const { takes } = await resp.json();
+  const { takes, visit } = await resp.json();
   if (startForm.goOn !== from) return;
+  from.visit = visit;
+  about();
   for (const t of takes) $("start-things").append(...thingRows(from, t));
   $("start-nothings").hidden = takes.length > 0;
   $("start-go").disabled = false;
@@ -2050,6 +2073,7 @@ function thingRows(from, t) {
   } else {
     add(rest.join("/"), `(from ${name}${t.data ? ", as JSON" : ""})`, t.text, true, (r, v) => { r.things[`${name}/${rest.join("/")}`] = v; });
   }
+  if (t.note) out.push(el("p", "hint", t.note));
   return out;
 }
 
@@ -2220,8 +2244,8 @@ function gateControls(doc, s) {
   for (const a of s.answers || []) {
     const b = el("button", "btn", a);
     b.type = "button";
-    b.title = `Answer ${a} at the gate ${s.id}`;
-    b.addEventListener("click", () => openAnswer(now.id, s.id, a, s.fields || {}));
+    b.title = `Answer ${a} ${s.text ? "before the step" : "at the gate"} ${s.id}`;
+    b.addEventListener("click", () => openAnswer(now.id, s.id, a, s.fields || {}, !!s.text));
     go.append(b);
   }
   for (const name of s.shows || []) box.append(artifactText(now.id, name));
@@ -2357,11 +2381,15 @@ function artifactText(run, name) {
 
 // openAnswer opens the confirm dialog of an answer, with the comment of the
 // gate's box and the fields of the form, if there are any. Nothing is sent
-// until the person confirms.
-function openAnswer(run, gate, answer, fields) {
+// until the person confirms. before says that the run waits before a step that
+// may change something outside.
+function openAnswer(run, gate, answer, fields, before) {
   Object.assign(answerForm, { run, gate, answer, fields });
   $("answer-name").textContent = answer;
   $("answer-gate").textContent = gate;
+  $("answer-at").textContent = before ? "before the step" : "at the gate";
+  $("answer-then").textContent = !before ? "The run moves on as its workflow says for this answer."
+    : answer === "allow" ? "The step starts, and may do what the question names." : "The run ends for good as abandoned.";
   $("answer-go-name").textContent = answer;
   $("answer-comment").value = gateForm.key === `${run}/${gate}` ? gateForm.comment : "";
   $("answer-refused").hidden = true;

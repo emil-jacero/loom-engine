@@ -7,8 +7,10 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
@@ -72,6 +74,16 @@ func goOnCommand(store *kernel.SQLite, runner kernel.Runner, args []string, out 
 		return err
 	}
 	fmt.Fprintln(out, id)
+	// The id stands alone on the output, because a script reads it.
+	run, _, err := store.Get(id)
+	if err != nil {
+		return err
+	}
+	for _, at := range slices.Sorted(maps.Keys(req.Things)) {
+		if note := run.Topology.OnlyShown(req.Step, at); note != "" {
+			fmt.Fprintf(os.Stderr, "loom: %s: %s\n", at, note)
+		}
+	}
 	return nil
 }
 

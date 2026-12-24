@@ -172,16 +172,35 @@ func TestTheDocumentOfARunThatWaitsBeforeAStep(t *testing.T) {
 	if s.Kind != kernel.KindGate || s.Visit != 1 || !slices.Equal(s.Answers, []string{"allow", "abandon"}) || !strings.Contains(s.Text, "push on o/shop#loom/"+next.ID) {
 		t.Errorf("the gate shows %+v", s)
 	}
-	if _, err := store.AnswerGate(next.ID, kernel.GateAnswer{Method: kernel.MethodViewer, Answer: "allow"}); err != nil {
+	if _, err := store.AnswerGate(next.ID, kernel.GateAnswer{Method: kernel.MethodViewer, Answer: "allow", Comment: "I looked"}); err != nil {
 		t.Fatal(err)
 	}
-	if d = getDoc(t, h, "/api/runs/"+next.ID); d.Run.Status != string(kernel.Ready) || len(d.Steps) != 0 {
+	if d = getDoc(t, h, "/api/runs/"+next.ID); d.Run.Status != string(kernel.Ready) || len(d.Steps) != 0 || !saidYes(d.Asked) {
 		t.Errorf("after the yes the run shows %+v with %+v", d.Run, d.Steps)
 	}
 	serve()
-	if d = getDoc(t, h, "/api/runs/"+next.ID); d.Run.Status != string(kernel.Delivered) || len(d.Steps) != 1 || d.Steps[0].Visit != 1 {
+	if d = getDoc(t, h, "/api/runs/"+next.ID); d.Run.Status != string(kernel.Delivered) || len(d.Steps) != 1 || d.Steps[0].Visit != 1 || d.Asked != nil || !saidYes(d.Steps[0].Launches[0].Asked) {
 		t.Errorf("at the end the run shows %+v with %+v", d.Run, d.Steps)
 	}
+
+	// A run that ended at the question shows that nobody allowed it.
+	if next, err = store.GoOnFrom(kernel.GoOn{Run: first.ID, Step: "write"}, wf); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CreateRun(next); err != nil {
+		t.Fatal(err)
+	}
+	serve()
+	if _, err := store.AnswerGate(next.ID, kernel.GateAnswer{Method: kernel.MethodViewer, Answer: "abandon"}); err != nil {
+		t.Fatal(err)
+	}
+	if d = getDoc(t, h, "/api/runs/"+next.ID); d.Run.Status != string(kernel.Abandoned) || d.Run.State != "write" || d.Asked == nil || d.Asked.Step != "write" || d.Asked.Answer != "" {
+		t.Errorf("the run that ended at the question shows %+v with %+v", d.Run, d.Asked)
+	}
+}
+
+func saidYes(a *view.Asked) bool {
+	return a != nil && a.Step == "write" && a.Answer == "allow" && a.Method == kernel.MethodViewer && a.Comment == "I looked"
 }
 
 // failsOnce breaks its first launch off, after which planner goes on.

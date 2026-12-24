@@ -465,31 +465,64 @@ func thingOf(e Entry, name string) (ArtifactRef, bool) {
 // usedFrom reports whether a step that a run can reach from the step from,
 // with that step, takes the changed thing, or a gate there shows it.
 func (t Topology) usedFrom(from string, c Change) bool {
-	kind, name, thing := c.source()
+	kind, _, thing := c.source()
+	return slices.ContainsFunc(t.reachedFrom(from), func(s Step) bool {
+		return kind == "step" && slices.Contains(s.GateShows(), thing) || s.takesIn(c)
+	})
+}
+
+// reachedFrom returns the step from and each step that a run can reach from it.
+func (t Topology) reachedFrom(from string) []Step {
 	reached := t.after(from)
 	reached[from] = true
-	return slices.ContainsFunc(t.Steps, func(s Step) bool {
-		if !reached[s.ID] {
-			return false
+	return slices.DeleteFunc(slices.Clone(t.Steps), func(s Step) bool { return !reached[s.ID] })
+}
+
+// takesIn reports whether the step takes in the thing that c changes.
+func (s Step) takesIn(c Change) bool {
+	kind, name, thing := c.source()
+	if kind == "memory" && s.Kind == KindWorkflow {
+		return slices.Contains(slices.Collect(maps.Values(s.Memory)), name)
+	}
+	return slices.ContainsFunc(s.sources(), func(take Take) bool {
+		switch kind {
+		case "input":
+			return take.Input == name
+		case "memory":
+			return take.Memory == name
+		case "answer":
+			return take.Answer == name
 		}
-		if kind == "memory" && s.Kind == KindWorkflow {
-			return slices.Contains(slices.Collect(maps.Values(s.Memory)), name)
-		}
-		if kind == "step" && slices.Contains(s.GateShows(), thing) {
-			return true
-		}
-		return slices.ContainsFunc(s.sources(), func(take Take) bool {
-			switch kind {
-			case "input":
-				return take.Input == name
-			case "memory":
-				return take.Memory == name
-			case "answer":
-				return take.Answer == name
-			}
-			return take.Step == name && Give{Name: take.Name}.matches(thing)
-		})
+		return take.Step == name && Give{Name: take.Name}.matches(thing)
 	})
+}
+
+// OnlyShown says so when a person can change a thing of a step, named as
+// <step>/<name>, and no step from there on takes it in: a gate shows it, and the
+// steps after the gate work with something else. It names the first of them that
+// takes something else from the same step. For a thing that a step takes, it is
+// empty.
+func (t Topology) OnlyShown(from, thing string) string {
+	giver, _, _ := strings.Cut(thing, "/")
+	hint := ""
+	for _, s := range t.reachedFrom(from) {
+		if s.Kind == KindGate {
+			continue
+		}
+		if s.takesIn(Change{What: "step/" + thing}) {
+			return ""
+		}
+		var other []string
+		for _, take := range s.sources() {
+			if take.Step == giver {
+				other = append(other, take.Name)
+			}
+		}
+		if hint == "" && len(other) > 0 {
+			hint = fmt.Sprintf(" The step %s works with %s of %s. To change that, go on from %s, or give another answer at the gate.", s.ID, strings.Join(other, ", "), giver, s.ID)
+		}
+	}
+	return "No later step takes this in, so a change of it changes nothing that a later step does." + hint
 }
 
 // insertChanges writes an entry for each change of a run that goes on, in the
@@ -542,6 +575,8 @@ type Taken struct {
 	Text string `json:"text"`
 	Data bool   `json:"data,omitempty"` // Text is JSON
 	File bool   `json:"file,omitempty"` // no text
+	// Note says when no step takes the thing in (Topology.OnlyShown).
+	Note string `json:"note,omitempty"`
 	// Answer is what a person answered, and Fields the fields of a form.
 	Answer string                     `json:"answer,omitempty"`
 	Fields map[string]json.RawMessage `json:"fields,omitempty"`
@@ -626,6 +661,11 @@ func (s *SQLite) CanChange(run, stepID string, visit int) (Visit, []Taken, error
 				t.Text = *f.Content
 			}
 			things = append(things, t)
+		}
+	}
+	for i, t := range things {
+		if thing, ok := strings.CutPrefix(t.What, "step/"); ok {
+			things[i].Note = old.Topology.OnlyShown(stepID, thing)
 		}
 	}
 	return at, things, nil

@@ -319,10 +319,15 @@ func TestAStepInsideIsAskedForAgainWhenItsLaunchBrokeOff(t *testing.T) {
 	id := p.goOn(GoOn{Run: first.ID, Step: "in"})
 	p.drain()
 	p.expect(id, Waiting, "in")
+	// The inner run does not exist yet, so nobody can name its address.
+	gates, err := p.store.WaitingGates()
+	if err != nil || len(gates) != 1 || strings.Contains(gates[0].Text, id) || !strings.Contains(gates[0].Text, "/shop/{run} ({run} is the id of each run that the step starts)") {
+		t.Fatalf("the person reads %+v, %v", gates, err)
+	}
 	p.say(id, AnswerAllow)
 	p.runner.broken = map[string]int{"push": 1}
 	p.drain()
-	gates, err := p.store.WaitingGates()
+	gates, err = p.store.WaitingGates()
 	if err != nil || len(gates) != 1 || gates[0].Run == id || p.get(gates[0].Run).State != "push" {
 		t.Fatalf("got the gates %+v, %v", gates, err)
 	}

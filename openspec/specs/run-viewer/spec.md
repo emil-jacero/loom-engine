@@ -304,11 +304,25 @@ The run document SHALL hold the run's question, prompt, memory (each memory's na
 
 ### Requirement: The viewer goes on from a step of a run that has ended
 
-The run page SHALL offer "Go on from here" at each visit that ended, also at one that the run took over, once the run has ended. It SHALL open the Start screen with what the step took in there, and send only what the person changed. It SHALL queue nothing before the person presses Go on. A refusal for a changed workflow SHALL show with a box to go on with the workflow as it is now. The page SHALL name the run from which a run goes on, what was changed, and the run that did each visit taken over.
+The run page SHALL offer "Go on from here" at each visit that ended, also at one that the run took over, once the run has ended. It SHALL also offer it where a person ended the run, at the step or the gate at which the run stood. It SHALL open the Start screen with what the step took in there, and send only what the person changed. It SHALL say so beside a thing that no step from there on takes in, and name the step to go on from. It SHALL queue nothing before the person presses Go on. A refusal for a changed workflow SHALL show with a box to go on with the workflow as it is now. The page SHALL name the run from which a run goes on, what was changed, and the run that did each visit taken over.
+
+The feed SHALL show each question whether a step may change something outside, with the answer, how it came and its comment. When the run ended at the question, it SHALL say that nobody allowed it.
 
 #### Scenario: A person gives a better plan
 - **WHEN** a person presses "Go on from here" at `research` of a delivered run, changes the field `angles` and presses Go on
 - **THEN** the page opens a new run, which names the earlier run and `angles of scope` as changed, and shows `scope` and `plan` as taken from it
+
+#### Scenario: A better plan at the gate that only shows it
+- **WHEN** a person presses "Go on from here" at the gate `plan`, which shows `plan.md` of `scope`, and `research` takes in only `angles` of `scope`
+- **THEN** the field says that no later step takes `plan.md` in, and names `research` and `angles`
+
+#### Scenario: A run that a person stopped in a step
+- **WHEN** a person abandons a run while `scope` runs, and opens it
+- **THEN** the end of the feed offers "Go on from here" at `scope`
+
+#### Scenario: A person allowed a push
+- **WHEN** a person answers `allow` in the viewer with a comment, and the step starts
+- **THEN** the feed shows before the launch that the step was allowed by `viewer`, with the comment
 
 #### Scenario: A run that is still at work
 - **WHEN** a person opens a run that has not ended

@@ -134,6 +134,16 @@ func (s *SQLite) repeats(own []Entry) (bool, error) {
 	return true, nil
 }
 
+// mayChange returns the grants of a step that change something outside, as the
+// person who is asked reads them. In a grant of the step itself the id of the
+// run stands in place of {run}. A step inside it gets the id of the inner run,
+// which does not exist yet, so {run} stays there.
+func (r Run) mayChange(s Step) []Grant {
+	own, inside := s, s
+	own.Inner, inside.Grants = nil, nil
+	return append(forRun(own.changesOutside(), r.ID), inside.changesOutside()...)
+}
+
 // WaitsAt returns the gate at which the run waits, and whether it waits. That
 // is a gate of its workflow, or the question whether a step may change
 // something outside, which has the id of that step.
@@ -151,8 +161,12 @@ func (r Run) gateAt(s Step) Step {
 		return s
 	}
 	var may []string
-	for _, g := range forRun(s.changesOutside(), r.ID) {
-		may = append(may, fmt.Sprintf("%s on %s, through the connection %s", strings.Join(g.Acts, ", "), strings.Join(g.On, ", "), g.Connection))
+	for _, g := range r.mayChange(s) {
+		on := strings.Join(g.On, ", ")
+		if strings.Contains(on, runPlaceholder) {
+			on += " (" + runPlaceholder + " is the id of each run that the step starts)"
+		}
+		may = append(may, fmt.Sprintf("%s on %s, through the connection %s", strings.Join(g.Acts, ", "), on, g.Connection))
 	}
 	if keys := s.keys(); len(keys) > 0 {
 		may = append(may, fmt.Sprintf("do what Loom cannot see, because it holds %s itself", strings.Join(keys, ", ")))
@@ -170,7 +184,7 @@ func (r Run) gateAt(s Step) Step {
 func (s *SQLite) Hold(run Run) error {
 	step, _ := run.Topology.Step(run.State)
 	return s.tx(func(tx *sql.Tx, now string) error {
-		attrs := map[string]any{"grants": forRun(step.changesOutside(), run.ID)}
+		attrs := map[string]any{"grants": run.mayChange(step)}
 		if keys := step.keys(); len(keys) > 0 {
 			attrs["keys"] = keys
 		}

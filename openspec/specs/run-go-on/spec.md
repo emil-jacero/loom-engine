@@ -52,7 +52,7 @@ A person MAY change an input of the run, a memory, a thing that an earlier step 
 
 ### Requirement: A change that does nothing is refused
 
-A change that no step from there on takes, and that no gate from there on shows, MUST be refused. So MUST data that is no JSON, and a thing that does not fit the fields of its kind.
+A change that no step from there on takes, and that no gate from there on shows, MUST be refused. So MUST data that is no JSON, and a thing that does not fit the fields of its kind. A change of a thing that a gate shows and no step takes in SHALL be made, and `loom go-on` SHALL say on its error output that no later step works with it.
 
 #### Scenario: A change that would do nothing
 - **WHEN** a person goes on from `research` with another prompt, and neither `research` nor a later step takes the prompt
@@ -80,7 +80,7 @@ When the workflow, or the code of a step from there on, is not what it was in th
 
 ### Requirement: The web API goes on from a step
 
-`GET /api/runs/<run>/go-on?step=<step>&visit=<number>` SHALL answer what the step took in there, each thing with its source and its text. It SHALL leave out the question of a workflow that reads a snapshot, because no other one is taken. `POST /api/runs/<run>/go-on` SHALL create the run, with `step`, `visit`, `inputs`, `memory`, `things`, `comments`, `fields`, `with_changes`, `started_by` and `key`, and answer as a start does. It SHALL answer 404 for an unknown run, 409 for a workflow that has changed, and 400 for any other refusal and for a field that it does not know.
+`GET /api/runs/<run>/go-on?step=<step>&visit=<number>` SHALL answer what the step took in there, each thing with its source and its text. It SHALL leave out the question of a workflow that reads a snapshot, because no other one is taken. The `note` of a thing SHALL say when no step from there on takes it in. `POST /api/runs/<run>/go-on` SHALL create the run, with `step`, `visit`, `inputs`, `memory`, `things`, `comments`, `fields`, `with_changes`, `started_by` and `key`, and answer as a start does. It SHALL answer 404 for an unknown run, 409 for a workflow that has changed, and 400 for any other refusal and for a field that it does not know.
 
 #### Scenario: A program sends the same request twice
 - **WHEN** a program sends a go-on with a `key` twice
@@ -88,7 +88,7 @@ When the workflow, or the code of a step from there on, is not what it was in th
 
 ### Requirement: Nothing goes out a second time before a person allows it
 
-In a run that goes on, the kernel MUST NOT launch a step that may change something outside before a person has allowed that step in that run. The run SHALL wait there, and the entry `loom.hold` SHALL name the grants and the keys. A step may change something when its grants let it, and when it holds a key itself (`secrets`), because Loom cannot see what it does with that key. `GET` of the connector `http` and `read` of the connector `github` change nothing, and every other act does. A workflow step SHALL count with the steps inside it.
+In a run that goes on, the kernel MUST NOT launch a step that may change something outside before a person has allowed that step in that run. The run SHALL wait there, and the entry `loom.hold` SHALL name the grants and the keys. A step may change something when its grants let it, and when it holds a key itself (`secrets`), because Loom cannot see what it does with that key. `GET` of the connector `http` and `read` of the connector `github` change nothing, and every other act does. A workflow step SHALL count with the steps inside it. In the grants of such an inner step `{run}` SHALL stay as it is, and the text SHALL say that it is the id of each inner run.
 
 #### Scenario: A run that pushed
 - **WHEN** a person goes on from a step before the push of a run that pushed
