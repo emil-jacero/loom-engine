@@ -23,7 +23,7 @@ An agent or process step SHALL name what it gets in the list `takes`, which is e
 - **THEN** `loom check` exits non-zero, and the error names the step `write`, the name `findngs` and what `research` gives
 
 #### Scenario: A source that does not exist is refused
-- **WHEN** a step takes an input other than `question` and `prompt`, a memory that is not declared, the answer of a step that is no gate, or a thing of an unknown step
+- **WHEN** a step takes an input other than `question`, `prompt` and `today`, a memory that is not declared, the answer of a step that is no gate, or a thing of an unknown step
 - **THEN** `loom check` exits non-zero, and the error names the step and the source
 
 #### Scenario: A step that never runs before is refused
@@ -33,6 +33,18 @@ An agent or process step SHALL name what it gets in the list `takes`, which is e
 #### Scenario: A step takes from its own earlier visit
 - **WHEN** the step `scope` takes its own `angles`, and the gate `plan` can send the run back to `scope`
 - **THEN** `loom check` exits with 0
+
+### Requirement: The day is an input of the run
+
+Each run SHALL have the input `today`, the day on which it was started, such as `2027-01-31`, by the clock and the time zone of the computer. A step SHALL get it when it takes it. An inner run SHALL have the day of its outer run, also when only a step inside takes it, and a workflow step SHALL NOT bind it. No step of a workflow of the repo SHALL tell a model another day than this one. A step of a run from before this input SHALL use the day of its launch.
+
+#### Scenario: Every step names one day
+- **WHEN** a run of deep research starts on 31 January, and a person approves its plan on 2 February
+- **THEN** each of its steps tells its model that the day is 31 January
+
+#### Scenario: A workflow step that binds the day is refused
+- **WHEN** a workflow step has `today` under `inputs`
+- **THEN** `loom check` exits non-zero and says that an inner run gets the day of its outer run
 
 ### Requirement: A step declares what it gives out
 

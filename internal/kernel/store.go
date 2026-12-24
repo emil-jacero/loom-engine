@@ -94,6 +94,13 @@ type Run struct {
 	// no inner run. Any read of a run leaves it nil: the store method AllInner
 	// reads it.
 	Parent *Parent
+	// From names the visit of an earlier run from which this one goes on, and
+	// Changes what a person changed before. GoOnFrom sets both, with the visits
+	// that the run takes over, and CreateRun writes them. Any read of a run
+	// leaves them empty: ReadFrom, ReadChanges and Visits read them.
+	From    *From
+	Changes []Change
+	taken   []takenRow
 	// Key is the key of the start, or empty. CreateRun refuses a second run
 	// with the same key (KeyTakenError). Any read of a run leaves it empty.
 	Key string

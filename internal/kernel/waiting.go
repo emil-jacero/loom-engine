@@ -1,6 +1,7 @@
 package kernel
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -58,11 +59,15 @@ func (s *SQLite) WaitingGates() ([]WaitingGate, error) {
 			g.Text = input.Question
 		}
 		if shows := step.GateShows(); len(shows) > 0 {
-			entries, err := s.Journal(r.ID)
+			entries, err := s.History(r.ID)
 			if err != nil {
 				return nil, err
 			}
-			if g.About, err = shownRevisions(r.ID, shows, entries); err != nil {
+			bound, err := s.boundIn(entries)
+			if err != nil {
+				return nil, err
+			}
+			if g.About, err = shownRevisions(shows, entries, bound); err != nil {
 				return nil, fmt.Errorf("run %s: %w", r.ID, err)
 			}
 		}
@@ -73,12 +78,10 @@ func (s *SQLite) WaitingGates() ([]WaitingGate, error) {
 
 // shownRevisions returns the newest revision that the run delivered of each
 // name: of its own artifact, or of the project artifact that it wrote through
-// a memory. A name that no step delivered is left out.
-func shownRevisions(run string, names []string, entries []Entry) ([]ArtifactAt, error) {
-	bound, err := ReadBoundMemory(entries)
-	if err != nil {
-		return nil, err
-	}
+// a memory. A name that no step delivered is left out. What a run took over
+// from an earlier one is an artifact of that run. bound holds the memory of
+// each run that has an entry, by run and name.
+func shownRevisions(names []string, entries []Entry, bound map[string]map[string]BoundMemory) ([]ArtifactAt, error) {
 	newest := map[string]ArtifactAt{}
 	for _, e := range entries {
 		if e.Event != EventStepEnd {
@@ -94,9 +97,9 @@ func shownRevisions(run string, names []string, entries []Entry) ([]ArtifactAt, 
 			if a.Revision == 0 || !slices.Contains(names, a.Name) {
 				continue
 			}
-			at := ArtifactAt{run + "/" + a.Name, a.Revision}
+			at := ArtifactAt{cmp.Or(a.Run, e.RunID) + "/" + a.Name, a.Revision}
 			if a.Memory != "" {
-				at.Artifact = bound[a.Memory].Artifact
+				at.Artifact = bound[e.RunID][a.Memory].Artifact
 			}
 			newest[a.Name] = at
 		}
@@ -108,4 +111,23 @@ func shownRevisions(run string, names []string, entries []Entry) ([]ArtifactAt, 
 		}
 	}
 	return shown, nil
+}
+
+// boundIn returns the bound memory of each run that wrote one of the entries,
+// by run and name.
+func (s *SQLite) boundIn(entries []Entry) (map[string]map[string]BoundMemory, error) {
+	bound := map[string]map[string]BoundMemory{}
+	for _, e := range entries {
+		if _, ok := bound[e.RunID]; ok {
+			continue
+		}
+		own, err := s.Journal(e.RunID)
+		if err != nil {
+			return nil, err
+		}
+		if bound[e.RunID], err = ReadBoundMemory(own); err != nil {
+			return nil, err
+		}
+	}
+	return bound, nil
 }

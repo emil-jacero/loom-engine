@@ -54,6 +54,10 @@ type ArtifactRef struct {
 	// values of its fields, which the store keeps beside the revision.
 	Kind   string       `json:"kind,omitempty"`
 	Fields []FieldValue `json:"-"`
+	// Run is the run whose artifact this is, when it is not the one of the
+	// entry: a run that goes on from an earlier one has its own changed thing in
+	// place of what the step of the earlier run gave.
+	Run string `json:"run,omitempty"`
 }
 
 // Put stores content under its digest and returns the digest. Storing the
