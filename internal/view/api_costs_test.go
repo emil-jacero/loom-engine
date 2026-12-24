@@ -79,6 +79,8 @@ func TestAQuestionForCostsThatIsNotClearIsRefused(t *testing.T) {
 		"/api/costs?started_by=robot:x":                  400,
 		"/api/costs?started_by=automation:":              400,
 		"/api/costs?started_by=launch:x":                 400,
+		"/api/costs?started_by=automation:5%-check":      400, // Go would drop it, and give every run
+		"/api/costs?started_by=automation:a;b":           400,
 		"/api/costs?startedby=automation:x":              400,
 		"/api/costs?started_by=person&started_by=person": 400,
 	} {

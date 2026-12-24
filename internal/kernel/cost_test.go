@@ -1,6 +1,7 @@
 package kernel
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -148,6 +149,80 @@ func TestTheCostOfARunGrowsWhileItWorks(t *testing.T) {
 	}
 	if c := ask(); c.Cost != nil || !is(&c.Known, 0.028) || c.Open != 0 || c.Calls != 3 || c.Unknown[0].Why != whyNoEnd {
 		t.Errorf("after it was abandoned: %+v", c)
+	}
+}
+
+func TestACallWhoseLaunchEndedIsNoLongerAtWork(t *testing.T) {
+	// Fails when: Loom stopped in the middle of a call, and the run that goes on hides that nobody knows what the call cost
+	for _, event := range []string{EventRetry, EventStepEnd} {
+		store := callStore(t)
+		run := costRun(t, store, LocalPerson, time.Now(), Running)
+		costCall(t, store, run, "claude-opus-5-6", true)
+		costCall(t, store, run, "claude-opus-5-6", false)
+		after := func(step string) Cost {
+			t.Helper()
+			if err := store.tx(func(tx *sql.Tx, now string) error {
+				return record(tx, now, run, event, step, map[string]any{}, map[string]any{"conversations": nil})
+			}); err != nil {
+				t.Fatal(err)
+			}
+			c, _, err := store.Costs(CostQuery{Run: run})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return c
+		}
+		if c := after("another"); !is(c.Cost, 0.014) || c.Open != 1 {
+			t.Errorf("%s of another step: %+v", event, c)
+		}
+		if c := after("scope"); c.Cost != nil || !is(&c.Known, 0.014) || c.Open != 0 || c.Calls != 2 || c.Unknown[0].Why != whyNoEnd {
+			t.Errorf("%s: %+v", event, c)
+		}
+	}
+}
+
+func TestARunFromBeforeModelCallsWereRecordedHasNoKnownCost(t *testing.T) {
+	// Fails when: a run that called a model costs 0, because its store is older than the entries of model calls
+	store := callStore(t)
+	stepEnd := func(run string, conversations ...string) {
+		t.Helper()
+		if err := store.tx(func(tx *sql.Tx, now string) error {
+			return record(tx, now, run, EventStepEnd, "scope", map[string]any{}, map[string]any{"conversations": conversations})
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cost := func(run string) Cost {
+		t.Helper()
+		c, _, err := store.Costs(CostQuery{Run: run})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	old, plain := costRun(t, store, LocalPerson, time.Now(), Delivered), costRun(t, store, LocalPerson, time.Now(), Delivered)
+	stepEnd(old, "one", "two")
+	stepEnd(plain)
+	check := func(when string) {
+		t.Helper()
+		if c := cost(old); c.Cost != nil || c.Calls != 2 || len(c.Unknown) != 1 || c.Unknown[0] != (UnknownCost{"", 2, whyNoCalls}) {
+			t.Errorf("%s, the old run: %+v", when, c)
+		}
+		if c := cost(plain); !is(c.Cost, 0) {
+			t.Errorf("%s, a run with no model: %+v", when, c)
+		}
+	}
+	check("in a store with no call")
+	if got := cost(old).String(); !strings.Contains(got, "2 of 2 model calls with no known cost ("+whyNoCalls+")") {
+		t.Errorf("a person reads %q", got)
+	}
+	// Since then each call has entries of its own, and a conversation says nothing more.
+	later := costRun(t, store, LocalPerson, time.Now(), Delivered)
+	costCall(t, store, later, "claude-opus-5-6", true)
+	stepEnd(later, "one")
+	check("after the first call")
+	if c := cost(later); !is(c.Cost, 0.014) || c.Calls != 1 {
+		t.Errorf("a run of today: %+v", c)
 	}
 }
 

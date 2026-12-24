@@ -30,6 +30,14 @@ When the cost of one call is not known, `cost` SHALL be `null` and never 0, `kno
 
 The cost SHALL be not known for a model with no price in the list, an entry with no prices or no usage, a reply that broke off, a call with no reply after it was sent, a call that was not made at list price, and a web search by the provider. An error reply, and a model API that could not be reached, SHALL cost nothing.
 
+#### Scenario: Loom stopped in the middle of a call
+- **WHEN** a step was launched again or has ended, and a call of its earlier launch has no end
+- **THEN** the cost of that call is not known, also while the run works
+
+#### Scenario: A run from before model calls were recorded
+- **WHEN** a step of the run holds conversations, and ended before the first model call that the store holds
+- **THEN** the cost of the run is not known, and is not 0
+
 #### Scenario: A reply that broke off
 - **WHEN** a streamed reply ends before the model API has counted its output
 - **THEN** the cost of the call is not known, and is not worked out from the part that arrived

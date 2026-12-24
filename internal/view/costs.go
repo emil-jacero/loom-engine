@@ -3,6 +3,7 @@ package view
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -23,9 +24,14 @@ var costFields = []string{"run", "started_by", "since", "token"}
 
 // costs answers what runs cost: GET /api/costs?run=&started_by=&since=. A
 // field that it does not know is refused, because a budget that asks with a
-// misspelled one would get the cost of every run.
+// misspelled one would get the cost of every run. So is a query that cannot be
+// read, because Go leaves the broken part out.
 func (s Server) costs(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
+	q, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		refuse(w, "the query cannot be read, so escape each value in it: "+err.Error(), http.StatusBadRequest)
+		return
+	}
 	for name, values := range q {
 		if !slices.Contains(costFields, name) {
 			refuse(w, "the costs can be asked for by run, started_by and since, and not by "+name, http.StatusBadRequest)

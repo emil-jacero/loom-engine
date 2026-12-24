@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -32,7 +33,7 @@ type Cost struct {
 // UnknownCost are the calls to one model whose cost is not known for one
 // reason.
 type UnknownCost struct {
-	Model string `json:"model"`
+	Model string `json:"model"` // empty when that is not known either
 	Calls int    `json:"calls"`
 	Why   string `json:"why"`
 }
@@ -76,7 +77,7 @@ func (c Cost) String() string {
 		var why []string
 		for _, u := range c.Unknown {
 			calls += u.Calls
-			why = append(why, u.Model+": "+u.Why)
+			why = append(why, strings.TrimPrefix(u.Model+": "+u.Why, ": "))
 		}
 		line = fmt.Sprintf("not known: %d of %s with no known cost (%s), and %s for the rest", calls, modelCalls(c.Calls), strings.Join(why, "; "), line)
 	} else {
@@ -103,6 +104,7 @@ const (
 	whyNoReply   = "no reply came, so nobody can say whether it was paid for"
 	whyNoUsage   = "the reply does not say how many tokens it took"
 	whyNoEnd     = "the end of the call was not recorded"
+	whyNoCalls   = "the run is from before Loom recorded model calls, and each of its conversations counts as one here"
 	whyTier      = "the call was not made at list price"
 	whyFast      = "the list has no price for fast mode of the model"
 	whySearch    = "the model searched the web itself, and the list has no price for that"
@@ -248,7 +250,15 @@ func (s *SQLite) Costs(q CostQuery) (Cost, []RunCost, error) {
 	if q.Run != "" && !found {
 		return Cost{}, nil, fmt.Errorf("run %s: %w", q.Run, ErrRunNotFound)
 	}
-	read, err := s.db.Prepare(`SELECT event, attrs FROM journal WHERE run_id = ? AND event IN (?, ?) ORDER BY seq`)
+	// The conversations of a step that ended before the first model call of the
+	// store are the only trace of what it called.
+	var first int64
+	if err := s.db.QueryRow(`SELECT COALESCE(MIN(seq), ?) FROM journal WHERE event = ?`, int64(math.MaxInt64), EventModelCallStart).Scan(&first); err != nil {
+		return Cost{}, nil, err
+	}
+	read, err := s.db.Prepare(`SELECT event, step, attrs, CASE WHEN event = '` + EventStepEnd + `' AND seq < ` + strconv.FormatInt(first, 10) + `
+			THEN COALESCE(json_array_length(body, '$.conversations'), 0) ELSE 0 END
+		FROM journal WHERE run_id = ? AND event IN ('` + strings.Join([]string{EventModelCallStart, EventModelCallEnd, EventStepEnd, EventRetry}, "', '") + `') ORDER BY seq`)
 	if err != nil {
 		return Cost{}, nil, err
 	}
@@ -293,21 +303,37 @@ func (s *SQLite) runsForCost() ([]RunCost, error) {
 }
 
 // costOfRun adds up the calls that stand in the journal of one run, without
-// its inner runs. A call with no end is open while the run is at work. In a
-// run that has ended nobody knows what it cost.
+// its inner runs. A call with no end is open while its launch is at work. Once
+// the step or the run has ended, or the step was launched again, nobody knows
+// what the call cost.
 func costOfRun(read *sql.Stmt, run string, status Status) (Cost, error) {
-	rows, err := read.Query(run, EventModelCallStart, EventModelCallEnd)
+	rows, err := read.Query(run)
 	if err != nil {
 		return Cost{}, err
 	}
 	defer rows.Close()
 	var sum Cost
-	open := map[string]string{} // the model of each call that has not ended
+	type started struct {
+		model, step string
+		lost        bool // its launch has ended
+	}
+	open := map[string]*started{} // each call that has not ended
 	var order []string
 	for rows.Next() {
-		var event, attrs string
-		if err := rows.Scan(&event, &attrs); err != nil {
+		var event, step, attrs string
+		var conversations int
+		if err := rows.Scan(&event, &step, &attrs, &conversations); err != nil {
 			return Cost{}, err
+		}
+		if event == EventStepEnd || event == EventRetry {
+			for _, call := range open {
+				call.lost = call.lost || call.step == step
+			}
+			if conversations > 0 {
+				sum.Calls += conversations
+				sum.addUnknown(UnknownCost{Calls: conversations, Why: whyNoCalls})
+			}
+			continue
 		}
 		var call struct {
 			Call string `json:"call"`
@@ -317,7 +343,7 @@ func costOfRun(read *sql.Stmt, run string, status Status) (Cost, error) {
 			return Cost{}, fmt.Errorf("a model call cannot be read: %w", err)
 		}
 		if event == EventModelCallStart {
-			open[call.Call] = call.Model
+			open[call.Call] = &started{model: call.Model, step: step}
 			order = append(order, call.Call)
 			continue
 		}
@@ -338,12 +364,12 @@ func costOfRun(read *sql.Stmt, run string, status Status) (Cost, error) {
 		return Cost{}, err
 	}
 	for _, id := range order {
-		model, isOpen := open[id]
+		call, isOpen := open[id]
 		switch {
 		case !isOpen:
-		case status.Final():
+		case call.lost || status.Final():
 			sum.Calls++
-			sum.addUnknown(UnknownCost{Model: model, Calls: 1, Why: whyNoEnd})
+			sum.addUnknown(UnknownCost{Model: call.model, Calls: 1, Why: whyNoEnd})
 		default:
 			sum.Open++
 		}
