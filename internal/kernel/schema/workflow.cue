@@ -157,7 +157,8 @@ import "struct"
 // shows nothing, a page that shows other than
 // one artifact, and a page result that maps to an undeclared answer. A gate
 // lists no methods. The title and the text say what the gate asks, for a list
-// of the gates that wait. A person can switch an
+// of the gates that wait, and asks names a thing that a step gives, a JSON
+// object with a title and a text of its own for each run. A person can switch an
 // optional gate off when a run starts, and the run then goes on with the
 // answer when_off.
 #GateStep: {
@@ -172,6 +173,7 @@ import "struct"
 	fields?:     {[string & !=""]: #GateField}
 	title?:      string & !=""
 	text?:       string & !=""
+	asks?:       {step!: string & !="", name!: string & !=""}
 	on?: {
 		for a in answers {
 			(a)?: #Target

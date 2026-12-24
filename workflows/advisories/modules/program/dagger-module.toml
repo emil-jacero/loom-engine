@@ -1,0 +1,5 @@
+name = "advisories-program"
+
+[entrypoint]
+kind = "dang"
+source = "./sdk/entrypoint"

@@ -72,7 +72,7 @@ A start SHALL take `started_by`, an actor of the kind `person`, `automation`, `l
 
 ### Requirement: The gates that wait are listed over all runs
 
-`GET /api/gates` SHALL answer the gates at which a run waits, the one that has waited longest first. Each SHALL have its run, its workflow, its step, its gate kind, its title, its text, its answers, the fields of a form, the address and the revision of each artifact that it shows, and the time at which it opened. Without a title or a text in the manifest, the title SHALL be `<workflow> waits at <step>`, and the text the question of the run.
+`GET /api/gates` SHALL answer the gates at which a run waits, the one that has waited longest first. Each SHALL have its run, its workflow, its step, its gate kind, its title, its text, its answers, the fields of a form, the address and the revision of each artifact that it shows, and the time at which it opened. Without a title or a text from a step or in the manifest, the title SHALL be `<workflow> waits at <step>`, and the text the question of the run.
 
 #### Scenario: An answered gate leaves the list
 - **WHEN** two runs wait at a gate, and a person answers one
