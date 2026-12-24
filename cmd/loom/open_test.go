@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -103,6 +104,43 @@ func (w pageWorld) calls(t *testing.T) []pageCall {
 func (w pageWorld) posts(t *testing.T) []postRecord {
 	t.Helper()
 	return readLines[postRecord](t, filepath.Join(w.page, "page-posts.jsonl"))
+}
+
+// holdTheStoreUntilPosts lets loom open save its result only after the fake
+// page has written down the answers to n posts. loom open ends the page as
+// soon as the first good result is saved, and without this the page may be
+// gone before it has sent its last post or written down the answer. The lock
+// ends at the latest 4 seconds after the first answer, because loom open
+// waits 5 seconds for the store.
+func (w pageWorld) holdTheStoreUntilPosts(t *testing.T, n int) {
+	t.Helper()
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(os.Getenv("LOOM_HOME"), "loom.db")+"?_txlock=immediate&_pragma=busy_timeout(5000)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lock, err := db.Begin()
+	if err != nil {
+		db.Close()
+		t.Fatal(err)
+	}
+	free := make(chan struct{})
+	t.Cleanup(func() { <-free })
+	go func() {
+		defer close(free)
+		defer db.Close()
+		defer lock.Rollback() //nolint:errcheck // it wrote nothing
+		end, first := time.Now().Add(time.Minute), true
+		for ; time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+			sent, _ := os.ReadFile(filepath.Join(w.page, "page-posts.jsonl"))
+			answers := strings.Count(string(sent), "\n")
+			if answers >= n {
+				return
+			}
+			if answers > 0 && first {
+				end, first = time.Now().Add(4*time.Second), false
+			}
+		}
+	}()
 }
 
 // onlyCall returns the one call of the fake page.
@@ -411,6 +449,7 @@ func TestOpenResultWithAWrongTokenIsNotSaved(t *testing.T) {
 func TestOpenSecondResultIsRefused(t *testing.T) {
 	w := newPageWorld(t, pageGate, posts(result("approve", ""),
 		result("feedback", "a late remark", pageComment("report.md", "gamma three", "too late"))))
+	w.holdTheStoreUntilPosts(t, 2)
 	openSucceeds(t, w.run)
 
 	sent := w.posts(t)
@@ -436,6 +475,7 @@ func TestOpenSecondResultIsRefused(t *testing.T) {
 // approve.
 func TestOpenBodyThatIsNotJSONIsRefused(t *testing.T) {
 	w := newPageWorld(t, pageGate, posts(`{"raw": "this is not JSON"}`, result("approve", "")))
+	w.holdTheStoreUntilPosts(t, 2)
 	openSucceeds(t, w.run)
 
 	sent := w.posts(t)
@@ -453,6 +493,7 @@ func TestOpenBodyThatIsNotJSONIsRefused(t *testing.T) {
 // in approve.
 func TestOpenRequestThatIsNotAPostIsRefused(t *testing.T) {
 	w := newPageWorld(t, pageGate, posts(`{"method": "GET"}`, result("approve", "")))
+	w.holdTheStoreUntilPosts(t, 2)
 	openSucceeds(t, w.run)
 
 	sent := w.posts(t)
