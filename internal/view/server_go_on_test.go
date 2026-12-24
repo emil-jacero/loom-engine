@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/emil-jacero/loom-engine/internal/kernel"
@@ -128,5 +129,56 @@ func TestTheVisitsThatARunTookOver(t *testing.T) {
 	}
 	if got := view.Fold(run, entries[:1]).Run; got.Status != "waiting" || got.State != "plan" {
 		t.Errorf("the replay begins %s at %s, want waiting at plan", got.Status, got.State)
+	}
+}
+
+// A run that waits before a step which may change something outside shows that
+// as a waiting gate, and the page answers it as any other.
+func TestTheDocumentOfARunThatWaitsBeforeAStep(t *testing.T) {
+	store := emptyStore(t)
+	module := filepath.Join(repoWorkflows, "stub", "modules", "write")
+	top := kernel.Topology{Schema: kernel.SchemaV1, Name: "shop", Entry: "write", Steps: []kernel.Step{{ID: "write", Kind: kernel.KindAgent, Module: module,
+		Takes: []kernel.Take{}, Gives: []kernel.Give{{Name: "title", MediaType: "application/json"}}, On: map[string]string{"done": kernel.TerminalDeliver},
+		Grants: []kernel.Grant{{Connection: "git", Acts: []string{"read", "push"}, On: []string{"o/shop#loom/{run}"}}}}}}
+	wf := kernel.LoadedWorkflow{Topology: top, Dir: t.TempDir()}
+	k := kernel.Kernel{Store: store, Runner: planner{}, Artifacts: store.Artifacts}
+	serve := func() {
+		t.Helper()
+		if err := k.Serve(context.Background(), 0, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first := kernel.NewRun(kernel.NewRunID(), wf.Dir, "", top, json.RawMessage(`{"question":"?"}`))
+	if err := store.CreateRun(first); err != nil {
+		t.Fatal(err)
+	}
+	serve()
+	next, err := store.GoOnFrom(kernel.GoOn{Run: first.ID, Step: "write"}, wf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CreateRun(next); err != nil {
+		t.Fatal(err)
+	}
+	serve()
+
+	h := view.Server{Store: store, Workflows: repoWorkflows}.Handler()
+	d := getDoc(t, h, "/api/runs/"+next.ID)
+	if d.Run.Status != string(kernel.Waiting) || d.Run.State != "write" || len(d.Steps) != 1 {
+		t.Fatalf("the run shows %+v with %+v", d.Run, d.Steps)
+	}
+	s := d.Steps[0]
+	if s.Kind != kernel.KindGate || s.Visit != 1 || !slices.Equal(s.Answers, []string{"allow", "abandon"}) || !strings.Contains(s.Text, "push on o/shop#loom/"+next.ID) {
+		t.Errorf("the gate shows %+v", s)
+	}
+	if _, err := store.AnswerGate(next.ID, kernel.GateAnswer{Method: kernel.MethodViewer, Answer: "allow"}); err != nil {
+		t.Fatal(err)
+	}
+	if d = getDoc(t, h, "/api/runs/"+next.ID); d.Run.Status != string(kernel.Ready) || len(d.Steps) != 0 {
+		t.Errorf("after the yes the run shows %+v with %+v", d.Run, d.Steps)
+	}
+	serve()
+	if d = getDoc(t, h, "/api/runs/"+next.ID); d.Run.Status != string(kernel.Delivered) || len(d.Steps) != 1 || d.Steps[0].Visit != 1 {
+		t.Errorf("at the end the run shows %+v with %+v", d.Run, d.Steps)
 	}
 }

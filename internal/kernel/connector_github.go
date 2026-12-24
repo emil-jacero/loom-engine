@@ -62,6 +62,8 @@ func (githubConnector) checkAct(name string) error {
 	return fmt.Errorf("names the act %q, and the acts of the connector github are %s", name, strings.Join(githubActs, ", "))
 }
 
+func (githubConnector) reads(act string) bool { return act == githubRead }
+
 func (githubConnector) route(c Connection, path string) (string, string) {
 	if rest, ok := strings.CutPrefix(path, githubAPI); ok {
 		return c.APIURL, rest

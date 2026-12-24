@@ -142,7 +142,9 @@ func (s Step) oldPage() (Method, bool) {
 // rows given, in their order. An unknown run is an error that wraps
 // ErrRunNotFound, a run that does not wait at a gate one that wraps
 // ErrNotWaiting, and an answer that the gate does not take one that wraps
-// ErrAnswerRefused. A refusal, a refused row, or an error from Stop, saves
+// ErrAnswerRefused. The answer to a run that waits before a step that may
+// change something outside (hold.go) allows the step or ends the run, and is
+// no answer of the workflow. A refusal, a refused row, or an error from Stop, saves
 // nothing.
 func (s *SQLite) AnswerGate(run string, a GateAnswer) ([]string, error) {
 	var ids []string
@@ -160,8 +162,8 @@ func (s *SQLite) AnswerGate(run string, a GateAnswer) ([]string, error) {
 		if err != nil {
 			return err
 		}
-		step, _ := r.Topology.Step(r.State)
-		if r.Status != Waiting || step.Kind != KindGate {
+		step, ok := r.WaitsAt()
+		if !ok {
 			return fmt.Errorf("run %s: %w (status %s at %s)", run, ErrNotWaiting, r.Status, r.State)
 		}
 		if a.Opened != "" && a.Opened != r.Updated {
@@ -169,6 +171,9 @@ func (s *SQLite) AnswerGate(run string, a GateAnswer) ([]string, error) {
 		}
 		if err := step.takes(a); err != nil {
 			return fmt.Errorf("run %s: %w: %w", run, ErrAnswerRefused, err)
+		}
+		if own, _ := r.Topology.Step(r.State); own.Kind != KindGate {
+			return answerHold(tx, now, r, a)
 		}
 		attrs := map[string]any{"answer": a.Answer, "method": a.Method}
 		if len(a.Fields) > 0 {

@@ -81,3 +81,43 @@ When the workflow, or the code of a step from there on, is not what it was in th
 #### Scenario: A program sends the same request twice
 - **WHEN** a program sends a go-on with a `key` twice
 - **THEN** the first one answers 201 and the second one 200, with the same run
+
+### Requirement: Nothing goes out a second time before a person allows it
+
+In a run that goes on, the kernel MUST NOT launch a step whose grants let it change something outside before a person has allowed that step in that run. The run SHALL wait there, and the entry `loom.hold` SHALL name the grants. `GET` of the connector `http` and `read` of the connector `github` change nothing, and every other act does. A workflow step SHALL count with the steps inside it.
+
+#### Scenario: A run that pushed
+- **WHEN** a person goes on from a step before the push of a run that pushed
+- **THEN** the new run waits at the step that pushes, and the service gets no call from that step
+
+#### Scenario: A step that only reads
+- **WHEN** a run goes on through a step whose only act is `read`
+- **THEN** the step is launched, and nobody is asked
+
+#### Scenario: A first run
+- **WHEN** a person starts a run of the same workflow with `loom run`
+- **THEN** no step is held
+
+### Requirement: A person allows the step or ends the run
+
+A run that waits before such a step SHALL be shown as a waiting gate of the gate kind `choice`, with the id of the step, a text that names the acts, and the answers `allow` and `abandon`. The command line, the viewer and the web API SHALL take them. The kernel MUST refuse any other answer, and feedback with it. `abandon` SHALL end the run.
+
+#### Scenario: A person allows the push
+- **WHEN** a person answers `allow`
+- **THEN** the step is launched, and the visit has the number that it would have had
+
+#### Scenario: A person says no
+- **WHEN** a person answers `abandon`
+- **THEN** the run ends as abandoned at that step, and the service gets no call
+
+### Requirement: A yes counts for one step in one run
+
+The answer `allow` SHALL be recorded as `loom.allow` and SHALL count for that step in that run, for each of its visits. It SHALL be no answer that a step can take in.
+
+#### Scenario: The next step that pushes
+- **WHEN** a later step of the same run may change something outside too
+- **THEN** the run waits again before that step
+
+#### Scenario: A run that goes on from an allowed one
+- **WHEN** a person goes on from a run in which they allowed the step
+- **THEN** the new run waits before that step again

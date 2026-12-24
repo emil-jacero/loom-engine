@@ -2026,7 +2026,7 @@ function gateControls(doc, s) {
   const key = `${now.id}/${s.id}`;
   if (gateForm.key !== key) Object.assign(gateForm, { key, comment: "", values: {} });
   const box = el("div", "gatectl");
-  box.append(el("p", "hint", `The run waits at the ${s.gate_kind || "choice"} gate ${s.id}. Pick an answer; a confirm names it before it is sent.`));
+  box.append(el("p", "hint", s.text || `The run waits at the ${s.gate_kind || "choice"} gate ${s.id}. Pick an answer; a confirm names it before it is sent.`));
   const lbl = el("label", "lbl", "Comment ");
   lbl.append(el("span", "opt", "(optional)"));
   const ta = el("textarea");

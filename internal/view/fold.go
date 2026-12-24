@@ -120,6 +120,9 @@ type Step struct {
 	// GateKind is the gate kind of the gate that the run waits at
 	// (kernel.Step.GateKindOf), and empty otherwise.
 	GateKind string `json:"gate_kind,omitempty"`
+	// Text says what a person allows, when the run waits before a step that may
+	// change something outside (kernel.Run.WaitsAt).
+	Text string `json:"text,omitempty"`
 	// Shows are the names of the artifacts that the waiting review shows
 	// (kernel.Step.GateShows), and Page is whether it has a page that can
 	// be opened (kernel.Step.GatePage). Both are left out for any other gate.
@@ -337,8 +340,10 @@ func (f *folder) waitingGate() {
 	if f.doc.Run.Status != string(kernel.Waiting) {
 		return
 	}
-	step, ok := f.run.Topology.Step(f.doc.Run.State)
-	if !ok || step.Kind != kernel.KindGate {
+	run := f.run
+	run.State, run.Status = f.doc.Run.State, kernel.Waiting
+	step, ok := run.WaitsAt()
+	if !ok {
 		return
 	}
 	if n := len(f.doc.Steps); n > 0 && f.doc.Steps[n-1].Ended == "" {
@@ -352,8 +357,12 @@ func (f *folder) waitingGate() {
 			fields[name] = Field{Type: fd.Type, Required: fd.Required, Values: fd.Values}
 		}
 	}
+	text := ""
+	if own, _ := run.Topology.Step(run.State); own.Kind != kernel.KindGate {
+		text = step.Text
+	}
 	f.addVisit(Step{
-		ID: step.ID, Kind: kernel.KindGate, Status: string(kernel.Waiting), Answers: step.Answers,
+		ID: step.ID, Kind: kernel.KindGate, Status: string(kernel.Waiting), Answers: step.Answers, Text: text,
 		GateKind: step.GateKindOf(), Shows: step.GateShows(), Page: page, Fields: fields, Started: f.doc.Run.Updated, Launches: []Launch{},
 	})
 }
@@ -402,6 +411,10 @@ func (f *folder) transit(e kernel.Entry) {
 		}
 	case kernel.EventRetry:
 		status = kernel.Ready
+	case kernel.EventHold:
+		status = kernel.Waiting
+	case kernel.EventAllow:
+		status = kernel.Ready
 	case kernel.EventStopRequestStart:
 		status = kernel.Stopping
 	case kernel.EventStepEnd:
@@ -440,6 +453,10 @@ func (f *folder) add(e kernel.Entry) {
 		}
 	case kernel.EventChange:
 		label = "changed " + changeOf(e)
+	case kernel.EventHold:
+		label = fmt.Sprintf("waits before %s, which may change something outside", e.Step)
+	case kernel.EventAllow:
+		label = e.Step + " allowed to change something outside"
 	case kernel.EventStepStart:
 		label = f.stepStart(e)
 	case kernel.EventRetry:

@@ -39,6 +39,8 @@ type connector interface {
 	settle(c *Connection) error
 	// checkAct refuses the name of an act that the connector does not know.
 	checkAct(name string) error
+	// reads reports whether an act that it knows changes nothing outside.
+	reads(act string) bool
 	// route says at which address of the service a path is, and what is left
 	// of the path there.
 	route(c Connection, path string) (base, rest string)
@@ -83,6 +85,8 @@ func (httpConnector) checkAct(name string) error {
 	}
 	return fmt.Errorf("names the act %q, and the acts of the connector http are the methods %s", name, strings.Join(httpActs, ", "))
 }
+
+func (httpConnector) reads(act string) bool { return act == http.MethodGet }
 
 func (httpConnector) marks(string) []string { return nil }
 

@@ -75,6 +75,10 @@ func (k *Kernel) next(ctx context.Context) (launch func() (bool, error), worked 
 		worked, err := k.leaveEnded(run, k.Store.PassGate(run))
 		return nil, worked, err
 	}
+	if ok && run.held(step) {
+		worked, err := k.leaveEnded(run, k.Store.Hold(run))
+		return nil, worked, err
+	}
 	if ok && step.Kind == KindWorkflow {
 		worked, err := k.openInside(run, step)
 		return nil, worked, err

@@ -45,7 +45,7 @@ func (s *SQLite) WaitingGates() ([]WaitingGate, error) {
 	rows.Close()
 	gates := make([]WaitingGate, 0, len(runs))
 	for _, r := range runs {
-		step, _ := r.Topology.Step(r.State)
+		step, _ := r.WaitsAt()
 		g := WaitingGate{Run: r.ID, Workflow: r.Workflow, Step: step, Title: step.Title, Text: step.Text, Opened: r.Updated}
 		if g.Title == "" {
 			g.Title = r.Workflow + " waits at " + step.ID

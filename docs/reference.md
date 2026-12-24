@@ -57,6 +57,8 @@ Loom refuses, and says why:
 - another question for a workflow that reads a snapshot, because the question names what was frozen;
 - a workflow that has changed since the run started. Loom keeps no copy of a module. `--with-changes` takes the workflow as it is now, and the new run records that.
 
+**Nothing goes out twice without a yes.** The new run waits before each step whose grants let it change something outside, such as a push. `loom status` names the acts, and the list of waiting gates shows the question. `loom answer <run> allow` lets the step start, and `loom answer <run> abandon` ends the run. The yes counts for that step in that run. `GET` of the connector `http` and `read` of `github` change nothing, so a step that only reads is not held. A grant for `hosts` counts as a read too, because the gateway sees only the name of the host. With `LOOM_ENGINE=open` a step can reach everything without a grant, and nothing holds it (ADR 0044).
+
 The journal of the new run holds only what it did itself. Its start record names the old run under `goes_on_from`, and each change is an entry `loom.change` (ADR 0043).
 
 ## Workflow manifests

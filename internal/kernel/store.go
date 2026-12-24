@@ -96,11 +96,15 @@ type Run struct {
 	Parent *Parent
 	// From names the visit of an earlier run from which this one goes on, and
 	// Changes what a person changed before. GoOnFrom sets both, with the visits
-	// that the run takes over, and CreateRun writes them. Any read of a run
-	// leaves them empty: ReadFrom, ReadChanges and Visits read them.
+	// that the run takes over, and CreateRun writes them. NextReady reads From
+	// back. Any other read of a run leaves them empty: ReadFrom, ReadChanges
+	// and Visits read them.
 	From    *From
 	Changes []Change
 	taken   []takenRow
+	// allowed holds the steps that a person allowed to change something outside
+	// in a run that goes on. NextReady reads it, and From with it.
+	allowed []string
 	// Key is the key of the start, or empty. CreateRun refuses a second run
 	// with the same key (KeyTakenError). Any read of a run leaves it empty.
 	Key string
@@ -292,6 +296,9 @@ type Store interface {
 	// PassGate writes the answer of the gate that is switched off and at
 	// which the run stands, and applies Next to it.
 	PassGate(run Run) error
+	// Hold makes a ready run that goes on from an earlier one wait before the
+	// step at which it stands, because the step may change something outside.
+	Hold(run Run) error
 	// Abandon ends a ready, waiting or inside run as abandoned at a person's
 	// request, with an end record that names who asked and the reason, ends
 	// its inner runs in the same way, and
