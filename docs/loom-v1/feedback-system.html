@@ -1182,7 +1182,7 @@ footer li { margin-bottom: 4px; }
   </figure>
 
   <span class="phase-tag b-dg">Phase 3 — Distill Execution &amp; Structured Reply Tools</span>
-  <p>Inside Dagger, <code>workflows/recall/modules/distill</code> runs <code>step.distill()</code>. Before paying for any LLM call, Python checks three pre-flight guards: (1) the <code>recall</code> slot is bound, (2) <code>snapshot.json</code> and any earlier <code>lessons.json</code> parse cleanly, and (3) at least one <code>comment</code> or <code>correction</code> in <code>snapshot.json</code> is <strong>new</strong> (not yet named in any earlier lesson's <code>records</code>, in <code>links</code>, or in <code>set_aside</code>). If nothing is new, the step exits <code>invalid</code> immediately at zero token cost.</p>
+  <p>Inside Dagger, <code>workflows/recall/modules/distill</code> runs <code>step.distill()</code>. Before paying for any LLM call, Python checks three pre-flight guards: (1) the <code>recall</code> slot is bound, (2) <code>snapshot.json</code> and any earlier <code>lessons.json</code> parse cleanly, and (3) at least one <code>comment</code> or <code>correction</code> in <code>snapshot.json</code> is <strong>new</strong> (not yet named in any earlier lesson's <code>records</code>, in <code>links</code>, or in <code>set_aside</code>). If nothing is new, the step ends as <code>escalate</code> at zero token cost, and the run is delivered with the lessons as they were. The other two guards end it as <code>invalid</code>.</p>
   <p>When new records exist, the distiller builds a structured prompt containing:</p>
   <ul class="t">
     <li>The target workflow name and optional <code>--prompt</code> text inside <code>&lt;words_of_the_person&gt;</code></li>

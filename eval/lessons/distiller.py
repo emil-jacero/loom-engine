@@ -209,8 +209,9 @@ def distill(call, files: dict[str, str], earlier: dict | None, workflow: str = W
     envelope = json.loads(asyncio.run(step.distill(bundle, read_file, new_chat, None, None)))
     given = {a["name"]: a for a in envelope["artifacts"]}
     lessons = given.get("lessons.json", {})
+    said = (envelope["output"] or {}).get("says", "")  # with nothing new there is no error, and the step says so
     return {
-        "outcome": envelope["outcome"], "error": envelope["error"], "text": lessons.get("content"), "why": lessons.get("why", ""),
+        "outcome": envelope["outcome"], "error": envelope["error"] or said, "text": lessons.get("content"), "why": lessons.get("why", ""),
         "review": given.get("review.md", {}).get("content"), "bills": [b for c in chats for b in c.bills],
         "conversations": envelope["conversations"],
     }

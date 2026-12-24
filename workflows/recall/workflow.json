@@ -18,6 +18,7 @@
         {"step": "distill", "name": "highest"}
       ],
       "gives": [
+        {"name": "says", "media_type": "application/json"},
         {"name": "workflow", "media_type": "application/json"},
         {"name": "artifact", "media_type": "application/json"},
         {"name": "reply", "media_type": "application/json"},
@@ -28,7 +29,8 @@
       "snapshot": "folder",
       "max_visits": 3,
       "on": {
-        "done": "review"
+        "done": "review",
+        "escalate": "deliver"
       }
     },
     "review": {

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How a person starts a run of the recall workflow, what its step `distill` takes and returns, when the step ends before any model call, and how a person reviews the draft of the lessons at the gate `review`.
+How a person starts a run of the recall workflow, what its step `distill` takes and returns, when the step ends before any model call, how a run ends that has nothing to learn, and how a person reviews the draft of the lessons at the gate `review`.
 
 ## Requirements
 
@@ -74,17 +74,21 @@ A call of a reply tool SHALL change nothing: the step reads the arguments from t
 - **WHEN** the reply holds a call of `drop` for `lesson-3` that Dagger refused, and then a call of `drop` for `lesson-3` with a reason
 - **THEN** the reply holds one decision for `lesson-3`, and it passes the check
 
-### Requirement: The step ends before a model call when no record is new
+### Requirement: A run with no new record ends well, before a model call
 
-When the snapshot holds no new comment and no new correction, the step `distill` SHALL end with the outcome `invalid`, and with an error that says so and names the workflow. It SHALL then call no model and return no artifact.
+When the snapshot holds no new comment and no new correction, the step `distill` SHALL end with the outcome `escalate`, and with a sentence `says` that tells so and names the workflow and the project artifact of the lessons. It SHALL then call no model and return no artifact. `workflows/recall/workflow.json` SHALL route `distill` `"escalate"` to `"deliver"`, so that such a run counts as no failure.
 
-#### Scenario: A snapshot with no new record ends the step as invalid
+#### Scenario: A run with nothing new is delivered
+- **WHEN** a run binds lessons that name every comment and every correction of the workflow to learn from
+- **THEN** the run is delivered, nobody was asked, no model was asked, and the lessons have no new revision
+
+#### Scenario: A snapshot with no new record ends the step as escalate
 - **WHEN** every comment and every correction of the frozen file is named by the earlier lessons
-- **THEN** the step ends with the outcome `invalid`, the error says that no comment and no correction is new and names the workflow, and no model is asked
+- **THEN** the step ends with the outcome `escalate`, `says` tells that no comment and no correction is new and names the workflow and the lessons, and no model is asked
 
-#### Scenario: A snapshot with accepts only ends the step as invalid
+#### Scenario: A snapshot with accepts only ends the step as escalate
 - **WHEN** the frozen file holds accepts and ratings, and no comment and no correction
-- **THEN** the step ends with the outcome `invalid`, and no model is asked
+- **THEN** the step ends with the outcome `escalate`, and no model is asked
 
 ### Requirement: The step ends before a model call when it cannot read the earlier lessons
 

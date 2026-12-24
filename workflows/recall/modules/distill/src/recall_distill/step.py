@@ -1,9 +1,10 @@
 """The step distill: it asks the distiller for its decisions, builds the next revision of the lessons and returns the envelope.
 
-The step reads the frozen file and the earlier lessons, and ends before a
-model call when the run bound no memory, when it cannot read the earlier
-lessons, or when no comment and no correction is new (assumption A14 of the
-change add-recall). Otherwise it asks the model through role.checked, which
+The step reads the frozen file and the earlier lessons, and ends as invalid
+before a model call when the run bound no memory or when it cannot read the
+earlier lessons (assumption A14 of the change add-recall). When no comment
+and no correction is new, it ends as escalate, with a sentence that says so.
+That is no fault, so the manifest delivers the run. Otherwise it asks the model through role.checked, which
 sends a failed check back once (A15). The model gives its reply as calls of
 the six reply tools, and the step reads them from the conversation (design
 V1). It builds the next revision and the review text, and returns
@@ -84,9 +85,8 @@ async def distill(bundle: dict, read_file: Callable[[str], str], new_chat, tools
     new = lessons_read.new_records(frozen, earlier)
     if not new:
         return role.envelope(
-            "invalid",
-            error=f"no comment and no correction of the workflow {workflow} is new: "
-            f"the lessons of {artifact} name every one of them, so there is nothing to distill",
+            "escalate",
+            {"says": f"No comment and no correction of the workflow {workflow} is new, so {artifact} stays as it is."},
         )
 
     frozen_ids = [record.get("id") for record in frozen.get("feedback") or [] if isinstance(record, dict)]
