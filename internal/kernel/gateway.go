@@ -234,6 +234,7 @@ type passing struct {
 	grants      []Grant
 	connections map[string]Connection
 	address     string // of the connection at the gateway, or empty
+	dropReply   bool   // the entry names the reply by its digest, and no body is kept
 }
 
 // startOfBody is how much of a body a connector gets to see.
@@ -334,10 +335,14 @@ func (p *passing) pass(w http.ResponseWriter, r *http.Request) (OutsideCall, err
 	err = copyScrubbed(w, resp.Body, scrub, kept)
 	p.call.Sent, p.call.Received = sent.n.Load(), kept.size
 	p.call.Reply = kept.ref()
-	if err != nil {
-		return finish(OutsideCut, scrub.text(err.Error()), kept.body())
+	body := kept.body()
+	if p.dropReply {
+		body = nil
 	}
-	return finish(OutsidePassed, "", kept.body())
+	if err != nil {
+		return finish(OutsideCut, scrub.text(err.Error()), body)
+	}
+	return finish(OutsidePassed, "", body)
 }
 
 // allow checks each act of the call against the grants of the caller and
@@ -345,6 +350,9 @@ func (p *passing) pass(w http.ResponseWriter, r *http.Request) (OutsideCall, err
 // "", and sets the grants of the call. A call with several acts, such as a
 // push of two branches, needs leave for each.
 func (p *passing) allow(conn Connection) string {
+	if len(conn.Workflows) > 0 && p.workflow == "" {
+		return fmt.Sprintf("the connection %s is only for the workflows that it names, and this caller is no workflow", p.call.Connection)
+	}
 	if len(conn.Workflows) > 0 && !slices.Contains(conn.Workflows, p.workflow) {
 		return fmt.Sprintf("the connection %s is not for the workflow %q", p.call.Connection, p.workflow)
 	}
@@ -490,7 +498,9 @@ func copyScrubbed(w http.ResponseWriter, body io.Reader, scrub *scrubber, kept *
 			return nil
 		}
 		kept.add(b)
-		if _, err := w.Write(b); err != nil {
+		if _, err := w.Write(b); errors.Is(err, errReplyTooLong) {
+			return err
+		} else if err != nil {
 			return errors.New("the caller stopped reading the reply")
 		}
 		flush() //nolint:errcheck // the next write tells
@@ -574,6 +584,16 @@ type RefusedCall struct{ Reason string }
 
 func (e *RefusedCall) Error() string { return "refused: " + e.Reason }
 
+// BrokenCall is the error of a call that was allowed and gave no whole reply:
+// its outcome is OutsideFailed or OutsideCut.
+type BrokenCall struct{ Outcome, Reason string }
+
+func (e *BrokenCall) Error() string { return e.Outcome + ": " + e.Reason }
+
+// ErrBadCall is the error of a call that is not well formed. It is no call
+// yet: nothing went out, and the journal does not hold it.
+var ErrBadCall = errors.New("the call is not well formed")
+
 // CallRequest is a call to the outside of a caller that is no step.
 type CallRequest struct {
 	Connection string
@@ -584,6 +604,27 @@ type CallRequest struct {
 	URL    string
 	Header http.Header
 	Body   []byte
+	// DropReply keeps the body of the reply out of the store. The entry still
+	// holds its digest and its size.
+	DropReply bool
+}
+
+// check refuses a call that is not well formed.
+func (req CallRequest) check(grants []Grant) error {
+	for i, g := range grants {
+		if err := g.check(); err != nil {
+			return fmt.Errorf("%w: grant %d %w", ErrBadCall, i+1, err)
+		}
+	}
+	switch {
+	case req.Method == "":
+		return fmt.Errorf("%w: it names no method", ErrBadCall)
+	case req.URL != "" && (req.Connection != "" || req.Path != ""):
+		return fmt.Errorf("%w: a call has a connection and a path, or a URL, and not both", ErrBadCall)
+	case req.URL == "" && req.Connection == "":
+		return fmt.Errorf("%w: it names no connection and no URL", ErrBadCall)
+	}
+	return nil
 }
 
 // CallReply is the reply of the service, with no credential in it.
@@ -598,27 +639,34 @@ type CallReply struct {
 // the check of a trigger. It goes the same way as the call of a step: the
 // connector, the grants, the credential and the journal, whose entry then
 // names no run. A refused call gives a *RefusedCall.
+// One that gave no whole reply gives a *BrokenCall, and one that is not well
+// formed an ErrBadCall.
 func (g *Gateway) Call(ctx context.Context, by Actor, grants []Grant, req CallRequest) (CallReply, error) {
+	if err := req.check(grants); err != nil {
+		return CallReply{}, err
+	}
 	if req.URL != "" {
 		return g.readFor(ctx, by, grants, req)
 	}
-	connections, err := g.Connections()
-	if err != nil {
-		return CallReply{}, err
-	}
 	u, err := url.Parse("/" + strings.TrimPrefix(req.Path, "/"))
 	if err != nil || u.Host != "" {
-		return CallReply{}, fmt.Errorf("the path %q cannot be read", req.Path)
+		return CallReply{}, fmt.Errorf("%w: the path %q cannot be read", ErrBadCall, req.Path)
 	}
 	r, err := http.NewRequestWithContext(ctx, req.Method, u.String(), bytes.NewReader(req.Body))
 	if err != nil {
-		return CallReply{}, err
+		return CallReply{}, fmt.Errorf("%w: %w", ErrBadCall, err)
 	}
 	maps.Copy(r.Header, req.Header)
 	path := strings.TrimPrefix(u.EscapedPath(), "/")
-	p := passing{gateway: g, path: path, grants: grants, connections: connections,
-		call: OutsideCall{Actor: by, Call: newOutsideCallID(), Connection: req.Connection, Method: r.Method,
-			Path: pathAndQuery(path, u.RawQuery)}}
+	call := OutsideCall{Actor: by, Call: newOutsideCallID(), Connection: req.Connection, Method: r.Method,
+		Path: pathAndQuery(path, u.RawQuery)}
+	connections, err := g.Connections()
+	if err != nil {
+		// Nobody watches this caller, so the journal says what is wrong.
+		call.Outcome, call.Reason = OutsideFailed, short(err.Error())
+		return replyOf(call, g.Journal.OutsideEnd(call, nil), CallReply{})
+	}
+	p := passing{gateway: g, path: path, grants: grants, connections: connections, dropReply: req.DropReply, call: call}
 	w := &memoryReply{header: http.Header{}}
 	end, err := p.pass(w, r)
 	return replyOf(end, err, CallReply{Status: w.status, Header: w.header, Body: w.body.Bytes()})
@@ -633,12 +681,16 @@ func replyOf(end OutsideCall, err error, reply CallReply) (CallReply, error) {
 	case end.Outcome == OutsideRefused:
 		return CallReply{Call: end.Call}, &RefusedCall{Reason: end.Reason}
 	case end.Outcome != OutsidePassed:
-		return reply, fmt.Errorf("the outside call %s has ended as %s: %s", end.Call, end.Outcome, end.Reason)
+		return reply, &BrokenCall{Outcome: end.Outcome, Reason: end.Reason}
 	}
 	return reply, nil
 }
 
-// memoryReply is a ResponseWriter that keeps the reply.
+// errReplyTooLong ends a reply that is too long for a caller that gets it
+// whole.
+var errReplyTooLong = errors.New("the reply is too long")
+
+// memoryReply is a ResponseWriter that keeps the reply, up to maxKeptReply.
 type memoryReply struct {
 	header http.Header
 	status int
@@ -653,5 +705,8 @@ func (m *memoryReply) WriteHeader(status int) {
 }
 func (m *memoryReply) Write(b []byte) (int, error) {
 	m.WriteHeader(http.StatusOK)
+	if int64(m.body.Len()+len(b)) > maxKeptReply {
+		return 0, fmt.Errorf("%w: it has more than %d bytes", errReplyTooLong, maxKeptReply)
+	}
 	return m.body.Write(b)
 }

@@ -117,7 +117,7 @@ The code that knows one kind of service, such as GitHub. It says which act a cal
 _Avoid_: Plugin, driver, adapter
 
 **Grant**:
-What a workflow lets one step reach outside: a connection with acts and what they act on, or hosts to read from.
+What a workflow lets one step reach outside: a connection with acts and what they act on, or hosts to read from. A program that is no step names the grants that its person gave it.
 _Avoid_: Permission, scope, policy
 
 **Act**:

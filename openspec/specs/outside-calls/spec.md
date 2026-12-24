@@ -142,6 +142,54 @@ A part of the kernel that is no step, such as a trigger, SHALL reach the outside
 - **WHEN** a trigger with a grant for one host reads a page there, and then a page of another host
 - **THEN** it gets the first page, the second read is refused, and the journal holds both with the actor
 
+### Requirement: A program outside the kernel calls the outside over the web API
+
+`POST /api/outside-calls` SHALL make one call as a caller that is no step. The request SHALL name the actor, of a kind that may start a run, the grants, the method, and either a `url` or a `connection` with a `path`. An actor of the kind `automation` or `live-data` SHALL name in `for` whom it acts for. A request that is not well formed SHALL be answered with 400, and SHALL be no call.
+
+#### Scenario: An automation reads a feed
+- **WHEN** a program calls a connection for the automation `new advisories` of the person `local`, with a grant that covers the call
+- **THEN** the service gets the credential, the program gets the reply with no credential in it, and the entry names the automation and the person
+
+### Requirement: A program gets the reply of the service in the answer
+
+A call that the service answered SHALL be answered with 200, with the status, the headers and the body of its reply, and the id of the entry in the journal. A body that is no text SHALL come as base64.
+
+#### Scenario: The service does not have the page
+- **WHEN** the service answers with the status 404
+- **THEN** the program gets 200 with the status 404 in the answer
+
+### Requirement: A refused call of a program is told apart from a broken one
+
+A call that no grant or connection covers SHALL be answered with 403, and one that gave no whole reply with 502, both with the outcome and the id of the entry in the journal. A reply of more than 64 MiB, and one that takes longer than two minutes, SHALL count as broken. A connection that names `workflows` SHALL refuse a caller that is no step.
+
+#### Scenario: A program asks for a path that no grant covers
+- **WHEN** a program has the grant `GET` on `/items`, and calls `/secrets`
+- **THEN** it gets 403 with the outcome `refused`, the service gets no call, and the journal holds the call
+
+### Requirement: A web page makes no call to the outside
+
+A request to `POST /api/outside-calls` with an `Origin` or a `Sec-Fetch-Site` SHALL be answered with 403 and SHALL be no call, also when the page is one of Loom itself.
+
+#### Scenario: A page that a person has open
+- **WHEN** a page of another site, of another program on the computer, or of the viewer sends a call that a grant covers
+- **THEN** it is answered with 403, and nothing goes out
+
+### Requirement: A program can leave the reply out of the store
+
+With `keep_reply` set to `false`, the store SHALL NOT keep the body of the reply, and the entry SHALL hold its digest and its size.
+
+#### Scenario: Live data is read again and again
+- **WHEN** a program reads a page with `keep_reply` set to `false`
+- **THEN** it gets the page, and the entry names the reply with `kept` set to `false`
+
+### Requirement: A person sees the calls that belong to no run
+
+`loom calls` SHALL list the newest calls of callers that are no step, each with its time, its actor, whom it acts for, and what came of it.
+
+#### Scenario: What happened this night
+- **WHEN** an automation made two calls and a step made one, and a person runs `loom calls`
+- **THEN** the two calls of the automation are listed, and that of the step is not
+
 ### Requirement: Each call to the outside is in the journal
 
 Before a call goes out, the kernel SHALL write the entry `loom.outside_call.start`, and when it has ended, or was refused, the entry `loom.outside_call`. The second entry SHALL hold the actor, the connection, the acts with what they act on, each grant that allowed it, the outcome (`passed`, `refused`, `failed` or `cut`), the reason, the HTTP status, the sizes, the duration, and the digest of the kept reply. `loom status` and the viewer SHALL show each entry.

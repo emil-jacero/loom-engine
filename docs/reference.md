@@ -359,6 +359,7 @@ A program outside the `loom` command drives Loom over the web API of the viewer.
 | `GET /api/feedback?artifact=<address>` | The records of feedback on every revision of an artifact. |
 | `POST /api/feedback` | Stores a comment or a correction: `{"target": {"artifact", "revision", "selector": {"field"} or {"quote"}}, "kind", "value", "reason"}`. |
 | `GET /api/news?after=<n>` | The news, a stream of server-sent events. |
+| `POST /api/outside-calls` | Makes one call to the outside through the gateway, for a program that is no step ("A call of a program"). |
 
 - **An error** is `{"error": "<sentence>"}` with a fitting status, for every route under `/api/`.
 - **An address** is one part of the path, so a slash in it is written `%2F`: `/api/artifacts/loom:r-3fa91c%2Freport.md`. A name with no `loom:` works too.
@@ -740,6 +741,35 @@ curl "$LOOM_CONNECTION_FORGE/api/v3/repos/acme/shop/pulls" -d '{"title": "...", 
 - The network of a step is closed, so a step that does not use its addresses reaches nothing ("The engine").
 - Each call is in the journal, as `loom.outside_call.start` before it goes out and `loom.outside_call` after. `loom status <run>` shows each on a line. The reply is kept in `loom.db` by its digest, up to 64 MiB.
 - `secrets` in a manifest works as before, and gives the step the key itself.
+
+### A call of a program
+
+A program that is no step, such as the check of an automation, asks the engine to make the call (ADR 0041). It needs no key, and the rules are those of a step:
+
+```sh
+curl http://127.0.0.1:7420/api/outside-calls -H 'Content-Type: application/json' -d '{
+  "actor": {"kind": "automation", "name": "new advisories", "for": {"kind": "person", "name": "local"}},
+  "grants": [{"connection": "forge", "acts": ["read"], "on": ["acme/shop"]}],
+  "method": "GET", "connection": "forge", "path": "/api/v3/repos/acme/shop/pulls"}'
+```
+
+It answers `{"call": "o-3fa91c22b071", "outcome": "passed", "status": 200, "headers": {...}, "body": "..."}`. `status` is that of the service, so a page that the service does not have is a 200 with `"status": 404`.
+
+- For a read with no key, `url` takes the place of `connection` and `path`, and a grant names `hosts`. Only `GET` and `HEAD` go to a host.
+- `headers` is an object of texts. The body is `body` for text or `body_base64` for bytes, in the request and in the answer.
+- `keep_reply` set to `false` keeps the reply out of `loom.db`, such as for live data. The journal then holds its digest and its size.
+- The program says who it is and what it may do, and Loom believes it. The file of connections still limits it, and a connection with `workflows` is closed to it. The key is read in the process of `loom up` or `loom view`.
+- The gateway follows no redirect. The program gets the `Location`, and asks again.
+
+| Status | When | In the journal |
+|---|---|---|
+| 200 | The service answered | yes |
+| 400 | The request is not well formed | no |
+| 403 with a `call` | No grant or no connection covers the call, and nothing went out | yes |
+| 403 with no `call` | A web page sent the request, which has an `Origin` or a `Sec-Fetch-Site` | no |
+| 502 with a `call` | The service gave no answer, the key could not be read, or the reply broke off, had more than 64 MiB or took more than two minutes. `outcome` is `failed` or `cut`. | yes |
+
+`loom calls` lists these calls, because they belong to no run.
 
 ## The engine
 

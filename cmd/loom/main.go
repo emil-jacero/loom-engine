@@ -56,6 +56,10 @@ const usage = `usage:
                                        that the workflow names for it. A gate
                                        of an inner run is <step>/<gate>
   loom status [run]                    list the runs, or show one
+  loom calls [--last 20]               list the calls to the outside of
+                                       programs that are no step, such as an
+                                       automation: who asked, for whom, and
+                                       what came of it
   loom answer <run> <answer> [--comment "..."] [--feedback <file>]
                [--field <name>=<value>]...
                                        answer a waiting gate. A form takes
@@ -207,6 +211,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return start(ctx, store, runner, rest, out)
 	case "status":
 		return status(store, artifacts, rest, out)
+	case "calls":
+		return calls(store, rest, out)
 	case "answer":
 		return answer(store, rest, out)
 	case "abandon":

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -132,6 +133,19 @@ func (s *SQLite) OutsideEnd(c OutsideCall, reply []byte) error {
 		}
 		return record(tx, now, c.Run, EventOutsideCall, c.Step, c, map[string]any{})
 	})
+}
+
+// OutsideCalls returns the entries of the calls of callers that are no step,
+// as they ended: the newest ones, at most so many, in the order of the journal.
+func (s *SQLite) OutsideCalls(most int) ([]Entry, error) {
+	rows, err := s.db.Query(`SELECT seq, run_id, time, event, step, attrs, body FROM journal
+		WHERE run_id = '' AND event = ? ORDER BY seq DESC LIMIT ?`, EventOutsideCall, most)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := scanEntries(rows)
+	slices.Reverse(entries)
+	return entries, err
 }
 
 // newOutsideCallID returns a random id for a call.
