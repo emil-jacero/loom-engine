@@ -133,9 +133,10 @@ func (s *SQLite) History(run string) ([]Entry, error) {
 	return all, nil
 }
 
-// applyChange puts a changed thing or answer in place of the one in the last
-// entry of its step that counts. An input and a memory need nothing here: the
-// new run holds them itself.
+// applyChange puts a changed thing or answer in place of the last one. A step
+// takes a thing from the last visit that ended as done, and a gate shows that
+// of the last visit however it ended, so both get the changed thing. An input
+// and a memory need nothing here: the new run holds them itself.
 func applyChange(before []Entry, change Entry) error {
 	var c Change
 	if err := json.Unmarshal(change.Body, &c); err != nil {
@@ -145,21 +146,28 @@ func applyChange(before []Entry, change Entry) error {
 	if kind != "step" && kind != "answer" {
 		return nil
 	}
+	found := false
 	for i, e := range slices.Backward(before) {
 		if e.Step != id {
 			continue
 		}
 		switch {
 		case kind == "step" && e.Event == EventStepEnd && c.Thing != nil:
-			if outcome, err := outcomeOf(e); err != nil || outcome != Done {
+			outcome, err := outcomeOf(e)
+			if err != nil {
+				return err
+			}
+			if _, ok := thingOf(e, c.Thing.Name); !ok {
 				continue
 			}
 			body, err := withThing(e.Body, c)
 			if err != nil {
 				return err
 			}
-			before[i].Body = body
-			return nil
+			before[i].Body, found = body, true
+			if outcome == Done {
+				return nil
+			}
 		case kind == "answer" && e.Event == EventGateAnswer:
 			var err error
 			if c.Fields != nil {
@@ -176,6 +184,9 @@ func applyChange(before []Entry, change Entry) error {
 			before[i].Time = change.Time
 			return nil
 		}
+	}
+	if found {
+		return nil
 	}
 	return fmt.Errorf("no entry holds %s, which it changes", c.What)
 }

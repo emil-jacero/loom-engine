@@ -689,3 +689,41 @@ func TestTheFieldsOfAnAnswerCanBeChanged(t *testing.T) {
 		t.Errorf("the step write is given the answer %v, want the fields %v", answer, want)
 	}
 }
+
+// A gate that asks with the words of a step, and shows a file of it, does so
+// with those that the run took over, and with a change of them, also when the
+// step ended as ask and no other step takes them.
+func TestAGateAsksWithWhatTheRunTookOver(t *testing.T) {
+	module := codeFolder(t) + "/modules/last"
+	top := Topology{Schema: SchemaV1, Name: "w", Entry: "file", Steps: []Step{
+		{ID: "file", Kind: KindAgent, Module: module, Takes: []Take{}, Gives: []Give{{Name: "asks", MediaType: JSONMediaType}, {Name: "q.md", MediaType: "text/markdown"}}, On: map[string]string{"ask": "check"}},
+		{ID: "check", Kind: KindGate, GateKind: GateReview, Shows: []string{"q.md"}, Answers: []string{"approve"}, Asks: &Take{Step: "file", Name: "asks"}, On: map[string]string{"approve": TerminalDeliver}}}}
+	h := newHarness(t, top, map[string][]reply{"last": {{out: `{"outcome": "ask", "output": {"asks": {"title": "Old?", "text": "old"}}, "artifacts": [{"name": "q.md", "media_type": "text/markdown", "content": "old", "why": "A test."}]}`}}})
+	old := h.start()
+	h.drain()
+	h.answer(old.ID, "approve", "")
+	h.expect(old.ID, Delivered, "check")
+	for want, things := range map[string]map[string][]byte{"Old?": nil, "New?": {"file/asks": []byte(`{"title": "New?", "text": "new"}`), "file/q.md": []byte("new")}} {
+		r, err := h.store.GoOnFrom(GoOn{Run: old.ID, Step: "check", Things: things}, LoadedWorkflow{Topology: top, Dir: old.Module, Digest: old.ModuleDigest})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := h.store.CreateRun(r); err != nil {
+			t.Fatal(err)
+		}
+		gates, err := h.store.WaitingGates()
+		if err != nil {
+			t.Fatal(err)
+		}
+		about := ArtifactAt{old.ID + "/q.md", 1}
+		if things != nil {
+			about.Artifact = r.ID + "/q.md"
+		}
+		if len(gates) != 1 || gates[0].Title != want || !slices.Equal(gates[0].About, []ArtifactAt{about}) {
+			t.Errorf("the gate asks %+v, want %q", gates, want)
+		}
+		if _, err := h.store.Abandon(r.ID, ByCLI, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

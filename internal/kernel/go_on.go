@@ -354,33 +354,29 @@ func (s *SQLite) changeWhatWasSaid(r *Run, g GoOn, taken []Visit, history []Entr
 	refuse := func(format string, args ...any) error {
 		return fmt.Errorf("run %s: %w: "+format, append([]any{g.Run, ErrCannotGoOn}, args...)...)
 	}
-	// last finds the entry in which the last taken visit of a step ended.
-	last := func(id, event string) (Entry, bool) {
+	// ends are the entries in which the taken visits of a step ended, the last
+	// one first.
+	ends := func(id, event string) []Entry {
+		var out []Entry
 		for _, v := range slices.Backward(taken) {
-			if v.Step != id {
-				continue
-			}
 			i := slices.IndexFunc(history, func(e Entry) bool { return e.Seq == v.End && e.Event == event })
-			if i < 0 {
-				continue
+			if v.Step == id && i >= 0 {
+				out = append(out, history[i])
 			}
-			if outcome, err := outcomeOf(history[i]); event == EventStepEnd && (err != nil || outcome != Done) {
-				continue
-			}
-			return history[i], true
 		}
-		return Entry{}, false
+		return out
 	}
 	for _, at := range slices.Sorted(maps.Keys(g.Things)) {
 		id, name, _ := strings.Cut(at, "/")
-		e, ok := last(id, EventStepEnd)
-		if !ok {
+		visits := ends(id, EventStepEnd)
+		if len(visits) == 0 {
 			return refuse("no step %q gave anything before %s", id, g.Step)
 		}
-		ref, ok := thingOf(e, name)
-		if !ok {
+		i := slices.IndexFunc(visits, func(e Entry) bool { _, ok := thingOf(e, name); return ok })
+		if i < 0 {
 			return refuse("the step %s gave no %q before %s", id, name, g.Step)
 		}
+		ref, _ := thingOf(visits[i], name)
 		content := g.Things[at]
 		if ref.Data {
 			if !json.Valid(content) {
@@ -419,10 +415,11 @@ func (s *SQLite) changeWhatWasSaid(r *Run, g GoOn, taken []Visit, history []Entr
 	}
 	slices.Sort(gates)
 	for _, id := range gates {
-		e, ok := last(id, EventGateAnswer)
-		if !ok {
+		answers := ends(id, EventGateAnswer)
+		if len(answers) == 0 {
 			return refuse("nobody answered at %q before %s", id, g.Step)
 		}
+		e := answers[0]
 		said, err := readAnswer(e)
 		if err != nil {
 			return err
