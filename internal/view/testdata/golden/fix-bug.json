@@ -1,0 +1,119 @@
+{
+  "nodes": [
+    {
+      "id": "abandon",
+      "kind": "abandon"
+    },
+    {
+      "id": "build",
+      "kind": "agent",
+      "memory": [
+        {
+          "name": "recall"
+        },
+        {
+          "name": "repo"
+        }
+      ]
+    },
+    {
+      "id": "check",
+      "kind": "process",
+      "memory": [
+        {
+          "name": "repo"
+        }
+      ]
+    },
+    {
+      "id": "deliver",
+      "kind": "deliver"
+    },
+    {
+      "id": "fetch",
+      "kind": "process",
+      "memory": [
+        {
+          "name": "repo"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "build",
+      "to": "abandon",
+      "label": "ask"
+    },
+    {
+      "from": "build",
+      "to": "check",
+      "label": "done"
+    },
+    {
+      "from": "build",
+      "to": "abandon",
+      "label": "escalate"
+    },
+    {
+      "from": "build",
+      "to": "abandon",
+      "label": "invalid"
+    },
+    {
+      "from": "build",
+      "to": "abandon",
+      "label": "limit"
+    },
+    {
+      "from": "check",
+      "to": "abandon",
+      "label": "ask"
+    },
+    {
+      "from": "check",
+      "to": "deliver",
+      "label": "done"
+    },
+    {
+      "from": "check",
+      "to": "abandon",
+      "label": "escalate"
+    },
+    {
+      "from": "check",
+      "to": "abandon",
+      "label": "invalid"
+    },
+    {
+      "from": "check",
+      "to": "abandon",
+      "label": "limit"
+    },
+    {
+      "from": "fetch",
+      "to": "abandon",
+      "label": "ask"
+    },
+    {
+      "from": "fetch",
+      "to": "build",
+      "label": "done"
+    },
+    {
+      "from": "fetch",
+      "to": "abandon",
+      "label": "escalate"
+    },
+    {
+      "from": "fetch",
+      "to": "abandon",
+      "label": "invalid"
+    },
+    {
+      "from": "fetch",
+      "to": "abandon",
+      "label": "limit"
+    }
+  ]
+}

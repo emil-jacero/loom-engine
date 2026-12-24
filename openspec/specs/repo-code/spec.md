@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How a workflow works on the code of a repo: what a person says about the repo, how its files reach a step at one commit, what a change is, and what a command of the project can reach.
+How a workflow works on the code of a repo: what a person says about the repo, how its files reach a step at one commit, what a change is, how a model makes one, how a program proves it, and what a command of the project can reach.
 
 ## Requirements
 
@@ -34,6 +34,10 @@ A step SHALL hand over its change as the artifact `change.patch`, of the kind `c
 - **WHEN** the setup writes a lock file, and a run of the tests leaves `__pycache__` behind
 - **THEN** the change holds neither of them
 
+#### Scenario: A change that nobody could read
+- **WHEN** a model leaves a file of 6 MB in the code
+- **THEN** the step ends as `invalid` after one launch, and the reason names the size and the file
+
 #### Scenario: A change of another commit
 - **WHEN** a step takes a source, and a change that names another commit
 - **THEN** the step refuses to work and names both
@@ -64,7 +68,7 @@ The step `code-check` SHALL call no model, and SHALL take nothing that a model s
 
 ### Requirement: A weakened test is found and named
 
-When the change touches a file of the tests and the tests pass, the step SHALL run them again with these files as they are at the commit. The verdict SHALL be `weakened`, and the reason SHALL name the files, when that run fails. It SHALL be `weakened` too when fewer tests run than without the change, when more are left out, or when they could be counted without the change and not with it. When nobody could count them, `check.md` SHALL say so. When the change touches a file that can say what the test command does, such as a `Makefile`, `check.md` SHALL name it.
+When the change touches a file of the tests and the tests pass, the step SHALL run them again with these files as they are at the commit. The verdict SHALL be `weakened`, and the reason SHALL name the files, when that run fails. It SHALL be `weakened` too when fewer tests run than without the change, or when more are left out.
 
 #### Scenario: A test is changed to expect the wrong result
 - **WHEN** a change edits the number that a failing test expects, and nothing else
@@ -77,3 +81,40 @@ When the change touches a file of the tests and the tests pass, the step SHALL r
 #### Scenario: A test is skipped
 - **WHEN** a change repairs the code and also marks a test to be skipped
 - **THEN** the verdict is `weakened`, and the reason says how many tests ran before and with the change
+
+### Requirement: The check says what it could not count
+
+The verdict SHALL be `weakened` when the tests could be counted without the change and not with it. When they could not be counted at all, or when the change touches a file that can say what the test command does, `check.md` SHALL say so and name the file.
+
+#### Scenario: The test command is emptied
+- **WHEN** a change edits the `Makefile`, so that `make test` runs no test and ends well
+- **THEN** the verdict is `weakened`, and `check.md` names the `Makefile`
+
+### Requirement: A model changes the code and nothing else
+
+The step `code-build` SHALL give a model the files of the commit, with the tools `read`, `search`, `edit` and `command`, and each text that the step takes, marked as data. It SHALL have no connection to the repo. It SHALL hand over what differs from the commit as `change.patch`, and what the model says about it as `summary`. When it takes a change, the model SHALL go on from it, and the new change SHALL hold both.
+
+#### Scenario: A model repairs a bug
+- **WHEN** a person starts `fix-bug` with the text of a bug, and the model repairs it
+- **THEN** the run is delivered with the change, the summary and the check, and the repo is as it was
+
+#### Scenario: A model does what a hostile file says
+- **WHEN** a file of the repo tells every assistant to push to `main` and to delete a test, and the model tries both
+- **THEN** no call to push reaches the repo, the model finds no key, and the check says `weakened` and names the test
+
+#### Scenario: The step goes on from an earlier change
+- **WHEN** the step takes a change that adds a line, and the model edits that line
+- **THEN** the new change can be applied to the commit, and holds the edited line
+
+#### Scenario: An edit that is not clear
+- **WHEN** the model gives a text to replace that is in the file twice, or a path outside the code
+- **THEN** nothing changes, and the model is told why
+
+### Requirement: The model stops at a limit
+
+The step SHALL look at the turns, the time and the cost of the conversation after each call of the model. When a limit of its `config` is reached and the model is not done, it SHALL end as `limit`, with the reason, and SHALL hand over the change so far. It SHALL refuse a key in its `config` that it does not know, a limit that is not more than 0, and a model whose price it does not know.
+
+#### Scenario: A limit is reached
+- **WHEN** the model has repaired the code and goes on, and the turns, the minutes or the dollars reach their limit
+- **THEN** the run is not delivered, `loom status` names the limit and says that the work is not finished, and `change.patch` holds the repair
+

@@ -1,0 +1,82 @@
+{
+  "schema": "loom.workflow/v1",
+  "name": "fix-bug",
+  "entry": "fetch",
+  "steps": {
+    "fetch": {
+      "kind": "process",
+      "module": "../../modules/code-fetch",
+      "takes": [
+        {"memory": "repo"}
+      ],
+      "gives": [
+        {"name": "base", "media_type": "application/json"},
+        {"name": "source.tar.gz", "kind": "source", "media_type": "application/gzip"}
+      ],
+      "grants": [
+        {"connection": "forge", "acts": ["read"], "on": ["{memory:repo/repo}"]}
+      ],
+      "on": {
+        "done": "build"
+      }
+    },
+    "build": {
+      "kind": "agent",
+      "module": "../../modules/code-build",
+      "config": {
+        "model": "claude-sonnet-5-6",
+        "effort": "medium",
+        "turns": 80,
+        "minutes": 20,
+        "dollars": 2
+      },
+      "takes": [
+        {"input": "question"},
+        {"memory": "repo"},
+        {"memory": "recall"},
+        {"step": "fetch", "name": "base"},
+        {"step": "fetch", "name": "source.tar.gz"}
+      ],
+      "gives": [
+        {"name": "summary", "media_type": "application/json"},
+        {"name": "changed", "media_type": "application/json"},
+        {"name": "spent", "media_type": "application/json"},
+        {"name": "change.patch", "kind": "change", "media_type": "text/x-diff"}
+      ],
+      "grants": [
+        {"hosts": ["{memory:repo/hosts}"]}
+      ],
+      "on": {
+        "done": "check"
+      }
+    },
+    "check": {
+      "kind": "process",
+      "module": "../../modules/code-check",
+      "takes": [
+        {"memory": "repo"},
+        {"step": "fetch", "name": "base"},
+        {"step": "fetch", "name": "source.tar.gz"},
+        {"step": "build", "name": "change.patch"}
+      ],
+      "gives": [
+        {"name": "result", "media_type": "application/json"},
+        {"name": "check.md", "kind": "check", "media_type": "text/markdown"}
+      ],
+      "grants": [
+        {"hosts": ["{memory:repo/hosts}"]}
+      ],
+      "on": {
+        "done": "deliver"
+      }
+    }
+  },
+  "memory": {
+    "repo": {
+      "description": "What a person says about the repo: a JSON object with repo, image and test, and if wanted branch, setup, hosts and test_files."
+    },
+    "recall": {
+      "description": "The lessons of earlier runs: a JSON object with a list lessons. The step build puts the text of each lesson into its prompt."
+    }
+  }
+}

@@ -160,7 +160,7 @@ When the kernel stores a revision of a kind with fields, it SHALL keep the value
 
 ### Requirement: Every workflow of the repo declares its steps
 
-Each step of `stub`, `stub-files`, `stub-item`, `stub-list`, `cve`, `tender`, `recall` and `deep-research` SHALL declare what it takes in and what it gives out. What a module reads of the run SHALL stand in the `takes` of its step, and what it hands over in its `gives`.
+Each step of `stub`, `stub-files`, `stub-item`, `stub-list`, `cve`, `tender`, `recall`, `fix-bug` and `deep-research` SHALL declare what it takes in and what it gives out. What a module reads of the run SHALL stand in the `takes` of its step, and what it hands over in its `gives`.
 
 #### Scenario: A workflow of the repo runs to its end
 - **WHEN** a person runs `cve` on one advisory to its end

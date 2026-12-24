@@ -677,7 +677,17 @@ A run ends as `invalid` before any model call when it bound no memory, when the 
 
 ## The code of a repo
 
-Some steps and a package let a workflow change the code of a repo (ADR 0047). The spec `repo-code` holds the exact behaviour.
+Some steps and a package let a workflow change the code of a repo (ADR 0047). The spec `repo-code` holds the exact behaviour. The workflow `fix-bug` uses them all: from the text of a bug to a change that passes the tests. It pushes nothing.
+
+```bash
+loom artifact add shop shop.json -m "What Loom needs to know about the shop."
+loom start fix-bug "An expense of 12.5 is in the report as 12.05." --memory repo=shop
+loom up
+loom artifact show <run>/check.md
+loom artifact show <run>/change.patch > change.patch
+```
+
+`shop.json` is described below. The file of connections needs a connection `forge` to GitHub with the act `read` ("Calls to the outside"). `git apply change.patch` puts the change on the commit that it names.
 
 **What a person writes about a repo** is one JSON object, a project artifact that a run binds to its memory `repo`:
 
@@ -702,8 +712,20 @@ Some steps and a package let a workflow change the code of a repo (ADR 0047). Th
 | `test_files` | More patterns of files that belong to the tests. The usual names are known, such as `tests/`, `test_*.py`, `*_test.go` and `*.spec.*`. |
 
 - `modules/code-fetch` is a process step. It reads the newest commit of the branch through the connection `forge`, and gives `base` (the repo, the branch and the commit) and `source.tar.gz` (the files). Only this step has a way to the repo. The folder of a submodule is empty, and `base.submodules` names it. A file that git LFS holds is its short pointer.
-- A **change** is the artifact `change.patch`, of the kind `change`. Its first two lines name the repo and the commit, and the rest is what `git diff --binary` prints. `git apply change.patch` puts it on that commit. It is always the whole change since the commit. What the setup or a run of the tests left behind is not in it.
-- `modules/code-check` is a process step that proves a change (ADR 0048). It takes the memory, `base`, `source.tar.gz` and `change.patch`, and believes no model. It runs the setup and the tests on clean copies: without the change, with it, and, when the change passes and touches a file of the tests, with these files as they are at the commit. Each run has 8 minutes. It gives `result` for a program and `check.md` for a person, with the output of each run.
+- A **change** is the artifact `change.patch`, of the kind `change`. Its first two lines name the repo and the commit, and the rest is what `git diff --binary` prints. `git apply change.patch` puts it on that commit. It is always the whole change since the commit. What the setup or a run of the tests left behind is not in it. It has 5 MB at most: a larger one ends the step as `invalid`, and the reason names the largest files.
+- `modules/code-build` is an agent step: a model changes the code (ADR 0049). It has the tools `read`, `search`, `edit` and `command`. Each text that the step takes goes into the prompt, marked as data: the question, a plan, a comment of a person. It reads lessons from the memory `recall`. When the step takes a `change.patch`, the model goes on from it. The step gives `change.patch`, `summary` (what the model says that it did), `changed` (the files) and `spent` (turns and dollars). The `config` of the step may set these:
+
+| Key | Default | What it says |
+|---|---|---|
+| `model` | `claude-sonnet-5-6` | One of the models in `modules/code-build/src/code_build/work.py`, because the limit in dollars needs a price. |
+| `effort` | `medium` | How much the model thinks. |
+| `turns` | 80 | The most calls of the model. |
+| `minutes` | 20 | The most time with the model. The setup before it has 10 minutes of its own. `loom serve` ends a launch after 30 minutes. |
+| `dollars` | 2 | The most that the model may cost, by the list prices. |
+| `instructions` | none | More rules of the workflow, after those of the step. |
+
+  A step that reaches a limit ends as `limit`. `loom status` says which one, and `change.patch` holds the work so far. In `fix-bug` the run then ends, and nothing proves that change.
+- `modules/code-check` is a process step that proves a change (ADR 0048). It takes the memory, `base`, `source.tar.gz` and `change.patch`, and believes no model. It runs the setup and the tests on clean copies: without the change, with it, and, when the change passes and touches a file of the tests, with these files as they are at the commit. The setup and each run of the tests have 6 minutes. It gives `result` for a program and `check.md` for a person, with the output of each run.
 
 | Verdict | What it means | The step ends as |
 |---|---|---|
@@ -884,7 +906,7 @@ Loom runs each step and each page on a Dagger engine of its own, a container nam
 | Level | Command | Needs |
 |---|---|---|
 | Unit | `go test ./...` | Go |
-| Unit, Python | `python3 -m unittest discover -s modules/tools/tests`, the same for `workflows/deep-research/modules/scope/tests`, `workflows/deep-research/modules/research/tests`, `workflows/deep-research/modules/write/tests`, `modules/plannotator/tests`, `workflows/cve/modules/rate/tests`, `workflows/tender/modules/sort/tests`, `modules/role/tests`, `modules/code/tests`, `modules/snapshot/tests` and `workflows/recall/modules/distill/tests` | Python 3 |
+| Unit, Python | `python3 -m unittest discover -s modules/tools/tests`, the same for `workflows/deep-research/modules/scope/tests`, `workflows/deep-research/modules/research/tests`, `workflows/deep-research/modules/write/tests`, `modules/plannotator/tests`, `workflows/cve/modules/rate/tests`, `workflows/tender/modules/sort/tests`, `modules/role/tests`, `modules/code/tests`, `modules/code-build/tests`, `modules/snapshot/tests` and `workflows/recall/modules/distill/tests` | Python 3 |
 | Integration | `go test -tags integration ./...` | Docker, Dagger and git |
 | End to end | `sh test/restart.sh` and `sh test/stop.sh` | Dagger and Docker |
 
@@ -892,4 +914,4 @@ Loom runs each step and each page on a Dagger engine of its own, a container nam
 
 ## Dagger
 
-The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. Both shared modules under `modules/` and workflow step modules under `workflows/<name>/modules/<step>/` are scopes in `dagger.toml`. After a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, in `workflows/cve/modules/rate`, in `workflows/tender/modules/sort` or in `workflows/recall/modules/distill`. Each of the four binds its own functions as tools, and a module's client for itself is one generation behind.
+The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. Both shared modules under `modules/` and workflow step modules under `workflows/<name>/modules/<step>/` are scopes in `dagger.toml`. After a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, in `workflows/cve/modules/rate`, in `workflows/tender/modules/sort`, in `modules/code-build` or in `workflows/recall/modules/distill`. Each of the five binds its own functions as tools, and a module's client for itself is one generation behind.

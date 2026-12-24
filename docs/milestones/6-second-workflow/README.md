@@ -2,13 +2,15 @@
 
 The roadmap describes this milestone in its section 6 (`docs/roadmap.md`).
 
-**Status:** the engine half is built on 2026-12-23, as the thread `step-kinds` of Towpath. The software workflow itself, the seals, the classifier deciders and the Go SDK of Dagger are open.
+**Status:** the engine half is built on 2026-12-23, as the thread `step-kinds` of Towpath. The step that changes the code of a repo is built on 2026-12-24, as the thread `repo-work`, with the small workflow `fix-bug`. The software workflow itself, the seals, the classifier deciders and the Go SDK of Dagger are open.
 
 ## What there is
 
 - **A `process` step** runs a program with no model.
 - **A `workflow` step** starts a run inside the run, or one for every item of a list, with a limit.
 - **An optional gate** can be switched off when a run starts.
+- **Three steps for code,** which the workflow `fix-bug` shows: one fetches a repo at one commit, in one a model changes it, and a program proves the change. `docs/reference.md` says how to use them ("The code of a repo").
+- **A grant can read what a person wrote** in a memory, so one workflow serves every repo.
 
 To see all three with no model and no cost:
 
@@ -25,10 +27,19 @@ The run has a gate for each item. `--without score/check` switches them off.
   - 0037, "A workflow step starts a run like any other, and a table holds its place".
   - 0038, "A process step has no way to a model".
   - 0039, "A stop of the kernel is no failed launch".
-- **Specs:** `step-kinds` is new. `gate-kinds`, `run-abandon`, `run-viewer`, `snapshots`, `step-contract`, `outside-calls` and `workflow-manifests` are changed.
+  - 0046, "A grant reads what a person wrote".
+  - 0047, "A step works on files, and hands over a diff".
+  - 0048, "A program proves a change, by up to three runs of the tests".
+  - 0049, "A model works on code through four tools, in Dagger's own loop".
+- **Specs:** `step-kinds` and `repo-code` are new. `gate-kinds`, `run-abandon`, `run-viewer`, `snapshots`, `step-contract`, `outside-calls` and `workflow-manifests` are changed.
 - **Glossary:** Process step, Workflow step, Inner run, Outer run and Optional gate are in `GLOSSARY.md`.
 
 ## Open points
+
+- **The comparison of the builder with a coding agent** on the same bug is not done (owner, 2026-12-24: much later). The branch `tally` of `loom-practice` has a small program for it, and five branches with a planted bug each.
+- **A feature that changes what an old test asks for** gets the verdict `weakened`, because a program cannot know that it was wanted (ADR 0048).
+- **Nothing shows that a new test fails without the change.** One more run of the tests would.
+- **Submodules and files of git LFS** are not there for a step that works on code.
 
 - **A list has no upper bound.** `limit` holds back how many runs are open at the same time, and not how many there are. Each item costs what its run costs, so a long list that a model wrote is expensive. A budget over the whole list would help.
 - **An inner workflow cannot read a snapshot.** So `recall` cannot run inside another workflow.

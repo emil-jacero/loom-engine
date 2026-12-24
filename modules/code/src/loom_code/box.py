@@ -97,6 +97,10 @@ fi
 show --name-status -z > /out/files
 """
 
+GIT_LARGEST = """
+git diff --cached --name-only --no-renames -z base | xargs -0 -I{} stat -c '%s %n' "$GIT_WORK_TREE/{}" 2> /dev/null | sort -rn | head -n 3 | sed "s|^[0-9]* $GIT_WORK_TREE/||"
+"""
+
 # Runs a command with a time limit. What it printed is kept with its
 # beginning and its end, as base64, because a command can print any bytes.
 RUN = """
@@ -113,6 +117,8 @@ rm -f /tmp/.loom-out
 exit $code
 """
 
+LARGEST = 5_000_000  # bytes of a change
+
 PROXY_VARIABLES = ("HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy")
 
 
@@ -123,6 +129,10 @@ class Ran:
     box: Container
     code: int
     said: str
+
+
+class TooLarge(ValueError):
+    """The change is too large to be read by a person or a model."""
 
 
 class DoesNotApply(ValueError):
@@ -149,13 +159,19 @@ async def unpacked(source: File, commit: str) -> Container:
 
 async def applied(history: Container, text: str) -> Container:
     """The git container with a change put on the code."""
-    if not text:
+    if not change.diff(text):
         return history
     box = history.with_new_file("/in/change.patch", text)
     box = box.with_exec(["bash", "-c", GIT_APPLY], expect=ReturnType.ANY, disable_dagger_in_dagger=True)
     if await box.exit_code() != 0:
         raise DoesNotApply((await box.stderr()).strip())
     return box
+
+
+async def names(history: Container) -> list[str]:
+    """The names of the files of the code."""
+    listed = history.with_exec(["bash", "-c", "mkdir -p /out && git ls-files -z > /out/names"], disable_dagger_in_dagger=True)
+    return [name for name in (await listed.file("/out/names").contents()).split("\0") if name]
 
 
 async def touched(history: Container) -> dict[str, str]:
@@ -183,9 +199,14 @@ async def difference(history: Container, tree: Directory) -> tuple[str, dict[str
     """What changed from the commit to the tree: the diff, and each file with how it changed.
 
     The history comes from ready. What only the setup changed is left out.
+    A change that nobody could read is a TooLarge.
     """
     box = with_tree(history, tree).with_exec(["bash", "-c", GIT_DIFF], disable_dagger_in_dagger=True)
-    return await box.file("/out/diff").contents(), change.files(await box.file("/out/files").contents())
+    diff = box.file("/out/diff")
+    if (size := await diff.size()) > LARGEST:
+        listed = await box.with_exec(["bash", "-c", GIT_LARGEST], disable_dagger_in_dagger=True).stdout()
+        raise TooLarge(f"the change has {size} bytes, and {LARGEST} is the most. Its largest files are {', '.join(listed.splitlines())}")
+    return await diff.contents(), change.files(await box.file("/out/files").contents())
 
 
 def workshop(repo: Repo, tree: Directory, proxy: Secret | None, run: str) -> Container:

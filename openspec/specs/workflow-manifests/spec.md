@@ -184,15 +184,15 @@ The kernel SHALL refuse a topology whose `steps` is a list. `loom serve` SHALL r
 
 ### Requirement: Every workflow of the repo is a workflow folder
 
-Each workflow of the repo SHALL be a folder under `workflows/`: `stub`, `stub-files`, `stub-item`, `stub-list`, `cve`, `tender`, `recall` and `deep-research`. `sh scripts/check.sh` SHALL run `loom check` on each of them. The root `modules/` folder SHALL hold only the shared modules `tools`, `snapshot` and `plannotator`, and the Python package `role`. The test helper modules SHALL stand under `test/modules/`.
+Each workflow of the repo SHALL be a folder under `workflows/`: `stub`, `stub-files`, `stub-item`, `stub-list`, `cve`, `tender`, `recall`, `fix-bug` and `deep-research`. `sh scripts/check.sh` SHALL run `loom check` on each of them. The root `modules/` folder SHALL hold only the shared modules `tools`, `snapshot`, `plannotator`, `code-fetch`, `code-build` and `code-check`, and the Python packages `role` and `code`. The test helper modules SHALL stand under `test/modules/`.
 
 #### Scenario: Every workflow folder passes loom check
 - **WHEN** `sh scripts/check.sh` runs
-- **THEN** `loom check` passes on `stub`, `stub-files`, `stub-item`, `stub-list`, `cve`, `tender`, `recall` and `deep-research`
+- **THEN** `loom check` passes on `stub`, `stub-files`, `stub-item`, `stub-list`, `cve`, `tender`, `recall`, `fix-bug` and `deep-research`
 
 #### Scenario: The root modules folder holds only shared modules
 - **WHEN** a person lists `modules/`
-- **THEN** it holds `tools`, `snapshot`, `plannotator`, `role`, `code`, `code-fetch` and `code-check`, and no module that a manifest names as an agent step
+- **THEN** it holds `tools`, `snapshot`, `plannotator`, `role`, `code`, `code-fetch`, `code-build` and `code-check`, and no other module there is an agent step of a workflow
 
 ### Requirement: The end-to-end scripts start workflow folders
 

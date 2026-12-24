@@ -20,7 +20,7 @@ from dagger_clients.core import Container, Directory, File, Secret
 from loom_code import about, box, change, proof
 from loom_role import role
 
-MINUTES = 8  # for the setup, and again for each run of the tests
+MINUTES = 6  # for the setup, and again for each run of the tests: 24 at most, and loom serve ends a launch after 30
 KEEP = 400_000  # bytes of the output that are read to count the tests
 SHOW = 6_000  # signs of the output that a person gets to read
 

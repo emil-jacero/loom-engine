@@ -25,6 +25,11 @@ name = "code-fetch"
 is-module = true
 name = "code-check"
 
+[sdks.python.scopes."modules/code-build"]
+is-module = true
+name = "code-build"
+clients = ["./modules/code-build"]
+
 [sdks.python.scopes."workflows/stub/modules/scope"]
 is-module = true
 name = "stub-scope"

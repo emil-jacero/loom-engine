@@ -30,6 +30,7 @@ def read(text: str) -> tuple[str, str]:
 
 def diff(text: str) -> str:
     """Return the change without its first lines. It is empty when nothing changed."""
+    # The pattern also fits an empty text, so there is always a match.
     return text[re.match(r"(?:Loom-\w+: .*\n)*\n*", text).end() :]
 
 

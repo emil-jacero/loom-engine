@@ -8,7 +8,7 @@ What the Python package that the workflow modules share offers to a role: the ch
 
 ### Requirement: A reply is checked before it counts
 
-The package SHALL send a prompt to the model of a role, read the reply with the check of the step, and return an outcome, a value and an error. A reply that fails the check SHALL go back to the model once, with what is wrong. A second failure SHALL give the outcome `invalid`. A conversation whose budget runs out before a reply SHALL give the outcome `limit`.
+The package SHALL send a prompt to the model of a role, read the reply with the check of the step, and return an outcome, a value and an error. A reply that fails the check SHALL go back to the model once, with what is wrong. A second failure SHALL give the outcome `invalid`. A conversation whose budget runs out before a reply SHALL give the outcome `limit`. A step MAY end a conversation itself after any call of the model, with a reason, as when a cost is reached.
 
 #### Scenario: A reply that passes gives done
 - **WHEN** the first reply of the model passes the check of the step
