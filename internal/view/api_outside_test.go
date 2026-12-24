@@ -252,6 +252,7 @@ func TestARequestThatIsNoCallYetIsNotRecorded(t *testing.T) {
 		"an automation for nobody": `{"actor": {"kind": "automation", "name": "x"}, ` + grants + `, ` + call + `}`,
 		"live data for nobody":     `{"actor": {"kind": "live-data", "name": "x"}, ` + grants + `, ` + call + `}`,
 		"a grant with no acts":     `{` + nightly + `, "grants": [{"connection": "service", "on": ["*"]}], ` + call + `}`,
+		"a value of a memory":      `{` + nightly + `, "grants": [{"connection": "service", "acts": ["GET"], "on": ["*", "{memory:targets/repo}"]}], ` + call + `}`,
 		"no method":                `{` + nightly + `, ` + grants + `, "connection": "service", "path": "/items"}`,
 		"a method of two words":    `{` + nightly + `, ` + grants + `, "method": "GET /x", "connection": "service", "path": "/items"}`,
 		"no address":               `{` + nightly + `, ` + grants + `, "method": "GET"}`,

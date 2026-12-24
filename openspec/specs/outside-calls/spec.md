@@ -150,6 +150,10 @@ A part of the kernel that is no step, such as a trigger, SHALL reach the outside
 - **WHEN** a program calls a connection for the automation `new advisories` of the person `local`, with a grant that covers the call
 - **THEN** the service gets the credential, the program gets the reply with no credential in it, and the entry names the automation and the person
 
+#### Scenario: A grant names a value of a memory
+- **WHEN** a grant of the request holds `{memory:targets/repo}`
+- **THEN** the answer is 400 and nothing goes out, because only a run has a memory
+
 ### Requirement: A program gets the reply of the service in the answer
 
 A call that the service answered SHALL be answered with 200, with the status, the headers and the body of its reply, and the id of the entry in the journal. A body that is no text SHALL come as base64.

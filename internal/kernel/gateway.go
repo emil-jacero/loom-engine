@@ -612,6 +612,11 @@ type CallRequest struct {
 // check refuses a call that is not well formed.
 func (req CallRequest) check(grants []Grant) error {
 	for i, g := range grants {
+		for _, value := range slices.Concat([]string{g.Connection}, g.Acts, g.On, g.Hosts) {
+			if strings.Contains(value, "{memory:") {
+				return fmt.Errorf("%w: grant %d has the value %q, and only a run has a memory to read it from", ErrBadCall, i+1, value)
+			}
+		}
 		if err := g.check(); err != nil {
 			return fmt.Errorf("%w: grant %d %w", ErrBadCall, i+1, err)
 		}
