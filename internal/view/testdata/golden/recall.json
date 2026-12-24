@@ -8,7 +8,7 @@
   "edges": [
     {"from": "distill", "to": "abandon", "label": "ask"},
     {"from": "distill", "to": "review", "label": "done"},
-    {"from": "distill", "to": "abandon", "label": "escalate"},
+    {"from": "distill", "to": "deliver", "label": "escalate"},
     {"from": "distill", "to": "abandon", "label": "invalid"},
     {"from": "distill", "to": "abandon", "label": "limit"},
     {"from": "review", "to": "deliver", "label": "approve"},
