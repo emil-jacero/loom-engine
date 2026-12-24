@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -112,9 +113,9 @@ func (k *Kernel) next(ctx context.Context) (launch func() (bool, error), worked 
 		worked, err := k.leaveEnded(run, k.finish(run, Record{Outcome: Invalid, Error: changed.Error()}))
 		return nil, worked, err
 	}
-	folder, remove, err := k.snapshotFolder(run, step)
+	folders, remove, err := k.folders(run, step, bundle)
 	if err != nil {
-		return nil, false, err
+		return nil, false, fmt.Errorf("run %s: the folders of the step %q: %w", run.ID, step.ID, err)
 	}
 	if err := k.Store.Begin(run, bundle); err != nil {
 		remove()
@@ -127,13 +128,13 @@ func (k *Kernel) next(ctx context.Context) (launch func() (bool, error), worked 
 
 	return func() (bool, error) {
 		defer remove()
-		return k.launch(ctx, run, step, bundle, folder)
+		return k.launch(ctx, run, step, bundle, folders)
 	}, true, nil
 }
 
 // launch does the launch of a run whose start is recorded, and records its
 // result.
-func (k *Kernel) launch(ctx context.Context, run Run, step Step, bundle []byte, folder string) (bool, error) {
+func (k *Kernel) launch(ctx context.Context, run Run, step Step, bundle []byte, folders Folders) (bool, error) {
 	var launchCtx context.Context
 	var cancel context.CancelFunc
 	if k.Timeout > 0 {
@@ -143,7 +144,7 @@ func (k *Kernel) launch(ctx context.Context, run Run, step Step, bundle []byte, 
 	}
 	launchCtx = withLaunchCaller(launchCtx, nextLaunch(run))
 	stop := k.watch(run.ID, cancel)
-	out, err := k.Runner.Launch(launchCtx, run.Module, step, bundle, folder)
+	out, err := k.Runner.Launch(launchCtx, run.Module, step, bundle, folders)
 	cancel()
 	stopped, readErr := stop()
 	if stopped {
@@ -155,7 +156,7 @@ func (k *Kernel) launch(ctx context.Context, run Run, step Step, bundle []byte, 
 		// The kernel stops and cut the launch, so the launch has not failed.
 		worked, err = k.leaveEnded(run, k.Store.CutLaunch(run))
 	} else {
-		worked, err = k.recordLaunch(run, out, err)
+		worked, err = k.recordLaunch(run, out, folders.Return, err)
 	}
 	if readErr != nil {
 		// The write of the launch's result is done or has failed; the
@@ -173,8 +174,11 @@ func (k *Kernel) launch(ctx context.Context, run Run, step Step, bundle []byte, 
 
 // recordLaunch writes the result of a launch of run that no stop cut: a
 // retry for a launch that failed or returned no valid envelope, and the
-// step's record otherwise, through leaveEnded.
-func (k *Kernel) recordLaunch(run Run, out []byte, err error) (bool, error) {
+// step's record otherwise, through leaveEnded. returned is the folder that the
+// step returned, for a step that gives a file. A file over the limit ends the
+// step as invalid at once: a second launch would make the same file, and cost
+// the same again.
+func (k *Kernel) recordLaunch(run Run, out []byte, returned string, err error) (bool, error) {
 	if err != nil {
 		return k.leaveEnded(run, k.Store.Retry(run, "launch: "+err.Error()))
 	}
@@ -182,7 +186,12 @@ func (k *Kernel) recordLaunch(run Run, out []byte, err error) (bool, error) {
 	var things []Artifact
 	if err == nil {
 		step, _ := run.Topology.Step(run.State)
-		things, err = Handed(env, step, run.Topology.Kinds)
+		if returned != "" {
+			err = readFolder(returned, step, env.Artifacts, k.Artifacts.limit())
+		}
+		if err == nil {
+			things, err = Handed(env, step, run.Topology.Kinds)
+		}
 	}
 	if err == nil {
 		err = CheckMemoryWrites(env.Artifacts, run.Topology, run.Memory)
@@ -190,13 +199,18 @@ func (k *Kernel) recordLaunch(run Run, out []byte, err error) (bool, error) {
 	if err == nil {
 		err = CheckLoomNames(things)
 	}
+	var large *FileTooLarge
+	if errors.As(err, &large) {
+		return k.leaveEnded(run, k.finish(run, Record{Outcome: Invalid, Conversations: env.Conversations, ToolCalls: env.ToolCalls,
+			Error: strings.TrimPrefix(err.Error(), "envelope: ")}))
+	}
 	if err != nil {
 		return k.leaveEnded(run, k.Store.Retry(run, err.Error()))
 	}
 
 	refs, err := k.Artifacts.PutAll(things)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("run %s: store what the step %q handed over: %w", run.ID, run.State, err)
 	}
 	return k.leaveEnded(run, k.finish(run, Record{
 		Outcome:       env.Outcome,
@@ -278,6 +292,36 @@ func (k *Kernel) leaveEnded(run Run, err error) (bool, error) {
 		return true, nil
 	}
 	return true, err
+}
+
+// folders makes the folders of one launch, and returns them with a function
+// that removes them. As for the snapshot folder, an error is one of the kernel
+// and no failed launch.
+func (k *Kernel) folders(run Run, step Step, bundle []byte) (Folders, func(), error) {
+	var made Folders
+	var removes []func()
+	remove := func() {
+		for _, r := range removes {
+			r()
+		}
+	}
+	for _, f := range []struct {
+		path *string
+		make func() (string, func(), error)
+	}{
+		{&made.Snapshot, func() (string, func(), error) { return k.snapshotFolder(run, step) }},
+		{&made.Files, func() (string, func(), error) { return k.filesFolder(run.Topology, step, bundle) }},
+		{&made.Return, func() (string, func(), error) { return returnFolder(step) }},
+	} {
+		path, done, err := f.make()
+		if err != nil {
+			remove()
+			return Folders{}, nil, err
+		}
+		*f.path = path
+		removes = append(removes, done)
+	}
+	return made, remove, nil
 }
 
 // snapshotFolder writes the snapshot folder of one launch, for a step that

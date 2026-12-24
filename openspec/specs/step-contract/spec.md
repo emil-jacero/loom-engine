@@ -52,7 +52,7 @@ An agent, process or workflow step SHALL name what it hands over in the list `gi
 
 ### Requirement: The bundle holds only what the step takes
 
-The bundle of a step that declares `takes` SHALL hold what the entries name, and nothing else of the run. A taken input SHALL stand under `input`, a memory under `memory`, a member of the output of a step under `outputs.<step>.<name>`, and a file of a step under `files.<step>.<name>` with its media type and its text. The answer of each taken gate SHALL stand under `answers.<gate>`, and the newest of them also under `answer`.
+The bundle of a step that declares `takes` SHALL hold what the entries name, and nothing else of the run. A taken input SHALL stand under `input`, a memory under `memory`, a member of the output of a step under `outputs.<step>.<name>`, and a file of a step under `files.<step>.<name>` with its media type and its text, or for a thing that is no text with its place (spec `step-files`). The answer of each taken gate SHALL stand under `answers.<gate>`, and the newest of them also under `answer`.
 
 #### Scenario: A thing that the step does not name is not in its bundle
 - **WHEN** the step `write` takes the answer of `plan` and the `findings` of `research`, and the step `scope` gave `angles`
@@ -160,7 +160,7 @@ When the kernel stores a revision of a kind with fields, it SHALL keep the value
 
 ### Requirement: Every workflow of the repo declares its steps
 
-Each step of `stub`, `stub-item`, `stub-list`, `cve`, `tender`, `recall` and `deep-research` SHALL declare what it takes in and what it gives out. What a module reads of the run SHALL stand in the `takes` of its step, and what it hands over in its `gives`.
+Each step of `stub`, `stub-files`, `stub-item`, `stub-list`, `cve`, `tender`, `recall` and `deep-research` SHALL declare what it takes in and what it gives out. What a module reads of the run SHALL stand in the `takes` of its step, and what it hands over in its `gives`.
 
 #### Scenario: A workflow of the repo runs to its end
 - **WHEN** a person runs `cve` on one advisory to its end

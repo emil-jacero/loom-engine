@@ -148,7 +148,7 @@ type call struct {
 	bundle   string
 }
 
-func (f *fakeRunner) Launch(_ context.Context, _ string, s Step, bundle []byte, _ string) ([]byte, error) {
+func (f *fakeRunner) Launch(_ context.Context, _ string, s Step, bundle []byte, _ Folders) ([]byte, error) {
 	name := filepath.Base(s.Module)
 	f.calls = append(f.calls, call{name, string(bundle)})
 	queue := f.replies[name]

@@ -79,7 +79,7 @@ func launchResearch(t *testing.T, step, bundle string, replies ...standInReply) 
 		t.Fatal(err)
 	}
 	s := deepResearchStep(t, wf, step)
-	out, err := runner.Launch(ctx, wf.Dir, s, []byte(bundle), "")
+	out, err := runner.Launch(ctx, wf.Dir, s, []byte(bundle), Folders{})
 	if err != nil {
 		t.Fatalf("the launch of %s failed: %v", step, err)
 	}

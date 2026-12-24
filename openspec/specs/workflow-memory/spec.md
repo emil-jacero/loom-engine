@@ -124,7 +124,7 @@ The kernel SHALL resolve each bound memory to one revision when the run is creat
 
 ### Requirement: A step that takes a bound memory receives its content
 
-The bundle of a step SHALL hold a field `memory` when the run has a bound memory that the step takes. For each such memory the field SHALL hold the project artifact, the revision, the digest and the content. A run with no bound memory SHALL get a bundle with no such field. The kernel SHALL NOT read or check the content.
+The bundle of a step SHALL hold a field `memory` when the run has a bound memory that the step takes. For each such memory the field SHALL hold the project artifact, the revision, the digest and the content, or for a file its place in place of the content (spec `step-files`). A run with no bound memory SHALL get a bundle with no such field. The kernel SHALL NOT read or check the content.
 
 #### Scenario: The bundle holds the content of the memory
 - **WHEN** a run that bound the memory `recall` launches a step that takes it

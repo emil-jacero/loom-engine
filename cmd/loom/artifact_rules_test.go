@@ -180,7 +180,7 @@ func TestArtifactAddTakesTheMediaTypeFromTheEnding(t *testing.T) {
 
 func TestArtifactAddGivesEachKnownEndingItsMediaType(t *testing.T) {
 	// Scenario: Each known ending has its media type
-	// Fails when: an add with one of the eleven known endings and no --media-type gives another media type than the one the spec lists for it
+	// Fails when: an add with one of the known endings and no --media-type gives another media type than the one the spec lists for it
 	projectEnv(t)
 	workDir(t)
 	for _, c := range []struct{ ending, mediaType string }{
@@ -195,6 +195,17 @@ func TestArtifactAddGivesEachKnownEndingItsMediaType(t *testing.T) {
 		{"png", "image/png"},
 		{"jpg", "image/jpeg"},
 		{"jpeg", "image/jpeg"},
+		{"gif", "image/gif"},
+		{"webp", "image/webp"},
+		{"svg", "image/svg+xml"},
+		{"mp4", "video/mp4"},
+		{"webm", "video/webm"},
+		{"mov", "video/quicktime"},
+		{"mp3", "audio/mpeg"},
+		{"m4a", "audio/mp4"},
+		{"wav", "audio/wav"},
+		{"ogg", "audio/ogg"},
+		{"flac", "audio/flac"},
 	} {
 		t.Run(c.ending, func(t *testing.T) {
 			name := "file-" + c.ending

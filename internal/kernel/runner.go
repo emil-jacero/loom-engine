@@ -18,11 +18,22 @@ type Preparer interface {
 // Runner is the kernel's only way to reach the step modules of a workflow folder (ADR 0001).
 type Runner interface {
 	// Launch runs one step and returns what it printed. An error is a failed
-	// launch. snapshotFolder is the path of the snapshot folder of the run,
-	// which the kernel wrote for this launch and removes after it. The
-	// runner hands it to the function of the step under the argument that
-	// Step.Snapshot names, beside the bundle. It is the empty string for a
-	// step that names no snapshot argument, and such a step is handed the
-	// bundle only.
-	Launch(ctx context.Context, module string, s Step, bundle []byte, snapshotFolder string) ([]byte, error)
+	// launch. For a step that returns a folder, the runner writes that folder
+	// into folders.Return and returns the envelope that lies in it.
+	Launch(ctx context.Context, module string, s Step, bundle []byte, folders Folders) ([]byte, error)
+}
+
+// Folders are the folders of one launch on this computer. The kernel makes
+// each one for the launch and removes it after it. A path is empty when the
+// step has no such folder.
+type Folders struct {
+	// Snapshot is the snapshot folder of the run. The function of the step
+	// gets it under the argument that Step.Snapshot names.
+	Snapshot string
+	// Files holds the files that the step takes and that are no text. The
+	// function of the step gets it under the argument files.
+	Files string
+	// Return is an empty folder for a step that gives a file: its function
+	// returns a folder, and not the envelope as a text.
+	Return string
 }

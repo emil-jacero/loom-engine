@@ -206,6 +206,12 @@ func (t Topology) checkInside(s Step) error {
 		if !ok {
 			return refuse("and binds its memory %q to %q, which this workflow does not declare (declared memory: %s)", name, s.Memory[name], namesOr(t.Memory, "none"))
 		}
+		if !in.reads(out) {
+			return refuse("whose memory %q takes %s, and this workflow declares %q for %s", name, in.takesWhat(), s.Memory[name], out.takesWhat())
+		}
+		if in.Write && !out.reads(in) {
+			return refuse("which writes %s to its memory %q, and this workflow declares %q for %s", in.takesWhat(), name, s.Memory[name], out.takesWhat())
+		}
 		if in.Write && s.Each != nil {
 			return refuse("which writes to its memory %q, for every item of a list: each run starts from the same revision, so only what the last one writes would count", name)
 		}
@@ -233,6 +239,9 @@ func givesInside(inner Topology, g Give) error {
 				continue
 			}
 			if g.allows(in.MediaType) || in.allows(g.MediaType) {
+				if travelsAsFile(g.MediaType) != travelsAsFile(in.MediaType) {
+					return fmt.Errorf("gives %q with the media type %q, which is %q there: one of them is a file and the other a text, so give it the same media type", g.Name, g.MediaType, in.MediaType)
+				}
 				return nil
 			}
 			other = in.MediaType

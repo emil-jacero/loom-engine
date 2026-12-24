@@ -72,7 +72,7 @@ func launchWithOneReply(t *testing.T, folder, stepID string, bundle []byte, repl
 		t.Fatalf("the workflow workflows/%s has no step %s: %+v", folder, stepID, wf.Topology.Steps)
 	}
 
-	out, err := runner.Launch(ctx, wf.Dir, step, bundle, "")
+	out, err := runner.Launch(ctx, wf.Dir, step, bundle, Folders{})
 	if err != nil {
 		t.Fatalf("the launch of %s failed: %v", stepID, err)
 	}

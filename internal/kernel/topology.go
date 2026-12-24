@@ -137,9 +137,14 @@ func (s Step) checkSnapshot(declared bool) error {
 // MemoryDecl is one declared memory of a workflow. A run binds it to a
 // project artifact when it starts, and a step writes through it only with
 // write.
+//
+// MediaType is what the memory takes, such as application/pdf or image/*. It
+// is optional, and a memory with none takes text only. With */* it takes a
+// file of any kind.
 type MemoryDecl struct {
 	Description string `json:"description"`
 	Write       bool   `json:"write,omitempty"`
+	MediaType   string `json:"media_type,omitempty"`
 }
 
 // maxNameLen is the most characters a memory name or the name of a project
@@ -186,6 +191,9 @@ func checkMemory(memory map[string]MemoryDecl) error {
 		}
 		if strings.TrimSpace(memory[name].Description) == "" {
 			return fmt.Errorf("topology: memory %q has no description", name)
+		}
+		if mt := memory[name].MediaType; mt != "" && !mediaTypePattern.MatchString(mt) {
+			return fmt.Errorf("topology: memory %q: the media type %q has not the form type/subtype, in lowercase and with no parameter", name, mt)
 		}
 	}
 	return nil

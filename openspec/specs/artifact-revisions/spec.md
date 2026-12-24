@@ -276,7 +276,7 @@ The name of a fact that a step or a person sets SHALL hold lowercase letters, di
 
 ### Requirement: An add sets a media type
 
-`--media-type <type>` of `loom artifact add` SHALL set the media type of the revision. Without it, the media type of a local file SHALL come from the ending of the file name, by a list that is the same on every machine: `md`, `txt`, `json`, `html`, `csv`, `yaml`, `yml`, `pdf`, `png`, `jpg` and `jpeg`. The ending SHALL be read with no regard to the case of its letters, so `MD` gives what `md` gives. Any other ending SHALL give `application/octet-stream`.
+`--media-type <type>` of `loom artifact add` SHALL set the media type of the revision. Without it, the media type of a local file SHALL come from the ending of the file name, by a list that is the same on every machine and that the scenario below names in full. The ending SHALL be read with no regard to the case of its letters, so `MD` gives what `md` gives. Any other ending SHALL give `application/octet-stream`.
 
 #### Scenario: The media type comes from the ending
 - **WHEN** a person adds the file `advisory.json` with no `--media-type`
@@ -291,8 +291,8 @@ The name of a fact that a step or a person sets SHALL hold lowercase letters, di
 - **THEN** the fact `loom.media_type` of the revision is `application/octet-stream`
 
 #### Scenario: Each known ending has its media type
-- **WHEN** a person adds files with the endings `md`, `txt`, `json`, `html`, `csv`, `yaml`, `yml`, `pdf`, `png`, `jpg` and `jpeg`, each with no `--media-type`
-- **THEN** their media types are `text/markdown`, `text/plain; charset=utf-8`, `application/json`, `text/html`, `text/csv`, `application/yaml`, `application/yaml`, `application/pdf`, `image/png`, `image/jpeg` and `image/jpeg`
+- **WHEN** a person adds files with the endings `md`, `txt`, `json`, `html`, `csv`, `yaml`, `yml`, `pdf`, `png`, `jpg`, `jpeg`, `gif`, `webp`, `svg`, `mp4`, `webm`, `mov`, `mp3`, `m4a`, `wav`, `ogg` and `flac`, each with no `--media-type`
+- **THEN** their media types are `text/markdown`, `text/plain; charset=utf-8`, `application/json`, `text/html`, `text/csv`, `application/yaml`, `application/yaml`, `application/pdf`, `image/png`, `image/jpeg`, `image/jpeg`, `image/gif`, `image/webp`, `image/svg+xml`, `video/mp4`, `video/webm`, `video/quicktime`, `audio/mpeg`, `audio/mp4`, `audio/wav`, `audio/ogg` and `audio/flac`
 
 #### Scenario: An ending in capital letters has the same media type
 - **WHEN** a person adds the file `NOTES.MD` with no `--media-type`
@@ -506,12 +506,12 @@ A store that an earlier Loom made SHALL open with no step by a person. Every rev
 - **WHEN** a person adds a file with a fact to an artifact of a store that was made before facts
 - **THEN** the new revision shows that fact, and the earlier revisions show none
 
-### Requirement: A run reads only text from a project artifact
+### Requirement: A memory with no media type takes only text
 
-A run SHALL take in a revision of a project artifact only when its content is text in UTF-8. A start that names a project artifact whose chosen revision is not text MUST be refused: the command fails, names the artifact and the revision, says that a step can read only text for now, and creates no run. `loom artifact edit` MUST refuse a project artifact whose newest revision that counts is not text, and say so.
+A memory that declares no `media_type` SHALL take a revision of a project artifact only when its content is text in UTF-8. Any other start MUST be refused with an error that names the artifact and the revision, and create no run. The spec `step-files` holds what a memory with a media type takes. `loom artifact edit` MUST refuse a project artifact whose newest revision that counts is not text, and say so.
 
 #### Scenario: A start on a file that is not text is refused
-- **WHEN** the newest revision of the project artifact `team-lessons` is a file that is not text, and a person starts a run that takes in `team-lessons`
+- **WHEN** the newest revision of the project artifact `team-lessons` is a file that is not text, and a person starts a run that takes in `team-lessons` for a memory with no media type
 - **THEN** the command fails, names `team-lessons` and the revision, and no run is created
 
 #### Scenario: A start on an earlier text revision works

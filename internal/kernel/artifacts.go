@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -13,6 +14,21 @@ import (
 // written once and never changed (principle 9).
 type Artifacts struct {
 	Dir string
+	// MaxFile is how many bytes a file may have that a step hands over, or
+	// that a run starts on.
+	// 0 means DefaultMaxFile.
+	MaxFile int64
+}
+
+// DefaultMaxFile is the limit when none is set. ADR 0040 has the measurement
+// that it rests on.
+const DefaultMaxFile = 100_000_000
+
+func (a Artifacts) limit() int64 {
+	if a.MaxFile > 0 {
+		return a.MaxFile
+	}
+	return DefaultMaxFile
 }
 
 // ArtifactRef points from a journal record to a stored artifact, or hands
@@ -45,12 +61,19 @@ type ArtifactRef struct {
 func (a Artifacts) Put(content []byte) (string, error) {
 	sum := sha256.Sum256(content)
 	digest := hex.EncodeToString(sum[:])
-	path := a.Path(digest)
-	if _, err := os.Stat(path); err == nil {
+	if _, err := os.Stat(a.Path(digest)); err == nil {
 		return digest, nil
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return "", err
 	}
+	return a.put(func(w io.Writer) error {
+		_, err := w.Write(content)
+		return err
+	})
+}
+
+// put stores what write writes under its digest and returns the digest.
+func (a Artifacts) put(write func(io.Writer) error) (string, error) {
 	if err := os.MkdirAll(a.Dir, 0o755); err != nil {
 		return "", err
 	}
@@ -59,7 +82,8 @@ func (a Artifacts) Put(content []byte) (string, error) {
 		return "", err
 	}
 	defer os.Remove(tmp.Name()) // a no-op once the file has its final name
-	if _, err := tmp.Write(content); err != nil {
+	h := sha256.New()
+	if err := write(io.MultiWriter(tmp, h)); err != nil {
 		tmp.Close()
 		return "", err
 	}
@@ -73,8 +97,9 @@ func (a Artifacts) Put(content []byte) (string, error) {
 	if err := os.Chmod(tmp.Name(), 0o444); err != nil {
 		return "", err
 	}
+	digest := hex.EncodeToString(h.Sum(nil))
 	// Link fails if the name exists, so a file is never overwritten.
-	if err := os.Link(tmp.Name(), path); err != nil && !errors.Is(err, fs.ErrExist) {
+	if err := os.Link(tmp.Name(), a.Path(digest)); err != nil && !errors.Is(err, fs.ErrExist) {
 		return "", err
 	}
 	return digest, nil
@@ -85,7 +110,13 @@ func (a Artifacts) Put(content []byte) (string, error) {
 func (a Artifacts) PutAll(arts []Artifact) ([]ArtifactRef, error) {
 	refs := make([]ArtifactRef, 0, len(arts))
 	for _, art := range arts {
-		digest, err := a.Put([]byte(art.Content))
+		var digest string
+		var err error
+		if art.path != "" {
+			digest, err = a.putFile(art.path)
+		} else {
+			digest, err = a.Put([]byte(art.Content))
+		}
 		if err != nil {
 			return nil, err
 		}

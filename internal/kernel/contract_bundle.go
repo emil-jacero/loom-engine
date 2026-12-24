@@ -5,14 +5,18 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path"
 	"slices"
 )
 
 // bundleFile is a file of an earlier step in the bundle: its media type and
-// its content as text.
+// its content as text. One that is no text has no content here: Path is its
+// place in the folder that the step gets, and Digest that of its bytes.
 type bundleFile struct {
-	MediaType string `json:"media_type"`
-	Content   string `json:"content"`
+	MediaType string  `json:"media_type"`
+	Content   *string `json:"content,omitempty"`
+	Path      string  `json:"path,omitempty"`
+	Digest    string  `json:"digest,omitempty"`
 }
 
 // takeInto fills the bundle of a step that declares its takes: with what the
@@ -45,7 +49,7 @@ func (s *SQLite) takeInto(b *bundle, r Run, step Step, entries []Entry) error {
 			if b.Memory == nil {
 				b.Memory = map[string]bundleMemory{}
 			}
-			if b.Memory[take.Memory], err = s.readMemory(r.ID, take.Memory, m); err != nil {
+			if b.Memory[take.Memory], err = s.readMemory(r.ID, take.Memory, m, r.Topology.Memory[take.Memory]); err != nil {
 				return err
 			}
 		case take.Answer != "":
@@ -65,7 +69,7 @@ func (s *SQLite) takeInto(b *bundle, r Run, step Step, entries []Entry) error {
 				newest, b.Answer = e.Seq, answer
 			}
 		default:
-			if err := s.takeThings(b, outputs, take, entries); err != nil {
+			if err := s.takeThings(b, outputs, r.Topology, take, entries); err != nil {
 				return err
 			}
 		}
@@ -82,7 +86,7 @@ func (s *SQLite) takeInto(b *bundle, r Run, step Step, entries []Entry) error {
 // takeThings puts what the take names of the last done visit of its step into
 // the bundle: a file into its files, and a member of the output into outputs,
 // by step and name. A name that ends in /* takes everything below that folder.
-func (s *SQLite) takeThings(b *bundle, outputs map[string]map[string]json.RawMessage, take Take, entries []Entry) error {
+func (s *SQLite) takeThings(b *bundle, outputs map[string]map[string]json.RawMessage, t Topology, take Take, entries []Entry) error {
 	var failed error
 	e, ok := lastEntry(entries, func(e Entry) bool {
 		if e.Event != EventStepEnd || e.Step != take.Step {
@@ -118,9 +122,16 @@ func (s *SQLite) takeThings(b *bundle, outputs map[string]map[string]json.RawMes
 		if a.Data || !named.matches(a.Name) {
 			continue
 		}
-		content, err := os.ReadFile(s.Artifacts.Path(a.Digest))
-		if err != nil {
-			return fmt.Errorf("run %s: %s of the step %s: %w", b.Run, a.Name, take.Step, err)
+		file := bundleFile{MediaType: a.MediaType}
+		if t.takesFile(take) {
+			file.Path, file.Digest = path.Join("steps", take.Step, a.Name), a.Digest
+		} else {
+			content, err := os.ReadFile(s.Artifacts.Path(a.Digest))
+			if err != nil {
+				return fmt.Errorf("run %s: %s of the step %s: %w", b.Run, a.Name, take.Step, err)
+			}
+			text := string(content)
+			file.Content = &text
 		}
 		if b.Files == nil {
 			b.Files = map[string]map[string]bundleFile{}
@@ -128,7 +139,7 @@ func (s *SQLite) takeThings(b *bundle, outputs map[string]map[string]json.RawMes
 		if b.Files[take.Step] == nil {
 			b.Files[take.Step] = map[string]bundleFile{}
 		}
-		b.Files[take.Step][a.Name] = bundleFile{MediaType: a.MediaType, Content: string(content)}
+		b.Files[take.Step][a.Name] = file
 	}
 	return nil
 }
@@ -183,14 +194,19 @@ func readAnswer(e Entry) (*bundleAnswer, error) {
 }
 
 // readMemory returns a bound memory with the content of its revision. A
-// memory that is bound to no revision holds the name only.
-func (s *SQLite) readMemory(run, name string, m BoundMemory) (bundleMemory, error) {
+// memory that is bound to no revision holds the name only, and one that is a
+// file its place in the folder that the step gets.
+func (s *SQLite) readMemory(run, name string, m BoundMemory, decl MemoryDecl) (bundleMemory, error) {
 	if m.Empty() {
-		return bundleMemory{BoundMemory: m}, nil
+		return bundleMemory{BoundMemory: m, Content: new(string)}, nil
+	}
+	if decl.TravelsAsFile() {
+		return bundleMemory{BoundMemory: m, Path: path.Join("memory", name)}, nil
 	}
 	content, err := os.ReadFile(s.Artifacts.Path(m.Digest))
 	if err != nil {
 		return bundleMemory{}, fmt.Errorf("run %s: memory %s: %s@%d: %w", run, name, m.Artifact, m.Revision, err)
 	}
-	return bundleMemory{BoundMemory: m, Content: string(content)}, nil
+	text := string(content)
+	return bundleMemory{BoundMemory: m, Content: &text}, nil
 }

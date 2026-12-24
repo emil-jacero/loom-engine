@@ -152,6 +152,8 @@ environment:
   LOOM_CONNECTIONS  the file of your connections to outside services, which a
                    step reaches without holding a key (default
                    loom/connections.json in your folder for settings)
+  LOOM_MAX_FILE_MB  how many megabytes a picture, a video or another file may
+                   have that a step takes or gives (default 100)
   ANTHROPIC_API_KEY, and the keys a step names, are read from here too
 `
 
@@ -190,7 +192,10 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return err
 	}
 	defer store.Close()
-	artifacts := kernel.Artifacts{Dir: filepath.Join(home, "artifacts")}
+	if store.Artifacts.MaxFile, err = maxFile(); err != nil {
+		return err
+	}
+	artifacts := kernel.Artifacts{Dir: filepath.Join(home, "artifacts"), MaxFile: store.Artifacts.MaxFile}
 	runner, err := newRunner(store)
 	if err != nil {
 		return err
@@ -226,6 +231,20 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	default:
 		return fmt.Errorf("unknown command %q\n%s", cmd, usage)
 	}
+}
+
+// maxFile returns how many bytes a file may have that a step takes or gives,
+// from LOOM_MAX_FILE_MB, and 0 when the person chose nothing.
+func maxFile() (int64, error) {
+	text := os.Getenv("LOOM_MAX_FILE_MB")
+	if text == "" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(text)
+	if err != nil || n < 1 || n > 1_000_000 {
+		return 0, fmt.Errorf("LOOM_MAX_FILE_MB is %q, and it is a number of megabytes, such as 500", text)
+	}
+	return int64(n) * 1_000_000, nil
 }
 
 // checkWorkflow validates a workflow folder (CUE schema, graph rules, and
@@ -454,8 +473,9 @@ func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 // An @ that is not followed by digits only is part of the name, which the
 // name rule then refuses. A pointer is refused, as BindMemory does, before
 // any run is created. A bound revision must be text in UTF-8, whatever
-// its media type or file name says, because a step can read only text for
-// now: a revision that is not text is refused, and no run is created.
+// its media type or file name says, unless the workflow declares the media
+// type of a file for the memory: a revision that is not text is refused, and
+// no run is created.
 func bindMemory(store *kernel.SQLite, artifacts kernel.Artifacts, t kernel.Topology, values []string) (map[string]kernel.BoundMemory, error) {
 	if len(values) == 0 {
 		return nil, nil
@@ -481,13 +501,13 @@ func bindMemory(store *kernel.SQLite, artifacts kernel.Artifacts, t kernel.Topol
 		if err != nil {
 			return nil, err
 		}
-		if !m.Empty() {
+		if !m.Empty() && !t.Memory[memory].TravelsAsFile() {
 			content, err := os.ReadFile(artifacts.Path(m.Digest))
 			if err != nil {
 				return nil, fmt.Errorf("memory %s: the project artifact %s@%d: %w", memory, m.Artifact, m.Revision, err)
 			}
 			if !utf8.Valid(content) {
-				return nil, fmt.Errorf("start: memory %s: revision %d of the project artifact %s is not text in UTF-8, and a step can read only text for now; name a revision that is text with %s@<revision>", memory, m.Revision, m.Artifact, m.Artifact)
+				return nil, fmt.Errorf("start: memory %s: revision %d of the project artifact %s is not text in UTF-8, and this memory of the workflow takes only text; name a revision that is text with %s@<revision>, or a workflow whose memory declares the media_type of the file", memory, m.Revision, m.Artifact, m.Artifact)
 			}
 		}
 		bound[memory] = m
