@@ -573,6 +573,9 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 		fmt.Fprintf(out, "snapshot  %s, digest %s: %s\n", frozen.Workflow, frozen.Digest, artifacts.Path(frozen.Digest))
 	}
 	if step, _ := r.Topology.Step(r.State); r.Status == kernel.Waiting {
+		if err := printQuestion(store, r.ID, step, out); err != nil {
+			return err
+		}
 		// The gate kind of the waiting gate, and the methods that serve it.
 		fmt.Fprintf(out, "answers   %s\n", strings.Join(step.Answers, ", "))
 		fmt.Fprintf(out, "gate      %s\n", step.GateKindOf())

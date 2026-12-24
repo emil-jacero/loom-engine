@@ -455,6 +455,9 @@ func (s Step) check() error {
 		if s.Optional || s.WhenOff != "" {
 			return fmt.Errorf("topology: step %q is of the kind %q and is optional, and only a gate can be", s.ID, s.Kind)
 		}
+		if s.Asks != nil {
+			return fmt.Errorf("topology: step %q is of the kind %q and names asks, and only a gate asks", s.ID, s.Kind)
+		}
 		return nil
 	}
 	if s.GateKind != "" && !slices.Contains(gateKinds, s.GateKind) {
@@ -600,9 +603,12 @@ type Step struct {
 	Fields   map[string]Field `json:"fields,omitempty"`    // gate: form
 
 	// Title and Text are what the gate asks, in the words of the workflow.
-	// Both are optional: WaitingGates says what stands in their place.
+	// Both are optional: WaitingGates says what stands in their place. Asks
+	// names a thing that a step gives, a JSON object with a title and a text,
+	// which come before the words of the workflow.
 	Title string `json:"title,omitempty"` // gate
 	Text  string `json:"text,omitempty"`  // gate
+	Asks  *Take  `json:"asks,omitempty"`  // gate
 
 	// Methods lists the methods of a gate in the old form, as a run stored
 	// before gate kinds holds it. A workflow manifest may not declare it.

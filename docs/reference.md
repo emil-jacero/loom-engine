@@ -159,7 +159,21 @@ A gate declares its gate kind in `workflow.json` (ADR 0029). The gate kind says 
 
 - `form`: the gate also takes fields, values that a later step reads when it takes the answer of the gate. `fields` is a map from a field name to its declaration. A form needs at least one field.
 
-A gate of each kind may also say what it asks, with a `title` and a `text`. A list of the gates that wait shows them. Without them the title is `<workflow> waits at <step>`, and the text is the question of the run.
+A gate of each kind may also say what it asks, with a `title` and a `text`. `GET /api/gates` gives them, and `loom status <run>` prints them. Without them the title is `<workflow> waits at <step>`, and the text is the question of the run.
+
+A question often has to name what the run found. Then a step writes it:
+
+```json
+"check": {
+  "kind": "gate",
+  "answers": ["approve", "send back"],
+  "title": "Is this right?",
+  "asks": {"step": "file", "name": "asks"},
+  "on": {"approve": "deliver", "send back": "score"}
+}
+```
+
+The step `file` gives a JSON object `asks` with a `title` and a `text`. Loom takes them from the last visit of the step, also when it ended as `ask`. A title or a text that is missing there comes from the gate. A step that puts text from outside into them removes its line breaks and control characters first, because a terminal prints them.
 
 A field has a `type`: `text`, `number`, `boolean` or `one_of`. It is optional unless it says `"required": true`. A `one_of` field lists its `values`, one or more texts, and takes one of them. Only a `one_of` declares `values`: a field of any other type with `values` is refused.
 
@@ -232,6 +246,7 @@ A step with `{"answer": "budget"}` in its `takes` finds the fields in the answer
 
 - an unknown `gate_kind`. The gate kind `grant` is not built yet, so it is unknown too.
 - a list of `methods` on a gate. The error says that a gate declares its `gate_kind`.
+- `asks` on a step that is no gate, and `asks` that names a thing that the step does not give.
 - `shows` or a `page` on a gate that is not a review.
 - `fields` on a gate that is not a form, and a form with no field.
 - a field of an unknown type, a `one_of` field with no `values`, and `values` on a field that is not a `one_of`.
@@ -241,7 +256,7 @@ A step with `{"answer": "budget"}` in its `takes` finds the fields in the answer
 
 A run that started before gate kinds keeps the list of `methods` of its gate in its stored topology. Loom reads that list as a gate kind. A list with a method `annotate` is a review that shows the input of that method, with the page of that method. Any other list is a choice. Such a run still answers through every method that serves its kind.
 
-`loom status <run>` of a run that waits at a gate prints the gate's answers, its gate kind and the methods that serve it, in the order `command`, `viewer`, `annotate`. It names `annotate` only for a review with a page. For a run of the stub workflow that waits at `plan`:
+`loom status <run>` of a run that waits at a gate prints the title and the text when the workflow says what the gate asks. Then it prints the gate's answers, its gate kind and the methods that serve it, in the order `command`, `viewer`, `annotate`. It names `annotate` only for a review with a page. For a run of the stub workflow that waits at `plan`:
 
 ```text
 answers   approve, revise
