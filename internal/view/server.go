@@ -78,6 +78,10 @@ type Server struct {
 	// failed. cmd/loom gives it. The run document gives it to the
 	// waiting gate as page_error. Nil means no page error.
 	PageError func(run string) string
+	// GoOn queues a run that goes on from a step of the run, as loom go-on
+	// does, and returns the id of the new one. Its error is answered with its
+	// message alone.
+	GoOn func(ctx context.Context, run string, req GoOnRequest) (string, error)
 	// Pointer reads the record that a pointer points at: a revision whose
 	// content Loom does not keep. cmd/loom gives it.
 	Pointer func(ctx context.Context, v kernel.Revision) ([]byte, error)
@@ -169,6 +173,8 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/runs/{id}/stream", s.stream)
 	mux.HandleFunc("POST /api/runs/{id}/abandon", s.abandon)
 	mux.HandleFunc("POST /api/runs/{id}/answer", s.answer)
+	mux.HandleFunc("GET /api/runs/{id}/go-on", s.canGoOn)
+	mux.HandleFunc("POST /api/runs/{id}/go-on", s.goOn)
 	mux.HandleFunc("POST /api/runs/{id}/page", s.page)
 	mux.HandleFunc("GET /api/runs/{id}/artifacts/{name}", s.artifact)
 	mux.HandleFunc("GET /api/gates", s.gates)
@@ -548,8 +554,8 @@ func (s Server) page(w http.ResponseWriter, r *http.Request) {
 
 // artifact answers the newest artifact of the given name that a step of the
 // run delivered: GET /api/runs/{id}/artifacts/{name}. The name is looked up
-// in the loom.step.end entries of the run alone, never in the store's
-// artifacts, and the content is answered as it was stored, byte for byte,
+// in the loom.step.end entries of the run and of what it took over from an
+// earlier one, never in the store's artifacts, and the content is answered as it was stored, byte for byte,
 // as text/plain; charset=utf-8, so the page shows it as text. It answers
 // 404 for an unknown run and for a name that no step of the run delivered.
 // It reads the store and changes nothing.
@@ -564,7 +570,7 @@ func (s Server) artifact(w http.ResponseWriter, r *http.Request) {
 		refuse(w, "no run "+id, http.StatusNotFound)
 		return
 	}
-	entries, err := s.Store.Journal(id)
+	entries, err := s.Store.History(id)
 	if err != nil {
 		refuse(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -639,6 +645,7 @@ func (s Server) runDoc(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		d := s.withWorkflowDir(Fold(run, entries[:n+1]), run)
+		s.withTaken(&d, run)
 		s.withInnerItems(&d, run)
 		writeJSON(w, d)
 		return
@@ -650,6 +657,7 @@ func (s Server) runDoc(w http.ResponseWriter, r *http.Request) {
 // workflow name of the run, and the page error of the run.
 func (s Server) wholeDoc(run kernel.Run, entries []kernel.Entry) Doc {
 	d := s.withWorkflowDir(FoldWhole(run, entries), run)
+	s.withTaken(&d, run)
 	s.withInner(&d, run)
 	if text := s.pageErrorOf(run); text != "" {
 		for i := range d.Steps {

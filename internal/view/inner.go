@@ -26,16 +26,14 @@ const neverStarted = "never started"
 // withInner puts the inner runs of the store into the visits of the document
 // of the whole run, also those that wait for their start.
 func (s Server) withInner(d *Doc, run kernel.Run) {
-	visits := map[string]int{}
 	for i := range d.Steps {
 		step := &d.Steps[i]
-		visits[step.ID]++
 		if step.Kind != kernel.KindWorkflow {
 			continue
 		}
 		step.Inner = nil
 		for _, r := range s.innerRuns(run) {
-			if r.Step == step.ID && r.Visit == visits[step.ID] {
+			if r.Step == step.ID && r.Visit == step.Visit {
 				of, _ := run.Topology.Step(r.Step)
 				in := InnerRun{Item: r.Item, About: r.About(of), Run: r.Run, Status: string(r.Status), State: r.State}
 				if r.Run == "" && run.Status.Final() {

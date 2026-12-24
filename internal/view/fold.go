@@ -14,7 +14,10 @@ import (
 // Doc is the view document of one run: what the page draws. It holds no
 // body of a model call, only the digests of its bodies.
 type Doc struct {
-	Run    RunInfo `json:"run"`
+	Run RunInfo `json:"run"`
+	// Taken are the visits that the run took over from earlier runs, in their
+	// order. The server sets them, and the fold leaves them out.
+	Taken  []Taken `json:"taken,omitempty"`
 	Steps  []Step  `json:"steps"`
 	Events []Event `json:"events"`
 }
@@ -34,6 +37,10 @@ type RunInfo struct {
 	// Parent is the visit of a workflow step that started the run, for an
 	// inner run.
 	Parent *kernel.Parent `json:"parent,omitempty"`
+	// GoesOnFrom is the visit of an earlier run from which the run goes on,
+	// and Changed what a person changed before, by its source.
+	GoesOnFrom *GoesOnFrom `json:"goes_on_from,omitempty"`
+	Changed    []string    `json:"changed,omitempty"`
 	// Abandonable is whether a person can abandon the run: true for a
 	// ready, running, waiting or inside run, and false for a stopping run, which
 	// has its stop request already, and for a delivered or abandoned run,
@@ -98,7 +105,10 @@ type RunEnd struct {
 // the entry before it to its loom.gate.answer entry, and a gate that the
 // run waits at has no answer yet.
 type Step struct {
-	ID      string `json:"id"`
+	ID string `json:"id"`
+	// Visit is the number of the visit. In a run that goes on from an earlier
+	// one it counts on from there.
+	Visit   int    `json:"visit"`
 	Kind    string `json:"kind"`
 	Outcome string `json:"outcome,omitempty"` // of its end entry
 	Error   string `json:"error,omitempty"`
@@ -223,10 +233,11 @@ func fold(run kernel.Run, entries []kernel.Entry, replay bool) Doc {
 		Run: RunInfo{
 			ID: run.ID, Workflow: run.Workflow, Status: string(run.Status), State: run.State,
 			Input: inputOf(run, entries), Parent: kernel.ReadParent(entries), StartedBy: kernel.StarterOf(entries),
+			GoesOnFrom: goesOnFrom(entries), Changed: changed(run.ID, entries),
 		},
 		Steps:  []Step{},
 		Events: []Event{},
-	}, run: run, calls: map[string]callAt{}, replay: replay}
+	}, run: run, calls: map[string]callAt{}, replay: replay, entered: enteredBefore(entries)}
 	for _, e := range entries {
 		f.add(e)
 		f.transit(e)
@@ -341,7 +352,7 @@ func (f *folder) waitingGate() {
 			fields[name] = Field{Type: fd.Type, Required: fd.Required, Values: fd.Values}
 		}
 	}
-	f.doc.Steps = append(f.doc.Steps, Step{
+	f.addVisit(Step{
 		ID: step.ID, Kind: kernel.KindGate, Status: string(kernel.Waiting), Answers: step.Answers,
 		GateKind: step.GateKindOf(), Shows: step.GateShows(), Page: page, Fields: fields, Started: f.doc.Run.Updated, Launches: []Launch{},
 	})
@@ -356,6 +367,15 @@ type folder struct {
 	// step that the replay counts, as the kernel counts them in the row.
 	replay bool
 	visits map[string]int
+	// entered is how often each step has been entered so far.
+	entered map[string]int
+}
+
+// addVisit adds a visit of a step to the document, with its number.
+func (f *folder) addVisit(s Step) {
+	f.entered[s.ID]++
+	s.Visit = f.entered[s.ID]
+	f.doc.Steps = append(f.doc.Steps, s)
 }
 
 // transit moves the status and the current step of the document as the
@@ -374,7 +394,7 @@ func (f *folder) transit(e kernel.Entry) {
 	state, status := e.Step, kernel.Status(f.doc.Run.Status)
 	switch e.Event {
 	case kernel.EventRunStart:
-		state, status, f.visits = kernel.Next(f.run.Topology, "", nil, "")
+		state, status, f.visits = kernel.StartOf(f.run.Topology, e)
 	case kernel.EventStepStart:
 		status = kernel.Running
 		if step, _ := f.run.Topology.Step(e.Step); step.Kind == kernel.KindWorkflow {
@@ -415,6 +435,11 @@ func (f *folder) add(e kernel.Entry) {
 	switch e.Event {
 	case kernel.EventRunStart:
 		label = "run started"
+		if from := f.doc.Run.GoesOnFrom; from != nil {
+			label = fmt.Sprintf("run goes on from %s of the run %s", from.Step, from.Run)
+		}
+	case kernel.EventChange:
+		label = "changed " + changeOf(e)
 	case kernel.EventStepStart:
 		label = f.stepStart(e)
 	case kernel.EventRetry:
@@ -475,7 +500,7 @@ func (f *folder) stepStart(e kernel.Entry) string {
 		if step, ok := f.run.Topology.Step(e.Step); ok {
 			kind = step.Kind
 		}
-		f.doc.Steps = append(f.doc.Steps, Step{ID: e.Step, Kind: kind, Started: e.Time, Launches: []Launch{}})
+		f.addVisit(Step{ID: e.Step, Kind: kind, Started: e.Time, Launches: []Launch{}})
 		s = &f.doc.Steps[len(f.doc.Steps)-1]
 	}
 	s.Launches = append(s.Launches, Launch{Launch: a.Launch, Started: e.Time, Calls: []Call{}})
@@ -554,7 +579,7 @@ func (f *folder) gateAnswer(e kernel.Entry, before string) string {
 	if s.Started == "" {
 		s.Started = e.Time
 	}
-	f.doc.Steps = append(f.doc.Steps, s)
+	f.addVisit(s)
 	if a.Method == "" {
 		return fmt.Sprintf("%s answered %s", e.Step, a.Answer)
 	}
