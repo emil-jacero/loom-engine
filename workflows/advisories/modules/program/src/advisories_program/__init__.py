@@ -1,8 +1,8 @@
 """The programs of the workflow advisories: they decide what needs no model.
 
 It is the module of its process steps. The config of the step says which one
-runs: match compares an advisory with what the project runs. The steps
-themselves are in files of their own, so that their tests run without Dagger.
+runs: match compares an advisory with what the project runs, and file writes
+the score. The steps themselves are in files of their own, so that their tests run without Dagger.
 After a change here, run `dagger generate -y`.
 """
 
@@ -13,9 +13,10 @@ import json
 from dagger import function, object_type
 from dagger_clients.core import File
 
+from .file import file
 from .match import match
 
-STEPS = {"match": match}
+STEPS = {"match": match, "file": file}
 
 
 @object_type

@@ -37,6 +37,11 @@ name = "stub-program"
 is-module = true
 name = "advisories-program"
 
+[sdks.python.scopes."workflows/advisories/modules/score"]
+is-module = true
+name = "advisories-score"
+clients = ["./workflows/advisories/modules/score"]
+
 [sdks.python.scopes."workflows/cve/modules/rate"]
 is-module = true
 name = "cve-rate"

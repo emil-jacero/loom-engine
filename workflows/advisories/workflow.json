@@ -17,8 +17,57 @@
         {"name": "says", "media_type": "application/json"}
       ],
       "on": {
-        "done": "deliver",
+        "done": "score",
         "escalate": "deliver"
+      }
+    },
+    "score": {
+      "kind": "agent",
+      "module": "./modules/score",
+      "takes": [
+        {"input": "question"},
+        {"memory": "recall"},
+        {"step": "match", "name": "match"}
+      ],
+      "gives": [
+        {"name": "score", "media_type": "application/json"}
+      ],
+      "on": {
+        "done": "file"
+      }
+    },
+    "file": {
+      "kind": "process",
+      "module": "./modules/program",
+      "config": {"do": "file"},
+      "takes": [
+        {"step": "match", "name": "match"},
+        {"step": "score", "name": "score"}
+      ],
+      "gives": [
+        {"name": "says", "media_type": "application/json"},
+        {"name": "score.json", "kind": "advisory-score", "media_type": "application/json"}
+      ],
+      "on": {
+        "done": "deliver"
+      }
+    }
+  },
+  "kinds": {
+    "advisory-score": {
+      "fields": {
+        "severity": {"type": "one_of", "at": "/severity", "values": ["low", "moderate", "important", "critical"]},
+        "package": {"type": "text", "at": "/package"},
+        "advisory": {"type": "text", "at": "/advisory"},
+        "affects": {"type": "text", "at": "/affects"},
+        "why": {"type": "text", "at": "/why"}
+      }
+    }
+  },
+  "feedback": {
+    "artifacts": {
+      "score.json": {
+        "methods": [{"kind": "command"}, {"kind": "viewer"}]
       }
     }
   },
@@ -29,6 +78,9 @@
     "score": {
       "description": "The scores of the advisory of this run. Bind it to score- and the GHSA id in lowercase, so that a later score of the same advisory is the next revision.",
       "write": true
+    },
+    "recall": {
+      "description": "The lessons of earlier runs: a JSON object with a list lessons. The step score puts the text of each lesson into its prompt."
     }
   }
 }

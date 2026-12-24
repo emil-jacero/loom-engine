@@ -1,0 +1,5 @@
+name = "advisories-score"
+
+[entrypoint]
+kind = "dang"
+source = "./sdk/entrypoint"
