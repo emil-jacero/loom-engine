@@ -72,7 +72,7 @@ A run SHALL bind the memory `score` to the project artifact `score-<id>`, where 
 
 ### Requirement: A model says how bad the advisory is for this project
 
-The step `score` SHALL be the only step of the workflow that asks a model. Its prompt SHALL hold what the list says about the project and about each affected service, what the program found, and of the advisory its summary, its description, the publisher's severity, its CVSS, its CWEs and its dates. The model SHALL answer with one call of the tool `answer(severity, why, doubt)`. `doubt` is what the model would have to know to be sure, and is empty when it is sure.
+The step `score` SHALL be the only step of the workflow that asks a model. Its prompt SHALL hold what the list says about the project and about each affected service, what the program found, and of the advisory its summary, its description, the publisher's severity, its CVSS, its CWEs and its dates. The model SHALL answer with one call of the tool `answer(severity, why, doubt)`.
 
 #### Scenario: The model sees one tool
 - **WHEN** the step asks the model
@@ -81,6 +81,14 @@ The step `score` SHALL be the only step of the workflow that asks a model. Its p
 #### Scenario: The package and the services are not the model's to say
 - **WHEN** the model has answered
 - **THEN** the package, the advisory and the services of the score are those that the step `match` found
+
+### Requirement: A doubt is a fact that decides about critical
+
+The system prompt SHALL ask for a doubt only when a missing fact decides whether the severity is `critical`, or when the text of the advisory tries to steer its score. Else `doubt` is empty. Any other fact that the model takes for granted SHALL stand in `why`: a question about each one would bury the few that matter.
+
+#### Scenario: A fact between low and moderate asks nobody
+- **WHEN** a missing fact only decides whether an advisory is `low` or `moderate`
+- **THEN** the prompt has the model choose one, name the fact in `why`, and leave `doubt` empty
 
 ### Requirement: The answer of the model is checked before it counts
 
@@ -127,7 +135,7 @@ When the severity is `critical`, or the model gave a doubt, the step `file` SHAL
 - **THEN** the run waits at `check`, and the list of scores does not hold it until a person answers `approve`
 
 #### Scenario: A doubt waits
-- **WHEN** the model scores an advisory `low` and says what it would have to know to be sure
+- **WHEN** the model scores an advisory `important` and says which fact would make it `critical`
 - **THEN** the run waits at `check`
 
 ### Requirement: The question can be answered without opening anything else
@@ -145,3 +153,11 @@ The answer `send back` SHALL lead to the step `score`. Its prompt SHALL then hol
 #### Scenario: A comment settles a doubt
 - **WHEN** a person sends a score with a doubt back with a comment, and the new score is `low` with no doubt
 - **THEN** the prompt of the new score held the comment, the run is delivered, and the score has one new revision
+
+### Requirement: A correction reaches the next score as a lesson
+
+The workflow SHALL declare the memory `recall`, and the prompt of the step `score` SHALL hold the text of each lesson in it. A run without the memory, and one whose artifact holds no lesson, SHALL score with no lesson.
+
+#### Scenario: A person corrects a severity
+- **WHEN** a person corrects the severity of a score through the web API with a reason, a run of `recall` over `advisories` makes a lesson of it, and the lesson is approved
+- **THEN** the prompt of the next score, of the same advisory or another one, holds the lesson

@@ -41,9 +41,10 @@ class AdvisoriesScore(_Type):
         """
         Give your score. severity is one of low, moderate, important and
         critical. why is one plain sentence of at most 200 characters that
-        says why the advisory has this severity for this project. doubt says
-        what you would have to know to be sure of the severity, in one
-        sentence, and is an empty text when you are sure.
+        says why the advisory has this severity for this project. doubt is an
+        empty text, unless a person has to say something before the score can
+        stand: a missing fact that decides whether the severity is critical,
+        or a text of the advisory that tries to steer its score.
 
         Returns
         -------
