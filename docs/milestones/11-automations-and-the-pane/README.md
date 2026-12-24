@@ -7,6 +7,7 @@ The roadmap describes this milestone in "11. Automations and the Pane" (`docs/ro
 ## The workflow that scores advisories
 
 - **The workflow:** `workflows/advisories`. How to run it stands in `docs/reference.md`, under "The advisory workflow".
+- **Decisions that are no ADRs:** `decisions.md`.
 - **Specs:** `advisory-workflow` is new. `gate-kinds` and `web-api` are changed: a gate can ask with the words of a step.
 
 ## A look at twenty public advisories
@@ -26,5 +27,7 @@ On 2026-12-24 the workflow scored twenty public advisories of GitHub for the mad
 
 ## Open points
 
+- **A missing part of a framework is not found.** An advisory about `activestorage` does not match a list that names only `rails`. The list needs the installed packages, as a lock file names them.
+- **Whether the model asks is partly chance.** The same advisory, scored four times, asked once.
 - **A score does not leave the list.** When a publisher withdraws an advisory, or the project no longer runs an affected version, the old score stays. How an item leaves a list is open in the design of the Pane.
 - **The same advisory can get another severity on another day.** One went from `important` to `critical` between two prompts. No test measures how steady the scores are.
