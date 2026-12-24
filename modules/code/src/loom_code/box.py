@@ -120,7 +120,7 @@ set -eu
 if [ -d /in/tested ]; then (cd /in/tested && GIT_WORK_TREE=/in/tested git ls-files -z --others --exclude-standard > /tmp/left); fi
 git add -A .
 while IFS= read -r -d '' path; do
-	if ! git cat-file -e "base:$path" 2> /dev/null; then git rm -q --cached --ignore-unmatch -- ":(literal)$path"; fi
+	if ! git cat-file -e "base:$path" 2> /dev/null; then git rm -q -f --cached --ignore-unmatch -- ":(literal)$path"; fi
 done < /tmp/left
 git diff --name-only --no-renames -z begun ready > /tmp/written
 while IFS= read -r -d '' path; do

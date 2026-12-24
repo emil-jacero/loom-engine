@@ -149,7 +149,7 @@ class CodeBuild:
         before = shop.directory(box.CODE)
         history = box.ready(history, before)
         # Beside the model, on a copy: which files a run of the tests writes.
-        tested = asyncio.create_task(box.ran(shop, repo.test, seconds=300, keep=4000))
+        tested = asyncio.create_task(after_tests(shop, repo))
 
         meter = work.Meter(chosen)
 
@@ -184,7 +184,7 @@ class CodeBuild:
             outcome, error = "invalid", f"the conversation with the model broke off, so the work is not finished: {err}"
 
         try:
-            diff, changed, ignored = await box.difference(history, await now(chat, before), (await tested).box.directory(box.CODE))
+            diff, changed, ignored = await box.difference(history, await now(chat, before), await tested)
         except box.TooLarge as err:  # the conversation is kept, and no second launch pays for the same again
             diff, changed, ignored, outcome, error = "", {}, [], "invalid", str(err)
         output = {"summary": summary + work.left_out(ignored), "changed": changed, "spent": {"turns": meter.turns, "dollars": round(meter.dollars, 4)}}
@@ -204,6 +204,14 @@ class CodeBuild:
 
 class TooLarge(Exception):
     """A file is too large for a tool."""
+
+
+async def after_tests(shop: Container, repo: about.Repo) -> Directory | None:
+    """The code after a run of the tests, or None when that breaks off: the work of the model must not be lost for it."""
+    try:
+        return await (await box.ran(shop, repo.test, seconds=300, keep=4000)).box.directory(box.CODE).sync()
+    except QueryError:
+        return None
 
 
 async def now(chat: Chat, before: Directory) -> Directory:
