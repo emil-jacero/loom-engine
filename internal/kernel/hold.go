@@ -2,8 +2,8 @@ package kernel
 
 import (
 	"database/sql"
-	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -64,23 +64,74 @@ func (s Step) changesOutside() []Grant {
 	return out
 }
 
-// held reports whether the run must wait for a person before the step: it
-// goes on from an earlier run, the step may change something outside, and
-// nobody has allowed the step in this run.
-func (r Run) held(s Step) bool {
-	return r.From != nil && !slices.Contains(r.allowed, s.ID) && len(s.changesOutside()) > 0
-}
-
-// readAllowed returns the steps that a person allowed, from the journal of
-// the run.
-func readAllowed(own []Entry) []string {
-	var steps []string
-	for _, e := range own {
-		if e.Event == EventAllow {
-			steps = append(steps, e.Step)
+// keys returns the keys that a step, or a step inside it, holds itself, by the
+// variable that each comes from. Loom cannot see what a step does with such a
+// key: a host that it reads from gets it encrypted, and on an open engine no
+// call passes the gateway.
+func (s Step) keys() []string {
+	names := slices.Collect(maps.Values(s.Secrets))
+	if s.Inner != nil {
+		for _, inner := range s.Inner.Topology.Steps {
+			names = append(names, inner.keys()...)
 		}
 	}
-	return steps
+	slices.Sort(names)
+	return slices.Compact(names)
+}
+
+// held reports whether the run must wait for a person before the step: it
+// goes on from an earlier run, the step may change something outside, and
+// nobody has allowed it in this run. A step that was allowed, and whose launch
+// broke off when it may have changed something already, is held again. That
+// also holds for a run inside such a run, for which a person allowed the outer
+// step.
+func (r Run) held(s Step) bool {
+	if !r.repeats || len(s.changesOutside()) == 0 && len(s.keys()) == 0 {
+		return false
+	}
+	allowed := r.From == nil || slices.ContainsFunc(r.own, func(e Entry) bool { return e.Event == EventAllow && e.Step == s.ID })
+	return !allowed || s.mayHaveActed(r.own)
+}
+
+// mayHaveActed reports whether an earlier launch of the visit that the run is
+// in may have changed something outside since a person last allowed the step.
+// Of a step that holds a key Loom knows only that it was launched.
+func (s Step) mayHaveActed(own []Entry) bool {
+	for _, e := range slices.Backward(own) {
+		if e.Step != s.ID {
+			continue
+		}
+		switch e.Event {
+		case EventStepEnd, EventAllow:
+			return false
+		case EventStepStart:
+			if len(s.keys()) > 0 {
+				return true
+			}
+		case EventOutsideCallStart:
+			c, err := ReadOutsideCall(e)
+			if err != nil || slices.ContainsFunc(c.Acts, func(a Act) bool { return !readsOnly(a.Name) }) && c.Connection != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// repeats reports whether a run, whose journal is own, goes on from an earlier
+// one or is inside a run that does.
+func (s *SQLite) repeats(own []Entry) (bool, error) {
+	for ReadFrom(own) == nil {
+		parent := ReadParent(own)
+		if parent == nil {
+			return false, nil
+		}
+		var err error
+		if own, err = s.entries(`WHERE run_id = ? AND event = ? ORDER BY seq`, parent.Run, EventRunStart); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 // WaitsAt returns the gate at which the run waits, and whether it waits. That
@@ -99,15 +150,18 @@ func (r Run) gateAt(s Step) Step {
 	if s.Kind == KindGate {
 		return s
 	}
-	var acts []string
+	var may []string
 	for _, g := range forRun(s.changesOutside(), r.ID) {
-		acts = append(acts, fmt.Sprintf("%s on %s, through the connection %s", strings.Join(g.Acts, ", "), strings.Join(g.On, ", "), g.Connection))
+		may = append(may, fmt.Sprintf("%s on %s, through the connection %s", strings.Join(g.Acts, ", "), strings.Join(g.On, ", "), g.Connection))
+	}
+	if keys := s.keys(); len(keys) > 0 {
+		may = append(may, fmt.Sprintf("do what Loom cannot see, because it holds %s itself", strings.Join(keys, ", ")))
 	}
 	return Step{
 		ID: s.ID, Kind: KindGate, GateKind: GateChoice, Answers: []string{AnswerAllow, AnswerAbandon},
 		Title: fmt.Sprintf("May %s change something outside?", s.ID),
-		Text: fmt.Sprintf("This run goes on from an earlier one, which may have done this already. The step %s may: %s. Nothing has gone out in this run from this step yet. With %s the step starts, and %s ends the run.",
-			s.ID, strings.Join(acts, "; "), AnswerAllow, AnswerAbandon),
+		Text: fmt.Sprintf("This run goes on from an earlier one. The step %s may: %s. The earlier run may have done this already, and so may a launch of this step that broke off. With %s the step starts, and %s ends the run.",
+			s.ID, strings.Join(may, "; "), AnswerAllow, AnswerAbandon),
 	}
 }
 
@@ -116,16 +170,35 @@ func (r Run) gateAt(s Step) Step {
 func (s *SQLite) Hold(run Run) error {
 	step, _ := run.Topology.Step(run.State)
 	return s.tx(func(tx *sql.Tx, now string) error {
-		err := record(tx, now, run.ID, EventHold, run.State, map[string]any{"grants": forRun(step.changesOutside(), run.ID)}, map[string]any{})
-		if err != nil {
+		attrs := map[string]any{"grants": forRun(step.changesOutside(), run.ID)}
+		if keys := step.keys(); len(keys) > 0 {
+			attrs["keys"] = keys
+		}
+		if err := record(tx, now, run.ID, EventHold, run.State, attrs, map[string]any{}); err != nil {
 			return err
 		}
-		visits, err := json.Marshal(run.Visits)
-		if err != nil {
-			return err
-		}
-		return move(tx, now, run.ID, run.State, Waiting, string(visits), Ready)
+		return turn(tx, now, run.ID, Ready, Waiting)
 	})
+}
+
+// turn changes the status of a run that stays in its visit. The launches of the
+// visit stay counted, so a wait gives a step that fails no further launch.
+func turn(tx *sql.Tx, now, run string, from, to Status) error {
+	res, err := tx.Exec(`UPDATE runs SET status = ?, updated = ? WHERE id = ? AND status = ?`, to, now, run, from)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		was, err := statusOf(tx, run)
+		if err != nil {
+			return err
+		}
+		if refused := closedTo(run, was); refused != nil {
+			return refused
+		}
+		return fmt.Errorf("run %s: its status changed under the kernel", run)
+	}
+	return tellRun(tx, now, run)
 }
 
 // answerHold records what a person said about the step before which the run
@@ -148,9 +221,5 @@ func answerHold(tx *sql.Tx, now string, r Run, a GateAnswer) error {
 	if err := tellGate(tx, now, r, GateClosed); err != nil {
 		return err
 	}
-	visits, err := json.Marshal(r.Visits)
-	if err != nil {
-		return err
-	}
-	return move(tx, now, r.ID, r.State, Ready, string(visits), Waiting)
+	return turn(tx, now, r.ID, Waiting, Ready)
 }

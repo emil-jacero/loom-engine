@@ -102,9 +102,11 @@ type Run struct {
 	From    *From
 	Changes []Change
 	taken   []takenRow
-	// allowed holds the steps that a person allowed to change something outside
-	// in a run that goes on. NextReady reads it, and From with it.
-	allowed []string
+	// repeats says that the run goes on from an earlier one or is inside a run
+	// that does, and own is then its journal. NextReady reads both, so that the
+	// kernel can hold the run before a step (held).
+	repeats bool
+	own     []Entry
 	// Key is the key of the start, or empty. CreateRun refuses a second run
 	// with the same key (KeyTakenError). Any read of a run leaves it empty.
 	Key string

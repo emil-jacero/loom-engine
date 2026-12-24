@@ -17,6 +17,8 @@ type pushRunner struct {
 	t        *testing.T
 	gateway  *Gateway
 	launched []string
+	// broken says how many launches of a step break off after their call.
+	broken map[string]int
 }
 
 func (p *pushRunner) Launch(ctx context.Context, _ string, s Step, _ []byte, _ Folders) ([]byte, error) {
@@ -31,6 +33,10 @@ func (p *pushRunner) Launch(ctx context.Context, _ string, s Step, _ []byte, _ F
 		if status, body, _ := callOut(p.t, "POST", l.ConnectionURL("service")+"/shop/"+caller.Run, "the report", map[string]string{"Connection": "close"}); status != http.StatusOK {
 			return nil, errors.New(body)
 		}
+	}
+	if p.broken[s.ID] > 0 {
+		p.broken[s.ID]--
+		return nil, errors.New("the launch broke off")
 	}
 	return json.Marshal(map[string]any{"outcome": "done", "output": map[string]any{"text": s.ID}})
 }
@@ -207,6 +213,141 @@ func TestTheQuestionSurvivesAKill(t *testing.T) {
 	p.expect(id, Waiting, "tell")
 	if p.service.calls() != 3 {
 		t.Fatalf("the service got %d calls", p.service.calls())
+	}
+}
+
+// A launch that broke off may have pushed already, so its next one is a
+// question again. The first one of the run is asked for in any case.
+func TestALaunchThatBrokeOffAfterItsCallIsAskedForAgain(t *testing.T) {
+	for name, breakOff := range map[string]func(p *pushed){
+		"the launch fails": func(p *pushed) {
+			p.runner.broken = map[string]int{"push": 1}
+			p.drain()
+		},
+		"the kernel is killed": func(p *pushed) {
+			p.kernel.Store = &killedStore{SQLite: p.store, at: 3}
+			if err := p.kernel.Serve(context.Background(), 0, true); !errors.Is(err, errKilled) {
+				t.Fatalf("got %v", err)
+			}
+			p.reopen()
+			p.drain()
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newPushed(t)
+			id := p.goOn(GoOn{Step: "push"})
+			p.drain()
+			p.say(id, AnswerAllow)
+			breakOff(p)
+			p.expect(id, Waiting, "push")
+			if p.service.calls() != 3 {
+				t.Fatalf("the service got %d calls, want the one of the launch that broke off", p.service.calls())
+			}
+			p.say(id, AnswerAllow)
+			p.drain()
+			p.expect(id, Waiting, "tell")
+			if p.service.calls() != 4 {
+				t.Fatalf("after the second yes the service got %d calls", p.service.calls())
+			}
+		})
+	}
+}
+
+// A yes gives a step that fails no launch more than it has in any run.
+func TestAYesGivesNoFurtherLaunch(t *testing.T) {
+	p := newPushed(t)
+	p.runner.broken = map[string]int{"push": 9}
+	id := p.goOn(GoOn{Step: "push"})
+	for range MaxLaunches {
+		p.drain()
+		p.expect(id, Waiting, "push")
+		p.say(id, AnswerAllow)
+	}
+	p.drain()
+	p.expect(id, Abandoned, "push")
+	if len(p.runner.launched) != MaxLaunches {
+		t.Fatalf("launched %v", p.runner.launched)
+	}
+}
+
+// Loom cannot see what a step does with a key that it holds itself.
+func TestAStepThatHoldsAKeyIsHeld(t *testing.T) {
+	p := newPushed(t)
+	p.wf.Topology.Steps = slices.Clone(p.wf.Topology.Steps)
+	p.wf.Topology.Steps[0].Secrets = map[string]string{"search": "BRAVE_API_KEY"}
+	first := NewRun(NewRunID(), p.wf.Dir, "", p.wf.Topology, []byte(`{"question": "why?", "today": "2027-01-31"}`))
+	if err := p.store.CreateRun(first); err != nil {
+		t.Fatal(err)
+	}
+	p.drain()
+	p.expect(first.ID, Delivered, "tell") // a first run asks nothing
+
+	p.runner.launched, p.runner.broken = nil, map[string]int{"write": 1}
+	id := p.goOn(GoOn{Run: first.ID, Step: "write"})
+	for range 2 { // before the first launch, and after the one that broke off
+		p.drain()
+		p.expect(id, Waiting, "write")
+		gates, err := p.store.WaitingGates()
+		if err != nil || len(gates) != 1 || !strings.Contains(gates[0].Text, "BRAVE_API_KEY") {
+			t.Fatalf("the person reads %+v, %v", gates, err)
+		}
+		p.say(id, AnswerAllow)
+	}
+	p.drain()
+	p.expect(id, Waiting, "push")
+	if !slices.Equal(p.runner.launched, []string{"write", "write"}) {
+		t.Fatalf("launched %v", p.runner.launched)
+	}
+}
+
+// A yes for a workflow in a step holds for the steps inside it, until a launch
+// of one of them breaks off after its call.
+func TestAStepInsideIsAskedForAgainWhenItsLaunchBrokeOff(t *testing.T) {
+	p := newPushed(t)
+	outer := Topology{Schema: SchemaV1, Name: "outer", Entry: "in", Steps: []Step{{ID: "in", Kind: KindWorkflow, Workflow: "shop",
+		Inputs: map[string]Binding{"question": {Take: Take{Input: "question"}}},
+		Inner:  &InnerWorkflow{Topology: p.wf.Topology, Dir: p.wf.Dir}, On: map[string]string{"done": TerminalDeliver}}}}
+	p.wf = LoadedWorkflow{Topology: outer, Dir: p.wf.Dir}
+	first := NewRun(NewRunID(), p.wf.Dir, "", outer, []byte(`{"question": "why?", "today": "2027-01-31"}`))
+	if err := p.store.CreateRun(first); err != nil {
+		t.Fatal(err)
+	}
+	p.drain()
+	p.expect(first.ID, Delivered, "in")
+
+	calls := p.service.calls()
+	id := p.goOn(GoOn{Run: first.ID, Step: "in"})
+	p.drain()
+	p.expect(id, Waiting, "in")
+	p.say(id, AnswerAllow)
+	p.runner.broken = map[string]int{"push": 1}
+	p.drain()
+	gates, err := p.store.WaitingGates()
+	if err != nil || len(gates) != 1 || gates[0].Run == id || p.get(gates[0].Run).State != "push" {
+		t.Fatalf("got the gates %+v, %v", gates, err)
+	}
+	if got := p.service.calls() - calls; got != 1 {
+		t.Fatalf("the service got %d calls", got)
+	}
+	p.say(gates[0].Run, AnswerAllow)
+	p.drain()
+	p.expect(id, Delivered, "in")
+	if got := p.service.calls() - calls; got != 3 {
+		t.Fatalf("the service got %d calls", got)
+	}
+}
+
+// One yes holds for each visit of the step in the run.
+func TestALaterVisitIsNotAskedForAgain(t *testing.T) {
+	push := Step{ID: "push", Grants: []Grant{{Connection: "a", Acts: []string{"push"}, On: []string{"o/r"}}}, Secrets: map[string]string{"k": "K"}}
+	e := func(event string) Entry { return Entry{Event: event, Step: "push"} }
+	r := Run{From: &From{}, repeats: true, own: []Entry{e(EventAllow), e(EventStepStart), e(EventStepEnd)}}
+	if r.held(push) {
+		t.Error("a visit after one that ended is held")
+	}
+	r.own = append(r.own, e(EventStepStart))
+	if !r.held(push) {
+		t.Error("a visit whose launch broke off is not held")
 	}
 }
 

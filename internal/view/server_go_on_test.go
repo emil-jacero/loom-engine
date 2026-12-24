@@ -3,6 +3,7 @@ package view_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -179,6 +180,73 @@ func TestTheDocumentOfARunThatWaitsBeforeAStep(t *testing.T) {
 	}
 	serve()
 	if d = getDoc(t, h, "/api/runs/"+next.ID); d.Run.Status != string(kernel.Delivered) || len(d.Steps) != 1 || d.Steps[0].Visit != 1 {
+		t.Errorf("at the end the run shows %+v with %+v", d.Run, d.Steps)
+	}
+}
+
+// failsOnce breaks its first launch off, after which planner goes on.
+type failsOnce struct {
+	planner
+	broke bool
+}
+
+func (f *failsOnce) Launch(ctx context.Context, run string, s kernel.Step, raw []byte, folders kernel.Folders) ([]byte, error) {
+	if !f.broke {
+		f.broke = true
+		return nil, errors.New("the launch broke off")
+	}
+	return f.planner.Launch(ctx, run, s, raw, folders)
+}
+
+// The wait after a launch that broke off is a waiting gate in the same visit,
+// beside the launch that shows why.
+func TestTheDocumentOfARunThatWaitsAfterABrokenLaunch(t *testing.T) {
+	store := emptyStore(t)
+	top := kernel.Topology{Schema: kernel.SchemaV1, Name: "shop", Entry: "write", Steps: []kernel.Step{{ID: "write", Kind: kernel.KindAgent,
+		Module: filepath.Join(repoWorkflows, "stub", "modules", "write"), Secrets: map[string]string{"key": "SHOP_KEY"},
+		Takes: []kernel.Take{}, Gives: []kernel.Give{{Name: "title", MediaType: "application/json"}}, On: map[string]string{"done": kernel.TerminalDeliver}}}}
+	wf := kernel.LoadedWorkflow{Topology: top, Dir: t.TempDir()}
+	run := kernel.NewRun(kernel.NewRunID(), wf.Dir, "", top, json.RawMessage(`{"question":"?"}`))
+	serve := func(runner kernel.Runner) {
+		t.Helper()
+		k := kernel.Kernel{Store: store, Runner: runner, Artifacts: store.Artifacts}
+		if err := k.Serve(context.Background(), 0, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	create := func() {
+		t.Helper()
+		if err := store.CreateRun(run); err != nil {
+			t.Fatal(err)
+		}
+	}
+	create()
+	serve(planner{})
+	var err error
+	if run, err = store.GoOnFrom(kernel.GoOn{Run: run.ID, Step: "write"}, wf); err != nil {
+		t.Fatal(err)
+	}
+	create()
+	allow := func() {
+		t.Helper()
+		if _, err := store.AnswerGate(run.ID, kernel.GateAnswer{Method: kernel.MethodViewer, Answer: "allow"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := view.Server{Store: store, Workflows: repoWorkflows}.Handler()
+	serve(planner{})
+	allow()
+	serve(&failsOnce{})
+	d := getDoc(t, h, "/api/runs/"+run.ID)
+	if d.Run.Status != string(kernel.Waiting) || len(d.Steps) != 2 {
+		t.Fatalf("the run shows %+v with %+v", d.Run, d.Steps)
+	}
+	if s := d.Steps[1]; s.Kind != kernel.KindGate || s.Visit != 1 || !strings.Contains(s.Text, "SHOP_KEY") {
+		t.Errorf("the gate shows %+v", s)
+	}
+	allow()
+	serve(planner{})
+	if d = getDoc(t, h, "/api/runs/"+run.ID); d.Run.Status != string(kernel.Delivered) || len(d.Steps) != 1 || len(d.Steps[0].Launches) != 2 {
 		t.Errorf("at the end the run shows %+v with %+v", d.Run, d.Steps)
 	}
 }

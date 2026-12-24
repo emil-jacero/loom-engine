@@ -25,6 +25,8 @@ Status: that going on makes a new run, that a table says where each step was tak
 - Good: the earlier run is proof of what it did.
 - Bad: an old run whose module was edited goes on only with the new code.
 - Bad: whoever reads the journal of the new run alone does not see the steps before. The history and `loom status` show them.
+- Bad: a Loom from before this one does not know the table, and it asks nothing before a push. When such a Loom starts on a store with an open run that goes on, it launches the step without what was taken over. So end the open runs that go on before you go back to an older Loom: `loom abandon`. Runs that have ended disturb nothing.
+- Bad: Loom cannot always tell that a module has changed. A step that the earlier run never came to has the digest of its own module from the start, and nothing of a module which it calls.
 - Confirmation: `internal/kernel/go_on_test.go` and `cmd/loom/go_on_integration_test.go`.
 
 ## Review when

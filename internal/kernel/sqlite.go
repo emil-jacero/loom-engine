@@ -404,7 +404,10 @@ func (s *SQLite) NextReady(skip ...string) (Run, bool, error) {
 	if r.StartedBy, err = readStarter(entries); err != nil {
 		return Run{}, false, fmt.Errorf("run %s: %w", r.ID, err)
 	}
-	r.From, r.allowed = ReadFrom(entries), readAllowed(entries)
+	r.From, r.own = ReadFrom(entries), entries
+	if r.repeats, err = s.repeats(entries); err != nil {
+		return Run{}, false, fmt.Errorf("run %s: %w", r.ID, err)
+	}
 	return r, true, nil
 }
 

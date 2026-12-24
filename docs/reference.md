@@ -40,11 +40,13 @@ loom go-on r-1a2b3c research --thing scope/angles=angles.json
 
 It prints the id of the new run, and `loom serve` runs it. The old run stays as it is.
 
-- `<step>` is a step or a gate that the run came to. At a gate, the new run waits again, so a person can give another answer. A step that ran more than once goes on from its last visit, and `--visit 1` names the first.
+- `<step>` is a step or a gate that the run came to. At a gate, the new run waits again, so a person can give another answer, also when the gate was off before. A step that ran more than once goes on from its last visit, and `--visit 1` names the first.
 - `--input <name>=<text>` changes the `question`, the `prompt` or the day, `today`. An empty prompt takes the prompt away.
 - `--memory <memory>=<name>[@<revision>]` binds a memory anew.
-- `--thing <step>/<name>=<file>` puts a file in place of what an earlier step gave. Data is JSON.
+- `--thing <step>/<name>=<file>` puts a file in place of what an earlier step gave. Data is JSON. When the step wrote the file through a memory, the artifact of that memory stays as it is, and the changed file belongs to the new run.
 - `--comment <gate>=<text>` and `--field <gate>/<name>=<value>` change what a person said at an earlier gate. For another answer, go on from the gate itself.
+
+A change counts for each later step that takes the thing, also when `<step>` itself does not. The Start screen of the viewer offers only what `<step>` takes in.
 
 Everything that is not changed stays as it was, the day too. `loom status` names the run from which this one goes on, what was changed, and the run that did each step before. `loom artifact list --run <run>` lists what those steps gave with the address in the run that made it. A changed thing is an artifact of the new run.
 
@@ -55,9 +57,11 @@ Loom refuses, and says why:
 - a run from before steps had `takes`, because Loom cannot tell what its steps need;
 - a run whose workflow folder is gone;
 - another question for a workflow that reads a snapshot, because the question names what was frozen;
-- a workflow that has changed since the run started. Loom keeps no copy of a module. `--with-changes` takes the workflow as it is now, and the new run records that.
+- a workflow that has changed since the run started. Loom keeps no copy of a module. `--with-changes` takes the workflow as it is now, and the new run records that. Of a step that the old run never came to, Loom compares only its own module, and not the modules which that one calls.
 
-**Nothing goes out twice without a yes.** The new run waits before each step whose grants let it change something outside, such as a push. `loom status` names the acts, and the list of waiting gates shows the question. `loom answer <run> allow` lets the step start, and `loom answer <run> abandon` ends the run. The yes counts for that step in that run. `GET` of the connector `http` and `read` of `github` change nothing, so a step that only reads is not held. A grant for `hosts` counts as a read too, because the gateway sees only the name of the host. With `LOOM_ENGINE=open` a step can reach everything without a grant, and nothing holds it (ADR 0044).
+**Nothing goes out twice without a yes.** The new run waits before each step whose grants let it change something outside, such as a push, and before each step that holds a key itself (`secrets`), because Loom cannot see what it does with that. `loom status` names the acts and the keys, and the list of waiting gates shows the question. `loom answer <run> allow` lets the step start, and `loom answer <run> abandon` ends the run. The yes counts for that step in that run. When a launch broke off after such a call had begun, the run asks again, because that call may have done its work. `GET` of the connector `http` and `read` of `github` change nothing, so a step that only reads is not held. A grant for `hosts` counts as a read too, because the gateway sees only the name of the host. With `LOOM_ENGINE=open` a step without a key can reach everything without a grant, and nothing holds it (ADR 0044).
+
+Before you go back to a Loom from before this one, end the open runs that go on, with `loom abandon <run>`. The older Loom would launch their next step without what was taken over, and would ask nothing (ADR 0043).
 
 The journal of the new run holds only what it did itself. So its cost is what it cost beyond the earlier run. Its start record names the old run under `goes_on_from`, and each change is an entry `loom.change` (ADR 0043).
 

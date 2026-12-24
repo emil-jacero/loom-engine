@@ -346,7 +346,10 @@ func (f *folder) waitingGate() {
 	if !ok {
 		return
 	}
-	if n := len(f.doc.Steps); n > 0 && f.doc.Steps[n-1].Ended == "" {
+	own, _ := run.Topology.Step(run.State)
+	hold := own.Kind != kernel.KindGate
+	open := f.openVisit(step.ID) // a launch of a held step broke off, and the visit is still open
+	if n := len(f.doc.Steps); n > 0 && f.doc.Steps[n-1].Ended == "" && !(hold && open != nil) {
 		return
 	}
 	_, page := step.GatePage()
@@ -358,8 +361,11 @@ func (f *folder) waitingGate() {
 		}
 	}
 	text := ""
-	if own, _ := run.Topology.Step(run.State); own.Kind != kernel.KindGate {
+	if hold {
 		text = step.Text
+	}
+	if open != nil {
+		f.entered[step.ID]-- // the wait is in the same visit
 	}
 	f.addVisit(Step{
 		ID: step.ID, Kind: kernel.KindGate, Status: string(kernel.Waiting), Answers: step.Answers, Text: text,

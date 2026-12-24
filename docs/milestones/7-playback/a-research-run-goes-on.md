@@ -20,3 +20,4 @@ The first real run that went on from a step, on 2026-12-24, with the workflow `d
 - Going on works on a real run: the plan changed, and nothing before it was run again.
 - **The second run is cheaper because of its smaller plan, and hardly because of the step that it left out.** `scope` is the cheap step of this workflow, so going on from `research` saved $0.04 of $2.83. Going on from `write` would have saved $2.36, which is 83 percent.
 - It is one pair of runs. It says nothing about how good the reports are in general.
+- The second run was not asked anything. Since then Loom also asks before a step that holds a key itself, and `research` holds one for the web search. So such a run now waits once for `loom answer <run> allow`.

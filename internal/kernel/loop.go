@@ -75,21 +75,23 @@ func (k *Kernel) next(ctx context.Context) (launch func() (bool, error), worked 
 		worked, err := k.leaveEnded(run, k.Store.PassGate(run))
 		return nil, worked, err
 	}
-	if ok && run.held(step) {
-		worked, err := k.leaveEnded(run, k.Store.Hold(run))
-		return nil, worked, err
-	}
-	if ok && step.Kind == KindWorkflow {
+	hold := ok && run.held(step)
+	if ok && step.Kind == KindWorkflow && !hold {
 		worked, err := k.openInside(run, step)
 		return nil, worked, err
 	}
-	if !ok || !step.launched() {
+	if !ok || !step.launched() && !hold {
 		return nil, false, fmt.Errorf("run %s: ready at %q, which is no step that the kernel launches", run.ID, run.State)
 	}
 
 	if failed := run.Launches - run.Cut; failed >= MaxLaunches {
 		rec := Record{Outcome: Invalid, Error: fmt.Sprintf("%d launches returned no valid envelope", failed)}
 		worked, err := k.leaveEnded(run, k.finish(run, rec))
+		return nil, worked, err
+	}
+
+	if hold {
+		worked, err := k.leaveEnded(run, k.Store.Hold(run))
 		return nil, worked, err
 	}
 

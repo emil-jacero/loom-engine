@@ -534,3 +534,158 @@ func TestAStartThatFailsLeavesNoRun(t *testing.T) {
 		t.Errorf("the store holds %d rows of the run, %v", rows, err)
 	}
 }
+
+// A person who goes on from a gate wants to answer it, also when it was off.
+func TestARunGoesOnFromAGateThatWasOff(t *testing.T) {
+	h := newStub(t, stubDir(t))
+	i := slices.IndexFunc(h.wf.Topology.Steps, func(s Step) bool { return s.ID == "plan" })
+	h.wf.Topology.Steps[i].Optional, h.wf.Topology.Steps[i].WhenOff = true, "approve"
+	off := h.wf.Topology
+	off.Steps = slices.Clone(off.Steps)
+	if err := off.SwitchOff("plan"); err != nil {
+		t.Fatal(err)
+	}
+	old := NewRun(NewRunID(), h.wf.Dir, h.wf.Digest, off, []byte(`{"question": "why?", "today": "2027-01-31"}`))
+	if err := h.store.CreateRun(old); err != nil {
+		t.Fatal(err)
+	}
+	h.drain()
+	h.expect(old.ID, Delivered, "write")
+
+	r := h.from(GoOn{Run: old.ID, Step: "plan"})
+	h.drain()
+	h.expect(r.ID, Waiting, "plan")
+	h.answer(r.ID, "revise", " narrower")
+	h.toEnd(r.ID)
+	if got, want := h.report(r.ID), "why?: [found [about why? narrower]]"; got != want {
+		t.Errorf("the report is %q, want %q", got, want)
+	}
+	// From another step the gate stays off.
+	r = h.from(GoOn{Run: old.ID, Step: "scope"})
+	h.drain()
+	h.expect(r.ID, Delivered, "write")
+}
+
+// memoryRunner writes a file through the memory notes in its step a, and
+// keeps what the step b is given.
+type memoryRunner struct {
+	Runner
+	bundle string
+}
+
+func (m *memoryRunner) Launch(_ context.Context, _ string, s Step, raw []byte, _ Folders) ([]byte, error) {
+	env := map[string]any{"outcome": "done", "output": map[string]any{}}
+	if s.ID == "a" {
+		env["artifacts"] = []any{map[string]any{"name": "n.md", "media_type": "text/markdown", "content": "old notes", "why": "A test.", "memory": "notes"}}
+	} else {
+		m.bundle = string(raw)
+	}
+	return json.Marshal(env)
+}
+
+// What a step wrote through a memory can be changed as anything else that it
+// gave. The changed thing is an artifact of the new run, and the one that the
+// memory names keeps its revisions.
+func TestAThingThatWentIntoAMemoryCanBeChanged(t *testing.T) {
+	root := codeFolder(t)
+	top := topology(t, `{"schema":"loom.workflow/v1","name":"w","entry":"a","memory":{"notes":{"description":"d","write":true}},"steps":{
+		"a":{"kind":"agent","module":"./a","takes":[],"gives":[{"name":"n.md","media_type":"text/markdown"}],"on":{"done":"b"}},
+		"b":{"kind":"agent","module":"./b","takes":[{"step":"a","name":"n.md"}],"gives":[],"on":{"done":"deliver"}}}}`)
+	for i := range top.Steps {
+		top.Steps[i].Module = root + "/modules/last"
+	}
+	h, runner := newHarness(t, top, nil), &memoryRunner{}
+	h.kernel.Runner = runner
+	old := NewRun(NewRunID(), root, "", top, []byte(`{"question": "why?"}`))
+	old.Memory = map[string]BoundMemory{"notes": {Artifact: "notes"}}
+	if err := h.store.CreateRun(old); err != nil {
+		t.Fatal(err)
+	}
+	h.drain()
+	h.expect(old.ID, Delivered, "b")
+
+	_, things, err := h.store.CanChange(old.ID, "b", 0)
+	if err != nil || len(things) != 1 || things[0].What != "step/a/n.md" || things[0].Text != "old notes" {
+		t.Fatalf("a person can change %+v, %v", things, err)
+	}
+	r, err := h.store.GoOnFrom(GoOn{Run: old.ID, Step: "b", Things: map[string][]byte{"a/n.md": []byte("new notes")}}, LoadedWorkflow{Topology: top, Dir: root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.store.CreateRun(r); err != nil {
+		t.Fatal(err)
+	}
+	h.drain()
+	h.expect(r.ID, Delivered, "b")
+	if !strings.Contains(runner.bundle, `"new notes"`) {
+		t.Errorf("the step b is given %s, want the changed notes", runner.bundle)
+	}
+	for id, n := range map[string]int{"notes": 1, r.ID + "/n.md": 1} {
+		if revs, err := h.store.Revisions(id); err != nil || len(revs) != n {
+			t.Errorf("%s has the revisions %+v, %v, want %d", id, revs, err, n)
+		}
+	}
+}
+
+// The question of a workflow with a snapshot names what was frozen, so no
+// person can change it, and it is not offered.
+func TestAFrozenQuestionIsNotOffered(t *testing.T) {
+	q := []Take{{Input: InputQuestion}}
+	top := Topology{Schema: SchemaV1, Name: "w", Entry: "a", Steps: []Step{{ID: "a", Kind: KindAgent, Module: codeFolder(t) + "/modules/last", Takes: q, On: map[string]string{"done": TerminalDeliver}}}}
+	for name, snapshot := range map[string]*Snapshot{"none": nil, "one": {Description: "d"}} {
+		top.Snapshot = snapshot
+		h := newHarness(t, top, map[string][]reply{"last": {ok(`{}`)}})
+		r := h.start()
+		h.drain()
+		_, things, err := h.store.CanChange(r.ID, "a", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		offered := slices.ContainsFunc(things, func(x Taken) bool { return x.What == "input/question" })
+		if offered != (snapshot == nil) {
+			t.Errorf("with the snapshot %s a person can change %+v", name, things)
+		}
+	}
+}
+
+// The fields of an answer change one by one, and must be those of the form.
+func TestTheFieldsOfAnAnswerCanBeChanged(t *testing.T) {
+	top := topology(t, budgetForm)
+	for i := range top.Steps {
+		if top.Steps[i].Kind == KindAgent {
+			top.Steps[i].Module, top.Steps[i].Takes = codeFolder(t)+"/modules/"+top.Steps[i].ID, []Take{}
+			writeCode(t, top.Steps[i].Module, "main.py", "code\n")
+		}
+		if top.Steps[i].ID == "write" {
+			top.Steps[i].Takes = []Take{{Answer: "decide"}}
+		}
+	}
+	h := newHarness(t, top, map[string][]reply{"scope": {ok(`{"plan": "p"}`)}, "write": {ok(`{"title": "T"}`), ok(`{"title": "T"}`)}})
+	old := h.start()
+	h.drain()
+	if _, err := h.store.AnswerGate(old.ID, GateAnswer{Method: MethodCommand, Answer: "go", Fields: fieldsOf(t, `{"budget": 5, "model": "large"}`)}); err != nil {
+		t.Fatal(err)
+	}
+	h.drain()
+	h.expect(old.ID, Delivered, "write")
+
+	wf := LoadedWorkflow{Topology: top, Dir: old.Module, Digest: old.ModuleDigest}
+	g := GoOn{Run: old.ID, Step: "write", Fields: map[string]map[string]json.RawMessage{"decide": fieldsOf(t, `{"budget": "much"}`)}}
+	if _, err := h.store.GoOnFrom(g, wf); !errors.Is(err, ErrCannotGoOn) {
+		t.Errorf("a budget that is no number: %v", err)
+	}
+	g.Fields["decide"] = fieldsOf(t, `{"budget": 9}`)
+	r, err := h.store.GoOnFrom(g, wf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.store.CreateRun(r); err != nil {
+		t.Fatal(err)
+	}
+	h.drain()
+	h.expect(r.ID, Delivered, "write")
+	answer, _ := h.lastBundleAnswer()
+	if want := map[string]any{"budget": 9.0, "model": "large"}; !reflect.DeepEqual(answer["fields"], want) {
+		t.Errorf("the step write is given the answer %v, want the fields %v", answer, want)
+	}
+}

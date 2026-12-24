@@ -342,12 +342,7 @@ function stepState(s) {
 // its visit number when the step ran more than once. A run that goes on from
 // an earlier one counts on from there.
 function visitNames(steps) {
-  const more = new Set();
-  const seen = new Set();
-  for (const s of steps) {
-    if (seen.has(s.id) || s.visit > 1) more.add(s.id);
-    seen.add(s.id);
-  }
+  const more = new Set(steps.filter((s) => s.visit > 1).map((s) => s.id));
   return steps.map((s) => ({ name: more.has(s.id) ? `${s.id} ${s.visit}` : s.id, visit: s.visit }));
 }
 

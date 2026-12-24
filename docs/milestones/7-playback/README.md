@@ -22,3 +22,4 @@ The roadmap describes this milestone in "7. Playback" (`docs/roadmap.md`).
 - **Going back to a moment inside a step** is not built. The kernel sees a step as one thing.
 - **No page compares two runs.** A person reads them side by side in two windows.
 - **Loom keeps no copy of the code of a step.** A run whose workflow changed goes on only with the code of now.
+- **A person is asked before a step that holds a key itself,** also when it only reads, such as `research` of `deep-research`. A connection that grants only reads in place of the key would end that (ADR 0044).

@@ -8,7 +8,7 @@ How a run goes on from a step of a run that has ended, with something changed, s
 
 ### Requirement: A run that goes on is a new run
 
-`loom go-on <run> <step>` SHALL create a run that starts at that step and print its id. `--visit <number>` SHALL name a visit, and without it the last one SHALL count. The step MAY be a gate, where the new run then waits. The earlier run SHALL NOT change. The new run SHALL be created whole or not at all.
+`loom go-on <run> <step>` SHALL create a run that starts at that step and print its id. `--visit <number>` SHALL name a visit, and without it the last one SHALL count. The step MAY be a gate, where the new run then waits, also when that gate was switched off in the earlier run. The earlier run SHALL NOT change. The new run SHALL be created whole or not at all.
 
 #### Scenario: From a step in the middle
 - **WHEN** a person goes on from `research` of a delivered run
@@ -17,6 +17,10 @@ How a run goes on from a step of a run that has ended, with something changed, s
 #### Scenario: From a gate
 - **WHEN** a person goes on from the gate `plan`
 - **THEN** the new run waits at `plan` and shows the plan of the earlier run
+
+#### Scenario: From a gate that was off
+- **WHEN** a person goes on from the gate `plan` of a run in which it was switched off
+- **THEN** the new run waits at `plan`
 
 #### Scenario: The kernel stops in the middle
 - **WHEN** the kernel is killed at any of its writes while such a run is at work
@@ -40,7 +44,7 @@ The new run SHALL NOT launch a visit from before the chosen one. A table SHALL s
 
 ### Requirement: A person changes what the steps take in
 
-A person MAY change an input of the run, a memory, a thing that an earlier step gave, and the comment and the fields of an answer, with `--input`, `--memory`, `--thing`, `--comment` and `--field`. The new run SHALL record each change as the entry `loom.change`, and `loom status` and the document of the run SHALL name it. A changed thing SHALL be an artifact of the new run, made by who changed it. A changed answer SHALL count as given at that moment.
+A person MAY change an input of the run, a memory, a thing that an earlier step gave, and the comment and the fields of an answer, with `--input`, `--memory`, `--thing`, `--comment` and `--field`. The new run SHALL record each change as the entry `loom.change`, and `loom status` and the document of the run SHALL name it. A changed thing SHALL be an artifact of the new run, made by who changed it, also when the step wrote it through a memory. The artifact that the memory names SHALL then stay as it is. A changed answer SHALL count as given at that moment.
 
 #### Scenario: A better plan
 - **WHEN** a person goes on from `research` with other `angles` of `scope`
@@ -68,7 +72,7 @@ The kernel MUST refuse to go on from a run that has not ended, from a step or a 
 
 ### Requirement: A changed workflow is used only when the person says so
 
-When the workflow, or the code of a step from there on, is not what it was in the earlier run, the kernel MUST refuse and name the steps that it knows to have changed. With `--with-changes` the new run SHALL use the workflow as it is now, and record that.
+When the workflow, or the code of a step from there on, is not what it was in the earlier run, the kernel MUST refuse and name the steps that it knows to have changed. Of a step that the earlier run never came to, the kernel SHALL compare the code of its own module, and not that of a module which it calls, because no visit says what that one was. With `--with-changes` the new run SHALL use the workflow as it is now, and record that.
 
 #### Scenario: A module was edited in between
 - **WHEN** a person edits the module of `write` and goes on from `research`
@@ -76,7 +80,7 @@ When the workflow, or the code of a step from there on, is not what it was in th
 
 ### Requirement: The web API goes on from a step
 
-`GET /api/runs/<run>/go-on?step=<step>&visit=<number>` SHALL answer what the step took in there, each thing with its source and its text. `POST /api/runs/<run>/go-on` SHALL create the run, with `step`, `visit`, `inputs`, `memory`, `things`, `comments`, `fields`, `with_changes`, `started_by` and `key`, and answer as a start does. It SHALL answer 404 for an unknown run, 409 for a workflow that has changed, and 400 for any other refusal and for a field that it does not know.
+`GET /api/runs/<run>/go-on?step=<step>&visit=<number>` SHALL answer what the step took in there, each thing with its source and its text. It SHALL leave out the question of a workflow that reads a snapshot, because no other one is taken. `POST /api/runs/<run>/go-on` SHALL create the run, with `step`, `visit`, `inputs`, `memory`, `things`, `comments`, `fields`, `with_changes`, `started_by` and `key`, and answer as a start does. It SHALL answer 404 for an unknown run, 409 for a workflow that has changed, and 400 for any other refusal and for a field that it does not know.
 
 #### Scenario: A program sends the same request twice
 - **WHEN** a program sends a go-on with a `key` twice
@@ -84,7 +88,7 @@ When the workflow, or the code of a step from there on, is not what it was in th
 
 ### Requirement: Nothing goes out a second time before a person allows it
 
-In a run that goes on, the kernel MUST NOT launch a step whose grants let it change something outside before a person has allowed that step in that run. The run SHALL wait there, and the entry `loom.hold` SHALL name the grants. `GET` of the connector `http` and `read` of the connector `github` change nothing, and every other act does. A workflow step SHALL count with the steps inside it.
+In a run that goes on, the kernel MUST NOT launch a step that may change something outside before a person has allowed that step in that run. The run SHALL wait there, and the entry `loom.hold` SHALL name the grants and the keys. A step may change something when its grants let it, and when it holds a key itself (`secrets`), because Loom cannot see what it does with that key. `GET` of the connector `http` and `read` of the connector `github` change nothing, and every other act does. A workflow step SHALL count with the steps inside it.
 
 #### Scenario: A run that pushed
 - **WHEN** a person goes on from a step before the push of a run that pushed
@@ -94,13 +98,17 @@ In a run that goes on, the kernel MUST NOT launch a step whose grants let it cha
 - **WHEN** a run goes on through a step whose only act is `read`
 - **THEN** the step is launched, and nobody is asked
 
+#### Scenario: A step that holds a key
+- **WHEN** a run goes on through a step that names a key under `secrets`
+- **THEN** the run waits at that step, and the text names the variable of the key
+
 #### Scenario: A first run
 - **WHEN** a person starts a run of the same workflow with `loom run`
 - **THEN** no step is held
 
 ### Requirement: A person allows the step or ends the run
 
-A run that waits before such a step SHALL be shown as a waiting gate of the gate kind `choice`, with the id of the step, a text that names the acts, and the answers `allow` and `abandon`. The command line, the viewer and the web API SHALL take them. The kernel MUST refuse any other answer, and feedback with it. `abandon` SHALL end the run.
+A run that waits before such a step SHALL be shown as a waiting gate of the gate kind `choice`, with the id of the step, a text that names the acts and the keys, and the answers `allow` and `abandon`. The command line, the viewer and the web API SHALL take them. The kernel MUST refuse any other answer, and feedback with it. `abandon` SHALL end the run.
 
 #### Scenario: A person allows the push
 - **WHEN** a person answers `allow`
@@ -112,11 +120,19 @@ A run that waits before such a step SHALL be shown as a waiting gate of the gate
 
 ### Requirement: A yes counts for one step in one run
 
-The answer `allow` SHALL be recorded as `loom.allow` and SHALL count for that step in that run, for each of its visits. It SHALL be no answer that a step can take in.
+The answer `allow` SHALL be recorded as `loom.allow` and SHALL count for that step in that run, for each of its visits. It SHALL be no answer that a step can take in. When a launch of an allowed step broke off after it may have changed something outside, the kernel MUST NOT launch the step again before a person allows it once more. That SHALL also hold for a step of a run inside a run that goes on. The launches that broke off SHALL stay counted.
 
 #### Scenario: The next step that pushes
 - **WHEN** a later step of the same run may change something outside too
 - **THEN** the run waits again before that step
+
+#### Scenario: The kernel stops after the push
+- **WHEN** the kernel is killed after an allowed step has pushed and before the step has ended
+- **THEN** the run waits at that step again, and the service gets no second push until a person allows it
+
+#### Scenario: The launch fails before any call
+- **WHEN** the launch of an allowed step without a key fails before it called anything
+- **THEN** the step is launched again, and nobody is asked
 
 #### Scenario: A run that goes on from an allowed one
 - **WHEN** a person goes on from a run in which they allowed the step

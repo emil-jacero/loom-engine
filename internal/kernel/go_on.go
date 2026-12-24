@@ -125,8 +125,12 @@ func (s *SQLite) GoOnFrom(g GoOn, wf LoadedWorkflow) (Run, error) {
 	if changed != nil && !g.WithChanges {
 		return Run{}, changed
 	}
-	// The gates that were off stay off. One that can no longer be off waits.
+	// The gates that were off stay off. One that can no longer be off waits, and
+	// so does the one from which the person goes on, because they want to answer.
 	for _, gate := range old.Topology.GatesOff() {
+		if gate == g.Step {
+			continue
+		}
 		if err := top.SwitchOff(gate); err != nil && changed == nil {
 			return Run{}, err
 		}
@@ -377,9 +381,6 @@ func (s *SQLite) changeWhatWasSaid(r *Run, g GoOn, taken []Visit, history []Entr
 		if !ok {
 			return refuse("the step %s gave no %q before %s", id, name, g.Step)
 		}
-		if ref.Memory != "" {
-			return refuse("%q of the step %s went into the memory %s: add a revision of that artifact and bind it", name, id, ref.Memory)
-		}
 		content := g.Things[at]
 		if ref.Data {
 			if !json.Valid(content) {
@@ -400,7 +401,9 @@ func (s *SQLite) changeWhatWasSaid(r *Run, g GoOn, taken []Visit, history []Entr
 		if digest == ref.Digest {
 			continue
 		}
-		ref.Digest, ref.Fields, ref.Facts, ref.Revision = digest, values, nil, 0
+		// What a step wrote through a memory is an artifact of the project. That
+		// one stays, and the changed thing belongs to the new run alone.
+		ref.Digest, ref.Fields, ref.Facts, ref.Revision, ref.Memory = digest, values, nil, 0, ""
 		ref.Why = fmt.Sprintf("What the step %s gave in the run %s, changed before this run went on.", id, g.Run)
 		c := Change{What: "step/" + at, Thing: &ref}
 		if ref.Data {
@@ -575,7 +578,7 @@ func (s *SQLite) CanChange(run, stepID string, visit int) (Visit, []Taken, error
 		step.Takes = nil
 		for _, name := range step.GateShows() {
 			for _, giver := range slices.Backward(before) {
-				if ref, ok := thingOf(giver, name); ok && giver.Event == EventStepEnd && ref.Memory == "" {
+				if _, ok := thingOf(giver, name); ok && giver.Event == EventStepEnd {
 					step.Takes = append(step.Takes, Take{Step: giver.Step, Name: name})
 					break
 				}
@@ -589,6 +592,9 @@ func (s *SQLite) CanChange(run, stepID string, visit int) (Visit, []Taken, error
 	things := []Taken{}
 	input := members(b.Input)
 	for _, name := range runInputs {
+		if name == InputQuestion && old.Topology.Snapshot != nil {
+			continue // it names what was frozen, and changeInputs refuses another
+		}
 		if value, ok := input[name]; ok || name == InputPrompt && slices.Contains(step.Takes, Take{Input: name}) {
 			things = append(things, Taken{What: "input/" + name, Text: textOf(value)})
 		}
