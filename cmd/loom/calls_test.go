@@ -9,6 +9,35 @@ import (
 	"github.com/emil-jacero/loom-engine/internal/kernel"
 )
 
+func TestStatusSaysWhatARunCost(t *testing.T) {
+	// Fails when: a person cannot see what a run cost, or sees a cost for a run that called no model
+	store, err := kernel.OpenSQLite(filepath.Join(t.TempDir(), "loom.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	r := kernel.NewRun(kernel.NewRunID(), "module", "digest", kernel.Topology{Name: "toy", Entry: "a", Steps: []kernel.Step{{ID: "a", Kind: kernel.KindAgent, Module: "m"}}}, []byte(`{"question": "why?"}`))
+	if err := store.CreateRun(r); err != nil {
+		t.Fatal(err)
+	}
+	show := func() string {
+		var out bytes.Buffer
+		if err := status(store, kernel.Artifacts{Dir: t.TempDir()}, []string{r.ID}, &out); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	if got := show(); strings.Contains(got, "cost") {
+		t.Errorf("before a model call:\n%s", got)
+	}
+	if err := store.CallStart(kernel.ModelCallStart{Run: r.ID, Step: "a", Call: "c-1", Model: "m"}, []byte("{}")); err != nil {
+		t.Fatal(err)
+	}
+	if got := show(); !strings.Contains(got, "cost      $0.0000 for 0 model calls so far, and 1 model call at work\n") {
+		t.Errorf("while the first call is under way:\n%s", got)
+	}
+}
+
 func TestCallsListsWhoAskedForWhomAndWhatCameOfIt(t *testing.T) {
 	// Fails when: a person cannot see what a program did outside, sees the call of a step among them, or gets the oldest calls in place of the newest
 	store, err := kernel.OpenSQLite(filepath.Join(t.TempDir(), "loom.db"))

@@ -360,6 +360,7 @@ A program outside the `loom` command drives Loom over the web API of the viewer.
 | `POST /api/feedback` | Stores a comment or a correction: `{"target": {"artifact", "revision", "selector": {"field"} or {"quote"}}, "kind", "value", "reason"}`. |
 | `GET /api/news?after=<n>` | The news, a stream of server-sent events. |
 | `POST /api/outside-calls` | Makes one call to the outside through the gateway, for a program that is no step ("A call of a program"). |
+| `GET /api/costs?run=&started_by=&since=` | What runs cost ("What a run costs"). |
 
 - **An error** is `{"error": "<sentence>"}` with a fitting status, for every route under `/api/`.
 - **An address** is one part of the path, so a slash in it is written `%2F`: `/api/artifacts/loom:r-3fa91c%2Freport.md`. A name with no `loom:` works too.
@@ -771,6 +772,27 @@ It answers `{"call": "o-3fa91c22b071", "outcome": "passed", "status": 200, "head
 
 `loom calls` lists these calls, because they belong to no run.
 
+## What a run costs
+
+Loom works the cost of a run out from its model calls, when somebody asks. `loom status <run>` shows it on the line `cost`, and `GET /api/costs` gives it to a program:
+
+```sh
+curl -G http://127.0.0.1:7420/api/costs --data-urlencode 'started_by=automation:new advisories' --data-urlencode 'since=2026-12-24T00:00:00+01:00'
+```
+
+```json
+{"currency": "USD", "cost": null, "known_cost": 0.4213, "calls": 14, "open_calls": 0,
+ "unknown": [{"model": "some-model", "calls": 2, "why": "the list of prices does not name the model"}],
+ "runs": [{"run": "r-3fa91c", "workflow": "advisories", "status": "delivered", "started": "...", "started_by": {...},
+           "cost": 0.4213, "known_cost": 0.4213, "calls": 12, "open_calls": 0, "unknown": []}]}
+```
+
+- **`cost` is `null` when the cost of one call is not known,** and never 0 for that reason. `known_cost` is the sum of the others, and `unknown` says why. A program that holds a budget decides what it does then.
+- **While a run works,** the cost is that of the calls that have ended. `open_calls` are the others.
+- **`since` goes by the start of a run.** So a run counts whole, on the day on which it was started.
+- **The cost of a run holds that of its inner runs.** `started_by` finds the outer one. `started_by=automation` finds the runs of every automation.
+- **These are list prices,** from `internal/kernel/prices.json` as it was on the day of the call. The bill can differ: by a discount, by a price that changed after the date of the list, and by what a reply that broke off had taken. An error reply counts as free. Costs outside the model, such as a search service, are not in it.
+
 ## The engine
 
 Loom runs each step and each page on a Dagger engine of its own, a container named `loom-engine` with no network (ADR 0036). The first launch starts it, which takes some seconds, and it stays for the next run. The gateway of a running `loom` is its one way out. The spec `closed-engine` holds the exact behaviour.
@@ -799,7 +821,7 @@ Loom runs each step and each page on a Dagger engine of its own, a container nam
 - The end entry also holds three things that nobody can work out later:
   - `first_word_ms`, the time from the sending of the call to the first word of the reply. It is missing when no word arrived.
   - `goes_on_from`, the earlier call of the launch that this one goes on from, and `changed`, the first thing that changed since: `model`, `tools`, `system`, `messages`, `settings` or `nothing`. A provider reads the start of a request from its cache only as far as nothing changed, so this says why a call missed the cache. Both are empty for a call that starts a conversation.
-  - `prices`, the list prices of the model in US dollars for a million tokens, with the date of the list. `known` is `false` for a model that the list does not name. `long_prompt`, `fast` and `us_multiplier` are the other prices of the model. The `usage` of the call says which of them held. No sum is stored. The list is `internal/kernel/prices.json`, and it is only as new as its date.
+  - `prices`, the list prices of the model in US dollars for a million tokens, with the date of the list. `known` is `false` for a model that the list does not name. `long_prompt`, `fast` and `us_multiplier` are the other prices of the model. The `usage` of the call says which of them held. No sum is stored ("What a run costs"). The list is `internal/kernel/prices.json`, and it is only as new as its date.
 - The status is `ok` for a reply that ended normally, `error` for an error reply or a model API that could not be reached, `refused` for a reply that called a tool the step does not allow, and `cut` for a stream that ended early.
 - The proxy reads at most 256 MiB of a request body or a reply body. A longer request is not sent. A reply that is longer, JSON or streamed, reaches the step only up to 256 MiB and is then broken off. The call ends with the status `error`, and the journal keeps exactly the bytes that the step got, so nothing is shortened behind its back.
 - A call whose start entry cannot be written is not sent, and the step gets an API error. A launch in which an end entry cannot be written fails, and the kernel retries it as any failed launch.

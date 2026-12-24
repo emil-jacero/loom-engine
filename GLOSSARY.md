@@ -144,6 +144,10 @@ _Avoid_: Idempotency key, token, run id
 One call to a service outside Loom through the gateway. The journal keeps it, also when it was refused.
 _Avoid_: Request, egress
 
+**Cost**:
+What the model calls of a run cost at list prices, worked out when somebody asks. It is not known when that of one call is not known.
+_Avoid_: Spend, price (what one token costs), bill
+
 **Process step**:
 A step that runs a program with no model. Its launch has no way to a model.
 _Avoid_: Script step, code step, tool step

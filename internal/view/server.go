@@ -183,6 +183,7 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/feedback", s.give)
 	mux.HandleFunc("GET /api/news", s.news)
 	mux.HandleFunc("POST /api/outside-calls", s.callOutside)
+	mux.HandleFunc("GET /api/costs", s.costs)
 	mux.HandleFunc("GET /api/bodies/{digest}", s.body)
 	mux.HandleFunc("GET /api/workflows", s.workflows)
 	mux.HandleFunc("GET /api/workflows/{name}/drawing", s.drawing)

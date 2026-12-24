@@ -621,6 +621,12 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 	if used != nil {
 		fmt.Fprintf(out, "network   %s\n", used)
 	}
+	// What the run cost, for a run that called a model.
+	if cost, _, err := store.Costs(kernel.CostQuery{Run: r.ID}); err != nil {
+		return err
+	} else if cost.Calls+cost.Open > 0 {
+		fmt.Fprintf(out, "cost      %s\n", cost)
+	}
 
 	// The last step that ended shows what a gate asks about, or why a run
 	// was abandoned. Every artifact is listed with the file that holds it.
