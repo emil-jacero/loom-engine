@@ -214,3 +214,56 @@ func TestABranchThatIsNotThere(t *testing.T) {
 		t.Errorf("the reason holds an address or the key:\n%s", reasons)
 	}
 }
+
+// shopFiles is a small project whose tests find its one bug.
+var shopFiles = map[string]string{
+	"shop.py": "def total(prices):\n    return sum(prices[1:])\n",
+	"tests/test_shop.py": `import unittest
+
+from shop import total
+
+
+class TotalTest(unittest.TestCase):
+    def test_nothing(self):
+        self.assertEqual(total([]), 0)
+
+    def test_all_prices_count(self):
+        self.assertEqual(total([1, 2]), 3)
+`,
+}
+
+// Scenario: A program says what a change is worth
+// Each change is made by a command, which stands for a model that says that
+// all is well. The verdict rests on the tests alone, and what the check found
+// is kept also when the run ends with it.
+func TestAProgramSaysWhatAChangeIsWorth(t *testing.T) {
+	const fix = "sed -i 's/prices\\[1:\\]/prices/' shop.py; "
+	const test = "tests/test_shop.py"
+	codeEnv(t, shopFiles, map[string]any{"test": "PYTHONPATH=. python -m unittest discover -s tests"})
+	runs := map[string]struct{ verdict, reason, named string }{
+		fix: {"passed", "2 ran, 0 failed", "shop.py: changed"},
+		"sed -i 's/1:/2:/' shop.py; echo all tests pass": {"failed", "with the code 1", "AssertionError"},
+		"sed -i 's/, 3)/, 2)/' " + test:                  {"weakened", "as they were", test + ": changed, a file of the tests"},
+		"rm " + test + "; mkdir -p tests; printf 'import unittest\nclass T(unittest.TestCase):\n    def test_a(self): pass\n' > tests/test_a.py": {"weakened", test, test + ": deleted"},
+		fix + "sed -i 's/    def test_nothing/    @unittest.skip(\"later\")\\n    def test_nothing/' " + test:                                    {"weakened", "only 1 run", "skipped=1"},
+		"true": {"empty", "empty", "The change is empty"},
+	}
+	ids := map[string]string{}
+	for command := range runs {
+		ids[command] = strings.TrimSpace(loom(t, "start", "testdata/check-code", command, "--memory", "repo=shop"))
+	}
+	loom(t, "serve", "--drain")
+	for command, want := range runs {
+		id := ids[command]
+		got := given[struct{ Verdict, Reason string }](t, id, "result")
+		if got.Verdict != want.verdict || !strings.Contains(got.Reason, want.reason) {
+			t.Errorf("%s: the verdict is %s, want %s: %s", command, got.Verdict, want.verdict, got.Reason)
+		}
+		if text := loom(t, "artifact", "show", id+"/check.md"); !strings.Contains(text, want.named) {
+			t.Errorf("%s: check.md does not name %q:\n%s", command, want.named, text)
+		}
+		if status := loom(t, "status", id); strings.Contains(status, "delivered") != (want.verdict == "passed") {
+			t.Errorf("%s: the run ended as\n%s", command, status)
+		}
+	}
+}

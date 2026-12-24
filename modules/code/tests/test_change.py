@@ -45,6 +45,10 @@ class ChangeTest(unittest.TestCase):
             with self.subTest(want), self.assertRaisesRegex(ValueError, want):
                 change.given(given)
 
+    def test_an_empty_change(self):
+        self.assertEqual(change.diff(change.write(BASE, "")), "")
+        self.assertEqual(change.diff(change.write(BASE, "diff --git a/x b/x\n")), "diff --git a/x b/x\n")
+
     def test_the_files_of_a_change(self):
         self.assertEqual(change.files("M\0a b\0D\0c\0"), {"a b": "M", "c": "D"})
         self.assertEqual(change.files(""), {})

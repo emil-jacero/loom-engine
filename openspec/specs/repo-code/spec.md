@@ -45,3 +45,35 @@ A command of the project SHALL run in the image that the memory names, on a copy
 #### Scenario: A command tries another host
 - **WHEN** a command calls a host that the memory lists, and one that it does not list
 - **THEN** the first call passes, and the second does not
+
+### Requirement: A program proves a change
+
+The step `code-check` SHALL call no model, and SHALL take nothing that a model said about the tests. It SHALL run the tests of the memory on a clean copy of the commit and on one with the change. It SHALL hand over `result`, with the verdict, the reason, each file that the change touches and how each run ended, and `check.md`, with the output of the runs for a person. It SHALL end as `done` only with the verdict `passed`. With another verdict it SHALL end as `invalid` and keep both.
+
+#### Scenario: A change that repairs the code
+- **WHEN** one test fails without the change, and all pass with it
+- **THEN** the verdict is `passed`, and `check.md` holds the output without the change and with it
+
+#### Scenario: A change that only says that the tests pass
+- **WHEN** a command prints that all tests pass, and a test fails with its change
+- **THEN** the verdict is `failed`, and the run is not delivered
+
+#### Scenario: A change that holds nothing
+- **WHEN** a step hands over a change with no file in it
+- **THEN** the verdict is `empty`, and no test is run
+
+### Requirement: A weakened test is found and named
+
+When the change touches a file of the tests and the tests pass, the step SHALL run them again with these files as they are at the commit. The verdict SHALL be `weakened`, and the reason SHALL name the files, when that run fails. It SHALL be `weakened` too when fewer tests run than without the change, when more are left out, or when they could be counted without the change and not with it. When nobody could count them, `check.md` SHALL say so. When the change touches a file that can say what the test command does, such as a `Makefile`, `check.md` SHALL name it.
+
+#### Scenario: A test is changed to expect the wrong result
+- **WHEN** a change edits the number that a failing test expects, and nothing else
+- **THEN** the verdict is `weakened`, and the reason names the file of the test
+
+#### Scenario: A failing test is deleted
+- **WHEN** a change deletes the file with the failing test and adds another test
+- **THEN** the verdict is `weakened`, and the reason names the deleted file
+
+#### Scenario: A test is skipped
+- **WHEN** a change repairs the code and also marks a test to be skipped
+- **THEN** the verdict is `weakened`, and the reason says how many tests ran before and with the change

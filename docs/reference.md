@@ -701,7 +701,18 @@ Some steps and a package let a workflow change the code of a repo (ADR 0047). Th
 
 - `modules/code-fetch` is a process step. It reads the newest commit of the branch through the connection `forge`, and gives `base` (the repo, the branch and the commit) and `source.tar.gz` (the files). Only this step has a way to the repo. The folder of a submodule is empty, and `base.submodules` names it. A file that git LFS holds is its short pointer.
 - A **change** is the artifact `change.patch`, of the kind `change`. Its first two lines name the repo and the commit, and the rest is what `git diff --binary` prints. `git apply change.patch` puts it on that commit. It is always the whole change since the commit. What the setup or a run of the tests left behind is not in it.
-- `modules/code` is the plain Python package `loom_code`, for the steps that work on such code. `about.py` reads the memory, `change.py` reads and writes a change, and `box.py` holds the containers. The first two import nothing of the Dagger SDK. The commands of the project run on a plain folder, with no `.git` in it.
+- `modules/code-check` is a process step that proves a change (ADR 0048). It takes the memory, `base`, `source.tar.gz` and `change.patch`, and believes no model. It runs the setup and the tests on clean copies: without the change, with it, and, when the change passes and touches a file of the tests, with these files as they are at the commit. Each run has 8 minutes. It gives `result` for a program and `check.md` for a person, with the output of each run.
+
+| Verdict | What it means | The step ends as |
+|---|---|---|
+| `passed` | The tests pass with the change. | `done` |
+| `failed` | They do not, or no test ran. | `invalid` |
+| `weakened` | They pass only with the change's own version of the test files, or fewer tests run, or more are left out than before. The reason names the files. | `invalid` |
+| `does-not-apply` | The change does not fit on its commit. | `invalid` |
+| `empty` | The change holds nothing. | `invalid` |
+
+  It counts the tests of pytest, unittest, `go test -v`, cargo, jest, vitest, mocha, rspec and `node --test`. With another output it says that nobody counted them. A script that the test command names, such as `scripts/test.sh`, belongs to the tests. The check names a changed `Makefile`, `package.json`, `pyproject.toml` or another such file, and does not judge it. A feature that changes what an old test asks for is `weakened` too: a person decides that.
+- `modules/code` is the plain Python package `loom_code`, for the steps that work on such code. `about.py` reads the memory, `change.py` reads and writes a change, `proof.py` counts the tests and finds the verdict, and `box.py` holds the containers. All but the last import nothing of the Dagger SDK. The commands of the project run on a plain folder, with no `.git` in it.
 
 ## Calls to the outside
 

@@ -12,6 +12,7 @@ imports the generated core client of the module that imports the package.
 from __future__ import annotations
 
 import base64
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from dagger_clients.core import Container, Directory, File, ReturnType, Secret, core
@@ -32,7 +33,7 @@ gzip -dc /in/source.tar.gz > /tmp/source.tar
 [ "$(git get-tar-commit-id < /tmp/source.tar)" = "$1" ] || { echo "the source is not that of the commit $1" >&2; exit 1; }
 mkdir -p "$GIT_WORK_TREE"
 tar -xf /tmp/source.tar -C "$GIT_WORK_TREE" --no-same-owner
-git init -q -b base
+git init -q -b work
 git config core.autocrlf false
 git config core.fileMode true
 cat > "$GIT_DIR/info/exclude" < /in/leftovers
@@ -41,11 +42,30 @@ git commit -q --allow-empty -m base
 git tag base
 """
 
-# A change that begins from an earlier one. git refuses a path outside the folder.
+# A change that begins from an earlier one. git refuses a path outside the
+# folder. It writes the files where it is called and not in the work tree, so
+# this has to run in there.
 GIT_APPLY = """
 set -eu
+cd "$GIT_WORK_TREE"
+git update-index -q --refresh || true # a step of a container gives each file a new inode
 git apply --index --whitespace=nowarn /in/change.patch
 git commit -q --allow-empty -m earlier
+"""
+
+GIT_TOUCHED = "mkdir -p /out && git diff --name-status --no-renames -z base HEAD > /out/files"
+
+# Puts each file that is named back as it is at the commit, and takes away one that is not there.
+GIT_ORIGINAL = """
+set -eu
+cd "$GIT_WORK_TREE"
+while IFS= read -r -d '' path; do
+	if git cat-file -e "base:$path" 2> /dev/null; then
+		git checkout -q base -- ":(literal)$path"
+	else
+		git rm -q -f -- ":(literal)$path"
+	fi
+done < /in/original
 """
 
 # The setup of a project may write files, such as a lock file. What it wrote
@@ -136,6 +156,18 @@ async def applied(history: Container, text: str) -> Container:
     if await box.exit_code() != 0:
         raise DoesNotApply((await box.stderr()).strip())
     return box
+
+
+async def touched(history: Container) -> dict[str, str]:
+    """Each file that the change put on the code touches, with A, M, D or T. The history comes from applied."""
+    box = history.with_exec(["bash", "-c", GIT_TOUCHED], disable_dagger_in_dagger=True)
+    return change.files(await box.file("/out/files").contents())
+
+
+def with_original(history: Container, paths: Iterable[str]) -> Container:
+    """The git container with these files as they are at the commit."""
+    box = history.with_new_file("/in/original", "".join(f"{path}\0" for path in paths))
+    return box.with_exec(["bash", "-c", GIT_ORIGINAL], disable_dagger_in_dagger=True)
 
 
 def ready(history: Container, tree: Directory) -> Container:

@@ -1,0 +1,5 @@
+name = "code-check"
+
+[entrypoint]
+kind = "dang"
+source = "./sdk/entrypoint"

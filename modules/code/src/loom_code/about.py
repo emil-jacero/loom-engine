@@ -35,7 +35,9 @@ class Repo:
     test_files: tuple[str, ...] = ()  # more patterns of files that belong to the tests
 
     def is_test(self, path: str) -> bool:
-        """Whether a file belongs to the tests."""
+        """Whether a file belongs to the tests. A script that the test command names does too."""
+        if path in {part.removeprefix("./") for part in re.split(r"[\s;&|()'\"]+", self.test)}:
+            return True
         return any(matches(pattern, path) for pattern in TEST_FILES + self.test_files)
 
 

@@ -192,7 +192,7 @@ Each workflow of the repo SHALL be a folder under `workflows/`: `stub`, `stub-fi
 
 #### Scenario: The root modules folder holds only shared modules
 - **WHEN** a person lists `modules/`
-- **THEN** it holds `tools`, `snapshot`, `plannotator`, `role`, `code` and `code-fetch`, and no module that a manifest names as an agent step
+- **THEN** it holds `tools`, `snapshot`, `plannotator`, `role`, `code`, `code-fetch` and `code-check`, and no module that a manifest names as an agent step
 
 ### Requirement: The end-to-end scripts start workflow folders
 

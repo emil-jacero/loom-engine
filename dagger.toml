@@ -21,6 +21,10 @@ name = "snapshot"
 is-module = true
 name = "code-fetch"
 
+[sdks.python.scopes."modules/code-check"]
+is-module = true
+name = "code-check"
+
 [sdks.python.scopes."workflows/stub/modules/scope"]
 is-module = true
 name = "stub-scope"

@@ -65,6 +65,7 @@ class TestFilesTest(unittest.TestCase):
             "web/a.spec.ts", "tox.ini", "checks/one.sh", "a.golden",
         ):  # fmt: skip
             self.assertTrue(repo.is_test(path), path)
+        self.assertTrue(about.read(bundle(test="sh ./scripts/test.sh -q")).is_test("scripts/test.sh"))
         for path in ("src/shop.py", "latest/a.py", "contest.py", "mytests.py", "src/checks/one.sh", "a/b.golden", "README.md"):
             self.assertFalse(repo.is_test(path), path)
 

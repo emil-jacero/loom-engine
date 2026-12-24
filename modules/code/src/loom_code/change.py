@@ -28,6 +28,11 @@ def read(text: str) -> tuple[str, str]:
     return head[1], head[2]
 
 
+def diff(text: str) -> str:
+    """Return the change without its first lines. It is empty when nothing changed."""
+    return text[re.match(r"(?:Loom-\w+: .*\n)*\n*", text).end() :]
+
+
 def artifact(base: dict, diff: str, why: str) -> dict:
     """Return the change as a step hands it over."""
     return {
