@@ -66,6 +66,9 @@ func (g Grant) check() error {
 			return errors.New("is for hosts and has acts or on, and a step only reads from a host")
 		}
 		for _, host := range g.Hosts {
+			if wholeMemoryValue(host) {
+				continue
+			}
 			if err := CheckHost(host); err != nil {
 				return fmt.Errorf("names the host %q, which %w", host, err)
 			}

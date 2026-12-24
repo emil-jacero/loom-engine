@@ -177,3 +177,27 @@ A step that names `secrets` in its manifest SHALL get them as before.
 #### Scenario: A step with a secret and no grant
 - **WHEN** a step has an entry in `secrets` and no `grants`
 - **THEN** its function gets the value as a Dagger secret, and the file of connections is not needed
+
+### Requirement: A grant may read a value of a memory
+
+An entry of `on` MAY hold `{memory:<name>/<pointer>}`, and an entry of `hosts` MAY be one. It SHALL stand for the value at that JSON Pointer in the memory of the run. The kernel SHALL put the value in before the launch, and the gateway SHALL see a grant like any other. In `on` the value SHALL be one text with no space and none of `*`, `#`, `{` and `}`. In `hosts` it SHALL be a list of hosts, and a list that is empty or not there SHALL give the step no host.
+
+#### Scenario: One text says which repo and which hosts
+- **WHEN** a step has a grant to read `{memory:repo/repo}` and a grant for the hosts `{memory:repo/hosts}`, and the memory `repo` holds `{"repo": "me/shop", "hosts": ["pypi.org"]}`
+- **THEN** the step may read `me/shop` and reach `pypi.org`, and nothing else
+
+#### Scenario: A value that is not exactly one repo
+- **WHEN** the memory holds the repo `me/*`, `me/shop#main`, `me`, `me/shop/api` or `me/..`, and the connection is one to GitHub
+- **THEN** `loom start` fails and starts no run
+
+### Requirement: Only a person writes what a grant reads
+
+A memory that a grant reads SHALL be declared and taken by the step, SHALL be JSON, and SHALL NOT have `write`. `loom start` SHALL refuse a run when that memory is bound to nothing, or to a revision that a run or a program made.
+
+#### Scenario: A step could choose what it may reach
+- **WHEN** a workflow has a grant that reads a memory with `write`
+- **THEN** `loom check` fails and names the step and the memory
+
+#### Scenario: A run wrote the revision
+- **WHEN** a person binds a revision to that memory that a run made, or one that a program made
+- **THEN** `loom start` fails, says that no person made it, and starts no run

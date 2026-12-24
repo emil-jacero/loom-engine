@@ -402,14 +402,18 @@ func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 			return fmt.Errorf("start: --without: %w", err)
 		}
 	}
-	if err := wf.Topology.CheckGrants(); err != nil {
-		return fmt.Errorf("start: %w", err)
-	}
 	module, digest, topology, pinned := wf.Dir, wf.Digest, wf.Topology, wf.Modules
 	artifacts := kernel.Artifacts{Dir: filepath.Join(env("LOOM_HOME", ".loom"), "artifacts")}
 	bound, err := bindMemory(store, artifacts, topology, memory)
 	if err != nil {
 		return err
+	}
+	granted, err := topology.GrantsWithMemory(grantMemory(store, artifacts, bound))
+	if err != nil {
+		return fmt.Errorf("start: %w", err)
+	}
+	if err := granted.CheckGrants(); err != nil {
+		return fmt.Errorf("start: %w", err)
 	}
 	fields := map[string]string{"question": pos[1]}
 	if prompt.count > 0 {

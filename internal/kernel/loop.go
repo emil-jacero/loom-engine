@@ -113,6 +113,15 @@ func (k *Kernel) next(ctx context.Context) (launch func() (bool, error), worked 
 		worked, err := k.leaveEnded(run, k.finish(run, Record{Outcome: Invalid, Error: changed.Error()}))
 		return nil, worked, err
 	}
+	step, err = step.grantsFromBundle(bundle)
+	if err != nil {
+		if err := k.Store.Begin(run, bundle); err != nil {
+			worked, err := k.leaveEnded(run, err)
+			return nil, worked, err
+		}
+		worked, err := k.leaveEnded(run, k.finish(run, Record{Outcome: Invalid, Error: "the grants of the step: " + err.Error()}))
+		return nil, worked, err
+	}
 	folders, remove, err := k.folders(run, step, bundle)
 	if err != nil {
 		return nil, false, fmt.Errorf("run %s: the folders of the step %q: %w", run.ID, step.ID, err)

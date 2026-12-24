@@ -62,6 +62,19 @@ func (githubConnector) checkAct(name string) error {
 	return fmt.Errorf("names the act %q, and the acts of the connector github are %s", name, strings.Join(githubActs, ", "))
 }
 
+// githubRepo is the full name of a repo. A name of dots only is a folder.
+var githubRepo = regexp.MustCompile(`^[A-Za-z0-9_.-]*[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_.-]*[A-Za-z0-9_-][A-Za-z0-9_.-]*$`)
+
+// checkThing refuses an entry that names something else than one repo. One
+// that ends in * may stop anywhere.
+func (githubConnector) checkThing(on string) error {
+	repo, _, _ := strings.Cut(on, "#")
+	if strings.HasSuffix(repo, "*") || githubRepo.MatchString(repo) {
+		return nil
+	}
+	return fmt.Errorf("is on %q, and a repo is written owner/name", on)
+}
+
 func (githubConnector) route(c Connection, path string) (string, string) {
 	if rest, ok := strings.CutPrefix(path, githubAPI); ok {
 		return c.APIURL, rest

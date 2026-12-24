@@ -220,7 +220,11 @@ func (t Topology) checkInside(s Step) error {
 		}
 	}
 	for _, in := range inner.Steps {
-		if err := grantsWithin(in.Grants, s.Grants); err != nil {
+		grants, err := asOuterGrants(in.Grants, s.Memory)
+		if err != nil {
+			return refuse("whose step %q %w", in.ID, err)
+		}
+		if err := grantsWithin(grants, s.Grants); err != nil {
 			return refuse("whose step %q %w: an inner run has at most the grants of the step that starts it", in.ID, err)
 		}
 	}
