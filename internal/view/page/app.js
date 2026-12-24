@@ -327,13 +327,20 @@ const replay = { at: null, playing: false, timer: 0, ask: 0 };
 // frameEvery is how long the replay shows each entry when it plays.
 const frameEvery = 700;
 
+// endedWell says whether a step came to an end that is no fault: it did its
+// work, it asks a person, or it hands the case up. Whether the run goes on
+// from there is the workflow's to say, and the end of the run shows it.
+function endedWell(s) {
+  return !s.error && ["done", "ask", "escalate"].includes(s.outcome);
+}
+
 // stepState gives the state of a step visit for its dot: done, failed,
 // waiting, running or none. Whether a visit runs comes from the run
 // document, which gives it as running.
 function stepState(s) {
+  if (endedWell(s)) return "done";
   if (s.status === "waiting") return "waiting";
   if (s.kind === "gate" && s.answer) return "done";
-  if (s.outcome === "done") return "done";
   if (s.outcome) return "failed";
   return s.running ? "running" : "";
 }
@@ -578,7 +585,7 @@ function drawTree(doc) {
       if (s.answer) row.append(el("span", "ans", s.answer));
       else if (s.status === "waiting") row.append(el("span", "ans waiting", "waiting"));
     } else if (s.outcome && s.outcome !== "done") {
-      row.append(el("span", "bad", s.outcome));
+      row.append(el("span", endedWell(s) ? "kd" : "bad", s.outcome));
     }
     const right = [];
     const d = s.status === "waiting" ? "" : duration(ms(s.ended || doc.run.updated) - ms(s.started));
@@ -599,7 +606,7 @@ function drawTree(doc) {
       lr.append(el("span", "dot " + (l.status === "failed" ? "failed" : l.status === "done" ? "done" : l.ended ? "" : stepState(s))));
       lr.append(el("span", "", `launch ${l.launch}`));
       if (l.status === "failed") lr.append(el("span", "bad", "failed, retried"));
-      else if (l.status && l.status !== "done") lr.append(el("span", "bad", l.status));
+      else if (l.status && l.status !== "done") lr.append(el("span", endedWell({ outcome: l.status }) ? "kd" : "bad", l.status));
       lr.append(el("span", "rt", l.calls.length === 1 ? "1 call" : `${l.calls.length} calls`));
       lr.addEventListener("click", () => {
         pickVisit(i, false);
@@ -718,11 +725,12 @@ function drawFeed(doc) {
       }
     });
     if (s.ended) {
-      const r = row(s.outcome === "done" ? "flow" : "retry", s.ended, doc);
+      const r = row(endedWell(s) ? "flow" : "retry", s.ended, doc);
       const hd = el("div", "hd");
       hd.append(el("b", "", names[i].name), el("span", "pth", `ended ${s.outcome || ""}`), ...goOnButton(s.id, s.visit));
       r.append(hd);
       if (s.error) r.append(el("div", "blk err", s.error));
+      if (s.says) r.append(el("p", "blk txt", s.says));
       sec.append(r);
     }
     feed.append(sec);
@@ -793,6 +801,7 @@ function drawStepDetail(body, doc) {
     ["Status", s.status],
     ["Outcome", s.outcome],
     ["Error", s.error],
+    ["Says", s.says],
     ["Gate kind", s.gate_kind],
     ["Answers", s.answers && s.answers.join(", ")],
     ["Answer", s.answer],
