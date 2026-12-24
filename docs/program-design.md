@@ -15,6 +15,7 @@ loom-engine/
 │   ├── envelope.go         # Envelope, ParseEnvelope
 │   ├── contract.go         # Take, Give, and the checks of loom check
 │   ├── contract_bundle.go  # fills the bundle with what a step takes
+│   ├── files.go            # the files that are no text: the folder a step gets, the folder it returns, the limit (ADR 0040)
 │   ├── contract_gives.go   # Handed: an envelope against what its step gives
 │   ├── kinds.go            # the kinds of a workflow, ReadFields
 │   ├── kinds_store.go      # the table field_values
@@ -71,6 +72,7 @@ loom-engine/
 │   └── tools/              # search, fetch
 ├── workflows/              # one folder for each workflow: workflow.json and modules/<step>/
 │   ├── deep-research/      # steps scope, research, write
+│   ├── stub-files/         # two process steps: one draws a picture, one reads it and a PDF
 │   ├── stub-item/          # a process step and an optional gate, with no model
 │   └── stub-list/          # a workflow step over a list, and a process step
 ├── test/modules/           # helper modules of tests: stub-page, read-snapshot, probe, outside
@@ -141,7 +143,7 @@ type Store interface {
     Get(id string) (Run, bool, error)    // one run
 }
 type Runner interface {
-    Launch(ctx context.Context, module string, s Step, bundle []byte, snapshotFolder string) ([]byte, error)
+    Launch(ctx context.Context, module string, s Step, bundle []byte, folders Folders) ([]byte, error) // Folders: the snapshot, the files taken, and where a returned folder goes
 }
 ```
 
@@ -184,7 +186,7 @@ A step gets what its `takes` name, and nothing else of the run. The kernel fills
  "answers": {"plan": {"step": "plan", "answer": "revise", "comment": "…"}}}
 ```
 
-`outputs` holds data by step and name, from the last visit of the step that ended as `done`. `files` holds the taken files in the same way. A stored run whose steps declare nothing gets the bundle of before: the whole input, every output, the last answer and every memory. Every step returns the envelope, with no Dagger-specific field:
+`outputs` holds data by step and name, from the last visit of the step that ended as `done`. `files` holds the taken files in the same way. A file that is no text has a `path` in the folder `files` in place of its `content` (ADR 0040). A stored run whose steps declare nothing gets the bundle of before: the whole input, every output, the last answer and every memory. Every step returns the envelope, with no Dagger-specific field:
 
 ```json
 {"outcome": "done",
