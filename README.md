@@ -88,7 +88,7 @@ A page of `loom open`, `loom review` or the viewer can be reached from your whol
 | `internal/view/` | The viewer that `loom view` serves: its page, and the code that turns a journal into what the page shows. |
 | `workflows/` | One folder for each workflow. |
 | `examples/` | A small program that drives Loom over its web API. |
-| `modules/` | Code that the workflows share: the web tools, the review page, the tools that read past runs, and the Python package of the roles. |
+| `modules/` | Code that the workflows share: the web tools, the review page, the tools that read past runs, the Python package of the roles, and the steps that work on the code of a repo. |
 | `test/` | The end-to-end scripts and the helper modules of the tests. |
 | `openspec/specs/` | The exact behaviour of each feature. |
 | `docs/` | The design, the roadmap, the decisions and the results. |

@@ -673,6 +673,36 @@ A run ends as `invalid` before any model call when it bound no memory, when the 
 
 `modules/role` holds the code that every role shares (ADR 0015). It is a plain Python package, `loom_role`, and no Dagger module, so `dagger.toml` does not list it. `chat.py` runs one conversation with a model on the Dagger engine. `role.py` checks a reply, sends a failed check back to the model once and builds the envelope of a step. `lessons.py` reads the lesson texts of the memory `recall` and builds the part of a prompt that holds them. `role.py` and `lessons.py` import nothing of the Dagger SDK, so their tests in `modules/role/tests` run with no engine. A module names the package in its own `pyproject.toml`: `loom-role` in its dependencies, and `loom-role = { path = "../../../../modules/role" }` under `[tool.uv.sources]`. No module holds a copy of this code.
 
+## The code of a repo
+
+Some steps and a package let a workflow change the code of a repo (ADR 0047). The spec `repo-code` holds the exact behaviour.
+
+**What a person writes about a repo** is one JSON object, a project artifact that a run binds to its memory `repo`:
+
+```json
+{
+  "repo": "acme/shop",
+  "image": "docker.io/library/python:3.14-slim",
+  "setup": "pip install -e . pytest",
+  "test": "pytest -q",
+  "hosts": ["pypi.org", "files.pythonhosted.org"]
+}
+```
+
+| Key | What it says |
+|---|---|
+| `repo` | The repo, as `owner/name`. |
+| `image` | The image in which its commands run. It has `sh`, `timeout` and `base64`, as the usual images have. |
+| `test` | The command that runs the tests. It ends with an error when a test fails. |
+| `branch` | The branch to begin from. Left out, it is the default branch of the repo. |
+| `setup` | A command that runs once before the tests, such as an install. What only it changed is no part of a change. |
+| `hosts` | The package servers that a command may reach. Left out, a command reaches nothing. |
+| `test_files` | More patterns of files that belong to the tests. The usual names are known, such as `tests/`, `test_*.py`, `*_test.go` and `*.spec.*`. |
+
+- `modules/code-fetch` is a process step. It reads the newest commit of the branch through the connection `forge`, and gives `base` (the repo, the branch and the commit) and `source.tar.gz` (the files). Only this step has a way to the repo. The folder of a submodule is empty, and `base.submodules` names it. A file that git LFS holds is its short pointer.
+- A **change** is the artifact `change.patch`, of the kind `change`. Its first two lines name the repo and the commit, and the rest is what `git diff --binary` prints. `git apply change.patch` puts it on that commit. It is always the whole change since the commit. What the setup or a run of the tests left behind is not in it.
+- `modules/code` is the plain Python package `loom_code`, for the steps that work on such code. `about.py` reads the memory, `change.py` reads and writes a change, and `box.py` holds the containers. The first two import nothing of the Dagger SDK. The commands of the project run on a plain folder, with no `.git` in it.
+
 ## Calls to the outside
 
 A step reaches a service outside Loom through the gateway of `loom serve`, and never holds the key (ADR 0033). It takes two things: the workflow says what the step may do, and a person connects the account.
@@ -688,6 +718,7 @@ A step reaches a service outside Loom through the gateway of `loom serve`, and n
 ```
 
 - An entry of `on` covers the thing that it names and every part of it after a `#`: `acme/shop` covers `acme/shop#main`. An entry that ends in `*` covers all that begins with the text before it. `{run}` stands for the id of the run.
+- An entry of `on` or `hosts` may read a value of a memory: `{memory:repo/repo}` is the value at `/repo` in the memory `repo` (ADR 0046). So a person says once, in the artifact that they bind, which repo a step may read and which hosts it may reach. The step takes that memory. In `on` the value is one plain name, with no space and none of `*`, `#`, `{` and `}`. In `hosts` the entry is the value and nothing else, and the value is a list. A list that is empty or not there gives no way out. `loom start` refuses a memory that is bound to nothing, and a revision that a run or a program made. `loom check` refuses a memory with `write`.
 - `hosts` is for reads with no key, such as packages. An entry is a plain name with no scheme and no `*`, and may have a port.
 
 **On the computer,** a person writes `~/.config/loom/connections.json`, or the file that `LOOM_CONNECTIONS` names:
@@ -707,7 +738,7 @@ A step reaches a service outside Loom through the gateway of `loom serve`, and n
 - `credential` says where the key is found, and is never the key: `env://NAME` in the environment of `loom serve`, `file://PATH`, or `cmd://COMMAND`. It is read at each call and has at least 8 characters. A command has 30 seconds and no terminal, so it cannot ask for a passphrase there.
 - `acts` is the most that any workflow may do through the connection. `on` and `workflows` limit it further, and may be left out.
 - `url` is the address of the service. It is `https`, except on this computer.
-- `loom start` refuses a workflow with a grant that the file does not cover. An entry `*` in `on` of a grant means everything that the connection allows. `loom check` does not read the file.
+- `loom start` refuses a workflow with a grant that the file does not cover, and one for GitHub on something that is not written `owner/name`. An entry `*` in `on` of a grant means everything that the connection allows. `loom check` does not read the file.
 
 | Connector | Acts | On |
 |---|---|---|
@@ -789,11 +820,11 @@ Loom runs each step and each page on a Dagger engine of its own, a container nam
 | Level | Command | Needs |
 |---|---|---|
 | Unit | `go test ./...` | Go |
-| Unit, Python | `python3 -m unittest discover -s modules/tools/tests`, the same for `workflows/deep-research/modules/scope/tests`, `workflows/deep-research/modules/research/tests`, `workflows/deep-research/modules/write/tests`, `modules/plannotator/tests`, `workflows/cve/modules/rate/tests`, `workflows/tender/modules/sort/tests`, `modules/role/tests`, `modules/snapshot/tests` and `workflows/recall/modules/distill/tests` | Python 3 |
+| Unit, Python | `python3 -m unittest discover -s modules/tools/tests`, the same for `workflows/deep-research/modules/scope/tests`, `workflows/deep-research/modules/research/tests`, `workflows/deep-research/modules/write/tests`, `modules/plannotator/tests`, `workflows/cve/modules/rate/tests`, `workflows/tender/modules/sort/tests`, `modules/role/tests`, `modules/code/tests`, `modules/snapshot/tests` and `workflows/recall/modules/distill/tests` | Python 3 |
 | Integration | `go test -tags integration ./...` | Docker, Dagger and git |
 | End to end | `sh test/restart.sh` and `sh test/stop.sh` | Dagger and Docker |
 
-`workflows/stub/` holds the research workflow with canned steps, in three step modules (`scope`, `research` and `write`). It calls no model, and the tests run on it. The helper modules of the tests are in `test/modules/`: `stub-page`, `read-snapshot`, `probe` and `outside`.
+`workflows/stub/` holds the research workflow with canned steps, in three step modules (`scope`, `research` and `write`). It calls no model, and the tests run on it. The helper modules of the tests are in `test/modules/`: `stub-page`, `read-snapshot`, `probe`, `outside` and `edit-code`.
 
 ## Dagger
 

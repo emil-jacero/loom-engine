@@ -21,6 +21,7 @@ for suite in workflows/*/modules/*/tests; do
   [ -d "$suite" ] && python3 -m unittest discover -s "$suite"
 done
 python3 -m unittest discover -s modules/role/tests
+python3 -m unittest discover -s modules/code/tests
 python3 -m unittest discover -s modules/snapshot/tests
 # The programs of the lesson test (milestone 8). The folder can be deleted, and this line then does nothing.
 if [ -d eval/lessons/tests ]; then python3 -m unittest discover -s eval/lessons/tests; fi

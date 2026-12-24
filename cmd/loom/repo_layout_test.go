@@ -54,10 +54,10 @@ func TestEveryWorkflowOfTheRepoIsAWorkflowFolderThatPassesLoomCheck(t *testing.T
 	assertNoStateCreated(t, home)
 }
 
-// Scenario: The root modules folder holds only shared modules: tools,
+// Scenario: The root modules folder holds only shared modules: code, code-fetch, tools,
 // snapshot, plannotator and role.
 func TestRootModulesFolderHoldsOnlySharedModules(t *testing.T) {
-	want := []string{"plannotator", "role", "snapshot", "tools"}
+	want := []string{"code", "code-fetch", "plannotator", "role", "snapshot", "tools"}
 	if got := repoFolders(t, "modules"); !slices.Equal(got, want) {
 		t.Errorf("modules/ holds the folders %v, want only the shared modules %v", got, want)
 	}
