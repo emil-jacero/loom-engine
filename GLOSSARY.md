@@ -66,7 +66,19 @@ _Avoid_: LLM call, completion, turn, span
 
 **Replay**:
 Showing a recorded run again from its journal, step by step, with nothing run again.
-_Avoid_: Playback (milestone 7: rewind and run again), rerun
+_Avoid_: Playback (milestone 7: go on from a step), rerun
+
+**Go on**:
+To make a new run that starts at a step of a run that has ended, with something changed or not. The earlier run stays as it was.
+_Avoid_: Rewind, resume, fork, rerun
+
+**Taken over**:
+Said of a visit that a run did not do itself: it points at the visit of the earlier run that did.
+_Avoid_: Copied, cached, reused
+
+**Digest of a visit**:
+One value for what a visit of a step was made from: the declaration of the step, its code, the number of the visit and each thing that it took in.
+_Avoid_: Cache key, fingerprint, step hash
 
 **Viewer**:
 The local web page of Loom that lists runs and workflows, starts and abandons a run, and shows the replay of a run.
