@@ -191,6 +191,33 @@ def key(ecosystem: str, version: str) -> Key:
 # --- the range ----------------------------------------------------------------
 
 _CLAUSE = re.compile(r"(<=|>=|<|>|=)\s*(\S+)")
+# What a version looks like in every ecosystem. A sentence is none.
+_VERSION = re.compile(r"[0-9A-Za-z][0-9A-Za-z.+_~!-]{0,99}")
+# The version that Go makes for a commit with no tag: a date and the commit.
+_PSEUDO = re.compile(r"v?(\d+)\..*[-.]\d{14}-[0-9a-f]{12}")
+
+
+def shown(vulnerable: str) -> str:
+    """Return the clauses of a range that have the form of one: a stranger wrote it, and a model and a person read it."""
+    clauses = [m for m in map(_CLAUSE.fullmatch, map(str.strip, vulnerable.split(","))) if m and _VERSION.fullmatch(m[2])]
+    return ", ".join(f"{m[1]} {m[2]}" for m in clauses)
+
+
+def shown_version(version: str) -> str:
+    """Return a version of an advisory when it has the form of one, and else an empty text."""
+    return version if _VERSION.fullmatch(version) else ""
+
+
+def _bound(ecosystem: str, ours: str, sign: str, bound: str) -> Key:
+    """Return what a bound of a range sorts by; raise Unreadable when it cannot be compared with our version."""
+    if ecosystem == "actions" and sign in ("<", ">="):
+        return _semver(bound)  # before 41 and from 41 on are clear, and such a bound is no tag
+    if ecosystem == "go" and (m := _PSEUDO.fullmatch(bound)):
+        # A program such as Grafana is released as 10.4.1, and Go counts its commits as 1.9.2-0.<date>.
+        major = re.match(r"v?(\d+)", ours)
+        if major and int(major[1]) >= 2 and major[1] != m[1] and not ours.endswith("+incompatible"):
+            raise Unreadable(bound)
+    return key(ecosystem, bound)
 
 
 def affected(ecosystem: str, version: str | None, vulnerable: str | None) -> str:
@@ -215,7 +242,7 @@ def affected(ecosystem: str, version: str | None, vulnerable: str | None) -> str
         if sign == ">=" and re.fullmatch(r"v?0(\.0)*", bound):
             continue  # every version, also 0.0.0-2023, which sorts before 0
         try:
-            theirs = key(ecosystem, bound)
+            theirs = _bound(ecosystem, version.strip(), sign, bound)
         except Unreadable:
             answer = UNKNOWN
             continue

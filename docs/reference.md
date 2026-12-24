@@ -643,7 +643,7 @@ A run ends as `invalid` before any model call when it bound no memory, when the 
 
 `workflows/advisories` holds the workflow `advisories`: its manifest `workflow.json` and two step modules, `modules/program` and `modules/score`. A run takes one published security advisory and says how bad it is for one project (the spec `advisory-workflow`).
 
-What the project runs is a list that a person wrote, a JSON object with services and their packages. `example-inventory.json` is one, for a made-up company. Store it once, and again after each change:
+What the project runs is a list that a person wrote, a JSON object with services and their packages. `example-inventory.json` is one, for a made-up company. List the packages that are installed, as a lock file names them. An advisory about a part of a framework names the part, such as `activestorage` and not `rails`, and a part that is not on the list is not found. Store the list once, and again after each change:
 
 ```
 ./loom artifact add what-we-run workflows/advisories/example-inventory.json -m "What we run."
@@ -665,10 +665,18 @@ id=GHSA-jfh8-c2jp-5v3q
 - `--memory recall=<project artifact>` gives the run the lessons of the recall workflow. It is optional. Loom refuses an artifact that does not exist yet.
 - **`match`** is a program with no model. It compares the packages and the versions, by the rules of npm, pip, Maven, NuGet, RubyGems, Composer, Go, Rust and GitHub Actions. When the project runs no affected version, the run ends there with no model call and no score, and its output `says` why. A version that cannot be compared counts as one that may be affected.
 - **`score`** asks the model, `claude-sonnet-5-6` at the effort `high`, for the severity, one sentence of reason, and a doubt. The severity is one of `low`, `moderate`, `important` and `critical`. The reason also says what the model took for granted. A doubt is a missing fact that decides whether the severity is `critical`. The text of the advisory is given as data, and the packages and the services come from `match`.
-- **`file`** is a program. It writes the score through the memory `score`, as an artifact of the kind `advisory-score` with the fields `severity`, `package`, `advisory`, `affects` and `why`. When the severity is `critical`, or the model has a doubt, it asks first.
-- **`check`** is the gate for these. `approve` puts the score into the list. `send back` has it scored again, with the comment. A run scores an advisory at most six times.
+- **`file`** is a program. It writes the score through the memory `score`, as an artifact of the kind `advisory-score` with the fields `severity`, `package`, `advisory`, `affects` and `why`. When the severity is `critical`, or the model has a doubt, the run then waits for a person.
+- **`check`** is the gate for these. `approve` lets the score stand. `send back` has it scored again, with every comment of the run. A run scores an advisory at most six times.
 
-`GET /api/artifacts?kind=advisory-score&sort=-severity` lists the scores, the worst first. A score that waits at the gate is not among them. A person corrects a severity there with `POST /api/feedback`. A run of `recall` over the workflow `advisories` makes lessons of the corrections, and the next runs read them.
+`GET /api/artifacts?kind=advisory-score&sort=-severity` lists the scores, the worst first. A score that waits at the gate is among them, and `about` in `GET /api/gates` names it. A person corrects a severity there with `POST /api/feedback`. A run of `recall` over the workflow `advisories` makes lessons of the corrections, and the next runs read them.
+
+```
+./loom serve                                # runs what was started, in another terminal
+./loom status <run>                         # the question, when the run waits
+./loom answer <run> "send back" --comment "The importer reads files of two known suppliers only."
+./loom artifact show score-<id>             # the score
+./loom start recall advisories --memory recall=lessons-advisories
+```
 
 A score of an advisory costs one or two cents with this model (24 December 2026).
 

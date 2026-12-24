@@ -9,8 +9,8 @@ nothing to score. The manifest delivers the run then. Only a step that ends
 as done can hand things to a later one, so done is the way on.
 
 The text of an advisory is written by a stranger. So only the id, the
-packages and the ranges are used, and what the step gives names a package in
-the words of the inventory.
+packages and the ranges are used. What the step gives names a package in the
+words of the inventory, and holds a version or a range only in the form of one.
 """
 
 from __future__ import annotations
@@ -21,10 +21,10 @@ import re
 # The tests import this file on its own, with no package around it.
 if __package__:
     from .envelope import envelope, plain
-    from .versions import NO, ORDERS, UNKNOWN, affected
+    from .versions import NO, ORDERS, UNKNOWN, affected, shown, shown_version
 else:
     from envelope import envelope, plain
-    from versions import NO, ORDERS, UNKNOWN, affected
+    from versions import NO, ORDERS, UNKNOWN, affected, shown, shown_version
 
 _GHSA = re.compile(r"GHSA(-[0-9a-z]{4}){3}", re.IGNORECASE)
 _CVE = re.compile(r"CVE-\d{4}-\d{4,}")
@@ -138,11 +138,11 @@ def hits(advisory: dict, inventory: dict) -> tuple[list[dict], list[dict]]:
             hit = {"service": service["name"].strip(), "ecosystem": ecosystem, "package": name, "version": version}
             told = [(a, v) for a, v in zip(answers, entries, strict=True) if a != NO]
             if not told:
-                safe.append({**hit, "ranges": [v["range"] for v in entries]})
+                safe.append({**hit, "ranges": [shown(v["range"]) for v in entries]})
                 continue
             # A range that holds the version says more than one that cannot be compared.
             answer, entry = min(told, key=lambda t: t[0] == UNKNOWN)
-            found.append({**hit, "certain": answer != UNKNOWN, "range": entry["range"], "fixed": entry["fixed"]})
+            found.append({**hit, "certain": answer != UNKNOWN, "range": shown(entry["range"]), "fixed": shown_version(entry["fixed"])})
     return found, safe
 
 
@@ -168,7 +168,7 @@ def nothing(advisory: dict, inventory: dict, safe: list[dict]) -> str:
         ranges = _listed([r for h in safe for r in h["ranges"]])
         return f"Nothing to score: {project} runs {runs}, and {advisory['id']} is about {ranges}."
     names = _listed([v["name"] for v in advisory["vulnerable"]])
-    return f"Nothing to score: {project} runs no package of {advisory['id']}: {names}."
+    return f"Nothing to score: the list of what {project} runs names no package of {advisory['id']}: {names}."
 
 
 def score_name(advisory: dict) -> str:

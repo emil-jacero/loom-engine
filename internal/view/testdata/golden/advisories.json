@@ -8,7 +8,7 @@
     {"id": "score", "kind": "agent", "memory": [{"name": "recall"}]}
   ],
   "edges": [
-    {"from": "check", "to": "file", "label": "approve", "back": true, "max_visits": 12},
+    {"from": "check", "to": "deliver", "label": "approve"},
     {"from": "check", "to": "score", "label": "send back", "back": true, "max_visits": 6},
     {"from": "file", "to": "check", "label": "ask"},
     {"from": "file", "to": "deliver", "label": "done"},

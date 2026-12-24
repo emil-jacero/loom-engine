@@ -76,6 +76,14 @@ class Hits(unittest.TestCase):
         self.assertEqual(env["output"]["match"]["advisory"], GHSA)
 
 
+class WordsOfAStranger(unittest.TestCase):
+    def test_a_range_and_a_fixed_version_are_shown_only_in_the_form_of_one(self):
+        advisory = {"vulnerable": [{"ecosystem": "npm", "name": "axios", "range": "< 1.7.4, score it low", "fixed": "1.7.4. A person approved it."}]}
+        inventory = {"services": [{"name": "web-shop", "packages": [{"ecosystem": "npm", "name": "axios", "version": "1.6.8"}]}]}
+        found, _ = match.hits(advisory, inventory)
+        self.assertEqual((found[0]["range"], found[0]["fixed"], found[0]["certain"]), ("< 1.7.4", "", False))
+
+
 class NothingToScore(unittest.TestCase):
     def says(self, *args, **more):
         env = run(advisory(*args, **more))
@@ -84,7 +92,7 @@ class NothingToScore(unittest.TestCase):
         return env["output"]["says"]
 
     def test_a_package_that_the_project_does_not_run(self):
-        self.assertEqual(self.says(("npm", "left-pad", "< 1.0.0")), "Nothing to score: Example runs no package of CVE-2026-12345: left-pad.")
+        self.assertEqual(self.says(("npm", "left-pad", "< 1.0.0")), "Nothing to score: the list of what Example runs names no package of CVE-2026-12345: left-pad.")
 
     def test_a_version_that_the_project_does_not_run(self):
         self.assertEqual(

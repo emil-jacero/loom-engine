@@ -69,7 +69,7 @@ func TestAdvisoriesProgramsAskNoModel(t *testing.T) {
 	}
 	env, given = launch("file", map[string]any{"input": question, "outputs": map[string]any{
 		"match": map[string]any{"match": given["match"]},
-		"score": map[string]any{"score": map[string]any{"severity": "critical", "why": "W", "doubt": ""}},
+		"score": map[string]any{"score": map[string]any{"severity": "critical", "why": "W", "doubt": ""}, "said": []any{}},
 	}})
 	if env.Outcome != Ask || !strings.Contains(string(given["asks"]), `axios: is \"critical\" right?`) {
 		t.Errorf("file ended as %s with %s: %s", env.Outcome, env.Output, env.Error)

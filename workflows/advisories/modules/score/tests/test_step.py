@@ -31,12 +31,12 @@ MATCH = {
 GOOD = {"severity": "Important", "why": "A request can stop\nthe gateway.", "doubt": ""}
 
 
-def bundle(advisory=ADVISORY, lessons=None, sent_back=None):
+def bundle(advisory=ADVISORY, lessons=None, sent_back=None, said=()):
     b = {"input": {"question": json.dumps(advisory)}, "outputs": {"match": {"match": MATCH}}}
     if lessons is not None:
         b["memory"] = {"recall": {"content": lessons if isinstance(lessons, str) else json.dumps({"lessons": lessons})}}
     if sent_back is not None:
-        b["outputs"]["score"] = {"score": {"severity": "low", "why": "THE EARLIER WHY", "doubt": ""}}
+        b["outputs"]["score"] = {"score": {"severity": "low", "why": "THE EARLIER WHY", "doubt": ""}, "said": list(said)}
         b["answers"] = {"check": {"step": "check", "answer": "send back", "comment": sent_back}}
     return b
 
@@ -86,6 +86,11 @@ class Prompt(unittest.TestCase):
         self.assertIn("THE EARLIER WHY", text)
         self.assertIn("It handles cards.", text)
 
+    def test_every_comment_of_the_run_stays(self):
+        b = bundle(sent_back="SECOND", said=["FIRST"])
+        self.assertLess(prompts.score(b).index("FIRST"), prompts.score(b).index("SECOND"))
+        self.assertEqual(prompts.said(b), ["FIRST", "SECOND"])
+
 
 class Answer(unittest.IsolatedAsyncioTestCase):
     async def run_with(self, *replies, **given):
@@ -95,7 +100,7 @@ class Answer(unittest.IsolatedAsyncioTestCase):
     async def test_a_good_answer_costs_one_call(self):
         env, chat = await self.run_with([("answer", GOOD)])
         self.assertEqual((env["outcome"], len(chat.prompts)), ("done", 1))
-        self.assertEqual(env["output"], {"score": {"severity": "important", "why": "A request can stop the gateway.", "doubt": ""}})
+        self.assertEqual(env["output"], {"score": {"severity": "important", "why": "A request can stop the gateway.", "doubt": ""}, "said": []})
         self.assertEqual(len(env["conversations"]), 1)
         self.assertEqual((chat.settings["hide"], chat.settings["tool_names"]), (("run",), ("answer",)))
 

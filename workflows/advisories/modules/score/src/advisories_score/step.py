@@ -85,5 +85,5 @@ async def score(bundle: dict, new_chat, tools=None) -> str:
     output = None
     if outcome == "done":
         one_line = lambda text: " ".join(text.split())  # noqa: E731
-        output = {"score": {"severity": answer["severity"].strip().lower(), "why": one_line(answer["why"]), "doubt": one_line(answer["doubt"])}}
+        output = {"score": {"severity": answer["severity"].strip().lower(), "why": one_line(answer["why"]), "doubt": one_line(answer["doubt"])}, "said": prompts.said(bundle)}
     return role.envelope(outcome, output, conversations=[await chat.conversation()], error=error)

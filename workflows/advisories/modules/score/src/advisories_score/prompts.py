@@ -79,15 +79,22 @@ def score(bundle: dict) -> str:
     return "\n\n".join(parts) + lessons_section(bundle) + _sent_back(bundle)
 
 
-def _sent_back(bundle: dict) -> str:
-    """Return the part with the earlier score and the comment of the person who sent it back, or an empty text."""
+def said(bundle: dict) -> list[str]:
+    """Return what persons said to the earlier scores of this run, the oldest first."""
+    earlier = (bundle["outputs"].get("score") or {}).get("said") or []
     answer = (bundle.get("answers") or {}).get("check") or {}
-    earlier = (bundle["outputs"].get("score") or {}).get("score")
-    if answer.get("answer") != "send back" or not earlier:
+    if answer.get("answer") != "send back":
+        return earlier
+    return [*earlier, (answer.get("comment") or "").strip() or "They gave no comment."]
+
+
+def _sent_back(bundle: dict) -> str:
+    """Return the part with the last score and every comment of a person who sent a score back, or an empty text."""
+    comments, earlier = said(bundle), (bundle["outputs"].get("score") or {}).get("score")
+    if not comments or not earlier:
         return ""
-    comment = (answer.get("comment") or "").strip() or "They gave no comment."
     return (
         f"\n\n<earlier_score>\n{_as_data(earlier)}\n</earlier_score>\n\n"
-        "A person of the project read the earlier score and sent it back with this comment. They know the project, so take what they say about it as true.\n"
-        f"<comment>\n{_as_data(comment)}\n</comment>"
+        "A person of the project read the earlier score and sent it back. These are their comments to it and to those before it, the newest last. They know the project, so take what they say about it as true.\n"
+        f"<comments>\n{_as_data(comments)}\n</comments>"
     )

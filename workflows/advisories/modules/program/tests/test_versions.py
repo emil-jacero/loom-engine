@@ -70,6 +70,14 @@ TABLE = [
     ("actions", "v45.0.7", "<= 45.0.7", YES),
     # not known, and never a no
     ("actions", "v4", "< 4.1.3", UNKNOWN),
+    # A bare number is a tag that moves in what we run, and a plain bound in a range.
+    ("actions", "43.0.1", "< 41", NO),
+    ("actions", "40.1.0", "< 41", YES),
+    ("actions", "43.0.1", "<= 45", UNKNOWN),
+    # Grafana is released as 10.4.1, and Go counts its commits as 1.9.2-0.<date>.
+    ("go", "10.4.1", "< 1.9.2-0.20250514160932-04111e9f2afd", UNKNOWN),
+    ("go", "0.21.0", "< 0.0.0-20201216223049-8b5274cf687f", NO),
+    ("go", "24.0.0+incompatible", "< 0.0.0-20201216223049-8b5274cf687f", NO),
     ("actions", "0e58ed8671d6b60d0890c21b07f8835ace038e67", "<= 45.0.7", UNKNOWN),
     ("npm", None, "< 1.0.0", UNKNOWN),
     ("npm", "", "< 1.0.0", UNKNOWN),

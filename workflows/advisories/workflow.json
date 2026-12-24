@@ -29,10 +29,12 @@
         {"memory": "recall"},
         {"step": "match", "name": "match"},
         {"step": "score", "name": "score"},
+        {"step": "score", "name": "said"},
         {"answer": "check"}
       ],
       "gives": [
-        {"name": "score", "media_type": "application/json"}
+        {"name": "score", "media_type": "application/json"},
+        {"name": "said", "media_type": "application/json"}
       ],
       "max_visits": 6,
       "on": {
@@ -47,7 +49,7 @@
         {"input": "question"},
         {"step": "match", "name": "match"},
         {"step": "score", "name": "score"},
-        {"answer": "check"}
+        {"step": "score", "name": "said"}
       ],
       "gives": [
         {"name": "says", "media_type": "application/json"},
@@ -55,7 +57,7 @@
         {"name": "question.txt", "media_type": "text/plain"},
         {"name": "score.json", "kind": "advisory-score", "media_type": "application/json"}
       ],
-      "max_visits": 12,
+      "max_visits": 6,
       "on": {
         "done": "deliver",
         "ask": "check"
@@ -65,11 +67,11 @@
       "kind": "gate",
       "answers": ["approve", "send back"],
       "gate_kind": "review",
-      "shows": ["question.txt"],
+      "shows": ["score.json", "question.txt"],
       "title": "Is this score of an advisory right?",
       "asks": {"step": "file", "name": "asks"},
       "on": {
-        "approve": "file",
+        "approve": "deliver",
         "send back": "score"
       }
     }
@@ -94,7 +96,7 @@
   },
   "memory": {
     "inventory": {
-      "description": "What the project runs, as a person wrote it: a JSON object with the project, a text about it, and a list services. Each service has a name, a text about it, and its packages, each with an ecosystem, a name and a version. example-inventory.json is one."
+      "description": "What the project runs, as a person wrote it: a JSON object with the project, a text about it, and a list services. Each service has a name, a text about it, and its packages, each with an ecosystem, a name and a version. It needs the packages that are installed, as a lock file names them: an advisory about a part of a framework names the part. example-inventory.json is one."
     },
     "score": {
       "description": "The scores of the advisory of this run. Bind it to score- and the GHSA id in lowercase, so that a later score of the same advisory is the next revision.",

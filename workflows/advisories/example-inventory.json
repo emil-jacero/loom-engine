@@ -95,6 +95,11 @@
       "about": "Where suppliers see their orders. Open to the internet, with a sign-in.",
       "packages": [
         {"ecosystem": "rubygems", "name": "rails", "version": "7.1.3.2"},
+        {"ecosystem": "rubygems", "name": "actionpack", "version": "7.1.3.2"},
+        {"ecosystem": "rubygems", "name": "actionview", "version": "7.1.3.2"},
+        {"ecosystem": "rubygems", "name": "activerecord", "version": "7.1.3.2"},
+        {"ecosystem": "rubygems", "name": "activestorage", "version": "7.1.3.2"},
+        {"ecosystem": "rubygems", "name": "activesupport", "version": "7.1.3.2"},
         {"ecosystem": "rubygems", "name": "rack", "version": "3.0.9.1"},
         {"ecosystem": "rubygems", "name": "nokogiri", "version": "1.16.3"},
         {"ecosystem": "rubygems", "name": "puma", "version": "6.4.2"},

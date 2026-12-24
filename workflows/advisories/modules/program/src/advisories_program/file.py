@@ -1,10 +1,10 @@
-"""The step file: it writes the score into the artifact of its advisory, or asks a person first.
+"""The step file: it writes the score into the artifact of its advisory, and asks a person when it has to.
 
 A critical score, and one with a doubt of the model, waits for a person: the
 step ends as ask, with the words of the question, and the gate check follows.
-After the answer approve the step runs again and writes the score. Every
-other score is written at once. So a score is in the list of scores only when
-it is settled.
+Its score is written all the same, so the list shows it beside its question.
+As every revision, it counts for other runs only when its run is delivered,
+which is after the answer approve.
 
 The score is the artifact score.json, of the kind advisory-score, written
 through the memory score. So each score of one advisory is the next revision
@@ -14,6 +14,7 @@ of one project artifact.
 from __future__ import annotations
 
 import json
+import re
 
 # The tests import this file on its own, with no package around it.
 if __package__:
@@ -21,11 +22,11 @@ if __package__:
 else:
     from envelope import envelope, plain
 
-APPROVE = "approve"  # the answer of the gate check that lets a score through
+ROUNDS = 6  # the most scores of one run, which is the max_visits of the step score
 LONGEST = 200  # the most characters of the advisory's own summary in a question
 
 
-def content(match: dict, score: dict, approved: bool) -> dict:
+def content(match: dict, score: dict) -> dict:
     """Return the content of score.json. A list shows the first five; the rest is for who opens it."""
     return {
         "severity": score["severity"],
@@ -34,7 +35,6 @@ def content(match: dict, score: dict, approved: bool) -> dict:
         "affects": match["affects"],
         "why": plain(score["why"]),
         "doubt": plain(score["doubt"]),
-        "approved": approved,
         "project": match["project"],
         "url": f"https://github.com/advisories/{match['ghsa']}",
         "found": match["hits"],
@@ -42,16 +42,18 @@ def content(match: dict, score: dict, approved: bool) -> dict:
 
 
 def runs(match: dict) -> str:
-    """Name each service with the version that it runs, and the version that fixes it."""
+    """Name each service with the version that it runs, whether that is known to be affected, and the version that fixes it."""
     words = []
     for hit in match["hits"]:
         version = plain(hit["version"]) or "in a version that nobody wrote down"
+        if hit["version"] and not hit["certain"]:
+            version += ", and nobody knows whether this version is affected"
         fixed = f"fixed in {plain(hit['fixed'])}" if hit["fixed"] else "no fixed version yet"
         words.append(f"{hit['service']} with {hit['package']} {version} ({fixed})")
     return "; ".join(dict.fromkeys(words))
 
 
-def question(match: dict, score: dict, summary: object) -> dict:
+def question(match: dict, score: dict, summary: object, last: bool) -> dict:
     """Return the title and the text of the question, which a person can answer without opening anything else."""
     severity, doubt = score["severity"], plain(score["doubt"])
     title = f'{match["package"]}: is "{severity}" right?'
@@ -59,40 +61,34 @@ def question(match: dict, score: dict, summary: object) -> dict:
         title += " The model is not sure."
     text = [
         f"{match['advisory']} scores {severity} for {match['project']}: {plain(score['why'])}",
-        f"Affected: {runs(match)}.",
+        f"{'Affected' if all(h['certain'] for h in match['hits']) else 'May be affected'}: {runs(match)}.",
     ]
     if doubt:
         text.append(f"What the model does not know: {doubt}")
-    if said := plain(summary, LONGEST):
+    # A quotation mark of the publisher would end the quote, and the rest would read as the words of Loom.
+    if said := re.sub('["\u201c-\u201f\u00ab\u00bb\uff02]', "'", plain(summary, LONGEST)):
         text.append(f'The publisher says: "{said}".')
-    text.append(f'"{APPROVE}" puts the score into the list. "send back" has it scored again, with what you write in the comment.')
+    again = "ends the run, because it has scored the advisory as often as it may." if last else "has it scored again, with what you write in the comment."
+    text.append(f'"approve" lets the score stand. "send back" {again}')
     return {"title": title, "text": " ".join(text)}
 
 
 def file(bundle: dict) -> str:
     """Return the envelope of the step file."""
-    match, score = bundle["outputs"]["match"]["match"], bundle["outputs"]["score"]["score"]
-    # After send back comes a new score, so only approve leads straight back here.
-    approved = ((bundle.get("answers") or {}).get("check") or {}).get("answer") == APPROVE
+    match, given = bundle["outputs"]["match"]["match"], bundle["outputs"]["score"]
+    score = given["score"]
     says = f"{match['advisory']} is {score['severity']} for {match['project']}: {match['package']} in {match['affects']}."
-    if not approved and (score["severity"] == "critical" or score["doubt"].strip()):
-        asks = question(match, score, json.loads(bundle["input"]["question"]).get("summary"))
-        return envelope(
-            "ask",
-            {"asks": asks, "says": says},
-            [{"name": "question.txt", "media_type": "text/plain", "content": f"{asks['title']}\n\n{asks['text']}\n", "why": "The question that a person answers before the score counts."}],
-        )
-    why = says + (" A person approved it." if approved else "")
-    return envelope(
-        "done",
-        {"says": says},
-        [
-            {
-                "name": "score.json",
-                "media_type": "application/json",
-                "content": json.dumps(content(match, score, approved), indent=2, ensure_ascii=False),
-                "memory": "score",
-                "why": why,
-            }
-        ],
-    )
+    written = {
+        "name": "score.json",
+        "media_type": "application/json",
+        "content": json.dumps(content(match, score), indent=2, ensure_ascii=False),
+        "memory": "score",
+        "why": says,
+    }
+    if score["severity"] != "critical" and not score["doubt"].strip():
+        return envelope("done", {"says": says}, [written])
+    # Each score after the first one follows a comment of a person.
+    last = len(given["said"]) + 1 >= ROUNDS
+    asks = question(match, score, json.loads(bundle["input"]["question"]).get("summary"), last)
+    words = {"name": "question.txt", "media_type": "text/plain", "content": f"{asks['title']}\n\n{asks['text']}\n", "why": "The question that a person answers about the score."}
+    return envelope("ask", {"asks": asks, "says": says}, [written, words])
