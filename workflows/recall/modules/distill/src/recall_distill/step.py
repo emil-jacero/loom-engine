@@ -1,8 +1,8 @@
 """The step distill: it asks the distiller for its decisions, builds the next revision of the lessons and returns the envelope.
 
 The step reads the frozen file and the earlier lessons, and ends as invalid
-before a model call when the run bound no memory or when it cannot read the
-earlier lessons (assumption A14 of the change add-recall). When no comment
+before a model call when the run bound no memory or when it cannot read one
+of the two (assumption A14 of the change add-recall). When no comment
 and no correction is new, it ends as escalate, with a sentence that says so.
 That is no fault, so the manifest delivers the run. Otherwise it asks the model through role.checked, which
 sends a failed check back once (A15). The model gives its reply as calls of
@@ -197,6 +197,8 @@ def _frozen(read_file: Callable[[str], str]) -> dict:
         raise ValueError(f"{prompts.FROZEN_FILE}: the frozen file is not JSON: {e}") from None
     if not isinstance(frozen, dict):
         raise ValueError(f"{prompts.FROZEN_FILE}: the frozen file is not a JSON object")
+    if not isinstance(frozen.get("feedback"), list):  # else a broken file would look like one with nothing new
+        raise ValueError(f"{prompts.FROZEN_FILE}: the frozen file has no list of feedback")
     return frozen
 
 

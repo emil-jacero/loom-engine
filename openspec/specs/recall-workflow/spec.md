@@ -14,6 +14,14 @@ The workflow folder `workflows/recall/` SHALL hold `workflow.json` (`loom.workfl
 - **WHEN** a person runs `loom start recall <workflow> --memory recall=<name>` (or `loom start workflows/recall ...`), a run of that workflow exists, and no project artifact has that name
 - **THEN** the run is created, and `loom status <run>` shows the workflow `recall`, the state `distill`, the memory `recall` with that name and no revision, and the snapshot line with that workflow
 
+### Requirement: A run that an automation started goes the same way
+
+An automation that a person wrote may start a run in place of that person (ADR 0050). Such a run SHALL go the same way as one that a person started, so its lessons count only after the answer `approve` of a person.
+
+#### Scenario: The lessons of a morning run wait
+- **WHEN** an automation starts a run, and a correction is new
+- **THEN** the run waits at the gate `review`, and a later run still reads the earlier lessons until a person approves
+
 ### Requirement: A person reviews the draft at a gate
 
 `workflows/recall/workflow.json` SHALL route `distill` `"done"` to gate `review` with answers `approve` and `revise`, mapping `"approve"` to `"deliver"` and `"revise"` to `"distill"`. Gate `review` SHALL be a review that shows `review.md`, with a page of `../../modules/plannotator` that maps `approve` to `approve` and `feedback` to `revise`.
@@ -89,6 +97,14 @@ When the snapshot holds no new comment and no new correction, the step `distill`
 #### Scenario: A snapshot with accepts only ends the step as escalate
 - **WHEN** the frozen file holds accepts and ratings, and no comment and no correction
 - **THEN** the step ends with the outcome `escalate`, and no model is asked
+
+### Requirement: The step ends before a model call when it cannot read the snapshot
+
+When `snapshot.json` is no JSON object with a list `feedback`, the step `distill` SHALL end with the outcome `invalid`, and with an error that names the file. It SHALL then call no model and return no artifact.
+
+#### Scenario: A snapshot that cannot be read ends the step as invalid
+- **WHEN** `snapshot.json` is no JSON, or holds no list `feedback`
+- **THEN** the step ends with the outcome `invalid`, the error names `snapshot.json`, and no model is asked
 
 ### Requirement: The step ends before a model call when it cannot read the earlier lessons
 

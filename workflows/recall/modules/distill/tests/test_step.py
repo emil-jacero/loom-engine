@@ -654,6 +654,21 @@ class NoNewRecordEndsTheStep(StepCase):
         self.assertEqual(envelope["artifacts"], [])
 
 
+class UnreadableSnapshotEndsTheStep(StepCase):
+    """Requirement: The step ends before a model call when it cannot read the snapshot."""
+
+    async def test_a_snapshot_with_no_list_of_feedback_ends_as_invalid_and_not_as_nothing_new(self):
+        # Scenario: A snapshot that cannot be read ends the step as invalid
+        no_list = [{k: v for k, v in FROZEN.items() if k != "feedback"}] + [{**FROZEN, "feedback": f} for f in (None, {}, "f-1")]
+        for text in ["no JSON", "[]", "{}", *map(json.dumps, no_list)]:
+            with self.subTest(snapshot=text[-60:]):
+                envelope, chats = await run(first_bundle(), GOOD, changed={"snapshot.json": text})
+                self.assertEqual(envelope["outcome"], "invalid")
+                self.assertIn("snapshot.json", envelope["error"])
+                self.assertNoModelCall(chats)
+                self.assertEqual(envelope["artifacts"], [])
+
+
 class UnreadableLessonsEndTheStep(StepCase):
     """Requirement: The step ends before a model call when it cannot read the earlier lessons."""
 
