@@ -226,10 +226,11 @@ import "struct"
 }
 
 // #Memory declares a named memory, bound to a project artifact when a run
-// starts.
+// starts. The media type says what it takes, and with none it takes text only.
 #Memory: {
 	description: string & !=""
 	write?:      bool
+	media_type?: string & !=""
 }
 
 // #Snapshot declares that the workflow reads a frozen snapshot of feedback

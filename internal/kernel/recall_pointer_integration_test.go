@@ -123,7 +123,7 @@ func TestDistillSkipsAPointerInTheFolderThatTheKernelWrote(t *testing.T) {
 	}
 	defer remove()
 
-	out, err := runner.Launch(ctx, wf.Dir, step, bundle, folder)
+	out, err := runner.Launch(ctx, wf.Dir, step, bundle, Folders{Snapshot: folder})
 	if err != nil {
 		t.Fatal(err)
 	}

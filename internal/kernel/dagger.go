@@ -122,11 +122,13 @@ var _ Preparer = Dagger{}
 // A step that names a snapshot argument also gets the snapshot folder that
 // the kernel wrote, as --<argument> <folder>, with each underscore of the
 // argument written as a hyphen (docs/snapshots.md, stage 5). The kernel owns that
-// folder: Launch reads its path and changes nothing in it.
+// folder: Launch reads its path and changes nothing in it. A step that takes a
+// file gets the folder with it in the same way, as --files <folder>, and what
+// a step that gives a file returns is written into folders.Return.
 //
 // A process step gets no way to a model: no address of the proxy, no key of a
 // provider and no --allow-llm. A module that asks for a model fails there.
-func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte, snapshotFolder string) ([]byte, error) {
+func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte, folders Folders) ([]byte, error) {
 	dir, err := os.MkdirTemp("", "loom-launch-*")
 	if err != nil {
 		return nil, err
@@ -143,14 +145,21 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 	allowLLM := withModel && IsRemoteModuleRef(s.Module)
 
 	args := []string{"--bundle", path}
-	if s.Snapshot != "" && snapshotFolder != "" {
+	if s.Snapshot != "" && folders.Snapshot != "" {
 		// The subprocess runs in dir, so the path must not depend on the
 		// directory of the kernel.
-		folder, err := filepath.Abs(snapshotFolder)
+		folder, err := filepath.Abs(folders.Snapshot)
 		if err != nil {
 			return nil, err
 		}
 		args = append(args, "--"+strings.ReplaceAll(s.Snapshot, "_", "-"), folder)
+	}
+	if folders.Files != "" {
+		folder, err := filepath.Abs(folders.Files)
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, "--"+filesArgument, folder)
 	}
 	for _, arg := range slices.Sorted(maps.Keys(s.Secrets)) {
 		// The key stays in the kernel's environment. Dagger reads it there
@@ -179,7 +188,12 @@ func (d Dagger) Launch(ctx context.Context, module string, s Step, bundle []byte
 	if err := d.build(ctx, dir, leave, targetModule); err != nil {
 		return nil, errors.Join(leave.why(err), leave.end())
 	}
-	out, err := d.launch(ctx, dir, s, leave, ids.Run, ids.Step, targetModule, fn, allowLLM, args)
+	out, err := d.launch(ctx, dir, s, leave, ids.Run, ids.Step, targetModule, fn, allowLLM, args, folders.Return)
+	if err == nil && folders.Return != "" {
+		if out, err = readEnvelopeFile(folders.Return); err != nil {
+			err = fmt.Errorf("dagger api call %s: %w", fn, err)
+		}
+	}
 	if err != nil {
 		d.settle(ctx, dir, leave)
 		err = leave.why(err)
@@ -211,7 +225,7 @@ func (d Dagger) settle(ctx context.Context, dir string, leave *engineLeave) {
 
 // launch calls the function of the step, with its model calls and its calls
 // to the outside behind the proxy.
-func (d Dagger) launch(ctx context.Context, dir string, s Step, leave *engineLeave, run, step, targetModule, fn string, allowLLM bool, args []string) ([]byte, error) {
+func (d Dagger) launch(ctx context.Context, dir string, s Step, leave *engineLeave, run, step, targetModule, fn string, allowLLM bool, args []string, returned string) ([]byte, error) {
 	withModel := s.Kind != KindProcess
 	if d.Proxy == nil {
 		if len(s.Grants) > 0 {
@@ -221,14 +235,14 @@ func (d Dagger) launch(ctx context.Context, dir string, s Step, leave *engineLea
 		if !withModel {
 			environ = processEnv(os.Environ())
 		}
-		return d.callModule(ctx, dir, leave.environ(environ, false), targetModule, fn, allowLLM, args...)
+		return d.callModule(ctx, dir, leave.environ(environ, false), targetModule, fn, allowLLM, export(args, returned)...)
 	}
 	outside, err := d.openOutside(ctx, s, run, step)
 	if err != nil {
 		return nil, err
 	}
 	environ := outside.environ(os.Environ(), s)
-	args = append(args, outside.args...)
+	args = export(append(args, outside.args...), returned)
 	if !withModel {
 		out, err := d.callModule(ctx, dir, leave.environ(processEnv(environ), false), targetModule, fn, allowLLM, args...)
 		unrecorded := outside.close()
@@ -272,6 +286,15 @@ func (d Dagger) launch(ctx context.Context, dir string, s Step, leave *engineLea
 		return nil, fmt.Errorf("dagger api call %s: %w", fn, outsideUnrecorded)
 	}
 	return out, nil
+}
+
+// export adds to the arguments of a function that returns a folder what writes
+// that folder to the path returned.
+func export(args []string, returned string) []string {
+	if returned == "" {
+		return args
+	}
+	return append(args, "export", "--path", returned)
 }
 
 // waitForCalls waits for the calls of a closed launch that still pass

@@ -82,7 +82,7 @@ func TestAProcessStepHasNoWayToAModel(t *testing.T) {
 			defer proxy.Close()
 			d := Dagger{Bin: bin, Proxy: proxy}
 			bundle := []byte(`{"run": "r-1", "step": "sort"}`)
-			if _, err := d.Launch(context.Background(), "", Step{ID: "sort", Kind: kind, Module: module}, bundle, ""); err != nil {
+			if _, err := d.Launch(context.Background(), "", Step{ID: "sort", Kind: kind, Module: module}, bundle, Folders{}); err != nil {
 				t.Fatal(err)
 			}
 			env, err := os.ReadFile(filepath.Join(module, "env-run.txt"))
@@ -98,7 +98,7 @@ func TestAProcessStepHasNoWayToAModel(t *testing.T) {
 
 			d, argsFile, _ := recordingDagger(t, "{}")
 			d.Proxy = proxy
-			if _, err := d.Launch(context.Background(), "", Step{ID: "sort", Kind: kind, Module: "github.com/acme/sort@v1"}, bundle, ""); err != nil {
+			if _, err := d.Launch(context.Background(), "", Step{ID: "sort", Kind: kind, Module: "github.com/acme/sort@v1"}, bundle, Folders{}); err != nil {
 				t.Fatal(err)
 			}
 			if got := hasAllowLLMFlag(readRecordedArgs(t, argsFile)); got != (kind == KindAgent) {

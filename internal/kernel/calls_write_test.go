@@ -135,7 +135,7 @@ func TestALaunchWhoseEndEntryIsRefusedFails(t *testing.T) {
 	model := newRecordingModel(t, thinkingReply, nil)
 	runner, step := launchWithACall(t, model.URL, &refusingJournal{store: callStore(t), endsToRefuse: -1})
 
-	out, err := runner.Launch(context.Background(), step.Module, step, callBundle, "")
+	out, err := runner.Launch(context.Background(), step.Module, step, callBundle, Folders{})
 	model.received(t, 0)
 	if err == nil {
 		t.Fatalf("the launch returned no error and the output %s, want a failed launch", out)
@@ -149,7 +149,7 @@ func TestTheErrorOfALaunchWhoseEndEntryIsRefusedNamesTheCall(t *testing.T) {
 	model := newRecordingModel(t, thinkingReply, nil)
 	runner, step := launchWithACall(t, model.URL, &refusingJournal{store: store, endsToRefuse: -1})
 
-	_, err := runner.Launch(context.Background(), step.Module, step, callBundle, "")
+	_, err := runner.Launch(context.Background(), step.Module, step, callBundle, Folders{})
 	call := decode[startAttrs](t, only(t, store, callRun, "loom.model_call.start").Attrs).Call
 	if err == nil || !strings.Contains(err.Error(), call) {
 		t.Fatalf("the launch returned the error %v, want one that names the call %s", err, call)
@@ -162,7 +162,7 @@ func TestALaunchWhoseEndEntryIsWrittenDoesNotFail(t *testing.T) {
 	model := newRecordingModel(t, thinkingReply, nil)
 	runner, step := launchWithACall(t, model.URL, &refusingJournal{store: callStore(t)})
 
-	out, err := runner.Launch(context.Background(), step.Module, step, callBundle, "")
+	out, err := runner.Launch(context.Background(), step.Module, step, callBundle, Folders{})
 	model.received(t, 0)
 	if err != nil {
 		t.Fatalf("the launch failed: %v", err)
@@ -366,7 +366,7 @@ func TestALaunchThatEndsWithACallInFlightReturnsOnlyAfterItsEndEntry(t *testing.
 
 			returned := make(chan []Entry, 1)
 			go func() {
-				runner.Launch(context.Background(), module, Step{ID: callStep, Kind: KindAgent, Module: module}, callBundle, "") //nolint:errcheck // the launch fails either way
+				runner.Launch(context.Background(), module, Step{ID: callStep, Kind: KindAgent, Module: module}, callBundle, Folders{}) //nolint:errcheck // the launch fails either way
 				entries, err := store.Journal(callRun)
 				if err != nil {
 					t.Error(err)

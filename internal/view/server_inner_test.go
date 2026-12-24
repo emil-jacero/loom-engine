@@ -19,7 +19,7 @@ import (
 
 type rater struct{ kernel.Runner }
 
-func (rater) Launch(context.Context, string, kernel.Step, []byte, string) ([]byte, error) {
+func (rater) Launch(context.Context, string, kernel.Step, []byte, kernel.Folders) ([]byte, error) {
 	return []byte(`{"outcome": "done", "output": {"score": 7}}`), nil
 }
 

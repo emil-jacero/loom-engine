@@ -471,10 +471,12 @@ type bundle struct {
 // bundleMemory is a bound memory in the bundle, with the content of its
 // revision as it is stored. The kernel neither reads nor checks the content.
 // A memory bound to a name with no revision holds the name only, with no
-// revision, no digest and no content.
+// revision, no digest and no content. One that is a file has its place in the
+// folder that the step gets in place of the content.
 type bundleMemory struct {
 	BoundMemory
-	Content string `json:"content"`
+	Content *string `json:"content,omitempty"`
+	Path    string  `json:"path,omitempty"`
 }
 
 type bundleAnswer struct {
@@ -522,7 +524,7 @@ func (s *SQLite) Bundle(r Run) ([]byte, error) {
 		if b.Memory == nil {
 			b.Memory = map[string]bundleMemory{}
 		}
-		if b.Memory[name], err = s.readMemory(r.ID, name, m); err != nil {
+		if b.Memory[name], err = s.readMemory(r.ID, name, m, MemoryDecl{}); err != nil {
 			return nil, err
 		}
 	}
