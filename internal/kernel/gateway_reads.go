@@ -351,10 +351,7 @@ func closeWrite(c net.Conn) {
 func (g *Gateway) readFor(ctx context.Context, by Actor, grants []Grant, req CallRequest) (CallReply, error) {
 	u, err := url.Parse(req.URL)
 	if err != nil || u.Host == "" || u.User != nil || u.Scheme != "https" && u.Scheme != "http" {
-		return CallReply{}, errors.New("the address of the read is no plain web address")
-	}
-	if req.Connection != "" || req.Path != "" {
-		return CallReply{}, errors.New("a call has a connection and a path, or a URL, and not both")
+		return CallReply{}, fmt.Errorf("%w: the address of the read is no plain web address", ErrBadCall)
 	}
 	encrypted := u.Scheme == "https"
 	host, port := strings.TrimSuffix(strings.ToLower(u.Hostname()), "."), u.Port()
@@ -368,7 +365,11 @@ func (g *Gateway) readFor(ctx context.Context, by Actor, grants []Grant, req Cal
 	started := time.Now()
 	finish := func(outcome, reason string, reply CallReply) (CallReply, error) {
 		c.Outcome, c.Reason, c.DurationMS = outcome, short(reason), time.Since(started).Milliseconds()
-		return replyOf(c, g.Journal.OutsideEnd(c, reply.Body), reply)
+		kept := reply.Body
+		if req.DropReply {
+			kept = nil
+		}
+		return replyOf(c, g.Journal.OutsideEnd(c, kept), reply)
 	}
 	if req.Method != http.MethodGet && req.Method != http.MethodHead {
 		return finish(OutsideRefused, fmt.Sprintf("only a read goes to a host, and %s is no read", req.Method), CallReply{})
@@ -380,7 +381,7 @@ func (g *Gateway) readFor(ctx context.Context, by Actor, grants []Grant, req Cal
 	c.Grants = []Grant{*grant}
 	out, err := http.NewRequestWithContext(ctx, req.Method, u.String(), nil)
 	if err != nil {
-		return CallReply{}, errors.New("the address of the read cannot be read")
+		return CallReply{}, fmt.Errorf("%w: the address of the read cannot be read", ErrBadCall)
 	}
 	copyHeader(out.Header, req.Header)
 	out.Header.Del("Authorization") // a read with a credential goes through a connection

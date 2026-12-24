@@ -117,7 +117,7 @@ The code that knows one kind of service, such as GitHub. It says which act a cal
 _Avoid_: Plugin, driver, adapter
 
 **Grant**:
-What a workflow lets one step reach outside: a connection with acts and what they act on, or hosts to read from.
+What a workflow lets one step reach outside: a connection with acts and what they act on, or hosts to read from. A program that is no step names the grants that its person gave it.
 _Avoid_: Permission, scope, policy
 
 **Act**:
@@ -143,6 +143,10 @@ _Avoid_: Idempotency key, token, run id
 **Outside call**:
 One call to a service outside Loom through the gateway. The journal keeps it, also when it was refused.
 _Avoid_: Request, egress
+
+**Cost**:
+What the model calls of a run cost at list prices, worked out when somebody asks. It is not known when that of one call is not known.
+_Avoid_: Spend, price (what one token costs), bill
 
 **Process step**:
 A step that runs a program with no model. Its launch has no way to a model.
