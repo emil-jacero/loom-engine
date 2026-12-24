@@ -255,7 +255,7 @@ One measurement is taken as well. It does not have to come out one way, but it h
 
 ## 8. Recall verification
 
-Status: open
+Status: started on 2026-12-23. The first experiment met its pass marks on 2026-12-24 (`docs/milestones/8-recall-verification/lesson-look-1/result.md`).
 
 **Shows:** Feedback and lessons work as designed, also when the feedback is poor. It closes the open question of milestone 2.
 

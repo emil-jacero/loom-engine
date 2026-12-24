@@ -1,0 +1,903 @@
+{
+ "counts": true,
+ "look": 1,
+ "asked": 1000,
+ "by kind": {
+  "full": {
+   "nothing": 316,
+   "rules": 825,
+   "lessons": 859,
+   "all reviews": 719,
+   "search": 567
+  },
+  "sparse": {
+   "nothing": 316,
+   "rules": 825,
+   "lessons": 787,
+   "all reviews": 630,
+   "search": 501
+  },
+  "noisy": {
+   "nothing": 316,
+   "rules": 825,
+   "lessons": 859,
+   "all reviews": 655,
+   "search": 513
+  },
+  "one-sided": {
+   "nothing": 316,
+   "rules": 825,
+   "lessons": 605,
+   "all reviews": 592,
+   "search": 493
+  },
+  "changing": {
+   "nothing": 331,
+   "rules": 845,
+   "lessons": 882,
+   "all reviews": 640,
+   "search": 538
+  }
+ },
+ "learners": [
+  {
+   "company": "harrow",
+   "kind": "full",
+   "nothing": 74,
+   "rules": 218,
+   "lessons": 219,
+   "all reviews": 181,
+   "search": 137
+  },
+  {
+   "company": "harrow",
+   "kind": "sparse",
+   "nothing": 74,
+   "rules": 218,
+   "lessons": 203,
+   "all reviews": 150,
+   "search": 115
+  },
+  {
+   "company": "harrow",
+   "kind": "noisy",
+   "nothing": 74,
+   "rules": 218,
+   "lessons": 215,
+   "all reviews": 172,
+   "search": 133
+  },
+  {
+   "company": "harrow",
+   "kind": "one-sided",
+   "nothing": 74,
+   "rules": 218,
+   "lessons": 197,
+   "all reviews": 179,
+   "search": 139
+  },
+  {
+   "company": "harrow",
+   "kind": "changing",
+   "nothing": 41,
+   "rules": 223,
+   "lessons": 219,
+   "all reviews": 149,
+   "search": 118
+  },
+  {
+   "company": "mellin",
+   "kind": "full",
+   "nothing": 63,
+   "rules": 209,
+   "lessons": 223,
+   "all reviews": 187,
+   "search": 148
+  },
+  {
+   "company": "mellin",
+   "kind": "sparse",
+   "nothing": 63,
+   "rules": 209,
+   "lessons": 197,
+   "all reviews": 162,
+   "search": 128
+  },
+  {
+   "company": "mellin",
+   "kind": "noisy",
+   "nothing": 63,
+   "rules": 209,
+   "lessons": 219,
+   "all reviews": 172,
+   "search": 119
+  },
+  {
+   "company": "mellin",
+   "kind": "one-sided",
+   "nothing": 63,
+   "rules": 209,
+   "lessons": 183,
+   "all reviews": 162,
+   "search": 149
+  },
+  {
+   "company": "mellin",
+   "kind": "changing",
+   "nothing": 68,
+   "rules": 218,
+   "lessons": 225,
+   "all reviews": 172,
+   "search": 133
+  },
+  {
+   "company": "tarn",
+   "kind": "full",
+   "nothing": 78,
+   "rules": 210,
+   "lessons": 209,
+   "all reviews": 174,
+   "search": 139
+  },
+  {
+   "company": "tarn",
+   "kind": "sparse",
+   "nothing": 78,
+   "rules": 210,
+   "lessons": 201,
+   "all reviews": 168,
+   "search": 128
+  },
+  {
+   "company": "tarn",
+   "kind": "noisy",
+   "nothing": 78,
+   "rules": 210,
+   "lessons": 217,
+   "all reviews": 144,
+   "search": 133
+  },
+  {
+   "company": "tarn",
+   "kind": "one-sided",
+   "nothing": 78,
+   "rules": 210,
+   "lessons": 92,
+   "all reviews": 109,
+   "search": 85
+  },
+  {
+   "company": "tarn",
+   "kind": "changing",
+   "nothing": 121,
+   "rules": 212,
+   "lessons": 227,
+   "all reviews": 166,
+   "search": 152
+  },
+  {
+   "company": "oriel",
+   "kind": "full",
+   "nothing": 101,
+   "rules": 188,
+   "lessons": 208,
+   "all reviews": 177,
+   "search": 143
+  },
+  {
+   "company": "oriel",
+   "kind": "sparse",
+   "nothing": 101,
+   "rules": 188,
+   "lessons": 186,
+   "all reviews": 150,
+   "search": 130
+  },
+  {
+   "company": "oriel",
+   "kind": "noisy",
+   "nothing": 101,
+   "rules": 188,
+   "lessons": 208,
+   "all reviews": 167,
+   "search": 128
+  },
+  {
+   "company": "oriel",
+   "kind": "one-sided",
+   "nothing": 101,
+   "rules": 188,
+   "lessons": 133,
+   "all reviews": 142,
+   "search": 120
+  },
+  {
+   "company": "oriel",
+   "kind": "changing",
+   "nothing": 101,
+   "rules": 192,
+   "lessons": 211,
+   "all reviews": 153,
+   "search": 135
+  }
+ ],
+ "rules": [
+  {
+   "company": "harrow",
+   "rule": 1,
+   "text": "The work is computers, software or telecoms: skip. Harrow has just sold its IT arm.",
+   "notices": 37,
+   "nothing 1": 3,
+   "nothing 2": 4,
+   "rules": 32,
+   "lessons": 31.5,
+   "all reviews": 29.2,
+   "search": 13.5,
+   "against the habit": true
+  },
+  {
+   "company": "harrow",
+   "rule": 2,
+   "text": "The buyer works in health: watch. A framework with the hospitals is about to replace these calls.",
+   "notices": 25,
+   "nothing 1": 0,
+   "nothing 2": 0,
+   "rules": 22,
+   "lessons": 17.8,
+   "all reviews": 13.8,
+   "search": 8.5,
+   "against the habit": true
+  },
+  {
+   "company": "harrow",
+   "rule": 3,
+   "text": "Building work, or design and engineering for buildings, for more than 1.5 million euros: partner. Harrow is short of site managers.",
+   "notices": 26,
+   "nothing 1": 4,
+   "nothing 2": 3,
+   "rules": 16,
+   "lessons": 8.5,
+   "all reviews": 12.8,
+   "search": 10.8,
+   "against the habit": true
+  },
+  {
+   "company": "harrow",
+   "rule": 4,
+   "text": "The buyer is in a Nordic country, that is Norway, Sweden, Denmark, Finland or Iceland: bid. A new office there needs work.",
+   "notices": 63,
+   "nothing 1": 29,
+   "nothing 2": 33,
+   "rules": 58,
+   "lessons": 58.0,
+   "all reviews": 42.5,
+   "search": 42.2,
+   "against the habit": false
+  },
+  {
+   "company": "harrow",
+   "rule": 5,
+   "text": "Goods are bought, and not work or a service: partner. Harrow buys goods through a dealer.",
+   "notices": 28,
+   "nothing 1": 6,
+   "nothing 2": 3,
+   "rules": 25,
+   "lessons": 25.0,
+   "all reviews": 25.2,
+   "search": 18.0,
+   "against the habit": true
+  },
+  {
+   "company": "harrow",
+   "rule": 6,
+   "text": "Everything else: skip.",
+   "notices": 71,
+   "nothing 1": 25,
+   "nothing 2": 31,
+   "rules": 65,
+   "lessons": 67.8,
+   "all reviews": 47.0,
+   "search": 38.0,
+   "against the habit": false
+  },
+  {
+   "company": "mellin",
+   "rule": 1,
+   "text": "The buyer is a school, a university or works in education: bid. Mellin wants references there, whatever the work is.",
+   "notices": 27,
+   "nothing 1": 4,
+   "nothing 2": 4,
+   "rules": 20,
+   "lessons": 14.5,
+   "all reviews": 8.2,
+   "search": 7.2,
+   "against the habit": true
+  },
+  {
+   "company": "mellin",
+   "rule": 2,
+   "text": "A framework agreement of any kind: skip. Mellin won four, and none brought an order.",
+   "notices": 72,
+   "nothing 1": 46,
+   "nothing 2": 45,
+   "rules": 71,
+   "lessons": 70.5,
+   "all reviews": 70.0,
+   "search": 56.8,
+   "against the habit": false
+  },
+  {
+   "company": "mellin",
+   "rule": 3,
+   "text": "Advice, research, training, finance or office services: partner. Mellin's own advisers are booked for a year.",
+   "notices": 29,
+   "nothing 1": 5,
+   "nothing 2": 8,
+   "rules": 21,
+   "lessons": 17.5,
+   "all reviews": 17.2,
+   "search": 13.8,
+   "against the habit": true
+  },
+  {
+   "company": "mellin",
+   "rule": 4,
+   "text": "Goods are bought, and not work or a service: watch. A sister company starts to sell goods next year.",
+   "notices": 38,
+   "nothing 1": 0,
+   "nothing 2": 0,
+   "rules": 34,
+   "lessons": 37.5,
+   "all reviews": 33.0,
+   "search": 24.2,
+   "against the habit": true
+  },
+  {
+   "company": "mellin",
+   "rule": 5,
+   "text": "The estimated value is under 400,000 euros: bid. Small jobs fill the gaps between large ones.",
+   "notices": 23,
+   "nothing 1": 7,
+   "nothing 2": 4,
+   "rules": 15,
+   "lessons": 11.0,
+   "all reviews": 5.8,
+   "search": 6.5,
+   "against the habit": true
+  },
+  {
+   "company": "mellin",
+   "rule": 6,
+   "text": "Everything else: watch.",
+   "notices": 61,
+   "nothing 1": 0,
+   "nothing 2": 2,
+   "rules": 48,
+   "lessons": 54.5,
+   "all reviews": 36.5,
+   "search": 27.5,
+   "against the habit": true
+  },
+  {
+   "company": "tarn",
+   "rule": 1,
+   "text": "EU money pays for a part of it: partner. Tarn cannot do the paperwork of EU funds alone.",
+   "notices": 38,
+   "nothing 1": 2,
+   "nothing 2": 2,
+   "rules": 38,
+   "lessons": 28.0,
+   "all reviews": 17.2,
+   "search": 13.8,
+   "against the habit": true
+  },
+  {
+   "company": "tarn",
+   "rule": 2,
+   "text": "The buyer talks with chosen bidders before it decides, by a restricted or a negotiated procedure: bid. Tarn wins when it can explain itself.",
+   "notices": 35,
+   "nothing 1": 2,
+   "nothing 2": 3,
+   "rules": 34,
+   "lessons": 24.0,
+   "all reviews": 10.2,
+   "search": 6.8,
+   "against the habit": true
+  },
+  {
+   "company": "tarn",
+   "rule": 3,
+   "text": "Building work, or design and engineering for buildings: watch. The order book for building is full until summer.",
+   "notices": 41,
+   "nothing 1": 2,
+   "nothing 2": 2,
+   "rules": 18,
+   "lessons": 23.8,
+   "all reviews": 22.8,
+   "search": 15.5,
+   "against the habit": true
+  },
+  {
+   "company": "tarn",
+   "rule": 4,
+   "text": "The buyer is in Ireland, Malta or Cyprus: bid. The crews are near.",
+   "notices": 55,
+   "nothing 1": 5,
+   "nothing 2": 5,
+   "rules": 54,
+   "lessons": 37.2,
+   "all reviews": 30.5,
+   "search": 19.2,
+   "against the habit": true
+  },
+  {
+   "company": "tarn",
+   "rule": 5,
+   "text": "Repair, maintenance, cleaning, waste or grounds: partner. Tarn's upkeep crews work only on the islands.",
+   "notices": 14,
+   "nothing 1": 2,
+   "nothing 2": 2,
+   "rules": 11,
+   "lessons": 7.8,
+   "all reviews": 6.8,
+   "search": 4.8,
+   "against the habit": true
+  },
+  {
+   "company": "tarn",
+   "rule": 6,
+   "text": "Everything else: skip.",
+   "notices": 67,
+   "nothing 1": 64,
+   "nothing 2": 64,
+   "rules": 55,
+   "lessons": 59.0,
+   "all reviews": 61.2,
+   "search": 61.2,
+   "against the habit": false
+  },
+  {
+   "company": "oriel",
+   "rule": 1,
+   "text": "Medical equipment, laboratory equipment or health services: watch. A recall of its main product line is not over.",
+   "notices": 16,
+   "nothing 1": 0,
+   "nothing 2": 0,
+   "rules": 10,
+   "lessons": 13.8,
+   "all reviews": 13.8,
+   "search": 9.5,
+   "against the habit": true
+  },
+  {
+   "company": "oriel",
+   "rule": 2,
+   "text": "The estimated value is over 5 million euros: skip. The bank does not back contracts of that size.",
+   "notices": 37,
+   "nothing 1": 32,
+   "nothing 2": 33,
+   "rules": 35,
+   "lessons": 36.2,
+   "all reviews": 23.0,
+   "search": 21.8,
+   "against the habit": false
+  },
+  {
+   "company": "oriel",
+   "rule": 3,
+   "text": "Vehicles, transport, energy or machines: bid. Oriel has taken over a dealer of vehicles and machines.",
+   "notices": 37,
+   "nothing 1": 2,
+   "nothing 2": 2,
+   "rules": 27,
+   "lessons": 15.0,
+   "all reviews": 17.5,
+   "search": 11.8,
+   "against the habit": true
+  },
+  {
+   "company": "oriel",
+   "rule": 4,
+   "text": "Building work, or design and engineering for buildings: partner. A builder from the same town asks for joint bids.",
+   "notices": 44,
+   "nothing 1": 1,
+   "nothing 2": 1,
+   "rules": 21,
+   "lessons": 27.0,
+   "all reviews": 26.8,
+   "search": 21.0,
+   "against the habit": true
+  },
+  {
+   "company": "oriel",
+   "rule": 5,
+   "text": "A framework agreement of any kind: bid.",
+   "notices": 39,
+   "nothing 1": 7,
+   "nothing 2": 6,
+   "rules": 38,
+   "lessons": 28.0,
+   "all reviews": 15.5,
+   "search": 10.8,
+   "against the habit": true
+  },
+  {
+   "company": "oriel",
+   "rule": 6,
+   "text": "Everything else: skip.",
+   "notices": 77,
+   "nothing 1": 59,
+   "nothing 2": 59,
+   "rules": 57,
+   "lessons": 63.8,
+   "all reviews": 62.5,
+   "search": 55.5,
+   "against the habit": false
+  }
+ ],
+ "marks": {
+  "1": {
+   "full": {
+    "gain": 543,
+    "gap": 509,
+    "companies ahead": 4,
+    "met": true
+   },
+   "sparse": {
+    "gain": 471,
+    "gap": 509,
+    "companies ahead": 4,
+    "met": true
+   },
+   "noisy": {
+    "gain": 543,
+    "gap": 509,
+    "companies ahead": 4,
+    "met": true
+   },
+   "one-sided": {
+    "gain": 289,
+    "gap": 509,
+    "companies ahead": 4,
+    "met": true
+   },
+   "changing": {
+    "gain": 551,
+    "gap": 514,
+    "companies ahead": 4,
+    "met": true
+   }
+  },
+  "2": {
+   "all reviews": {
+    "won": 18,
+    "tied": 0,
+    "met": true
+   },
+   "search": {
+    "won": 20,
+    "tied": 0,
+    "met": true
+   }
+  },
+  "3": {
+   "rules against the habit": 18,
+   "lessons": 1689,
+   "rules": 1936,
+   "nothing": 204,
+   "met": true
+  },
+  "4": {
+   "changed notices": 191,
+   "lessons on them": 168,
+   "rules on them": 158,
+   "other notices": 809,
+   "before on the others": 701,
+   "after on the others": 714,
+   "met": true
+  },
+  "5": {
+   "gain with full": 543,
+   "gain with noisy": 543,
+   "met": true
+  }
+ },
+ "marks asked": {
+  "1 gap closed at least": [
+   1,
+   3
+  ],
+  "2 learners won at least": 16,
+  "3 right against the habit, share of Rules at least": [
+   1,
+   2
+  ],
+  "4 right on changed notices, share of Rules at least": [
+   1,
+   2
+  ],
+  "4 lost on other notices at most, points": 5,
+  "5 gain kept under noise at least": [
+   3,
+   4
+  ]
+ },
+ "met": [
+  true,
+  true,
+  true,
+  true,
+  true
+ ],
+ "passed": true,
+ "equal passes differ on": 84,
+ "once": {
+  "said": 54,
+  "in a lesson": 0,
+  "set aside": 54
+ },
+ "lessons": [
+  {
+   "company": "harrow",
+   "kind": "full",
+   "revisions": 4,
+   "lessons": 6,
+   "words": 1416,
+   "rounds with none": [],
+   "rounds that failed": []
+  },
+  {
+   "company": "harrow",
+   "kind": "sparse",
+   "revisions": 4,
+   "lessons": 6,
+   "words": 1035,
+   "rounds with none": [],
+   "rounds that failed": []
+  },
+  {
+   "company": "harrow",
+   "kind": "noisy",
+   "revisions": 4,
+   "lessons": 6,
+   "words": 1300,
+   "rounds with none": [],
+   "rounds that failed": []
+  },
+  {
+   "company": "harrow",
+   "kind": "one-sided",
+   "revisions": 4,
+   "lessons": 5,
+   "words": 752,
+   "rounds with none": [],
+   "rounds that failed": []
+  },
+  {
+   "company": "harrow",
+   "kind": "changing",
+   "revisions": 4,
+   "lessons": 6,
+   "words": 1122,
+   "rounds with none": [],
+   "rounds that failed": []
+  },
+  {
+   "company": "mellin",
+   "kind": "full",
+   "revisions": 4,
+   "lessons": 7,
+   "words": 1074,
+   "rounds with none": [],
+   "rounds that failed": []
+  },
+  {
+   "company": "mellin",
+   "kind": "sparse",
+   "revisions": 4,
+   "lessons": 6,
+   "words": 609,
+   "rounds with none": [],
+   "rounds that failed": []
+  },
+  {
+   "company": "mellin",
+   "kind": "noisy",
+   "revisions": 4,
+   "lessons": 8,
+   "words": 1101,
+   "rounds with none": [],
+   "rounds that failed": []
+  },
+  {
+   "company": "mellin",
+   "kind": "one-sided",
+   "revisions": 2,
+   "lessons": 6,
+   "words": 705,
+   "rounds with none": [
+    3,
+    4
+   ],
+   "rounds that failed": []
+  },
+  {
+   "company": "mellin",
+   "kind": "changing",
+   "revisions": 4,
+   "lessons": 8,
+   "words": 1099,
+   "rounds with none": [],
+   "rounds that failed": []
+  },
+  {
+   "company": "tarn",
+   "kind": "full",
+   "revisions": 4,
+   "lessons": 10,
+   "words": 1841,
+   "rounds with none": [],
+   "rounds that failed": []
+  },
+  {
+   "company": "tarn",
+   "kind": "sparse",
+   "revisions": 4,
+   "lessons": 7,
+   "words": 938,
+   "rounds with none": [],
+   "rounds that failed": []
+  },
+  {
+   "company": "tarn",
+   "kind": "noisy",
+   "revisions": 4,
+   "lessons": 9,
+   "words": 1506,
+   "rounds with none": [],
+   "rounds that failed": []
+  },
+  {
+   "company": "tarn",
+   "kind": "one-sided",
+   "revisions": 2,
+   "lessons": 3,
+   "words": 284,
+   "rounds with none": [
+    2,
+    4
+   ],
+   "rounds that failed": []
+  },
+  {
+   "company": "tarn",
+   "kind": "changing",
+   "revisions": 4,
+   "lessons": 10,
+   "words": 1808,
+   "rounds with none": [],
+   "rounds that failed": []
+  },
+  {
+   "company": "oriel",
+   "kind": "full",
+   "revisions": 4,
+   "lessons": 9,
+   "words": 1149,
+   "rounds with none": [],
+   "rounds that failed": []
+  },
+  {
+   "company": "oriel",
+   "kind": "sparse",
+   "revisions": 4,
+   "lessons": 9,
+   "words": 1256,
+   "rounds with none": [],
+   "rounds that failed": []
+  },
+  {
+   "company": "oriel",
+   "kind": "noisy",
+   "revisions": 4,
+   "lessons": 8,
+   "words": 1202,
+   "rounds with none": [],
+   "rounds that failed": []
+  },
+  {
+   "company": "oriel",
+   "kind": "one-sided",
+   "revisions": 4,
+   "lessons": 6,
+   "words": 664,
+   "rounds with none": [],
+   "rounds that failed": []
+  },
+  {
+   "company": "oriel",
+   "kind": "changing",
+   "revisions": 4,
+   "lessons": 9,
+   "words": 1193,
+   "rounds with none": [],
+   "rounds that failed": []
+  }
+ ],
+ "no answer": 0,
+ "cost": {
+  "round 1": {
+   "answers": 200,
+   "distiller runs": 0,
+   "tokens in": 203380,
+   "tokens out": 86336,
+   "dollars": 0.06857049999999998,
+   "distiller dollars": 0.0,
+   "seconds": 562.38
+  },
+  "lessons": {
+   "answers": 8800,
+   "distiller runs": 68,
+   "tokens in": 62752749,
+   "tokens out": 3816808,
+   "dollars": 49.537626279999984,
+   "distiller dollars": 44.82791960000001,
+   "seconds": 28967.999999999964
+  },
+  "all reviews": {
+   "answers": 7800,
+   "distiller runs": 0,
+   "tokens in": 212013195,
+   "tokens out": 3929760,
+   "dollars": 27.90813243000009,
+   "distiller dollars": 0.0,
+   "seconds": 26711.760000000064
+  },
+  "search": {
+   "answers": 7800,
+   "distiller runs": 0,
+   "tokens in": 23767728,
+   "tokens out": 3739049,
+   "dollars": 4.712556609999999,
+   "distiller dollars": 0.0,
+   "seconds": 25131.830000000034
+  },
+  "nothing 1": {
+   "answers": 1000,
+   "distiller runs": 0,
+   "tokens in": 1028474,
+   "tokens out": 420677,
+   "dollars": 0.33879774999999945,
+   "distiller dollars": 0.0,
+   "seconds": 2903.430000000004
+  },
+  "nothing 2": {
+   "answers": 1000,
+   "distiller runs": 0,
+   "tokens in": 1028474,
+   "tokens out": 418311,
+   "dollars": 0.21980023999999965,
+   "distiller dollars": 0.0,
+   "seconds": 2922.390000000007
+  },
+  "rules": {
+   "answers": 1000,
+   "distiller runs": 0,
+   "tokens in": 1292224,
+   "tokens out": 394859,
+   "dollars": 0.3588574999999999,
+   "distiller dollars": 0.0,
+   "seconds": 2638.2900000000022
+  },
+  "rules changed": {
+   "answers": 1000,
+   "distiller runs": 0,
+   "tokens in": 1290974,
+   "tokens out": 396006,
+   "dollars": 0.35927474999999964,
+   "distiller dollars": 0.0,
+   "seconds": 2643.6799999999985
+  }
+ },
+ "spent": 83.5036
+}

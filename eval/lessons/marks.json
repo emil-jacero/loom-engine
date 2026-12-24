@@ -1,7 +1,7 @@
 {
-  "status": "proposed",
-  "set_by": null,
-  "set_on": null,
+  "status": "set",
+  "set_by": "Emil Larsson",
+  "set_on": "2026-12-23",
   "marks": {
     "1 gap closed at least": [1, 3],
     "2 learners won at least": 16,

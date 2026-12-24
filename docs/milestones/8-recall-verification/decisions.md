@@ -1,6 +1,6 @@
 # Decisions of milestone 8
 
-The agent that built the first experiment made these on 2026-12-23. The owner had left the choices below the plan to it. The pass marks are not among them: they are proposed, and only the owner sets them.
+The agent that built the first experiment made these on 2026-12-23. The owner had left the choices below the plan to it. The pass marks are not among them: the owner set them on the same day, as they were proposed.
 
 - **The task is a bid desk on public tender notices,** and not the CVE task of `verification-methods.md`. The CVE files in the history of this repo hold no CVSS vector, so code cannot know an answer without a download. The four answers of a bid desk also mean something, so the model has habits that a rule can go against.
 - **A correction gives the right answer and at most one fact of the notice,** and never the rule. In the policy test the reason stated the rule, so the lessons only had to copy it.

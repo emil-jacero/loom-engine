@@ -1,6 +1,6 @@
 # The test of lessons under poor feedback
 
-Status: a design by an agent, 2026-12-23. The pass marks are proposed and none is set. No scored run was made.
+Status: a design by an agent, 2026-12-23. The owner set the pass marks on the same day, as they were proposed, before the first scored run. The result is in [`lesson-look-1/result.md`](lesson-look-1/result.md).
 
 Loom turns the corrections of a person into lessons, short texts that every later run reads. Two earlier tests did not show whether that works when the feedback is poor. In the last one, the policy test, each correction stated the rule, so the lessons only had to copy it. In this test nobody states a rule, and the feedback is poor in the ways that real feedback is.
 
