@@ -439,6 +439,10 @@ func (s *SQLite) JournalAfter(runID string, after int64) ([]Entry, error) {
 	if err != nil {
 		return nil, err
 	}
+	return scanEntries(rows)
+}
+
+func scanEntries(rows *sql.Rows) ([]Entry, error) {
 	defer rows.Close()
 	var entries []Entry
 	for rows.Next() {

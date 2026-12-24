@@ -97,8 +97,8 @@ func ReadConnections(path string) (map[string]Connection, error) {
 }
 
 // settle fills in what the connector knows and refuses an entry that is not
-// well formed. No message holds the value of the field credential, because a
-// person may have written the key itself there.
+// well formed. No message holds the value of the field credential or an
+// address, because a person may have written the key itself there.
 func (c *Connection) settle() error {
 	k, ok := connectors[c.Connector]
 	if !ok {
@@ -113,10 +113,10 @@ func (c *Connection) settle() error {
 		}
 		u, err := url.Parse(address)
 		if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-			return fmt.Errorf("has an address that is no plain web address: %q", address)
+			return errors.New("has an address that is no plain web address: give https://HOST/PATH, with no name, no key and no query in it")
 		}
 		if u.Scheme != "https" && !(u.Scheme == "http" && isLoopback(u.Hostname())) {
-			return fmt.Errorf("has the address %q, and a credential goes out over https only", address)
+			return errors.New("has an address that is not https, and a credential goes out over https only")
 		}
 	}
 	scheme, rest, ok := strings.Cut(c.Credential, "://")
