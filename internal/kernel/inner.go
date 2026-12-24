@@ -61,7 +61,8 @@ type InnerWorkflow struct {
 }
 
 // sources returns what the step gets from the run: its takes, and for a
-// workflow step its list and what it binds to the inputs of the inner run.
+// workflow step its list, what it binds to the inputs of the inner run, and
+// the day when a step inside takes it.
 func (s Step) sources() []Take {
 	if s.Asks != nil {
 		return []Take{*s.Asks}
@@ -77,6 +78,11 @@ func (s Step) sources() []Take {
 		if b := s.Inputs[name]; !b.Item && !slices.Contains(takes, b.Take) {
 			takes = append(takes, b.Take)
 		}
+	}
+	today := Take{Input: InputToday}
+	if s.Inner != nil && !slices.Contains(takes, today) &&
+		slices.ContainsFunc(s.Inner.Topology.Steps, func(in Step) bool { return slices.Contains(in.sources(), today) }) {
+		takes = append(takes, today)
 	}
 	return takes
 }
@@ -105,8 +111,11 @@ func (s Step) checkInner() error {
 	}
 	usesItem := false
 	for _, name := range slices.Sorted(maps.Keys(s.Inputs)) {
-		if !slices.Contains(runInputs, name) {
-			return refuse("binds the input %q, and a run has no such input (inputs: %s)", name, strings.Join(runInputs, ", "))
+		if name == InputToday {
+			return refuse("binds the input %q, and an inner run gets the day of its outer run by itself", name)
+		}
+		if !slices.Contains(boundInputs, name) {
+			return refuse("binds the input %q, and a run has no such input (inputs: %s)", name, strings.Join(boundInputs, ", "))
 		}
 		if err := s.Inputs[name].check(); err != nil {
 			return refuse("binds the input %q, which %w", name, err)

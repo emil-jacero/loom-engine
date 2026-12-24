@@ -614,7 +614,7 @@ func TestSnapshotListedRunNamesWhatItWasStartedWith(t *testing.T) {
 		"id":            listed,
 		"status":        "delivered",
 		"module_digest": moduleDigest,
-		"input":         map[string]any{"question": skyQuestion},
+		"input":         map[string]any{"question": skyQuestion, "today": kernel.Today(time.Now())},
 		"memory": map[string]any{
 			"recall": map[string]any{"artifact": "team-lessons", "revision": float64(2), "digest": secondTeamLessonsDigest},
 		},

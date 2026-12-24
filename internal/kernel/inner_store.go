@@ -128,8 +128,12 @@ func countInner(runs []InnerRun) (open, waiting int) {
 // got, and one row for each inner run that it wants, by its input. The run is
 // then inside.
 func (s *SQLite) OpenInner(r Run, bundle []byte, inputs []json.RawMessage) error {
+	made, err := s.madeFrom(r, bundle)
+	if err != nil {
+		return err
+	}
 	return s.tx(func(tx *sql.Tx, now string) error {
-		if err := begin(tx, now, r, bundle, Inside); err != nil {
+		if err := begin(tx, now, r, bundle, made, Inside); err != nil {
 			return err
 		}
 		for i, input := range inputs {
@@ -278,7 +282,7 @@ func (s *SQLite) innerRun(tx *sql.Tx, outer Run, step Step, row InnerRun, bound 
 	if err := json.Unmarshal(row.Input, &fields); err != nil {
 		return Run{}, fmt.Errorf("run %s: item %d of %s: %w", outer.ID, row.Item, step.ID, err)
 	}
-	for _, name := range runInputs {
+	for _, name := range boundInputs {
 		text, ok := fields[name]
 		if !ok {
 			continue

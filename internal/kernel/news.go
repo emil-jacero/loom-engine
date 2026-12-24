@@ -93,7 +93,7 @@ func tellRun(tx *sql.Tx, now, id string) error {
 
 // tellGate tells that the gate at which the run is opened or closed.
 func tellGate(tx *sql.Tx, now string, r Run, state string) error {
-	step, _ := r.Topology.Step(r.State)
+	step, _ := r.WaitsAt()
 	return tell(tx, now, NewsGate, step.ID, GateNews{r.ID, step.ID, step.GateKindOf(), state})
 }
 

@@ -82,7 +82,7 @@ func openViewer(cmd string, store *kernel.SQLite, runner kernel.Dagger, addr str
 	srv := &http.Server{
 		Handler: view.Server{
 			Store: store, Workflows: env("LOOM_WORKFLOWS", "workflows"), Addr: addr, Token: token,
-			Start: viewStart(store, runner), Abandon: viewAbandon(store), Answer: viewAnswer(store), Page: pages.Open, PageError: pages.PageError,
+			Start: viewStart(store, runner), GoOn: viewGoOn(store, runner), Abandon: viewAbandon(store), Answer: viewAnswer(store), Page: pages.Open, PageError: pages.PageError,
 			Pointer: func(ctx context.Context, v kernel.Revision) ([]byte, error) {
 				return storageKinds[v.StorageKind].Read(ctx, v.Place, v.Digest)
 			},

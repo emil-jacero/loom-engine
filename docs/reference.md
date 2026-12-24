@@ -11,6 +11,7 @@ The exact behaviour of each feature, with its scenarios, is in `openspec/specs/`
 - `loom status` lists the runs. `loom status <run>` shows one run: its status, the step it is at, the answers, the gate kind and the methods of the gate at which it waits, the file of each artifact that a step returned, the journal, and the output of the last step. For a run with runs inside it, it shows each of them with its status, and for an inner run the outer run that it belongs to.
 - `loom answer <run> <answer>` answers the gate at which a run waits, at a gate of every kind. `--comment "<text>"` adds a comment to the answer. `--field <name>=<value>` gives one field of a form gate, and can repeat. A step that takes the answer of the gate receives the comment and the fields with it. When no step takes it, they stay in the journal and reach no step (see "Gates, methods and pages").
 - `loom abandon <run> [--reason "<text>"]` ends a ready, waiting or inside run for good as `abandoned`, at the step it is at. The inner runs of an inside run end with it. It prints `<run>: abandoned at <state>`. The flag may come before or after the run, and `--reason=<text>` works too. The end entry `loom.run.end` of the run holds the status, who asked (`cli`) and the reason. It holds no reason when none is given. A running run gets a stop request instead. Its status becomes `stopping`, and the entry `loom.stop_request.start` holds who asked and the reason. The command then prints `<run>: stopping, loom serve ends it`. The command exits with 0. It refuses an unknown run with `run <run>: not found`. It refuses a run that has ended with `run <run>: has ended as <status>`, and a stopping run with `run <run>: is already stopping`. It refuses no run, more than one run and an unknown flag with its usage line. `-reason` with one dash is an unknown flag. A refusal exits with 1, writes its one line on standard error and changes nothing. A run that is abandoned is never launched, and takes no answer. `loom serve` leaves a run that was abandoned under it alone, and goes on with the next run.
+- `loom go-on <run> <step>` starts a run that goes on from a step of a run that has ended, with something changed ("Going on from a step").
 - `loom engine` shows the engine that Loom runs the steps on, `loom engine start` starts it, and `loom engine remove` takes it away with its volume. "The engine" says more.
 - `loom view` serves the viewer of the runs in the store, until it is stopped. "The viewer" says more.
 - `loom up` is `loom serve` and `loom view` in one process, with the flags `--addr`, `--poll`, `--timeout` and `--parallel`. It prints the URL of the viewer once both are ready. When one of the two fails, the other stops too.
@@ -28,6 +29,42 @@ A run has one of seven statuses:
 - `stopping`: a person asked to stop a running run, and `loom serve` has not ended it yet. A stopping run is open: it has not ended. A running `loom serve` cuts its launch within about one poll interval and ends it as `abandoned`, unless a read of its status failed during the launch, as `loom serve` above says. With no `loom serve` running, it stays stopping until the next `loom serve` ends it at its start.
 
 The store (`loom.db`) and the artifacts (`artifacts/`) are in `.loom/`. `LOOM_HOME` names another folder.
+
+## Going on from a step
+
+A run that has ended can go on from one of its steps. That makes a new run, which does not run the steps before it again. So a better plan costs the research and the report, and not the plan:
+
+```
+loom go-on r-1a2b3c research --thing scope/angles=angles.json
+```
+
+It prints the id of the new run, and `loom serve` runs it. The old run stays as it is.
+
+- `<step>` is a step or a gate that the run came to. At a gate, the new run waits again, so a person can give another answer, also when the gate was off before. A step that ran more than once goes on from its last visit, and `--visit 1` names the first.
+- `--input <name>=<text>` changes the `question`, the `prompt` or the day, `today`. An empty prompt takes the prompt away.
+- `--memory <memory>=<name>[@<revision>]` binds a memory anew.
+- `--thing <step>/<name>=<file>` puts a file in place of what an earlier step gave. Data is JSON. When the step wrote the file through a memory, the artifact of that memory stays as it is, and the changed file belongs to the new run.
+- A thing that only a gate shows, such as `plan.md` in `deep-research`, can be changed too, but no later step works with it. Loom says so, and names what the later step takes in its place.
+- `--comment <gate>=<text>` and `--field <gate>/<name>=<value>` change what a person said at an earlier gate. For another answer, go on from the gate itself.
+
+A change counts for each later step that takes the thing, also when `<step>` itself does not. The Start screen of the viewer offers only what `<step>` takes in.
+
+Everything that is not changed stays as it was, the day too. `loom status` names the run from which this one goes on, what was changed, and the run that did each step before. `loom artifact list --run <run>` lists what those steps gave with the address in the run that made it. A changed thing is an artifact of the new run.
+
+Loom refuses, and says why:
+
+- a run that has not ended, and a step that the run never came to;
+- a change that no step from there on takes;
+- a run from before steps had `takes`, because Loom cannot tell what its steps need;
+- a run whose workflow folder is gone;
+- another question for a workflow that reads a snapshot, because the question names what was frozen;
+- a workflow that has changed since the run started. Loom keeps no copy of a module. `--with-changes` takes the workflow as it is now, and the new run records that. Of a step that the old run never came to, Loom compares only its own module, and not the modules which that one calls.
+
+**Nothing goes out twice without a yes.** The new run waits before each step whose grants let it change something outside, such as a push, and before each step that holds a key itself (`secrets`), because Loom cannot see what it does with that. `loom status` names the acts and the keys, and the list of waiting gates shows the question. `loom answer <run> allow` lets the step start, and `loom answer <run> abandon` ends the run. The yes counts for that step in that run. When a launch broke off after such a call had begun, the run asks again, because that call may have done its work. `GET` of the connector `http` and `read` of `github` change nothing, so a step that only reads is not held. A grant for `hosts` counts as a read too, because the gateway sees only the name of the host. With `LOOM_ENGINE=open` a step without a key can reach everything without a grant, and nothing holds it (ADR 0044).
+
+Before you go back to a Loom from before this one, end the open runs that go on, with `loom abandon <run>`. The older Loom would launch their next step without what was taken over, and would ask nothing (ADR 0043).
+
+The journal of the new run holds only what it did itself. So its cost is what it cost beyond the earlier run. Its start record names the old run under `goes_on_from`, and each change is an entry `loom.change` (ADR 0043).
 
 ## Workflow manifests
 
@@ -66,7 +103,7 @@ A `workflow` step, as in `workflows/stub-list`:
 ```
 
 - `workflow` names a workflow folder beside the folder of this workflow. `loom check` checks that workflow too, and refuses a workflow that contains itself. A run keeps the inner `workflow.json` as it was when the run started. It keeps no copy of a local module. When a module, or a local package that it uses, has changed since then, the step of the inner run ends as `invalid` before its launch and says so. So all items of a list get the same program.
-- `inputs` says what the `question` and the `prompt` of the inner run are: an entry as in `takes`, or `{"item": true}`. The question is required. A value that is no text goes in as JSON.
+- `inputs` says what the `question` and the `prompt` of the inner run are: an entry as in `takes`, or `{"item": true}`. The question is required. A value that is no text goes in as JSON. The inner run gets the input `today` of this run by itself.
 - `memory` binds a memory of the inner workflow to one of this workflow, such as `{"recall": "recall"}`. `loom check` prints a note for one that is not bound: the inner runs start without it. With `each`, a memory that the inner workflow writes is refused, because only what the last run writes would count.
 - `each` is optional. `of` is a JSON list, or a text with one item in each line. An empty line is left out. An empty member of a JSON list ends the step as `invalid`, and no run is started. `limit` is how many of the inner runs may be open at the same time. A run that waits at a gate is open.
 - `gives` names things that steps of the inner workflow give. With `each`, a plain name is a JSON list with one member for each item, in the order of the items, and `null` where a run did not give it. It cannot have a kind with fields. A name with `/*` is one file for each item, `note.md/1`, `note.md/2` and so on. Such a file can have a kind with fields.
@@ -103,6 +140,7 @@ Each entry of `takes` names one source:
 | Entry | What the step gets |
 |---|---|
 | `{"input": "question"}`, `{"input": "prompt"}` | An input of the run |
+| `{"input": "today"}` | The day on which the run started, such as `2027-01-31` |
 | `{"memory": "<name>"}` | The bound revision of a declared memory |
 | `{"answer": "<gate>"}` | The last answer of that gate |
 | `{"step": "<step>", "name": "<name>"}` | A thing that the step gave, from its last visit that ended as `done` |
@@ -126,6 +164,23 @@ The bundle of the step holds what `takes` names, and nothing else:
 - A thing that is not there yet is left out. `scope` can take its own earlier plan and the answer of the gate after it: at its first visit it gets neither.
 
 A step that hands over a thing that its `gives` do not declare, or with another media type, has failed its launch. The record `loom.retry` in the store says why and names the thing. No command prints it yet. An `output` that is no JSON object fails the launch too. Leaving out a thing that is declared is no failure. Each thing that a step gives is an artifact of the run, its data too: `loom artifact show <run>/findings` prints the findings.
+
+### What a visit was made from
+
+The record `loom.step.start` of each launch says what the visit was made from, so two visits can be compared, also of two runs:
+
+```json
+{"launch": 1,
+ "digest": "5f0c…",
+ "made_from": {"form": "loom.visit/v1", "step": "a1…", "module": "b2…", "visit": 1,
+               "took": {"input/question": "c3…", "step/scope/angles": "d4…", "answer/plan": "e5…"}}}
+```
+
+- `step` is the digest of what `workflow.json` says about the step, without `on` and `max_visits`. `module` is that of its code, with each local package and each module that it calls. `visit` is the number of the visit in its run.
+- `took` holds a digest for each thing that the step got: `input/<name>`, `memory/<name>`, `answer/<gate>`, `step/<step>/<name>` and `snapshot`. The answer of a person counts with its time. `answer` is there when the step takes an answer, and stands for which gate was answered last.
+- `digest` is the SHA-256 of `made_from` as JSON, with no spaces and with the members of `took` in the order of their names. It is left out when the code of the step cannot be read, and so is `module`.
+
+Two visits with one digest had the same start. They need not give the same result: the model, what an outside service answers and the version of Dagger are not part of it (ADR 0041).
 
 ### Files that are no text
 
@@ -327,7 +382,7 @@ A page that `loom view` opens works the same way. The page listens on a random p
 - It lists the runs, the newest first. For one run it shows the steps, the lanes, the feed of entries and a detail panel. A model call shows its thinking, its text and its tool calls, and its raw request and reply on demand.
 - A run that is still going is followed live. The page replays a run entry by entry: it asks `api/runs/<run>?at=<seq>` for the run as it stood after each entry. Showing a run and replaying it change nothing in the store.
 - It lists each workflow folder under `LOOM_WORKFLOWS` and draws each one. A folder whose `workflow.json` does not load is listed with its error, and has no drawing.
-- It writes the store in three ways only: a start, an abandon and an answer. Its Start screen queues a run as `loom start` does, and refuses a start with the same message. It takes a workflow only by its name in the list, never by a path. A start never runs the run: `loom serve` does. It also starts the page of a review gate, as `loom open` does. That page saves its own result, with the method `annotate`.
+- It writes the store in four ways only: a start, a run that goes on from a step, an abandon and an answer. Its Start screen queues a run as `loom start` does, and refuses a start with the same message. It takes a workflow only by its name in the list, never by a path. A start never runs the run: `loom serve` does. It also starts the page of a review gate, as `loom open` does. That page saves its own result, with the method `annotate`.
 - The header of a run that is ready, running, waiting or inside has an Abandon button. It opens a confirm dialog that names the run and takes an optional reason. Only a confirm ends the run, or gives a running run its stop request, as `loom abandon` does, with who asked `viewer`. A cancel sends nothing. A refused abandon shows its message in the dialog.
 - A run that waits at a gate shows the gate's kind. While the run still waits there, the gate has an input for each field of a form (a number input, a checkbox, a pick or a text input, with the required fields marked), a comment box and one button for each answer. A button opens a confirm dialog that names the answer. Only a confirm sends it, as `loom answer` does but with the method `viewer`, together with the comment. A cancel sends nothing. A refused answer shows its message in the dialog. A replay of a run that no longer waits there shows no controls.
 - A waiting review shows the text of each artifact that it shows, as plain text in a scrollable block. When the viewer cannot read an artifact, the block shows the status and the message of the refusal in place of the text.
@@ -335,6 +390,9 @@ A page that `loom view` opens works the same way. The page listens on a random p
 - A stopping run shows the status `stopping` in the run list and on the run page, with the note that `loom serve` ends it. It has no Abandon button. The page goes on following it until it ends. While its launch is still at work, its open step is drawn as running, and a model call of it that has no end entry is open.
 - The header of a run that a person ended shows who asked, `cli` or `viewer`, and the reason they gave. A run that its workflow ended shows no one.
 - The header of every run has a Start again button. It opens the Start screen filled with the run's workflow, its question, its prompt and each memory. A memory reads `<name>=<artifact>@<revision>`, or `<name>=<artifact>` when it was bound to no revision yet. A person can change any of them. Start again queues nothing: only Start on the Start screen queues the run. A run whose workflow folder is not right under `LOOM_WORKFLOWS`, or no longer holds a `workflow.json`, cannot be started again from the viewer. Its button says so. `loom start` still takes its folder.
+- In a run that has ended, each step and each gate that ended has the button "Go on from here", also one that the run took over from an earlier one. So has the end of a run that a person ended, for the step at which it stood. It opens the Start screen with what the step took in there: each input, memory, answer and thing in a field of its own. Only what a person changes is sent. A thing that is no text cannot be changed there, and `loom go-on --thing` can. Go on queues the new run, as `loom go-on` does. When the workflow has changed since, the refusal shows with a box to go on all the same.
+- The header of a run that goes on from an earlier one names that run, with a link, and what was changed. The feed begins with the visits that it took over, each with the run that did it.
+- A run that waits before a step that may change something outside shows as a waiting gate, with what the step may do and the answers `allow` and `abandon`. The feed keeps the question with the answer, how it came and its comment.
 - `loom view` runs until it is stopped. Ctrl-C ends it with the exit code 0. It ends with 1 and an error when it cannot listen on the address or open the store.
 
 `--addr <host:port>` sets another address (ADR 0023, and ADR 0031 for how the token is carried).
@@ -352,6 +410,8 @@ The page reads the HTTP API of the viewer:
 | `GET /api/runs/<run>` | The run as a document of its steps, launches, model calls and entries. Its status and its current step are those of the run's row. `run.input` holds the `question`, the `prompt` and a list `memory`, empty for a run with no bound memory. Each item of `memory` holds the `name`, `artifact` and `revision` of one bound memory. Its `value` is the memory as Start again fills it in: `<name>=<artifact>@<revision>`, or `<name>=<artifact>` for revision 0. `run.workflow_dir` is the name of the run's workflow folder when that folder lies right under `LOOM_WORKFLOWS` and holds a `workflow.json`. It is `""` otherwise. `run.end` holds `by` and `reason` when a person ended the run, and is left out otherwise. `run.input.gates_off` lists the gates that are switched off. `run.parent` names the outer `run`, `step` and `visit` of an inner run. `inner` of an item of `steps` lists the inner runs of a workflow step, each with its `item`, the start of its text as `about`, and its `run`, `status` and `state` once it has started. An item whose outer run ended before that has the `status` `never started`. `run.abandonable` is `true` for a ready, running, waiting or inside run, and `false` otherwise. The page shows the Abandon button only when it is `true`. `running` of an item of `steps` is `true` for the open visit of an agent step whose launch has not ended, while the run is running or stopping. It is `false` otherwise, and always `false` for a gate. An item of `steps` for the gate at which the run waits also holds `gate_kind`, and for a review `shows` (the artifact names) and `page` (`true` when the page can be opened), and for a form `fields`, each with its `type`, `required` and `values`. When the last page that the viewer opened for the run failed, the result that it handed in could not be saved, or the viewer could not read the run while it watched the page, the waiting gate also holds `page_error`, the message of that error. The error of a page is there until a new page of the run opens or the run leaves that gate. The error of reading the run is there until the run can be read again. `?at=<seq>` gives the document as it stood after that entry. Then the status and the step are those that the entries up to it give, and `run.abandonable` and `running` follow that status. `run.end` is there only once the end entry is among them. |
 | `POST /api/runs/<run>/answer` | Answers the gate at which a run waits, as `loom answer` does, always with the method `viewer`. The body is a JSON object with `answer`, an optional `comment` and, for a form, `fields`, an object from field names to values. An optional `opened` names the gate by the time at which it opened, as `GET /api/gates` gives it. It is sent as `application/json`, at most 1 MiB. `null` is no object. It answers 200 with the new `status` and `state`. It answers 404 for an unknown run, 409 for a run that does not wait at a gate, or at another one than `opened` says, and 400 for an answer that the gate does not declare or for any other body. It answers 500 with the message of any other error, and 501 when the viewer has no way to answer. A refused answer changes nothing. |
 | `GET /api/runs/<run>/artifacts/<name>` | The newest artifact of that name that a step of the run delivered, byte for byte, as `text/plain; charset=utf-8`. It answers 404 for an unknown run, for a name that no step of the run delivered, for content that the store no longer holds, and for a digest that is no bare file name. It answers 500 when the journal of the run holds a step end that it cannot read. It changes nothing. |
+| `GET /api/runs/<run>/go-on?step=<step>&visit=<n>` | What the step took in at that visit, the last one with no `visit`: a list `takes`, each with `what`, such as `input/question` or `step/scope/angles`, and its `text`. `data` says that the text is JSON, and `file` that the thing is no text. `note` says when no later step takes the thing in. It changes nothing. |
+| `POST /api/runs/<run>/go-on` | Queues a run that goes on from a step, as `loom go-on` does. The body is a JSON object with `step`, an optional `visit`, and what changes: `inputs`, `memory` as a list, `things` by `<step>/<name>`, `comments` by gate, `fields` by gate and name. `with_changes`, `started_by` and `key` are optional. It answers 201 with the run. It answers 404 for an unknown run, 409 for a workflow that has changed since, and 400 for any other refusal, with the reason. |
 | `POST /api/runs/<run>/page` | Starts the page of the review gate at which a run waits, or gives the page that is open. It reads no body. It answers 200 with `{"address": "<host>:<port>"}`, where the host is the host of the request. It answers 404 for an unknown run, 409 for a run that waits at no review gate with a page, 500 with the message when the page does not start, and 501 when the viewer has no way to start a page. |
 | `GET /api/runs/<run>/stream` | The same document as server-sent events, each time the run or an inner run of it changes, until the run is delivered or abandoned and no inner run is open. A stopping run is followed on. The document is also sent again when the `page_error` of the waiting gate changes. |
 | `GET /api/bodies/<digest>` | The raw request or reply body of a model call, as it was stored. |

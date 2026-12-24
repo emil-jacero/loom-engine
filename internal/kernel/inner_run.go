@@ -140,6 +140,9 @@ func (b bundle) innerInput(step Step, item json.RawMessage) (json.RawMessage, er
 		}
 		fields[name] = textOf(value)
 	}
+	if today, ok := members(b.Input)[InputToday]; ok {
+		fields[InputToday] = textOf(today)
+	}
 	return json.Marshal(fields)
 }
 
@@ -300,7 +303,7 @@ func (k *Kernel) innerLists(step Step, runs []InnerRun, delivered []map[string]A
 func (r InnerRun) About(step Step) string {
 	var fields map[string]string
 	json.Unmarshal(r.Input, &fields) //nolint:errcheck // the kernel wrote it, and an empty text is no harm
-	for _, name := range runInputs {
+	for _, name := range boundInputs {
 		if !step.Inputs[name].Item {
 			continue
 		}
