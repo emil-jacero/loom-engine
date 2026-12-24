@@ -73,7 +73,7 @@ func loadFeedbackRun(store *kernel.SQLite, id string) (feedbackRun, error) {
 	if !ok {
 		return feedbackRun{}, fmt.Errorf("run %s: not found", id)
 	}
-	entries, err := store.Journal(id)
+	entries, err := store.History(id)
 	if err != nil {
 		return feedbackRun{}, err
 	}

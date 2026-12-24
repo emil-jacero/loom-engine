@@ -70,6 +70,15 @@ const usage = `usage:
                                        serve ends; the journal names the
                                        command line as who asked, and the
                                        reason
+  loom go-on <run> <step> [--visit <number>]
+             [--input <name>=<text>]... [--memory <memory>=<name>]...
+             [--thing <step>/<name>=<file>]... [--comment <gate>=<text>]...
+             [--field <gate>/<name>=<value>]... [--with-changes]
+                                       start a run that goes on from a step of
+                                       a run that has ended, with something
+                                       changed, and print its id. The steps
+                                       before are not run again. --with-changes
+                                       takes a workflow that has changed since
   loom open <run>                      open the page of a waiting review
                                        gate on the artifact it shows, and
                                        save the answer it hands in
@@ -211,6 +220,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return answer(store, rest, out)
 	case "abandon":
 		return abandon(store, rest, out)
+	case "go-on":
+		return goOnCommand(store, runner, rest, out)
 	case "open":
 		return open(ctx, store, runner, rest, out)
 	case "review":
@@ -385,17 +396,8 @@ func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 	if err != nil {
 		return err
 	}
-	switch d := runner.(type) {
-	case kernel.Dagger:
-		if err := d.SettleBuiltinTools(&wf.Topology); err != nil {
-			return err
-		}
-	case *kernel.Dagger:
-		if d != nil {
-			if err := d.SettleBuiltinTools(&wf.Topology); err != nil {
-				return err
-			}
-		}
+	if err := settleTools(runner, &wf.Topology); err != nil {
+		return err
 	}
 	for _, gate := range without {
 		if err := wf.Topology.SwitchOff(gate); err != nil {
@@ -411,7 +413,7 @@ func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 	if err != nil {
 		return err
 	}
-	fields := map[string]string{"question": pos[1]}
+	fields := map[string]string{kernel.InputQuestion: pos[1], kernel.InputToday: kernel.Today(store.Now())}
 	if prompt.count > 0 {
 		fields["prompt"] = prompt.text
 	}
@@ -463,6 +465,20 @@ func startWith(ctx context.Context, store *kernel.SQLite, runner kernel.Runner, 
 		return err
 	}
 	fmt.Fprintln(out, r.ID)
+	return nil
+}
+
+// settleTools writes the tools of the runner's own into a topology, as they
+// are when a run starts.
+func settleTools(runner kernel.Runner, t *kernel.Topology) error {
+	switch d := runner.(type) {
+	case kernel.Dagger:
+		return d.SettleBuiltinTools(t)
+	case *kernel.Dagger:
+		if d != nil {
+			return d.SettleBuiltinTools(t)
+		}
+	}
 	return nil
 }
 
@@ -567,6 +583,9 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 	fmt.Fprintf(out, "run       %s\nworkflow  %s\nstatus    %s\nstate     %s\n", r.ID, r.Workflow, r.Status, r.State)
 	gateLines(r.Topology, out)
 	if err := innerLines(store, r, entries, out); err != nil {
+		return err
+	}
+	if err := goOnLines(store, r, entries, out); err != nil {
 		return err
 	}
 	// One line for each bound memory: the revision that every step reads. A
@@ -770,31 +789,36 @@ func readFieldFlags(store *kernel.SQLite, run string, flags []string) (map[strin
 		if !ok || name == "" {
 			return nil, errors.New("a field takes <name>=<value>")
 		}
-		var v any = value
-		switch declared[name].Type {
-		case kernel.FieldNumber:
-			n, err := strconv.ParseFloat(value, 64)
-			if err != nil || math.IsNaN(n) || math.IsInf(n, 0) {
-				return nil, fmt.Errorf("the field %q is a number and %q does not read as one", name, value)
-			}
-			v = n
-		case kernel.FieldBoolean:
-			switch value {
-			case "true":
-				v = true
-			case "false":
-				v = false
-			default:
-				return nil, fmt.Errorf("the field %q is a boolean and %q is not true or false", name, value)
-			}
-		}
-		raw, err := json.Marshal(v)
+		raw, err := fieldValue(name, declared[name].Type, value)
 		if err != nil {
 			return nil, err
 		}
 		out[name] = raw
 	}
 	return out, nil
+}
+
+// fieldValue reads the text of a field of a form by the type of the field.
+func fieldValue(name, kind, value string) (json.RawMessage, error) {
+	var v any = value
+	switch kind {
+	case kernel.FieldNumber:
+		n, err := strconv.ParseFloat(value, 64)
+		if err != nil || math.IsNaN(n) || math.IsInf(n, 0) {
+			return nil, fmt.Errorf("the field %q is a number and %q does not read as one", name, value)
+		}
+		v = n
+	case kernel.FieldBoolean:
+		switch value {
+		case "true":
+			v = true
+		case "false":
+			v = false
+		default:
+			return nil, fmt.Errorf("the field %q is a boolean and %q is not true or false", name, value)
+		}
+	}
+	return json.Marshal(v)
 }
 
 func serve(ctx context.Context, store *kernel.SQLite, runner kernel.Dagger, artifacts kernel.Artifacts, args []string) error {
