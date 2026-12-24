@@ -255,7 +255,7 @@ One measurement is taken as well. It does not have to come out one way, but it h
 
 ## 8. Recall verification
 
-Status: started on 2026-12-23. The first experiment met its pass marks on 2026-12-24 (`docs/milestones/8-recall-verification/lesson-look-1/result.md`).
+Status: closed 2026-12-24
 
 **Shows:** Feedback and lessons work as designed, also when the feedback is poor. It closes the open question of milestone 2.
 
@@ -266,6 +266,8 @@ Status: started on 2026-12-23. The first experiment met its pass marks on 2026-1
 - Tests by machine in large numbers, kept apart from tests with feedback from people.
 
 **Done when:** The experiments chosen for this milestone meet pass marks that were set before their first runs.
+
+**What happened:** One experiment was chosen, and it met all five of its marks. Lessons helped with each of five kinds of poor feedback, and they beat the two simpler ways. They are weakest when the person sees only one side of the answers. A test with feedback from real people is still open.
 
 ### Detail of milestone 8
 
@@ -279,6 +281,10 @@ Shows that feedback and recall work as designed, closing the open question from 
 - Separates automated mechanism verification (high N, covering rule induction, prior override and stale-rule cleanup) from human-feedback evaluation on the software workflow from milestone 6. The experiment designs and their pass marks are open (`docs/milestones/8-recall-verification/verification-methods.md`).
 
 **Done when** the verification experiments decided for this milestone meet the pass marks set before their first runs.
+
+**What happened.** The test of lessons ran on 2026-12-24 (`docs/milestones/8-recall-verification/lesson-look-1/result.md`). An agent answers public tender notices for four companies whose rules nobody states. With the lessons it had 61% to 88% of 1,000 answers right, by the kind of feedback, with all past reviews in the prompt 59% to 72%, and with nothing 32% to 33%. The lessons beat all reviews for 18 of 20 learners and a search in the reviews for all 20.
+
+**Closed on 2026-12-24, by the owner.** The done-when held on that day. The two main points that stay open are one-sided feedback and a test with feedback from people. `docs/milestones/8-recall-verification/README.md` lists all of them.
 
 ## 9. Self-improving workflows and the Lab
 

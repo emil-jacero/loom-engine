@@ -17,7 +17,7 @@ The roadmap describes this milestone in "2. Feedback" (`docs/roadmap.md`).
 
 ## Left open at the close
 
-The owner closed the milestone on 2026-12-12 with these points open. None of them has a plan yet.
+The owner closed the milestone on 2026-12-12 with these points open. The test of lessons of milestone 8 has since answered the first two, on 2026-12-24 (`docs/milestones/8-recall-verification/lesson-look-1/result.md`), and its runner stops at a failed sign-in and counts nothing wrong. The other points have no plan yet.
 
 - **A test of recall that can end between broken and perfect.** The owner said on 2026-12-12 that no test so far proves that feedback and recall work as the design claims. In the policy test each correction states its clause, and every wrong bin gets a correction. So the lessons hold the whole policy after one round, and the score is close to 100%. `policy-test.md` names this outcome as a reason to review the test. Three ways to open the test are known:
   - a pass of the policy test in which the reason of a correction names one fact of the notice and no clause, which `policy-test.md` names, or in which a correction has no reason at all;
