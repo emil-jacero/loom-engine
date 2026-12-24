@@ -204,7 +204,21 @@ A gate declares its gate kind in `workflow.json` (ADR 0029). The gate kind says 
 
 - `form`: the gate also takes fields, values that a later step reads when it takes the answer of the gate. `fields` is a map from a field name to its declaration. A form needs at least one field.
 
-A gate of each kind may also say what it asks, with a `title` and a `text`. A list of the gates that wait shows them. Without them the title is `<workflow> waits at <step>`, and the text is the question of the run.
+A gate of each kind may also say what it asks, with a `title` and a `text`. `GET /api/gates` gives them, and `loom status <run>` prints them. Without them the title is `<workflow> waits at <step>`, and the text is the question of the run.
+
+A question often has to name what the run found. Then a step writes it:
+
+```json
+"check": {
+  "kind": "gate",
+  "answers": ["approve", "send back"],
+  "title": "Is this right?",
+  "asks": {"step": "file", "name": "asks"},
+  "on": {"approve": "deliver", "send back": "score"}
+}
+```
+
+The step `file` gives a JSON object `asks` with a `title` and a `text`. Loom takes them from the last visit of the step, also when it ended as `ask`. A title or a text that is missing there comes from the gate. A step that puts text from outside into them removes its line breaks and control characters first, because a terminal prints them.
 
 A field has a `type`: `text`, `number`, `boolean` or `one_of`. It is optional unless it says `"required": true`. A `one_of` field lists its `values`, one or more texts, and takes one of them. Only a `one_of` declares `values`: a field of any other type with `values` is refused.
 
@@ -277,6 +291,7 @@ A step with `{"answer": "budget"}` in its `takes` finds the fields in the answer
 
 - an unknown `gate_kind`. The gate kind `grant` is not built yet, so it is unknown too.
 - a list of `methods` on a gate. The error says that a gate declares its `gate_kind`.
+- `asks` on a step that is no gate, and `asks` that names a thing that the step does not give.
 - `shows` or a `page` on a gate that is not a review.
 - `fields` on a gate that is not a form, and a form with no field.
 - a field of an unknown type, a `one_of` field with no `values`, and `values` on a field that is not a `one_of`.
@@ -286,7 +301,7 @@ A step with `{"answer": "budget"}` in its `takes` finds the fields in the answer
 
 A run that started before gate kinds keeps the list of `methods` of its gate in its stored topology. Loom reads that list as a gate kind. A list with a method `annotate` is a review that shows the input of that method, with the page of that method. Any other list is a choice. Such a run still answers through every method that serves its kind.
 
-`loom status <run>` of a run that waits at a gate prints the gate's answers, its gate kind and the methods that serve it, in the order `command`, `viewer`, `annotate`. It names `annotate` only for a review with a page. For a run of the stub workflow that waits at `plan`:
+`loom status <run>` of a run that waits at a gate prints the title and the text when the workflow says what the gate asks. Then it prints the gate's answers, its gate kind and the methods that serve it, in the order `command`, `viewer`, `annotate`. It names `annotate` only for a review with a page. For a run of the stub workflow that waits at `plan`:
 
 ```text
 answers   approve, revise
@@ -671,6 +686,47 @@ A run ends as `invalid` before any model call when it bound no memory, when the 
 
 `workflows/tender` holds the workflow `tender-sort`: its manifest `workflow.json` and its step module `modules/sort` (`docs/milestones/2-feedback/policy-test.md`). A run gets one public procurement notice as one JSON object: `{"id": "...", "title": "...", "text": "...", "fields": {...}}`. Each value of `fields` is a text, a number or null. The role reads no other key of the object. Its prompt shows a field with no value as `none`. Its one step, `sort`, puts the notice into one of four bins: `alder`, `birch`, `cedar` or `maple`. The names of the bins say nothing about the notices. A fixed rule decides the bin, and the agent knows the rule only through its lessons. The step offers the model one tool, `answer(bin, reason)`, and the model answers with one call of it. Code checks the answer. It takes a bin in any letter case and stores it in lowercase. A failed reply goes back to the model once, with what is wrong and the names of the four bins. A second failure ends the step as `invalid`. A first answer that passes costs one model call. The model is `claude-haiku-5-5` at the effort `high`. The step returns `bin.json` with one item, the bin and a reason. The workflow has no gate and no web search. The workflow declares the bin as the field `bin` that a person corrects, and it reads lessons through the memory `recall`. Its tests are in `workflows/tender/modules/sort/tests`. The look 1 results and dataset details are in `docs/milestones/2-feedback/policy-look-1/`.
 
+## The advisory workflow
+
+`workflows/advisories` holds the workflow `advisories`: its manifest `workflow.json` and two step modules, `modules/program` and `modules/score`. A run takes one published security advisory and says how bad it is for one project (the spec `advisory-workflow`).
+
+What the project runs is a list that a person wrote, a JSON object with services and their packages. `example-inventory.json` is one, for a made-up company. List the packages that are installed, as a lock file names them. An advisory about a part of a framework names the part, such as `activestorage` and not `rails`, and a part that is not on the list is not found. Store the list once, and again after each change:
+
+```
+./loom artifact add what-we-run workflows/advisories/example-inventory.json -m "What we run."
+echo '{"lessons": [], "links": [], "set_aside": []}' > lessons.json
+./loom artifact add lessons-advisories lessons.json -m "No lesson yet."
+```
+
+The second artifact holds the lessons. It starts empty, so that every run can be started in the same way, also before the first lesson.
+
+The question of a run is one advisory in the form of [GitHub's list](https://docs.github.com/en/rest/security-advisories/global-advisories). This starts a run for one of them:
+
+```
+id=GHSA-jfh8-c2jp-5v3q
+./loom start advisories "$(gh api /advisories/$id | jq -c '{ghsa_id, cve_id, summary, description, severity, cvss, cwes, published_at, updated_at, withdrawn_at, vulnerabilities}')" \
+  --memory inventory=what-we-run --memory score=score-$(echo $id | tr A-Z a-z) --memory recall=lessons-advisories
+```
+
+- `--memory score=score-<GHSA id in lowercase>` names the artifact that holds the scores of this advisory. A later run about it writes the next revision. Any other name is refused, and the error says the right one.
+- `--memory recall=<project artifact>` gives the run the lessons of the recall workflow. It is optional. Loom refuses an artifact that does not exist yet.
+- **`match`** is a program with no model. It compares the packages and the versions, by the rules of npm, pip, Maven, NuGet, RubyGems, Composer, Go, Rust and GitHub Actions. When the project runs no affected version, the run ends there with no model call and no score, and its output `says` why. A version that cannot be compared counts as one that may be affected.
+- **`score`** asks the model, `claude-sonnet-5-6` at the effort `high`, for the severity, one sentence of reason, and a doubt. The severity is one of `low`, `moderate`, `important` and `critical`. The reason also says what the model took for granted. A doubt is a missing fact that decides whether the severity is `critical`. The text of the advisory is given as data, and the packages and the services come from `match`.
+- **`file`** is a program. It writes the score through the memory `score`, as an artifact of the kind `advisory-score` with the fields `severity`, `package`, `advisory`, `affects` and `why`. When the severity is `critical`, or the model has a doubt, the run then waits for a person.
+- **`check`** is the gate for these. `approve` lets the score stand. `send back` has it scored again, with every comment of the run. A run scores an advisory at most six times.
+
+`GET /api/artifacts?kind=advisory-score&sort=-severity` lists the scores, the worst first. A score that waits at the gate is among them, and `about` in `GET /api/gates` names it. A person corrects a severity there with `POST /api/feedback`. A run of `recall` over the workflow `advisories` makes lessons of the corrections, and the next runs read them.
+
+```
+./loom serve                                # runs what was started, in another terminal
+./loom status <run>                         # the question, when the run waits
+./loom answer <run> "send back" --comment "The importer reads files of two known suppliers only."
+./loom artifact show score-<id>             # the score
+./loom start recall advisories --memory recall=lessons-advisories
+```
+
+A score of an advisory costs one or two cents with this model (24 December 2026).
+
 ## The shared package of the roles
 
 `modules/role` holds the code that every role shares (ADR 0015). It is a plain Python package, `loom_role`, and no Dagger module, so `dagger.toml` does not list it. `chat.py` runs one conversation with a model on the Dagger engine. `role.py` checks a reply, sends a failed check back to the model once and builds the envelope of a step. `lessons.py` reads the lesson texts of the memory `recall` and builds the part of a prompt that holds them. `role.py` and `lessons.py` import nothing of the Dagger SDK, so their tests in `modules/role/tests` run with no engine. A module names the package in its own `pyproject.toml`: `loom-role` in its dependencies, and `loom-role = { path = "../../../../modules/role" }` under `[tool.uv.sources]`. No module holds a copy of this code.
@@ -842,7 +898,7 @@ Loom runs each step and each page on a Dagger engine of its own, a container nam
 | Level | Command | Needs |
 |---|---|---|
 | Unit | `go test ./...` | Go |
-| Unit, Python | `python3 -m unittest discover -s modules/tools/tests`, the same for `workflows/deep-research/modules/scope/tests`, `workflows/deep-research/modules/research/tests`, `workflows/deep-research/modules/write/tests`, `modules/plannotator/tests`, `workflows/cve/modules/rate/tests`, `workflows/tender/modules/sort/tests`, `modules/role/tests`, `modules/snapshot/tests` and `workflows/recall/modules/distill/tests` | Python 3 |
+| Unit, Python | `python3 -m unittest discover -s modules/tools/tests`, the same for `workflows/deep-research/modules/scope/tests`, `workflows/deep-research/modules/research/tests`, `workflows/deep-research/modules/write/tests`, `modules/plannotator/tests`, `workflows/cve/modules/rate/tests`, `workflows/tender/modules/sort/tests`, `workflows/advisories/modules/program/tests`, `workflows/advisories/modules/score/tests`, `modules/role/tests`, `modules/snapshot/tests` and `workflows/recall/modules/distill/tests` | Python 3 |
 | Integration | `go test -tags integration ./...` | Docker, Dagger and git |
 | End to end | `sh test/restart.sh` and `sh test/stop.sh` | Dagger and Docker |
 
@@ -850,4 +906,4 @@ Loom runs each step and each page on a Dagger engine of its own, a container nam
 
 ## Dagger
 
-The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. Both shared modules under `modules/` and workflow step modules under `workflows/<name>/modules/<step>/` are scopes in `dagger.toml`. After a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, in `workflows/cve/modules/rate`, in `workflows/tender/modules/sort` or in `workflows/recall/modules/distill`. Each of the four binds its own functions as tools, and a module's client for itself is one generation behind.
+The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. Both shared modules under `modules/` and workflow step modules under `workflows/<name>/modules/<step>/` are scopes in `dagger.toml`. After a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, in `workflows/cve/modules/rate`, in `workflows/tender/modules/sort`, in `workflows/recall/modules/distill` or in `workflows/advisories/modules/score`. Each of the five binds its own functions as tools, and a module's client for itself is one generation behind.

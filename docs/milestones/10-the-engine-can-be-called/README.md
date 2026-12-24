@@ -22,6 +22,6 @@ A small program starts a run, is told when its gate opens, answers the gate, and
 - **A record of feedback has no key.** A program that sends one again after a lost answer stores it twice.
 - **A list by rule has no pages.** It gives every row at once. With 3,000 artifacts that takes 0.2 seconds and 2.4 MB.
 - **Two processes that open a new store at the same moment** can fail with "database is locked". It was so before this milestone. One command on the new store first avoids it.
-- **The viewer and `loom status` do not show the title and the text that a gate declares.** Only `GET /api/gates` gives them. No workflow declares any yet, and no mock shows where they go on the page.
+- **The viewer does not show the title and the text that a gate declares.** `GET /api/gates` gives them, and since milestone 11 `loom status <run>` prints them. No mock shows where they go on the page.
 - **`loom artifact add` cannot give an artifact a kind.** Only a step and the web API can.
 - **An artifact that its workflow does not list takes no feedback over the web API** (ADR 0009). Whether it should is a question for the owner.

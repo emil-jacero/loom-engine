@@ -20,6 +20,7 @@ The commit rules of loom-engine are the keys `repo.rules.commit`, `repo.rules.re
 | `recall` | `workflows/recall/` |
 | `cve` | `workflows/cve/` |
 | `tender` | `workflows/tender/` |
+| `advisories` | `workflows/advisories/` |
 | `e2e` | `test/` |
 | `dagger` | `dagger.toml`, `dagger.lock` |
 | `openspec` | `openspec/` |

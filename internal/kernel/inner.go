@@ -63,6 +63,9 @@ type InnerWorkflow struct {
 // sources returns what the step gets from the run: its takes, and for a
 // workflow step its list and what it binds to the inputs of the inner run.
 func (s Step) sources() []Take {
+	if s.Asks != nil {
+		return []Take{*s.Asks}
+	}
 	if s.Kind != KindWorkflow {
 		return s.Takes
 	}
