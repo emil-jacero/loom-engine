@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -78,7 +79,7 @@ func (c OutsideCall) String() string {
 	return line
 }
 
-// ReadOutsideCall reads the entry of a call that has ended or was refused.
+// ReadOutsideCall reads an entry of a call. That of its start has no outcome.
 func ReadOutsideCall(e Entry) (OutsideCall, error) {
 	c := OutsideCall{Run: e.RunID, Step: e.Step}
 	if err := json.Unmarshal(e.Attrs, &c); err != nil {
@@ -132,6 +133,41 @@ func (s *SQLite) OutsideEnd(c OutsideCall, reply []byte) error {
 		}
 		return record(tx, now, c.Run, EventOutsideCall, c.Step, c, map[string]any{})
 	})
+}
+
+// OutsideCalls returns the entries of the calls of callers that are no step:
+// the newest ones, at most so many, in the order of the journal. A call has
+// the entry with which it ended. One with no end has that of its start, and no
+// outcome: it is under way, or Loom stopped in the middle of it.
+func (s *SQLite) OutsideCalls(most int) ([]Entry, error) {
+	// A call has at most two entries, so twice as many hold enough calls.
+	rows, err := s.db.Query(`SELECT seq, run_id, time, event, step, attrs, body FROM journal
+		WHERE run_id = '' AND event IN (?, ?) ORDER BY seq DESC LIMIT ?`, EventOutsideCall, EventOutsideCallStart, 2*most)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := scanEntries(rows)
+	if err != nil {
+		return nil, err
+	}
+	ended := map[string]bool{}
+	var out []Entry
+	for _, e := range entries {
+		c, err := ReadOutsideCall(e)
+		if err != nil {
+			return nil, err
+		}
+		if e.Event == EventOutsideCall {
+			ended[c.Call] = true
+		} else if ended[c.Call] {
+			continue
+		}
+		if len(out) < most {
+			out = append(out, e)
+		}
+	}
+	slices.Reverse(out)
+	return out, nil
 }
 
 // newOutsideCallID returns a random id for a call.

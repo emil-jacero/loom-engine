@@ -454,6 +454,10 @@ func (s *SQLite) entries(where string, args ...any) ([]Entry, error) {
 	if err != nil {
 		return nil, err
 	}
+	return scanEntries(rows)
+}
+
+func scanEntries(rows *sql.Rows) ([]Entry, error) {
 	defer rows.Close()
 	var entries []Entry
 	for rows.Next() {

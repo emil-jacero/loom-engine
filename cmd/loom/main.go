@@ -56,6 +56,10 @@ const usage = `usage:
                                        that the workflow names for it. A gate
                                        of an inner run is <step>/<gate>
   loom status [run]                    list the runs, or show one
+  loom calls [--last 20]               list the calls to the outside of
+                                       programs that are no step, such as an
+                                       automation: who asked, for whom, and
+                                       what came of it
   loom answer <run> <answer> [--comment "..."] [--feedback <file>]
                [--field <name>=<value>]...
                                        answer a waiting gate. A form takes
@@ -216,6 +220,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return start(ctx, store, runner, rest, out)
 	case "status":
 		return status(store, artifacts, rest, out)
+	case "calls":
+		return calls(store, rest, out)
 	case "answer":
 		return answer(store, rest, out)
 	case "abandon":
@@ -636,6 +642,12 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 	}
 	if used != nil {
 		fmt.Fprintf(out, "network   %s\n", used)
+	}
+	// What the run cost, for a run that called a model.
+	if cost, _, err := store.Costs(kernel.CostQuery{Run: r.ID}); err != nil {
+		return err
+	} else if cost.Calls+cost.Open > 0 {
+		fmt.Fprintf(out, "cost      %s\n", cost)
 	}
 
 	// The last step that ended shows what a gate asks about, or why a run

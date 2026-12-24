@@ -85,6 +85,9 @@ type Server struct {
 	// Pointer reads the record that a pointer points at: a revision whose
 	// content Loom does not keep. cmd/loom gives it.
 	Pointer func(ctx context.Context, v kernel.Revision) ([]byte, error)
+	// Outside makes a call to the outside for a program that is no step,
+	// through the gateway (kernel.Gateway.Call). cmd/loom gives it.
+	Outside func(ctx context.Context, by kernel.Actor, grants []kernel.Grant, req kernel.CallRequest) (kernel.CallReply, error)
 }
 
 // StartRequest is the JSON object of POST /api/runs: the arguments of loom
@@ -185,6 +188,8 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/feedback", s.feedback)
 	mux.HandleFunc("POST /api/feedback", s.give)
 	mux.HandleFunc("GET /api/news", s.news)
+	mux.HandleFunc("POST /api/outside-calls", s.callOutside)
+	mux.HandleFunc("GET /api/costs", s.costs)
 	mux.HandleFunc("GET /api/bodies/{digest}", s.body)
 	mux.HandleFunc("GET /api/workflows", s.workflows)
 	mux.HandleFunc("GET /api/workflows/{name}/drawing", s.drawing)

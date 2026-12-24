@@ -86,6 +86,7 @@ func openViewer(cmd string, store *kernel.SQLite, runner kernel.Dagger, addr str
 			Pointer: func(ctx context.Context, v kernel.Revision) ([]byte, error) {
 				return storageKinds[v.StorageKind].Read(ctx, v.Place, v.Digest)
 			},
+			Outside: kernel.NewGateway(store).Call,
 		}.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}

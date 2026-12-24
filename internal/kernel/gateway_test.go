@@ -263,6 +263,18 @@ func TestACallIsInTheJournalWithItsReply(t *testing.T) {
 	}
 }
 
+func TestAConnectionThatIsNotInTheFileIsNoMissingGrant(t *testing.T) {
+	// Fails when: the author of a program looks for a missing grant, and the connection is what is missing
+	store := callStore(t)
+	g := &Gateway{Journal: store, Connections: func() (map[string]Connection, error) { return nil, nil }}
+	_, err := g.Call(t.Context(), LocalPerson, []Grant{{Connection: "gone", Acts: []string{"GET"}, On: []string{"*"}}},
+		CallRequest{Method: "GET", Connection: "gone", Path: "/items"})
+	var refused *RefusedCall
+	if !errors.As(err, &refused) || !strings.Contains(err.Error(), `the file of connections has no connection "gone"`) {
+		t.Errorf("got %v", err)
+	}
+}
+
 func TestACallWithNoGrantDoesNotReachTheService(t *testing.T) {
 	t.Setenv("STANDIN_KEY", standInKey)
 	service := newOutsideService(t, nil)
@@ -539,7 +551,7 @@ func TestAFileOfConnectionsIsChecked(t *testing.T) {
 		_, err := ReadConnections(writeConnections(t, text))
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: got %v, want %q", text, err, want)
-		} else if strings.Contains(err.Error(), "ghp_plainkey") {
+		} else if strings.Contains(err.Error(), "ghp_plainkey") || strings.Contains(err.Error(), "a:b") {
 			t.Errorf("the error holds the key: %v", err)
 		}
 	}
@@ -593,5 +605,30 @@ func TestAGatewayWithNoPlaceForConnectionsServesOtherSteps(t *testing.T) {
 	}
 	if _, err := NewGateway(callStore(t)).Connections(); err == nil {
 		t.Error("the connections have a place, so this test shows nothing")
+	}
+}
+
+func TestAReplyThatIsTooLongForACallerIsCut(t *testing.T) {
+	// Fails when: a service can fill the memory of the kernel through a caller that is no step, or the caller takes a part for the whole
+	t.Setenv("STANDIN_KEY", standInKey)
+	old := maxKeptReply
+	maxKeptReply = 1000
+	t.Cleanup(func() { maxKeptReply = old })
+	service := newOutsideService(t, func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, strings.Repeat("0123456789", 5000)) }) //nolint:errcheck
+	store := callStore(t)
+	g, _ := openGateway(t, store, serviceConnection(service.URL, ""))
+	by := Actor{Kind: ActorAutomation, Name: "nightly", For: &LocalPerson}
+	host := strings.TrimPrefix(service.URL, "http://")
+	for _, req := range []CallRequest{{Connection: "service", Method: "GET", Path: "/items"}, {Method: "GET", URL: service.URL + "/items"}} {
+		_, err := g.Call(context.Background(), by, []Grant{{Connection: "service", Acts: []string{"GET"}, On: []string{"*"}}, {Hosts: []string{host}}}, req)
+		var broken *BrokenCall
+		if !errors.As(err, &broken) || broken.Outcome != OutsideCut || !strings.Contains(broken.Reason, "1000 bytes") {
+			t.Errorf("%+v: got %v", req, err)
+		}
+	}
+	for _, c := range outsideCalls(t, store, "") {
+		if c.Outcome != OutsideCut || c.Reply != nil && c.Reply.Kept {
+			t.Errorf("the entry is %+v", c)
+		}
 	}
 }
