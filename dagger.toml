@@ -17,6 +17,19 @@ name = "plannotator"
 is-module = true
 name = "snapshot"
 
+[sdks.python.scopes."modules/code-fetch"]
+is-module = true
+name = "code-fetch"
+
+[sdks.python.scopes."modules/code-check"]
+is-module = true
+name = "code-check"
+
+[sdks.python.scopes."modules/code-build"]
+is-module = true
+name = "code-build"
+clients = ["./modules/code-build"]
+
 [sdks.python.scopes."workflows/stub/modules/scope"]
 is-module = true
 name = "stub-scope"
@@ -93,3 +106,7 @@ name = "probe"
 [sdks.python.scopes."test/modules/outside"]
 is-module = true
 name = "outside"
+
+[sdks.python.scopes."test/modules/edit-code"]
+is-module = true
+name = "edit-code"

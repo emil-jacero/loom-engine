@@ -132,6 +132,14 @@ _Avoid_: Plugin, driver, adapter
 What a workflow lets one step reach outside: a connection with acts and what they act on, or hosts to read from. A program that is no step names the grants that its person gave it.
 _Avoid_: Permission, scope, policy
 
+**Base**:
+The one commit of a repo that a run works on, with the name of the repo and of the branch.
+_Avoid_: Head, starting point, snapshot
+
+**Change**:
+What a step did to the code of a repo since the base, as one text that names the base and that git can apply. In the texts of OpenSpec the word stands for a change of Loom itself.
+_Avoid_: Diff, patch set, edit
+
 **Act**:
 One thing that a call does at a service, such as push or merge, on one thing, such as a branch.
 _Avoid_: Action, operation, verb

@@ -53,6 +53,12 @@ type connector interface {
 	marks(path string) []string
 }
 
+// thingChecker is a connector whose things have a form of their own. A grant
+// on something else would never cover a call, so a start refuses it.
+type thingChecker interface {
+	checkThing(on string) error
+}
+
 var connectors = map[string]connector{
 	"http": httpConnector{},
 }

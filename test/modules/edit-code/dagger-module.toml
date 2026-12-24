@@ -1,0 +1,5 @@
+name = "edit-code"
+
+[entrypoint]
+kind = "dang"
+source = "./sdk/entrypoint"

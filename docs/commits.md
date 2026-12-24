@@ -16,6 +16,7 @@ The commit rules of loom-engine are the keys `repo.rules.commit`, `repo.rules.re
 | `workflows` | `workflows/` |
 | `plannotator` | `modules/plannotator/` |
 | `role` | `modules/role/` |
+| `code` | `modules/code/` and `modules/code-*/`: the steps that work on the code of a repo |
 | `snapshot` | `modules/snapshot/` |
 | `recall` | `workflows/recall/` |
 | `cve` | `workflows/cve/` |

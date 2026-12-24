@@ -1,0 +1,19 @@
+[project]
+name = "code-build"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = ["dagger-io", "dagger-clients-core", "loom-code", "loom-role", "dagger-clients-code-build"]
+
+[build-system]
+requires = ["uv_build>=0.8.4,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.workspace]
+members = ["sdk", "clients/core", "clients/code-build"]
+
+[tool.uv.sources]
+dagger-io = { workspace = true }
+dagger-clients-core = { workspace = true }
+loom-code = { path = "../code" }
+loom-role = { path = "../role" }
+dagger-clients-code-build = { workspace = true }

@@ -8,7 +8,7 @@ How Loom says what a visit of a step was made from, so that a person or a progra
 
 ### Requirement: The start record of a step holds the digest of the visit
 
-Each record `loom.step.start` SHALL hold under `made_from` a digest of what the workflow declares about the step, one of its code, the number of the visit, and one for each thing that the step took in, by its source. Its `digest` SHALL be the SHA-256 of that record as JSON. Neither SHALL name the run. Where the run goes next, how often it may come back and the place of a folder on this computer SHALL NOT count.
+Each record `loom.step.start` SHALL hold under `made_from` a digest of what the workflow declares about the step, one of its code, the number of the visit, and one for each thing that the step took in, by its source. Its `digest` SHALL be the SHA-256 of that record as JSON. Neither SHALL name the run. A grant that reads a value of a memory SHALL count with that value. Where the run goes next, how often it may come back and the place of a folder on this computer SHALL NOT count.
 
 #### Scenario: The same run twice
 - **WHEN** two runs of one workflow start with the same question, and each step gives the same things
@@ -21,6 +21,10 @@ Each record `loom.step.start` SHALL hold under `made_from` a digest of what the 
 #### Scenario: A reader sees what differs
 - **WHEN** a step of a second run takes in another plan than in the first
 - **THEN** the digests differ, and under `made_from` only the entry of the plan does
+
+#### Scenario: The same step for another repo
+- **WHEN** a grant of a step reads the repo from a memory, and the memory of a second run names another repo
+- **THEN** the digest of the step differs under `made_from`
 
 ### Requirement: The code of a step counts as it is at the launch
 

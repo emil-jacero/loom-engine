@@ -33,7 +33,7 @@ func repoFolders(t *testing.T, rel string) []string {
 }
 
 // The workflow folders of the repo, by name sorted.
-var repoWorkflows = []string{"advisories", "cve", "deep-research", "recall", "stub", "stub-files", "stub-item", "stub-list", "tender"}
+var repoWorkflows = []string{"advisories", "cve", "deep-research", "fix-bug", "recall", "stub", "stub-files", "stub-item", "stub-list", "tender"}
 
 // Scenario: Every workflow folder passes loom check. sh scripts/check.sh runs
 // loom check on each folder under workflows/, so the folders under
@@ -54,19 +54,19 @@ func TestEveryWorkflowOfTheRepoIsAWorkflowFolderThatPassesLoomCheck(t *testing.T
 	assertNoStateCreated(t, home)
 }
 
-// Scenario: The root modules folder holds only shared modules: tools,
+// Scenario: The root modules folder holds only shared modules: code, code-fetch, code-build, code-check, tools,
 // snapshot, plannotator and role.
 func TestRootModulesFolderHoldsOnlySharedModules(t *testing.T) {
-	want := []string{"plannotator", "role", "snapshot", "tools"}
+	want := []string{"code", "code-build", "code-check", "code-fetch", "plannotator", "role", "snapshot", "tools"}
 	if got := repoFolders(t, "modules"); !slices.Equal(got, want) {
 		t.Errorf("modules/ holds the folders %v, want only the shared modules %v", got, want)
 	}
 }
 
-// Scenario: The root modules folder holds no module that a manifest names as
-// an agent step.
-// Guard: no manifest names a root module as a step since slice S4.
-func TestNoManifestNamesARootModuleAsAnAgentStep(t *testing.T) {
+// Scenario: The root modules folder holds only shared modules. The one module
+// there that is an agent step is code-build, which every workflow that works
+// on code can name.
+func TestOnlyASharedAgentStepIsARootModule(t *testing.T) {
 	root, err := filepath.Abs("../../modules")
 	if err != nil {
 		t.Fatal(err)
@@ -80,7 +80,7 @@ func TestNoManifestNamesARootModuleAsAnAgentStep(t *testing.T) {
 			if s.Kind != kernel.KindAgent {
 				continue
 			}
-			if rel, err := filepath.Rel(root, s.Module); err == nil && !strings.HasPrefix(rel, "..") {
+			if rel, err := filepath.Rel(root, s.Module); err == nil && !strings.HasPrefix(rel, "..") && rel != "code-build" {
 				t.Errorf("the step %s of workflows/%s runs the module %s, which is in the root modules folder", s.ID, name, s.Module)
 			}
 		}

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 
 from dagger import QueryError
 from dagger_clients.core import LLMContentBlock, LLMMessage, core
@@ -37,6 +37,7 @@ class Chat:
         tool_names: tuple[str, ...] = (),
         wrap_up: str = "",
         reserve: int = 0,
+        stop: Callable[[object], Awaitable[str]] | None = None,
     ):
         """max_steps caps the model calls of the whole conversation, and
         max_tokens the output of each call, thinking included. A reply that
@@ -50,10 +51,15 @@ class Chat:
         tool_names is what the record says the model had. When only reserve
         calls are left and the model is still using tools, it gets the
         wrap_up prompt once, so that it replies while it still can.
+
+        stop is called with the conversation after each model call that send
+        makes. A text that it returns ends the conversation there, when the
+        model is not done, and says why.
         """
         self.model, self.system, self.tool_names = model, system, list(tool_names)
         self.steps_left, self.max_tokens, self.cap = max_steps, max_tokens, max_tokens
         self.wrap_up, self.reserve = wrap_up, reserve
+        self.stop = stop
         self.stopped = ""  # why send or call gave no reply
         self.read: tuple[object, list[dict]] | None = None  # the messages as last read, and their llm
         llm = core().llm(model=model).without_default_system_prompt().with_system_prompt(system)
@@ -94,6 +100,10 @@ class Chat:
                     self.stopped = f"a reply was cut off ({cut[0]})"
                     return None
                 self.max_tokens *= 2
+                continue
+            if self.stop and (reason := await self.stop(self.llm)) and await self.llm.has_pending():
+                self.stopped = reason
+                return None
         return await self.llm.last_reply()
 
     async def call(self, prompt: str) -> list[tuple[str, dict]] | None:

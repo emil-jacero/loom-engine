@@ -163,6 +163,11 @@ func CheckConnections(workflow, step string, grants []Grant, connections map[str
 			}
 		}
 		for _, on := range g.On {
+			if one, ok := connectors[c.Connector].(thingChecker); ok {
+				if err := one.checkThing(on); err != nil {
+					return fmt.Errorf("step %s: the grant for the connection %q %w", step, g.Connection, err)
+				}
+			}
 			if !c.allowsOn(on) {
 				return fmt.Errorf("step %s asks for %q at the connection %q, which allows only %s", step, on, g.Connection, strings.Join(c.On, ", "))
 			}

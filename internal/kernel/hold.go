@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 )
@@ -161,7 +162,11 @@ func (r Run) gateAt(s Step) Step {
 		return s
 	}
 	var may []string
-	for _, g := range r.mayChange(s) {
+	do := r.mayDo
+	if do == nil { // no store gave this run
+		do = r.mayChange(s)
+	}
+	for _, g := range do {
 		on := strings.Join(g.On, ", ")
 		if strings.Contains(on, runPlaceholder) {
 			on += " (" + runPlaceholder + " is the id of each run that the step starts)"
@@ -180,9 +185,18 @@ func (r Run) gateAt(s Step) Step {
 }
 
 // Hold makes a ready run wait before the step at which it stands, and records
-// what the step may do outside, in one transaction.
+// what the step may do outside, in one transaction. The grants hold the values
+// of the memories, because the person has to read which repo a step would
+// change, and not where its name stands.
 func (s *SQLite) Hold(run Run) error {
 	step, _ := run.Topology.Step(run.State)
+	one, err := Topology{Steps: []Step{step}}.GrantsWithMemory(func(memory string) (string, error) {
+		content, err := os.ReadFile(s.Artifacts.Path(run.Memory[memory].Digest))
+		return string(content), err
+	})
+	if err == nil {
+		step = one.Steps[0]
+	} // else the launch fails for the same reason and says it, with nothing done
 	return s.tx(func(tx *sql.Tx, now string) error {
 		attrs := map[string]any{"grants": run.mayChange(step)}
 		if keys := step.keys(); len(keys) > 0 {

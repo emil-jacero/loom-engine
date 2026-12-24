@@ -152,9 +152,6 @@ func goOn(store *kernel.SQLite, runner kernel.Runner, run string, req view.GoOnR
 	if err := settleTools(runner, &wf.Topology); err != nil {
 		return "", err
 	}
-	if err := wf.Topology.CheckGrants(); err != nil {
-		return "", fmt.Errorf("go-on: %w", err)
-	}
 	bound, err := bindMemory(store, store.Artifacts, wf.Topology, req.Memory)
 	if err != nil {
 		return "", err
@@ -169,6 +166,15 @@ func goOn(store *kernel.SQLite, runner kernel.Runner, run string, req view.GoOnR
 	}, wf)
 	if err != nil {
 		return "", err
+	}
+	// The grants read the memory of the new run: what the old one was bound to,
+	// or what the person binds now.
+	granted, err := r.Topology.GrantsWithMemory(grantMemory(store, store.Artifacts, r.Memory))
+	if err != nil {
+		return "", fmt.Errorf("go-on: %w", err)
+	}
+	if err := granted.CheckGrants(); err != nil {
+		return "", fmt.Errorf("go-on: %w", err)
 	}
 	r.Key = req.Key
 	if req.StartedBy != nil {

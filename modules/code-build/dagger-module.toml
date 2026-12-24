@@ -1,0 +1,5 @@
+name = "code-build"
+
+[entrypoint]
+kind = "dang"
+source = "./sdk/entrypoint"

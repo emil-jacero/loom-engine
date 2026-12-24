@@ -179,6 +179,7 @@ The record `loom.step.start` of each launch says what the visit was made from, s
 - `step` is the digest of what `workflow.json` says about the step, without `on` and `max_visits`. `module` is that of its code, with each local package and each module that it calls. `visit` is the number of the visit in its run.
 - `took` holds a digest for each thing that the step got: `input/<name>`, `memory/<name>`, `answer/<gate>`, `step/<step>/<name>` and `snapshot`. The answer of a person counts with its time. `answer` is there when the step takes an answer, and stands for which gate was answered last.
 - `digest` is the SHA-256 of `made_from` as JSON, with no spaces and with the members of `took` in the order of their names. It is left out when the code of the step cannot be read, and so is `module`.
+- `step` counts a grant that reads a memory with the value that was put in. So a visit for another repo has another `step`.
 
 Two visits with one digest had the same start. They need not give the same result: the model, what an outside service answers and the version of Dagger are not part of it (ADR 0041).
 
@@ -791,6 +792,69 @@ A score of an advisory costs one or two cents with this model (24 December 2026)
 
 `modules/role` holds the code that every role shares (ADR 0015). It is a plain Python package, `loom_role`, and no Dagger module, so `dagger.toml` does not list it. `chat.py` runs one conversation with a model on the Dagger engine. `role.py` checks a reply, sends a failed check back to the model once and builds the envelope of a step. `lessons.py` reads the lesson texts of the memory `recall` and builds the part of a prompt that holds them. `role.py` and `lessons.py` import nothing of the Dagger SDK, so their tests in `modules/role/tests` run with no engine. A module names the package in its own `pyproject.toml`: `loom-role` in its dependencies, and `loom-role = { path = "../../../../modules/role" }` under `[tool.uv.sources]`. No module holds a copy of this code.
 
+## The code of a repo
+
+Some steps and a package let a workflow change the code of a repo (ADR 0047). The spec `repo-code` holds the exact behaviour. The workflow `fix-bug` uses them all: from the text of a bug to a change that passes the tests. It pushes nothing.
+
+```bash
+loom artifact add shop shop.json -m "What Loom needs to know about the shop."
+loom start fix-bug "An expense of 12.5 is in the report as 12.05." --memory repo=shop
+loom up
+loom artifact show <run>/check.md
+loom artifact show <run>/change.patch > change.patch
+```
+
+`shop.json` is described below. The file of connections needs a connection `forge` to GitHub with the act `read` ("Calls to the outside"). `git apply change.patch` puts the change on the commit that it names.
+
+**What a person writes about a repo** is one JSON object, a project artifact that a run binds to its memory `repo`:
+
+```json
+{
+  "repo": "acme/shop",
+  "image": "docker.io/library/python:3.14-slim",
+  "setup": "pip install -e . pytest",
+  "test": "pytest -q",
+  "hosts": ["pypi.org", "files.pythonhosted.org"]
+}
+```
+
+| Key | What it says |
+|---|---|
+| `repo` | The repo, as `owner/name`. |
+| `image` | The image in which its commands run. It has `sh`, `timeout` and `base64`, as the usual images have. |
+| `test` | The command that runs the tests. It ends with an error when a test fails. |
+| `branch` | The branch to begin from. Left out, it is the default branch of the repo. |
+| `setup` | A command that runs once before the tests, such as an install. What only it changed is no part of a change. |
+| `hosts` | The package servers that a command may reach. Left out, a command reaches nothing. |
+| `test_files` | More patterns of files that belong to the tests. The usual names are known, such as `tests/`, `test_*.py`, `*_test.go` and `*.spec.*`, and so is a file with another name that holds tests of a usual framework. A pattern with `!` before it says that a file is no test: `"!shop/spec"` for a folder with code of the product. |
+
+- `modules/code-fetch` is a process step. It reads the newest commit of the branch through the connection `forge`, and gives `base` (the repo, the branch and the commit) and `source.tar.gz` (the files). Only this step has a way to the repo. The folder of a submodule is empty, and `base.submodules` names it. A file that git LFS holds is its short pointer.
+- A **change** is the artifact `change.patch`, of the kind `change`. Its first two lines name the repo and the commit, and the rest is what `git diff --binary` prints. `git apply change.patch` puts it on that commit. It is always the whole change since the commit. What the setup wrote is not in it, and neither is a new file or folder that a run of the tests writes, such as a report or `target/`, nor one that the `.gitignore` of the project names. `summary` names these. It has 5 MB at most: a larger one ends the step as `invalid`, and the reason names the largest files.
+- `modules/code-build` is an agent step: a model changes the code (ADR 0049). It has the tools `read`, `search`, `edit` and `command`. Each text that the step takes goes into the prompt, marked as data: the question, a plan, a comment of a person. It reads lessons from the memory `recall`. When the step takes a `change.patch`, the model goes on from it. The step gives `change.patch`, `summary` (what the model says that it did), `changed` (the files) and `spent` (turns and dollars). The `config` of the step may set these:
+
+| Key | Default | What it says |
+|---|---|---|
+| `model` | `claude-sonnet-5-6` | One of the models in `modules/code-build/src/code_build/work.py`, because the limit in dollars needs a price. |
+| `effort` | `medium` | How much the model thinks. |
+| `turns` | 80 | The most calls of the model. |
+| `minutes` | 20 | The most time with the model, and 25 at most. The setup before it has 10 minutes. The two together have 25, so a slow setup leaves the model less: `loom serve` ends a launch after 30 minutes, and then nothing of it is kept. |
+| `dollars` | 2 | The most that the model may cost, by the list prices. |
+| `instructions` | none | More rules of the workflow, after those of the step. |
+
+  A step that reaches a limit ends as `limit`. `loom status` says which one, and `change.patch` holds the work so far. In `fix-bug` the run then ends, and nothing proves that change.
+- `modules/code-check` is a process step that proves a change (ADR 0048). It takes the memory, `base`, `source.tar.gz` and `change.patch`, and believes no model. It runs the setup and the tests on clean copies: without the change, and with it. When the change passes and touches a file of the tests, they run again with these files as they are at the commit. When it touches a file that can say which tests run, such as a `Makefile` or a `package.json`, they run once more with that one as it is at the commit too. In a Rust file only the module with `cfg(test)` is put back. The setup and each run of the tests have 6 minutes. It gives `result` for a program and `check.md` for a person, with the output of each run.
+
+| Verdict | What it means | The step ends as |
+|---|---|---|
+| `passed` | The tests pass with the change. | `done` |
+| `failed` | They do not, or no test ran. | `invalid` |
+| `weakened` | They pass only with the change's own version of the test files, or fewer tests run, or more are left out than before. The reason names the files. | `invalid` |
+| `does-not-apply` | The change does not fit on its commit. | `invalid` |
+| `empty` | The change holds nothing. | `invalid` |
+
+  It counts the tests of pytest, unittest, `go test -v`, cargo, jest, vitest, mocha, rspec and `node --test`. With another output it says that nobody counted them. A script that the test command names, such as `scripts/test.sh`, belongs to the tests. The check names a changed `Makefile`, `package.json`, `pyproject.toml` or another such file, and asks the person to read it. A feature that changes what an old test asks for is `weakened` too: a person decides that.
+- `modules/code` is the plain Python package `loom_code`, for the steps that work on such code. `about.py` reads the memory, `change.py` reads and writes a change, `proof.py` counts the tests and finds the verdict, and `box.py` holds the containers. All but the last import nothing of the Dagger SDK. The commands of the project run on a plain folder, with no `.git` in it.
+
 ## Calls to the outside
 
 A step reaches a service outside Loom through the gateway of `loom serve`, and never holds the key (ADR 0033). It takes two things: the workflow says what the step may do, and a person connects the account.
@@ -806,6 +870,7 @@ A step reaches a service outside Loom through the gateway of `loom serve`, and n
 ```
 
 - An entry of `on` covers the thing that it names and every part of it after a `#`: `acme/shop` covers `acme/shop#main`. An entry that ends in `*` covers all that begins with the text before it. `{run}` stands for the id of the run.
+- An entry of `on` or `hosts` may read a value of a memory: `{memory:repo/repo}` is the value at `/repo` in the memory `repo` (ADR 0046). So a person says once, in the artifact that they bind, which repo a step may read and which hosts it may reach. The step takes that memory. In `on` the value is one plain name, with no space and none of `*`, `#`, `{` and `}`. In `hosts` the entry is the value and nothing else, and the value is a list. A list that is empty or not there gives no way out. `loom start` refuses a memory that is bound to nothing, and a revision that a run or a program made. `loom go-on` checks the same for the memory that the new run is bound to. `loom check` refuses a memory with `write`.
 - `hosts` is for reads with no key, such as packages. An entry is a plain name with no scheme and no `*`, and may have a port.
 
 **On the computer,** a person writes `~/.config/loom/connections.json`, or the file that `LOOM_CONNECTIONS` names:
@@ -825,7 +890,7 @@ A step reaches a service outside Loom through the gateway of `loom serve`, and n
 - `credential` says where the key is found, and is never the key: `env://NAME` in the environment of `loom serve`, `file://PATH`, or `cmd://COMMAND`. It is read at each call and has at least 8 characters. A command has 30 seconds and no terminal, so it cannot ask for a passphrase there.
 - `acts` is the most that any workflow may do through the connection. `on` and `workflows` limit it further, and may be left out.
 - `url` is the address of the service. It is `https`, except on this computer.
-- `loom start` refuses a workflow with a grant that the file does not cover. An entry `*` in `on` of a grant means everything that the connection allows. `loom check` does not read the file.
+- `loom start` refuses a workflow with a grant that the file does not cover, and one for GitHub on something that is not written `owner/name`. An entry `*` in `on` of a grant means everything that the connection allows. `loom check` does not read the file.
 
 | Connector | Acts | On |
 |---|---|---|
@@ -958,12 +1023,12 @@ Loom runs each step and each page on a Dagger engine of its own, a container nam
 | Level | Command | Needs |
 |---|---|---|
 | Unit | `go test ./...` | Go |
-| Unit, Python | `python3 -m unittest discover -s modules/tools/tests`, the same for `workflows/deep-research/modules/scope/tests`, `workflows/deep-research/modules/research/tests`, `workflows/deep-research/modules/write/tests`, `modules/plannotator/tests`, `workflows/cve/modules/rate/tests`, `workflows/tender/modules/sort/tests`, `workflows/advisories/modules/program/tests`, `workflows/advisories/modules/score/tests`, `modules/role/tests`, `modules/snapshot/tests` and `workflows/recall/modules/distill/tests` | Python 3 |
+| Unit, Python | `python3 -m unittest discover -s modules/tools/tests`, the same for `workflows/deep-research/modules/scope/tests`, `workflows/deep-research/modules/research/tests`, `workflows/deep-research/modules/write/tests`, `modules/plannotator/tests`, `workflows/cve/modules/rate/tests`, `workflows/tender/modules/sort/tests`, `workflows/advisories/modules/program/tests`, `workflows/advisories/modules/score/tests`, `modules/role/tests`, `modules/code/tests`, `modules/code-build/tests`, `modules/snapshot/tests` and `workflows/recall/modules/distill/tests` | Python 3 |
 | Integration | `go test -tags integration ./...` | Docker, Dagger and git |
 | End to end | `sh test/restart.sh` and `sh test/stop.sh` | Dagger and Docker |
 
-`workflows/stub/` holds the research workflow with canned steps, in three step modules (`scope`, `research` and `write`). It calls no model, and the tests run on it. The helper modules of the tests are in `test/modules/`: `stub-page`, `read-snapshot`, `probe` and `outside`.
+`workflows/stub/` holds the research workflow with canned steps, in three step modules (`scope`, `research` and `write`). It calls no model, and the tests run on it. The helper modules of the tests are in `test/modules/`: `stub-page`, `read-snapshot`, `probe`, `outside` and `edit-code`.
 
 ## Dagger
 
-The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. Both shared modules under `modules/` and workflow step modules under `workflows/<name>/modules/<step>/` are scopes in `dagger.toml`. After a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, in `workflows/cve/modules/rate`, in `workflows/tender/modules/sort`, in `workflows/recall/modules/distill` or in `workflows/advisories/modules/score`. Each of the five binds its own functions as tools, and a module's client for itself is one generation behind.
+The CLI and the engine are v1.0.0-beta.28. `dagger.toml` pins the Python SDK to a commit, because the released v1.8.0 does not compile on beta.28. Both shared modules under `modules/` and workflow step modules under `workflows/<name>/modules/<step>/` are scopes in `dagger.toml`. After a change of a module's source, run `dagger generate -y`. Run it twice after a change of the function list in `modules/tools`, in `workflows/cve/modules/rate`, in `workflows/tender/modules/sort`, in `modules/code-build`, in `workflows/recall/modules/distill` or in `workflows/advisories/modules/score`. Each of the six binds its own functions as tools, and a module's client for itself is one generation behind.

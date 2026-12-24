@@ -60,6 +60,7 @@ The run then goes on as in "Try it". It waits at the gate `plan` for `approve` o
 | `workflows/deep-research` | Scopes a question, waits for you to approve the plan, researches the web, and writes a report. |
 | `workflows/recall` | Reads the feedback on the runs of another workflow and writes lessons from it. You approve the lessons at a gate. |
 | `workflows/cve` | Rates one security flaw (a CVE) by severity. It was built to test whether lessons help. |
+| `workflows/fix-bug` | Goes from the text of a bug to a change of a repo that passes its tests. It pushes nothing. |
 | `workflows/advisories` | Scores one published security advisory against a list of what a project runs. It asks you about a critical score. |
 | `workflows/tender` | Sorts one public procurement notice into one of four bins. It was built for a second test of lessons. |
 | `workflows/stub` | The research workflow with canned steps. It is for the tests, and for a first try of Loom. |
@@ -89,7 +90,7 @@ A page of `loom open`, `loom review` or the viewer can be reached from your whol
 | `internal/view/` | The viewer that `loom view` serves: its page, and the code that turns a journal into what the page shows. |
 | `workflows/` | One folder for each workflow. |
 | `examples/` | A small program that drives Loom over its web API. |
-| `modules/` | Code that the workflows share: the web tools, the review page, the tools that read past runs, and the Python package of the roles. |
+| `modules/` | Code that the workflows share: the web tools, the review page, the tools that read past runs, the Python package of the roles, and the steps that work on the code of a repo. |
 | `test/` | The end-to-end scripts and the helper modules of the tests. |
 | `openspec/specs/` | The exact behaviour of each feature. |
 | `docs/` | The design, the roadmap, the decisions and the results. |
