@@ -36,11 +36,13 @@ The run has a gate for each item. `--without score/check` switches them off.
 
 ## Open points
 
-- **The comparison of the builder with a coding agent** on the same bug is not done (owner, 2026-12-24: much later). The branch `tally` of `loom-practice` has a small program for it, and five branches with a planted bug each.
+- **The comparison of the builder with a coding agent** on the same bug is not done (owner, 2026-12-24: much later). `loom-practice` has a small program for it, and five branches with a planted bug each.
+- **"Passed" says that the tests of the repo pass,** and not that the bug is gone. A planted bug was `passed` with two models while a hidden test failed, because the text of the bug left open what was right.
 - **A feature that changes what an old test asks for** gets the verdict `weakened`, because a program cannot know that it was wanted (ADR 0048).
 - **Nothing shows that a new test fails without the change.** One more run of the tests would.
-- **Submodules and files of git LFS** are not there for a step that works on code.
-
+- **A test that is taken out while another takes its place in the count** is not found (ADR 0048).
+- **A mistake in the file about a repo** shows only when the run begins, and not at `loom start`.
+- **Submodules and files of git LFS** are not there for a step that works on code. Never tried: a large project, and Java, C#, C++ and Swift.
 - **A list has no upper bound.** `limit` holds back how many runs are open at the same time, and not how many there are. Each item costs what its run costs, so a long list that a model wrote is expensive. A budget over the whole list would help.
 - **An inner workflow cannot read a snapshot.** So `recall` cannot run inside another workflow.
 - **The outer workflow does not name the secrets of an inner step.** Its grants are held to those of the workflow step, and its secrets are not.
