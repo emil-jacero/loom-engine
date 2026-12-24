@@ -19,10 +19,10 @@ Status: decided by the owner, 2026-12-24. It replaces the first two sentences of
 
 - Good: new lessons wait for the person after a day with corrections, and nobody has to think of a command.
 - Bad: a run that finds something new calls a model and costs money without a command for it. The budget of the automation limits that.
-- Bad: lessons that wait for an answer do not count yet. So the next run reads the same corrections as new, calls the model again, and leaves a second draft at the gate.
+- Bad: lessons that wait for an answer do not count yet. A second run in that time reads the same corrections as new, calls the model again, and leaves a second draft at the gate. So the owner decided on 2026-12-24 that an automation with a set time starts no run while its last one waits for an answer. `loom-platform` holds that rule, and not the engine: a run that a person starts by hand still makes a second draft.
 - The engine does not know who may start recall. `loom-platform` follows an automation only in a revision that a person wrote. The run says which automation started it, in `started_by`.
 - Confirmation: `TestARecallRunWithNothingNewIsDeliveredAndLeavesTheLessons` in `internal/kernel`, and the scenarios of "A person reviews the draft at a gate" in the spec `recall-workflow`.
 
 ## Review when
 
-Drafts pile up at the gate, or an automation is to approve lessons itself.
+Drafts pile up at the gate all the same, or an automation is to approve lessons itself.
