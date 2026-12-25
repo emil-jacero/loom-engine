@@ -54,11 +54,18 @@ git tag base
 # A change that begins from an earlier one. git refuses a path outside the
 # folder. It writes the files where it is called and not in the work tree, so
 # this has to run in there.
+#
+# It must not run with --index. git then compares the times of each file with
+# those in the index, and never what is in it. The engine keeps a file that
+# several layers have only once, with a hard link for each, and a new link
+# changes a time of the file. So a step of another run could make git refuse a
+# right change, also right after a refresh of the index. Without it git
+# compares the lines, and the folder holds nothing but the commit.
 GIT_APPLY = """
 set -eu
 cd "$GIT_WORK_TREE"
-git update-index -q --refresh || true # a step of a container gives each file a new inode
-git apply --index --whitespace=nowarn /in/change.patch
+git apply --whitespace=nowarn /in/change.patch
+git add -A -f .
 git commit -q --allow-empty -m earlier
 """
 
