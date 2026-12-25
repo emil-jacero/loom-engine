@@ -173,7 +173,14 @@ func buildCalled(ctx context.Context, descriptions string) error {
 	if err != nil {
 		return fmt.Errorf("the container got no session of Dagger: %w", err)
 	}
-	s := daggerSession{Port: port, Token: os.Getenv("DAGGER_SESSION_TOKEN")}
+	// Dagger gave this container the trace of the build. The containers that it
+	// starts for this session get none but from here, and with none they are of
+	// no build that Loom knows, so they could read no package.
+	trace := os.Getenv("TRACEPARENT")
+	if trace == "" {
+		return errors.New("the container got no trace of Dagger, so what it builds could read no package")
+	}
+	s := daggerSession{Port: port, Token: os.Getenv("DAGGER_SESSION_TOKEN"), Trace: trace}
 	for _, called := range modules {
 		if err := s.query(ctx, `query($address: String!) { serveModule(address: $address) }`, map[string]any{"address": called.Address}, nil); err != nil {
 			return fmt.Errorf("%s: %w", called.Address, err)

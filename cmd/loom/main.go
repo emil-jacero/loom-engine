@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -723,6 +724,11 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 			fmt.Fprintf(out, ": %s", attrs.Error)
 		}
 		fmt.Fprintln(out)
+		if attrs.Outcome == string(kernel.Invalid) {
+			if err := printLastFailure(entries, *last, out); err != nil {
+				return err
+			}
+		}
 		if len(body.Output) > 0 && string(body.Output) != "null" {
 			var pretty bytes.Buffer
 			if json.Indent(&pretty, body.Output, "", "  ") == nil {
@@ -731,6 +737,48 @@ func status(store *kernel.SQLite, artifacts kernel.Artifacts, args []string, out
 		}
 	}
 	return nil
+}
+
+// printLastFailure says why the last launch of a step failed that ended with no
+// valid envelope. The end of the step only counts the launches.
+func printLastFailure(entries []kernel.Entry, end kernel.Entry, out io.Writer) error {
+	for _, e := range slices.Backward(entries) {
+		if e.Seq >= end.Seq || e.Step != end.Step {
+			continue
+		}
+		if e.Event == kernel.EventStepEnd { // that was an earlier visit
+			return nil
+		}
+		if e.Event != kernel.EventRetry {
+			continue
+		}
+		var body struct {
+			Reason string `json:"reason"`
+		}
+		if err := json.Unmarshal(e.Body, &body); err != nil {
+			return fmt.Errorf("journal %d: %w", e.Seq, err)
+		}
+		if body.Reason != "" {
+			fmt.Fprintf(out, "last launch failed: %s\n", reasonInShort(body.Reason))
+		}
+		return nil
+	}
+	return nil
+}
+
+// traceNote is what Dagger adds to an error for its own user interface.
+var traceNote = regexp.MustCompile(`\s*\[traceparent:[^\]]*\]`)
+
+// reasonInShort gives a reason as one line that a person can read. Of a long one
+// it keeps the start, which says what failed, and the end: there stands the
+// error itself when the reason is the output of a program.
+func reasonInShort(reason string) string {
+	const start, end = 80, 200
+	line := []rune(strings.Join(strings.Fields(traceNote.ReplaceAllString(reason, "")), " "))
+	if len(line) <= start+end {
+		return string(line)
+	}
+	return string(line[:start]) + " [...] " + string(line[len(line)-end:]) + " (in short, the viewer has it whole)"
 }
 
 func answer(store *kernel.SQLite, args []string, out io.Writer) error {

@@ -119,6 +119,59 @@ func TestALaunchNeedsNoPackageIndexAfterItsBuild(t *testing.T) {
 	}
 }
 
+// The module of a step can come out of the cache of the engine while one that
+// it calls was never built. Then the build of the called module is the first
+// that asks for the index, and it has to read it in its own name.
+func TestTheBuildOfACalledModuleReadsItsOwnPackages(t *testing.T) {
+	if !onClosedEngine() {
+		t.Skip("every container of the open engine reaches the index")
+	}
+	holdEngineAlone(t) // the index is shared
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	module := filepath.Join(newCopy(t, "modules", "workflows/recall"), "workflows/recall/modules/distill")
+	store := callStore(t)
+	runner := testRunner(t, "", store)
+	run := NewRunID()
+	leave, err := runner.Closed.begin(ctx, launchCaller(ctx, run, "distill"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The first part of a build, which was stopped before the second one.
+	if err := leave.setBuilding(true); err != nil {
+		t.Fatal(err)
+	}
+	if err := runner.construct(ctx, t.TempDir(), leave, []string{module}); err != nil {
+		t.Fatal(err)
+	}
+	if err := leave.setBuilding(false); err != nil {
+		t.Fatal(err)
+	}
+	if err := leave.end(); err != nil {
+		t.Fatal(err)
+	}
+	dropPackageIndex(t)
+	read := len(outsideCalls(t, store, run))
+	if leave, err = runner.Closed.begin(ctx, launchCaller(ctx, run, "distill")); err != nil {
+		t.Fatal(err)
+	}
+	if err := runner.build(ctx, t.TempDir(), leave, module); err != nil {
+		t.Errorf("the build of the called module: %.300v", err)
+	}
+	if err := leave.end(); err != nil {
+		t.Fatal(err)
+	}
+	calls := outsideCalls(t, store, run)[read:]
+	if len(calls) == 0 {
+		t.Error("the build read no package, so this shows nothing")
+	}
+	for _, call := range calls {
+		if call.Outcome == OutsideRefused {
+			t.Fatalf("a read of the build was refused: %+v", call)
+		}
+	}
+}
+
 // newCopy copies folders of the repo into a tree that no engine has seen: each
 // module in it has a line of its own among its packages.
 func newCopy(t *testing.T, folders ...string) string {
