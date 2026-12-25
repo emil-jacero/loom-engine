@@ -40,6 +40,19 @@ func TestALaunchNeedsNoPackageIndexAfterItsBuild(t *testing.T) {
 	if err := os.WriteFile(ignored, []byte("left by a test of the module"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// distill gets the client of a second module, which is built beside the
+	// first one. That module depends on a third.
+	if err := os.CopyFS(filepath.Join(root, "workflows/recall/modules/distill/clients/tools"), os.DirFS(repoPath(t, "workflows/deep-research/modules/research/clients/tools"))); err != nil {
+		t.Fatal(err)
+	}
+	tools, err := os.OpenFile(filepath.Join(root, "modules/tools/dagger-module.toml"), os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tools.Close()
+	if _, err := tools.WriteString("\n[[dependencies]]\nname = \"code-check\"\nsource = \"../code-check\"\n"); err != nil {
+		t.Fatal(err)
+	}
 	wf, err := LoadWorkflow(filepath.Join(root, "workflows/recall"))
 	if err != nil {
 		t.Fatal(err)
@@ -89,16 +102,14 @@ func TestALaunchNeedsNoPackageIndexAfterItsBuild(t *testing.T) {
 		t.Fatal(err)
 	}
 	dropPackageIndex(t)
+	read := len(outsideCalls(t, store, run.ID))
 	// The kernel does not build again so soon after the build.
 	k := &Kernel{Store: store, Runner: runner, Artifacts: store.Artifacts, Timeout: 4 * time.Minute}
 	if err := k.Serve(ctx, 0, true); err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range outsideCalls(t, store, run.ID) {
-		if c.Outcome == OutsideRefused {
-			t.Errorf("the launch asked for a package: %s", c)
-			break
-		}
+	if calls := outsideCalls(t, store, run.ID); len(calls) > read {
+		t.Errorf("the launch made %d calls to the outside, such as: %s", len(calls)-read, calls[read])
 	}
 	if model.count() < 2 {
 		t.Errorf("the model got %d requests, so the step did not reach the module that it calls", model.count())

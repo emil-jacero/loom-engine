@@ -100,6 +100,10 @@ func (c *ClosedEngine) forgetBuilds() {
 // the client calls.
 var clientTarget = regexp.MustCompile(`(?m)^REF = "([^"]+)"$`)
 
+// clientPin is the line of such a client that names the commit of a module
+// from elsewhere.
+var clientPin = regexp.MustCompile(`(?m)^PIN = "([^"]+)"$`)
+
 // modulesOf returns the module, and every module that it calls through a
 // generated client, however deep. A client names a module of the same
 // repository by its path from the root, which is the nearest folder above
@@ -135,6 +139,11 @@ func modulesOf(module string) ([]string, error) {
 				if called, err = above(all[i], called); err != nil {
 					return nil, err
 				}
+			} else if pin := clientPin.FindSubmatch(src); pin != nil {
+				if at := strings.LastIndex(called, "@"); at > strings.Index(called, "/") {
+					called = called[:at] // the version, and not a name before the host
+				}
+				called += "@" + string(pin[1])
 			}
 			if !slices.Contains(all, called) {
 				all = append(all, called)
@@ -187,18 +196,19 @@ func (d Dagger) construct(ctx context.Context, dir string, leave *engineLeave, m
 	if err == nil {
 		err = json.Unmarshal(line, &session)
 	}
+	var called []string // from the tree of the module of the step
 	for i, module := range modules {
 		if err != nil {
 			break
 		}
-		if i == 0 || IsRemoteModuleRef(module) {
-			err = session.construct(ctx, module)
-		} else {
-			err = d.constructCalled(ctx, session, dir, module)
-		}
-		if err != nil {
+		if i > 0 && !IsRemoteModuleRef(module) {
+			called = append(called, module)
+		} else if err = session.construct(ctx, module); err != nil {
 			err = fmt.Errorf("%s: %w", module, err)
 		}
+	}
+	if err == nil && len(called) > 0 {
+		err = d.constructCalled(ctx, session, dir, modules[0], called)
 	}
 	stdin.Close()
 	if ended := cmd.Wait(); err != nil {

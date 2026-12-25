@@ -50,6 +50,28 @@ func TestAClientOfAModuleThatIsGoneIsNamed(t *testing.T) {
 	}
 }
 
+// Dagger keeps what it built by the commit, and the launch takes the pinned one.
+func TestAModuleFromElsewhereIsBuiltAtItsPin(t *testing.T) {
+	for ref, want := range map[string]string{
+		"github.com/a/b/c@main":   "github.com/a/b/c@c0ffee",
+		"github.com/a/b/c":        "github.com/a/b/c@c0ffee",
+		"git@github.com:a/b/c@v1": "git@github.com:a/b/c@c0ffee",
+		"git@github.com:a/b/c":    "git@github.com:a/b/c@c0ffee",
+	} {
+		dir := t.TempDir()
+		client := filepath.Join(dir, "clients", "far", "src", "dagger_clients", "far")
+		if err := os.MkdirAll(client, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(client, "_target.py"), []byte("REF = \""+ref+"\"\nPIN = \"c0ffee\"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := modulesOf(dir); err != nil || !slices.Equal(got, []string{dir, want}) {
+			t.Errorf("%s: got %q, %v, want %q", ref, got, err, want)
+		}
+	}
+}
+
 func repoRootOfKernel(t *testing.T) string {
 	t.Helper()
 	root, err := filepath.Abs("../..")
