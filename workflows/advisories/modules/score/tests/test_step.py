@@ -78,6 +78,10 @@ class Prompt(unittest.TestCase):
         self.assertLess(len(text), 15_000)
         self.assertIn("50000 characters", text)
 
+    def test_the_model_is_told_to_name_the_lesson(self):
+        # A person sees by it that a correction of theirs had an effect.
+        self.assertIn("When a lesson decides the severity, say so in why", prompts.SYSTEM)
+
     def test_it_holds_the_lessons(self):
         self.assertIn("- The gateway is only open to the office.", prompts.score(bundle(lessons=[{"id": "lesson-1", "text": "The gateway is only open to the office."}])))
 

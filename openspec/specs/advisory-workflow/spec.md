@@ -184,7 +184,7 @@ The answer `send back` SHALL lead to the step `score`. Its prompt SHALL then hol
 
 ### Requirement: A correction reaches the next score as a lesson
 
-The workflow SHALL declare the memory `recall`, and the prompt of the step `score` SHALL hold the text of each lesson in it. A run without the memory, and one whose artifact holds no lesson, SHALL score with no lesson.
+The workflow SHALL declare the memory `recall`, and the prompt of the step `score` SHALL hold the text of each lesson in it. It SHALL ask that the reason of the score says so when a lesson decided the severity. A run without the memory, and one whose artifact holds no lesson, SHALL score with no lesson.
 
 #### Scenario: A person corrects a severity
 - **WHEN** a person corrects the severity of a score through the web API with a reason, a run of `recall` over `advisories` makes a lesson of it, and the lesson is approved
