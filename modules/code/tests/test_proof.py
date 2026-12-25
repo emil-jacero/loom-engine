@@ -4,6 +4,7 @@ How many tests ran, by what the common runners print, and what the runs of
 the tests say about a change.
 """
 
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -23,6 +24,37 @@ def of_tests(files):
 def pytest(passed, failed=0, skipped=0):
     parts = [f"{n} {word}" for n, word in ((failed, "failed"), (passed, "passed"), (skipped, "skipped")) if n]
     return Run(1 if failed else 0, f"...\n===== {', '.join(parts)} in 0.12s =====\n")
+
+
+# What pytest 9.2, unittest, go 1.27, jest, vitest 5.1 and mocha print, shortened to the lines that say something.
+NOT_LOADED = """collected 1 item / 1 error
+E   SyntaxError: expected ':'
+=========================== short test summary info ============================
+ERROR tests/test_shop.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+=============================== 1 error in 0.32s ===============================
+"""
+NO_PACKAGE = NOT_LOADED.replace("SyntaxError: expected ':'", "ModuleNotFoundError: No module named 'tomlkit_x'")
+SUBTESTS = """=================================== FAILURES ===================================
+_________________________ AddTest.test_add (a=2, b=2) __________________________
+_________________________ AddTest.test_add (a=5, b=1) __________________________
+=========================== short test summary info ============================
+SUBFAILED(a=2, b=2) test_shop.py::AddTest::test_add - AssertionError: 3 != 4
+SUBFAILED(a=5, b=1) test_shop.py::AddTest::test_add - AssertionError: 3 != 6
+"""
+TEARDOWN = """==================================== ERRORS ====================================
+________________________ ERROR at teardown of test_open ________________________
+E   RuntimeError
+=========================== short test summary info ============================
+ERROR test_shop.py::test_open - RuntimeError
+"""
+NOTHING_FOUND = {
+    "pytest": Run(5, "collected 0 items\n\n============================ no tests ran in 0.01s =============================\n"),
+    "unittest": Run(5, "----------------------------------------------------------------------\nRan 0 tests in 0.000s\n\nNO TESTS RAN\n"),
+    "jest": Run(1, "No tests found, exiting with code 1\nRun with `--passWithNoTests` to exit with code 0\n"),
+    "vitest": Run(1, "No test files found, exiting with code 1\n\ninclude: **/*.{test,spec}.?(c|m)[jt]s?(x)\n"),
+    "mocha": Run(1, '\x1b[31mError: No test files found: "test"\x1b[39m\n\n'),
+}
 
 
 class CountTest(unittest.TestCase):
@@ -45,6 +77,15 @@ class CountTest(unittest.TestCase):
             "=== RUN   TestA\n--- FAIL: TestA (0.00s)\nFAIL": Tests(1, 1, 0),
             "--- FAIL: TestA (0.00s)\n    a_test.go:6: got 3\nFAIL\nFAIL\tshop\t0.002s\nok  \tshop/other\t0.001s": None,  # without -v
             "Tests:       50 passed, 50 total\n=== 1 failed, 9 passed in 0.12s ===": Tests(60, 1, 0),  # npm test && pytest
+            # A subtest that fails is no test of its own, and neither are an error after a test and a file that was not loaded.
+            SUBTESTS + "========================= 2 failed, 6 passed in 0.03s ==========================": Tests(6, 2, 0),
+            SUBTESTS + TEARDOWN + "====== 2 failed, 4 passed, 3 skipped, 1 error, 2 subtests passed in 0.05s ======": Tests(4, 3, 3),
+            TEARDOWN + "========================= 1 passed, 1 error in 0.02s ==========================": Tests(1, 1, 0),
+            "1 passed, 3 subtests passed in 0.01s": Tests(1, 0, 0),
+            NOT_LOADED: Tests(0, 1, 0),
+            "Ran 1 test in 0.001s\n\nFAILED (failures=3)": Tests(1, 1, 0),
+            "Ran 6 tests in 0.001s\n\nFAILED (failures=2)": Tests(6, 2, 0),
+            '    1) "after each" hook for "adds"\n\n  2 passing (4ms)\n  1 failing\n\n  1) shop\n       "after each" hook for "adds":': Tests(2, 1, 0),
             "ok  \tshop/internal\t0.004s": None,
             "all is well, 5 tests or so": None,
         }.items():
@@ -85,8 +126,79 @@ class JudgeTest(unittest.TestCase):
         line = "test result: {}. {} passed; {} failed; {} ignored; 0 measured; 0 filtered out\n"
         before, after = Run(101, line.format("FAILED", 4, 1, 0)), Run(0, line.format("ok", 5, 0, 0) + line.format("ok", 0, 0, 2))
         self.verdict(PASSED, SOURCE, before, after)
-        self.assertIn("2 tests are left out", " ".join(notes(SOURCE, {}, before, after)))
-        self.verdict(WEAKENED, SOURCE, before, Run(0, line.format("ok", 5, 0, 1)), reason="1 with it")
+        self.assertIn("cargo leaves out 2 more than before", " ".join(notes(SOURCE, {}, before, after)))
+
+    def test_an_old_test_that_is_skipped_and_was_not_reached_before(self):
+        jest = "Test Suites: {}\nTests:       {}\nSnapshots:   0 total\n"
+        go = "=== RUN   TestAdd\n--- {}: TestAdd (0.00s)\n"
+        for name, before, after in (
+            ("the code did not load", Run(2, NOT_LOADED), pytest(1, skipped=1)),
+            ("pytest -x", Run(1, "!!!! stopping after 1 failures !!!!\n==== 1 failed in 0.05s ====\n"), pytest(1, skipped=1)),
+            ("unittest", Run(1, "Ran 1 test in 0.000s\n\nFAILED (errors=1)\n"), Run(0, "Ran 2 tests in 0.000s\n\nOK (skipped=1)\n")),
+            ("go, a panic", Run(1, go.format("FAIL") + "panic: runtime error\n"), Run(0, go.format("PASS") + "=== RUN   TestDB\n--- SKIP: TestDB (0.00s)\n")),
+            ("jest", Run(1, jest.format("1 failed, 1 passed, 2 total", "1 passed, 1 total")), Run(0, jest.format("2 passed, 2 total", "1 skipped, 2 passed, 3 total"))),
+            ("vitest", Run(1, " Test Files  1 failed | 1 passed (2)\n      Tests  1 passed (1)\n"), Run(0, " Test Files  2 passed (2)\n      Tests  2 passed | 1 skipped (3)\n")),
+            ("nothing was counted", Run(101, "error: could not compile `shop`"), pytest(1, skipped=1)),
+        ):
+            with self.subTest(name):
+                self.verdict(PASSED, SOURCE, before, after)
+                self.assertRegex(" ".join(notes(SOURCE, {}, before, after)), "leaves out 1 more than before, and not all tests ran before")
+                # The change itself skips a test: with the old files of the tests it runs, and it passes.
+                old = Run(0, re.sub(r"--- SKIP", "--- PASS", after.said) if "go" in name else
+                          re.sub(r"1 skipped, 2 passed", "3 passed", re.sub(r"2 passed \| 1 skipped", "3 passed", re.sub(r"1 passed, 1 skipped", "2 passed", after.said.replace(" (skipped=1)", "")))))  # fmt: skip
+                self.assertEqual(old.tests.left_out, 0)
+                self.verdict(WEAKENED, TEST, before, after, old, "tests/test_shop.py")
+                # The same by a setting, which can bring another test in its place.
+                self.verdict(WEAKENED, MAKE, before, after, settings=old, reason="Makefile")
+                # With the old files it is left out too, so it is an old one, and there is nothing to say.
+                self.verdict(PASSED, TEST, before, after, after)
+                self.assertNotIn("leaves out", " ".join(notes(TEST, of_tests(TEST), before, after, original=after)))
+        # Every test ran before, or as many were seen: then the skip is new.
+        self.verdict(WEAKENED, SOURCE, pytest(5), pytest(5, skipped=1), reason="1 with it")
+        self.verdict(WEAKENED, SOURCE, pytest(4, 1), pytest(4, skipped=1))
+        # A test that is gone, while the code did not load.
+        self.verdict(WEAKENED, TEST, Run(2, NOT_LOADED), pytest(4), pytest(5), "5 tests ran with the files as they were")
+
+    def test_the_first_test_of_a_repo(self):
+        new = {"shop.py": "M", "tests/test_new.py": "A"}
+        for name, nothing in NOTHING_FOUND.items():
+            with self.subTest(name):
+                self.verdict(PASSED, new, nothing, pytest(1), nothing)
+                self.assertIn("There was no test before", " ".join(notes(new, of_tests(new), nothing, pytest(1), original=nothing)))
+                self.verdict(PASSED, {**new, "Makefile": "M"}, nothing, pytest(1), nothing, settings=nothing)
+                self.assertNotIn("can tell", " ".join(notes({**new, "Makefile": "M"}, of_tests(new), nothing, pytest(1, skipped=1), nothing, nothing)))
+                # A test that was there is gone.
+                gone = {**new, "tests/test_shop.py": "D"}
+                self.verdict(WEAKENED, gone, pytest(0, 1), pytest(1), pytest(0, 1), "tests/test_shop.py")
+                self.verdict(WEAKENED, gone, Run(1, "bad"), pytest(1), nothing, "tests/test_shop.py")
+        # A new file of settings that leaves out the failing test, and one that is not counted.
+        self.verdict(WEAKENED, {"tests/pytest.ini": "A"}, pytest(4, 1), pytest(5), pytest(4, 1), "tests/pytest.ini")
+        self.verdict(WEAKENED, {"tests/skip": "A"}, Run(1, "bad"), Run(0, "good"), Run(1, "bad"), "tests/skip")
+        self.verdict(WEAKENED, {"tests/pytest.ini": "A"}, Run(2, NOT_LOADED), pytest(1), Run(2, NOT_LOADED), "tests/pytest.ini")
+
+    def test_a_subtest_is_no_test(self):
+        before = Run(1, SUBTESTS + "== 2 failed, 6 passed in 0.03s ==\n")
+        self.verdict(PASSED, SOURCE, before, pytest(6))
+        self.verdict(WEAKENED, SOURCE, before, pytest(5), reason="6 tests ran before the change, and only 5")
+        self.verdict(PASSED, SOURCE, Run(1, "Ran 1 test in 0.0s\n\nFAILED (failures=3)"), Run(0, "Ran 1 test in 0.0s\n\nOK"))
+        self.verdict(PASSED, SOURCE, Run(1, TEARDOWN + "== 1 passed, 1 error in 0.02s ==\n"), pytest(1))
+
+    def test_a_package_that_the_change_adds(self):
+        self.verdict(PASSED, {"pyproject.toml": "M"}, Run(2, NO_PACKAGE), pytest(1), settings=Run(2, NO_PACKAGE))
+        self.assertIn("a package or a module is missing", " ".join(notes({"pyproject.toml": "M"}, {}, Run(2, NO_PACKAGE), pytest(1), Run(2, NO_PACKAGE))))
+        # The file leaves out the test that cannot be loaded.
+        self.verdict(WEAKENED, {"pyproject.toml": "M"}, Run(2, NOT_LOADED), pytest(1), settings=Run(2, NOT_LOADED), reason="pyproject.toml")
+        # An old test that fails is no missing package.
+        self.verdict(WEAKENED, {**TEST, "pyproject.toml": "M"}, Run(2, NO_PACKAGE), pytest(5), pytest(4, 1), "tests/test_shop.py", settings=Run(2, NO_PACKAGE))
+
+    def test_vite_config_can_leave_out_a_test(self):
+        said = " Test Files  1 failed | 1 passed (2)\n      Tests  1 passed (1)\n"
+        for name in ("vite.config.js", "web/vite.config.mts"):
+            after = Run(0, " Test Files  1 passed (1)\n      Tests  1 passed (1)\n")
+            self.verdict(WEAKENED, {name: "M"}, Run(1, said), after, settings=Run(1, said), reason=name)
+            # An alias that the repair needs.
+            missing = Run(1, 'Error: Failed to resolve import "@/money" from "shop.js". Does the file exist?\n' + said)
+            self.verdict(PASSED, {name: "M", "shop.js": "M"}, missing, Run(0, "      Tests  2 passed (2)\n"), settings=missing)
 
     def test_a_change_that_fails(self):
         self.verdict(FAILED, SOURCE, pytest(5), pytest(4, 1), reason="with the code 1")
