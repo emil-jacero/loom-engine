@@ -76,22 +76,70 @@ done > /out/tested
 """
 
 # Puts each file that is named back as it is at the commit, and takes away one
-# that is not there. Rust keeps the tests of a file at its end, in a module
-# with the attribute cfg(test). Of such a file only that part is put back,
-# because the whole one would take the repair away too.
+# that is not there. A Rust file often holds the code and its tests, so of
+# such a file only the tests are put back: the modules, functions and
+# constants under cfg(test) or an attribute such as test. The rest of it is
+# the repair.
 GIT_ORIGINAL = r"""
 set -eu
 cd "$GIT_WORK_TREE"
-part() { # head: what is before the module of the tests, tail: the rest
-	awk -v want="$1" '
-		{ line[NR] = $0 }
-		/^#\[cfg\(test\)\]/ { at = NR }
-		!cut && at && /^(pub(\([a-z]+\))? )?mod [A-Za-z0-9_]+ *\{/ { cut = at }
-		END { if (!cut) cut = NR + 1; for (i = 1; i <= NR; i++) if ((i < cut) == (want == "head")) print line[i] }'
+cat > /tmp/tests.pl <<'PERL'
+use strict;
+use warnings;
+my $comment = qr{//[^\n]*|(?<c>/\*(?:[^*/]++|(?&c)|\*(?!/)|/(?!\*))*+\*/)};
+my $string = qr{\b[bc]?r(?<h>\#*)".*?"\k<h>|"(?:[^"\\]++|\\.)*+"}s;
+my $sign = qr{'(?:[^\\'\x80-\xff]|[\xc0-\xff][\x80-\xbf]+|\\.[^']*)'}s; # and no lifetime
+my $token = qr{$comment|$string|$sign|\w+};
+my $attribute = qr{\#\[(?:$string|\[[^\]]*\]|[^\[\]"])*\]}s;
+my $item = qr{(?<attributes>(?:$attribute(?:\s|$comment)*)+)
+	(?:pub\s*(?:\([^)]*\)\s*)?)? (?:(?:async|unsafe|const)\s+)* (?<name>(?:mod|fn|const|static)\s+(?:mut\s+)?\w+)}xs;
+my $of_tests = qr{\#\[\s*(?:cfg\(\s*(?:all\([^()\]]*)?\btest\b|(?:\w+::)*(?:test|rstest|test_case)\b)};
+
+# The parts of a file in their order, each with its name when it is a test.
+sub parts {
+	my ($code) = @_;
+	my @parts = ["", ""];
+	pos($code) = 0;
+	while ((my $from = pos $code) < length $code) {
+		if ($code =~ /\G$item/gc) {
+			my ($attributes, $name) = @+{qw(attributes name)};
+			if ($attributes =~ $of_tests) {
+				my $deep = 0;
+				while (pos($code) < length $code) {
+					next if $code =~ /\G$token/gc;
+					$code =~ /\G(.)/gcs;
+					my $one = $1;
+					$deep += ($one =~ /[(\[{]/) - ($one =~ /[)\]}]/);
+					last if !$deep && $one =~ /[};]/;
+				}
+				push @parts, [$name, substr $code, $from, pos($code) - $from], ["", ""];
+				next;
+			}
+			pos($code) = $from + length $attributes;
+		} else {
+			$code =~ /\G(?:$token|.)/gcs;
+		}
+		$parts[-1][1] .= substr $code, $from, pos($code) - $from;
+	}
+	return @parts;
 }
+
+my ($old, $new) = map { open my $file, "<:raw", $_ or die "$_: $!"; local $/; [parts(scalar(<$file>) // "")] } @ARGV;
+my %was;
+push @{$was{$_->[0]}}, $_->[1] for grep { $_->[0] } @$old;
+binmode STDOUT;
+print $_->[0] ? shift(@{$was{$_->[0]}}) // "" : $_->[1] for @$new;
+print "\n$_\n" for map { @{$was{$_}} } sort keys %was; # the change took these away
+PERL
 while IFS= read -r -d '' path; do
-	if [ "${path%.rs}" != "$path" ] && [ -f "$path" ] && [ -n "$(git show "base:$path" 2> /dev/null | part tail)" ]; then
-		{ part head < "$path"; git show "base:$path" | part tail; } > /tmp/original
+	whole=1
+	case "/$path" in
+	*/tests/* | */test.rs | */tests.rs | *_test.rs | *_tests.rs) ;;
+	*.rs) whole= ;;
+	esac
+	if [ -z "$whole" ] && [ -f "$path" ] && [ ! -L "$path" ]; then
+		git show "base:$path" > /tmp/base 2> /dev/null || : > /tmp/base
+		perl /tmp/tests.pl /tmp/base "$path" > /tmp/original
 		cat /tmp/original > "$path"
 	elif git cat-file -e "base:$path" 2> /dev/null; then
 		git checkout -q base -- ":(literal)$path"

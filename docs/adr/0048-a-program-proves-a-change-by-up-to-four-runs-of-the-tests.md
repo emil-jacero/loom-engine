@@ -10,8 +10,8 @@ Status: decided by the agent, 2026-12-24, in the Towpath thread `repo-work`, whi
 2. **It runs the tests on clean copies:** without the change, and with it. When the change passes and touches a file of the tests, it runs them again with these files as they are at the commit. When the change touches a file that can say which tests run, such as a `Makefile`, there is a run with that one as it was too.
 3. **`weakened` is a verdict of its own.** It holds when the tests pass only with the change's own version of these files, when fewer tests run than before, or when more are left out.
 4. **The numbers come from the output** of the common test runners. When the output names none, the report says that nobody counted.
-5. **A file of the tests is known by its name, or by what is in it.** The names differ by language and framework, so a line such as `import unittest` or `@Test` counts too. In Rust the tests stand in the file of the code, so only their module is put back. A person can add a pattern, or say that a path is no test.
-6. **An old setting that cannot run the new code proves nothing.** A `package.json` names packages as well as tests. When the tests get less far with the old file than they did before the change, the verdict rests on the other runs, and `check.md` says that no program can tell.
+5. **A file of the tests is known by its name, or by what is in it.** The names differ by language and framework, so a line such as `import unittest` or `@Test` counts too. In Rust the tests often stand in the file of the code, so only the modules, functions and constants under `cfg(test)` or `#[test]` are put back, wherever they stand in it. A person can add a pattern, or say that a path is no test.
+6. **An old setting that cannot run the new code proves nothing.** A `package.json` names packages as well as tests. When the tests get less far with the old file than they did before the change, the verdict rests on the other runs, and `check.md` says that no program can tell. When the tests could not run before the change, a run in which some passed and one failed did get far enough.
 7. **The step ends as `done` only when the change passed.** Else it ends as `invalid` with the reason, and keeps what it found.
 
 ## Considered
@@ -26,6 +26,10 @@ Status: decided by the agent, 2026-12-24, in the Towpath thread `repo-work`, whi
 - Bad: a feature that changes what an old test asks for is `weakened` too, because a program cannot know that it was wanted. A person has to decide it.
 - Bad: up to four runs of the tests, two at a time.
 - Bad: a repair in a file that holds both the code and its tests, in another language than Rust, is `weakened`, because putting back the tests takes the repair away. The reason names the file.
+- Bad: a file of the code that the test command names, such as `cc shop.c`, counts as a test until the person writes `"!shop.c"` in `test_files`, because a program cannot tell it from a script.
+- Bad: a change of the data that a test expects, such as `fixtures/total.json`, or of an example in the code that runs as a test, is no `weakened`: `check.md` names the file and asks the person to read it. It knows the data only by the usual names.
+- Bad: a test of pytest in a file with an unknown name that imports neither `pytest` nor `unittest` is not known as a test, because the product may have a function `test_connection` too.
+- Bad: what only the tests of a Rust file use and is no module, function or constant, such as an `impl` under `cfg(test)`, is not put back.
 - Bad: code that acts in another way when it is tested is not found. Neither is a new test that would pass without the change, nor a test that the change takes out of the suite and that would pass, when another one takes its place in the count. For a file that says which tests run, `check.md` asks the person to read it.
 - Bad: with a runner that names no number, such as `go test` without `-v`, or an output of more than 10 MB, nobody counts, and `check.md` says so.
 - Confirmation: `modules/code/tests/test_proof.py` and `cmd/loom/code_integration_test.go`.

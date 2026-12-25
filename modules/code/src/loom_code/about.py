@@ -53,7 +53,13 @@ class Repo:
     test_files: tuple[str, ...] = ()  # more patterns of files that belong to the tests, and with ! before it one of files that do not
 
     def is_test(self, path: str, holds_tests: bool = False) -> bool:
-        """Whether a file belongs to the tests, by its name or because it holds tests. A script that the test command names does too."""
+        """Whether a file belongs to the tests, by its name or because it holds tests.
+
+        A file that the test command names does too, such as a script, unless
+        test_files names this very file with ! before it.
+        """
+        if f"!{path}" in self.test_files:
+            return False
         if path in {part.removeprefix("./") for part in re.split(r"[\s;&|()'\"]+", self.test)}:
             return True
         if any(matches(pattern[1:], path) for pattern in self.test_files if pattern.startswith("!")):

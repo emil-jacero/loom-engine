@@ -79,6 +79,9 @@ class TestFilesTest(unittest.TestCase):
         self.assertTrue(repo.is_test("other/spec/a.py"))
         self.assertTrue(repo.is_test("shop/spec/run.sh"))  # the test command names it
         self.assertTrue(repo.is_test("shop.py", holds_tests=True))
+        self.assertTrue(about.read(bundle(test="cc shop.c check.c -o t && ./t")).is_test("shop.c"))
+        repo = about.read(bundle(test="cc shop.c check.c -o t && ./t", test_files=["!shop.c"]))
+        self.assertEqual((repo.is_test("shop.c"), repo.is_test("check.c")), (False, True))
 
     def test_a_file_is_known_by_what_is_in_it(self):
         def holds(line):

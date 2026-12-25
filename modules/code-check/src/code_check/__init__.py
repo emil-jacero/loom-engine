@@ -77,7 +77,9 @@ class CodeCheck:
         verdict, reason = proof.judge(touched, of_tests, *runs.values())
         found["runs"] = {name: run.facts() for name, run in runs.items() if run}
         found["test_files"] = of_tests
-        found["notes"] = proof.notes(touched, of_tests, runs["before"], runs["after"], runs["original_settings"])
+        found["notes"] = proof.notes(
+            touched, of_tests, runs["before"], runs["after"], runs["original_settings"], runs["original_tests"], change.diff(text)
+        )
         return report(found, verdict, reason, **runs)
 
 

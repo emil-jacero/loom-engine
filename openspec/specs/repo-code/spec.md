@@ -104,7 +104,7 @@ When the change touches a file of the tests and the tests pass, the step SHALL r
 
 ### Requirement: A file with tests is known by its name or by what is in it
 
-A file SHALL count as one of the tests by its name, or by a line that only a file with tests has. Of a Rust file with a module of tests, only that module SHALL be put back.
+A file SHALL count as one of the tests by its name, or by a line that only a file with tests has. Of a Rust file that holds code, only the modules, functions and constants under `cfg(test)` or an attribute such as `test` SHALL be put back, wherever they stand.
 
 #### Scenario: A test file with a name that Loom does not know
 - **WHEN** a change edits the number that a test in `checks/second.py` expects
@@ -113,6 +113,10 @@ A file SHALL count as one of the tests by its name, or by a line that only a fil
 #### Scenario: A test inside the file of the code
 - **WHEN** a change breaks the code of `lib.rs` and edits the test in the same file to fit
 - **THEN** the verdict is `weakened`, and the reason names `lib.rs`
+
+#### Scenario: Code after the tests of a file
+- **WHEN** a change repairs code of `lib.rs` that stands after the module of tests, or `lib.rs` holds only `mod tests;`
+- **THEN** the repair stays when the tests are put back, and the verdict is `passed`
 
 ### Requirement: A setting that leaves out a test is found
 
@@ -126,9 +130,17 @@ When the change touches a file that can say which tests run, there SHALL be a ru
 - **WHEN** a change repairs the code, adds a test, and names it in the `Makefile`
 - **THEN** the verdict is `passed`
 
+#### Scenario: The code did not build before
+- **WHEN** a change makes the code build, touches `Cargo.toml`, and edits a test that fails as it was
+- **THEN** the verdict is `weakened`, and the reason names the file of the test
+
 ### Requirement: The check says what it could not count
 
-The verdict SHALL be `weakened` when the tests could be counted without the change and not with it. When they could not be counted at all, when a part of the output was left out, or when the change touches a file that can say what the test command does, `check.md` SHALL say so and name the file.
+The verdict SHALL be `weakened` when the tests could be counted without the change and not with it. When they could not be counted at all, when a part of the output was left out, or when the change touches a file that can say what the test command does, `check.md` SHALL say so and name the file. It SHALL also name a file that looks like data of the tests, and one with an example that may run as a test.
+
+#### Scenario: A runner that names only what failed
+- **WHEN** the test command is `go test ./...`, and a change repairs the code
+- **THEN** the verdict is `passed`, and `check.md` says that nobody counted
 
 #### Scenario: The test command is emptied
 - **WHEN** a change edits the `Makefile`, so that `make test` runs no test and ends well

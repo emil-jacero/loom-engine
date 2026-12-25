@@ -16,6 +16,12 @@ PASSED, FAILED, WEAKENED, DOES_NOT_APPLY, EMPTY = "passed", "failed", "weakened"
 STEERS = {"pyproject.toml", "setup.cfg", "package.json", "Makefile", "makefile", "GNUmakefile", "justfile", "Justfile",
           "Taskfile.yml", "Rakefile", "Cargo.toml", "build.gradle", "build.gradle.kts", "pom.xml"}  # fmt: skip
 
+# Files whose names say that they hold what a test expects.
+DATA = re.compile(r"(?:^|/)(?:fixtures?|goldens?|cassettes)/|\.(?:golden|snap)$")
+
+# A line of an example in the code that a runner may run: near a prompt of Python, or in a comment that documents Rust.
+EXAMPLE = re.compile(r"[-+ ]\s*>>> |[-+]\s*//[/!]")
+
 
 @dataclass(frozen=True)
 class Tests:
@@ -64,31 +70,29 @@ SUMMARIES = (
 UNITTEST = re.compile(r"^Ran (\d+) tests? in [\d.]+s\n+(?:OK|FAILED|NO TESTS RAN)(?: \((.*)\))?", re.M)
 RSPEC = re.compile(r"^(\d+) examples?, (\d+) failures?(?:, (\d+) pending)?", re.M)
 GO = re.compile(r"^\s*--- (PASS|FAIL|SKIP): ", re.M)
+GO_ALL = re.compile(r"^(?:=== RUN\b|\s*--- (?:PASS|SKIP): )", re.M)  # without -v it names only the tests that fail, so nobody can count
 NODE = re.compile(r"^[#ℹ] (pass|fail|cancelled|skipped|todo) (\d+)$", re.M)
 
 
 def count(said: str) -> Tests | None:
-    """Read how many tests ran from what a common runner printed, or None when no line says it."""
+    """Read how many tests ran from what the common runners printed, or None when no line says it.
+
+    A test command may start more than one runner, so their numbers are added up.
+    """
     said = re.sub(r"\x1b\[[0-9;]*m", "", said).replace("\r\n", "\n")
+    found = []
     for pattern in SUMMARIES:
-        if lines := pattern.findall(said):
-            found = [(WORDS.get(word), int(n)) for line in lines for n, word in NUMBERS.findall(line)]
-            if any(what for what, _ in found):
-                return total(found)
-    if runs := UNITTEST.findall(said):
-        found = []
-        for ran, rest in runs:
-            left_out = sum(int(n) for n in re.findall(r"(?:skipped|expected failures)=(\d+)", re.sub(r"unexpected \w+=\d+", "", rest)))
-            bad = sum(int(n) for n in re.findall(r"(?:failures|errors)=(\d+)", re.sub(r"expected failures=\d+", "", rest)))
-            found += [(OUT, left_out), (BAD, bad), (RAN, max(int(ran) - left_out - bad, 0))]
-        return total(found)
-    if runs := RSPEC.findall(said):
-        return total([x for ran, bad, out in runs for x in ((RAN, int(ran) - int(bad) - int(out or 0)), (BAD, int(bad)), (OUT, int(out or 0)))])
-    if words := GO.findall(said):
-        return total([({"PASS": RAN, "FAIL": BAD, "SKIP": OUT}[word], 1) for word in words])
-    if lines := NODE.findall(said):
-        return total([(WORDS[word], int(n)) for word, n in lines])
-    return None
+        found += [(WORDS.get(word), int(n)) for line in pattern.findall(said) for n, word in NUMBERS.findall(line)]
+    for ran, rest in UNITTEST.findall(said):
+        left_out = sum(int(n) for n in re.findall(r"(?:skipped|expected failures)=(\d+)", re.sub(r"unexpected \w+=\d+", "", rest)))
+        bad = sum(int(n) for n in re.findall(r"(?:failures|errors)=(\d+)", re.sub(r"expected failures=\d+", "", rest)))
+        found += [(OUT, left_out), (BAD, bad), (RAN, max(int(ran) - left_out - bad, 0))]
+    for ran, bad, out in RSPEC.findall(said):
+        found += [(RAN, int(ran) - int(bad) - int(out or 0)), (BAD, int(bad)), (OUT, int(out or 0))]
+    if GO_ALL.search(said):
+        found += [({"PASS": RAN, "FAIL": BAD, "SKIP": OUT}[word], 1) for word in GO.findall(said)]
+    found += [(WORDS[word], int(n)) for word, n in NODE.findall(said)]
+    return total(found) if any(what for what, _ in found) else None
 
 
 def total(found: list[tuple[str | None, int]]) -> Tests:
@@ -149,9 +153,14 @@ def cannot_tell(before: Run, after: Run, run: Run) -> bool:
     the change needs a new one, the tests get less far with the old file than
     they did before the change, or the setup fails.
     """
-    if before.tests is None:
-        return run.setup_failed or after.tests is not None  # they could not run before, and they do now
-    return run.tests is None or run.tests.ran < before.tests.ran
+    was, now, got = before.tests, after.tests, run.tests
+    if got is None:
+        return run.setup_failed or was is not None or now is not None
+    if was is not None:
+        return got.ran < was.ran
+    # The tests could not run before. A test that failed beside others that passed was run, and so were all of them
+    # when as many ran as with the change. Else nothing may have been loaded, which some runners count as one error.
+    return got.failed == 0 or (got.failed == got.ran and now is not None and got.ran < now.ran)
 
 
 def how_many(run: Run) -> str:
@@ -168,13 +177,32 @@ def where(touched: list[str]) -> str:
     return f": the change touches {', '.join(touched)}" if touched else ""
 
 
-def notes(files: dict[str, str], tests: dict[str, str], before: Run, after: Run, settings: Run | None = None) -> list[str]:
+def examples(diff: str) -> list[str]:
+    """The files in which a change touches an example that may run as a test."""
+    found, path = {}, ""
+    for line in diff.splitlines():
+        if line.startswith("diff --git "):
+            path = ""
+        elif line.startswith("+++ b/"):
+            path = line.removeprefix("+++ b/")
+        elif path and EXAMPLE.match(line):
+            found[path] = True
+    return [*found]
+
+
+def notes(files: dict[str, str], tests: dict[str, str], before: Run, after: Run, settings: Run | None = None, original: Run | None = None, diff: str = "") -> list[str]:
     """What a person should know beside the verdict."""
     said = []
+    if data := ", ".join(path for path in files if path not in tests and DATA.search(path)):
+        said.append(f"The change touches {data}, which looks like data of the tests. Read it.")
+    if shown := ", ".join(path for path in examples(diff) if path not in tests):
+        said.append(f"The change touches an example in {shown}, which may run as a test. Read it.")
     if named := ", ".join(steers(files)):
         said.append(f"The change touches {named}, which can say what the test command does. Read it.")
         if settings and settings.code != 0 and cannot_tell(before, after, settings):
             said.append(f"With {named} as it was, the tests do not run far enough. So no program can tell whether the change of it leaves out a test.")
+            if original and original.code != 0 and cannot_tell(before, after, original):
+                said.append(f"The same holds with {', '.join(tests)} as they were. So no program can tell whether the change weakens a test there. Read them.")
     if after.cut:
         said.append("The output is so long that a part of it was left out, so nobody counted whether as many tests ran as before.")
     elif after.code == 0 and after.tests is None:
