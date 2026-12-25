@@ -95,19 +95,20 @@ Built in [loom-platform](https://github.com/emil-jacero/loom-platform) (pull req
 
 ### The whole way, seen once
 
-On 2026-12-25 real advisories of GitHub went the whole way, with the real model, for the made-up company of `example-inventory.json`. A person only answered and corrected, on the Pane. The later advisories came from a feed of our own, which showed a real one as new when it was needed.
+On 2026-12-25 real advisories of GitHub went the whole way, with the real model, for the made-up company of `example-inventory.json`. The agent that built this part played the person: it answered and corrected on the Pane. In the first round, which the table shows, the learning run passed only after a build that the agent had started by hand. The later rounds needed nothing like that. The agent made up its corrections, to fit the made-up company. No real person has used it this way yet. The later advisories came from a feed of our own, which showed a real one as new when it was needed.
 
 | Step | What was seen |
 |---|---|
 | New advisories | An automation scored them. Two about `tar` got `low`, because "I assume it unpacks no files sent by strangers" |
-| Corrections | Both to `important`, with the reason that outside designers upload archives through a public form |
-| Learning run | `morning-lessons` started `recall`. It wrote one lesson, and the person approved it |
+| Corrections | The agent, as the person, set both to `important`, with the made-up reason that outside designers upload archives through a public form |
+| Learning run | `morning-lessons` started `recall`. It wrote one lesson, and the agent approved it as the person |
 | A later advisory about `tar` | `important`: "A stranger's uploaded archive could make app-builds read private files there" |
 
-- **A second round widened the same lesson.** A flaw of `vite` got `low`, because the model took for granted that no development server runs. After one correction, a later flaw of `vite` got `critical`: "app-builds shows new designs on a public Vite development server". The run asked the person whether that is right.
+- **A second round widened the same lesson.** A flaw of `vite` got `low`, because the model took for granted that no development server runs. After one more made-up correction, a later flaw of `vite` got `critical`: "app-builds shows new designs on a public Vite development server". The run asked whether that is right.
 - **The same later `tar` advisory, three times each:** `moderate` without the lesson, `important` with it. This is a look, and no measurement.
-- **The cost:** 1 to 2 cents for a score, and 8 to 15 cents for a learning run. All runs of that day cost $0.66 together.
+- **The cost:** 1 to 2 cents for a score, and 8 to 15 cents for a learning run. All runs of that day cost about $0.80 together.
 - **A learning run failed at first,** because its build was older than ten minutes. Pull request 50 of `loom-engine` repairs that. Then the way went through three times on a new engine, each time after twelve minutes in which the engine did nothing.
+- **The reason names the lesson** since pull request 52. The last later advisory about `tar` got `critical`, and its reason begins "By an earlier correction, strangers can upload archives to app-builds".
 
 ### Open points of this part
 
