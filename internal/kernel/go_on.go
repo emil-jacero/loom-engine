@@ -159,7 +159,108 @@ func (s *SQLite) GoOnFrom(g GoOn, wf LoadedWorkflow) (Run, error) {
 			return refuse("no step from %s on takes %s, so a change of it changes nothing", g.Step, c.What)
 		}
 	}
+	drafts, err := s.draftsToAnswer(top, g.Step, taken)
+	if err != nil {
+		return Run{}, err
+	}
+	for _, d := range drafts {
+		if err := s.canStillCount(g.Run, d); err != nil {
+			return Run{}, err
+		}
+		for _, c := range r.Changes {
+			if kind, name, _ := c.source(); kind == "step" && name == d.step {
+				return refuse("the gate %s asks about %s@%d, which the step %s wrote. That stays as it is, so a yes would not count for a changed %s. Say at the gate what has to be different, or go on from %s",
+					d.gate, d.wrote.Artifact, d.wrote.Revision, d.step, c.What, d.step)
+			}
+		}
+		if !slices.ContainsFunc(slices.Collect(maps.Values(r.Memory)), func(m BoundMemory) bool { return m.Artifact == d.wrote.Artifact }) {
+			return refuse("the gate %s asks about %s@%d, and the run would be bound to another artifact, so a yes would count for neither. Go on from %s",
+				d.gate, d.wrote.Artifact, d.wrote.Revision, d.step)
+		}
+	}
 	return r, nil
+}
+
+// draft is a revision of a project artifact that a taken visit wrote, and that
+// a gate asks about once more in the run that goes on.
+type draft struct {
+	step, gate string
+	wrote      ArtifactAt
+}
+
+// draftsToAnswer returns the drafts of a run that goes on from a step: what the
+// last taken visit of each step wrote through a memory, when the run can come
+// to a gate that shows something of that visit before the step runs again.
+func (s *SQLite) draftsToAnswer(t Topology, from string, taken []Visit) ([]draft, error) {
+	last := map[string]Visit{}
+	for _, v := range taken {
+		last[v.Step] = v
+	}
+	var drafts []draft
+	for _, id := range slices.Sorted(maps.Keys(last)) {
+		v := last[id]
+		journal, err := s.Journal(v.Run)
+		if err != nil {
+			return nil, err
+		}
+		i := slices.IndexFunc(journal, func(e Entry) bool { return e.Seq == v.End && e.Event == EventStepEnd })
+		if i < 0 {
+			continue // a gate
+		}
+		bound, err := ReadBoundMemory(journal)
+		if err != nil {
+			return nil, err
+		}
+		wrote, err := writtenIn(journal[i], bound)
+		if err != nil {
+			return nil, err
+		}
+		if len(wrote) == 0 {
+			continue
+		}
+		for _, gate := range t.gatesBefore(from, id) {
+			if slices.ContainsFunc(gate.GateShows(), func(name string) bool { _, ok := thingOf(journal[i], name); return ok }) {
+				for _, at := range wrote {
+					drafts = append(drafts, draft{id, gate.ID, at})
+				}
+				break
+			}
+		}
+	}
+	return drafts, nil
+}
+
+// gatesBefore returns the gates that a run can reach from the step from, with
+// that step, before it comes to the step until.
+func (t Topology) gatesBefore(from, until string) []Step {
+	var gates []Step
+	seen, queue := map[string]bool{until: true}, []string{from}
+	for len(queue) > 0 {
+		step, ok := t.Step(queue[0])
+		queue = queue[1:]
+		if !ok || seen[step.ID] {
+			continue
+		}
+		seen[step.ID] = true
+		if step.Kind == KindGate {
+			gates = append(gates, step)
+		}
+		for _, result := range slices.Sorted(maps.Keys(step.On)) {
+			queue = append(queue, step.On[result])
+		}
+	}
+	return gates
+}
+
+// canStillCount refuses to go on to the question about a draft when a newer
+// revision counts already: a yes to the draft would then change nothing.
+func (s *SQLite) canStillCount(run string, d draft) error {
+	newest, ok, err := s.NewestThatCounts(d.wrote.Artifact)
+	if err != nil || !ok || newest.Number <= d.wrote.Revision {
+		return err
+	}
+	return fmt.Errorf("run %s: %w: the gate %s asks about %s@%d, and @%d is newer and counts already, so a yes would change nothing. Start a new run",
+		run, ErrCannotGoOn, d.gate, d.wrote.Artifact, d.wrote.Revision, newest.Number)
 }
 
 // canGoOn returns a run that can go on, with its visits, or says why it
@@ -604,6 +705,15 @@ func (s *SQLite) CanChange(run, stepID string, visit int) (Visit, []Taken, error
 			before = append(before, e)
 		}
 	}
+	drafts, err := s.draftsToAnswer(old.Topology, stepID, visits[:slices.IndexFunc(visits, func(v Visit) bool { return v.Step == at.Step && v.Number == at.Number })])
+	if err != nil {
+		return Visit{}, nil, err
+	}
+	for _, d := range drafts {
+		if err := s.canStillCount(run, d); err != nil {
+			return Visit{}, nil, err
+		}
+	}
 	step, _ := old.Topology.Step(stepID)
 	step.Takes = step.sources()
 	if step.Kind == KindGate {
@@ -663,6 +773,10 @@ func (s *SQLite) CanChange(run, stepID string, visit int) (Visit, []Taken, error
 			things = append(things, t)
 		}
 	}
+	// What a step gave with a draft that a gate asks about cannot be changed.
+	things = slices.DeleteFunc(things, func(t Taken) bool {
+		return slices.ContainsFunc(drafts, func(d draft) bool { return strings.HasPrefix(t.What, "step/"+d.step+"/") })
+	})
 	for i, t := range things {
 		if thing, ok := strings.CutPrefix(t.What, "step/"); ok {
 			things[i].Note = old.Topology.OnlyShown(stepID, thing)

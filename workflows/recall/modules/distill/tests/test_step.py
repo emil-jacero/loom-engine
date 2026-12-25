@@ -882,6 +882,41 @@ class TheOutputHoldsTheDraft(StepCase):
         self.assertEqual((envelope["output"] or {}).get("highest"), 6)
 
 
+class TheStepWritesTheQuestionOfTheGate(StepCase):
+    """Requirement: The gate asks with the words of the step."""
+
+    async def asks(self, bundle, answer) -> dict:
+        envelope, _ = await run(bundle, answer)
+        asks = (envelope["output"] or {}).get("asks")
+        self.assertIsInstance(asks, dict)
+        self.assertEqual(sorted(asks), ["text", "title"])
+        return asks
+
+    # Scenario: The question names the workflow and the lessons.
+    async def test_the_title_names_the_workflow_and_what_is_new(self):
+        asks = await self.asks(revision_1_bundle(), TheOutputHoldsTheDraft.REPLY)
+        self.assertEqual(asks["title"], f"{WORKFLOW}: 2 new lessons. Is that right?")
+
+    async def test_the_text_says_what_each_answer_does(self):
+        asks = await self.asks(revision_1_bundle(), TheOutputHoldsTheDraft.REPLY)
+        for words in ("4 new comments and corrections", "review.md", f'"approve" makes them count: each later run of {WORKFLOW} that is bound to {ARTIFACT} reads them.', '"revise"', "your comment", "at most three drafts"):
+            with self.subTest(words=words):
+                self.assertIn(words, asks["text"])
+
+    async def test_the_title_counts_changed_and_dropped_lessons(self):
+        asks = await self.asks(revise_bundle(), ARevisedDraftComesFromTheBoundRevision.REPLY)
+        self.assertEqual(asks["title"], f"{WORKFLOW}: 1 new lesson, 1 dropped. Is that right?")
+
+    # Scenario: No lesson changes.
+    async def test_the_title_says_when_no_lesson_changes(self):
+        reply = {
+            "decisions": [{"lesson": f"lesson-{n}", "decision": "keep"} for n in range(1, 5)],
+            "set_aside": [{"record": r, "reason": ASIDE} for r in ("f-10", "f-12", "f-15", "f-16")],
+        }
+        asks = await self.asks(revision_1_bundle(), reply)
+        self.assertEqual(asks["title"], f"{WORKFLOW}: no lesson changes. Is that right?")
+
+
 class CodeWritesTheWhys(StepCase):
     """Requirement: Code writes the why of each artifact."""
 

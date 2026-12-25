@@ -369,6 +369,89 @@ func (s *SQLite) TakenThings(run string) ([]TakenThing, error) {
 	return things, nil
 }
 
+// deliveredLater reports whether a run that is delivered took over the visit
+// that wrote the revision of a project artifact, so that it counts as if the
+// run that wrote it had ended as the later one did. The revision has to be the
+// last thing that its step gave in that run, with nothing of that step changed,
+// and the run has to be bound to that artifact. Else nobody said yes to it.
+func (s *SQLite) deliveredLater(v Revision) (bool, error) {
+	rows, err := s.db.Query(`SELECT DISTINCT t.run FROM taken_visits t JOIN runs r ON r.id = t.run
+		WHERE t.from_run = ? AND t.step = ? AND r.status = ?`, v.Run, v.Step, Delivered)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	var later []string
+	for rows.Next() {
+		var run string
+		if err := rows.Scan(&run); err != nil {
+			return false, err
+		}
+		later = append(later, run)
+	}
+	if err := rows.Err(); err != nil {
+		return false, err
+	}
+	rows.Close()
+	for _, run := range later {
+		if ok, err := s.deliveredAsItWas(run, v); err != nil || ok {
+			return ok, err
+		}
+	}
+	return false, nil
+}
+
+func (s *SQLite) deliveredAsItWas(run string, v Revision) (bool, error) {
+	history, err := s.History(run)
+	if err != nil {
+		return false, err
+	}
+	bound, err := s.boundIn(history)
+	if err != nil {
+		return false, err
+	}
+	if !slices.ContainsFunc(slices.Collect(maps.Values(bound[run])), func(m BoundMemory) bool { return m.Artifact == v.Artifact }) {
+		return false, nil
+	}
+	var wrote []ArtifactAt // through a memory, in the last visit of the step
+	for _, e := range history {
+		switch {
+		case e.Step != v.Step:
+		case e.Event == EventChange:
+			var c Change
+			if err := json.Unmarshal(e.Body, &c); err != nil {
+				return false, fmt.Errorf("journal %d: %w", e.Seq, err)
+			}
+			if kind, _, _ := c.source(); kind == "step" {
+				wrote = nil
+			}
+		case e.Event == EventStepEnd:
+			if wrote, err = writtenIn(e, bound[e.RunID]); err != nil {
+				return false, err
+			}
+		}
+	}
+	return slices.Contains(wrote, ArtifactAt{v.Artifact, v.Number}), nil
+}
+
+// writtenIn returns the revisions of project artifacts that a step end wrote
+// through the memory of its run.
+func writtenIn(end Entry, bound map[string]BoundMemory) ([]ArtifactAt, error) {
+	var body struct {
+		Artifacts []ArtifactRef `json:"artifacts"`
+	}
+	if err := json.Unmarshal(end.Body, &body); err != nil {
+		return nil, fmt.Errorf("journal %d: %w", end.Seq, err)
+	}
+	var wrote []ArtifactAt
+	for _, a := range body.Artifacts {
+		if a.Memory != "" && a.Revision != 0 {
+			wrote = append(wrote, ArtifactAt{bound[a.Memory].Artifact, a.Revision})
+		}
+	}
+	return wrote, nil
+}
+
 // StartOf returns where a run stands after its start record: at the entry of
 // its workflow, or at the step from which it goes on.
 func StartOf(t Topology, start Entry) (string, Status, map[string]int) {

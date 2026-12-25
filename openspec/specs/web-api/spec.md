@@ -104,11 +104,15 @@ The content of a revision SHALL be answered so that a browser that opens its add
 
 ### Requirement: Artifacts are listed by rule
 
-`GET /api/artifacts` SHALL answer the newest revision of each artifact whose newest revision is of the kind that `kind` names, and of every artifact without `kind`. Each row SHALL hold the revision, the values that the artifact holds for the declared fields, and the corrections of that revision, the oldest first. The answer SHALL hold the declaration of the fields.
+`GET /api/artifacts` SHALL answer the newest revision of each artifact whose newest revision is of the kind that `kind` names, and of every artifact without `kind`. Each row SHALL hold the revision, the values that the artifact holds for the declared fields, and the corrections of that content, the oldest first: those of the revision, and those of the revisions right before it with the same digest. `target` of each names the revision that it was given on. The answer SHALL hold the declaration of the fields.
 
 #### Scenario: Only the newest revision counts
 - **WHEN** revision 1 of an artifact is `critical` and revision 2 is `moderate`
 - **THEN** `where=severity:critical` does not list the artifact
+
+#### Scenario: The same content again
+- **WHEN** a person corrected revision 1, and a run that goes on wrote the same content again as revision 2
+- **THEN** the row holds revision 2 and the correction, whose `target` names revision 1
 
 ### Requirement: A rule filters and sorts by declared fields
 
@@ -136,7 +140,7 @@ A revision that was written before any run declared the fields of its kind SHALL
 
 ### Requirement: A rule goes by the value that a person sees
 
-A row SHALL be filtered and sorted by the last correction of the field on its newest revision, and by the value in the artifact when there is none. A correction SHALL change no value of the row: both stand beside each other.
+A row SHALL be filtered and sorted by the last correction of the field that the row holds, and by the value in the artifact when there is none. A correction SHALL change no value of the row: both stand beside each other.
 
 #### Scenario: A correction moves a row
 - **WHEN** a person corrects the severity of the newest revision of an artifact from `low` to `critical`

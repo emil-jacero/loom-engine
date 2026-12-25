@@ -1,9 +1,7 @@
 package kernel
 
 import (
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -83,7 +81,7 @@ func (s *SQLite) BindMemory(t Topology, memory, artifact string, revision int) (
 	if len(revs) == 0 {
 		return BoundMemory{}, fmt.Errorf("memory %s: the project artifact %s has no revision, and only a memory with write takes a new name", memory, artifact)
 	}
-	return BoundMemory{}, fmt.Errorf("memory %s: the project artifact %s has no revision that counts: a revision counts when a person made it or its run is delivered; name one with %s@<revision>", memory, artifact, artifact)
+	return BoundMemory{}, fmt.Errorf("memory %s: the project artifact %s has no revision that counts: a revision counts when a person made it, or when its run or one that went on from it is delivered; name one with %s@<revision>", memory, artifact, artifact)
 }
 
 // bindRevision binds a memory to one revision. It refuses a pointer: Loom
@@ -118,25 +116,33 @@ func (s *SQLite) bindRevision(memory string, decl MemoryDecl, rev Revision) (Bou
 }
 
 // NewestThatCounts returns the newest revision of an artifact that counts:
-// one that a person or a program made, or one whose run is delivered (assumption A15 of
-// add-project-artifacts). The bool is false when no revision counts.
+// one that a person or a program made, one whose run is delivered (assumption
+// A15 of add-project-artifacts), or one that a delivered run took over as it
+// was from the run that wrote it. The bool is false when no revision counts.
 func (s *SQLite) NewestThatCounts(artifact string) (Revision, bool, error) {
-	var v Revision
-	err := s.db.QueryRow(`SELECT v.artifact, v.number, v.digest, v.media_type, v.maker, v.run, v.step, v.why, v.time
-		FROM revisions v LEFT JOIN runs r ON v.maker = ? AND r.id = v.run
-		WHERE v.artifact = ? AND (v.maker <> ? OR r.status = ?)
-		ORDER BY v.number DESC LIMIT 1`, MakerRun, artifact, MakerRun, Delivered).
-		Scan(&v.Artifact, &v.Number, &v.Digest, &v.MediaType, &v.Maker, &v.Run, &v.Step, &v.Why, &v.Time)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Revision{}, false, nil
-	}
+	revs, err := s.Revisions(artifact)
 	if err != nil {
 		return Revision{}, false, err
 	}
-	if err := readRevisionFacts(s.db, &v); err != nil {
-		return Revision{}, false, err
+	for _, v := range slices.Backward(revs) {
+		counts := v.Maker != MakerRun
+		if !counts {
+			r, ok, err := s.Get(v.Run)
+			if err != nil {
+				return Revision{}, false, err
+			}
+			counts = ok && r.Status == Delivered
+		}
+		if !counts {
+			if counts, err = s.deliveredLater(v); err != nil {
+				return Revision{}, false, err
+			}
+		}
+		if counts {
+			return v, true, nil
+		}
 	}
-	return v, true, nil
+	return Revision{}, false, nil
 }
 
 // CheckMemoryWrites refuses an artifact of an envelope that names, in its

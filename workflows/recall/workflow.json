@@ -18,6 +18,7 @@
         {"step": "distill", "name": "highest"}
       ],
       "gives": [
+        {"name": "asks", "media_type": "application/json"},
         {"name": "says", "media_type": "application/json"},
         {"name": "workflow", "media_type": "application/json"},
         {"name": "artifact", "media_type": "application/json"},
@@ -38,6 +39,9 @@
       "answers": ["approve", "revise"],
       "gate_kind": "review",
       "shows": ["review.md"],
+      "title": "Are these lessons right?",
+      "text": "\"approve\" makes them count: later runs read them. \"revise\" has the model write another draft, with your comment.",
+      "asks": {"step": "distill", "name": "asks"},
       "page": {
         "module": "../../modules/plannotator",
         "results": {

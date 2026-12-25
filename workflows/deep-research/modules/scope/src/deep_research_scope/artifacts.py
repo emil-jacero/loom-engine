@@ -15,6 +15,18 @@ except ImportError:  # the tests load this file on its own, outside the package
     from plan_text import render_plan
 
 
+def plan_question(question: str, output: dict) -> dict:
+    """Return the title and the text of the question that the gate plan asks."""
+    angles = len(output["angles"])
+    return {
+        "title": "Is this research plan right?",
+        "text": f"The plan has {angles} {'angle' if angles == 1 else 'angles'}, and plan.md shows them. "
+        '"approve" starts the research, which costs money. '
+        '"revise" has the model write another plan, with your comment. A run writes at most three plans. '
+        f"The question: {' '.join(question.split())}",
+    }
+
+
 def plan_artifacts(output: dict, answer: dict | None) -> list[dict]:
     """Return the artifacts of `scope`: plan.md for its output, with a why.
 

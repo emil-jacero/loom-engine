@@ -45,6 +45,7 @@ It prints the id of the new run, and `loom serve` runs it. The old run stays as 
 - `--memory <memory>=<name>[@<revision>]` binds a memory anew.
 - `--thing <step>/<name>=<file>` puts a file in place of what an earlier step gave. Data is JSON. When the step wrote the file through a memory, the artifact of that memory stays as it is, and the changed file belongs to the new run.
 - A thing that only a gate shows, such as `plan.md` in `deep-research`, can be changed too, but no later step works with it. Loom says so, and names what the later step takes in its place.
+- A draft that a gate asks about, such as the lessons at `review` of `recall`, cannot be changed on the way to that gate. Nor can anything else that its step gave. Say at the gate what has to be different, or go on from the step itself.
 - `--comment <gate>=<text>` and `--field <gate>/<name>=<value>` change what a person said at an earlier gate. For another answer, go on from the gate itself.
 
 A change counts for each later step that takes the thing, also when `<step>` itself does not. The Start screen of the viewer offers only what `<step>` takes in.
@@ -56,6 +57,7 @@ Loom refuses, and says why:
 - a run that has not ended, and a step that the run never came to;
 - a change that no step from there on takes;
 - a run from before steps had `takes`, because Loom cannot tell what its steps need;
+- a gate that asks about a draft for a project artifact, when a newer revision of that artifact counts already: a yes would change nothing. When a newer one begins to count while the run waits at the gate, Loom cannot refuse any more, and the newer one stays the one that later runs get, as for every run that waits;
 - a run whose workflow folder is gone;
 - another question for a workflow that reads a snapshot, because the question names what was frozen;
 - a workflow that has changed since the run started. Loom keeps no copy of a module. `--with-changes` takes the workflow as it is now, and the new run records that. Of a step that the old run never came to, Loom compares only its own module, and not the modules which that one calls.
@@ -603,7 +605,7 @@ A workflow declares its memory in the `memory` block of its manifest. Each memor
 ./loom status <run>                         # names the memory, the revision and its digest
 ```
 
-- `--memory <memory>=<name>` binds the newest revision that counts. A revision counts when a person made it, or when the run that wrote it is delivered. `--memory <memory>=<name>@<revision>` binds that revision, whoever made it.
+- `--memory <memory>=<name>` binds the newest revision that counts. A revision counts when a person made it, or when the run that wrote it is delivered. A draft of a run that was abandoned counts too, once a person approved it as it was in a run that went on from there. `--memory <memory>=<name>@<revision>` binds that revision, whoever made it.
 - The run keeps that revision to its end. Every step that takes the memory receives its content in the field `memory` of the bundle, or the place of its file, also when a newer revision is added meanwhile.
 - Loom refuses a memory that the workflow does not declare, a memory named twice, a run's own artifact, and a name or a revision that does not exist. It also refuses a revision that is a pointer, and one that the memory does not take ("Files that are no text"). A memory with `write` also takes a name with no revision yet.
 - A step writes the next revision of the bound project artifact when an artifact in its envelope names the memory in its field `memory`. The end record of the step names the memory in the field `memory` of that artifact.

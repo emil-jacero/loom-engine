@@ -48,8 +48,9 @@ type Listed struct {
 	Author   Actor
 	// Fields are the values that the artifact holds.
 	Fields []FieldValue
-	// Corrections are those of this revision, the oldest first. They change
-	// no value in Fields.
+	// Corrections are those of this content, the oldest first: of this revision,
+	// and of those right before it that hold the same. They change no value in
+	// Fields.
 	Corrections []FeedbackRow
 
 	shown map[string]FieldValue
@@ -62,7 +63,7 @@ var ErrRuleRefused = errors.New("rule refused")
 
 // ListByRule returns the newest revision of each artifact that the rule
 // chooses, and the declaration of the kind. It filters and sorts by the value
-// that a person sees: the last correction of the newest revision where there
+// that a person sees: the last correction of the newest content where there
 // is one, and else what the artifact holds. A row with no value for a field
 // fulfils no Where on it, and stands behind the others in either direction.
 func (s *SQLite) ListByRule(rule Rule) ([]Listed, KindDecl, error) {
@@ -276,15 +277,18 @@ func newestRows(tx *sql.Tx, kind string) ([]Listed, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Each correction, with the artifact and the revision that it is about.
-	// One from before targets is found as FeedbackOn finds it.
+	// Each correction, with the artifact and the revision that it is about: of
+	// the newest revision, and of those right before it with the same content,
+	// as a run that goes on writes it again. One from before targets is found as
+	// FeedbackOn finds it.
 	args = append(args, FeedbackCorrection)
-	err = each(`SELECT n.artifact, n.number, `+qualified("f", feedbackColumns)+` FROM feedback f
+	err = each(`SELECT n.artifact, about.number, `+qualified("f", feedbackColumns)+` FROM feedback f
 		LEFT JOIN feedback_targets t ON t.id = f.id
-		JOIN newest n ON n.artifact = COALESCE(t.artifact, (SELECT v.artifact FROM revisions v
-				WHERE v.digest = f.artifact_digest AND v.run = f.run AND v.step = f.step ORDER BY v.seq DESC LIMIT 1))
-			AND n.number = COALESCE(t.number, (SELECT v.number FROM revisions v
-				WHERE v.digest = f.artifact_digest AND v.run = f.run AND v.step = f.step ORDER BY v.seq DESC LIMIT 1))
+		JOIN revisions about ON about.seq = COALESCE(
+			(SELECT v.seq FROM revisions v WHERE v.artifact = t.artifact AND v.number = t.number),
+			(SELECT v.seq FROM revisions v WHERE v.digest = f.artifact_digest AND v.run = f.run AND v.step = f.step ORDER BY v.seq DESC LIMIT 1))
+		JOIN newest n ON n.artifact = about.artifact AND NOT EXISTS (SELECT 1 FROM revisions v
+			WHERE v.artifact = n.artifact AND v.number > about.number AND v.digest <> about.digest)
 		WHERE f.kind = ? AND f.artifact_digest <> '' ORDER BY f.seq`, func(scan func(...any) error) error {
 		var at ArtifactAt
 		c, err := scanFeedbackRow(func(into ...any) error { return scan(append([]any{&at.Artifact, &at.Revision}, into...)...) })
