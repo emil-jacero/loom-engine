@@ -122,6 +122,18 @@ The kernel SHALL check each thing that a step hands over against the `gives` of 
 - **WHEN** an envelope has a member of the output and an artifact with the same name
 - **THEN** the launch fails, and the reason names it
 
+### Requirement: loom status says why the last launch failed
+
+When the last step of a run ended because no launch returned a valid envelope, `loom status <run>` SHALL print the reason of the last launch below the end of the step, on one line that starts with `last launch failed:`. The line SHALL leave out the trace ids that Dagger adds. Of a reason with more than 280 characters it SHALL hold the first 80 and the last 200, and SHALL say so.
+
+#### Scenario: Both launches of a step fail
+- **WHEN** both launches of the step `scope` hand over `plan.md` with no why, and a person runs `loom status <run>`
+- **THEN** it prints that 2 launches returned no valid envelope, and on the next line the reason of the second one, which names `plan.md`
+
+#### Scenario: The reason is a page of output
+- **WHEN** the last launch failed with the whole output of a program as its reason, and the error stands at the end of it
+- **THEN** `loom status <run>` prints one line with the start of it and that error, and says that the viewer has it whole
+
 ### Requirement: The data of a step is an artifact of the run
 
 Each member of the output of a step that declares `gives` SHALL add a revision of the artifact `<run>/<name>`, made by the step, with the media type `application/json`, the JSON of the member as its content, and a why that names the step. `loom status` SHALL show it on a line that starts with `data`. The three names of what a run took in stay refused.
