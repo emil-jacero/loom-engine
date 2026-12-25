@@ -60,7 +60,7 @@ A change that no step from there on takes, and that no gate from there on shows,
 
 ### Requirement: A yes at a gate is a yes to the draft that it asks about
 
-A draft is a revision of a project artifact that a taken visit wrote through a memory. A gate asks about it when the run comes to that gate before the step of the draft runs again, and the gate shows something that this step gave last or asks with its words. The next gate asks about a draft that nobody let stand yet, whatever it shows. A gate that is off asks nobody. The kernel MUST refuse to go on to such a gate when a newer revision of the artifact counts already, because a yes would change nothing. It MUST refuse a change of any thing that the step of the draft gave or that the gate shows, and a memory that binds the run to another artifact in its place, because a yes would then not be about the draft. It MUST also refuse a changed draft that no gate asks about and that does not count yet, because it never would. Each refusal SHALL name the artifact and the revision. `GET /api/runs/<run>/go-on` SHALL leave out what cannot be changed for that reason.
+A draft is a revision of a project artifact that a taken visit wrote through a memory. A gate asks about it when the run comes to that gate before the step of the draft runs again, and the gate shows something that this step gave last or asks with its words. The next gate asks about a draft that nobody let stand yet, whatever it shows. A gate that is off asks nobody. The kernel MUST refuse to go on to such a gate when a newer revision of the artifact counts already, because a yes would change nothing. The refusal SHALL name what helps: a change by hand with `loom artifact edit`, another draft, or a new run. It MUST refuse a change of any thing that the step of the draft gave or that the gate shows, and a memory that binds the run to another artifact in its place, because a yes would then not be about the draft. It MUST also refuse a changed draft that no gate asks about and that does not count yet, because it never would. Each refusal SHALL name the artifact and the revision. `GET /api/runs/<run>/go-on` SHALL leave out what cannot be changed for that reason.
 
 #### Scenario: A newer revision counts already
 - **WHEN** a run of `recall` was abandoned at `review` with the draft `lessons@2`, a later run was delivered with `lessons@3`, and a person goes on from `review` of the first
@@ -73,6 +73,26 @@ A draft is a revision of a project artifact that a taken visit wrote through a m
 #### Scenario: From a step before the draft
 - **WHEN** a person goes on from the step that writes the draft
 - **THEN** the run is created, and it writes a draft of its own
+
+### Requirement: A yes takes away nothing that a person approved in between
+
+A step writes a project artifact anew when it takes in a memory that is declared with `write` and writes the next revision through it, as `distill` of `recall` does. The kernel MUST refuse to go on when such a step can run in the new run and would start from an older revision than the newest that counts. The refusal SHALL name both revisions and the way that helps, `--memory <memory>=<name>`, which binds the newest one. When the newest one that counts is the draft that a gate asks about again, the kernel SHALL go on, because sending that draft back is what leads to the step. The kernel MUST also refuse to go on to a gate that asks about a draft of such a step, when a newer revision than the one that the draft started from counts by now, and it is not the draft itself. A step that only reads the memory, while another step writes it, MUST NOT be refused for this reason.
+
+#### Scenario: The step would start from an older revision
+- **WHEN** a run of `recall` read `lessons@1`, `lessons@3` counts, and a person goes on from `distill` of that run
+- **THEN** no run is created, and the error names both revisions and `--memory recall=lessons`
+
+#### Scenario: The newest lessons are bound
+- **WHEN** the person goes on from `distill` with `--memory recall=lessons`
+- **THEN** the run is created, and its draft starts from `lessons@3`
+
+#### Scenario: The draft starts from an older revision
+- **WHEN** two runs of `recall` that read `lessons@1` wrote `lessons@2` and `lessons@3`, the person approved the first and abandoned the second, and goes on from `review` of the second
+- **THEN** no run is created, and the error says that `lessons@2` counts by now
+
+#### Scenario: A step that only reads
+- **WHEN** a newer score of the advisory counts, and a person goes on from `match`, `score` or `file` of an older run of `advisories`
+- **THEN** the run is created
 
 ### Requirement: A run that cannot go on says why
 

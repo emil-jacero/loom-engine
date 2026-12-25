@@ -610,7 +610,7 @@ func (s *SQLite) CanChange(run, stepID string, visit int) (Visit, []Taken, error
 		return Visit{}, nil, err
 	}
 	for _, q := range asked {
-		if err := s.cannotAsk(run, q); err != nil {
+		if err := s.cannotAsk(run, old.Topology, q); err != nil {
 			return Visit{}, nil, err
 		}
 	}

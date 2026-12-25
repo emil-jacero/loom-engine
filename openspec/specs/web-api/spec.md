@@ -88,11 +88,23 @@ A start SHALL take `started_by`, an actor of the kind `person`, `automation`, `l
 
 ### Requirement: A program reads artifacts and their content
 
-`GET /api/artifacts/{address}` SHALL answer the address, the name and the kind of an artifact, and its revisions, the oldest first, each with its number, its digest, its media type, its size, its time, its author and its facts. `GET /api/artifacts/{address}/content` SHALL answer the bytes of the newest revision, or of the one that `revision` names, with its media type. An unknown artifact or revision SHALL be answered with 404.
+`GET /api/artifacts/{address}` SHALL answer the address, the name and the kind of an artifact, and its revisions, the oldest first, each with its number, its digest, its media type, its size, its time, its author and its facts. For a project artifact it SHALL answer in `counts` the number of the revision that a later run reads when it names none (spec `workflow-memory`), or `null` when none counts yet. It SHALL leave `counts` out for an artifact of a run, and when the journal of a run that decides it cannot be read, and still answer the rest. `GET /api/artifacts/{address}/content` SHALL answer the bytes of the newest revision, or of the one that `revision` names, with its media type. An unknown artifact or revision SHALL be answered with 404.
 
 #### Scenario: The author of a revision is known
 - **WHEN** a step of a run wrote revision 1 of an artifact
 - **THEN** the revision has an author of the kind `launch`, whose name holds the run, the step, the visit and the launch, and whose `for` is who started the run
+
+#### Scenario: Which revision counts
+- **WHEN** a person approved revision 1 of a project artifact, and revision 2 is a draft in a run that waits
+- **THEN** `counts` is 1
+
+#### Scenario: Nothing counts yet
+- **WHEN** the only revision of a project artifact is a draft in a run that waits
+- **THEN** `counts` is `null`
+
+#### Scenario: The journal of a run cannot be read
+- **WHEN** the journal of a run that wrote a revision is damaged
+- **THEN** the answer holds the revisions, and no `counts`
 
 ### Requirement: The content of a revision is safe to open
 

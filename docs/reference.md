@@ -58,6 +58,7 @@ Loom refuses, and says why:
 - a change that no step from there on takes;
 - a run from before steps had `takes`, because Loom cannot tell what its steps need;
 - a gate that asks about a draft for a project artifact, when a newer revision of that artifact counts already: a yes would change nothing. When a newer one begins to count while the run waits at the gate, Loom cannot refuse any more, and the newer one stays the one that later runs get, as for every run that waits;
+- a step that would write a project artifact anew from an older revision than the newest that counts, such as `distill` of `recall`, because a yes could take away lessons that you approved in between. `--memory recall=<name>` binds the newest one, and the draft then starts from it. For the same reason Loom refuses to go on to a gate with a draft that was made before another one began to count. A step that only reads the memory goes on as before;
 - a run whose workflow folder is gone;
 - another question for a workflow that reads a snapshot, because the question names what was frozen;
 - a workflow that has changed since the run started. Loom keeps no copy of a module. `--with-changes` takes the workflow as it is now, and the new run records that. Of a step that the old run never came to, Loom compares only its own module, and not the modules which that one calls.
@@ -431,7 +432,7 @@ A program outside the `loom` command drives Loom over the web API of the viewer.
 |---|---|
 | `GET /api/gates` | The gates that wait, over all runs, the one that has waited longest first. |
 | `GET /api/artifacts?kind=&where=&sort=` | A list by rule: the newest revision of each artifact of the kind, with the values of its fields and its corrections. |
-| `GET /api/artifacts/<address>` | One artifact and its revisions, each with its author and its facts. |
+| `GET /api/artifacts/<address>` | One artifact and its revisions, each with its author and its facts, and in `counts` the number of the revision that a later run reads when it names none. |
 | `GET /api/artifacts/<address>/content?revision=<n>` | The bytes of a revision with its media type, the newest with no `revision`. It answers a part to a request with `Range`. |
 | `POST /api/artifacts/<address>?kind=&why=` | Adds a revision of a project artifact. The body is the content, at most 32 MiB, and `Content-Type` its media type. |
 | `GET /api/feedback?artifact=<address>` | The records of feedback on every revision of an artifact. |
@@ -442,6 +443,7 @@ A program outside the `loom` command drives Loom over the web API of the viewer.
 
 - **An error** is `{"error": "<sentence>"}` with a fitting status, for every route under `/api/`.
 - **An address** is one part of the path, so a slash in it is written `%2F`: `/api/artifacts/loom:r-3fa91c%2Freport.md`. A name with no `loom:` works too.
+- **`counts`** of a project artifact is `null` when no revision counts yet, such as a first draft that waits for its yes. It is left out for an artifact of a run, and when Loom cannot read the journal of a run that decides it.
 - **A start** with a `key` can be sent again. The first start with a key answers 201, and each later one gives the same run with 200, also when it asks for something else. `inputs` holds the `question` and the `prompt`. `started_by` names who starts the run, such as `{"kind": "automation", "name": "nightly"}`. A field that Loom does not know is refused, so a misspelled `key` starts nothing.
 - **An answer** should name its gate with `opened`. When a person was faster, it then gets 409, and never lands on a later gate of the run.
 - **An actor** has a `kind`: `person`, `automation`, `live-data` or `program`. Without one, a run, a revision and a record come from the person of the computer, `{"kind": "person", "name": "local"}`. A new revision names its author in the header `Loom-Author`, as JSON. Loom does not check who a program says it is. A record of feedback is always that of the person.

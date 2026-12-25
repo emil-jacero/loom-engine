@@ -19,6 +19,8 @@ import (
 type draft struct {
 	step, name string // the step that gave it, and its name there
 	at         ArtifactAt
+	memory     string // the memory through which it was written
+	base       int    // the revision that the run which wrote it read there
 	// answered says that a person let it stand at a gate after it was written, and
 	// sentBack that they did not, the last time that they were asked.
 	answered, sentBack bool
@@ -62,7 +64,8 @@ func draftsIn(t Topology, entries []Entry, bound map[string]map[string]BoundMemo
 				givers[a.Name] = e.Step
 				drafts = slices.DeleteFunc(drafts, func(d *draft) bool { return d.step == e.Step && d.name == a.Name })
 				if a.Memory != "" {
-					drafts = append(drafts, &draft{step: e.Step, name: a.Name, at: ArtifactAt{bound[e.RunID][a.Memory].Artifact, a.Revision}})
+					m := bound[e.RunID][a.Memory]
+					drafts = append(drafts, &draft{step: e.Step, name: a.Name, at: ArtifactAt{m.Artifact, a.Revision}, memory: a.Memory, base: m.Revision})
 				}
 			}
 		case EventChange:
@@ -254,32 +257,86 @@ func (t Topology) gatesBefore(from, until string) []Step {
 
 // cannotAsk says why nobody can answer the question any more, whatever is
 // changed now, or nil.
-func (s *SQLite) cannotAsk(run string, q question) error {
+func (s *SQLite) cannotAsk(run string, t Topology, q question) error {
 	refuse := func(why string, args ...any) error {
 		return fmt.Errorf("run %s: %w: a yes at the gate %s would be one to %s@%d, which the step %s wrote, "+why,
 			append([]any{run, ErrCannotGoOn, q.gate.ID, q.at.Artifact, q.at.Revision, q.step}, args...)...)
 	}
-	newest, ok, err := s.NewestThatCounts(q.at.Artifact)
+	newest, _, err := s.NewestThatCounts(q.at.Artifact)
+	step, _ := t.Step(q.step)
+	reads := slices.Contains(step.Takes, Take{Memory: q.memory})
+	help := func() string {
+		from, start := "go on from "+q.step, "start a new run"
+		if reads {
+			from += fmt.Sprintf(" with --memory %s=%s", q.memory, q.at.Artifact)
+		}
+		if t.Snapshot != nil {
+			start = "give new feedback and then start a new run"
+		}
+		return fmt.Sprintf("To change %s by hand: loom artifact edit %s. For another draft, %s, or %s", q.at.Artifact, q.at.Artifact, from, start)
+	}
 	switch {
 	case err != nil:
 		return err
-	case ok && newest.Number > q.at.Revision:
-		return refuse("and @%d is newer and counts already, so it would change nothing. Start a new run", newest.Number)
+	case newest.Number > q.at.Revision:
+		return refuse("and @%d is newer and counts already, so it would change nothing. %s", newest.Number, help())
+	case reads && newest.Number > q.base && newest.Number != q.at.Revision:
+		return refuse("and %s@%d counts by now, from which that draft does not start, so a yes could take away what it holds. %s", q.at.Artifact, newest.Number, help())
 	case q.changed || q.spoiled || slices.ContainsFunc(q.pending, func(c Change) bool { return q.concerns(q.gate, c) }):
 		return refuse("and an earlier run changed what the gate asks about, so it would not count. Go on from %s", q.step)
 	}
 	return nil
 }
 
-// checkDrafts refuses a run that goes on when a yes in it would not count, or
-// would be about something else than the person sees.
+// checkRewrites refuses a run that goes on when a step in it would write the
+// next revision of a project artifact from an older one than the newest that
+// counts: a yes to it could take away what a person approved in between. When
+// the newest is a draft that a gate asks about again, sending that back is what
+// leads to the step.
+func (s *SQLite) checkRewrites(r Run, asked []question) error {
+	reached := r.Topology.after(r.From.Step)
+	reached[r.From.Step] = true
+	for _, step := range r.Topology.Steps {
+		for _, take := range step.Takes {
+			m := r.Memory[take.Memory]
+			if !reached[step.ID] || !r.Topology.Memory[take.Memory].Write || m.Artifact == "" {
+				continue
+			}
+			newest, _, err := s.NewestThatCounts(m.Artifact)
+			if err != nil {
+				return err
+			}
+			if newest.Number <= m.Revision || slices.ContainsFunc(asked, func(q question) bool { return q.at == ArtifactAt{m.Artifact, newest.Number} }) {
+				continue
+			}
+			// The manifest does not say which step writes through a memory. A step
+			// only reads it when others wrote the artifact, and this one never did.
+			revs, err := s.Revisions(m.Artifact)
+			if err != nil {
+				return err
+			}
+			wrote := func(v Revision) bool { return v.Step == step.ID }
+			others := func(v Revision) bool { return v.Step != "" && v.Step != step.ID }
+			if slices.ContainsFunc(revs, others) && !slices.ContainsFunc(revs, wrote) {
+				continue
+			}
+			return fmt.Errorf("run %s: %w: the step %s would write %s anew from @%d, and @%d counts by now, so a yes could take away what that one holds. Start from the newest one, with --memory %s=%s",
+				r.From.Run, ErrCannotGoOn, step.ID, m.Artifact, m.Revision, newest.Number, take.Memory, m.Artifact)
+		}
+	}
+	return nil
+}
+
+// checkDrafts refuses a run that goes on when a yes in it would not count,
+// would be about something else than the person sees, or could take away what
+// they approved before.
 func (s *SQLite) checkDrafts(r Run) error {
 	asked, open, err := s.questions(r.Topology, r.From.Step, r.taken)
 	if err != nil {
 		return err
 	}
 	for _, q := range asked {
-		if err := s.cannotAsk(r.From.Run, q); err != nil {
+		if err := s.cannotAsk(r.From.Run, r.Topology, q); err != nil {
 			return err
 		}
 		for _, c := range r.Changes {
@@ -301,7 +358,7 @@ func (s *SQLite) checkDrafts(r Run) error {
 			}
 		}
 	}
-	return nil
+	return s.checkRewrites(r, asked)
 }
 
 // takenEntries returns the entries at which the rows point, as the journal
