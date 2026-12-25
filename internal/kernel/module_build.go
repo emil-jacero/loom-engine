@@ -233,6 +233,9 @@ func (d Dagger) construct(ctx context.Context, dir string, leave *engineLeave, m
 type daggerSession struct {
 	Port  int    `json:"port"`
 	Token string `json:"session_token"`
+	// Trace names the trace of the containers that the session starts, where
+	// the session does not have it from its own process.
+	Trace string `json:"-"`
 }
 
 // loadedModule is what the constructor of a module takes.
@@ -346,6 +349,9 @@ func (s daggerSession) query(ctx context.Context, query string, variables map[st
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.SetBasicAuth(s.Token, "")
+	if s.Trace != "" {
+		req.Header.Set("traceparent", s.Trace)
+	}
 	// The session is on this computer, so no proxy of the environment counts.
 	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
 	res, err := client.Do(req)

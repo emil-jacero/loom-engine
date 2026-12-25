@@ -92,7 +92,7 @@ The engine SHALL read only through the gateway. It SHALL read images from the ho
 
 ### Requirement: Packages come in only for the build of a module
 
-The kernel SHALL build the module of a step, and each module that its Python clients name, before the function of the step runs. It SHALL build a module that another one calls in the form in which the launch loads it, so that the launch reads no package, however long ago the build was. The containers of that build SHALL read packages only from `pypi.org` and `files.pythonhosted.org`. No other container SHALL read there without a grant. Each read SHALL be in the journal, with the engine as its actor.
+The kernel SHALL build the module of a step, and each module that its Python clients name, before the function of the step runs. It SHALL build a module that another one calls in the form in which the launch loads it, so that the launch reads no package, however long ago the build was. The containers of that build SHALL read packages only from `pypi.org` and `files.pythonhosted.org`. The containers that build a called module SHALL count to the build that they are part of. No other container SHALL read there without a grant, also not one for which the engine names no launch and no build. Each read SHALL be in the journal, with the engine as its actor.
 
 #### Scenario: The first run on an empty engine
 - **WHEN** a run starts on an engine that has no image and no package yet
@@ -109,6 +109,10 @@ The kernel SHALL build the module of a step, and each module that its Python cli
 #### Scenario: A step calls a module that was built long ago
 - **WHEN** the module of a step calls another module, and the engine did nothing since their build for longer than the installer keeps the index of the packages
 - **THEN** the step goes through, and its launch reads no package
+
+#### Scenario: Only the called module still has to be built
+- **WHEN** the engine still holds the module of a step, it never built the module that this one calls, and the installer holds no index of the packages any more
+- **THEN** the build reads the packages of the called module, and none of its reads is refused
 
 ### Requirement: A person can choose the open engine
 

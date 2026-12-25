@@ -344,7 +344,24 @@ func TestArtifactWithAnEmptyWhyFailsTheLaunch(t *testing.T) {
 func TestArtifactSecondLaunchWithNoWhyEndsTheStepAsInvalid(t *testing.T) {
 	revisionsEnv(t, map[string]string{"scope.json": envelope(art{name: "plan.md", content: firstPlan, noWhy: true})})
 	id := startToGate(t)
-	mustContain(t, "the status", loom(t, "status", id), "last step scope ended as invalid")
+	mustContain(t, "the status", loom(t, "status", id), "last step scope ended as invalid: 2 launches returned no valid envelope\nlast launch failed: ", "plan.md", "why")
+}
+
+// The reason of a launch can be a page of output. The status is one line of it,
+// with the error at the end of the page.
+func TestTheReasonOfALaunchInShort(t *testing.T) {
+	const trace = " [traceparent:00000000000000000000000000000000-0000000000000000]"
+	long := "launch: dagger api call run: exit status 2" + trace + trace + "\n\n  Traceback:\n" + strings.Repeat("  File x\n", 200) + "QueryError: 401 Unauthorized: the token has been revoked" + trace
+	got := reasonInShort(long)
+	if !strings.HasPrefix(got, "launch: dagger api call run: exit status 2 Traceback: File x") || strings.ContainsAny(got, "\n") {
+		t.Errorf("the reason is %q", got)
+	}
+	if n := len([]rune(got)); n > 330 || !strings.HasSuffix(got, "QueryError: 401 Unauthorized: the token has been revoked (in short, the viewer has it whole)") {
+		t.Errorf("%d characters: %q", n, got)
+	}
+	if got := reasonInShort("step: no why"); got != "step: no why" {
+		t.Errorf("a short reason became %q", got)
+	}
 }
 
 // Scenario: The newest revision is printed.
