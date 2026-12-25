@@ -158,7 +158,7 @@ Milestone 2 gave every artifact a name and a list of revisions (ADR 0011). Its c
 
 ## 5. Gateway and secrets
 
-Status: started on 2026-12-23 (`docs/milestones/5-gateway-and-secrets/`)
+Status: started 2026-12-23
 
 **Shows:** A step reaches the outside without holding a key, and every outside call is on record.
 
@@ -171,6 +171,8 @@ Status: started on 2026-12-23 (`docs/milestones/5-gateway-and-secrets/`)
 **Done when:** A step calls an outside service through the gateway, with a credential that the step never saw. The call is in the record of the run. A call to a host that the workflow did not name is refused.
 
 ### Detail of milestone 5
+
+The records of this milestone are in `docs/milestones/5-gateway-and-secrets/`.
 
 Shows that a step reaches the outside without holding a key, and that every outside call is on record. It comes before the second workflow, because a pull request is the first thing that a workflow writes to the outside.
 
@@ -222,7 +224,7 @@ One measurement is taken as well. It does not have to come out one way, but it h
 
 ## 7. Playback
 
-Status: started on 2026-12-24 (`docs/milestones/7-playback/`)
+Status: started 2026-12-24
 
 **Shows:** A run can be started again from any point, with a changed input, and without acting on the outside world a second time.
 
@@ -235,6 +237,8 @@ Status: started on 2026-12-24 (`docs/milestones/7-playback/`)
 **Done when:** A person rewinds a finished run to a step, changes an input, and the run goes on from there. The steps before that point are not run again, and no outside call is made twice. One thing is measured as well: what a routine step costs on a small open model.
 
 ### Detail of milestone 7
+
+The records of this milestone are in `docs/milestones/7-playback/`.
 
 Shows that a run can be started again from any point. The Lab of milestone 9 is built on this.
 
@@ -316,7 +320,7 @@ Shows that workflows can hold both rigid and flexible paths, that Loom's out-of-
 
 ## 10. The engine can be called
 
-Status: built, 2026-12-23. The files are in `milestones/10-the-engine-can-be-called/`.
+Status: started 2026-12-23
 
 **Shows:** A program other than the `loom` command can drive the engine.
 
@@ -328,6 +332,8 @@ Status: built, 2026-12-23. The files are in `milestones/10-the-engine-can-be-cal
 **Done when:** A small program starts a run, is told when its gate opens, answers the gate, and reads the artifact that the run wrote. It never reads the store of the engine.
 
 ### Detail of milestone 10
+
+The records of this milestone are in `docs/milestones/10-the-engine-can-be-called/`.
 
 Part two, the platform. It does not start before the owner says that part one is complete enough and works.
 
