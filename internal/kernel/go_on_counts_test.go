@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -150,23 +151,27 @@ func TestOnlyTheDraftThatThePersonApprovedCounts(t *testing.T) {
 	h.answer(third, "approve", "")
 	h.counts("a person approved the second draft", 2)
 
-	h.refuses(GoOn{Run: first, Visit: 1}, "notes@1, and @2 is newer and counts already")
+	h.refuses(GoOn{Run: first, Visit: 1}, "@2 is newer and counts already")
 }
 
-// A draft that the person sent back in the later run is not what they approved
-// there.
-func TestADraftThatWasSentBackDoesNotCount(t *testing.T) {
+// The next visit wrote no draft, so the gate shows the one of before again. A
+// yes is one to what it shows.
+func TestAnOlderDraftThatTheGateShowsAgainCounts(t *testing.T) {
 	h := newDrafts(t)
 	first := h.draft()
 	h.abandon(first)
-	runner := h.kernel.Runner.(*draftRunner)
-	runner.silent = true
+	h.kernel.Runner.(*draftRunner).silent = true
 	second := h.goOn(GoOn{Run: first})
-	h.answer(second, "revise", "drop it")
+	h.answer(second, "revise", "look again")
 	h.drain()
-	h.answer(second, "approve", "")
-	h.expect(second, Delivered, "review")
-	h.counts("a person sent the draft back, and the next visit wrote none", 0)
+	h.abandon(second)
+	third := h.goOn(GoOn{Run: second})
+	gates, err := h.store.WaitingGates()
+	if err != nil || len(gates) != 1 || !slices.Equal(gates[0].About, []ArtifactAt{{"notes", 1}}) {
+		t.Errorf("the gate shows %+v, %v, want notes@1", gates, err)
+	}
+	h.answer(third, "approve", "")
+	h.counts("a person approved what the gate showed", 1)
 }
 
 // Scenario: A changed draft
@@ -174,8 +179,8 @@ func TestADraftCannotBeChangedBeforeTheGateThatAsksAboutIt(t *testing.T) {
 	h := newDrafts(t)
 	first := h.draft()
 	h.abandon(first)
-	h.refuses(GoOn{Run: first, Things: map[string][]byte{"a/n.md": []byte("my own words")}}, "a yes would not count for a changed step/a/n.md")
-	h.refuses(GoOn{Run: first, Memory: map[string]BoundMemory{"notes": {Artifact: "others"}}}, "a yes would count for neither")
+	h.refuses(GoOn{Run: first, Things: map[string][]byte{"a/n.md": []byte("my own words")}}, "not to a changed step/a/n.md")
+	h.refuses(GoOn{Run: first, Memory: map[string]BoundMemory{"notes": {Artifact: "others"}}}, "not be bound to notes any more")
 	if _, things, err := h.store.CanChange(first, "review", 0); err != nil || len(things) != 0 {
 		t.Errorf("the screen offers %+v, %v, want nothing to change", things, err)
 	}
@@ -189,7 +194,7 @@ func TestAYesThatWouldChangeNothingIsRefused(t *testing.T) {
 	h.abandon(first)
 	h.answer(h.draft(), "approve", "")
 	h.counts("a later run was delivered", 2)
-	h.refuses(GoOn{Run: first}, "notes@1, and @2 is newer and counts already")
+	h.refuses(GoOn{Run: first}, "@2 is newer and counts already")
 	// From the step itself a new draft is written, so that a yes counts.
 	r, err := h.store.GoOnFrom(GoOn{Run: first, Step: "a"}, h.wf)
 	if err != nil {

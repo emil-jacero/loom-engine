@@ -88,7 +88,7 @@ The run start record SHALL hold the project artifact, the revision and the diges
 
 ### Requirement: A name with no revision means the newest revision that counts
 
-A flag with no revision SHALL bind the newest revision that counts. A revision counts when a person or a program outside of any run made it, or when the run that wrote it is delivered. It SHALL also count when a delivered run took over the visit that wrote it (spec `run-go-on`), when that visit is the last one of its step in that run, when nothing that the step gave was changed, and when that run is bound to the same project artifact. Any other revision of a run that has not ended, or that ended in another way, SHALL NOT be bound by a flag with no revision. A flag with a revision, as `<memory>=<project artifact>@<revision>`, SHALL bind that revision, whoever made it.
+A flag with no revision SHALL bind the newest revision that counts. A revision counts when a person or a program outside of any run made it, or when the run that wrote it is delivered. It SHALL also count when a delivered run took over the visit that wrote it (spec `run-go-on`) and nobody put anything else in its place there. It SHALL NOT count in that way when the last answer of a person about it sent it back, when something that the gate asked about had been changed before the answer, or when the run of the answer was bound to another project artifact. Any other revision of a run that has not ended, or that ended in another way, SHALL NOT be bound by a flag with no revision. A flag with a revision, as `<memory>=<project artifact>@<revision>`, SHALL bind that revision, whoever made it.
 
 #### Scenario: The revision of a delivered run counts
 - **WHEN** a delivered run wrote revision 3 of a project artifact, and a person starts a run with the name and no revision
@@ -107,8 +107,12 @@ A flag with no revision SHALL bind the newest revision that counts. A revision c
 - **THEN** a run that is started with the name and no revision binds revision 3
 
 #### Scenario: A draft that was sent back does not count
-- **WHEN** a person goes on from the gate, answers `revise`, and approves what the step gives then
+- **WHEN** a person goes on from the gate, answers `revise`, and the run is then delivered without another draft and another question
 - **THEN** the draft of the earlier run does not count
+
+#### Scenario: A step after the approval failed
+- **WHEN** a person approved the draft, a later step failed, and a person goes on from that step until the run is delivered
+- **THEN** the draft counts, also when something else that its step gave was changed for the later step
 
 #### Scenario: A named revision is bound, whoever made it
 - **WHEN** a run wrote revision 3 and waits at a gate, and a person starts a run with revision 3 named in the flag, as `--memory recall=team-lessons@3`

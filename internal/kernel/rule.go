@@ -211,9 +211,10 @@ func (by SortBy) compare(decl KindDecl, a, b Listed) int {
 // newestRows reads the newest revision of each artifact whose newest revision
 // is of the kind, sorted by name, or of every artifact for no kind.
 func newestRows(tx *sql.Tx, kind string) ([]Listed, error) {
-	newest, args := `WITH newest AS (SELECT artifact, MAX(number) AS number FROM revisions GROUP BY artifact) `, []any{}
+	// Kept once, or SQLite works it out again for each correction.
+	newest, args := `WITH newest AS MATERIALIZED (SELECT artifact, MAX(number) AS number FROM revisions GROUP BY artifact) `, []any{}
 	if kind != "" {
-		newest = `WITH newest AS (SELECT f.artifact, f.number FROM facts f WHERE f.name = ? AND f.value = ?
+		newest = `WITH newest AS MATERIALIZED (SELECT f.artifact, f.number FROM facts f WHERE f.name = ? AND f.value = ?
 			AND f.number = (SELECT MAX(v.number) FROM revisions v WHERE v.artifact = f.artifact)) `
 		args = []any{factKind, kind}
 	}

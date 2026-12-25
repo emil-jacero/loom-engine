@@ -45,7 +45,7 @@ It prints the id of the new run, and `loom serve` runs it. The old run stays as 
 - `--memory <memory>=<name>[@<revision>]` binds a memory anew.
 - `--thing <step>/<name>=<file>` puts a file in place of what an earlier step gave. Data is JSON. When the step wrote the file through a memory, the artifact of that memory stays as it is, and the changed file belongs to the new run.
 - A thing that only a gate shows, such as `plan.md` in `deep-research`, can be changed too, but no later step works with it. Loom says so, and names what the later step takes in its place.
-- A draft that a gate asks about, such as the lessons at `review` of `recall`, cannot be changed on the way to that gate. Nor can anything else that its step gave. Say at the gate what has to be different, or go on from the step itself.
+- A draft that a gate asks about, such as the lessons at `review` of `recall`, cannot be changed on the way to that gate. Nor can anything else that its step gave or that the gate shows. Say at the gate what has to be different, or go on from the step itself.
 - `--comment <gate>=<text>` and `--field <gate>/<name>=<value>` change what a person said at an earlier gate. For another answer, go on from the gate itself.
 
 A change counts for each later step that takes the thing, also when `<step>` itself does not. The Start screen of the viewer offers only what `<step>` takes in.

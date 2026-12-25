@@ -118,25 +118,16 @@ func (s *SQLite) bindRevision(memory string, decl MemoryDecl, rev Revision) (Bou
 // NewestThatCounts returns the newest revision of an artifact that counts:
 // one that a person or a program made, one whose run is delivered (assumption
 // A15 of add-project-artifacts), or one that a delivered run took over as it
-// was from the run that wrote it. The bool is false when no revision counts.
+// was from the run that wrote it (counts). The bool is false when no revision counts.
 func (s *SQLite) NewestThatCounts(artifact string) (Revision, bool, error) {
 	revs, err := s.Revisions(artifact)
 	if err != nil {
 		return Revision{}, false, err
 	}
 	for _, v := range slices.Backward(revs) {
-		counts := v.Maker != MakerRun
-		if !counts {
-			r, ok, err := s.Get(v.Run)
-			if err != nil {
-				return Revision{}, false, err
-			}
-			counts = ok && r.Status == Delivered
-		}
-		if !counts {
-			if counts, err = s.deliveredLater(v); err != nil {
-				return Revision{}, false, err
-			}
+		counts, err := s.counts(v)
+		if err != nil {
+			return Revision{}, false, err
 		}
 		if counts {
 			return v, true, nil
