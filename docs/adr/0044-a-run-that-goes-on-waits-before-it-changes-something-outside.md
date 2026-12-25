@@ -11,7 +11,7 @@ Status: that no outside call is made twice, that such a call is refused in a run
 3. **The yes counts for one step in one run,** also when a loop comes back to it. It does not count for a launch after one that broke off when a call that changes something had begun. The kernel cannot know whether that call did its work, so it asks again. The launches stay counted, so a yes gives a step that fails no more launches than it has in any run.
 4. **Each connector says which of its acts only read:** `GET` of `http` and `read` of `github`. When two connectors know an act of one name, both must say it. An act that no connector knows changes something.
 5. **A workflow step is asked about as one,** with the acts of all steps inside it. When a launch inside it breaks off after such a call, the inner run waits.
-6. **A step that holds a key itself counts as one that changes something.** It names the key under `secrets`, and Loom cannot see what it does with it. After a launch that broke off, it is always asked about again.
+6. **A step that holds a key itself counts as one that changes something.** It names the key under `secrets`, and Loom cannot see what it does with it. So the question names the hosts that the step may reach by its grants too. After a launch that broke off, it is always asked about again.
 
 ## Considered
 

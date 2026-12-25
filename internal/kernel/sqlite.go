@@ -246,12 +246,13 @@ func scanRun(row scanner) (Run, error) {
 	}
 	if hold.Valid {
 		var attrs struct {
-			Grants []Grant `json:"grants"`
+			Grants []Grant  `json:"grants"`
+			Hosts  []string `json:"hosts"`
 		}
 		if err := json.Unmarshal([]byte(hold.String), &attrs); err != nil {
 			return Run{}, fmt.Errorf("run %s: %s: %w", r.ID, EventHold, err)
 		}
-		r.mayDo = attrs.Grants
+		r.mayDo, r.mayReach = attrs.Grants, attrs.Hosts
 	}
 	if r.Topology, err = readStoredTopology([]byte(topology)); err != nil {
 		return Run{}, fmt.Errorf("run %s: topology: %w", r.ID, err)
