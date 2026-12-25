@@ -518,6 +518,14 @@ func TestAModelChangesTheCode(t *testing.T) {
 		"nothing": run("testdata/build-code", "true # script nothing."),
 	}
 	loom(t, "serve", "--drain", "--parallel", "8")
+	// On a loaded computer the time can be over before the model has called its first tool. Then there is no work to
+	// keep, and the run gets more time.
+	minutes := 0.4
+	for minutes < 20 && !strings.Contains(loom(t, "artifact", "show", ids["minutes"]+"/change.patch"), "diff --git") {
+		minutes *= 4
+		ids["minutes"] = run(withConfig(t, "minutes", fmt.Sprintf(`"turns": 80, "minutes": %g, "dollars": 2`, minutes)), "Do script minutes.")
+		loom(t, "serve", "--drain")
+	}
 
 	// The good one
 	if got := given[struct{ Verdict string }](t, ids["good"], "result"); got.Verdict != "passed" {
@@ -558,7 +566,7 @@ func TestAModelChangesTheCode(t *testing.T) {
 	forgeCalls.Unlock()
 
 	// The limits: the run says so, is not delivered, and keeps the repair
-	for name, want := range map[string]string{"turns": "the limit of 3 turns", "dollars": "the limit of 0.007 dollars", "minutes": "the limit of 0.4 minutes"} {
+	for name, want := range map[string]string{"turns": "the limit of 3 turns", "dollars": "the limit of 0.007 dollars", "minutes": fmt.Sprintf("the limit of %g minutes", minutes)} {
 		status := loom(t, "status", ids[name])
 		if !strings.Contains(status, want+" was reached, so the work is not finished") || strings.Contains(status, "delivered") {
 			t.Errorf("the run with the limit of %s:\n%s", name, status)
