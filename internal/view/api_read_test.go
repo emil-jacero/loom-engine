@@ -1,9 +1,12 @@
 package view_test
 
 import (
+	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -161,4 +164,81 @@ func TestACallThatDoesNotExistIsRefusedInJSON(t *testing.T) {
 	a.refuses(a.do("GET", "/api/nothing", ""), http.StatusNotFound)
 	resp := a.do("GET", "/api/gates", "", "Origin", "http://evil.example")
 	a.refuses(resp, http.StatusForbidden)
+}
+
+// scorer gives one envelope for each step of workflows/advisories.
+type scorer struct{ kernel.Runner }
+
+func (scorer) Launch(_ context.Context, _ string, s kernel.Step, _ []byte, _ kernel.Folders) ([]byte, error) {
+	return []byte(map[string]string{
+		"match": `{"outcome": "done", "output": {"match": {}, "says": "s"}}`,
+		"score": `{"outcome": "done", "output": {"score": {}, "said": []}}`,
+		"file": `{"outcome": "ask", "output": {"says": "s", "asks": {"title": "t", "text": "x"}}, "artifacts": [
+			{"name": "question.txt", "media_type": "text/plain", "content": "q", "why": "t"},
+			{"name": "score.json", "media_type": "application/json", "content": "{\"severity\": \"low\", \"package\": \"p\", \"advisory\": \"a\", \"affects\": \"s\", \"why\": \"w\"}", "why": "t", "memory": "score"}]}`,
+	}[s.ID]), nil
+}
+
+// Scenario: Which revision counts
+// Scenario: Nothing counts yet
+// Scenario: The journal of a run cannot be read
+func TestAnArtifactSaysWhichRevisionCounts(t *testing.T) {
+	// Fails when: a program cannot tell a draft from what later runs read, or a broken journal hides the revisions
+	path := filepath.Join(t.TempDir(), "loom.db")
+	store, err := kernel.OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	a := api{t, store, view.Server{Store: store, Workflows: t.TempDir(), Addr: loopbackAddr}.Handler()}
+	wf, err := kernel.LoadWorkflow(filepath.Join(repoWorkflows, "advisories"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := kernel.Kernel{Store: store, Runner: scorer{}, Artifacts: store.Artifacts}
+	serve := func(r kernel.Run) {
+		t.Helper()
+		if err := store.CreateRun(r); err != nil {
+			t.Fatal(err)
+		}
+		if err := k.Serve(t.Context(), 0, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	counts := func(when, address, want string, revisions int) {
+		t.Helper()
+		var got struct {
+			Counts    json.RawMessage
+			Revisions []view.Revision
+		}
+		a.get(pathOf(address), &got)
+		if string(got.Counts) != want || len(got.Revisions) != revisions {
+			t.Errorf("%s: %q counts of %d revisions, want %q of %d", when, string(got.Counts), len(got.Revisions), want, revisions)
+		}
+	}
+
+	first := kernel.NewRun(kernel.NewRunID(), wf.Dir, wf.Digest, wf.Topology, []byte(`{"question": "{}"}`))
+	first.Memory = map[string]kernel.BoundMemory{"score": {Artifact: "score-1"}}
+	serve(first)
+	counts("the draft waits", "loom:score-1", "null", 1)
+	counts("an artifact of a run", "loom:"+first.ID+"/question.txt", "", 1)
+	if _, err := store.Abandon(first.ID, kernel.ByCLI, ""); err != nil {
+		t.Fatal(err)
+	}
+	next, err := store.GoOnFrom(kernel.GoOn{Run: first.ID, Step: "check"}, wf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serve(next)
+	if _, err := store.AnswerGate(next.ID, kernel.GateAnswer{Method: kernel.MethodCommand, Answer: "approve"}); err != nil {
+		t.Fatal(err)
+	}
+	counts("a person approved it", "loom:score-1", "1", 1)
+	second := kernel.NewRun(kernel.NewRunID(), wf.Dir, wf.Digest, wf.Topology, []byte(`{"question": "{}"}`))
+	second.Memory = map[string]kernel.BoundMemory{"score": {Artifact: "score-1", Revision: 1}}
+	serve(second)
+	counts("a newer draft waits", "loom:score-1", "1", 2)
+
+	spoiledStepEnd(t, path, first.ID, 1, `{`)
+	counts("the journal cannot be read", "loom:score-1", "", 2)
 }

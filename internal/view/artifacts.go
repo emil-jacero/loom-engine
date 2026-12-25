@@ -79,7 +79,8 @@ func (s Server) find(w http.ResponseWriter, text string) (name string, revs []ke
 }
 
 // artifactFacts answers what is known of an artifact: its address, its name,
-// the kind of its newest revision, and its revisions, the oldest first: GET
+// the kind of its newest revision, its revisions, the oldest first, and for a
+// project artifact the number of the one that counts: GET
 // /api/artifacts/{address}. The address is one segment of the path, so a
 // slash in it is written %2F, and a plain name works in its place.
 func (s Server) artifactFacts(w http.ResponseWriter, r *http.Request) {
@@ -96,9 +97,20 @@ func (s Server) artifactFacts(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, rev)
 	}
-	writeJSON(w, map[string]any{
+	answer := map[string]any{
 		"address": kernel.Address(name), "name": name, "kind": revs[len(revs)-1].Kind, "revisions": out,
-	})
+	}
+	if kernel.CheckProjectArtifactName(name) == nil {
+		// Which one counts stands in the journals of the runs. When one of them
+		// cannot be read, the rest of the answer still holds.
+		if newest, found, err := s.Store.NewestThatCounts(name); err == nil {
+			answer["counts"] = nil
+			if found {
+				answer["counts"] = newest.Number
+			}
+		}
+	}
+	writeJSON(w, answer)
 }
 
 // content answers the bytes of one revision with its media type: GET
