@@ -195,6 +195,11 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 			return errors.New("the relay takes the folder of the doors")
 		}
 		return engine.Relay(ctx, rest[0])
+	case kernel.CalledCommand: // Loom runs it in a container while it builds
+		if len(rest) != 2 {
+			return errors.New("the build of a called module takes its address and its description")
+		}
+		return kernel.BuildCalled(ctx, rest[0], rest[1])
 	}
 	home := env("LOOM_HOME", ".loom")
 	if err := os.MkdirAll(home, 0o755); err != nil {

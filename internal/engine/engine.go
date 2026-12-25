@@ -343,14 +343,19 @@ func (e Engine) writeFiles() error {
 			return err
 		}
 	}
-	program := e.Program
-	if program == "" {
-		var err error
-		if program, err = os.Executable(); err != nil {
-			return err
-		}
+	program, err := e.LoomProgram()
+	if err != nil {
+		return err
 	}
 	return copyProgram(program, filepath.Join(e.Dir, "bin", "loom"))
+}
+
+// LoomProgram is the path of the loom program that also runs in containers.
+func (e Engine) LoomProgram() (string, error) {
+	if e.Program != "" {
+		return e.Program, nil
+	}
+	return os.Executable()
 }
 
 // copyProgram copies the program beside the old one and then in its place, so

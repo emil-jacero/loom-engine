@@ -24,7 +24,8 @@ import (
 //
 // Dagger builds a module at the first call of one of its functions, and has
 // no command that only builds. So this calls the constructor of each module,
-// which is the one function that does nothing of the step.
+// which is the one function that does nothing of the step. A module that
+// another one calls is built in a way of its own (see constructCalled).
 func (d Dagger) build(ctx context.Context, dir string, leave *engineLeave, module string) error {
 	if leave == nil {
 		return nil
@@ -186,11 +187,16 @@ func (d Dagger) construct(ctx context.Context, dir string, leave *engineLeave, m
 	if err == nil {
 		err = json.Unmarshal(line, &session)
 	}
-	for _, module := range modules {
+	for i, module := range modules {
 		if err != nil {
 			break
 		}
-		if err = session.construct(ctx, module); err != nil {
+		if i == 0 || IsRemoteModuleRef(module) {
+			err = session.construct(ctx, module)
+		} else {
+			err = d.constructCalled(ctx, session, dir, module)
+		}
+		if err != nil {
 			err = fmt.Errorf("%s: %w", module, err)
 		}
 	}
@@ -236,22 +242,33 @@ var emptyObjects = map[string]string{
 	"File":      `file(name: "empty", contents: "")`,
 }
 
-// construct loads the module and calls its constructor. An argument that has
-// to be there is given an empty value.
+// construct loads the module and calls its constructor.
 func (s daggerSession) construct(ctx context.Context, module string) error {
+	loaded, err := s.load(ctx, module)
+	if err != nil {
+		return err
+	}
+	return s.callConstructor(ctx, loaded)
+}
+
+// load serves the module in the session and says what its constructor takes.
+func (s daggerSession) load(ctx context.Context, module string) (loadedModule, error) {
 	var loaded struct {
 		ModuleSource struct{ AsModule loadedModule }
 	}
 	err := s.query(ctx, `query($module: String!) { moduleSource(refString: $module) { asModule { serve name objects { asObject {
 		name constructor { args { name defaultValue typeDef { kind optional asObject { name } } } } } } } } }`,
 		map[string]any{"module": module}, &loaded)
-	if err != nil {
-		return err
-	}
-	name := strings.NewReplacer("-", "", "_", "").Replace(loaded.ModuleSource.AsModule.Name)
+	return loaded.ModuleSource.AsModule, err
+}
+
+// callConstructor calls the constructor of a module that the session serves.
+// An argument that has to be there is given an empty value.
+func (s daggerSession) callConstructor(ctx context.Context, module loadedModule) error {
+	name := strings.NewReplacer("-", "", "_", "").Replace(module.Name)
 	var given []string
 	found := false
-	for _, o := range loaded.ModuleSource.AsModule.Objects {
+	for _, o := range module.Objects {
 		if !strings.EqualFold(o.AsObject.Name, name) {
 			continue
 		}
@@ -273,7 +290,7 @@ func (s daggerSession) construct(ctx context.Context, module string) error {
 		}
 	}
 	if !found {
-		return fmt.Errorf("no object of it is named after the module %s", loaded.ModuleSource.AsModule.Name)
+		return fmt.Errorf("no object of it is named after the module %s", module.Name)
 	}
 
 	// The schema says how the constructor is spelled.
@@ -292,7 +309,7 @@ func (s daggerSession) construct(ctx context.Context, module string) error {
 			return s.query(ctx, "{ "+call+" { id } }", nil, nil)
 		}
 	}
-	return fmt.Errorf("the engine serves no constructor for the module %s", loaded.ModuleSource.AsModule.Name)
+	return fmt.Errorf("the engine serves no constructor for the module %s", module.Name)
 }
 
 // query asks the API of the session, and reads the data of the answer into

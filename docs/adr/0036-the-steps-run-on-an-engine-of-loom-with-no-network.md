@@ -9,7 +9,7 @@ Status: that the network of a step has one way out was decided by the owner, 202
 1. **Loom starts a Dagger engine of its own, in a container with no network** (`docker run --network none`). What is not there cannot be got round, by a name, an address or another server of this computer.
 2. **The one way out is a door.** The `loom` program also runs inside the container, as a relay. It leads each connection to a socket file on this computer, on which the running `loom` answers. The gateway stays a part of the kernel, and with no running `loom` nothing leaves the engine.
 3. **The engine's own reads use an address that no container reaches.** Dagger hands a container only the proxy variables in upper case, and reads those in lower case itself. So the engine has a way to its images that a step cannot hold.
-4. **Packages come in only for the build of a module.** Loom calls the constructors of the module and of the modules that it uses, before the function of the step. The containers of that build may read from the Python package servers, and no other container.
+4. **Packages come in only for the build of a module.** Loom calls the constructors of the module and of the modules that it uses, before the function of the step. The containers of that build may read from the Python package servers, and no other container. A module that another one calls is built by a call from a small module that Loom puts beside its files (2026-12-25). Dagger keeps what it built for a called module apart from what it built for the same module loaded on its own. So the launch had to install its packages again, which no container of a launch may do. It went unseen for ten minutes after a build, in which the installer still held the index of the packages.
 5. **The relay knows for whom a container runs.** Dagger hands the trace id of a `dagger` command on to each container that it starts for it. So Loom gives each launch and each build a trace id of its own, and the relay reads it where the engine wrote it down, which no container can see.
 6. **The relay watches for tries to get past the door, and the journal names them.** It only watches. What closes the network is that there is none.
 7. **A command in a step has no API of Dagger.** With that API a command could start containers and have the engine read for it. `loom check` reads the source of a step module, and of the modules that it calls, and refuses a command that keeps it. For the same reason a model gets no `DangEval`, the tool of Dagger that runs code there.
@@ -22,6 +22,8 @@ Status: that the network of a step has one way out was decided by the owner, 202
 - **Rules of a firewall in the engine.** Rejected: a list of what is closed forgets something, and the engine writes rules of its own there.
 - **One proxy address with a token for the engine and its containers.** Rejected: each container would hold the token, and could send code to a registry.
 - **Packages for every container while something is built.** Tried first, and rejected: a step that ran beside a build could read from the package servers, and the journal counted it to the build.
+- **A grant for the package servers in the launch, or a longer time for the build,** so that a called module can install its packages there. Rejected: a step could then read there too.
+- **A lock file in each called module,** which the installer follows without the index. Rejected: it holds only for a module that has one, and the next module would fail in the same way after ten minutes.
 - **An engine for each run.** Rejected for now by the plan: each run would read its images again.
 
 ## Consequences
@@ -34,8 +36,10 @@ Status: that the network of a step has one way out was decided by the owner, 202
 - Bad: when two `loom` processes build the same module at the same moment and the first is stopped, the build of the second can fail and has to be started again.
 - Bad: the steps of runs at the same moment share the network inside the engine, as they do on any Dagger engine. A step that opens a port there can be reached by a step of another run.
 - Bad: Loom depends on where Dagger keeps the description of a container. When a new version moves it, no build gets its packages, and the tests show it.
+- Bad: a build calls a module through the API of Dagger inside a container. Only the `loom` program runs in that container, with no command of the module or of a model, and it ends with the build.
+- Bad: Loom builds the modules that a step module calls only when the step module is on this computer. A step module from elsewhere that calls another one still gets no packages for it in its launch.
 - Bad: the check of the commands reads the source, so a module that hides its call gets past it. A person writes the module, and a model chooses only what a command does. It reads Python, Go, TypeScript and JavaScript, and follows only the clients of Python. The source of a remote module is not read at all.
-- Confirmation: `internal/kernel/engine_integration_test.go` tries 13 ways out, on the closed engine and, as the control, on an open one. It also runs a step beside a build.
+- Confirmation: `internal/kernel/engine_integration_test.go` tries 13 ways out, on the closed engine and, as the control, on an open one. It also runs a step beside a build. `internal/kernel/module_build_integration_test.go` takes the index of the packages away between a build and its launch.
 
 ## Review when
 
