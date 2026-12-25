@@ -283,7 +283,7 @@ func feedbackOne(store *kernel.SQLite, cmd string, args []string, out io.Writer)
 // parseInterspersed parses flags that may come after the positional arguments.
 // An argument that is not a flag of the set is positional, so a text or a
 // rating value may start with a dash. An argument "--" makes every argument
-// after it positional.
+// after it positional. A switch, such as --with-changes, takes no value.
 func parseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
 	var pos []string
 	for i := 0; i < len(args); i++ {
@@ -297,7 +297,8 @@ func parseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
 			continue
 		}
 		n := 1
-		if !hasValue && i+1 < len(args) {
+		_, isSwitch := fs.Lookup(name).Value.(interface{ IsBoolFlag() bool })
+		if !hasValue && !isSwitch && i+1 < len(args) {
 			n = 2
 		}
 		if err := fs.Parse(args[i : i+n]); err != nil {

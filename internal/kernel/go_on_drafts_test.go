@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-	"time"
 )
 
 type scriptArtifact struct{ name, memory, content string }
@@ -423,46 +422,6 @@ func TestWhatCountsInRandomHistories(t *testing.T) {
 		}
 		_ = refused
 	}
-}
-
-// How long it takes with n drafts that nobody approved.
-func TestRvSpeedNewest(t *testing.T) {
-	for _, n := range []int{100, 300, 1000} {
-		for _, index := range []bool{false, true} {
-			rvNewest(t, n, index)
-		}
-	}
-}
-
-func rvNewest(t *testing.T, n int, index bool) {
-	h := newDrafts(t)
-	first := h.draft()
-	h.abandon(first)
-	second := h.goOn(GoOn{Run: first})
-	h.abandon(second)
-	if index {
-		h.store.db.Exec(`CREATE INDEX tv ON taken_visits (from_run, step)`)
-	}
-	tx, _ := h.store.db.Begin()
-	for i := 2; i <= n; i++ {
-		id := fmt.Sprint("r-", i)
-		for _, q := range []string{
-			`INSERT INTO runs SELECT '` + id + `', workflow, module, module_digest, topology, input, state, status, visits, launches, cut, created, updated FROM runs WHERE id = '` + first + `'`,
-			`INSERT INTO taken_visits SELECT '` + id + `', seq, from_run, step, visit, counts FROM taken_visits WHERE run = '` + second + `'`,
-			fmt.Sprintf(`INSERT INTO revisions (artifact, number, digest, media_type, maker, run, step, why, time) SELECT artifact, %d, digest, media_type, maker, '%s', step, why, time FROM revisions WHERE artifact='notes' AND number=1`, i, id),
-		} {
-			if _, err := tx.Exec(q); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	tx.Commit()
-	at := time.Now()
-	h.store.NewestThatCounts("notes")
-	t.Logf("NewestThatCounts over %d drafts that do not count, index %v: %v", n, index, time.Since(at))
-	at = time.Now()
-	h.store.Revisions("notes")
-	t.Logf("of that Revisions: %v", time.Since(at))
 }
 
 // An inner run that writes: the gate is inside, and the person goes on from it.

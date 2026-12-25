@@ -2,10 +2,12 @@ package main
 
 import (
 	"encoding/json"
+	"flag"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -160,5 +162,18 @@ func TestViewGoesOnFromAStep(t *testing.T) {
 	}
 	if status, raw := postGoOn(t, old, `{"step": "write"}`); status != http.StatusConflict {
 		t.Errorf("a changed workflow: %d %s, want 409", status, raw)
+	}
+}
+
+// A switch takes no value, so what stands after it is an argument of its own.
+func TestASwitchLeavesTheNextArgumentAlone(t *testing.T) {
+	// Fails when: --with-changes counts only as the last argument
+	fs := flag.NewFlagSet("go-on", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	with := fs.Bool("with-changes", false, "")
+	thing := fs.String("thing", "", "")
+	pos, err := parseInterspersed(fs, []string{"r-1", "--with-changes", "write", "--with-changes", "--thing", "a=b"})
+	if err != nil || !*with || *thing != "a=b" || !slices.Equal(pos, []string{"r-1", "write"}) {
+		t.Errorf("read %q, with changes %v, thing %q, %v", pos, *with, *thing, err)
 	}
 }
