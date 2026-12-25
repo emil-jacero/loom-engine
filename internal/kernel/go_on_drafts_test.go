@@ -349,15 +349,17 @@ func TestWhatCountsInRandomHistories(t *testing.T) {
 		rnd := rand.New(rand.NewSource(seed))
 		h := newDrafts(t)
 		approved, refused, wentOn := 0, 0, 0
-		var all []string
-		all = append(all, h.draft())
+		base := map[string]int{} // the revision that each run is bound to
+		first := h.draft()
+		all := []string{first}
 		for range 25 {
 			id := all[rnd.Intn(len(all))]
 			r := h.get(id)
 			switch {
 			case rnd.Intn(5) == 0:
 				d := NewRun(NewRunID(), h.wf.Dir, "", h.wf.Topology, []byte(`{"question": "why?"}`))
-				d.Memory = map[string]BoundMemory{"notes": {Artifact: "notes"}}
+				d.Memory = map[string]BoundMemory{"notes": h.newest()}
+				base[d.ID] = approved
 				if err := h.store.CreateRun(d); err != nil {
 					t.Fatal(err)
 				}
@@ -383,7 +385,7 @@ func TestWhatCountsInRandomHistories(t *testing.T) {
 				visits, _ := h.store.Visits(id)
 				v := visits[rnd.Intn(len(visits))]
 				g := GoOn{Run: id, Step: v.Step, Visit: v.Number}
-				want := false
+				want := approved > base[id] // the step would start from an older one
 				if v.Step == "review" {
 					// what that visit asks about: the last write before it
 					hist, _ := h.store.History(id)
@@ -395,14 +397,23 @@ func TestWhatCountsInRandomHistories(t *testing.T) {
 							}
 						}
 					}
-					want = approved > n
+					want = approved > n || approved > base[id] && approved != n
 				}
 				nr, err := h.store.GoOnFrom(g, h.wf)
 				if (err != nil) != want {
 					t.Fatalf("seed %d: refused %v, want %v (counts %d)", seed, err, want, approved)
 				}
-				if _, _, err2 := h.store.CanChange(id, v.Step, v.Number); (err2 != nil) != want {
+				// At the step itself the person can still bind the newest one.
+				if _, _, err2 := h.store.CanChange(id, v.Step, v.Number); (err2 != nil) != (want && v.Step == "review") {
 					t.Fatalf("seed %d: CanChange %v, want refused %v", seed, err2, want)
+				}
+				bound := base[id]
+				if err != nil && v.Step == "a" {
+					g.Memory = map[string]BoundMemory{"notes": h.newest()}
+					if nr, err = h.store.GoOnFrom(g, h.wf); err != nil {
+						t.Fatalf("seed %d: with the newest one: %v", seed, err)
+					}
+					bound = approved
 				}
 				if err != nil {
 					refused++
@@ -413,6 +424,7 @@ func TestWhatCountsInRandomHistories(t *testing.T) {
 				}
 				h.drain()
 				all = append(all, nr.ID)
+				base[nr.ID] = bound
 				wentOn++
 			}
 			v, _, err := h.store.NewestThatCounts("notes")

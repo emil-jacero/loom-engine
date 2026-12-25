@@ -53,13 +53,23 @@ func newDrafts(t *testing.T) *draftHarness {
 func (h *draftHarness) draft() string {
 	h.t.Helper()
 	r := NewRun(NewRunID(), h.wf.Dir, "", h.wf.Topology, []byte(`{"question": "why?"}`))
-	r.Memory = map[string]BoundMemory{"notes": {Artifact: "notes"}}
+	r.Memory = map[string]BoundMemory{"notes": h.newest()}
 	if err := h.store.CreateRun(r); err != nil {
 		h.t.Fatal(err)
 	}
 	h.drain()
 	h.expect(r.ID, Waiting, "review")
 	return r.ID
+}
+
+// newest is what a start binds: the newest revision of notes that counts.
+func (h *draftHarness) newest() BoundMemory {
+	h.t.Helper()
+	m, err := h.store.BindMemory(h.wf.Topology, "notes", "notes", 0)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return m
 }
 
 func (h *draftHarness) abandon(run string) {
@@ -147,11 +157,8 @@ func TestOnlyTheDraftThatThePersonApprovedCounts(t *testing.T) {
 	h.answer(second, "approve", "")
 	h.counts("a person approved the first draft and not the second", 1)
 
-	third := h.goOn(GoOn{Run: first, Visit: 2})
-	h.answer(third, "approve", "")
-	h.counts("a person approved the second draft", 2)
-
-	h.refuses(GoOn{Run: first, Visit: 1}, "@2 is newer and counts already")
+	// The second draft does not start from the first, which counts now.
+	h.refuses(GoOn{Run: first, Visit: 2}, "notes@1 counts by now")
 }
 
 // The next visit wrote no draft, so the gate shows the one of before again. A
@@ -195,8 +202,9 @@ func TestAYesThatWouldChangeNothingIsRefused(t *testing.T) {
 	h.answer(h.draft(), "approve", "")
 	h.counts("a later run was delivered", 2)
 	h.refuses(GoOn{Run: first}, "@2 is newer and counts already")
+	h.refuses(GoOn{Run: first}, "loom artifact edit notes")
 	// From the step itself a new draft is written, so that a yes counts.
-	r, err := h.store.GoOnFrom(GoOn{Run: first, Step: "a"}, h.wf)
+	r, err := h.store.GoOnFrom(GoOn{Run: first, Step: "a", Memory: map[string]BoundMemory{"notes": h.newest()}}, h.wf)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,4 +238,100 @@ func TestAChangedDraftOfAnOlderLoomDoesNotCount(t *testing.T) {
 	h.answer(r.ID, "approve", "")
 	h.expect(r.ID, Delivered, "review")
 	h.counts("a person approved other words", 0)
+}
+
+// Scenario: The step would start from an older revision
+func TestAStepThatWritesAnewStartsFromTheNewestThatCounts(t *testing.T) {
+	// Fails when: a yes in a run that goes on takes away what a person approved in between
+	h := newDrafts(t)
+	first := h.draft()
+	h.answer(first, "approve", "")
+	refused := func(when string, g GoOn) {
+		t.Helper()
+		g.Run, g.Step = first, "a"
+		if _, err := h.store.GoOnFrom(g, h.wf); !errors.Is(err, ErrCannotGoOn) || !strings.Contains(err.Error(), "--memory notes=notes") {
+			t.Errorf("%s: %v, want a refusal that names --memory notes=notes", when, err)
+		}
+	}
+	refused("its own draft counts", GoOn{})
+	h.answer(h.draft(), "approve", "")
+	refused("a later one counts", GoOn{})
+	old, err := h.store.BindMemory(h.wf.Topology, "notes", "notes", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused("an older one was named", GoOn{Memory: map[string]BoundMemory{"notes": old}})
+	if _, err := h.store.GoOnFrom(GoOn{Run: first, Step: "a", Memory: map[string]BoundMemory{"notes": h.newest()}}, h.wf); err != nil {
+		t.Errorf("with the newest one: %v", err)
+	}
+	// The newest that counts is still the one that the run read.
+	last := h.draft()
+	h.abandon(last)
+	if _, err := h.store.GoOnFrom(GoOn{Run: last, Step: "a"}, h.wf); err != nil {
+		t.Errorf("nothing newer counts: %v", err)
+	}
+}
+
+// Scenario: The draft starts from an older revision
+func TestADraftFromAnOlderRevisionIsNotApproved(t *testing.T) {
+	// Fails when: a draft with the higher number, made before the other was approved, takes its place
+	h := newDrafts(t)
+	early, late := h.draft(), h.draft()
+	h.abandon(late)
+	h.answer(early, "approve", "")
+	h.counts("the first was approved", 1)
+	h.refuses(GoOn{Run: late}, "notes@1 counts by now")
+	h.refuses(GoOn{Run: late, Memory: map[string]BoundMemory{"notes": h.newest()}}, "notes@1 counts by now")
+	// The one that counts can be asked about again, and sent back.
+	again := h.goOn(GoOn{Run: early})
+	h.answer(again, "revise", "shorter")
+	h.drain()
+	h.expect(again, Waiting, "review")
+}
+
+// canned holds the envelope of each step.
+type canned map[string]string
+
+func (c canned) Launch(_ context.Context, _ string, s Step, _ []byte, _ Folders) ([]byte, error) {
+	return []byte(c[s.ID]), nil
+}
+
+// Scenario: A step that only reads
+// In advisories the step match reads the memory score, and file writes it. The
+// score that counts is newer than the one that the first run read.
+func TestAdvisoriesGoesOnFromEachStepWhenANewerScoreCounts(t *testing.T) {
+	// Fails when: a step that reads a memory, and does not write it, is refused
+	wf, err := LoadWorkflow("../../workflows/advisories")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newHarness(t, wf.Topology, nil)
+	h.kernel.Runner = canned{
+		"match": `{"outcome": "done", "output": {"match": {}, "says": "s"}}`,
+		"score": `{"outcome": "done", "output": {"score": {}, "said": []}}`,
+		"file": `{"outcome": "ask", "output": {"says": "s", "asks": {"title": "t", "text": "x"}}, "artifacts": [
+			{"name": "question.txt", "media_type": "text/plain", "content": "q", "why": "t"},
+			{"name": "score.json", "media_type": "application/json", "content": "{\"severity\": \"low\", \"package\": \"p\", \"advisory\": \"a\", \"affects\": \"s\", \"why\": \"w\"}", "why": "t", "memory": "score"}]}`}
+	start := func() string {
+		m, err := h.store.BindMemory(wf.Topology, "score", "score-1", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := NewRun(NewRunID(), wf.Dir, wf.Digest, wf.Topology, []byte(`{"question": "{}"}`))
+		r.Memory = map[string]BoundMemory{"score": m}
+		if err := h.store.CreateRun(r); err != nil {
+			t.Fatal(err)
+		}
+		h.drain()
+		h.expect(r.ID, Waiting, "check")
+		return r.ID
+	}
+	first := start()
+	h.answer(first, "approve", "")
+	h.answer(start(), "approve", "")
+	for _, step := range []string{"match", "score", "file"} {
+		if _, err := h.store.GoOnFrom(GoOn{Run: first, Step: step}, wf); err != nil {
+			t.Errorf("from %s: %v", step, err)
+		}
+	}
 }

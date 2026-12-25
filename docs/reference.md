@@ -58,6 +58,7 @@ Loom refuses, and says why:
 - a change that no step from there on takes;
 - a run from before steps had `takes`, because Loom cannot tell what its steps need;
 - a gate that asks about a draft for a project artifact, when a newer revision of that artifact counts already: a yes would change nothing. When a newer one begins to count while the run waits at the gate, Loom cannot refuse any more, and the newer one stays the one that later runs get, as for every run that waits;
+- a step that would write a project artifact anew from an older revision than the newest that counts, such as `distill` of `recall`, because a yes could take away lessons that you approved in between. `--memory recall=<name>` binds the newest one, and the draft then starts from it. For the same reason Loom refuses to go on to a gate with a draft that was made before another one began to count. A step that only reads the memory goes on as before;
 - a run whose workflow folder is gone;
 - another question for a workflow that reads a snapshot, because the question names what was frozen;
 - a workflow that has changed since the run started. Loom keeps no copy of a module. `--with-changes` takes the workflow as it is now, and the new run records that. Of a step that the old run never came to, Loom compares only its own module, and not the modules which that one calls.

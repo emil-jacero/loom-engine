@@ -110,4 +110,11 @@ func TestALessonThatIsApprovedInARunThatGoesOnReachesTheNextRun(t *testing.T) {
 	if m := newest(); m.Revision != 1 {
 		t.Errorf("after the yes a run gets revision %d, want 1", m.Revision)
 	}
+	// The first run read no lesson, so a new draft of it would drop this one.
+	if _, err := store.GoOnFrom(GoOn{Run: first.ID, Step: "distill"}, wf); err == nil || !strings.Contains(err.Error(), "--memory recall="+name) {
+		t.Errorf("to go on from distill gives %v, want a refusal that names --memory recall=%s", err, name)
+	}
+	if _, err := store.GoOnFrom(GoOn{Run: first.ID, Step: "distill", Memory: map[string]BoundMemory{"recall": newest()}}, wf); err != nil {
+		t.Errorf("to go on from distill with the newest lessons: %v", err)
+	}
 }
