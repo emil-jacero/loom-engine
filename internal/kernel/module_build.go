@@ -24,7 +24,8 @@ import (
 //
 // Dagger builds a module at the first call of one of its functions, and has
 // no command that only builds. So this calls the constructor of each module,
-// which is the one function that does nothing of the step.
+// which is the one function that does nothing of the step. A module that
+// another one calls is built in a way of its own (see constructCalled).
 func (d Dagger) build(ctx context.Context, dir string, leave *engineLeave, module string) error {
 	if leave == nil {
 		return nil
@@ -101,8 +102,8 @@ var clientTarget = regexp.MustCompile(`(?m)^REF = "([^"]+)"$`)
 
 // modulesOf returns the module, and every module that it calls through a
 // generated client, however deep. A client names a module of the same
-// repository by its path from the root, which is the nearest folder above
-// that holds it.
+// repository by its path from the top of the tree of the step module. That
+// holds for the clients of the called modules too.
 func modulesOf(module string) ([]string, error) {
 	if IsRemoteModuleRef(module) {
 		return []string{module}, nil
@@ -131,8 +132,8 @@ func modulesOf(module string) ([]string, error) {
 			}
 			called := string(match[1])
 			if strings.HasPrefix(called, "/") {
-				if called, err = above(all[i], called); err != nil {
-					return nil, err
+				if called, err = inTree(module, called); err != nil {
+					return nil, fmt.Errorf("%s: %w", all[i], err)
 				}
 			}
 			if !slices.Contains(all, called) {
@@ -143,14 +144,34 @@ func modulesOf(module string) ([]string, error) {
 	return all, nil
 }
 
-// above finds the folder that holds path, in dir or in a folder above it.
-func above(dir, path string) (string, error) {
-	for at := dir; ; at = filepath.Dir(at) {
+// treeOf returns the top of the tree of a module: the nearest folder above it
+// that holds a repository, as Dagger has it. It is empty when there is none.
+func treeOf(module string) string {
+	for at := module; ; at = filepath.Dir(at) {
+		if _, err := os.Lstat(filepath.Join(at, ".git")); err == nil {
+			return at
+		}
+		if at == filepath.Dir(at) {
+			return ""
+		}
+	}
+}
+
+// inTree finds the folder that a client names, from the top of the tree of the
+// step module. With no repository Dagger launches no such step. The digests
+// still want the files then, and take the nearest folder that fits.
+func inTree(step, path string) (string, error) {
+	top := treeOf(step)
+	at := top
+	if top == "" {
+		at = step
+	}
+	for ; ; at = filepath.Dir(at) {
 		if info, err := os.Stat(filepath.Join(at, path)); err == nil && info.IsDir() {
 			return filepath.Join(at, path), nil
 		}
-		if at == filepath.Dir(at) {
-			return "", fmt.Errorf("%s calls the module %s, which is in no folder above it", dir, path)
+		if top != "" || at == filepath.Dir(at) {
+			return "", fmt.Errorf("it calls the module %s, which is not in its tree", path)
 		}
 	}
 }
@@ -186,13 +207,19 @@ func (d Dagger) construct(ctx context.Context, dir string, leave *engineLeave, m
 	if err == nil {
 		err = json.Unmarshal(line, &session)
 	}
-	for _, module := range modules {
+	var called []string // from the tree of the module of the step
+	for i, module := range modules {
 		if err != nil {
 			break
 		}
-		if err = session.construct(ctx, module); err != nil {
+		if i > 0 && !IsRemoteModuleRef(module) {
+			called = append(called, module)
+		} else if err = session.construct(ctx, module); err != nil {
 			err = fmt.Errorf("%s: %w", module, err)
 		}
+	}
+	if err == nil && len(called) > 0 {
+		err = d.constructCalled(ctx, session, dir, modules[0], called)
 	}
 	stdin.Close()
 	if ended := cmd.Wait(); err != nil {
@@ -236,22 +263,33 @@ var emptyObjects = map[string]string{
 	"File":      `file(name: "empty", contents: "")`,
 }
 
-// construct loads the module and calls its constructor. An argument that has
-// to be there is given an empty value.
+// construct loads the module and calls its constructor.
 func (s daggerSession) construct(ctx context.Context, module string) error {
+	loaded, err := s.load(ctx, module)
+	if err != nil {
+		return err
+	}
+	return s.callConstructor(ctx, loaded)
+}
+
+// load serves the module in the session and says what its constructor takes.
+func (s daggerSession) load(ctx context.Context, module string) (loadedModule, error) {
 	var loaded struct {
 		ModuleSource struct{ AsModule loadedModule }
 	}
 	err := s.query(ctx, `query($module: String!) { moduleSource(refString: $module) { asModule { serve name objects { asObject {
 		name constructor { args { name defaultValue typeDef { kind optional asObject { name } } } } } } } } }`,
 		map[string]any{"module": module}, &loaded)
-	if err != nil {
-		return err
-	}
-	name := strings.NewReplacer("-", "", "_", "").Replace(loaded.ModuleSource.AsModule.Name)
+	return loaded.ModuleSource.AsModule, err
+}
+
+// callConstructor calls the constructor of a module that the session serves.
+// An argument that has to be there is given an empty value.
+func (s daggerSession) callConstructor(ctx context.Context, module loadedModule) error {
+	name := strings.NewReplacer("-", "", "_", "").Replace(module.Name)
 	var given []string
 	found := false
-	for _, o := range loaded.ModuleSource.AsModule.Objects {
+	for _, o := range module.Objects {
 		if !strings.EqualFold(o.AsObject.Name, name) {
 			continue
 		}
@@ -273,7 +311,7 @@ func (s daggerSession) construct(ctx context.Context, module string) error {
 		}
 	}
 	if !found {
-		return fmt.Errorf("no object of it is named after the module %s", loaded.ModuleSource.AsModule.Name)
+		return fmt.Errorf("no object of it is named after the module %s", module.Name)
 	}
 
 	// The schema says how the constructor is spelled.
@@ -292,7 +330,7 @@ func (s daggerSession) construct(ctx context.Context, module string) error {
 			return s.query(ctx, "{ "+call+" { id } }", nil, nil)
 		}
 	}
-	return fmt.Errorf("the engine serves no constructor for the module %s", loaded.ModuleSource.AsModule.Name)
+	return fmt.Errorf("the engine serves no constructor for the module %s", module.Name)
 }
 
 // query asks the API of the session, and reads the data of the answer into
