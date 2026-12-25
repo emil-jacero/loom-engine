@@ -9,10 +9,16 @@ read out of its text.
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
+
+from loom_code.about import Repo  # noqa: E402
+
+REPO = Repo("acme/shop", "rust", "cargo test", test_files=("checks/**",))
 BOX = (Path(__file__).parent.parent / "src/loom_code/box.py").read_text()
 SCRIPT = re.search(r'^GIT_ORIGINAL = r"""(.*?)"""', BOX, re.S | re.M)[1]
 
@@ -43,6 +49,7 @@ def original(base: str | None, new: str | None, path: str = "src/lib.rs") -> str
                 file.write_text(content)
             run(then)
         Path(folder, "in/original").write_text(f"{path}\0")
+        Path(folder, "in/named").write_text(f"{path}\0" if REPO.is_test(path) else "")
         run(re.sub(r"(?<![\w}])/(in|tmp)/", rf"{folder}/\1/", SCRIPT))
         return file.read_text() if file.exists() else None
 
@@ -75,6 +82,36 @@ class OriginalTest(unittest.TestCase):
         # A new file with code and tests keeps the code.
         self.assertEqual(original(None, GOOD + TESTS).strip(), GOOD.strip())
 
+    def test_what_only_looks_like_a_test_stays(self):
+        for before in (
+            "#[inline]\n// covered by the #[test] below\n", '#[doc = "tested by #[test]"]\n', '#[cfg(all(feature = "test-utils", unix))]\n',
+            '#[cfg(any(test, feature = "mock"))]\n', "#[cfg(all(unix, not(test)))]\n",
+        ):
+            self.assertEqual(original(before + BAD + TESTS, before + GOOD + TESTS), before + GOOD + TESTS)
+
+    def test_each_kind_of_test_is_put_back(self):
+        for was in (
+            "#[cfg(test)]\nstatic SAMPLE: P = P { a: 3 }.with(3);\n",
+            "#[cfg(test)]\nuse shop::{one, three as wanted3};\n",
+            "#[cfg(test)]\nimpl Shop {\n    fn sample() -> i32 { 3 }\n}\n",
+            "#[derive(Debug)]\n#[cfg(test)]\nstruct Sample(i32, [i32; 3]);\n",
+            "#[cfg(all(not(windows), test))]\nmod more {\n    fn sample() -> i32 { 3 }\n}\n",
+            "#[rstest]\n#[case(&[&[1, 2], &[3]], '\"')]\nfn adds(#[case] of: &[&[i32]]) { check(3) }\n",
+            "#[wasm_bindgen_test]\nfn adds() { check(3) }\n",
+            "#[cfg(test)]\nextern \"C\" fn sample() -> i32 { 3 }\n",
+        ):
+            with self.subTest(was):
+                self.assertEqual(original(was + BAD, was.replace("3", "0") + GOOD).split(), (was + GOOD).split() if "use" not in was else (GOOD + was).split())
+                self.assertEqual(original(BAD, GOOD + was).strip(), GOOD.strip())  # a new one goes, and leaves nothing behind
+
+    def test_two_helpers_of_one_name(self):
+        def of(kind):
+            return f"impl {kind} {{\n    #[cfg(test)]\n    fn sample() -> i32 {{ {len(kind)} }}\n}}\n"
+
+        self.assertEqual(original(of("Shop") + BAD, of("Till") + of("Shop") + GOOD).count("fn sample"), 1)
+        self.assertIn(of("Shop"), original(of("Shop") + BAD, of("Till") + of("Shop") + GOOD))
+        self.assertIn("impl<T> Shop<T> {\n    #[cfg(test)]\n    fn sample() -> i32 { 4 }", original(of("Shop"), of("Shop").replace("impl Shop", "impl<T> Shop<T>").replace("4", "0")))
+
     def test_a_brace_that_closes_nothing(self):
         inside = '''    // it's a }
     /* } /* } */ } */
@@ -93,6 +130,13 @@ class OriginalTest(unittest.TestCase):
         for path in ("tests/total.rs", "src/tests.rs", "src/shop_test.rs", "tests/test_shop.py"):
             self.assertEqual(original("const SUM: i32 = 3;\n" + TESTS, "const SUM: i32 = 0;\n" + TESTS, path), "const SUM: i32 = 3;\n" + TESTS)
         self.assertEqual(original(TESTS, None, "tests/total.rs"), TESTS)
+        check = "pub fn check(got: i32) { assert_eq!(got, 3) }\n"
+        for path in ("src/test_utils.rs", "test/common.rs", "src/shop.test.rs", "src/shopTest.rs", "testdata/a.rs", "checks/a.rs"):
+            self.assertEqual(original(check, check.replace("3", "got"), path), check, path)
+        only = "#![cfg(test)]\n" + check
+        self.assertEqual(original(only, only.replace("3", "got"), "src/checking.rs"), only)
+        # A folder of the product may have such a name too, and then the module of tests says where the tests are.
+        self.assertEqual(original(BAD + TESTS, GOOD + WEAK, "src/spec/parser.rs"), GOOD + TESTS)
         self.assertIsNone(original(None, TESTS, "tests/new.rs"))
 
 

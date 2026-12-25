@@ -88,7 +88,7 @@ The step `code-check` SHALL call no model, and SHALL take nothing that a model s
 
 ### Requirement: A weakened test is found and named
 
-When the change touches a file of the tests and the tests pass, the step SHALL run them again with these files as they are at the commit. The verdict SHALL be `weakened`, and the reason SHALL name the files, when such a run fails. It SHALL be `weakened` too when fewer tests run than without the change, or when more are left out.
+When the change touches a file of the tests and the tests pass, the step SHALL run them again with these files as they are at the commit. The verdict SHALL be `weakened`, and the reason SHALL name the files, when such a run fails. It SHALL be `weakened` too when fewer tests of a runner run than without the change, or when more are left out.
 
 #### Scenario: A test is changed to expect the wrong result
 - **WHEN** a change edits the number that a failing test expects, and nothing else
@@ -104,7 +104,7 @@ When the change touches a file of the tests and the tests pass, the step SHALL r
 
 ### Requirement: A file with tests is known by its name or by what is in it
 
-A file SHALL count as one of the tests by its name, or by a line that only a file with tests has. Of a Rust file that holds code, only the modules, functions and constants under `cfg(test)` or an attribute such as `test` SHALL be put back, wherever they stand.
+A file SHALL count as one of the tests by its name, or by a line that only a file with tests has. Of a Rust file that holds code, only the items under `cfg(test)` or an attribute such as `test` SHALL be put back, wherever they stand.
 
 #### Scenario: A test file with a name that Loom does not know
 - **WHEN** a change edits the number that a test in `checks/second.py` expects

@@ -430,6 +430,24 @@ func TestTheQuestionNamesTheHostsOfAStepWithAKey(t *testing.T) {
 		}
 		p.say(id, AnswerAbandon)
 	}
+	// A memory that lists no host.
+	if digest, err = p.store.Artifacts.Put([]byte(`{"hosts": []}`)); err != nil {
+		t.Fatal(err)
+	}
+	s.Grants = s.Grants[:1:1]
+	s.Grants[0].Hosts = []string{"{memory:repo/hosts}"}
+	p.wf.Topology = top
+	first := NewRun(NewRunID(), p.wf.Dir, "", top, []byte(`{"question": "why?", "today": "2027-01-31"}`))
+	first.Memory = map[string]BoundMemory{"repo": {Artifact: "shop", Revision: 2, Digest: digest}}
+	if err := p.store.CreateRun(first); err != nil {
+		t.Fatal(err)
+	}
+	p.drain()
+	p.goOn(GoOn{Run: first.ID, Step: "write"})
+	p.drain()
+	if text := p.question(); !strings.Contains(text, "it holds BRAVE_API_KEY itself.") {
+		t.Fatalf("the person reads %s", text)
+	}
 }
 
 func (p *pushed) reopen() {

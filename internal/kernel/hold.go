@@ -232,7 +232,7 @@ func (s *SQLite) Hold(run Run) error {
 		attrs := map[string]any{"grants": run.mayChange(step)}
 		if keys := step.keys(); len(keys) > 0 {
 			attrs["keys"] = keys
-			attrs["hosts"] = step.keyHosts()
+			attrs["hosts"] = append([]string{}, step.keyHosts()...) // no host is an answer too
 		}
 		if err := record(tx, now, run.ID, EventHold, run.State, attrs, map[string]any{}); err != nil {
 			return err

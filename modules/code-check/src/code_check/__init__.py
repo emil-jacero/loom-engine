@@ -68,7 +68,7 @@ class CodeCheck:
         steers = proof.steers(touched)
 
         async def as_it_was(paths: list[str]) -> proof.Run | None:
-            return await tests(box.with_original(changed, paths)) if paths and after.code == 0 else None
+            return await tests(box.with_original(changed, paths, filter(repo.is_test, paths))) if paths and after.code == 0 else None
 
         original, settings = await asyncio.gather(as_it_was([*of_tests]), as_it_was(steers and [*of_tests, *steers]))
         runs = {"before": before, "after": after, "original_tests": original, "original_settings": settings}
