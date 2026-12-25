@@ -54,9 +54,9 @@ type calledModule struct {
 // files of the called ones, in a tree of its own with the same paths. Which
 // module calls makes no difference to Dagger.
 func (d Dagger) constructCalled(ctx context.Context, s daggerSession, dir, step string, called []string) error {
-	root, err := s.contextOf(ctx, step)
-	if err != nil {
-		return err
+	root := treeOf(step)
+	if root == "" {
+		return fmt.Errorf("%s calls other modules and is in no git repository, from whose top it could name them", step)
 	}
 	tree, err := os.MkdirTemp(dir, "called-*")
 	if err != nil {
@@ -65,7 +65,7 @@ func (d Dagger) constructCalled(ctx context.Context, s daggerSession, dir, step 
 	var modules []calledModule
 	copied := map[string]bool{}
 	for _, module := range called {
-		at, err := within(root, module)
+		at, err := filepath.Rel(root, module)
 		if err != nil {
 			return err
 		}
@@ -117,34 +117,6 @@ func (d Dagger) constructCalled(ctx context.Context, s daggerSession, dir, step 
 		return errors.New(answer.LoomBuild.Called)
 	}
 	return nil
-}
-
-// contextOf returns the top of the tree of a module, from which a client in it
-// names other modules.
-func (s daggerSession) contextOf(ctx context.Context, module string) (string, error) {
-	var source struct {
-		ModuleSource struct{ LocalContextDirectoryPath string }
-	}
-	err := s.query(ctx, `query($module: String!) { moduleSource(refString: $module) { localContextDirectoryPath } }`,
-		map[string]any{"module": module}, &source)
-	return source.ModuleSource.LocalContextDirectoryPath, err
-}
-
-// within returns the path of a module from the top of the tree.
-func within(root, module string) (string, error) {
-	root, err := filepath.EvalSymlinks(root)
-	if err != nil {
-		return "", err
-	}
-	real, err := filepath.EvalSymlinks(module)
-	if err != nil {
-		return "", err
-	}
-	at, err := filepath.Rel(root, real)
-	if err != nil || !filepath.IsLocal(at) {
-		return "", fmt.Errorf("the module %s is not in the tree %s of the module that calls it", module, root)
-	}
-	return at, nil
 }
 
 // copyCalled copies to a folder the files that Dagger takes from the tree for

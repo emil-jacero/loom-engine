@@ -100,14 +100,10 @@ func (c *ClosedEngine) forgetBuilds() {
 // the client calls.
 var clientTarget = regexp.MustCompile(`(?m)^REF = "([^"]+)"$`)
 
-// clientPin is the line of such a client that names the commit of a module
-// from elsewhere.
-var clientPin = regexp.MustCompile(`(?m)^PIN = "([^"]+)"$`)
-
 // modulesOf returns the module, and every module that it calls through a
 // generated client, however deep. A client names a module of the same
-// repository by its path from the root, which is the nearest folder above
-// that holds it.
+// repository by its path from the top of the tree of the step module. That
+// holds for the clients of the called modules too.
 func modulesOf(module string) ([]string, error) {
 	if IsRemoteModuleRef(module) {
 		return []string{module}, nil
@@ -136,14 +132,9 @@ func modulesOf(module string) ([]string, error) {
 			}
 			called := string(match[1])
 			if strings.HasPrefix(called, "/") {
-				if called, err = above(all[i], called); err != nil {
-					return nil, err
+				if called, err = inTree(module, called); err != nil {
+					return nil, fmt.Errorf("%s: %w", all[i], err)
 				}
-			} else if pin := clientPin.FindSubmatch(src); pin != nil {
-				if at := strings.LastIndex(called, "@"); at > strings.Index(called, "/") {
-					called = called[:at] // the version, and not a name before the host
-				}
-				called += "@" + string(pin[1])
 			}
 			if !slices.Contains(all, called) {
 				all = append(all, called)
@@ -153,14 +144,34 @@ func modulesOf(module string) ([]string, error) {
 	return all, nil
 }
 
-// above finds the folder that holds path, in dir or in a folder above it.
-func above(dir, path string) (string, error) {
-	for at := dir; ; at = filepath.Dir(at) {
+// treeOf returns the top of the tree of a module: the nearest folder above it
+// that holds a repository, as Dagger has it. It is empty when there is none.
+func treeOf(module string) string {
+	for at := module; ; at = filepath.Dir(at) {
+		if _, err := os.Lstat(filepath.Join(at, ".git")); err == nil {
+			return at
+		}
+		if at == filepath.Dir(at) {
+			return ""
+		}
+	}
+}
+
+// inTree finds the folder that a client names, from the top of the tree of the
+// step module. With no repository Dagger launches no such step. The digests
+// still want the files then, and take the nearest folder that fits.
+func inTree(step, path string) (string, error) {
+	top := treeOf(step)
+	at := top
+	if top == "" {
+		at = step
+	}
+	for ; ; at = filepath.Dir(at) {
 		if info, err := os.Stat(filepath.Join(at, path)); err == nil && info.IsDir() {
 			return filepath.Join(at, path), nil
 		}
-		if at == filepath.Dir(at) {
-			return "", fmt.Errorf("%s calls the module %s, which is in no folder above it", dir, path)
+		if top != "" || at == filepath.Dir(at) {
+			return "", fmt.Errorf("it calls the module %s, which is not in its tree", path)
 		}
 	}
 }
