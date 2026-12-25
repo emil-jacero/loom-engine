@@ -31,6 +31,15 @@ func TestALaunchNeedsNoPackageIndexAfterItsBuild(t *testing.T) {
 	defer cancel()
 	t.Setenv("ANTHROPIC_API_KEY", "a-key-for-the-stand-in")
 	root := newCopy(t, "modules", "workflows/recall")
+	// Dagger leaves such a file out when it loads the module on its own, and
+	// takes it when another module calls the module.
+	ignored := filepath.Join(root, "modules/snapshot/src/snapshot/__pycache__/left.pyc")
+	if err := os.MkdirAll(filepath.Dir(ignored), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ignored, []byte("left by a test of the module"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	wf, err := LoadWorkflow(filepath.Join(root, "workflows/recall"))
 	if err != nil {
 		t.Fatal(err)

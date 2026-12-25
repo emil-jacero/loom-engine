@@ -57,12 +57,18 @@ func (d Dagger) constructCalled(ctx context.Context, s daggerSession, dir, modul
 		return err
 	}
 	var source struct {
-		ModuleSource struct{ SourceRootSubpath string }
+		ModuleSource struct{ SourceRootSubpath, LocalContextDirectoryPath string }
 	}
-	// The folder holds what Dagger takes from the tree for this module.
-	if err := s.query(ctx, `query($module: String!, $tree: String!) { moduleSource(refString: $module) {
-		sourceRootSubpath contextDirectory { export(path: $tree) } } }`,
-		map[string]any{"module": module, "tree": tree}, &source); err != nil {
+	if err := s.query(ctx, `query($module: String!) { moduleSource(refString: $module) { sourceRootSubpath localContextDirectoryPath } }`,
+		map[string]any{"module": module}, &source); err != nil {
+		return err
+	}
+	// The folder gets the files that Dagger takes from the tree for a module
+	// that is called. Among them are those that a .gitignore names, such as
+	// __pycache__, which it leaves out of a module that it loads from outside.
+	if err := s.query(ctx, `query($root: String!, $at: String!, $tree: String!) { host { directory(path: $root, exclude: [".git"]) {
+		asModuleSource(sourceRootPath: $at) { contextDirectory { export(path: $tree) } } } } }`,
+		map[string]any{"root": source.ModuleSource.LocalContextDirectoryPath, "at": source.ModuleSource.SourceRootSubpath, "tree": tree}, nil); err != nil {
 		return err
 	}
 	caller := filepath.Join(tree, callerName)
