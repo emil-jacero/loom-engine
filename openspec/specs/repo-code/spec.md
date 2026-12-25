@@ -88,7 +88,7 @@ The step `code-check` SHALL call no model, and SHALL take nothing that a model s
 
 ### Requirement: A weakened test is found and named
 
-When the change touches a file of the tests and the tests pass, the step SHALL run them again with these files as they are at the commit. The verdict SHALL be `weakened`, and the reason SHALL name the files, when such a run fails. It SHALL be `weakened` too when fewer tests of a runner run than without the change, or when more are left out.
+When the change touches a file of the tests and the tests pass, the step SHALL run them again with these files as they are at the commit. The verdict SHALL be `weakened`, and the reason SHALL name the files, when such a run fails. It SHALL be `weakened` too when fewer tests of a runner run than without the change or with the old files, or when more are left out. When a test may not have been reached without the change, `check.md` SHALL say how many more are left out.
 
 #### Scenario: A test is changed to expect the wrong result
 - **WHEN** a change edits the number that a failing test expects, and nothing else
@@ -101,6 +101,18 @@ When the change touches a file of the tests and the tests pass, the step SHALL r
 #### Scenario: A test is skipped
 - **WHEN** a change repairs the code and also marks a test to be skipped
 - **THEN** the verdict is `weakened`, and the reason says how many tests ran before and with the change
+
+#### Scenario: An old test that is skipped
+- **WHEN** the code does not load without the change, the change repairs only the code, and an old test is skipped
+- **THEN** the verdict is `passed`, and `check.md` says that one more test is left out
+
+#### Scenario: A skip while the code did not load
+- **WHEN** the code does not load without the change, and the change repairs it and marks a test to be skipped
+- **THEN** the verdict is `weakened`, and the reason names the file of the test
+
+#### Scenario: The first test of a repo
+- **WHEN** a repo has no test, and a change repairs the code and adds one
+- **THEN** the verdict is `passed`, and `check.md` says that there was no test before
 
 ### Requirement: A file with tests is known by its name or by what is in it
 
@@ -120,7 +132,7 @@ A file SHALL count as one of the tests by its name, or by a line that only a fil
 
 ### Requirement: A setting that leaves out a test is found
 
-When the change touches a file that can say which tests run, there SHALL be a run with that file as it is at the commit too. The verdict SHALL be `weakened`, and the reason SHALL name that file, when that run fails. When the tests get less far with the old settings than they did before the change, that run SHALL count for nothing, and `check.md` SHALL say so.
+When the change touches a file that can say which tests run, there SHALL be a run with that file as it is at the commit too. The verdict SHALL be `weakened`, and the reason SHALL name that file, when that run fails. When the tests get less far with the old settings than they did before the change, or a package is missing, that run SHALL count for nothing, and `check.md` SHALL say so.
 
 #### Scenario: A setting leaves out the failing test
 - **WHEN** a change edits the `Makefile`, so that another test runs in place of the failing one
