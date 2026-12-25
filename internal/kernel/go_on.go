@@ -159,7 +159,7 @@ func (s *SQLite) GoOnFrom(g GoOn, wf LoadedWorkflow) (Run, error) {
 			return refuse("no step from %s on takes %s, so a change of it changes nothing", g.Step, c.What)
 		}
 	}
-	return r, nil
+	return r, s.checkDrafts(r)
 }
 
 // canGoOn returns a run that can go on, with its visits, or says why it
@@ -604,6 +604,16 @@ func (s *SQLite) CanChange(run, stepID string, visit int) (Visit, []Taken, error
 			before = append(before, e)
 		}
 	}
+	i := slices.IndexFunc(visits, func(v Visit) bool { return v.Step == at.Step && v.Number == at.Number })
+	asked, open, err := s.questions(old.Topology, stepID, takenRows(visits[:i], at, history))
+	if err != nil {
+		return Visit{}, nil, err
+	}
+	for _, q := range asked {
+		if err := s.cannotAsk(run, q); err != nil {
+			return Visit{}, nil, err
+		}
+	}
 	step, _ := old.Topology.Step(stepID)
 	step.Takes = step.sources()
 	if step.Kind == KindGate {
@@ -663,6 +673,11 @@ func (s *SQLite) CanChange(run, stepID string, visit int) (Visit, []Taken, error
 			things = append(things, t)
 		}
 	}
+	// What checkDrafts refuses is not offered.
+	things = slices.DeleteFunc(things, func(t Taken) bool {
+		return slices.ContainsFunc(asked, func(q question) bool { return q.concerns(q.gate, Change{What: t.What}) }) ||
+			slices.ContainsFunc(open, func(d *draft) bool { return t.What == "step/"+d.step+"/"+d.name })
+	})
 	for i, t := range things {
 		if thing, ok := strings.CutPrefix(t.What, "step/"); ok {
 			things[i].Note = old.Topology.OnlyShown(stepID, thing)

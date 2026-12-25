@@ -15,7 +15,7 @@ from loom_role import role
 from loom_role.chat import Chat
 
 from . import checks, prompts
-from .artifacts import plan_artifacts
+from .artifacts import plan_artifacts, plan_question
 
 # The model and effort of both baselines (docs/milestones/1-mvp/questions.md).
 MODEL = "claude-opus-5-5"
@@ -41,4 +41,5 @@ class DeepResearchScope:
             # Only the fields of the contract go on, whatever else the model added.
             output = {"angles": [{"question": a["question"].strip(), "why": a["why"].strip()} for a in plan["angles"]]}
             artifacts = plan_artifacts(output, b.get("answer"))
+            output["asks"] = plan_question(b["input"]["question"], output)
         return role.envelope(outcome, output, artifacts=artifacts, conversations=[await chat.conversation()], error=error)

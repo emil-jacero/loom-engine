@@ -102,9 +102,14 @@ func TestScopeReturnsThePlanItsModelWrote(t *testing.T) {
 	if env.Outcome != Done {
 		t.Fatalf("scope ended as %s: %s", env.Outcome, env.Error)
 	}
-	want := `{"angles": [{"question": "What does A cost?", "why": "It is half the request."}, {"question": "What does B cost?", "why": "It is the other half."}]}`
-	if string(env.Output) != want {
-		t.Fatalf("scope's output is %s", env.Output)
+	want := `[{"question": "What does A cost?", "why": "It is half the request."}, {"question": "What does B cost?", "why": "It is the other half."}]`
+	output := members(env.Output)
+	if len(output) != 2 || string(output["angles"]) != want {
+		t.Fatalf("scope's output is %s, want the angles %s and the question of the gate", env.Output, want)
+	}
+	var asks struct{ Title, Text string }
+	if err := json.Unmarshal(output["asks"], &asks); err != nil || asks.Title != "Is this research plan right?" || !strings.Contains(asks.Text, "2 angles") || !strings.HasSuffix(asks.Text, "The question: A or B?") {
+		t.Errorf("the gate asks %s, %v", output["asks"], err)
 	}
 
 	// The request is what the real API will get: the baselines' model and

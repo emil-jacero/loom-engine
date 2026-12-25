@@ -24,7 +24,11 @@ An automation that a person wrote may start a run in place of that person (ADR 0
 
 ### Requirement: A person reviews the draft at a gate
 
-`workflows/recall/workflow.json` SHALL route `distill` `"done"` to gate `review` with answers `approve` and `revise`, mapping `"approve"` to `"deliver"` and `"revise"` to `"distill"`. Gate `review` SHALL be a review that shows `review.md`, with a page of `../../modules/plannotator` that maps `approve` to `approve` and `feedback` to `revise`.
+`workflows/recall/workflow.json` SHALL route `distill` `"done"` to gate `review` with answers `approve` and `revise`, mapping `"approve"` to `"deliver"` and `"revise"` to `"distill"`. Gate `review` SHALL be a review that shows `review.md`, with a page of `../../modules/plannotator` that maps `approve` to `approve` and `feedback` to `revise`. It SHALL ask with the thing `asks` of `distill`, whose title names the workflow and how many lessons are new, changed and dropped, and whose text says where the draft comes from and what each answer does. The manifest SHALL hold a title and a text for a run with no such thing.
+
+#### Scenario: The gate says what it asks
+- **WHEN** a run waits at `review` with a draft that adds one lesson for the workflow `advisories` and drops one
+- **THEN** `GET /api/gates` gives the title `advisories: 1 new lesson, 1 dropped. Is that right?`, and a text that says what `approve` and `revise` do
 
 #### Scenario: The gate has the answers approve and revise
 - **WHEN** `workflows/recall/workflow.json` is validated
@@ -136,7 +140,7 @@ A reply that fails the check of the distiller SHALL go back to the model once, w
 
 ### Requirement: The output of the step holds the draft
 
-The output of a step that ends with the outcome `done` SHALL hold the workflow to learn from, the name of the project artifact, the checked reply with the id of each new lesson, and the highest number of a lesson id that is in use. The next launch of the step after a revise reads the draft there.
+The output of a step that ends with the outcome `done` SHALL hold the question of the gate, the workflow to learn from, the name of the project artifact, the checked reply with the id of each new lesson, and the highest number of a lesson id that is in use. The next launch of the step after a revise reads the draft there.
 
 #### Scenario: The output holds the reply with the ids of the new lessons
 - **WHEN** a reply adds two new lessons to earlier lessons whose highest id is `lesson-4`

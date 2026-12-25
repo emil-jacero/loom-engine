@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/emil-jacero/loom-engine/internal/kernel"
 )
 
 // These tests read the manifest of the workflow folder workflows/recall, and
@@ -196,6 +198,21 @@ func TestRecallWorkflowGateListsTheCommandLineAndAPageThatShowsTheReviewText(t *
 	}
 	if want := map[string]string{"approve": "approve", "feedback": "revise"}; !maps.Equal(review.Page.Results, want) {
 		t.Errorf("the page of review maps the results %v, want %v", review.Page.Results, want)
+	}
+}
+
+// Scenario: The gate says what it asks.
+func TestRecallAndDeepResearchAskInWords(t *testing.T) {
+	for name, giver := range map[string]string{"recall": "distill", "deep-research": "scope"} {
+		wf, err := kernel.LoadWorkflow(filepath.Join("..", "..", "workflows", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range wf.Topology.Steps {
+			if s.Kind == kernel.KindGate && (s.Title == "" || s.Asks == nil || *s.Asks != kernel.Take{Step: giver, Name: "asks"}) {
+				t.Errorf("the gate %s of %s has the title %q and asks with %+v, want words of its own and asks of %s", s.ID, name, s.Title, s.Asks, giver)
+			}
+		}
 	}
 }
 

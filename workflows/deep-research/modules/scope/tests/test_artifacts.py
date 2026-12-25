@@ -31,10 +31,10 @@ MISSING = f"the step module {STEP.relative_to(ROOT)} holds no Python package wit
 
 if PACKAGE:
     sys.path.insert(0, str(PACKAGE))
-    from artifacts import plan_artifacts  # noqa: E402
+    from artifacts import plan_artifacts, plan_question  # noqa: E402
     from plan_text import render_plan  # noqa: E402
 else:
-    plan_artifacts = render_plan = None
+    plan_artifacts = plan_question = render_plan = None
 
 PLAN = {
     "angles": [
@@ -55,6 +55,20 @@ def only(artifacts, name):
 class ScopeCase(unittest.TestCase):
     def setUp(self):
         self.assertIsNotNone(PACKAGE, MISSING)
+
+
+class PlanQuestion(ScopeCase):
+    # Scenario: The gate asks about the plan.
+    def test_the_question_names_what_is_asked_and_what_each_answer_does(self):
+        asks = plan_question("Is a heat pump worth it?", PLAN)
+        self.assertEqual(sorted(asks), ["text", "title"])
+        self.assertEqual(asks["title"], "Is this research plan right?")
+        for words in ("The question: Is a heat pump worth it?", "2 angles", "plan.md", '"approve" starts the research', "costs money", '"revise"', "your comment", "at most three plans"):
+            with self.subTest(words=words):
+                self.assertIn(words, asks["text"])
+
+    def test_one_angle_is_one(self):
+        self.assertIn("1 angle,", plan_question("Why?", {"angles": PLAN["angles"][:1]})["text"])
 
 
 class PlanArtifacts(ScopeCase):

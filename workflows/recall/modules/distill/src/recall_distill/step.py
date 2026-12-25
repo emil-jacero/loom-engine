@@ -8,7 +8,7 @@ That is no fault, so the manifest delivers the run. Otherwise it asks the model 
 sends a failed check back once (A15). The model gives its reply as calls of
 the six reply tools, and the step reads them from the conversation (design
 V1). It builds the next revision and the review text, and returns
-lessons.json through the memory recall, review.md, the output with the draft
+lessons.json through the memory recall, review.md, the output with the question of the gate and the draft
 (A16) and the conversation. Code writes both whys (A17).
 
 This file imports nothing of Dagger, so its tests run without an engine. It
@@ -154,6 +154,7 @@ async def distill(bundle: dict, read_file: Callable[[str], str], new_chat, tools
         },
     ]
     output = {
+        "asks": _asks(workflow, artifact, len(new), earlier, checked),
         "workflow": workflow,
         "artifact": artifact,
         "reply": checked,
@@ -236,6 +237,24 @@ def _plain(value: dict) -> dict:
         "new_lessons": new_lessons,
         "links": [{"record": link["record"], "lesson": link["lesson"]} for link in value.get("links") or []],
         "set_aside": [{"record": entry["record"], "reason": entry["reason"]} for entry in value.get("set_aside") or []],
+    }
+
+
+def _asks(workflow: str, artifact: str, new_records: int, earlier: dict, checked: dict) -> dict:
+    """Return the title and the text of the question that the gate review asks. No word of a model or of a record is in them."""
+    decisions = [entry["decision"] for entry in checked["decisions"]]
+    new, changed, dropped = len(checked["new_lessons"]), decisions.count("change"), decisions.count("drop")
+    parts = [f"{new} new {_plural(new, 'lesson')}"] if new else []
+    for number, word in ((changed, "changed"), (dropped, "dropped")):
+        if number:
+            parts.append(f"{number} {word}" if parts else f"{number} {_plural(number, 'lesson')} {word}")
+    records = "1 new comment or correction" if new_records == 1 else f"{new_records} new comments and corrections"
+    return {
+        "title": f"{workflow}: {', '.join(parts) or 'no lesson changes'}. Is that right?",
+        "text": f"The draft comes from {records} on the runs of {workflow}. review.md shows each lesson and what it comes from. "
+        f'"approve" makes them count: each later run of {workflow} that is bound to {artifact} reads them. '
+        "Until then it reads the ones from before. "
+        '"revise" has the model write another draft, with your comment. A run writes at most three drafts.',
     }
 
 

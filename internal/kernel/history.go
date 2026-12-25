@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS taken_visits (
 	counts   TEXT NOT NULL,
 	PRIMARY KEY (run, seq)
 );
+CREATE INDEX IF NOT EXISTS taken_visits_from ON taken_visits (from_run, step);
 `
 
 // takenRow is one row of the table taken_visits.
@@ -113,15 +114,10 @@ func (s *SQLite) takenOf(run string) ([]takenRow, error) {
 // what a person changed in them, and then its own journal. For any other run
 // it is the journal. An entry keeps the id of the run that wrote it.
 func (s *SQLite) History(run string) ([]Entry, error) {
-	own, err := s.Journal(run)
+	all, err := s.wholeJournal(run)
 	if err != nil {
 		return nil, err
 	}
-	taken, err := s.entries(`WHERE seq IN (SELECT seq FROM taken_visits WHERE run = ?) ORDER BY seq`, run)
-	if err != nil {
-		return nil, err
-	}
-	all := append(taken, own...)
 	for i, e := range all {
 		if e.Event != EventChange {
 			continue
@@ -131,6 +127,17 @@ func (s *SQLite) History(run string) ([]Entry, error) {
 		}
 	}
 	return all, nil
+}
+
+// wholeJournal returns the entries that a run took over and its own ones, as the
+// journal holds them: a change stands in it as an entry and is not made.
+func (s *SQLite) wholeJournal(run string) ([]Entry, error) {
+	own, err := s.Journal(run)
+	if err != nil {
+		return nil, err
+	}
+	taken, err := s.entries(`WHERE seq IN (SELECT seq FROM taken_visits WHERE run = ?) ORDER BY seq`, run)
+	return append(taken, own...), err
 }
 
 // applyChange puts a changed thing or answer in place of the last one. A step

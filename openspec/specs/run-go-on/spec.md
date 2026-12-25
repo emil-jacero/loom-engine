@@ -58,6 +58,22 @@ A change that no step from there on takes, and that no gate from there on shows,
 - **WHEN** a person goes on from `research` with another prompt, and neither `research` nor a later step takes the prompt
 - **THEN** no run is created, and the error says so
 
+### Requirement: A yes at a gate is a yes to the draft that it asks about
+
+A draft is a revision of a project artifact that a taken visit wrote through a memory. A gate asks about it when the run comes to that gate before the step of the draft runs again, and the gate shows something that this step gave last or asks with its words. The next gate asks about a draft that nobody let stand yet, whatever it shows. A gate that is off asks nobody. The kernel MUST refuse to go on to such a gate when a newer revision of the artifact counts already, because a yes would change nothing. It MUST refuse a change of any thing that the step of the draft gave or that the gate shows, and a memory that binds the run to another artifact in its place, because a yes would then not be about the draft. It MUST also refuse a changed draft that no gate asks about and that does not count yet, because it never would. Each refusal SHALL name the artifact and the revision. `GET /api/runs/<run>/go-on` SHALL leave out what cannot be changed for that reason.
+
+#### Scenario: A newer revision counts already
+- **WHEN** a run of `recall` was abandoned at `review` with the draft `lessons@2`, a later run was delivered with `lessons@3`, and a person goes on from `review` of the first
+- **THEN** no run is created, and the error names both revisions
+
+#### Scenario: Another text for the lessons
+- **WHEN** a person goes on from `review` of a run of `recall` with another `review.md`
+- **THEN** no run is created, and the error says that the lessons stay as they are
+
+#### Scenario: From a step before the draft
+- **WHEN** a person goes on from the step that writes the draft
+- **THEN** the run is created, and it writes a draft of its own
+
 ### Requirement: A run that cannot go on says why
 
 The kernel MUST refuse to go on from a run that has not ended, from a step or a visit that the run never came to, from a run whose steps do not say what they take in, and from one whose workflow folder is gone. It MUST refuse another question for a workflow that reads a snapshot. Each refusal SHALL name the run and the reason, and create nothing. A run from before the day was an input SHALL go on with the day on which it started.

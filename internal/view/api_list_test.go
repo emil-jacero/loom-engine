@@ -126,6 +126,41 @@ func TestAListShowsTheNewestRevisionAndGoesByItsLastCorrection(t *testing.T) {
 	}
 }
 
+// Scenario: The same content again
+func TestACorrectionStaysWhileTheContentIsTheSame(t *testing.T) {
+	a := newAPI(t)
+	// A run that goes on with nothing changed writes the same score again.
+	write := func(score string) {
+		t.Helper()
+		a.want(a.do("POST", "/api/artifacts/mine?kind=advisory-score", score, "Content-Type", asJSON), 201, nil)
+	}
+	a.scored(`{"package":"other","severity":"moderate"}`)
+	low := `{"package":"mine","severity":"low"}`
+	write(low)
+	a.correct("loom:mine", 1, "severity", "critical")
+	write(`{"package":"mine","severity":"low","cvss":1}`)
+	if l := a.list("kind=advisory-score&where=package:mine"); len(l.Artifacts[0].Corrections) != 0 {
+		t.Errorf("the correction of other content is shown: %+v", l.Artifacts[0])
+	}
+	write(low)
+	if l := a.list("kind=advisory-score&where=package:mine"); len(l.Artifacts[0].Corrections) != 0 {
+		t.Errorf("a correction is back after other content came in between: %+v", l.Artifacts[0])
+	}
+	a.correct("loom:mine", 3, "severity", "important")
+	write(low)
+	write(low)
+	a.correct("loom:mine", 4, "severity", "critical")
+	l := a.list("kind=advisory-score&where=severity:critical")
+	if l.packages() != "mine" {
+		t.Fatalf("the list by the correction holds %q, want mine", l.packages())
+	}
+	row := l.Artifacts[0]
+	if row.Revision.Number != 5 || row.Fields["severity"] != "low" || len(row.Corrections) != 2 ||
+		row.Corrections[0].Target.Revision != 3 || row.Corrections[1].Target.Revision != 4 {
+		t.Errorf("the row is %+v, want revision 5 with the corrections of 3 and 4", row)
+	}
+}
+
 func TestAListOfNoKindHoldsEveryArtifact(t *testing.T) {
 	a := newAPI(t)
 	if raw := a.list(""); raw.Artifacts == nil || raw.Fields == nil {
