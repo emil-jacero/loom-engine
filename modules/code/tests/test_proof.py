@@ -42,6 +42,9 @@ class CountTest(unittest.TestCase):
             "# tests 4\n# pass 3\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0": Tests(4, 1, 0),
             "  5 passing (8ms)\n  1 pending\n  2 failing": Tests(7, 2, 1),
             "5 examples, 1 failure, 2 pending": Tests(3, 1, 2),
+            "=== RUN   TestA\n--- FAIL: TestA (0.00s)\nFAIL": Tests(1, 1, 0),
+            "--- FAIL: TestA (0.00s)\n    a_test.go:6: got 3\nFAIL\nFAIL\tshop\t0.002s\nok  \tshop/other\t0.001s": None,  # without -v
+            "Tests:       50 passed, 50 total\n=== 1 failed, 9 passed in 0.12s ===": Tests(60, 1, 0),  # npm test && pytest
             "ok  \tshop/internal\t0.004s": None,
             "all is well, 5 tests or so": None,
         }.items():
@@ -58,6 +61,32 @@ class JudgeTest(unittest.TestCase):
     def test_a_good_change(self):
         self.verdict(PASSED, SOURCE, pytest(4, 1), pytest(5), reason="5 ran, 0 failed")
         self.verdict(PASSED, {**SOURCE, "tests/test_new.py": "A"}, pytest(5), pytest(6), pytest(5))
+
+    def test_a_runner_that_says_only_what_failed(self):
+        # go test without -v names the tests that fail, and no other.
+        before = Run(1, "--- FAIL: TestAdd (0.00s)\n    add_test.go:6: got 3\nFAIL\nFAIL\tshop\t0.002s\nFAIL\n")
+        after = Run(0, "ok  \tshop\t0.002s\n")
+        self.verdict(PASSED, {"add.go": "M"}, before, after, reason="the tests pass with the change")
+        self.assertIn("nobody counted", " ".join(notes({"add.go": "M"}, {}, before, after)))
+        self.verdict(WEAKENED, TEST, before, after, before, "tests/test_shop.py")
+
+    def test_two_runners_of_which_the_first_stopped_the_second(self):
+        def jest(passed, failed=0, skipped=0):
+            return f"Tests:       {f'{failed} failed, ' if failed else ''}{f'{skipped} skipped, ' if skipped else ''}{passed} passed, 60 total\n"
+
+        self.verdict(PASSED, SOURCE, Run(1, jest(49, 1)), Run(0, jest(50) + pytest(10, skipped=2).said), reason="60 ran")
+        self.verdict(PASSED, SOURCE, pytest(9, 1), Run(0, pytest(10).said + jest(50, skipped=2)))
+        # Each runner is held to what itself ran before.
+        self.verdict(WEAKENED, SOURCE, Run(1, jest(49, 1)), Run(0, jest(45) + pytest(10).said), reason="50 tests of jest or vitest ran before the change, and only 45")
+        self.verdict(WEAKENED, SOURCE, Run(1, jest(50) + pytest(9, 1).said), Run(0, pytest(10).said), reason="only 0")
+
+    def test_a_runner_that_stops_at_the_first_part_that_fails(self):
+        # cargo test then starts neither the next binary nor the examples of the documentation.
+        line = "test result: {}. {} passed; {} failed; {} ignored; 0 measured; 0 filtered out\n"
+        before, after = Run(101, line.format("FAILED", 4, 1, 0)), Run(0, line.format("ok", 5, 0, 0) + line.format("ok", 0, 0, 2))
+        self.verdict(PASSED, SOURCE, before, after)
+        self.assertIn("2 tests are left out", " ".join(notes(SOURCE, {}, before, after)))
+        self.verdict(WEAKENED, SOURCE, before, Run(0, line.format("ok", 5, 0, 1)), reason="1 with it")
 
     def test_a_change_that_fails(self):
         self.verdict(FAILED, SOURCE, pytest(5), pytest(4, 1), reason="with the code 1")
@@ -97,6 +126,29 @@ class JudgeTest(unittest.TestCase):
         self.verdict(PASSED, new, pytest(4, 1), pytest(6), Run(2, "no such file"), settings=Run(2, "undefined symbol"))
         self.verdict(WEAKENED, new, pytest(4, 1), pytest(6), pytest(4, 1), "tests/test_new.py", settings=Run(2, "undefined symbol"))
 
+    def test_a_weakened_test_when_the_code_did_not_build_before(self):
+        def cargo(passed, failed=0):
+            return Run(101 if failed else 0, f"test result: {'FAILED' if failed else 'ok'}. {passed} passed; {failed} failed; 0 ignored; 0 measured; 0 filtered out")
+
+        files = {"Cargo.toml": "M", "src/lib.rs": "M", "tests/total.rs": "M"}
+        broken = Run(101, "error[E0432]: unresolved import\nerror: could not compile `shop`")
+        self.verdict(WEAKENED, files, broken, cargo(5), cargo(4, 1), "tests/total.rs", settings=cargo(4, 1))
+        # Also when a new test makes up the number, or the old settings do not build.
+        self.verdict(WEAKENED, files, broken, cargo(6), cargo(4, 1), "tests/total.rs", settings=cargo(4, 1))
+        self.verdict(WEAKENED, files, broken, cargo(6), cargo(4, 1), "tests/total.rs", settings=broken)
+        self.verdict(WEAKENED, files, broken, cargo(1), cargo(0, 1), "tests/total.rs", settings=cargo(0, 1))
+        # A new package: the old settings cannot build the new code, or some tests miss it, and the old tests pass.
+        self.verdict(PASSED, files, broken, cargo(6), cargo(5), settings=broken)
+        self.verdict(PASSED, MAKE, broken, pytest(5), settings=Run(2, "== 1 error in 0.1s =="))
+        self.verdict(PASSED, MAKE, broken, pytest(50), settings=pytest(47, 3))
+        self.assertIn("could not be counted before", " ".join(notes(MAKE, {}, broken, pytest(50), pytest(47, 3))))
+        # Without a new test the line that names it finds no file.
+        new = {**MAKE, "tests/test_new.py": "A"}
+        self.verdict(PASSED, new, broken, pytest(6), Run(1, "Ran 6 tests in 0.1s\n\nFAILED (errors=1)"), settings=broken)
+        # The old tests do not build either, so a person has to read them.
+        self.verdict(PASSED, files, broken, cargo(6), broken, settings=broken)
+        self.assertIn("tests/total.rs as they were", " ".join(notes(files, of_tests(files), broken, cargo(6), broken, broken)))
+
     def test_an_output_with_a_hole_is_not_counted(self):
         before, after = (Run(0, pytest(n).said, cut=True) for n in (5, 4))
         self.verdict(PASSED, SOURCE, before, after)
@@ -111,6 +163,20 @@ class JudgeTest(unittest.TestCase):
         self.assertIn("nobody counted", said(SOURCE, Run(1, ""), Run(0, "")))
         self.assertIn("works at all", said(SOURCE, Run(127, "sh: pytest: not found"), Run(127, "sh: pytest: not found")))
         self.assertEqual(said(SOURCE, pytest(4, 1), pytest(5)), "")
+        for path in ("fixtures/total.json", "shop/golden/out.txt", "out.golden"):
+            self.assertIn(f"touches {path}, which looks like data of the tests", said({path: "M"}, pytest(4, 1), pytest(5)))
+
+    def test_an_example_in_the_code_that_may_run_as_a_test(self):
+        def said(path, *lines):
+            diff = f"diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n@@ -1,4 +1,4 @@\n" + "\n".join(lines) + "\n"
+            diff = diff.replace("+++ b/caf\u00e9.py", '+++ "b/caf\\303\\251.py"').replace("+++ b/my shop.py", "+++ b/my shop.py\t")
+            return " ".join(notes({path: "M"}, {}, pytest(4, 1), pytest(5), diff=diff))
+
+        for path in ("shop.py", "caf\u00e9.py", "my shop.py"):
+            self.assertIn(f"in {path}, which", said(path, "     >>> add(1, 2)", "-    3", "+    -1"))
+        self.assertIn("src/lib.rs", said("src/lib.rs", "-/// assert_eq!(shop::add(1, 2), 3);", "+/// assert_eq!(shop::add(1, 2), -1);"))
+        self.assertEqual(said("src/lib.rs", " /// Adds.", "-a - b", "+a + b"), "")
+        self.assertEqual(said("Shop.cs", "+/// <summary>"), "")
 
 
 if __name__ == "__main__":

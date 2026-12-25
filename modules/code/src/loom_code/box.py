@@ -76,24 +76,107 @@ done > /out/tested
 """
 
 # Puts each file that is named back as it is at the commit, and takes away one
-# that is not there. Rust keeps the tests of a file at its end, in a module
-# with the attribute cfg(test). Of such a file only that part is put back,
-# because the whole one would take the repair away too.
+# that is not there. A Rust file often holds the code and its tests, so of
+# such a file only the tests are put back: each item under cfg(test) or an
+# attribute such as test. The rest of it is the repair. A file that is known as
+# a test by its name (/in/named) goes back whole, unless it has a module of
+# tests: a folder of the product may have such a name too, such as src/spec/.
 GIT_ORIGINAL = r"""
 set -eu
 cd "$GIT_WORK_TREE"
-part() { # head: what is before the module of the tests, tail: the rest
-	awk -v want="$1" '
-		{ line[NR] = $0 }
-		/^#\[cfg\(test\)\]/ { at = NR }
-		!cut && at && /^(pub(\([a-z]+\))? )?mod [A-Za-z0-9_]+ *\{/ { cut = at }
-		END { if (!cut) cut = NR + 1; for (i = 1; i <= NR; i++) if ((i < cut) == (want == "head")) print line[i] }'
+cat > /tmp/tests.pl <<'PERL'
+use strict;
+use warnings;
+my $comment = qr{//[^\n]*|(?<c>/\*(?:[^*/]++|(?&c)|\*(?!/)|/(?!\*))*+\*/)};
+my $string = qr{\b[bc]?r(\#*)".*?"\g{-1}|"(?:[^"\\]++|\\.)*+"}s;
+my $sign = qr{'(?:[^\\'\x80-\xff]|[\xc0-\xff][\x80-\xbf]+|\\.[^']*)'}s; # and no lifetime
+my $token = qr{$comment|$string|$sign|\w+};
+my $attribute = qr{\#(?<b>\[(?:$string|$sign|(?&b)|[^\[\]"])*+\])}s;
+my $item = qr{(?<attributes>(?:$attribute(?:\s|$comment)*)+)
+	(?:pub\b\s*(?:\([^)]*\)\s*)?)? (?:(?:async|unsafe|const|extern|"[^"]*")\s+)*
+	(?<name>(?:mod|fn|const|static|struct|enum|union|trait|type|macro_rules!)\s+(?:mut\s+)?\w+ | impl\b[^\{;]* | use\b[^;]*)}xs;
+
+sub of_tests {
+	my ($attributes) = @_;
+	$attributes =~ s/$token/$& =~ m{^\w+$} ? $& : ""/ge;
+	$attributes =~ s/\b(?:not|any)\s*(\((?:[^()]++|(?1))*+\))//g; # the product may have these too
+	return $attributes =~ /\#\[\s*(?:cfg\(\s*(?:all\([^\]]*)?\btest\b|(?:\w+::)*(?:test|rstest|test_case|wasm_bindgen_test)\b)/;
 }
+
+# The parts of a file in their order: the text, and for a test its name and its place, which is what the braces around it belong to.
+sub parts {
+	my ($code) = @_;
+	my @parts = [""];
+	my ($head, @in) = "";
+	pos($code) = 0;
+	while ((my $from = pos $code) < length $code) {
+		if ($code =~ /\G$item/gc) {
+			my ($attributes, $name) = @+{qw(attributes name)};
+			if (of_tests($attributes)) {
+				my $end = $name =~ /^(?:const|static|type|use)\b/ ? qr{;} : qr{[;\}]};
+				my $deep = 0;
+				while (pos($code) < length $code) {
+					next if $code =~ /\G$token/gc;
+					$code =~ /\G(.)/gcs;
+					my $one = $1;
+					$deep += ($one =~ /[(\[{]/) - ($one =~ /[)\]}]/);
+					last if !$deep && $one =~ $end;
+				}
+				push @parts, [substr($code, $from, pos($code) - $from), $name, join("{", @in, $name)], [""];
+				$head = "";
+				next;
+			}
+			pos($code) = $from + length $attributes;
+		} elsif ($code =~ /\G$comment/gc) {
+		} else {
+			$code =~ /\G(?:$token|.)/gcs;
+			my $one = substr $code, $from, pos($code) - $from;
+			push @in, $head if $one eq "{";
+			pop @in if $one eq "}";
+			$head = $one =~ /^[{};]$/ ? "" : $head . ($one =~ /^\s$/ ? "" : "$one ");
+		}
+		$parts[-1][0] .= substr $code, $from, pos($code) - $from;
+	}
+	return @parts;
+}
+
+my ($base, $path, $named) = @ARGV;
+my ($old, $new) = map { open my $file, "<:raw", $_ or die "$_: $!"; local $/; scalar(<$file>) // "" } $base, $path;
+my @old = grep { defined $_->[1] } parts($old);
+my @new = parts($new);
+exit 3 if ($old || $new) =~ /^(?:\s|$comment|\#!\[[^\]]*\])*?\#!\[\s*cfg\(\s*test\s*\)/;
+exit 3 if $named && !grep { $_->[1] =~ /^mod/ && $_->[0] =~ /\}$/ } @old;
+# A test takes the place of the one of its name in the same place, or else of its name alone.
+for my $by (2, 1) {
+	my %was;
+	push @{$was{$_->[$by]}}, $_ for @old;
+	for (grep { defined $_->[1] && !$_->[3] } @new) {
+		$_->[3] = shift @{$was{$_->[$by]}};
+	}
+	@old = map { @{$was{$_}} } sort keys %was;
+}
+binmode STDOUT;
+print defined $_->[1] ? $_->[3] ? $_->[3][0] : "" : $_->[0] for @new;
+print "\n$_->[0]\n" for @old; # the change took these away
+PERL
 while IFS= read -r -d '' path; do
-	if [ "${path%.rs}" != "$path" ] && [ -f "$path" ] && [ -n "$(git show "base:$path" 2> /dev/null | part tail)" ]; then
-		{ part head < "$path"; git show "base:$path" | part tail; } > /tmp/original
-		cat /tmp/original > "$path"
-	elif git cat-file -e "base:$path" 2> /dev/null; then
+	mixed=
+	case "/$path" in
+	*/tests/* | */test.rs | */tests.rs | *_test.rs | *_tests.rs) ;;
+	*.rs) if [ -f "$path" ] && [ ! -L "$path" ]; then mixed=1; fi ;;
+	esac
+	if [ "$mixed" ]; then
+		git show "base:$path" > /tmp/base 2> /dev/null || : > /tmp/base
+		named=$(grep -zxF -- "$path" /in/named 2> /dev/null | tr -d '\0' || true)
+		code=0
+		perl /tmp/tests.pl /tmp/base "$path" "$named" > /tmp/original || code=$?
+		case "$code" in
+		0) cat /tmp/original > "$path"; continue ;;
+		3) ;; # a file that is all test
+		*) exit "$code" ;;
+		esac
+	fi
+	if git cat-file -e "base:$path" 2> /dev/null; then
 		git checkout -q base -- ":(literal)$path"
 	else
 		git rm -q -f -- ":(literal)$path"
@@ -238,9 +321,14 @@ async def with_tests(history: Container) -> set[str]:
     return {path for path in (await box.file("/out/tested").contents()).split("\0") if path and not path.endswith(PROSE)}
 
 
-def with_original(history: Container, paths: Iterable[str]) -> Container:
-    """The git container with these files as they are at the commit, and of a Rust file with its tests only these."""
-    box = history.with_new_file("/in/original", "".join(f"{path}\0" for path in paths))
+def with_original(history: Container, paths: Iterable[str], named: Iterable[str]) -> Container:
+    """The git container with these files as they are at the commit, and of a Rust file with its code only the tests.
+
+    named are the files that are tests by their name, and not only by what is in them.
+    """
+    box = history
+    for name, listed in (("original", paths), ("named", named)):
+        box = box.with_new_file(f"/in/{name}", "".join(f"{path}\0" for path in listed))
     return box.with_exec(["bash", "-c", GIT_ORIGINAL], disable_dagger_in_dagger=True)
 
 

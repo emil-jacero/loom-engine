@@ -108,8 +108,10 @@ type Run struct {
 	repeats bool
 	own     []Entry
 	// mayDo holds the grants that the entry of a hold names, while the run waits
-	// before that step. Every read of a run sets it.
-	mayDo []Grant
+	// before that step, and mayReach the hosts that a key of the step can go to.
+	// Every read of a run sets them.
+	mayDo    []Grant
+	mayReach []string
 	// Key is the key of the start, or empty. CreateRun refuses a second run
 	// with the same key (KeyTakenError). Any read of a run leaves it empty.
 	Key string

@@ -88,7 +88,7 @@ When the workflow, or the code of a step from there on, is not what it was in th
 
 ### Requirement: Nothing goes out a second time before a person allows it
 
-In a run that goes on, the kernel MUST NOT launch a step that may change something outside before a person has allowed that step in that run. The run SHALL wait there, and the entry `loom.hold` SHALL name the grants and the keys. A grant that reads a value of a memory SHALL be named with that value, in the entry and in the text. A step may change something when its grants let it, and when it holds a key itself (`secrets`), because Loom cannot see what it does with that key. `GET` of the connector `http` and `read` of the connector `github` change nothing, and every other act does. A workflow step SHALL count with the steps inside it. In the grants of such an inner step `{run}` SHALL stay as it is, and the text SHALL say that it is the id of each inner run.
+In a run that goes on, the kernel MUST NOT launch a step that may change something outside before a person has allowed that step in that run. The run SHALL wait there, and the entry `loom.hold` SHALL name the grants and the keys, and the hosts that a step with a key may reach by its grants. A grant that reads a value of a memory SHALL be named with that value, in the entry and in the text. A step may change something when its grants let it, and when it holds a key itself (`secrets`), because Loom cannot see what it does with that key. `GET` of the connector `http` and `read` of the connector `github` change nothing, and every other act does. A workflow step SHALL count with the steps inside it, and not with its own grants, which only bound theirs. In the grants of such an inner step `{run}` SHALL stay as it is, and the text SHALL say that it is the id of each inner run.
 
 #### Scenario: A run that pushed
 - **WHEN** a person goes on from a step before the push of a run that pushed
@@ -100,7 +100,7 @@ In a run that goes on, the kernel MUST NOT launch a step that may change somethi
 
 #### Scenario: A step that holds a key
 - **WHEN** a run goes on through a step that names a key under `secrets`
-- **THEN** the run waits at that step, and the text names the variable of the key
+- **THEN** the run waits at that step, and the text names the variable of the key and the hosts in the grants of the step
 
 #### Scenario: A repo that a memory names
 - **WHEN** a run goes on through a step that may push to the repo that the memory `repo` names

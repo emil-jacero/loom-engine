@@ -48,18 +48,21 @@ func readsOnly(act string) bool {
 
 // changesOutside returns the grants of a step, and of the steps inside it,
 // with only the acts that change something outside. A grant to read from hosts
-// is not among them.
+// is not among them. The grants of a workflow step only bound those of the
+// steps inside it, and no call is made with them, so they are not among them
+// either.
 func (s Step) changesOutside() []Grant {
 	var out []Grant
+	if s.Inner != nil {
+		for _, inner := range s.Inner.Topology.Steps {
+			out = append(out, inner.changesOutside()...)
+		}
+		return out
+	}
 	for _, g := range s.Grants {
 		g.Acts = slices.DeleteFunc(slices.Clone(g.Acts), readsOnly)
 		if len(g.Acts) > 0 {
 			out = append(out, g)
-		}
-	}
-	if s.Inner != nil {
-		for _, inner := range s.Inner.Topology.Steps {
-			out = append(out, inner.changesOutside()...)
 		}
 	}
 	return out
@@ -78,6 +81,23 @@ func (s Step) keys() []string {
 	}
 	slices.Sort(names)
 	return slices.Compact(names)
+}
+
+// keyHosts returns the hosts that a step which holds a key itself, or such a
+// step inside it, may reach. The key can go to each of them.
+func (s Step) keyHosts() []string {
+	var hosts []string
+	if s.Inner != nil {
+		for _, inner := range s.Inner.Topology.Steps {
+			hosts = append(hosts, inner.keyHosts()...)
+		}
+	} else if len(s.Secrets) > 0 {
+		for _, g := range s.Grants {
+			hosts = append(hosts, g.Hosts...)
+		}
+	}
+	slices.Sort(hosts)
+	return slices.Compact(hosts)
 }
 
 // held reports whether the run must wait for a person before the step: it
@@ -140,9 +160,10 @@ func (s *SQLite) repeats(own []Entry) (bool, error) {
 // run stands in place of {run}. A step inside it gets the id of the inner run,
 // which does not exist yet, so {run} stays there.
 func (r Run) mayChange(s Step) []Grant {
-	own, inside := s, s
-	own.Inner, inside.Grants = nil, nil
-	return append(forRun(own.changesOutside(), r.ID), inside.changesOutside()...)
+	if s.Inner != nil {
+		return s.changesOutside()
+	}
+	return forRun(s.changesOutside(), r.ID)
 }
 
 // WaitsAt returns the gate at which the run waits, and whether it waits. That
@@ -162,19 +183,29 @@ func (r Run) gateAt(s Step) Step {
 		return s
 	}
 	var may []string
-	do := r.mayDo
+	do, reach := r.mayDo, r.mayReach
 	if do == nil { // no store gave this run
 		do = r.mayChange(s)
+	}
+	if reach == nil {
+		reach = s.keyHosts()
 	}
 	for _, g := range do {
 		on := strings.Join(g.On, ", ")
 		if strings.Contains(on, runPlaceholder) {
 			on += " (" + runPlaceholder + " is the id of each run that the step starts)"
 		}
-		may = append(may, fmt.Sprintf("%s on %s, through the connection %s", strings.Join(g.Acts, ", "), on, g.Connection))
+		one := fmt.Sprintf("%s on %s, through the connection %s", strings.Join(g.Acts, ", "), on, g.Connection)
+		if !slices.Contains(may, one) { // two steps inside may have the same grant
+			may = append(may, one)
+		}
 	}
 	if keys := s.keys(); len(keys) > 0 {
-		may = append(may, fmt.Sprintf("do what Loom cannot see, because it holds %s itself", strings.Join(keys, ", ")))
+		unseen := fmt.Sprintf("do what Loom cannot see, because it holds %s itself", strings.Join(keys, ", "))
+		if len(reach) > 0 {
+			unseen += " and may reach " + strings.Join(reach, ", ")
+		}
+		may = append(may, unseen)
 	}
 	return Step{
 		ID: s.ID, Kind: KindGate, GateKind: GateChoice, Answers: []string{AnswerAllow, AnswerAbandon},
@@ -201,6 +232,7 @@ func (s *SQLite) Hold(run Run) error {
 		attrs := map[string]any{"grants": run.mayChange(step)}
 		if keys := step.keys(); len(keys) > 0 {
 			attrs["keys"] = keys
+			attrs["hosts"] = append([]string{}, step.keyHosts()...) // no host is an answer too
 		}
 		if err := record(tx, now, run.ID, EventHold, run.State, attrs, map[string]any{}); err != nil {
 			return err

@@ -311,7 +311,7 @@ func TestAWeakenedTestIsFoundWhereverItIs(t *testing.T) {
 		"checks/first.py":  one("First", "[]", "0"),
 		"checks/second.py": one("Second", "[1, 2]", "3"),
 		"Makefile":         "PYTHONPATH=. python -m unittest checks.first checks.second && grep -q \"adds is $(sed -n 's/.*adds(1, 1) == //p' lib.rs)\" lib.rs\n",
-		"lib.rs":           "// adds is 2\nfn adds() {}\n\n#[cfg(test)]\nmod tests {\n    // adds(1, 1) == 2\n}\n",
+		"lib.rs":           "#[cfg(test)]\nmod tests {\n    // adds(1, 1) == 2\n}\n\n// adds is 2\nfn adds() {}\n",
 	}, map[string]any{"test": "sh Make*"})
 	const fix = "sed -i 's/prices\\[1:\\]/prices/' shop.py; "
 	const third = "printf 'import unittest\nclass T(unittest.TestCase):\n    def test_a(self): pass\n' > checks/third.py; "

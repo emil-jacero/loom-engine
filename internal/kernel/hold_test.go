@@ -356,6 +356,100 @@ func TestALaterVisitIsNotAskedForAgain(t *testing.T) {
 	}
 }
 
+// question returns what a person reads at the one run that waits.
+func (p *pushed) question() string {
+	p.t.Helper()
+	gates, err := p.store.WaitingGates()
+	if err != nil || len(gates) != 1 {
+		p.t.Fatalf("got the gates %+v, %v", gates, err)
+	}
+	return gates[0].Text
+}
+
+// The grants of a workflow step are the most that the steps inside it may
+// have. No call is made with them, so the question names those of the steps
+// inside, each of them once.
+func TestTheGrantsOfAWorkflowStepAreNoCallOfItsOwn(t *testing.T) {
+	p := newPushed(t)
+	inner := p.wf.Topology
+	outer := Topology{Schema: SchemaV1, Name: "outer", Entry: "in", Steps: []Step{{ID: "in", Kind: KindWorkflow, Workflow: "shop",
+		Inputs: map[string]Binding{"question": {Take: Take{Input: "question"}}}, Grants: inner.Steps[1].Grants,
+		Inner: &InnerWorkflow{Topology: inner, Dir: p.wf.Dir}, On: map[string]string{"done": TerminalDeliver}}}}
+	if err := outer.checkInside(outer.Steps[0]); err != nil {
+		t.Fatal(err)
+	}
+	p.wf.Topology = outer
+	first := NewRun(NewRunID(), p.wf.Dir, "", outer, []byte(`{"question": "why?", "today": "2027-01-31"}`))
+	if err := p.store.CreateRun(first); err != nil {
+		t.Fatal(err)
+	}
+	p.drain()
+	p.expect(first.ID, Delivered, "in")
+	id := p.goOn(GoOn{Run: first.ID, Step: "in"})
+	p.drain()
+	p.expect(id, Waiting, "in")
+	if text := p.question(); strings.Contains(text, id) || strings.Count(text, "POST on /shop/{run} (") != 1 {
+		t.Fatalf("the person reads %s", text)
+	}
+}
+
+// A step with a key can send it to each host that it may read from, so the
+// person reads these too, with the value of a memory in place of its name.
+func TestTheQuestionNamesTheHostsOfAStepWithAKey(t *testing.T) {
+	p := newPushed(t)
+	digest, err := p.store.Artifacts.Put([]byte(`{"hosts": ["docs.example.org"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	top := p.wf.Topology
+	top.Memory = map[string]MemoryDecl{"repo": {}}
+	top.Steps = slices.Clone(top.Steps[:2])
+	s := &top.Steps[0]
+	s.Takes = append(slices.Clone(s.Takes), Take{Memory: "repo"})
+	s.Secrets = map[string]string{"search": "BRAVE_API_KEY"}
+	s.Grants = []Grant{{Hosts: []string{"{memory:repo/hosts}", "api.example.org"}}}
+	top.Steps[1].On = map[string]string{"done": TerminalDeliver}
+	outer := Topology{Schema: SchemaV1, Name: "outer", Entry: "write", Memory: map[string]MemoryDecl{"mine": {}}, Steps: []Step{{ID: "write", Kind: KindWorkflow, Workflow: "shop",
+		Inputs: map[string]Binding{"question": {Take: Take{Input: "question"}}}, Memory: map[string]string{"repo": "mine"},
+		Inner: &InnerWorkflow{Topology: top, Dir: p.wf.Dir}, On: map[string]string{"done": TerminalDeliver}}}}
+	p.kernel.Runner = &grantsRunner{}
+	for memory, w := range map[string]Topology{"repo": top, "mine": outer} {
+		p.wf.Topology = w
+		first := NewRun(NewRunID(), p.wf.Dir, "", w, []byte(`{"question": "why?", "today": "2027-01-31"}`))
+		first.Memory = map[string]BoundMemory{memory: {Artifact: "shop", Revision: 1, Digest: digest}}
+		if err := p.store.CreateRun(first); err != nil {
+			t.Fatal(err)
+		}
+		p.drain()
+		p.expect(first.ID, Delivered, w.Steps[len(w.Steps)-1].ID)
+		id := p.goOn(GoOn{Run: first.ID, Step: "write"})
+		p.drain()
+		p.expect(id, Waiting, "write")
+		if text := p.question(); !strings.Contains(text, "it holds BRAVE_API_KEY itself and may reach api.example.org, docs.example.org") {
+			t.Fatalf("%s: the person reads %s", w.Name, text)
+		}
+		p.say(id, AnswerAbandon)
+	}
+	// A memory that lists no host.
+	if digest, err = p.store.Artifacts.Put([]byte(`{"hosts": []}`)); err != nil {
+		t.Fatal(err)
+	}
+	s.Grants = s.Grants[:1:1]
+	s.Grants[0].Hosts = []string{"{memory:repo/hosts}"}
+	p.wf.Topology = top
+	first := NewRun(NewRunID(), p.wf.Dir, "", top, []byte(`{"question": "why?", "today": "2027-01-31"}`))
+	first.Memory = map[string]BoundMemory{"repo": {Artifact: "shop", Revision: 2, Digest: digest}}
+	if err := p.store.CreateRun(first); err != nil {
+		t.Fatal(err)
+	}
+	p.drain()
+	p.goOn(GoOn{Run: first.ID, Step: "write"})
+	p.drain()
+	if text := p.question(); !strings.Contains(text, "it holds BRAVE_API_KEY itself.") {
+		t.Fatalf("the person reads %s", text)
+	}
+}
+
 func (p *pushed) reopen() {
 	p.open()
 	p.serve(serviceConnection(p.service.URL, ""))
