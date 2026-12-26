@@ -6,7 +6,7 @@ Each milestone builds on the one before it. v1 is twelve milestones, in two part
 
 - **Part one, milestones 1 to 9: Loom for one person (the MVP target).** `loom-engine` runs on one machine, for one person and one project. Milestone 1 built the initial kernel MVP (completed 2026-11-26), and part one as a whole is the MVP target before platform and team features begin. No milestone of this part builds anything for a team or for the platform.
 - **Part two, milestones 10 to 12: the platform.** A program can drive the engine, Loom does routine work on its own for one person, and then several people work in one project. This part starts only when the owner says that part one is complete enough and works (owner, 2026-12-12).
-- **Part three: the Software Factory.** A product that is built on the engine. It has no milestone yet.
+- **Part three: the Software Factory.** A product of Loom with a store of its own, so it is not built on the engine. It has no milestone yet.
 
 The order and the numbers of milestones 5 to 12 were set anew on 2026-12-20 (owner). Before that day the roadmap had nine milestones: the second workflow was 5, recall verification 6, the Lab 7, teams 8, and automations and views 9. An archived change or an older record that names one of those numbers means the old one.
 
@@ -195,7 +195,7 @@ Status: open
 
 **Brings:**
 
-- A software workflow, "feature to pull request". It takes a feature to a signed pull request. It is the first workflow of the Software Factory.
+- A software workflow, "feature to pull request". It takes a feature to a signed pull request.
 - Two new kinds of step, which both workflows need: a plain program, and a workflow inside a workflow.
 - Reuse: the new workflow takes parts of the workflows that exist.
 - A person chooses how much of a run they take part in.
@@ -208,7 +208,7 @@ Shows that the kernel is general.
 
 The step kinds `process` and `workflow`, the inner runs, the optional gates, and the steps that fetch, change and prove the code of a repo are built (`docs/milestones/6-second-workflow/`). The seals, the classifier deciders and the Go SDK are not.
 
-- The software workflow, "feature to pull request" (feature to signed PR), runs on the same kernel. Earlier texts call it "the software factory". The Software Factory is now the name of a product that is built on the engine, and this workflow is its first.
+- The software workflow, "feature to pull request" (feature to signed PR), runs on the same kernel. Earlier texts call it "the software factory". The Software Factory is now the name of a product of Loom, which is not built on the engine.
 - What both workflows need becomes a loom-engine primitive: `process` and nested `workflow` step kinds, child runs, seals and classifier deciders.
 - The workflow format grows only by what this milestone needs (owner, 2026-12-20). A nested `workflow` step is the first step to reuse: one workflow takes a part of another. The inside of an agent step stays code until milestone 9.
 - No tool builds a manifest for a person. The typed workflow builder that was planned here is dropped (owner, 2026-12-20): a manifest is written by hand or exported from CUE, and the kernel checks it against its schema.
@@ -415,7 +415,7 @@ Shows that several people can work in one project. Most of this detail was writt
 
 ## Part three: the Software Factory
 
-The Software Factory is a product that is built on the engine. It takes an idea to merged code, with agents that do the work and people who decide. It has no milestone yet. Its first ideas are in [The Software Factory: first ideas](https://github.com/emil-jacero/loom-design/blob/main/docs/software-factory.md) in `loom-design`, and its first workflow runs on the engine in milestone 6.
+The Software Factory is a product of Loom that takes an idea to merged code, with agents that do the work and people who decide. It has a store of its own, which inherits the artifact system of the engine and refines it, so it is not built on the engine (owner, 2026-12-26). An agent that is built on the engine may join it later. It has no milestone yet. Its design is in [The Software Factory](https://github.com/emil-jacero/loom-design/blob/main/docs/software-factory.md) in `loom-design`.
 
 ## After v1
 
